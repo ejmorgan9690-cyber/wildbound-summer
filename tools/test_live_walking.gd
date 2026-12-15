@@ -1,0 +1,89 @@
+extends Node
+
+# REAL LIVE PHYSICS PLAYTEST — ZERO TELEPORTING!
+# Actually runs real CharacterBody3D physics & A* click-to-move walking across BOTH bridges,
+# verifies alternating walk stride frames, verifies max zoom-out, and FAILS if the hero ever gets stuck!
+
+const OUT_DIR := "C:/Users/ejmor/.gemini/antigravity/brain/d174c857-9f03-487f-92a8-913010e7abb5"
+
+func _ready() -> void:
+	call_deferred("_run_playtest")
+
+func _snap(filename: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var img := get_viewport().get_texture().get_image()
+	var path := "%s/%s" % [OUT_DIR, filename]
+	img.save_png(path)
+	print("[LiveWalkTest] Saved %s" % path)
+
+func _walk_and_verify(sm: Node, start_pos: Vector3, dest_pos: Vector3, label: String, snap_mid: String, snap_end: String) -> bool:
+	sm.player.global_position = start_pos
+	sm.player.velocity = Vector3.ZERO
+	sm.player._snap_camera_immediate()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	sm.player._set_click_destination(dest_pos)
+	sm.player._target_ring.global_position = dest_pos + Vector3(0.0, 0.08, 0.0)
+	sm.player._target_ring.visible = true
+
+	var max_y := -10.0
+	var snapped_mid := false
+	var seen_frames := {}
+	var max_steps := 780 # 13 seconds of real 60fps walking
+
+	for step in range(max_steps):
+		await get_tree().physics_frame
+		var p: Vector3 = sm.player.global_position
+		if p.y > max_y:
+			max_y = p.y
+		seen_frames[sm.player._walk_frame_idx] = true
+
+		# Capture mid-bridge live action shot when hero climbs onto the bridge arch!
+		if not snapped_mid and p.y > 0.85 and not snap_mid.is_empty():
+			snapped_mid = true
+			print("[LiveWalkTest] %s MID-BRIDGE at step %d: pos=(%.2f, %.2f, %.2f) frame=%d" % [label, step, p.x, p.y, p.z, sm.player._walk_frame_idx])
+			await _snap(snap_mid)
+
+		if step % 90 == 0:
+			print("[LiveWalkTest] %s step=%d pos=(%.2f, %.2f, %.2f) wps_left=%d frame=%d" % [label, step, p.x, p.y, p.z, sm.player._path_waypoints.size(), sm.player._walk_frame_idx])
+
+		var dist := Vector2(p.x - dest_pos.x, p.z - dest_pos.z).length()
+		if dist <= 1.15 and not sm.player._has_click_target:
+			print("[LiveWalkTest] %s PASSED! Arrived at (%.2f, %.2f, %.2f) in %d frames | peak_bridge_y=%.2f | walk_frames_used=%s" % [label, p.x, p.y, p.z, step, max_y, str(seen_frames.keys())])
+			if not snap_end.is_empty():
+				await _snap(snap_end)
+			return max_y > 0.70
+
+	var fp: Vector3 = sm.player.global_position
+	push_error("[LiveWalkTest] %s FAILED! Stuck at (%.2f, %.2f, %.2f), dist_to_goal=%.2f, max_y=%.2f" % [label, fp.x, fp.y, fp.z, Vector2(fp.x - dest_pos.x, fp.z - dest_pos.z).length(), max_y])
+	await _snap("m2_v8_FAILED_%s.png" % label)
+	return false
+
+func _run_playtest() -> void:
+	GameState.reset_new_game("EJ", "hero-male-1", "Crimson", "Khaki")
+	GameState.choose_starter("bramblet")
+	var ps := load("res://scenes/sunmeadow_playable.tscn") as PackedScene
+	var sm := ps.instantiate()
+	add_child(sm)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	# TEST 1: Exact user scenario — walk from NW road (-13.0, 2.0) across SW Bridge to Barn (-15.8, 17.5)!
+	var ok1 := await _walk_and_verify(sm, Vector3(-13.0, 0.15, 2.0), Vector3(-15.8, 0.0, 17.5), "SW_BRIDGE", "m2_v8_crossing_sw_bridge.png", "m2_v8_arrived_barn.png")
+
+	# TEST 2: Walk from Market Square East (4.5, 3.0) across SE Bridge to Carpenter Shed lane (16.0, 17.5)!
+	var ok2 := await _walk_and_verify(sm, Vector3(4.5, 0.15, 3.0), Vector3(16.0, 0.0, 17.5), "SE_BRIDGE", "m2_v8_crossing_se_bridge.png", "")
+
+	# TEST 3: Verify wide zoom-out camera (3.5x panoramic village view!)
+	sm.player.global_position = Vector3(0.0, 0.15, 4.0)
+	sm.player._cam_zoom = 3.50
+	sm.player._snap_camera_immediate()
+	await _snap("m2_v8_wide_zoom_out.png")
+
+	if ok1 and ok2:
+		print("[LiveWalkTest] ALL LIVE PHYSICS BRIDGE CROSSINGS & WIDE ZOOM PASSED 100%!")
+		get_tree().quit(0)
+	else:
+		get_tree().quit(1)

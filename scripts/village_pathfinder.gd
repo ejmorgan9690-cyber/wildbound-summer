@@ -1,0 +1,239 @@
+extends RefCounted
+class_name VillagePathfinder
+
+# Road-Aware AStarGrid2D Pathfinder for Sunmeadow Village
+# Automatically marks all buildings, fountain, benches, stalls, fences, trees & deep river solid,
+# carves walkable corridors across BOTH +-42 deg arched stone bridges, and weights cobblestone & dirt roads
+# so click-to-move naturally follows village paths and bridges!
+
+const WORLD_MIN_X := -48.0
+const WORLD_MIN_Z := -42.0
+const CELL_SIZE := 0.5
+const GRID_W := 192 # 96m / 0.5m
+const GRID_H := 160 # 80m / 0.5m
+
+var _astar := AStarGrid2D.new()
+var _ready_flag := false
+
+func build_from_scene(village_root: Node3D) -> void:
+	_astar.region = Rect2i(0, 0, GRID_W, GRID_H)
+	_astar.cell_size = Vector2(CELL_SIZE, CELL_SIZE)
+	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_astar.update()
+
+	# 1. Load splat map to prefer Cobblestone & Dirt Roads over off-road grass
+	var splat_path := ProjectSettings.globalize_path("res://assets/textures/sunmeadow_splat.png")
+	var splat_img: Image = Image.load_from_file(splat_path) if FileAccess.file_exists(splat_path) else null
+	var sw := splat_img.get_width() if splat_img else 1
+	var sh := splat_img.get_height() if splat_img else 1
+
+	for gy in range(GRID_H):
+		var wz := WORLD_MIN_Z + (float(gy) + 0.5) * CELL_SIZE
+		for gx in range(GRID_W):
+			var wx := WORLD_MIN_X + (float(gx) + 0.5) * CELL_SIZE
+			var cell := Vector2i(gx, gy)
+
+			# Outer world boundary padding
+			if wx < -43.5 or wx > 43.5 or wz < -37.5 or wz > 35.5:
+				_astar.set_point_solid(cell, true)
+				continue
+
+			# Mark river water solid (bridges will punch clean walkable decks through below!)
+			if _river_dist_at(wx, wz) < 2.85:
+				_astar.set_point_solid(cell, true)
+				continue
+
+			# Road / Cobblestone weight preference (roads = 1.0, meadow grass = 2.5)
+			var w := 2.5
+			if splat_img != null:
+				var sx := clampi(int((wx - WORLD_MIN_X) / 96.0 * float(sw)), 0, sw - 1)
+				var sy := clampi(int((wz - WORLD_MIN_Z) / 80.0 * float(sh)), 0, sh - 1)
+				var px := splat_img.get_pixel(sx, sy)
+				if px.r > 0.25 or px.g > 0.25:
+					w = 1.0
+				elif px.r > 0.08 or px.g > 0.08:
+					w = 1.4
+			_astar.set_point_weight_scale(cell, w)
+
+	# 2. Mark EVERY StaticBody3D obstacle under Buildings, MarketSquare, Farmlands, VillageProps solid!
+	for group_name in ["Buildings", "MarketSquare", "Farmlands", "VillageProps"]:
+		var grp := village_root.get_node_or_null(group_name)
+		if grp:
+			_mark_obstacles_recursive(grp)
+
+	# 3. Unblock BOTH walkable +-42 deg arched stone bridge decks & their dry bank landings!
+	_carve_bridge_deck(Vector2(-11.2, 10.4), deg_to_rad(42.0), 10.6, 2.0)
+	_carve_bridge_deck(Vector2(11.2, 10.4), deg_to_rad(-42.0), 10.6, 2.0)
+
+	# 4. Ensure all 11 building doorstep exits & bench fronts are guaranteed walkable!
+	for d in GameState.BUILDING_DOORS:
+		_unblock_circle(d["exit_xz"], 0.85)
+	for b in GameState.FOUNTAIN_BENCHES:
+		_unblock_circle(b["front_xz"], 0.75)
+
+	_ready_flag = true
+
+func _mark_obstacles_recursive(node: Node) -> void:
+	if node is StaticBody3D:
+		var sb := node as StaticBody3D
+		for child in sb.get_children():
+			if child is CollisionShape3D and child.shape != null:
+				var cs := child as CollisionShape3D
+				var xform := cs.global_transform
+				var pad := 0.36
+				if cs.shape is BoxShape3D:
+					var bs := cs.shape as BoxShape3D
+					var hx := bs.size.x * 0.5 + pad
+					var hz := bs.size.z * 0.5 + pad
+					_mark_oriented_box(xform, hx, hz)
+				elif cs.shape is CylinderShape3D:
+					var cy := cs.shape as CylinderShape3D
+					_mark_circle(Vector2(xform.origin.x, xform.origin.z), cy.radius + pad)
+	for c in node.get_children():
+		_mark_obstacles_recursive(c)
+
+func _mark_oriented_box(xform: Transform3D, hx: float, hz: float) -> void:
+	var c := xform.origin
+	var max_r := sqrt(hx * hx + hz * hz) + 0.5
+	var x0 := clampi(int(floor((c.x - max_r - WORLD_MIN_X) / CELL_SIZE)), 0, GRID_W - 1)
+	var x1 := clampi(int(ceil((c.x + max_r - WORLD_MIN_X) / CELL_SIZE)), 0, GRID_W - 1)
+	var z0 := clampi(int(floor((c.z - max_r - WORLD_MIN_Z) / CELL_SIZE)), 0, GRID_H - 1)
+	var z1 := clampi(int(ceil((c.z + max_r - WORLD_MIN_Z) / CELL_SIZE)), 0, GRID_H - 1)
+	var inv := xform.affine_inverse()
+	for gy in range(z0, z1 + 1):
+		var wz := WORLD_MIN_Z + (float(gy) + 0.5) * CELL_SIZE
+		for gx in range(x0, x1 + 1):
+			var wx := WORLD_MIN_X + (float(gx) + 0.5) * CELL_SIZE
+			var lp := inv * Vector3(wx, c.y, wz)
+			if absf(lp.x) <= hx and absf(lp.z) <= hz:
+				_astar.set_point_solid(Vector2i(gx, gy), true)
+
+func _mark_circle(center_xz: Vector2, r: float) -> void:
+	var x0 := clampi(int(floor((center_xz.x - r - WORLD_MIN_X) / CELL_SIZE)), 0, GRID_W - 1)
+	var x1 := clampi(int(ceil((center_xz.x + r - WORLD_MIN_X) / CELL_SIZE)), 0, GRID_W - 1)
+	var z0 := clampi(int(floor((center_xz.y - r - WORLD_MIN_Z) / CELL_SIZE)), 0, GRID_H - 1)
+	var z1 := clampi(int(ceil((center_xz.y + r - WORLD_MIN_Z) / CELL_SIZE)), 0, GRID_H - 1)
+	for gy in range(z0, z1 + 1):
+		var wz := WORLD_MIN_Z + (float(gy) + 0.5) * CELL_SIZE
+		for gx in range(x0, x1 + 1):
+			var wx := WORLD_MIN_X + (float(gx) + 0.5) * CELL_SIZE
+			if Vector2(wx, wz).distance_to(center_xz) <= r:
+				_astar.set_point_solid(Vector2i(gx, gy), true)
+
+func _unblock_circle(center_xz: Vector2, r: float) -> void:
+	var x0 := clampi(int(floor((center_xz.x - r - WORLD_MIN_X) / CELL_SIZE)), 0, GRID_W - 1)
+	var x1 := clampi(int(ceil((center_xz.x + r - WORLD_MIN_X) / CELL_SIZE)), 0, GRID_W - 1)
+	var z0 := clampi(int(floor((center_xz.y - r - WORLD_MIN_Z) / CELL_SIZE)), 0, GRID_H - 1)
+	var z1 := clampi(int(ceil((center_xz.y + r - WORLD_MIN_Z) / CELL_SIZE)), 0, GRID_H - 1)
+	for gy in range(z0, z1 + 1):
+		var wz := WORLD_MIN_Z + (float(gy) + 0.5) * CELL_SIZE
+		for gx in range(x0, x1 + 1):
+			var wx := WORLD_MIN_X + (float(gx) + 0.5) * CELL_SIZE
+			if Vector2(wx, wz).distance_to(center_xz) <= r:
+				_astar.set_point_solid(Vector2i(gx, gy), false)
+				_astar.set_point_weight_scale(Vector2i(gx, gy), 1.0)
+
+func _carve_bridge_deck(center_xz: Vector2, rot_y: float, span: float, _deck_w: float) -> void:
+	# Note: Godot Y-rotation rotates +X to (cos(rot_y), -sin(rot_y)) in XZ plane
+	var dir_x := Vector2(cos(rot_y), -sin(rot_y))
+	var dir_z := Vector2(sin(rot_y), cos(rot_y))
+	var max_r := span * 0.65 + 2.0
+	var x0 := clampi(int(floor((center_xz.x - max_r - WORLD_MIN_X) / CELL_SIZE)), 0, GRID_W - 1)
+	var x1 := clampi(int(ceil((center_xz.x + max_r - WORLD_MIN_X) / CELL_SIZE)), 0, GRID_W - 1)
+	var z0 := clampi(int(floor((center_xz.y - max_r - WORLD_MIN_Z) / CELL_SIZE)), 0, GRID_H - 1)
+	var z1 := clampi(int(ceil((center_xz.y + max_r - WORLD_MIN_Z) / CELL_SIZE)), 0, GRID_H - 1)
+	for gy in range(z0, z1 + 1):
+		var wz := WORLD_MIN_Z + (float(gy) + 0.5) * CELL_SIZE
+		for gx in range(x0, x1 + 1):
+			var wx := WORLD_MIN_X + (float(gx) + 0.5) * CELL_SIZE
+			var rel := Vector2(wx, wz) - center_xz
+			var lx := rel.dot(dir_x)
+			var lz := rel.dot(dir_z)
+			var cell := Vector2i(gx, gy)
+			# 1. SOLID SIDE RAILINGS along the full bridge span so A* NEVER cuts sideways into railings!
+			if absf(lx) <= 5.2 and absf(lz) >= 1.05 and absf(lz) <= 2.35:
+				_astar.set_point_solid(cell, true)
+			# 2. CLEAN WALKABLE CENTER DECK & APPROACH RAMPS ONLY through the open bridge mouths!
+			elif absf(lx) <= 6.2 and absf(lz) <= 0.92:
+				_astar.set_point_solid(cell, false)
+				_astar.set_point_weight_scale(cell, 0.72)
+
+	# Guarantee open approach landing aprons at BOTH mouths of the bridge
+	_unblock_circle(center_xz + dir_x * 6.0, 1.25)
+	_unblock_circle(center_xz - dir_x * 6.0, 1.25)
+
+func world_to_cell(pos: Vector3) -> Vector2i:
+	return Vector2i(
+		clampi(int(floor((pos.x - WORLD_MIN_X) / CELL_SIZE)), 0, GRID_W - 1),
+		clampi(int(floor((pos.z - WORLD_MIN_Z) / CELL_SIZE)), 0, GRID_H - 1)
+	)
+
+func cell_to_world(cell: Vector2i) -> Vector3:
+	return Vector3(
+		WORLD_MIN_X + (float(cell.x) + 0.5) * CELL_SIZE,
+		0.0,
+		WORLD_MIN_Z + (float(cell.y) + 0.5) * CELL_SIZE
+	)
+
+func _nearest_walkable_cell(cell: Vector2i) -> Vector2i:
+	if not _astar.is_point_solid(cell):
+		return cell
+	for radius in range(1, 12):
+		for dy in range(-radius, radius + 1):
+			for dx in range(-radius, radius + 1):
+				if abs(dx) != radius and abs(dy) != radius:
+					continue
+				var c := Vector2i(clampi(cell.x + dx, 0, GRID_W - 1), clampi(cell.y + dy, 0, GRID_H - 1))
+				if not _astar.is_point_solid(c):
+					return c
+	return cell
+
+func find_path(from_pos: Vector3, to_pos: Vector3) -> Array[Vector3]:
+	if not _ready_flag:
+		return [to_pos]
+	var c_start := _nearest_walkable_cell(world_to_cell(from_pos))
+	var c_end := _nearest_walkable_cell(world_to_cell(to_pos))
+	var id_path := _astar.get_id_path(c_start, c_end)
+	if id_path.is_empty():
+		return [to_pos]
+
+	# Simplify path by dropping collinear points for buttery-smooth walking
+	var pts: Array[Vector3] = []
+	for i in range(1, id_path.size()):
+		var cur: Vector2i = id_path[i]
+		if i < id_path.size() - 1:
+			var prev: Vector2i = id_path[i - 1]
+			var nxt: Vector2i = id_path[i + 1]
+			if (cur - prev) == (nxt - cur):
+				continue
+		pts.append(cell_to_world(cur))
+	if pts.is_empty():
+		pts.append(cell_to_world(c_end))
+	return pts
+
+func _river_z_at(x: float) -> float:
+	var pts: Array[Vector2] = [
+		Vector2(-52.0, 17.5), Vector2(-38.0, 15.2), Vector2(-24.0, 11.4),
+		Vector2(-15.5, 9.0), Vector2(-11.2, 10.4), Vector2(-6.8, 13.6),
+		Vector2(0.0, 15.0), Vector2(6.8, 13.6), Vector2(11.2, 10.4),
+		Vector2(15.5, 9.0), Vector2(24.0, 10.6), Vector2(38.0, 11.4), Vector2(52.0, 12.2),
+	]
+	if x <= pts[0].x: return pts[0].y
+	for i in range(pts.size() - 1):
+		if x <= pts[i + 1].x:
+			var p0: Vector2 = pts[max(0, i - 1)]
+			var p1: Vector2 = pts[i]
+			var p2: Vector2 = pts[i + 1]
+			var p3: Vector2 = pts[min(pts.size() - 1, i + 2)]
+			var t := clampf((x - p1.x) / maxf(0.001, p2.x - p1.x), 0.0, 1.0)
+			var t2 := t * t
+			var t3 := t2 * t
+			return 0.5 * (2.0 * p1.y + (-p0.y + p2.y) * t + (2.0 * p0.y - 5.0 * p1.y + 4.0 * p2.y - p3.y) * t2 + (-p0.y + 3.0 * p1.y - 3.0 * p2.y + p3.y) * t3)
+	return pts[pts.size() - 1].y
+
+func _river_dist_at(x: float, z: float) -> float:
+	var rz := _river_z_at(x)
+	var rz_dx := (_river_z_at(x + 0.5) - _river_z_at(x - 0.5))
+	return absf(z - rz) / sqrt(1.0 + rz_dx * rz_dx)

@@ -1,0 +1,7 @@
+# Summer Engine / Godot cache & build logs
+.godot/
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

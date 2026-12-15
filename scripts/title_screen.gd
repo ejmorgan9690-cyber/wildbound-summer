@@ -1,0 +1,438 @@
+extends Control
+
+# Wildbound: Chronicles of Solara — Polished Storybook Title Screen & Character Creator
+# Features independent Top (Jacket/Vest) & Bottom (Pants/Trousers) color customization (6 choices each with color swatches),
+# 6 mature ~18-20yo Hero Presets, live Dialogue Portrait + Playable Hero 4-direction turntable, and Randomize button!
+
+const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
+
+const HERO_PRESETS: Array[Dictionary] = [
+	{"id": "hero-male-1", "label": "Wayfarer M1"},
+	{"id": "hero-male-2", "label": "Scout M2"},
+	{"id": "hero-male-3", "label": "Scholar M3"},
+	{"id": "hero-female-1", "label": "Wayfarer F1"},
+	{"id": "hero-female-2", "label": "Scout F2"},
+	{"id": "hero-female-3", "label": "Scholar F3"},
+]
+
+const DIRS := ["down", "right", "up", "left"]
+const DIR_LABELS := ["Front", "Right", "Back", "Left"]
+
+var _selected_preset: String = "hero-male-1"
+var _selected_top_name: String = "Classic"
+var _selected_bottom_name: String = "Classic"
+var _preview_dir_idx: int = 0
+
+var _name_input: LineEdit
+var _portrait_rect: TextureRect
+var _sprite_rect: TextureRect
+var _portrait_mat: ShaderMaterial
+var _sprite_mat: ShaderMaterial
+var _dir_label: Label
+var _summary_label: Label
+var _preset_buttons: Dictionary = {}
+var _top_buttons: Dictionary = {}
+var _bottom_buttons: Dictionary = {}
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_build_ui()
+	_refresh_preview()
+
+func _make_style(bg: Color, border: Color, radius := 12, bw := 2, pad_x := 16, pad_y := 12) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = pad_x
+	sb.content_margin_right = pad_x
+	sb.content_margin_top = pad_y
+	sb.content_margin_bottom = pad_y
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.34)
+	sb.shadow_size = 6
+	return sb
+
+func _make_btn(txt: String, bg := Color(0.24, 0.19, 0.14), border := Color(0.76, 0.60, 0.32), font_sz := 14) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.add_theme_font_size_override("font_size", font_sz)
+	b.add_theme_color_override("font_color", Color(0.98, 0.94, 0.85))
+	var n := _make_style(bg, border, 8, 2, 10, 7)
+	n.shadow_size = 0
+	var h := _make_style(bg.lightened(0.15), Color(1.0, 0.88, 0.48), 8, 2, 10, 7)
+	h.shadow_size = 0
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", h)
+	return b
+
+func _make_swatch_btn(label_txt: String, swatch_color: Color) -> Button:
+	var b := _make_btn(label_txt, Color(0.20, 0.16, 0.12), Color(0.58, 0.46, 0.28), 13)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(0, 34)
+	var h_st := _make_style(Color(0.30, 0.24, 0.17), Color(1.0, 0.88, 0.48), 8, 2, 10, 7)
+	h_st.content_margin_left = 34
+	h_st.shadow_size = 0
+	b.add_theme_stylebox_override("hover", h_st)
+	b.add_theme_stylebox_override("pressed", h_st)
+	# Crisp rounded color swatch chip pinned to the left side of the button
+	var chip_border := ColorRect.new()
+	chip_border.color = Color(0.96, 0.88, 0.64, 0.85)
+	chip_border.position = Vector2(9, 8)
+	chip_border.size = Vector2(18, 18)
+	chip_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(chip_border)
+
+	var chip := ColorRect.new()
+	chip.color = swatch_color
+	chip.position = Vector2(11, 10)
+	chip.size = Vector2(14, 14)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(chip)
+	return b
+
+func _make_section_header(text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_color_override("font_color", Color(0.98, 0.86, 0.48))
+	row.add_child(lbl)
+	var line := ColorRect.new()
+	line.color = Color(0.76, 0.60, 0.30, 0.35)
+	line.custom_minimum_size = Vector2(0, 2)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(line)
+	return row
+
+func _build_ui() -> void:
+	# 1. Storybook HD-2D Sunmeadow Village Backdrop
+	var bg_tex := TextureRect.new()
+	bg_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_tex.texture = GameState.load_tex("res://assets/textures/title_backdrop.png")
+	add_child(bg_tex)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.07, 0.05, 0.03, 0.58)
+	add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+
+	var main_v := VBoxContainer.new()
+	main_v.custom_minimum_size = Vector2(1060, 650)
+	main_v.add_theme_constant_override("separation", 12)
+	center.add_child(main_v)
+
+	# Title Crest Header
+	var title_box := VBoxContainer.new()
+	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_box.add_theme_constant_override("separation", 2)
+	main_v.add_child(title_box)
+
+	var title := Label.new()
+	title.text = "WILDBOUND: CHRONICLES OF SOLARA"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.52))
+	title.add_theme_color_override("font_outline_color", Color(0.14, 0.08, 0.03))
+	title.add_theme_constant_override("outline_size", 6)
+	title_box.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.text = "Sunmeadow Village  —  True HD-2D Storybook Edition"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 14)
+	subtitle.add_theme_color_override("font_color", Color(0.92, 0.95, 0.84))
+	title_box.add_child(subtitle)
+
+	# Optional Continue Adventure Bar if save exists
+	if GameState.has_save():
+		var cont_panel := PanelContainer.new()
+		cont_panel.add_theme_stylebox_override("panel", _make_style(Color(0.13, 0.25, 0.16, 0.94), Color(0.90, 0.74, 0.34), 12, 2, 16, 8))
+		main_v.add_child(cont_panel)
+		var ch := HBoxContainer.new()
+		ch.add_theme_constant_override("separation", 14)
+		cont_panel.add_child(ch)
+		var cl := Label.new()
+		cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cl.text = "Saved Adventure Found — Continue your journey in Sunmeadow Village"
+		cl.add_theme_font_size_override("font_size", 15)
+		cl.add_theme_color_override("font_color", Color(0.96, 0.96, 0.86))
+		ch.add_child(cl)
+		var cbtn := _make_btn("Continue Adventure ->", Color(0.20, 0.50, 0.26), Color(1.0, 0.88, 0.44), 15)
+		cbtn.pressed.connect(func():
+			GameState.load_game()
+			get_tree().change_scene_to_file("res://scenes/sunmeadow_playable.tscn")
+		)
+		ch.add_child(cbtn)
+
+	# Outer Storybook Frame
+	var card := PanelContainer.new()
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _make_style(Color(0.13, 0.10, 0.07, 0.95), Color(0.88, 0.70, 0.34), 16, 3, 22, 18))
+	main_v.add_child(card)
+
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 24)
+	card.add_child(split)
+
+	# ==========================================================================
+	# LEFT STAGE: LIVE DIALOGUE PORTRAIT + PLAYABLE HERO SHOWCASE
+	# ==========================================================================
+	var left_panel := PanelContainer.new()
+	left_panel.custom_minimum_size = Vector2(410, 0)
+	left_panel.add_theme_stylebox_override("panel", _make_style(Color(0.18, 0.14, 0.10, 0.96), Color(0.62, 0.48, 0.26), 12, 2, 14, 14))
+	split.add_child(left_panel)
+
+	var left := VBoxContainer.new()
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_theme_constant_override("separation", 10)
+	left_panel.add_child(left)
+
+	var stage_hdr := Label.new()
+	stage_hdr.text = "CHARACTER PREVIEW"
+	stage_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stage_hdr.add_theme_font_size_override("font_size", 16)
+	stage_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.48))
+	left.add_child(stage_hdr)
+
+	var prev_row := HBoxContainer.new()
+	prev_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	prev_row.add_theme_constant_override("separation", 12)
+	left.add_child(prev_row)
+
+	# Portrait Card
+	var p_col := VBoxContainer.new()
+	p_col.add_theme_constant_override("separation", 5)
+	prev_row.add_child(p_col)
+	var port_frame := PanelContainer.new()
+	port_frame.add_theme_stylebox_override("panel", _make_style(Color(0.24, 0.19, 0.14), Color(0.84, 0.68, 0.34), 12, 2, 8, 8))
+	p_col.add_child(port_frame)
+	_portrait_rect = TextureRect.new()
+	_portrait_rect.custom_minimum_size = Vector2(166, 250)
+	_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_portrait_mat = ShaderMaterial.new()
+	_portrait_mat.shader = OutfitShader2D
+	_portrait_rect.material = _portrait_mat
+	port_frame.add_child(_portrait_rect)
+	var p_cap := Label.new()
+	p_cap.text = "Dialogue Portrait"
+	p_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p_cap.add_theme_font_size_override("font_size", 12)
+	p_cap.add_theme_color_override("font_color", Color(0.84, 0.78, 0.66))
+	p_col.add_child(p_cap)
+
+	# Full-Body Playable Hero Card
+	var s_col := VBoxContainer.new()
+	s_col.add_theme_constant_override("separation", 5)
+	prev_row.add_child(s_col)
+	var sp_frame := PanelContainer.new()
+	sp_frame.add_theme_stylebox_override("panel", _make_style(Color(0.22, 0.33, 0.18), Color(0.84, 0.68, 0.34), 12, 2, 8, 8))
+	s_col.add_child(sp_frame)
+	_sprite_rect = TextureRect.new()
+	_sprite_rect.custom_minimum_size = Vector2(166, 250)
+	_sprite_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_sprite_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_sprite_mat = ShaderMaterial.new()
+	_sprite_mat.shader = OutfitShader2D
+	_sprite_rect.material = _sprite_mat
+	sp_frame.add_child(_sprite_rect)
+	var s_cap := Label.new()
+	s_cap.text = "In-Game Character"
+	s_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	s_cap.add_theme_font_size_override("font_size", 12)
+	s_cap.add_theme_color_override("font_color", Color(0.84, 0.78, 0.66))
+	s_col.add_child(s_cap)
+
+	# Turntable Controls + Randomize
+	var rot_row := HBoxContainer.new()
+	rot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	rot_row.add_theme_constant_override("separation", 10)
+	left.add_child(rot_row)
+
+	var rl := _make_btn("< Turn", Color(0.26, 0.21, 0.15))
+	rl.pressed.connect(func():
+		_preview_dir_idx = (_preview_dir_idx + 3) % 4
+		_refresh_preview()
+	)
+	rot_row.add_child(rl)
+
+	_dir_label = Label.new()
+	_dir_label.custom_minimum_size = Vector2(72, 0)
+	_dir_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dir_label.add_theme_font_size_override("font_size", 14)
+	_dir_label.add_theme_color_override("font_color", Color(0.98, 0.92, 0.78))
+	rot_row.add_child(_dir_label)
+
+	var rr := _make_btn("Turn >", Color(0.26, 0.21, 0.15))
+	rr.pressed.connect(func():
+		_preview_dir_idx = (_preview_dir_idx + 1) % 4
+		_refresh_preview()
+	)
+	rot_row.add_child(rr)
+
+	var rand_btn := _make_btn("Randomize", Color(0.28, 0.24, 0.38), Color(0.78, 0.66, 0.94))
+	rand_btn.pressed.connect(_on_randomize)
+	rot_row.add_child(rand_btn)
+
+	_summary_label = Label.new()
+	_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_summary_label.add_theme_font_size_override("font_size", 12)
+	_summary_label.add_theme_color_override("font_color", Color(0.82, 0.78, 0.68))
+	left.add_child(_summary_label)
+
+	# ==========================================================================
+	# RIGHT PANEL: NAME + APPEARANCE + INDEPENDENT TOP & BOTTOM COLOR PICKERS
+	# ==========================================================================
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 11)
+	split.add_child(right)
+
+	var sec1 := Label.new()
+	sec1.text = "CREATE YOUR HERO"
+	sec1.add_theme_font_size_override("font_size", 22)
+	sec1.add_theme_color_override("font_color", Color(1.0, 0.90, 0.54))
+	right.add_child(sec1)
+
+	# Hero Name Input
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 12)
+	right.add_child(name_row)
+	var nl := Label.new()
+	nl.text = "Hero Name:"
+	nl.add_theme_font_size_override("font_size", 15)
+	nl.add_theme_color_override("font_color", Color(0.94, 0.89, 0.78))
+	name_row.add_child(nl)
+	_name_input = LineEdit.new()
+	_name_input.text = "EJ"
+	_name_input.placeholder_text = "Enter your name..."
+	_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_input.add_theme_font_size_override("font_size", 16)
+	var le_st := _make_style(Color(0.20, 0.16, 0.12), Color(0.76, 0.60, 0.32), 8, 2, 12, 6)
+	le_st.shadow_size = 0
+	_name_input.add_theme_stylebox_override("normal", le_st)
+	name_row.add_child(_name_input)
+
+	# 1. Appearance Style (6 Hero Presets)
+	right.add_child(_make_section_header("APPEARANCE STYLE"))
+	var pgrid := GridContainer.new()
+	pgrid.columns = 3
+	pgrid.add_theme_constant_override("h_separation", 8)
+	pgrid.add_theme_constant_override("v_separation", 8)
+	right.add_child(pgrid)
+	for pr in HERO_PRESETS:
+		var pid: String = str(pr["id"])
+		var b := _make_btn(str(pr["label"]))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func():
+			_selected_preset = pid
+			_refresh_preview()
+		)
+		pgrid.add_child(b)
+		_preset_buttons[pid] = b
+
+	# 2. Top / Jacket Color (6 Independent Options with Color Swatches!)
+	right.add_child(_make_section_header("TOP / JACKET COLOR  (6 OPTIONS)"))
+	var top_grid := GridContainer.new()
+	top_grid.columns = 3
+	top_grid.add_theme_constant_override("h_separation", 8)
+	top_grid.add_theme_constant_override("v_separation", 8)
+	right.add_child(top_grid)
+	for td in GameState.OUTFIT_TOP_DYES:
+		var tname: String = str(td["name"])
+		var b := _make_swatch_btn(tname, td["swatch"])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func():
+			_selected_top_name = tname
+			_refresh_preview()
+		)
+		top_grid.add_child(b)
+		_top_buttons[tname] = b
+
+	# 3. Bottom / Pants Color (6 Independent Options with Color Swatches!)
+	right.add_child(_make_section_header("BOTTOM / PANTS COLOR  (6 OPTIONS)"))
+	var bot_grid := GridContainer.new()
+	bot_grid.columns = 3
+	bot_grid.add_theme_constant_override("h_separation", 8)
+	bot_grid.add_theme_constant_override("v_separation", 8)
+	right.add_child(bot_grid)
+	for bd in GameState.OUTFIT_BOTTOM_DYES:
+		var bname: String = str(bd["name"])
+		var b := _make_swatch_btn(bname, bd["swatch"])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func():
+			_selected_bottom_name = bname
+			_refresh_preview()
+		)
+		bot_grid.add_child(b)
+		_bottom_buttons[bname] = b
+
+	var sp_v := Control.new()
+	sp_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(sp_v)
+
+	# Begin Adventure Button
+	var start_btn := _make_btn("BEGIN ADVENTURE IN SUNMEADOW VILLAGE ->", Color(0.19, 0.48, 0.24), Color(1.0, 0.88, 0.44), 17)
+	start_btn.custom_minimum_size = Vector2(0, 48)
+	start_btn.pressed.connect(_on_begin_adventure)
+	right.add_child(start_btn)
+
+func _on_randomize() -> void:
+	_selected_preset = str(HERO_PRESETS[randi() % HERO_PRESETS.size()]["id"])
+	_selected_top_name = str(GameState.OUTFIT_TOP_DYES[randi() % GameState.OUTFIT_TOP_DYES.size()]["name"])
+	_selected_bottom_name = str(GameState.OUTFIT_BOTTOM_DYES[randi() % GameState.OUTFIT_BOTTOM_DYES.size()]["name"])
+	_refresh_preview()
+
+func _refresh_preview() -> void:
+	var dir_s: String = DIRS[_preview_dir_idx]
+	_dir_label.text = DIR_LABELS[_preview_dir_idx]
+	_portrait_rect.texture = GameState.load_tex("res://assets/sprites/portrait-%s.png" % _selected_preset)
+	_sprite_rect.texture = GameState.load_tex("res://assets/sprites/%s-%s.png" % [_selected_preset, dir_s])
+	_portrait_rect.modulate = Color.WHITE
+	_sprite_rect.modulate = Color.WHITE
+
+	GameState.apply_outfit_dye_to_material(_portrait_mat, _selected_preset, _selected_top_name, _selected_bottom_name, true)
+	GameState.apply_outfit_dye_to_material(_sprite_mat, _selected_preset, _selected_top_name, _selected_bottom_name, false)
+
+	_summary_label.text = "Top: %s   •   Pants: %s" % [_selected_top_name, _selected_bottom_name]
+
+	for pid in _preset_buttons.keys():
+		var b: Button = _preset_buttons[pid]
+		var active: bool = (pid == _selected_preset)
+		var st := _make_style(Color(0.20, 0.44, 0.24) if active else Color(0.22, 0.17, 0.13), Color(1.0, 0.88, 0.44) if active else Color(0.56, 0.44, 0.26), 8, 2, 10, 7)
+		st.shadow_size = 0
+		b.add_theme_stylebox_override("normal", st)
+
+	for td in GameState.OUTFIT_TOP_DYES:
+		var tn: String = str(td["name"])
+		if not _top_buttons.has(tn): continue
+		var b: Button = _top_buttons[tn]
+		var active: bool = (tn == _selected_top_name)
+		var st := _make_style(Color(0.30, 0.24, 0.14) if active else Color(0.19, 0.15, 0.11), Color(1.0, 0.88, 0.44) if active else Color(0.52, 0.42, 0.26), 8, 3 if active else 2, 10, 7)
+		st.content_margin_left = 34
+		st.shadow_size = 0
+		b.add_theme_stylebox_override("normal", st)
+
+	for bd in GameState.OUTFIT_BOTTOM_DYES:
+		var bn: String = str(bd["name"])
+		if not _bottom_buttons.has(bn): continue
+		var b: Button = _bottom_buttons[bn]
+		var active: bool = (bn == _selected_bottom_name)
+		var st := _make_style(Color(0.30, 0.24, 0.14) if active else Color(0.19, 0.15, 0.11), Color(1.0, 0.88, 0.44) if active else Color(0.52, 0.42, 0.26), 8, 3 if active else 2, 10, 7)
+		st.content_margin_left = 34
+		st.shadow_size = 0
+		b.add_theme_stylebox_override("normal", st)
+
+func _on_begin_adventure() -> void:
+	GameState.reset_new_game(_name_input.text, _selected_preset, _selected_top_name, _selected_bottom_name)
+	get_tree().change_scene_to_file("res://scenes/sunmeadow_playable.tscn")

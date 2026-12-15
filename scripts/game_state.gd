@@ -1,0 +1,547 @@
+extends Node
+
+# Autoload singleton: GameState
+# Holds player character customization, party, RuneScape 1-99 skills, inventory, quests, interiors, and JSON save/load.
+
+signal state_changed
+signal skill_leveled_up(skill_id: String, new_level: int)
+signal skill_unlocked(skill_id: String)
+signal toast_requested(message: String)
+
+const SAVE_PATH := "user://wildbound_save_v1.json"
+const SAVE_VERSION := 1
+
+# Character Customization (from Character Creator!)
+var player_name: String = "EJ"
+var hero_preset: String = "hero-male-1"
+var outfit_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+var outfit_top_name: String = "Classic"
+var outfit_bottom_name: String = "Classic"
+
+# World & Progression
+var gold: int = 120
+var rank: String = "Unbound"
+var starter_chosen: bool = false
+var starter_species: String = ""
+var current_interior_id: String = ""
+var return_world_pos: Vector3 = Vector3(-24.6, 0.0, -10.8)
+var time_of_day: String = "day" # "day" | "dusk" | "night"
+var show_touch_pad: bool = false
+
+# Party (array of Wildkin instance dictionaries)
+var party: Array[Dictionary] = []
+
+# Pack / Inventory (item_id -> quantity)
+var inventory: Dictionary = {
+	"aether_prism": 5,
+	"herb_tonic": 3,
+	"crisp_sunapple": 2,
+	"wooden_rod": 1,
+	"earthworm_bait": 5,
+}
+
+# RuneScape 1-99 Skills (OSRS XP curve!)
+var skills: Dictionary = {
+	"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
+	"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
+	"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": true},
+}
+
+# Story & Quests
+var flags: Dictionary = {
+	"met_aldric": false,
+	"bonded_starter": false,
+	"caught_first_fish": false,
+	"harvested_first_fruit": false,
+}
+
+# ==============================================================================
+# SPECIES & ITEM CATALOGS (Ported from Wildbound rough draft!)
+# ==============================================================================
+const SPECIES_DB: Dictionary = {
+	"bramblet": {
+		"name": "Bramblet", "type": "Verdant", "hp": 34, "atk": 13, "def": 12, "spd": 11,
+		"sprite": "res://assets/sprites/bramblet.png",
+		"moves": [
+			{"name": "Vine Whip", "type": "Verdant", "power": 14},
+			{"name": "Quick Scratch", "type": "Normal", "power": 11},
+			{"name": "Briar Fang", "type": "Verdant", "power": 18},
+		],
+	},
+	"blazeling": {
+		"name": "Blazeling", "type": "Ember", "hp": 31, "atk": 15, "def": 10, "spd": 14,
+		"sprite": "res://assets/sprites/blazeling.png",
+		"moves": [
+			{"name": "Ember Spark", "type": "Ember", "power": 14},
+			{"name": "Flame Dash", "type": "Ember", "power": 18},
+			{"name": "Quick Scratch", "type": "Normal", "power": 11},
+		],
+	},
+	"morphkin": {
+		"name": "Morphkin", "type": "Tide", "hp": 35, "atk": 12, "def": 13, "spd": 12,
+		"sprite": "res://assets/sprites/morphkin.png",
+		"moves": [
+			{"name": "Bubble Jet", "type": "Tide", "power": 14},
+			{"name": "Tidal Splash", "type": "Tide", "power": 18},
+			{"name": "Tail Slap", "type": "Normal", "power": 11},
+		],
+	},
+	"pipmouse": {
+		"name": "Pipmouse", "type": "Normal", "hp": 22, "atk": 9, "def": 8, "spd": 13,
+		"sprite": "res://assets/sprites/pipmouse.png",
+		"moves": [{"name": "Nibble", "type": "Normal", "power": 9}, {"name": "Swift Dash", "type": "Normal", "power": 12}],
+	},
+	"peepchick": {
+		"name": "Peepchick", "type": "Gale", "hp": 21, "atk": 10, "def": 7, "spd": 14,
+		"sprite": "res://assets/sprites/peepchick.png",
+		"moves": [{"name": "Peck", "type": "Gale", "power": 10}, {"name": "Gust Wing", "type": "Gale", "power": 13}],
+	},
+	"cottontuft": {
+		"name": "Cottontuft", "type": "Verdant", "hp": 25, "atk": 8, "def": 10, "spd": 10,
+		"sprite": "res://assets/sprites/cottontuft.png",
+		"moves": [{"name": "Spore Puff", "type": "Verdant", "power": 10}, {"name": "Tackle", "type": "Normal", "power": 9}],
+	},
+	"twigsprout": {
+		"name": "Twigsprout", "type": "Verdant", "hp": 26, "atk": 10, "def": 10, "spd": 9,
+		"sprite": "res://assets/sprites/twigsprout.png",
+		"moves": [{"name": "Leaf Flick", "type": "Verdant", "power": 11}, {"name": "Root Tap", "type": "Verdant", "power": 13}],
+	},
+	"puddletad": {
+		"name": "Puddletad", "type": "Tide", "hp": 24, "atk": 9, "def": 9, "spd": 11,
+		"sprite": "res://assets/sprites/puddletad.png",
+		"moves": [{"name": "Splash", "type": "Tide", "power": 11}, {"name": "Mud Slap", "type": "Normal", "power": 10}],
+	},
+	"dewsnail": {
+		"name": "Dewsnail", "type": "Tide", "hp": 28, "atk": 8, "def": 13, "spd": 6,
+		"sprite": "res://assets/sprites/dewsnail.png",
+		"moves": [{"name": "Water Drop", "type": "Tide", "power": 10}, {"name": "Shell Bump", "type": "Normal", "power": 11}],
+	},
+	"nibblefin": {
+		"name": "Nibblefin", "type": "Tide", "hp": 25, "atk": 11, "def": 9, "spd": 13,
+		"sprite": "res://assets/sprites/nibblefin.png",
+		"moves": [{"name": "Fin Slice", "type": "Tide", "power": 12}, {"name": "Bite", "type": "Normal", "power": 11}],
+	},
+}
+
+const ITEMS_DB: Dictionary = {
+	"aether_prism": {"name": "Aether Prism", "desc": "Binds wild Wildkin in battle.", "price": 25, "sell": 10, "kind": "prism"},
+	"herb_tonic": {"name": "Herb Tonic", "desc": "Restores 35 HP to a Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
+	"super_tonic": {"name": "Super Tonic", "desc": "Restores 90 HP to a Wildkin.", "price": 55, "sell": 22, "kind": "heal", "heal": 90},
+	"crisp_sunapple": {"name": "Crisp Sunapple", "desc": "Equip/Use: Restores 18 HP automatically below 50% HP.", "price": 18, "sell": 7, "kind": "berry", "heal": 18},
+	"blossom_peach": {"name": "Sweet Blossom Peach", "desc": "Equip/Use: Restores 40 HP automatically below 50% HP.", "price": 45, "sell": 18, "kind": "berry", "heal": 40},
+	"sunberry_tart": {"name": "Sunberry Tart", "desc": "Warm bakery treat restoring 50 HP.", "price": 32, "sell": 12, "kind": "heal", "heal": 50},
+	"wooden_rod": {"name": "Willow Fishing Rod", "desc": "Basic fishing pole for Sunmeadow's riverbend.", "price": 40, "sell": 15, "kind": "tool"},
+	"earthworm_bait": {"name": "River Bait", "desc": "Attracts fish & aquatic Wildkin.", "price": 8, "sell": 3, "kind": "bait"},
+	"river_trout": {"name": "Sunmeadow Trout", "desc": "Fresh river trout. Sells well at the Market Square!", "price": 16, "sell": 12, "kind": "fish"},
+	"golden_carp": {"name": "Golden River Carp", "desc": "Prized glittering carp from Sunmeadow River.", "price": 45, "sell": 32, "kind": "fish"},
+}
+
+func reset_new_game(p_name: String, preset: String, top_name: String = "Classic", bottom_name: String = "Classic") -> void:
+	player_name = p_name.strip_edges()
+	if player_name.is_empty():
+		player_name = "EJ"
+	hero_preset = preset
+	outfit_tint = Color.WHITE
+	outfit_top_name = top_name
+	outfit_bottom_name = bottom_name
+	gold = 120
+	rank = "Unbound"
+	starter_chosen = false
+	starter_species = ""
+	current_interior_id = ""
+	return_world_pos = Vector3(-24.6, 0.0, -10.8)
+	party.clear()
+	inventory = {
+		"aether_prism": 5,
+		"herb_tonic": 3,
+		"crisp_sunapple": 2,
+		"wooden_rod": 1,
+		"earthworm_bait": 5,
+	}
+	skills = {
+		"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
+		"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
+		"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": true},
+	}
+	flags = {
+		"met_aldric": false,
+		"bonded_starter": false,
+		"caught_first_fish": false,
+		"harvested_first_fruit": false,
+	}
+	save_game()
+	state_changed.emit()
+
+# ==============================================================================
+# WILDKIN CREATION, HEALING & BONDING
+# ==============================================================================
+func create_wildkin(species_id: String, level: int = 5) -> Dictionary:
+	var sp: Dictionary = SPECIES_DB.get(species_id, SPECIES_DB["bramblet"])
+	var max_hp: int = int(sp["hp"]) + (level - 1) * 4
+	return {
+		"species_id": species_id,
+		"name": sp["name"],
+		"type": sp["type"],
+		"level": level,
+		"xp": 0,
+		"next_xp": level * 35,
+		"hp": max_hp,
+		"max_hp": max_hp,
+		"atk": int(sp["atk"]) + (level - 1) * 2,
+		"def": int(sp["def"]) + (level - 1) * 2,
+		"spd": int(sp["spd"]) + (level - 1) * 2,
+		"held_item": "",
+	}
+
+func choose_starter(species_id: String) -> void:
+	starter_chosen = true
+	starter_species = species_id
+	rank = "Initiate"
+	flags["met_aldric"] = true
+	flags["bonded_starter"] = true
+	party.clear()
+	party.append(create_wildkin(species_id, 5))
+	save_game()
+	state_changed.emit()
+	toast_requested.emit("Bonded with %s! You are now an Initiate of the Wildbound!" % SPECIES_DB[species_id]["name"])
+
+func heal_party_full() -> void:
+	for wk in party:
+		wk["hp"] = wk["max_hp"]
+	state_changed.emit()
+
+func add_item(item_id: String, qty: int = 1) -> void:
+	inventory[item_id] = int(inventory.get(item_id, 0)) + qty
+	state_changed.emit()
+
+func consume_item(item_id: String, qty: int = 1) -> bool:
+	var cur: int = int(inventory.get(item_id, 0))
+	if cur < qty:
+		return false
+	inventory[item_id] = cur - qty
+	if inventory[item_id] <= 0:
+		inventory.erase(item_id)
+	state_changed.emit()
+	return true
+
+# ==============================================================================
+# RUNESCAPE 1-99 SKILL XP CURVE (Exact OSRS progression!)
+# ==============================================================================
+func xp_for_level(lvl: int) -> int:
+	if lvl <= 1:
+		return 0
+	var pts: float = 0.0
+	for i in range(1, lvl):
+		pts += floor(float(i) + 300.0 * pow(2.0, float(i) / 7.0))
+	return int(floor(pts / 4.0))
+
+func add_skill_xp(skill_id: String, amount: int) -> void:
+	if not skills.has(skill_id):
+		return
+	var sk: Dictionary = skills[skill_id]
+	sk["xp"] = int(sk["xp"]) + amount
+	var cur_lvl: int = int(sk["level"])
+	while cur_lvl < 99 and int(sk["xp"]) >= xp_for_level(cur_lvl + 1):
+		cur_lvl += 1
+		sk["level"] = cur_lvl
+		skill_leveled_up.emit(skill_id, cur_lvl)
+	save_game()
+	state_changed.emit()
+
+var _tex_cache: Dictionary = {}
+var _item_icon_cache: Dictionary = {}
+
+# Shared doorway locations matching build_sunmeadow_scene.gd exact doorstep thresholds!
+const BUILDING_DOORS: Array[Dictionary] = [
+	{"id": "wayfarer_lab", "name": "Wildbound Guildhall", "door_xz": Vector2(-10.2, -14.2), "exit_xz": Vector2(-10.0, -12.6)},
+	{"id": "sanctuary_lodge", "name": "Sanctuary Lodge", "door_xz": Vector2(10.3, -14.2), "exit_xz": Vector2(10.0, -12.6)},
+	{"id": "outfitter_shop", "name": "Outfitter Supply Shop", "door_xz": Vector2(-15.5, -1.6), "exit_xz": Vector2(-15.4, 0.2)},
+	{"id": "talia_cottage", "name": "Baker Talia's Hearth Bakery", "door_xz": Vector2(16.0, -1.6), "exit_xz": Vector2(15.8, 0.2)},
+	{"id": "sunmeadow_home", "name": "Your Home Cottage", "door_xz": Vector2(-24.8, -13.2), "exit_xz": Vector2(-24.6, -11.4)},
+	{"id": "rowan_cottage", "name": "Carpenter Rowan's Cottage", "door_xz": Vector2(-33.0, -4.4), "exit_xz": Vector2(-32.4, -2.5)},
+	{"id": "kael_home", "name": "Kael's Family Cottage", "door_xz": Vector2(-29.2, 5.4), "exit_xz": Vector2(-29.0, 3.6)},
+	{"id": "orin_cottage", "name": "Keeper Orin's Lore Cottage", "door_xz": Vector2(24.6, -15.4), "exit_xz": Vector2(24.6, -13.6)},
+	{"id": "fern_cottage", "name": "Herbalist Fern's Cottage", "door_xz": Vector2(33.0, -7.0), "exit_xz": Vector2(32.8, -5.0)},
+	{"id": "pip_cottage", "name": "Miller Pip's Cottage", "door_xz": Vector2(32.0, 4.4), "exit_xz": Vector2(31.8, 2.5)},
+	{"id": "sunmeadow_barn", "name": "Sunmeadow Red Barn", "door_xz": Vector2(-16.2, 22.0), "exit_xz": Vector2(-15.4, 19.8)},
+]
+
+# Shared bench seats around the Central Fountain (each faces INWARD toward the Fountain, seated cleanly in front of bench backrest!)
+const FOUNTAIN_BENCHES: Array[Dictionary] = [
+	{"id": "bench_north", "name": "North Fountain Bench", "pos_xz": Vector2(0.0, -5.0), "front_xz": Vector2(0.0, -3.7), "face_dir": "down", "seat_player": Vector3(-0.42, 0.45, -4.65), "seat_wk": Vector3(0.45, 0.45, -4.65)},
+	{"id": "bench_south", "name": "South Fountain Bench", "pos_xz": Vector2(0.0, 2.7), "front_xz": Vector2(0.0, 1.5), "face_dir": "up", "seat_player": Vector3(-0.45, 0.38, 2.95), "seat_wk": Vector3(0.48, 0.38, 2.95)},
+	{"id": "bench_west", "name": "West Fountain Bench", "pos_xz": Vector2(-4.2, -1.2), "front_xz": Vector2(-2.9, -1.2), "face_dir": "right", "seat_player": Vector3(-3.95, 0.42, -1.48), "seat_wk": Vector3(-3.95, 0.42, -0.58)},
+	{"id": "bench_east", "name": "East Fountain Bench", "pos_xz": Vector2(4.2, -1.2), "front_xz": Vector2(2.9, -1.2), "face_dir": "left", "seat_player": Vector3(3.95, 0.42, -1.48), "seat_wk": Vector3(3.95, 0.42, -0.58)},
+]
+
+# Per-preset garment UV & HSV mask keys (guarantees ZERO bleed between Top, Bottom, skin, hair, and boots!)
+const HERO_GARMENT_KEYS: Dictionary = {
+	"hero-male-1":   {"src_hue": 0.50, "hue_tol": 0.15, "min_sat": 0.10, "max_val": 0.96, "top_max_y": 0.54, "bot_min_y": 0.55, "bot_max_y": 0.81},
+	"hero-male-2":   {"src_hue": 0.34, "hue_tol": 0.14, "min_sat": 0.14, "max_val": 0.96, "top_max_y": 0.57, "bot_min_y": 0.56, "bot_max_y": 0.79},
+	"hero-male-3":   {"src_hue": 0.60, "hue_tol": 0.15, "min_sat": 0.16, "max_val": 0.96, "top_max_y": 0.72, "bot_min_y": 0.55, "bot_max_y": 0.79},
+	"hero-female-1": {"src_hue": 0.50, "hue_tol": 0.15, "min_sat": 0.10, "max_val": 0.96, "top_max_y": 0.50, "bot_min_y": 0.52, "bot_max_y": 0.81},
+	"hero-female-2": {"src_hue": 0.59, "hue_tol": 0.15, "min_sat": 0.14, "max_val": 0.96, "top_max_y": 0.57, "bot_min_y": 0.56, "bot_max_y": 0.80},
+	"hero-female-3": {"src_hue": 0.985, "hue_tol": 0.055, "min_sat": 0.34, "max_val": 0.78, "top_max_y": 0.57, "bot_min_y": 0.56, "bot_max_y": 0.80},
+}
+
+# 6 Independent Top / Jacket Colors
+const OUTFIT_TOP_DYES: Array[Dictionary] = [
+	{"name": "Classic",     "enabled": 0.0, "dst_hue": 0.50, "sat_mult": 1.00, "val_mult": 1.00, "swatch": Color(0.28, 0.58, 0.58)},
+	{"name": "Emerald",     "enabled": 1.0, "dst_hue": 0.36, "sat_mult": 1.22, "val_mult": 0.92, "swatch": Color(0.18, 0.62, 0.30)},
+	{"name": "Cobalt",      "enabled": 1.0, "dst_hue": 0.61, "sat_mult": 1.32, "val_mult": 0.98, "swatch": Color(0.20, 0.44, 0.88)},
+	{"name": "Crimson",     "enabled": 1.0, "dst_hue": 0.98, "sat_mult": 1.42, "val_mult": 0.96, "swatch": Color(0.82, 0.20, 0.24)},
+	{"name": "Sunlit Gold", "enabled": 1.0, "dst_hue": 0.11, "sat_mult": 1.40, "val_mult": 1.18, "swatch": Color(0.92, 0.68, 0.18)},
+	{"name": "Amethyst",    "enabled": 1.0, "dst_hue": 0.78, "sat_mult": 1.32, "val_mult": 0.96, "swatch": Color(0.58, 0.28, 0.82)},
+]
+
+# 6 Independent Bottom / Pants Colors
+const OUTFIT_BOTTOM_DYES: Array[Dictionary] = [
+	{"name": "Classic",  "enabled": 0.0, "dst_hue": 0.60, "dst_sat": 0.26, "val_mult": 1.00, "swatch": Color(0.28, 0.33, 0.40)},
+	{"name": "Indigo",   "enabled": 1.0, "dst_hue": 0.62, "dst_sat": 0.62, "val_mult": 1.18, "swatch": Color(0.20, 0.36, 0.72)},
+	{"name": "Forest",   "enabled": 1.0, "dst_hue": 0.35, "dst_sat": 0.54, "val_mult": 1.12, "swatch": Color(0.20, 0.46, 0.26)},
+	{"name": "Burgundy", "enabled": 1.0, "dst_hue": 0.97, "dst_sat": 0.60, "val_mult": 1.16, "swatch": Color(0.58, 0.18, 0.24)},
+	{"name": "Khaki",    "enabled": 1.0, "dst_hue": 0.10, "dst_sat": 0.36, "val_mult": 1.72, "swatch": Color(0.72, 0.60, 0.40)},
+	{"name": "Charcoal", "enabled": 1.0, "dst_hue": 0.60, "dst_sat": 0.08, "val_mult": 0.62, "swatch": Color(0.16, 0.17, 0.19)},
+]
+
+func get_top_dye(dye_name: String) -> Dictionary:
+	for d in OUTFIT_TOP_DYES:
+		if str(d["name"]) == dye_name:
+			return d
+	return OUTFIT_TOP_DYES[0]
+
+func get_bottom_dye(dye_name: String) -> Dictionary:
+	for d in OUTFIT_BOTTOM_DYES:
+		if str(d["name"]) == dye_name:
+			return d
+	return OUTFIT_BOTTOM_DYES[0]
+
+func apply_outfit_dye_to_material(mat: ShaderMaterial, preset_id: String, top_name: String, bottom_name: String = "Classic", portrait_mode: bool = false) -> void:
+	if mat == null:
+		return
+	var gkey: Dictionary = HERO_GARMENT_KEYS.get(preset_id, HERO_GARMENT_KEYS["hero-male-1"])
+	var td: Dictionary = get_top_dye(top_name)
+	var bd: Dictionary = get_bottom_dye(bottom_name)
+
+	mat.set_shader_parameter("is_portrait", 1.0 if portrait_mode else 0.0)
+	mat.set_shader_parameter("top_enabled", float(td["enabled"]))
+	mat.set_shader_parameter("top_src_hue", float(gkey["src_hue"]))
+	mat.set_shader_parameter("top_hue_tol", float(gkey["hue_tol"]))
+	mat.set_shader_parameter("top_min_sat", float(gkey["min_sat"]))
+	mat.set_shader_parameter("top_max_val", float(gkey["max_val"]))
+	mat.set_shader_parameter("top_max_y", float(gkey["top_max_y"]))
+	mat.set_shader_parameter("top_dst_hue", float(td["dst_hue"]))
+	mat.set_shader_parameter("top_dst_sat_mult", float(td["sat_mult"]))
+	mat.set_shader_parameter("top_dst_val_mult", float(td["val_mult"]))
+
+	mat.set_shader_parameter("bot_enabled", float(bd["enabled"]))
+	mat.set_shader_parameter("bot_min_y", float(gkey["bot_min_y"]))
+	mat.set_shader_parameter("bot_max_y", float(gkey["bot_max_y"]))
+	mat.set_shader_parameter("bot_dst_hue", float(bd["dst_hue"]))
+	mat.set_shader_parameter("bot_dst_sat", float(bd["dst_sat"]))
+	mat.set_shader_parameter("bot_dst_val_mult", float(bd["val_mult"]))
+
+func load_tex(res_path: String) -> Texture2D:
+	if _tex_cache.has(res_path):
+		return _tex_cache[res_path]
+	var tex: Texture2D = null
+	if ResourceLoader.exists(res_path):
+		tex = load(res_path) as Texture2D
+	if tex == null:
+		var abs_path := ProjectSettings.globalize_path(res_path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.load_from_file(abs_path)
+			if img != null:
+				img.generate_mipmaps()
+				tex = ImageTexture.create_from_image(img)
+	if tex != null:
+		_tex_cache[res_path] = tex
+	return tex
+
+func get_item_icon(item_id: String) -> Texture2D:
+	if _item_icon_cache.has(item_id):
+		return _item_icon_cache[item_id]
+	if item_id == "aether_prism":
+		var ptex := load_tex("res://assets/sprites/aether-prism.png")
+		if ptex != null:
+			_item_icon_cache[item_id] = ptex
+			return ptex
+	# Crisp 32x32 hand-crafted pixel/storybook item icons (actual item shapes, never plain circles!)
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	match item_id:
+		"herb_tonic", "super_tonic":
+			var liq := Color(0.24, 0.78, 0.36) if item_id == "herb_tonic" else Color(0.22, 0.62, 0.96)
+			var glass := Color(0.84, 0.93, 0.98)
+			var cork := Color(0.68, 0.46, 0.24)
+			for y in range(4, 9):
+				for x in range(13, 19): img.set_pixel(x, y, cork)
+			for y in range(9, 13):
+				for x in range(12, 20): img.set_pixel(x, y, glass)
+			for y in range(13, 28):
+				for x in range(8, 24):
+					var dx := absf(x - 15.5)
+					var dy := absf(y - 20.5)
+					if dx * dx * 0.9 + dy * dy * 0.85 <= 56.0:
+						img.set_pixel(x, y, liq if y >= 17 else glass)
+			for y in range(16, 22): img.set_pixel(11, y, Color(1, 1, 1, 0.7))
+		"crisp_sunapple", "blossom_peach":
+			var body := Color(0.90, 0.24, 0.18) if item_id == "crisp_sunapple" else Color(0.98, 0.62, 0.68)
+			var hi := Color(1.0, 0.76, 0.42) if item_id == "crisp_sunapple" else Color(1.0, 0.86, 0.88)
+			for y in range(10, 28):
+				for x in range(7, 25):
+					var dx := (x - 15.5)
+					var dy := (y - 19.0)
+					if dx * dx + dy * dy <= 64.0 and not (y < 12 and absf(dx) < 2.2):
+						img.set_pixel(x, y, hi if (x < 14 and y < 18) else body)
+			for y in range(5, 11): img.set_pixel(15, y, Color(0.45, 0.26, 0.12)); img.set_pixel(16, y, Color(0.45, 0.26, 0.12))
+			for y in range(6, 11):
+				for x in range(17, 23):
+					if (x - 17) + (y - 6) <= 6: img.set_pixel(x, y, Color(0.30, 0.74, 0.26))
+		"sunberry_tart":
+			var crust := Color(0.84, 0.60, 0.28)
+			var jam := Color(0.82, 0.20, 0.36)
+			for y in range(14, 26):
+				for x in range(5, 27):
+					var dx := (x - 15.5) / 10.5
+					var dy := (y - 20.0) / 5.5
+					if dx * dx + dy * dy <= 1.0:
+						img.set_pixel(x, y, jam if (y < 19 and absf(x - 15.5) < 7.5) else crust)
+		"wooden_rod":
+			var wood := Color(0.60, 0.38, 0.18)
+			for i in range(22):
+				var x := 5 + i
+				var y := 27 - i
+				if x < 31 and y > 2:
+					img.set_pixel(x, y, wood); img.set_pixel(x + 1, y, wood)
+			for y in range(6, 22): img.set_pixel(26, y, Color(0.85, 0.94, 1.0))
+			for x in range(24, 28): img.set_pixel(x, 22, Color(0.95, 0.26, 0.22))
+			for x in range(24, 28): img.set_pixel(x, 23, Color(1.0, 1.0, 1.0))
+		"earthworm_bait":
+			var jar := Color(0.76, 0.54, 0.32)
+			var lid := Color(0.42, 0.28, 0.16)
+			for y in range(8, 12):
+				for x in range(10, 22): img.set_pixel(x, y, lid)
+			for y in range(12, 26):
+				for x in range(9, 23): img.set_pixel(x, y, jar)
+			for x in range(12, 20): img.set_pixel(x, 18, Color(0.92, 0.56, 0.56)); img.set_pixel(x, 19, Color(0.92, 0.56, 0.56))
+		"river_trout", "golden_carp":
+			var body := Color(0.40, 0.72, 0.84) if item_id == "river_trout" else Color(0.96, 0.74, 0.16)
+			var belly := Color(0.86, 0.94, 0.96) if item_id == "river_trout" else Color(1.0, 0.92, 0.58)
+			for y in range(11, 22):
+				for x in range(8, 25):
+					var dx := (x - 16.0) / 8.5
+					var dy := (y - 16.5) / 5.0
+					if dx * dx + dy * dy <= 1.0:
+						img.set_pixel(x, y, belly if y > 17 else body)
+			for y in range(12, 21):
+				for x in range(4, 9):
+					if absf(y - 16.5) <= float(9 - x): img.set_pixel(x, y, body.darkened(0.15))
+			img.set_pixel(21, 14, Color(0.1, 0.1, 0.15))
+		_:
+			for y in range(8, 24):
+				for x in range(8, 24): img.set_pixel(x, y, Color(0.85, 0.72, 0.32))
+	var tex := ImageTexture.create_from_image(img)
+	_item_icon_cache[item_id] = tex
+	return tex
+
+func gain_wildkin_xp(wk: Dictionary, amount: int) -> bool:
+	wk["xp"] = int(wk.get("xp", 0)) + amount
+	var leveled := false
+	while int(wk["xp"]) >= int(wk.get("next_xp", 35)):
+		wk["xp"] = int(wk["xp"]) - int(wk.get("next_xp", 35))
+		wk["level"] = int(wk["level"]) + 1
+		wk["next_xp"] = int(wk["level"]) * 35
+		wk["max_hp"] = int(wk["max_hp"]) + 4
+		wk["hp"] = wk["max_hp"]
+		wk["atk"] = int(wk["atk"]) + 2
+		wk["def"] = int(wk["def"]) + 2
+		wk["spd"] = int(wk["spd"]) + 2
+		leveled = true
+	state_changed.emit()
+	return leveled
+
+func get_active_quest_text() -> String:
+	if not starter_chosen:
+		return "Visit Guildmaster Aldric inside the NW Wildbound Guildhall for your Bonding Rite"
+	if not flags.get("harvested_first_fruit", false):
+		return "Shake a fruit tree in Sunmeadow Village to practice Harvesting"
+	if not flags.get("caught_first_fish", false):
+		return "Cast your fishing rod by Sunmeadow River to catch a fish or Wildkin"
+	return "Explore Sunmeadow Village, train your Wildkin, and level up your skills!"
+
+func type_multiplier(move_type: String, target_type: String) -> float:
+	if move_type == "Verdant" and target_type == "Tide": return 1.5
+	if move_type == "Tide" and target_type == "Ember": return 1.5
+	if move_type == "Ember" and target_type == "Verdant": return 1.5
+	if move_type == "Verdant" and target_type == "Ember": return 0.65
+	if move_type == "Tide" and target_type == "Verdant": return 0.65
+	if move_type == "Ember" and target_type == "Tide": return 0.65
+	return 1.0
+
+# ==============================================================================
+# VERSIONED JSON SAVE / LOAD (user://)
+# ==============================================================================
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+func save_game() -> void:
+	var data := {
+		"version": SAVE_VERSION,
+		"player_name": player_name,
+		"hero_preset": hero_preset,
+		"outfit_tint": var_to_str(outfit_tint),
+		"outfit_top_name": outfit_top_name,
+		"outfit_bottom_name": outfit_bottom_name,
+		"gold": gold,
+		"rank": rank,
+		"starter_chosen": starter_chosen,
+		"starter_species": starter_species,
+		"return_world_pos": var_to_str(return_world_pos),
+		"party": party,
+		"inventory": inventory,
+		"skills": skills,
+		"flags": flags,
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(data, "\t"))
+		f.close()
+
+func load_game() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = parsed
+	player_name = str(d.get("player_name", "EJ"))
+	hero_preset = str(d.get("hero_preset", "hero-male-1"))
+	var tint_v: Variant = str_to_var(str(d.get("outfit_tint", "Color(1, 1, 1, 1)")))
+	if tint_v is Color:
+		outfit_tint = tint_v
+	outfit_top_name = str(d.get("outfit_top_name", d.get("outfit_tint_name", "Classic")))
+	outfit_bottom_name = str(d.get("outfit_bottom_name", "Classic"))
+	gold = int(d.get("gold", 120))
+	rank = str(d.get("rank", "Unbound"))
+	starter_chosen = bool(d.get("starter_chosen", false))
+	starter_species = str(d.get("starter_species", ""))
+	var pos_v: Variant = str_to_var(str(d.get("return_world_pos", "Vector3(0, 0, 4.2)")))
+	if pos_v is Vector3:
+		return_world_pos = pos_v
+	party.clear()
+	for wk in d.get("party", []):
+		if typeof(wk) == TYPE_DICTIONARY:
+			party.append(wk)
+	if typeof(d.get("inventory", null)) == TYPE_DICTIONARY:
+		inventory = d["inventory"]
+	if typeof(d.get("skills", null)) == TYPE_DICTIONARY:
+		skills = d["skills"]
+	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
+		flags = d["flags"]
+	state_changed.emit()
+	return true
