@@ -473,11 +473,11 @@ func _attach_exterior_window_glows(play_cam: Camera3D) -> void:
 			var mi := MeshInstance3D.new()
 			mi.name = "WindowGlow_%d" % w_idx
 			var qm := QuadMesh.new()
-			qm.size = Vector2(r.size.x * sp.pixel_size * 1.45, r.size.y * sp.pixel_size * 1.45)
+			qm.size = Vector2(r.size.x * sp.pixel_size * 1.22, r.size.y * sp.pixel_size * 1.22)
 			mi.mesh = qm
 			var mat := StandardMaterial3D.new()
 			mat.albedo_texture = glow_tex
-			mat.albedo_color = Color(1.0, 0.84, 0.42, 0.0)
+			mat.albedo_color = Color(1.0, 0.78, 0.34, 0.0)
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1418,10 +1418,10 @@ func _apply_time_of_day() -> void:
 		if lf:
 			lf.visible = lamp_on
 
-	# Cozy warm glowing home windows at Dusk & Night (OFF during Day!)
+	# Cozy warm glowing home windows at Dusk & Night (subtle candlelit warmth, OFF during Day!)
 	var win_on := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night")
-	var win_a := 0.44 if GameState.time_of_day == "dusk" else (0.86 if GameState.time_of_day == "night" else 0.0)
-	var win_lmult := 0.48 if GameState.time_of_day == "dusk" else (1.0 if GameState.time_of_day == "night" else 0.0)
+	var win_a := 0.22 if GameState.time_of_day == "dusk" else (0.42 if GameState.time_of_day == "night" else 0.0)
+	var win_lmult := 0.28 if GameState.time_of_day == "dusk" else (0.55 if GameState.time_of_day == "night" else 0.0)
 	for wg in _window_glows:
 		for mi in wg["meshes"]:
 			(mi as MeshInstance3D).visible = win_on
@@ -1452,13 +1452,13 @@ func _process(delta: float) -> void:
 				var base_e := float(ldata.get("dusk_e", 1.65)) if is_dusk else float(ldata.get("night_e", 3.10))
 				var flick_amp := base_e * 0.09
 				lt.light_energy = base_e + sin(t * 7.2 + float(ldata["phase"])) * flick_amp + cos(t * 11.5 + float(ldata["phase"])) * (flick_amp * 0.45)
-		var base_wa := 0.44 if is_dusk else 0.86
-		var base_wl := 0.48 if is_dusk else 1.0
+		var base_wa := 0.22 if is_dusk else 0.42
+		var base_wl := 0.28 if is_dusk else 0.55
 		for wg in _window_glows:
 			var ph := float(wg["phase"])
-			var shimmer := sin(t * 3.4 + ph) * 0.055 + cos(t * 6.1 + ph * 1.4) * 0.03
+			var shimmer := sin(t * 3.4 + ph) * 0.032 + cos(t * 6.1 + ph * 1.4) * 0.018
 			for mt in wg["mats"]:
-				(mt as StandardMaterial3D).albedo_color.a = clampf(base_wa + shimmer, 0.15, 0.96)
+				(mt as StandardMaterial3D).albedo_color.a = clampf(base_wa + shimmer, 0.10, 0.56)
 			var wlt: OmniLight3D = wg["light"]
 			if wlt:
 				wlt.light_energy = float(wg["night_e"]) * base_wl * (1.0 + shimmer * 1.1)
