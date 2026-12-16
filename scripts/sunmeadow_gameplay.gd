@@ -102,6 +102,7 @@ func _ready() -> void:
 	player.wild_grass_step.connect(_on_wild_grass_encounter)
 
 	# Populate living village NPCs, interactive triggers, grazing farm animals, lamps & see-through occluders
+	_upgrade_river_water_texture()
 	_spawn_village_npcs()
 	_register_world_interactables()
 	_cache_ambient_animals()
@@ -110,6 +111,17 @@ func _ready() -> void:
 
 	if not GameState.starter_chosen:
 		hud.show_toast("Welcome to Sunmeadow Village, %s! Head to the NW Wildbound Guildhall to meet Guildmaster Aldric." % GameState.player_name)
+
+func _upgrade_river_water_texture() -> void:
+	var river := get_node_or_null("RiverWater") as MeshInstance3D
+	if river == null:
+		return
+	var smat := river.material_override as ShaderMaterial
+	if smat == null:
+		return
+	var tex := GameState.load_tex("res://assets/textures/tex-water-storybook.jpg")
+	if tex != null:
+		smat.set_shader_parameter("tex_water", tex)
 
 func _sample_ground_y(x: float, z: float) -> float:
 	if z < -19.0:
@@ -597,7 +609,7 @@ func _on_player_interact(target: Dictionary) -> void:
 			var ex: Vector2 = d["exit_xz"]
 			GameState.return_world_pos = Vector3(ex.x, 0.0, ex.y)
 			GameState.save_game()
-			get_tree().change_scene_to_file("res://scenes/interior_room.tscn")
+			_enter_interior_instant()
 
 		"npc":
 			var nd: Dictionary = target["npc_data"]
@@ -667,6 +679,48 @@ func _on_wild_grass_encounter() -> void:
 	var pool := ["pipmouse", "peepchick", "cottontuft", "twigsprout"]
 	var sp_id: String = pool[randi() % pool.size()]
 	hud.start_wild_battle(sp_id, randi_range(2, 4))
+
+# ==============================================================================
+# ZERO-LOAD INSTANT BUILDING ENTER / EXIT (KEEPS SUNMEADOW CACHED IN MEMORY!)
+# ==============================================================================
+func _enter_interior_instant() -> void:
+	GameState.play_quick_door_fade(0.20)
+	player.reset_navigation()
+	player.input_locked = true
+	var play_cam := get_node_or_null("GameplayCamera") as Camera3D
+	if play_cam != null:
+		play_cam.current = false
+	if hud != null:
+		hud.visible = false
+	visible = false
+	process_mode = Node.PROCESS_MODE_DISABLED
+	GameState.cached_overworld = self
+
+	var interior_scene := load("res://scenes/interior_room.tscn") as PackedScene
+	if interior_scene != null:
+		var inst := interior_scene.instantiate()
+		get_tree().root.add_child(inst)
+		get_tree().current_scene = inst
+
+func resume_from_interior() -> void:
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = true
+	get_tree().current_scene = self
+	var ret := GameState.return_world_pos
+	if ret.length() < 0.01:
+		ret = Vector3(-24.6, 0.0, -10.8)
+	player.reset_navigation()
+	player.input_locked = false
+	player.global_position = Vector3(ret.x, _sample_ground_y(ret.x, ret.z) + 0.15, ret.z)
+	player.face_toward_xz(Vector2(ret.x, ret.z + 2.0))
+	player._refresh_follower_visuals()
+	player.snap_follower_beside(Vector3(-0.95, 0.0, 0.45))
+	var play_cam := get_node_or_null("GameplayCamera") as Camera3D
+	if play_cam != null:
+		player.attach_camera(play_cam)
+	if hud != null:
+		hud.visible = true
+		hud._refresh_top_bar()
 
 # ==============================================================================
 # DAY / DUSK / NIGHT LIGHTING CYCLE & SUBTLE AMBIENT MOTION

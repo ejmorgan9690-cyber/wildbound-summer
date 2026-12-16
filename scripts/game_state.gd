@@ -27,6 +27,9 @@ var current_interior_id: String = ""
 var return_world_pos: Vector3 = Vector3(-24.6, 0.0, -10.8)
 var time_of_day: String = "day" # "day" | "dusk" | "night"
 var show_touch_pad: bool = false
+var cached_overworld: Node3D = null
+var _fade_layer: CanvasLayer = null
+var _fade_rect: ColorRect = null
 
 # Party (array of Wildkin instance dictionaries)
 var party: Array[Dictionary] = []
@@ -268,11 +271,30 @@ const BUILDING_DOORS: Array[Dictionary] = [
 
 # Shared bench seats around the Central Fountain (each faces INWARD toward the Fountain, seated cleanly ON the bench plank!)
 const FOUNTAIN_BENCHES: Array[Dictionary] = [
-	{"id": "bench_north", "name": "North Fountain Bench", "pos_xz": Vector2(0.0, -5.0), "front_xz": Vector2(0.0, -3.7), "face_dir": "down", "seat_player": Vector3(-0.42, 0.04, -4.82), "seat_wk": Vector3(0.45, 0.42, -4.82)},
-	{"id": "bench_south", "name": "South Fountain Bench", "pos_xz": Vector2(0.0, 2.7), "front_xz": Vector2(0.0, 1.4), "face_dir": "up", "seat_player": Vector3(-0.42, 0.16, 2.34), "seat_wk": Vector3(0.45, 0.48, 2.34)},
-	{"id": "bench_west", "name": "West Fountain Bench", "pos_xz": Vector2(-4.2, -1.2), "front_xz": Vector2(-2.9, -1.2), "face_dir": "right", "seat_player": Vector3(-4.06, 0.04, -1.22), "seat_wk": Vector3(-4.02, 0.42, -0.56)},
-	{"id": "bench_east", "name": "East Fountain Bench", "pos_xz": Vector2(4.2, -1.2), "front_xz": Vector2(2.9, -1.2), "face_dir": "left", "seat_player": Vector3(4.06, 0.04, -1.22), "seat_wk": Vector3(4.02, 0.42, -0.56)},
+	{"id": "bench_north", "name": "North Fountain Bench", "pos_xz": Vector2(0.0, -5.0), "front_xz": Vector2(0.0, -3.7), "face_dir": "down", "seat_player": Vector3(-0.42, 0.08, -4.82), "seat_wk": Vector3(0.45, 0.42, -4.82)},
+	{"id": "bench_south", "name": "South Fountain Bench", "pos_xz": Vector2(0.0, 2.7), "front_xz": Vector2(0.0, 1.4), "face_dir": "up", "seat_player": Vector3(-0.42, 0.44, 2.38), "seat_wk": Vector3(0.45, 0.70, 2.24)},
+	{"id": "bench_west", "name": "West Fountain Bench", "pos_xz": Vector2(-4.2, -1.2), "front_xz": Vector2(-2.9, -1.2), "face_dir": "right", "seat_player": Vector3(-4.06, 0.08, -1.22), "seat_wk": Vector3(-4.12, 0.52, -0.78)},
+	{"id": "bench_east", "name": "East Fountain Bench", "pos_xz": Vector2(4.2, -1.2), "front_xz": Vector2(2.9, -1.2), "face_dir": "left", "seat_player": Vector3(4.06, 0.08, -1.22), "seat_wk": Vector3(4.12, 0.52, -0.78)},
 ]
+
+func clear_cached_overworld() -> void:
+	if is_instance_valid(cached_overworld):
+		cached_overworld.queue_free()
+	cached_overworld = null
+
+func play_quick_door_fade(duration: float = 0.22) -> void:
+	if _fade_layer == null or not is_instance_valid(_fade_layer):
+		_fade_layer = CanvasLayer.new()
+		_fade_layer.layer = 120
+		add_child(_fade_layer)
+		_fade_rect = ColorRect.new()
+		_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fade_rect.color = Color(0.08, 0.06, 0.04, 0.0)
+		_fade_layer.add_child(_fade_rect)
+	_fade_rect.color = Color(0.08, 0.06, 0.04, 0.88)
+	var tw := create_tween()
+	tw.tween_property(_fade_rect, "color:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 # Per-preset garment UV & HSV mask keys (guarantees ZERO bleed between Top, Bottom, skin, hair, and boots!)
 const HERO_GARMENT_KEYS: Dictionary = {

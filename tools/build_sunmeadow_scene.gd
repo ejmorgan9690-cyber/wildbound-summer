@@ -874,7 +874,7 @@ func _build_river_water(root: Node3D) -> void:
 	var wshader := load("res://shaders/river_water.gdshader") as Shader
 	var wmat := ShaderMaterial.new()
 	wmat.shader = wshader
-	wmat.set_shader_parameter("tex_water", _load_tex("res://assets/textures/tex-water.jpg"))
+	wmat.set_shader_parameter("tex_water", _load_tex("res://assets/textures/tex-water-storybook.jpg"))
 
 	var water := MeshInstance3D.new()
 	water.name = "RiverWater"

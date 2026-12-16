@@ -15,6 +15,8 @@ const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 const MOVE_SPEED := 4.65
 const RUN_SPEED := 6.15
 const HERO_WORLD_SCALE := 1.00
+const INTERIOR_HERO_SCALE := 1.45
+const INTERIOR_FOLLOWER_SCALE := 1.36
 const GRAVITY := 24.0
 const WATER_GUARD_Y := -0.60
 const STRIDE_DIST := 0.56 # Distance-driven footstep dust cadence (zero ice skating!)
@@ -62,6 +64,8 @@ var _last_pinch_dist: float = 0.0
 
 func _ready() -> void:
 	name = "Player"
+	collision_layer = 1
+	collision_mask = 3
 	floor_max_angle = deg_to_rad(52.0)
 	floor_snap_length = 0.50
 	wall_min_slide_angle = deg_to_rad(10.0)
@@ -69,7 +73,7 @@ func _ready() -> void:
 	# Collision Capsule sized for clean doorways, tight bridge rails & solid fountain/fences
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.38
+	cap.radius = 0.30 if is_interior_mode else 0.38
 	cap.height = 1.45
 	col.shape = cap
 	col.position = Vector3(0.0, 0.725, 0.0)
@@ -78,7 +82,7 @@ func _ready() -> void:
 	# Real Rigged 3D Cel-Shaded Hero (Skeleton3D + 60 FPS AnimationTree: Idle / Walk / Run / Sit!)
 	_hero_model = HeroModelScript.new()
 	_hero_model.name = "HeroModel3D"
-	_hero_model.scale = Vector3.ONE * HERO_WORLD_SCALE
+	_hero_model.scale = Vector3.ONE * (INTERIOR_HERO_SCALE if is_interior_mode else HERO_WORLD_SCALE)
 	add_child(_hero_model)
 	_hero_model.set_outline_width(0.0060)
 	_refresh_hero_visuals()
@@ -135,6 +139,7 @@ func _ready() -> void:
 	_follower_root = Node3D.new()
 	_follower_root.name = "WildkinFollower"
 	_follower_root.top_level = true
+	_follower_root.scale = Vector3.ONE * (INTERIOR_FOLLOWER_SCALE if is_interior_mode else 1.0)
 	add_child(_follower_root)
 
 	_follower_sprite = Sprite3D.new()
@@ -261,6 +266,24 @@ func snap_follower_beside(offset := Vector3(0.85, 0.0, 0.15)) -> void:
 	if _follower_root != null:
 		_follower_root.global_position = global_position + offset
 
+func set_interior_visual_scale(hero_scale: float, follower_scale: float) -> void:
+	if _hero_model != null:
+		_hero_model.scale = Vector3.ONE * hero_scale
+	if _follower_root != null:
+		_follower_root.scale = Vector3.ONE * follower_scale
+
+func reset_navigation() -> void:
+	_has_click_target = false
+	_path_waypoints.clear()
+	_pending_interact = {}
+	velocity = Vector3.ZERO
+	is_sitting = false
+	current_bench = {}
+	if _target_ring != null:
+		_target_ring.visible = false
+	if _hero_model != null:
+		_hero_model.set_locomotion(0.0, false, false)
+
 func face_toward_xz(target_xz: Vector2) -> void:
 	var dx := target_xz.x - global_position.x
 	var dz := target_xz.y - global_position.z
@@ -332,6 +355,8 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 
 	# 1. Screen-Space Direct NPC Body Click Check FIRST (clicking hat, face, torso, OR boots always hits the NPC!)
 	var clicked_obj := _find_screen_clicked_npc(screen_pos)
+	if clicked_obj.is_empty():
+		clicked_obj = _find_screen_clicked_portal(screen_pos)
 	var hit_pos := Vector3.ZERO
 	if not clicked_obj.is_empty():
 		var live_xz: Vector2 = clicked_obj["pos_xz"]
@@ -343,6 +368,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		var ray_to := ray_from + ray_dir * 160.0
 		var space := get_world_3d().direct_space_state
 		var query := PhysicsRayQueryParameters3D.create(ray_from, ray_to)
+		query.collision_mask = 1
 		query.exclude = [get_rid()]
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():
@@ -355,9 +381,19 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		var walk_xz: Vector2 = clicked_obj.get("walk_xz", clicked_obj["pos_xz"])
 		var ring_xz: Vector2 = clicked_obj.get("ring_xz", clicked_obj["pos_xz"])
 		var ring_y: float = float(clicked_obj.get("pos_y", maxf(hit_pos.y, 0.0)))
+		var clicked_kind := str(clicked_obj.get("kind", ""))
+
+		# For Interior Exit Rugs & Staircases: if already standing on/near the rug or steps, trigger immediately!
+		if clicked_kind in ["exit_door", "stairs_up", "stairs_down"]:
+			var p_xz0 := Vector2(global_position.x, global_position.z)
+			if p_xz0.distance_to(walk_xz) <= 1.35 or p_xz0.distance_to(clicked_obj["pos_xz"]) <= 1.65:
+				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.06, ring_xz.y)
+				_target_ring.visible = true
+				_execute_interaction(clicked_obj)
+				return
 
 		# For NPCs: ALWAYS approach cleanly to a visible side/front face-to-face spot (unless fixed_walk like behind a shop counter!)
-		var is_npc_click := (str(clicked_obj.get("kind", "")) == "npc" or bool(clicked_obj.get("is_npc", false)))
+		var is_npc_click := (clicked_kind == "npc" or bool(clicked_obj.get("is_npc", false)))
 		if is_npc_click and not bool(clicked_obj.get("fixed_walk", false)):
 			var live_pos: Vector2 = clicked_obj["pos_xz"]
 			ring_xz = live_pos
@@ -402,25 +438,50 @@ func _find_screen_clicked_npc(screen_pos: Vector2) -> Dictionary:
 		return {}
 	var best: Dictionary = {}
 	var best_score := 99999.0
+	var npc_h := 2.30 * (INTERIOR_HERO_SCALE if is_interior_mode else 1.0)
 	for item in interactables:
 		if str(item.get("kind", "")) != "npc" and not bool(item.get("is_npc", false)):
 			continue
 		var pos_xz: Vector2 = item["pos_xz"]
 		var py: float = float(item.get("pos_y", 0.0))
 		var base_w := Vector3(pos_xz.x, py, pos_xz.y)
-		var head_w := Vector3(pos_xz.x, py + 2.30, pos_xz.y)
+		var head_w := Vector3(pos_xz.x, py + npc_h, pos_xz.y)
 		if _camera.is_position_behind(base_w):
 			continue
 		var base_s := _camera.unproject_position(base_w)
 		var head_s := _camera.unproject_position(head_w)
 		var body_h := maxf(48.0, absf(base_s.y - head_s.y))
-		var half_w := clampf(body_h * 0.42, 28.0, 68.0)
+		var half_w := clampf(body_h * 0.42, 28.0, 88.0)
 		var min_x := minf(base_s.x, head_s.x) - half_w
 		var max_x := maxf(base_s.x, head_s.x) + half_w
 		var min_y := minf(head_s.y, base_s.y) - 14.0
 		var max_y := maxf(head_s.y, base_s.y) + 16.0
 		if screen_pos.x >= min_x and screen_pos.x <= max_x and screen_pos.y >= min_y and screen_pos.y <= max_y:
 			var center_s := Vector2((min_x + max_x) * 0.5, (min_y + max_y) * 0.5)
+			var score := screen_pos.distance_to(center_s)
+			if score < best_score:
+				best_score = score
+				best = item
+	return best
+
+func _find_screen_clicked_portal(screen_pos: Vector2) -> Dictionary:
+	if _camera == null or not is_interior_mode:
+		return {}
+	var best: Dictionary = {}
+	var best_score := 99999.0
+	for item in interactables:
+		var k := str(item.get("kind", ""))
+		if k != "exit_door" and k != "stairs_up" and k != "stairs_down":
+			continue
+		var pos_xz: Vector2 = item["pos_xz"]
+		var center_w := Vector3(pos_xz.x, 0.0, pos_xz.y)
+		if _camera.is_position_behind(center_w):
+			continue
+		var center_s := _camera.unproject_position(center_w)
+		var edge_s := _camera.unproject_position(center_w + Vector3(1.45, 0.0, 0.0))
+		var half_w := clampf(absf(edge_s.x - center_s.x), 52.0, 130.0)
+		var half_h := clampf(half_w * 0.72, 38.0, 92.0)
+		if absf(screen_pos.x - center_s.x) <= half_w and absf(screen_pos.y - center_s.y) <= half_h:
 			var score := screen_pos.distance_to(center_s)
 			if score < best_score:
 				best_score = score
@@ -530,8 +591,10 @@ func _physics_process(delta: float) -> void:
 				var wp: Vector3 = _path_waypoints[0]
 				var to_wp := Vector2(wp.x - global_position.x, wp.z - global_position.z)
 				var is_last := (_path_waypoints.size() == 1)
-				var is_npc_pend := (not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "npc")
-				var arrive_r := (0.38 if is_npc_pend else (0.88 if not _pending_interact.is_empty() else 0.36)) if is_last else 0.48
+				var pend_kind := str(_pending_interact.get("kind", ""))
+				var is_npc_pend := (not _pending_interact.is_empty() and pend_kind == "npc")
+				var is_portal_pend := (pend_kind in ["exit_door", "stairs_up", "stairs_down"])
+				var arrive_r := (0.38 if is_npc_pend else (1.15 if is_portal_pend else (0.88 if not _pending_interact.is_empty() else 0.36))) if is_last else 0.48
 				if to_wp.length() <= arrive_r:
 					_path_waypoints.pop_front()
 				else:

@@ -438,6 +438,7 @@ func _build_top_bar() -> void:
 
 	tab_row.add_child(_make_icon_tab("Menu", "menu", Color(0.34, 0.15, 0.13), Color(0.88, 0.54, 0.46), func():
 		GameState.save_game()
+		GameState.clear_cached_overworld()
 		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
 	)["btn"])
 

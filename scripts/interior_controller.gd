@@ -13,6 +13,9 @@ const INT_ORTHO_SIZE := 11.6
 const INT_ASPECT := 16.0 / 9.0
 const INT_CAM_OFFSET := Vector3(0.0, 20.0, 25.6)
 const INT_SIN_PITCH := 20.0 / 32.4863048 # Exact sin(pitch) for (0, 20, 25.6) -> (0, 0, 0)
+const INTERIOR_NPC_SCALE := 1.45
+const INTERIOR_ANIMAL_SCALE := 1.32
+const INTERIOR_PEDESTAL_SCALE := 1.25
 
 var player: CharacterBody3D
 var hud: CanvasLayer
@@ -27,6 +30,7 @@ var _fountain_rings: Array[MeshInstance3D] = []
 var _interior_npcs: Dictionary = {}
 var _npc_flash_timers: Dictionary = {}
 var _soft_glow_tex: Texture2D = null
+var _room_char_scale: float = INTERIOR_NPC_SCALE
 
 func _ready() -> void:
 	_int_id = GameState.current_interior_id
@@ -210,10 +214,12 @@ func _add_foreground_cutout(src_img: Image, u0: float, v0: float, u1: float, v1:
 	mi.global_position = quad_pos
 	mi.global_basis = _camera.global_basis
 
-# Invisible solid collision floor + UV-aligned wall/furniture blocking boxes so walking respects EVERY painted wall!
+# Invisible solid collision floor (Layer 1 = click-raycast + walking) & wall boxes (Layer 2 = walking ONLY, never steals rug clicks!)
 func _add_invisible_floor() -> void:
 	var sb := StaticBody3D.new()
 	sb.name = "DioramaFloorCollider"
+	sb.collision_layer = 1
+	sb.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = Vector3(26.0, 0.4, 24.0)
@@ -228,6 +234,8 @@ func _add_wall_uv(u0: float, v0: float, u1: float, v1: float) -> void:
 	var sz_x := maxf(0.25, absf(p1.x - p0.x))
 	var sz_z := maxf(0.25, absf(p1.z - p0.z))
 	var sb := StaticBody3D.new()
+	sb.collision_layer = 2
+	sb.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = Vector3(sz_x, 3.2, sz_z)
@@ -346,6 +354,7 @@ func _add_fountain_shimmer_uv(u: float, v: float) -> void:
 	_room_root.add_child(glow)
 
 func _place_npc_uv(npc_key: String, sprite_path: String, u: float, v: float, height: float = 2.10, flip_h := false) -> Node3D:
+	var scaled_h := height * _room_char_scale
 	var holder := Node3D.new()
 	holder.position = _uv_to_world(u, v)
 	_room_root.add_child(holder)
@@ -355,7 +364,7 @@ func _place_npc_uv(npc_key: String, sprite_path: String, u: float, v: float, hei
 	var tex := GameState.load_tex(sprite_path)
 	if tex != null:
 		sp.texture = tex
-		sp.pixel_size = height / maxf(1.0, float(tex.get_height()))
+		sp.pixel_size = scaled_h / maxf(1.0, float(tex.get_height()))
 		sp.centered = false
 		sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 	sp.flip_h = flip_h
@@ -372,7 +381,7 @@ func _place_npc_uv(npc_key: String, sprite_path: String, u: float, v: float, hei
 
 	var ao := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(0.95, 0.54)
+	pm.size = Vector2(1.28, 0.72)
 	ao.mesh = pm
 	var smat := StandardMaterial3D.new()
 	smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
@@ -389,6 +398,7 @@ func _place_npc_uv(npc_key: String, sprite_path: String, u: float, v: float, hei
 	return holder
 
 func _place_animal_uv(sprite_path: String, u: float, v: float, height: float, flip_h := false) -> void:
+	var scaled_h := height * INTERIOR_ANIMAL_SCALE
 	var holder := Node3D.new()
 	holder.position = _uv_to_world(u, v)
 	_room_root.add_child(holder)
@@ -397,7 +407,7 @@ func _place_animal_uv(sprite_path: String, u: float, v: float, height: float, fl
 	var tex := GameState.load_tex(sprite_path)
 	if tex != null:
 		sp.texture = tex
-		sp.pixel_size = height / maxf(1.0, float(tex.get_height()))
+		sp.pixel_size = scaled_h / maxf(1.0, float(tex.get_height()))
 		sp.centered = false
 		sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 	sp.flip_h = flip_h
@@ -433,7 +443,7 @@ func _register_exit_uv(u: float, v: float, walk_u: float, walk_v: float) -> void
 		"pos_xz": pos_xz,
 		"walk_xz": _uv_to_xz(walk_u, walk_v),
 		"ring_xz": pos_xz,
-		"click_radius": 1.8,
+		"click_radius": 2.6,
 	})
 
 func _register_stairs_uv(u: float, v: float, walk_u: float, walk_v: float, going_up: bool) -> void:
@@ -444,7 +454,7 @@ func _register_stairs_uv(u: float, v: float, walk_u: float, walk_v: float, going
 		"pos_xz": pos_xz,
 		"walk_xz": _uv_to_xz(walk_u, walk_v),
 		"ring_xz": pos_xz,
-		"click_radius": 1.75,
+		"click_radius": 2.2,
 	})
 
 # ==============================================================================
@@ -466,6 +476,11 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 	player.interactables.clear()
 
 	_add_invisible_floor()
+
+	# Scale characters proportionally to each room's camera zoom (multi-room cottages are wider than single-room shops!)
+	var is_multi_room := (floor_num == 1 and _int_id in ["sunmeadow_home", "kael_home", "fern_cottage", "pip_cottage"])
+	_room_char_scale = 1.24 if is_multi_room else INTERIOR_NPC_SCALE
+	player.set_interior_visual_scale(_room_char_scale, 1.16 if is_multi_room else 1.36)
 
 	var default_spawn_uv := Vector2(0.50, 0.74)
 	if floor_num == 1:
@@ -551,7 +566,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 
 			_register_exit_uv(0.50, 0.83, 0.50, 0.78)
 
-			var talia_uv := Vector2(0.65, 0.59)
+			var talia_uv := Vector2(0.65, 0.625)
 			_place_npc_uv("talia", "res://assets/sprites/npc_hd2d/npc-baker-talia.png", talia_uv.x, talia_uv.y, 2.12)
 			player.interactables.append({
 				"kind": "shop", "is_npc": true, "fixed_walk": true, "npc_key": "talia",
@@ -577,7 +592,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 
 			_register_exit_uv(0.50, 0.83, 0.50, 0.77)
 
-			var corin_uv := Vector2(0.50, 0.525)
+			var corin_uv := Vector2(0.50, 0.562)
 			_place_npc_uv("corin", "res://assets/sprites/npc_hd2d/npc-merchant-corin.png", corin_uv.x, corin_uv.y, 2.12)
 			player.interactables.append({
 				"kind": "shop", "is_npc": true, "fixed_walk": true, "npc_key": "corin",
@@ -609,8 +624,9 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			# Interior kitchen-to-bedroom partition wall (wide open arched wooden doorway at u=0.612..0.698!)
 			_add_wall_uv(0.50, 0.51, 0.612, 0.58)
 			_add_wall_uv(0.698, 0.51, 0.77, 0.72) # Includes bedroom oak wardrobe
-			# Furniture colliders
-			_add_wall_uv(0.22, 0.50, 0.38, 0.64)  # Living armchair + coffee table
+			# Furniture colliders (trim coffee table slightly so front doorway mat walkway stays wide open!)
+			_add_wall_uv(0.26, 0.50, 0.37, 0.59)  # Living coffee table
+			_add_wall_uv(0.22, 0.56, 0.29, 0.65)  # Living green armchair
 			_add_wall_uv(0.67, 0.36, 0.80, 0.46)  # Kitchen dining table & chairs
 			_add_wall_uv(0.51, 0.62, 0.61, 0.85)  # Downstairs patchwork bed & nightstand
 			_add_wall_uv(0.76, 0.54, 0.89, 0.88)  # Enclosed right wooden staircase
@@ -629,7 +645,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"ring_xz": _uv_to_xz(0.55, 0.73),
 				"click_radius": 1.6,
 			})
-			return Vector2(0.41, 0.62)
+			return Vector2(0.39, 0.64)
 
 		"sunmeadow_barn":
 			var img := _set_backdrop_image("res://assets/interiors/int-barn-1f.jpg")
@@ -803,6 +819,7 @@ func _build_starter_pedestals_uv() -> void:
 		var xz := Vector2(wpos.x, wpos.z)
 		var pnode := Node3D.new()
 		pnode.position = wpos
+		pnode.scale = Vector3.ONE * INTERIOR_PEDESTAL_SCALE
 		_room_root.add_child(pnode)
 
 		var base := MeshInstance3D.new()
@@ -876,7 +893,14 @@ func _on_interact(target: Dictionary) -> void:
 		"exit_door":
 			GameState.current_interior_id = ""
 			GameState.save_game()
-			get_tree().change_scene_to_file("res://scenes/sunmeadow_playable.tscn")
+			if is_instance_valid(GameState.cached_overworld):
+				GameState.play_quick_door_fade(0.20)
+				var ow := GameState.cached_overworld
+				GameState.cached_overworld = null
+				ow.resume_from_interior()
+				queue_free()
+			else:
+				get_tree().change_scene_to_file("res://scenes/sunmeadow_playable.tscn")
 
 		"stairs_up":
 			_load_floor(2, Vector2(-1.0, -1.0))

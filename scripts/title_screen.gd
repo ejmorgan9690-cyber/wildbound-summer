@@ -36,12 +36,50 @@ var _preset_buttons: Dictionary = {}
 var _top_buttons: Dictionary = {}
 var _bottom_buttons: Dictionary = {}
 
+# Full-Screen Main Key-Art Loading Screen state
+var _loading_overlay: Control = null
+var _loading_bar: ProgressBar = null
+var _loading_status: Label = null
+var _is_loading_world: bool = false
+var _load_elapsed: float = 0.0
+var _load_scene_path: String = "res://scenes/sunmeadow_playable.tscn"
+
 func _ready() -> void:
+	GameState.clear_cached_overworld()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	_build_loading_overlay()
 	_refresh_preview()
 
 func _process(delta: float) -> void:
+	if _is_loading_world:
+		_load_elapsed += delta
+		var progress_arr: Array = []
+		var st := ResourceLoader.load_threaded_get_status(_load_scene_path, progress_arr)
+		var raw_p := float(progress_arr[0]) if not progress_arr.is_empty() else 0.0
+		var time_p := clampf(_load_elapsed / 1.55, 0.0, 1.0)
+		var shown_p := minf(raw_p, time_p) if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS else time_p
+		if _loading_bar != null:
+			_loading_bar.value = lerpf(_loading_bar.value, shown_p * 100.0, clampf(delta * 10.0, 0.0, 1.0))
+		if _loading_status != null:
+			if shown_p < 0.45:
+				_loading_status.text = "Awakening Sunmeadow Village..."
+			elif shown_p < 0.82:
+				_loading_status.text = "Preparing cottages, river & Wildkin trails..."
+			else:
+				_loading_status.text = "Stepping into the world of Solara..."
+		if st == ResourceLoader.THREAD_LOAD_LOADED and _load_elapsed >= 1.55:
+			_is_loading_world = false
+			var packed := ResourceLoader.load_threaded_get(_load_scene_path) as PackedScene
+			if packed != null:
+				get_tree().change_scene_to_packed(packed)
+			else:
+				get_tree().change_scene_to_file(_load_scene_path)
+		elif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_is_loading_world = false
+			get_tree().change_scene_to_file(_load_scene_path)
+		return
+
 	if _hero_preview_3d != null:
 		_turntable_yaw = lerp_angle(_turntable_yaw, _target_yaw, clampf(delta * 10.0, 0.0, 1.0))
 		_hero_preview_3d.set_facing_yaw(_turntable_yaw, delta, true)
@@ -179,7 +217,7 @@ func _build_ui() -> void:
 		var cbtn := _make_btn("Continue Adventure ->", Color(0.20, 0.50, 0.26), Color(1.0, 0.88, 0.44), 15)
 		cbtn.pressed.connect(func():
 			GameState.load_game()
-			get_tree().change_scene_to_file("res://scenes/sunmeadow_playable.tscn")
+			_start_loading_world()
 		)
 		ch.add_child(cbtn)
 
@@ -554,4 +592,81 @@ func _refresh_preview() -> void:
 
 func _on_begin_adventure() -> void:
 	GameState.reset_new_game(_name_input.text, _selected_preset, _selected_top_name, _selected_bottom_name)
-	get_tree().change_scene_to_file("res://scenes/sunmeadow_playable.tscn")
+	_start_loading_world()
+
+func _build_loading_overlay() -> void:
+	_loading_overlay = Control.new()
+	_loading_overlay.name = "KeyArtLoadingScreen"
+	_loading_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading_overlay.visible = false
+	_loading_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_loading_overlay)
+
+	var key_art := TextureRect.new()
+	key_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	key_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	key_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	key_art.texture = GameState.load_tex("res://assets/textures/title-keyart.jpg")
+	_loading_overlay.add_child(key_art)
+
+	# Warm storybook bottom banner anchored cleanly at the lower edge so the hero, Waystone & 3 Wildkin shine unobstructed!
+	var banner := PanelContainer.new()
+	banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	banner.offset_left = 48
+	banner.offset_right = -48
+	banner.offset_top = -126
+	banner.offset_bottom = -24
+	banner.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.07, 0.05, 0.84), Color(0.92, 0.76, 0.38, 0.90), 14, 2, 24, 14))
+	_loading_overlay.add_child(banner)
+
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 8)
+	banner.add_child(bv)
+
+	var top_row := HBoxContainer.new()
+	bv.add_child(top_row)
+
+	var game_title := Label.new()
+	game_title.text = "WILDBOUND: CHRONICLES OF SOLARA"
+	game_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	game_title.add_theme_font_size_override("font_size", 20)
+	game_title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.52))
+	game_title.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.03))
+	game_title.add_theme_constant_override("outline_size", 4)
+	top_row.add_child(game_title)
+
+	_loading_status = Label.new()
+	_loading_status.text = "Awakening Sunmeadow Village..."
+	_loading_status.add_theme_font_size_override("font_size", 15)
+	_loading_status.add_theme_color_override("font_color", Color(0.96, 0.93, 0.84))
+	top_row.add_child(_loading_status)
+
+	_loading_bar = ProgressBar.new()
+	_loading_bar.min_value = 0.0
+	_loading_bar.max_value = 100.0
+	_loading_bar.value = 6.0
+	_loading_bar.show_percentage = false
+	_loading_bar.custom_minimum_size = Vector2(0, 14)
+	var bg_sb := StyleBoxFlat.new()
+	bg_sb.bg_color = Color(0.18, 0.14, 0.10, 0.95)
+	bg_sb.border_color = Color(0.72, 0.58, 0.30, 0.85)
+	bg_sb.set_border_width_all(2)
+	bg_sb.set_corner_radius_all(7)
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = Color(0.95, 0.78, 0.30, 1.0)
+	fill_sb.set_corner_radius_all(6)
+	_loading_bar.add_theme_stylebox_override("background", bg_sb)
+	_loading_bar.add_theme_stylebox_override("fill", fill_sb)
+	bv.add_child(_loading_bar)
+
+func _start_loading_world() -> void:
+	if _is_loading_world:
+		return
+	_is_loading_world = true
+	_load_elapsed = 0.0
+	if _loading_overlay != null:
+		_loading_overlay.visible = true
+		_loading_overlay.move_to_front()
+	if _loading_bar != null:
+		_loading_bar.value = 8.0
+	ResourceLoader.load_threaded_request(_load_scene_path)
