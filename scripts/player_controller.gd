@@ -43,6 +43,8 @@ var _cam_focus: Vector3 = Vector3.ZERO
 var _camera: Camera3D = null
 const ORTHO_CAM_OFFSET := Vector3(0.0, 26.0, 33.6)
 const ORTHO_BASE_SIZE := 11.2
+const INT_ORTHO_CAM_OFFSET := Vector3(0.0, 20.0, 25.6)
+const INT_ORTHO_SIZE := 11.6
 var _hero_model: Node3D = null
 var _facing_yaw: float = 0.0
 var _target_ring: MeshInstance3D = null
@@ -160,12 +162,12 @@ func _snap_camera_immediate() -> void:
 		return
 	_cam_focus = global_position
 	if is_interior_mode:
-		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-		_camera.fov = 38.0
-		var clamped_f := Vector3(clampf(_cam_focus.x, -2.2, 2.2), _cam_focus.y, clampf(_cam_focus.z, -1.6, 3.0))
-		var offset := Vector3(0.0, 9.2, 11.4)
-		var look_at_pt := clamped_f + Vector3(0.0, 1.0, -0.8)
-		_camera.look_at_from_position(clamped_f + offset, look_at_pt, Vector3.UP)
+		# Exact 1:1 Orthographic 2.5D Hand-Painted Diorama Camera (zero perspective drift!)
+		_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_camera.near = 0.2
+		_camera.far = 120.0
+		_camera.size = INT_ORTHO_SIZE
+		_camera.look_at_from_position(INT_ORTHO_CAM_OFFSET, Vector3.ZERO, Vector3.UP)
 	else:
 		# True Orthographic 2.5D RPG camera: parallel rays completely eliminate flat-Sprite3D parallax hovering
 		# while preserving full 3D hills, river valley, arched bridges, and real-time sun/night lighting!
@@ -254,6 +256,10 @@ func _apply_follower_sprite(dir: String, sitting: bool) -> void:
 		_follower_sprite.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
 		_follower_sprite.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 		_follower_sprite.flip_h = flip_h
+
+func snap_follower_beside(offset := Vector3(0.85, 0.0, 0.15)) -> void:
+	if _follower_root != null:
+		_follower_root.global_position = global_position + offset
 
 func face_toward_xz(target_xz: Vector2) -> void:
 	var dx := target_xz.x - global_position.x
@@ -350,8 +356,9 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		var ring_xz: Vector2 = clicked_obj.get("ring_xz", clicked_obj["pos_xz"])
 		var ring_y: float = float(clicked_obj.get("pos_y", maxf(hit_pos.y, 0.0)))
 
-		# For NPCs: ALWAYS approach cleanly to a visible side/front face-to-face spot (NEVER behind their back!)
-		if str(clicked_obj.get("kind", "")) == "npc":
+		# For NPCs: ALWAYS approach cleanly to a visible side/front face-to-face spot (unless fixed_walk like behind a shop counter!)
+		var is_npc_click := (str(clicked_obj.get("kind", "")) == "npc" or bool(clicked_obj.get("is_npc", false)))
+		if is_npc_click and not bool(clicked_obj.get("fixed_walk", false)):
 			var live_pos: Vector2 = clicked_obj["pos_xz"]
 			ring_xz = live_pos
 			walk_xz = _compute_npc_face_to_face_spot(clicked_obj, live_pos)
@@ -396,7 +403,7 @@ func _find_screen_clicked_npc(screen_pos: Vector2) -> Dictionary:
 	var best: Dictionary = {}
 	var best_score := 99999.0
 	for item in interactables:
-		if str(item.get("kind", "")) != "npc":
+		if str(item.get("kind", "")) != "npc" and not bool(item.get("is_npc", false)):
 			continue
 		var pos_xz: Vector2 = item["pos_xz"]
 		var py: float = float(item.get("pos_y", 0.0))
@@ -576,8 +583,8 @@ func _physics_process(delta: float) -> void:
 			_has_click_target = false
 			_target_ring.visible = false
 	else:
-		global_position.x = clampf(global_position.x, -7.8, 7.8)
-		global_position.z = clampf(global_position.z, -4.7, 5.2)
+		global_position.x = clampf(global_position.x, -9.8, 9.8)
+		global_position.z = clampf(global_position.z, -8.8, 8.8)
 
 	# Distance-Driven Natural 4-Beat Walk Cycle (ZERO ice skating, feet match actual ground moved!)
 	var actual_moved := Vector2(global_position.x - prev_pos.x, global_position.z - prev_pos.z).length()
@@ -698,10 +705,9 @@ func _update_camera(delta: float) -> void:
 		return
 	_cam_focus = _cam_focus.lerp(global_position, clampf(delta * 7.5, 0.0, 1.0))
 	if is_interior_mode:
-		var clamped_f := Vector3(clampf(_cam_focus.x, -2.2, 2.2), _cam_focus.y, clampf(_cam_focus.z, -1.6, 3.0))
-		var offset := Vector3(0.0, 9.2, 11.4)
-		_camera.global_position = clamped_f + offset
-		_camera.look_at(clamped_f + Vector3(0.0, 1.0, -0.8), Vector3.UP)
+		_camera.size = INT_ORTHO_SIZE
+		_camera.global_position = INT_ORTHO_CAM_OFFSET
+		_camera.look_at(Vector3.ZERO, Vector3.UP)
 	else:
 		_camera.size = lerpf(_camera.size, ORTHO_BASE_SIZE * _cam_zoom, clampf(delta * 10.0, 0.0, 1.0))
 		_camera.global_position = _cam_focus + ORTHO_CAM_OFFSET
