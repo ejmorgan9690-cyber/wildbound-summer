@@ -594,7 +594,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 		"sunmeadow_home":
 			var img := _set_backdrop_image("res://assets/interiors/int-home-1f.jpg")
 			# Multi-room partitioned cottage: Living Room (left), Kitchen/Dining (top-right), Bedroom (bottom-right) + Oak Stairs!
-			_add_wall_uv(0.0, 0.0, 0.50, 0.45)  # Living room back wall
+			_add_wall_uv(0.0, 0.0, 0.50, 0.41)  # Living room back wall (leaves wide 2.0m open passage into Kitchen at v=0.41..0.51!)
 			_add_wall_uv(0.50, 0.0, 1.0, 0.35)  # Kitchen back wall
 			_add_wall_uv(0.0, 0.0, 0.17, 1.0)   # Far-left outer wall
 			_add_wall_uv(0.82, 0.0, 1.0, 1.0)   # Far-right outer wall
@@ -604,15 +604,15 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.27, 0.74, 0.38, 1.0)
 			# Bedroom front stone wall
 			_add_wall_uv(0.49, 0.86, 1.0, 1.0)
-			# Interior living-to-bedroom divider wall (open passage between living & kitchen at v=0.43..0.49!)
-			_add_wall_uv(0.48, 0.49, 0.52, 0.88)
-			# Interior kitchen-to-bedroom partition wall (leaving arched wooden doorway OPEN at u=0.625..0.685!)
-			_add_wall_uv(0.50, 0.48, 0.625, 0.58)
-			_add_wall_uv(0.685, 0.48, 0.77, 0.72) # Includes bedroom oak wardrobe
+			# Interior living-to-bedroom divider wall (wide open passage between living & kitchen at v=0.41..0.52!)
+			_add_wall_uv(0.485, 0.52, 0.515, 0.88)
+			# Interior kitchen-to-bedroom partition wall (wide open arched wooden doorway at u=0.612..0.698!)
+			_add_wall_uv(0.50, 0.51, 0.612, 0.58)
+			_add_wall_uv(0.698, 0.51, 0.77, 0.72) # Includes bedroom oak wardrobe
 			# Furniture colliders
-			_add_wall_uv(0.22, 0.50, 0.38, 0.65)  # Living armchair + coffee table
-			_add_wall_uv(0.66, 0.36, 0.80, 0.47)  # Kitchen dining table & chairs
-			_add_wall_uv(0.51, 0.62, 0.62, 0.85)  # Downstairs patchwork bed & nightstand
+			_add_wall_uv(0.22, 0.50, 0.38, 0.64)  # Living armchair + coffee table
+			_add_wall_uv(0.67, 0.36, 0.80, 0.46)  # Kitchen dining table & chairs
+			_add_wall_uv(0.51, 0.62, 0.61, 0.85)  # Downstairs patchwork bed & nightstand
 			_add_wall_uv(0.76, 0.54, 0.89, 0.88)  # Enclosed right wooden staircase
 			# Depth-sorted interior archway & half-timber partition wall so you visibly walk THROUGH the wooden arch!
 			_add_foreground_cutout(img, 0.49, 0.48, 0.77, 0.60, 0.58, 6)

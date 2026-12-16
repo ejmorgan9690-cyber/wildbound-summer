@@ -183,7 +183,7 @@ func _get_road_polylines() -> Array:
 		# 9. Herbalist Fern's Cottage: directly under stone steps at (+33.0, -7.0)
 		[1.45, [Vector2(32.5, 0.4), Vector2(32.8, -3.6), Vector2(33.0, -7.8)]],
 		# 10. Miller Pip's Cottage: clean direct footpath straight out from the front stone step up to the East Road!
-		[1.18, [Vector2(32.1, 4.8), Vector2(30.4, 4.0), Vector2(29.4, 2.4), Vector2(29.2, 0.8)]],
+		[1.18, [Vector2(31.9, 5.5), Vector2(30.4, 4.4), Vector2(29.4, 2.5), Vector2(29.2, 0.8)]],
 
 		# === TWIN ANGLED BRIDGES (+-42 deg) & CLEAN SOUTHERN FARMLANDS ROADS ===
 		# SW Bridge Landings: Peninsula (-7.85, 7.4) <-> Farmlands Bank (-14.55, 13.4)
@@ -225,7 +225,7 @@ func _bake_splat_texture() -> ImageTexture:
 		[Vector2(-29.4, 5.8), 1.45],  # 7. Kael's Cottage doorstep (neat threshold right at stone step!)
 		[Vector2(24.6, -15.6), 2.3],  # 8. Keeper Orin's Cottage doorstep
 		[Vector2(33.0, -7.0), 2.3],   # 9. Herbalist Fern's Cottage doorstep
-		[Vector2(32.1, 4.8), 1.45],   # 10. Miller Pip's Cottage doorstep (neat threshold right at stone step!)
+		[Vector2(31.9, 5.5), 1.55],   # 10. Miller Pip's Cottage doorstep (neat threshold right at stone step!)
 		[Vector2(-16.6, 22.0), 3.0],  # 11. Sunmeadow Red Barn double-door threshold!
 		[Vector2(-15.2, 22.4), 2.5],  # Red Barn right-door flare
 	]
@@ -352,6 +352,12 @@ func _build_cameras(root: Node3D) -> void:
 func _load_tex(res_path: String) -> Texture2D:
 	if _tex_cache.has(res_path):
 		return _tex_cache[res_path]
+	# Prefer external imported Resource so sunmeadow_village.tscn saves compact ext_resource refs (~1-2MB instead of 52MB!)
+	if ResourceLoader.exists(res_path):
+		var loaded := ResourceLoader.load(res_path) as Texture2D
+		if loaded != null:
+			_tex_cache[res_path] = loaded
+			return loaded
 	var abs_path := ProjectSettings.globalize_path(res_path)
 	var img := Image.load_from_file(abs_path)
 	if img == null:
