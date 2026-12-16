@@ -58,7 +58,10 @@ var _step_dust: CPUParticles3D = null
 var _follower_root: Node3D = null
 var _follower_sprite: Sprite3D = null
 var _follower_phase: float = 0.0
+var _follower_walk_phase: float = 0.0
+var _follower_dir: String = "down"
 var _follower_species_loaded: String = ""
+var _follower_walk_tex: Texture2D = null
 
 var _last_prompt: String = ""
 var _touch_points: Dictionary = {}
@@ -171,10 +174,11 @@ func _ready() -> void:
 	_follower_sprite.name = "WildkinSprite"
 	_follower_sprite.centered = false
 	_follower_sprite.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-	_follower_sprite.shaded = true
+	_follower_sprite.shaded = false
 	_follower_sprite.double_sided = true
-	_follower_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-	_follower_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_follower_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_follower_sprite.alpha_scissor_threshold = 0.45
+	_follower_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_follower_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_follower_root.add_child(_follower_sprite)
 	_follower_root.global_position = global_position + Vector3(-1.3, 0.0, 0.9)
@@ -244,19 +248,66 @@ func _refresh_follower_visuals() -> void:
 		return
 	_follower_root.visible = true
 	var sp_id: String = str(GameState.party[0].get("species_id", "bramblet"))
-	_follower_species_loaded = sp_id
+	if _follower_species_loaded != sp_id or _follower_walk_tex == null:
+		_follower_species_loaded = sp_id
+		_follower_walk_tex = GameState.load_crisp_tex("res://assets/sprites/%s-walk.png" % sp_id)
 	_apply_follower_sprite(facing_dir, is_sitting)
+
+func _ensure_follower_shader(tex: Texture2D) -> void:
+	var cmat := _follower_sprite.material_override as ShaderMaterial
+	if cmat == null:
+		cmat = ShaderMaterial.new()
+		cmat.shader = load("res://shaders/crisp_character_3d.gdshader")
+		_follower_sprite.material_override = cmat
+	cmat.set_shader_parameter("sprite_tex", tex)
+	cmat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0))
+	cmat.set_shader_parameter("mip_bias", 0.0)
+	cmat.set_shader_parameter("sharpen_strength", 0.40)
+
+func _set_follower_walk_frame(dir: String, frame_idx: int) -> bool:
+	if _follower_walk_tex == null:
+		return false
+	var cw := float(_follower_walk_tex.get_width()) / 4.0
+	var ch := float(_follower_walk_tex.get_height()) / 3.0
+	if cw < 32.0 or ch < 32.0:
+		return false
+	var row := 0
+	var flip_h := false
+	if dir in ["right", "down_right", "up_right"]:
+		row = 1; flip_h = false
+	elif dir in ["left", "down_left", "up_left"]:
+		row = 1; flip_h = true
+	elif dir == "up":
+		row = 2; flip_h = false
+	else:
+		row = 0; flip_h = false
+	var world_h := 1.24
+	_follower_sprite.texture = _follower_walk_tex
+	_follower_sprite.region_enabled = true
+	_follower_sprite.region_rect = Rect2(float(frame_idx % 4) * cw, float(row) * ch, cw, ch)
+	_follower_sprite.pixel_size = world_h / ch
+	_follower_sprite.offset = Vector2(-cw * 0.5, 0.0)
+	_follower_sprite.flip_h = flip_h
+	_follower_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_ensure_follower_shader(_follower_walk_tex)
+	return true
 
 func _apply_follower_sprite(dir: String, sitting: bool) -> void:
 	if _follower_species_loaded.is_empty():
 		return
 	var sp_id := _follower_species_loaded
+	_follower_dir = dir
+
+	# When standing or walking (not seated), use the razor-sharp HD 4x3 directional walk sheet!
+	if not sitting and _set_follower_walk_frame(dir, 1):
+		return
+
 	var tex_path := "res://assets/sprites/%s.png" % sp_id
 	var flip_h := false
 	var world_h := 1.18
 
 	if sitting:
-		world_h = 1.05
+		world_h = 1.08
 		if dir == "down":
 			var cand := "res://assets/sprites/%s-sit-down.png" % sp_id
 			if GameState.load_tex(cand) != null:
@@ -286,18 +337,13 @@ func _apply_follower_sprite(dir: String, sitting: bool) -> void:
 
 	var tex := GameState.load_crisp_tex(tex_path)
 	if tex != null:
+		_follower_sprite.region_enabled = false
 		_follower_sprite.texture = tex
 		_follower_sprite.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
 		_follower_sprite.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 		_follower_sprite.flip_h = flip_h
 		_follower_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		var cmat := _follower_sprite.material_override as ShaderMaterial
-		if cmat == null:
-			cmat = ShaderMaterial.new()
-			cmat.shader = load("res://shaders/crisp_character_3d.gdshader")
-			_follower_sprite.material_override = cmat
-		cmat.set_shader_parameter("sprite_tex", tex)
-		cmat.set_shader_parameter("sprite_tint", Color(1.0, 0.98, 0.94))
+		_ensure_follower_shader(tex)
 
 func snap_follower_beside(offset := Vector3(0.85, 0.0, 0.15)) -> void:
 	if _follower_root != null:
@@ -1023,17 +1069,26 @@ func _update_follower(delta: float) -> void:
 	if flat_dist > 7.0:
 		_follower_root.global_position = desired
 	elif flat_dist > 0.25:
+		var prev_pos := _follower_root.global_position
 		_follower_root.global_position = _follower_root.global_position.lerp(desired, clampf(delta * 5.2, 0.0, 1.0))
-		_follower_phase += delta * 6.5
-		_follower_sprite.position.y = absf(sin(_follower_phase)) * 0.06
+		var step_dist := Vector2(_follower_root.global_position.x - prev_pos.x, _follower_root.global_position.z - prev_pos.z).length()
+		_follower_walk_phase = fposmod(_follower_walk_phase + (step_dist / 1.35) * 4.0, 4.0)
 		var fdir := "down"
 		if absf(diff.x) > absf(diff.z):
 			fdir = "right" if diff.x > 0.0 else "left"
 		else:
 			fdir = "down" if diff.z > 0.0 else "up"
-		_apply_follower_sprite(fdir, false)
+		_follower_dir = fdir
+		if _set_follower_walk_frame(fdir, int(floor(_follower_walk_phase)) % 4):
+			_follower_sprite.position.y = absf(sin(_follower_walk_phase * PI * 0.5)) * 0.028
+		else:
+			_follower_phase += delta * 6.5
+			_follower_sprite.position.y = absf(sin(_follower_phase)) * 0.05
+			_apply_follower_sprite(fdir, false)
 	else:
-		_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, delta * 10.0)
+		_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, delta * 12.0)
+		if not is_sitting:
+			_set_follower_walk_frame(_follower_dir, 1)
 
 func _update_camera(delta: float) -> void:
 	if _camera == null:

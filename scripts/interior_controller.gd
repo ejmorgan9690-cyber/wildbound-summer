@@ -825,7 +825,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.06, 0.32, 0.28, 0.80) # Carved oak left staircase
 			_add_wall_uv(0.77, 0.52, 0.90, 0.74) # Right scholar lore desk
 			_add_archway_wall_cutout(img, 0.41, 0.69, 0.59, 0.95, 0.92, 0.448, 0.552, 0.735, 0.790) # Carved stone front entrance archway!
-			_add_hearth_fire_uv(0.50, 0.352, 1.24, 1.85, "fireplace")
+			_add_hearth_fire_uv(0.50, 0.352, 1.24, 0.82, "fireplace")
 			_add_hearth_fire_uv(0.436, 0.255, 0.72, 0.35, "lantern")
 			_add_hearth_fire_uv(0.564, 0.255, 0.72, 0.35, "lantern")
 			_register_chair_uv("Guild Scribe's Chair", Vector2(0.796, 0.620), Vector2(0.794, 0.696), Vector2(0.745, 0.640), "right", 0.04, 0.95)
@@ -1353,11 +1353,12 @@ func _build_starter_pedestals_uv() -> void:
 		cap.position = Vector3(0.0, 0.58, 0.0)
 		pnode.add_child(cap)
 
+		# Subtle neutral warm pedestal rim light strictly below the stone cap (NO colored red/green/blue wash on the Wildkin!)
 		var gl := OmniLight3D.new()
-		gl.position = Vector3(0.0, 1.15, 0.25)
-		gl.light_color = st["color"]
-		gl.light_energy = 0.55
-		gl.omni_range = 3.0
+		gl.position = Vector3(0.0, 0.42, 0.35)
+		gl.light_color = Color(1.0, 0.98, 0.94)
+		gl.light_energy = 0.16
+		gl.omni_range = 1.6
 		pnode.add_child(gl)
 
 		var wk_sp := Sprite3D.new()
@@ -1369,7 +1370,7 @@ func _build_starter_pedestals_uv() -> void:
 			wk_sp.offset = Vector2(-float(wtex.get_width()) * 0.5, 0.0)
 		wk_sp.position = Vector3(0.0, 0.64, 0.0)
 		wk_sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-		wk_sp.shaded = true
+		wk_sp.shaded = false
 		wk_sp.double_sided = true
 		wk_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		wk_sp.alpha_scissor_threshold = 0.45
@@ -1377,7 +1378,9 @@ func _build_starter_pedestals_uv() -> void:
 		var wk_mat := ShaderMaterial.new()
 		wk_mat.shader = CrispCharShader
 		wk_mat.set_shader_parameter("sprite_tex", wtex)
-		wk_mat.set_shader_parameter("sprite_tint", Color(1.0, 0.98, 0.94))
+		wk_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0))
+		wk_mat.set_shader_parameter("mip_bias", 0.0)
+		wk_mat.set_shader_parameter("sharpen_strength", 0.40)
 		wk_sp.material_override = wk_mat
 		pnode.add_child(wk_sp)
 		_pedestal_nodes[st["id"]] = pnode
@@ -1564,7 +1567,7 @@ func _process(delta: float) -> void:
 			gm.scale = Vector3(sc, sc * (1.0 + sin(t * 10.2 + ph) * 0.06), 1.0)
 			gmat.albedo_color.a = clampf(0.38 + flick * 0.32, 0.22, 0.56)
 
-	# Living breathing & gentle eager bounce for Starter Wildkin perched on Guildhall pedestals!
+	# Clean, razor-sharp gentle idle hop for Starter Wildkin perched on Guildhall pedestals (ZERO Z-tilt or squash smear!)
 	var ped_i := 0
 	for sp_id in _pedestal_nodes.keys():
 		var pn: Node3D = _pedestal_nodes[sp_id]
@@ -1572,15 +1575,14 @@ func _process(delta: float) -> void:
 			for c in pn.get_children():
 				if c is Sprite3D and c.visible:
 					var ph_p := float(ped_i) * 1.9
-					var breath := sin(t * 3.1 + ph_p)
-					var hop_c := fposmod(t + ph_p, 4.2)
+					var hop_c := fposmod(t + ph_p, 4.4)
 					var hop_y := 0.0
-					if hop_c < 0.36:
-						var u_h := hop_c / 0.36
-						hop_y = sin(u_h * PI) * 0.14
-					c.position.y = 0.66 + hop_y
-					c.scale = Vector3(1.0 - breath * 0.025, 1.0 + breath * 0.038, 1.0)
-					c.rotation_degrees.z = sin(t * 1.9 + ph_p) * 2.2
+					if hop_c < 0.34:
+						var u_h := hop_c / 0.34
+						hop_y = sin(u_h * PI) * 0.11
+					c.position.y = 0.64 + hop_y
+					c.scale = Vector3.ONE
+					c.rotation_degrees.z = 0.0
 		ped_i += 1
 
 	# Gentle healing fountain water ripples in Sanctuary Lodge!
