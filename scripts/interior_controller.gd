@@ -8,6 +8,7 @@ extends Node3D
 
 const PlayerScript := preload("res://scripts/player_controller.gd")
 const HudScript := preload("res://scripts/hud_controller.gd")
+const InteriorPathfinderScript := preload("res://scripts/interior_pathfinder.gd")
 
 const INT_ORTHO_SIZE := 11.6
 const INT_ASPECT := 16.0 / 9.0
@@ -31,6 +32,8 @@ var _interior_npcs: Dictionary = {}
 var _npc_flash_timers: Dictionary = {}
 var _soft_glow_tex: Texture2D = null
 var _room_char_scale: float = INTERIOR_NPC_SCALE
+var _wall_rects_xz: Array[Rect2] = []
+var _int_pathfinder: RefCounted = null
 
 func _ready() -> void:
 	_int_id = GameState.current_interior_id
@@ -233,6 +236,9 @@ func _add_wall_uv(u0: float, v0: float, u1: float, v1: float) -> void:
 	var p1 := _uv_to_world(maxf(u0, u1), maxf(v0, v1))
 	var sz_x := maxf(0.25, absf(p1.x - p0.x))
 	var sz_z := maxf(0.25, absf(p1.z - p0.z))
+	var cx := (p0.x + p1.x) * 0.5
+	var cz := (p0.z + p1.z) * 0.5
+	_wall_rects_xz.append(Rect2(cx - sz_x * 0.5, cz - sz_z * 0.5, sz_x, sz_z))
 	var sb := StaticBody3D.new()
 	sb.collision_layer = 2
 	sb.collision_mask = 0
@@ -240,7 +246,7 @@ func _add_wall_uv(u0: float, v0: float, u1: float, v1: float) -> void:
 	var bs := BoxShape3D.new()
 	bs.size = Vector3(sz_x, 3.2, sz_z)
 	cs.shape = bs
-	sb.position = Vector3((p0.x + p1.x) * 0.5, 1.6, (p0.z + p1.z) * 0.5)
+	sb.position = Vector3(cx, 1.6, cz)
 	sb.add_child(cs)
 	_room_root.add_child(sb)
 
@@ -473,6 +479,7 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 	_fountain_rings.clear()
 	_interior_npcs.clear()
 	_npc_flash_timers.clear()
+	_wall_rects_xz.clear()
 	player.interactables.clear()
 
 	_add_invisible_floor()
@@ -487,6 +494,12 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 		default_spawn_uv = _build_ground_floor_diorama(_int_id)
 	else:
 		default_spawn_uv = _build_second_floor_diorama(_int_id)
+
+	# Build fast obstacle-aware 2D A* pathfinder for this floor so click-to-walk & click-to-talk
+	# glide smoothly around fountains, beds, tables, counters & interior partition walls!
+	_int_pathfinder = InteriorPathfinderScript.new()
+	_int_pathfinder.build_from_wall_rects(_wall_rects_xz, 0.34)
+	player.pathfinder = _int_pathfinder
 
 	var sp_uv := custom_spawn_uv if custom_spawn_uv.x >= 0.0 else default_spawn_uv
 	var sp_w := _uv_to_world(sp_uv.x, sp_uv.y)
@@ -529,11 +542,11 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 
 		"sanctuary_lodge":
 			var img := _set_backdrop_image("res://assets/interiors/int-sanctuary-1f.jpg")
-			_add_room_perimeter_uv(0.17, 0.40, 0.89, 0.76, 0.44, 0.56, 0.13)
-			_add_wall_uv(0.06, 0.30, 0.28, 0.80) # Left oak staircase
-			_add_wall_uv(0.42, 0.46, 0.58, 0.61) # Central octagonal healing fountain
-			_add_wall_uv(0.68, 0.41, 0.85, 0.55) # Back recovery bed
-			_add_wall_uv(0.71, 0.55, 0.89, 0.72) # Front recovery bed
+			_add_room_perimeter_uv(0.17, 0.40, 0.89, 0.78, 0.44, 0.56, 0.11)
+			_add_wall_uv(0.06, 0.30, 0.27, 0.80) # Left oak staircase
+			_add_wall_uv(0.43, 0.465, 0.57, 0.60) # Central octagonal healing fountain
+			_add_wall_uv(0.69, 0.41, 0.85, 0.55) # Back recovery bed
+			_add_wall_uv(0.72, 0.56, 0.89, 0.72) # Front recovery bed
 			# Depth-sorted front half of the carved stone healing basin + entrance stone arch!
 			_add_foreground_cutout(img, 0.41, 0.51, 0.59, 0.64, 0.61, 8)
 			_add_foreground_cutout(img, 0.41, 0.69, 0.59, 0.95, 0.91, 6)
@@ -545,12 +558,12 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var mira_uv := Vector2(0.37, 0.51)
 			_place_npc_uv("mira", "res://assets/sprites/npc_hd2d/npc-healer-mira.png", mira_uv.x, mira_uv.y, 2.08)
 			player.interactables.append({
-				"kind": "healer", "is_npc": true, "npc_key": "mira",
+				"kind": "healer", "is_npc": true, "fixed_walk": true, "npc_key": "mira",
 				"label": "Speak with Healer Mira (Free Full Heal)",
 				"pos_xz": _uv_to_xz(mira_uv.x, mira_uv.y),
-				"walk_xz": _uv_to_xz(0.37, 0.61),
+				"walk_xz": _uv_to_xz(0.37, 0.60),
 				"ring_xz": _uv_to_xz(mira_uv.x, mira_uv.y),
-				"click_radius": 1.6,
+				"click_radius": 1.8,
 			})
 			return Vector2(0.50, 0.73)
 
@@ -881,8 +894,9 @@ func _face_interior_npc(npc_key: String) -> void:
 	var sp := n.get_node_or_null("Sprite") as Sprite3D
 	if n and sp:
 		var dx := player.global_position.x - n.position.x
-		if absf(dx) > 0.15:
-			sp.flip_h = (dx < 0.0)
+		var dz := player.global_position.z - n.position.z
+		sp.flip_h = false
+		sp.rotation_degrees.y = clampf(rad_to_deg(atan2(dx, maxf(dz, 0.35))) * 0.42, -22.0, 22.0)
 		player.face_toward_xz(Vector2(n.position.x, n.position.z))
 
 func _on_interact(target: Dictionary) -> void:

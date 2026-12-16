@@ -465,10 +465,10 @@ func _refresh_top_bar() -> void:
 func _build_prompt_and_toast() -> void:
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt_panel.offset_left = -220
-	_prompt_panel.offset_right = 220
-	_prompt_panel.offset_top = -66
-	_prompt_panel.offset_bottom = -20
+	_prompt_panel.offset_left = -230
+	_prompt_panel.offset_right = 230
+	_prompt_panel.offset_top = -84
+	_prompt_panel.offset_bottom = -40
 	_prompt_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.10, 0.07, 0.92), Color(0.92, 0.76, 0.38), 16, 2))
 	_prompt_panel.visible = false
 	add_child(_prompt_panel)
@@ -530,10 +530,10 @@ func close_all_modals() -> void:
 func _build_dialogue_box() -> void:
 	_dialogue_box = PanelContainer.new()
 	_dialogue_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_dialogue_box.offset_left = -430
-	_dialogue_box.offset_right = 430
-	_dialogue_box.offset_top = -225
-	_dialogue_box.offset_bottom = -22
+	_dialogue_box.offset_left = -395
+	_dialogue_box.offset_right = 395
+	_dialogue_box.offset_top = -236
+	_dialogue_box.offset_bottom = -58
 	_dialogue_box.add_theme_stylebox_override("panel", _make_panel_style(Color(0.95, 0.90, 0.78, 0.98), Color(0.54, 0.36, 0.16), 14, 3))
 	_dialogue_box.visible = false
 	add_child(_dialogue_box)
@@ -543,7 +543,7 @@ func _build_dialogue_box() -> void:
 	_dialogue_box.add_child(h)
 
 	_dlg_portrait = TextureRect.new()
-	_dlg_portrait.custom_minimum_size = Vector2(120, 150)
+	_dlg_portrait.custom_minimum_size = Vector2(104, 126)
 	_dlg_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_dlg_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	h.add_child(_dlg_portrait)
@@ -570,12 +570,17 @@ func _build_dialogue_box() -> void:
 	_dlg_actions.add_theme_constant_override("separation", 10)
 	v.add_child(_dlg_actions)
 
-func open_dialogue(speaker: String, pages: Array[String], portrait_path: String = "", buttons: Array[Dictionary] = []) -> void:
+func open_dialogue(speaker: String, pages: Array, portrait_path: String = "", buttons: Array = []) -> void:
 	close_all_modals()
 	_dlg_speaker.text = speaker
-	_dlg_pages = pages
+	_dlg_pages.clear()
+	for pg in pages:
+		_dlg_pages.append(str(pg))
 	_dlg_page_idx = 0
-	_dlg_buttons = buttons
+	_dlg_buttons.clear()
+	for b in buttons:
+		if b is Dictionary:
+			_dlg_buttons.append(b)
 	_dlg_opened_msec = Time.get_ticks_msec()
 	var ptex := GameState.load_tex(portrait_path) if not portrait_path.is_empty() else null
 	_dlg_portrait.visible = (ptex != null)

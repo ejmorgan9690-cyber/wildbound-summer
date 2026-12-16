@@ -392,15 +392,15 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 				_execute_interaction(clicked_obj)
 				return
 
-		# For NPCs: ALWAYS approach cleanly to a visible side/front face-to-face spot (unless fixed_walk like behind a shop counter!)
+		# For NPCs: ALWAYS approach cleanly to a true face-to-face spot (directly in front for front-facing NPCs, or side/front for 4-dir NPCs!)
 		var is_npc_click := (clicked_kind == "npc" or bool(clicked_obj.get("is_npc", false)))
 		if is_npc_click and not bool(clicked_obj.get("fixed_walk", false)):
 			var live_pos: Vector2 = clicked_obj["pos_xz"]
 			ring_xz = live_pos
 			walk_xz = _compute_npc_face_to_face_spot(clicked_obj, live_pos)
-			# If already standing right beside/in front of them, face each other & talk immediately!
+			# If already standing right at the face-to-face spot, lock gaze & talk immediately!
 			var p_xz := Vector2(global_position.x, global_position.z)
-			if p_xz.distance_to(walk_xz) <= 0.85 or (p_xz.distance_to(live_pos) <= 1.75 and p_xz.y >= live_pos.y - 0.10):
+			if p_xz.distance_to(walk_xz) <= 0.72:
 				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.06, ring_xz.y)
 				_target_ring.visible = true
 				_execute_interaction(clicked_obj)
@@ -421,17 +421,20 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	_target_ring.visible = true
 
 func _compute_npc_face_to_face_spot(npc_item: Dictionary, live_pos: Vector2) -> Vector2:
-	# Angler Barnaby holds a long fishing rod extending east over the river -> always stand to his NW/left side!
+	# Angler Barnaby holds a long fishing rod extending east over the river -> stand cleanly to his NW/left side!
 	if str(npc_item.get("id", "")) == "angler_barnaby":
 		return live_pos + Vector2(-1.40, -0.25)
+	# Stationary front-facing NPCs (Bram, Claire, Talia, Rowan, interior NPCs) -> walk directly IN FRONT (+Z) so you look right into each other's eyes!
+	if not bool(npc_item.get("has_4dir", false)):
+		return live_pos + Vector2(0.0, 1.42)
+	# 4-directional roaming NPCs -> stand cleanly aligned on the nearest cardinal axis (East<->West or North<->South) so both lock straight onto each other!
 	var rel := Vector2(global_position.x, global_position.z) - live_pos
-	# Keep player either beside (slightly front-left / front-right) or directly in front (+Z), NEVER behind (-Z)!
-	if rel.x < -0.35:
-		return live_pos + Vector2(-1.38, 0.30)
-	elif rel.x > 0.35:
-		return live_pos + Vector2(1.38, 0.30)
+	if absf(rel.x) >= absf(rel.y):
+		return live_pos + Vector2(-1.42 if rel.x < 0.0 else 1.42, 0.0)
+	elif rel.y < 0.0:
+		return live_pos + Vector2(0.0, -1.42)
 	else:
-		return live_pos + Vector2(0.0, 1.38)
+		return live_pos + Vector2(0.0, 1.42)
 
 func _find_screen_clicked_npc(screen_pos: Vector2) -> Dictionary:
 	if _camera == null:
@@ -489,7 +492,7 @@ func _find_screen_clicked_portal(screen_pos: Vector2) -> Dictionary:
 	return best
 
 func _set_click_destination(dest: Vector3) -> void:
-	if pathfinder != null and not is_interior_mode:
+	if pathfinder != null:
 		_path_waypoints = pathfinder.find_path(global_position, dest)
 	else:
 		_path_waypoints = [dest]
@@ -592,9 +595,9 @@ func _physics_process(delta: float) -> void:
 				var to_wp := Vector2(wp.x - global_position.x, wp.z - global_position.z)
 				var is_last := (_path_waypoints.size() == 1)
 				var pend_kind := str(_pending_interact.get("kind", ""))
-				var is_npc_pend := (not _pending_interact.is_empty() and pend_kind == "npc")
+				var is_npc_pend := (not _pending_interact.is_empty() and (pend_kind == "npc" or bool(_pending_interact.get("is_npc", false))))
 				var is_portal_pend := (pend_kind in ["exit_door", "stairs_up", "stairs_down"])
-				var arrive_r := (0.38 if is_npc_pend else (1.15 if is_portal_pend else (0.88 if not _pending_interact.is_empty() else 0.36))) if is_last else 0.48
+				var arrive_r := (0.45 if is_npc_pend else (1.15 if is_portal_pend else (0.88 if not _pending_interact.is_empty() else 0.36))) if is_last else 0.42
 				if to_wp.length() <= arrive_r:
 					_path_waypoints.pop_front()
 				else:

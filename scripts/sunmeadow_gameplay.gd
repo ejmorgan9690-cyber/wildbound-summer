@@ -355,15 +355,17 @@ func _spawn_village_npcs() -> void:
 		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(ao)
 
+		var has_4dir := str(nd["id"]) in ["scout_lena", "apprentice_leo", "keeper_orin", "farmhand_milo"]
 		var inter_entry := {
 			"kind": "npc",
 			"id": nd["id"],
 			"label": "Talk to %s" % nd["name"],
 			"pos_xz": xz,
 			"pos_y": holder.position.y,
-			"walk_xz": xz + Vector2(0.0, 1.35),
+			"walk_xz": xz + Vector2(0.0, 1.42),
 			"ring_xz": xz,
 			"click_radius": 1.65,
+			"has_4dir": has_4dir,
 			"npc_data": nd,
 		}
 		player.interactables.append(inter_entry)
@@ -1011,13 +1013,12 @@ func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 		return
 	if ag["walk_tex"] != null:
 		var d4 := "down"
-		if absf(dx) > absf(dz) * 1.15:
+		if absf(dx) >= absf(dz):
 			d4 = "right" if dx > 0.0 else "left"
-		elif dz < -0.25:
-			d4 = "up"
 		else:
-			d4 = "down"
+			d4 = "down" if dz >= 0.0 else "up"
 		ag["dir4"] = d4
+		sp.rotation_degrees.y = 0.0
 		# Frame 1 of each row is the clean upright neutral standing pose facing that exact direction!
 		_set_npc_walk_frame(ag, d4, 1)
 	else:
@@ -1027,8 +1028,10 @@ func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 			sp.texture = itex
 			sp.pixel_size = float(ag["height"]) / maxf(1.0, float(itex.get_height()))
 			sp.offset = Vector2(-float(itex.get_width()) * 0.5, 0.0)
-			if absf(dx) > 0.15:
-				sp.flip_h = (dx < 0.0)
+			sp.flip_h = false
+			# Gently pivot stationary front-facing NPCs toward the player so they visibly turn to meet your gaze!
+			var yaw_deg := clampf(rad_to_deg(atan2(dx, maxf(dz, 0.35))) * 0.42, -22.0, 22.0)
+			sp.rotation_degrees.y = yaw_deg
 
 func _update_living_npcs(delta: float, t: float) -> void:
 	var base_mod := Color(1.0, 0.96, 0.89, 1.0)
@@ -1054,7 +1057,19 @@ func _update_living_npcs(delta: float, t: float) -> void:
 
 		node.scale.y = 1.0 + sin(t * 2.2 + phase) * 0.008
 
-		if bool(ag["stationary"]) or str(ag["id"]) == _talking_npc_id or player.input_locked:
+		if str(ag["id"]) == _talking_npc_id and player != null:
+			# Keep both speaker and hero strictly locked face-to-face for the entire conversation!
+			var dx_t := player.global_position.x - node.position.x
+			var dz_t := player.global_position.z - node.position.z
+			_set_npc_idle_facing(ag, dx_t, dz_t)
+			player.face_toward_xz(Vector2(node.position.x, node.position.z))
+			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
+			sp.rotation_degrees.z = 0.0
+			continue
+
+		if bool(ag["stationary"]) or player.input_locked:
+			if str(ag["id"]) != "angler_barnaby":
+				sp.rotation_degrees.y = lerpf(sp.rotation_degrees.y, 0.0, clampf(delta * 6.0, 0.0, 1.0))
 			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
 			sp.rotation_degrees.z = 0.0
 			continue
@@ -1077,9 +1092,9 @@ func _update_living_npcs(delta: float, t: float) -> void:
 		if diff.length() < 0.28:
 			ag["wp_idx"] = (wp_idx + 1) % wps.size()
 			ag["wait_timer"] = randf_range(2.8, 6.0)
+			# Naturally keep facing the exact direction the NPC walked instead of snapping south!
 			if ag["walk_tex"] != null:
-				_set_npc_walk_frame(ag, "down", 1)
-				ag["dir4"] = "down"
+				_set_npc_walk_frame(ag, str(ag["dir4"]), 1)
 		else:
 			var steer := diff.normalized()
 			# Obstacle repulsion (benches, fountain, waystone, stalls, notice board) + NPC-to-NPC & Player separation!
