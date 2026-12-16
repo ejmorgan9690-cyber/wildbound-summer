@@ -357,7 +357,7 @@ func _load_tex(res_path: String) -> Texture2D:
 	_tex_cache[res_path] = tex
 	return tex
 
-func _make_tex_mat(key: String, tex_path: String, tint := Color.WHITE, uv_scale := Vector3(1, 1, 1), rough := 0.85, triplanar := false) -> StandardMaterial3D:
+func _make_tex_mat(key: String, tex_path: String, tint := Color.WHITE, uv_scale := Vector3(1, 1, 1), rough := 0.85, triplanar := false, world_triplanar := true) -> StandardMaterial3D:
 	if _mat_cache.has(key):
 		return _mat_cache[key]
 	var m := StandardMaterial3D.new()
@@ -367,7 +367,7 @@ func _make_tex_mat(key: String, tex_path: String, tint := Color.WHITE, uv_scale 
 		m.albedo_texture = _load_tex(tex_path)
 		m.uv1_scale = uv_scale
 		m.uv1_triplanar = triplanar
-		m.uv1_world_triplanar = triplanar
+		m.uv1_world_triplanar = world_triplanar if triplanar else false
 	_mat_cache[key] = m
 	return m
 
@@ -1009,9 +1009,9 @@ func _build_arched_bridge(parent: Node3D, bname: String, pos: Vector3, rot_y_deg
 	br.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
 	parent.add_child(br)
 
-	var mat_stone := _make_tex_mat("bridge_stone", "res://assets/textures/tex-fieldstone.jpg", Color(0.78, 0.76, 0.70), Vector3(0.42, 0.42, 0.42), 0.92, true)
-	var mat_plank := _make_tex_mat("bridge_plank", "res://assets/textures/tex-dirt-trail.jpg", Color(0.58, 0.40, 0.24), Vector3(0.6, 0.6, 0.6), 0.90, true)
-	var mat_rail := _make_tex_mat("bridge_rail", "", Color(0.36, 0.22, 0.12), Vector3.ONE, 0.88)
+	var mat_stone := _make_tex_mat("bridge_stone", "res://assets/textures/tex-fieldstone.jpg", Color(0.82, 0.79, 0.72), Vector3(0.42, 0.42, 0.42), 0.92, true, true)
+	var mat_plank := _make_tex_mat("bridge_plank_storybook", "res://assets/textures/tex-bridge-planks.jpg", Color(0.96, 0.90, 0.82), Vector3(0.36, 0.36, 0.36), 0.88, true, false)
+	var mat_rail := _make_tex_mat("bridge_rail_storybook", "res://assets/textures/tex-wood-timber.jpg", Color(0.76, 0.66, 0.56), Vector3(0.55, 0.55, 0.55), 0.88, true, false)
 
 	var span := 9.2
 	var deck_w := 2.75
@@ -1081,84 +1081,53 @@ func _build_farmlands(parent: Node3D) -> void:
 	_build_fence_run(parent, Vector3(-12.2, 0, 23.2), Vector3(-4.5, 0, 23.2))
 	_build_fence_run(parent, Vector3(-26.5, 0, 23.2), Vector3(-22.2, 0, 23.2))
 
-	# 3 Hand-Painted HD-2D Grazing Horses inside the pasture (clean separation from coop & hens!)
-	_place_hd2d_sprite(parent, "Horse1", "res://assets/sprites/prop-horse-25d.png", Vector2(-21.8, 28.0), 2.7, false, Vector3.ZERO, -20.0)
-	_place_hd2d_sprite(parent, "Horse2", "res://assets/sprites/prop-horse-25d.png", Vector2(-16.8, 30.8), 2.6, true, Vector3.ZERO, -20.0)
-	_place_hd2d_sprite(parent, "Horse3", "res://assets/sprites/prop-horse-25d.png", Vector2(-12.6, 29.8), 2.65, false, Vector3.ZERO, -20.0)
+	# 3 Hand-Painted HD-2D Grazing Horses inside the pasture (human-calibrated scale & clean separation from hens!)
+	_place_hd2d_sprite(parent, "Horse1", "res://assets/sprites/prop-horse-25d.png", Vector2(-21.8, 28.0), 2.42, false, Vector3.ZERO, -20.0)
+	_place_hd2d_sprite(parent, "Horse2", "res://assets/sprites/prop-horse-25d.png", Vector2(-16.8, 30.8), 2.35, true, Vector3.ZERO, -20.0)
+	_place_hd2d_sprite(parent, "Horse3", "res://assets/sprites/prop-horse-25d.png", Vector2(-12.6, 29.8), 2.38, false, Vector3.ZERO, -20.0)
 
-	# 2. Chicken Coop tucked cleanly INSIDE the grassy pasture yard (clear of both the north fence and the road!) + 4 Hens
-	_place_hd2d_sprite(parent, "ChickenCoop", "res://assets/sprites/prop-chicken-coop-25d.png", Vector2(-8.6, 27.0), 4.0, false, Vector3(2.8, 2.2, 2.2))
+	# 2. Chicken Coop tucked cleanly INSIDE the grassy pasture yard (calibrated scale!) + 4 Farm Hens
+	_place_hd2d_sprite(parent, "ChickenCoop", "res://assets/sprites/prop-chicken-coop-25d.png", Vector2(-8.6, 27.0), 3.15, false, Vector3(2.4, 2.0, 2.0))
 	var hen_pts := [Vector2(-10.4, 28.6), Vector2(-8.2, 29.2), Vector2(-6.6, 28.4), Vector2(-11.4, 29.4)]
 	for i in range(4):
-		_place_hd2d_sprite(parent, "Hen%d" % i, "res://assets/sprites/prop-chicken-25d.png", hen_pts[i], 0.96, i % 2 == 1, Vector3.ZERO, -20.0)
+		_place_hd2d_sprite(parent, "Hen%d" % i, "res://assets/sprites/prop-chicken-25d.png", hen_pts[i], 0.64, i % 2 == 1, Vector3.ZERO, -20.0)
 
-	# 3. Hand-Painted SE Carpenter Woodworking Shed + Timber Stack
-	_place_hd2d_sprite(parent, "CarpenterTimberShed", "res://assets/sprites/prop-carpenter-shed-25d.png", Vector2(22.2, 18.2), 6.0, false, Vector3(5.6, 3.2, 3.8))
-	_place_hd2d_sprite(parent, "TimberStack", "res://assets/sprites/prop-woodpile.png", Vector2(21.0, 21.2), 2.1, false)
+	# 3. Hand-Painted SE Carpenter Woodworking Shed + Human-Scaled Chopping Block & Timber Stack!
+	_place_hd2d_sprite(parent, "CarpenterTimberShed", "res://assets/sprites/prop-carpenter-shed-25d.png", Vector2(22.2, 18.2), 5.15, false, Vector3(4.8, 3.0, 3.4))
+	_place_hd2d_sprite(parent, "TimberStack", "res://assets/sprites/prop-woodpile.png", Vector2(20.6, 20.6), 1.08, false)
 
-	# 4. SE Fenced Multi-Leaf Cabbage & Ribbed Pumpkin Crop Plots + Golden Haystacks
+	# 4. SE Fenced Hand-Painted Storybook Cabbage & Pumpkin Crop Plots + Stacked Golden Hay Bales!
 	_build_fence_run(parent, Vector3(6.8, 0, 23.8), Vector3(16.4, 0, 23.8))
 	_build_fence_run(parent, Vector3(6.8, 0, 23.8), Vector3(6.8, 0, 31.8))
 	_build_fence_run(parent, Vector3(6.8, 0, 31.8), Vector3(16.4, 0, 31.8))
-	var mat_leaf_dark := StandardMaterial3D.new(); mat_leaf_dark.albedo_color = Color(0.20, 0.44, 0.16); mat_leaf_dark.roughness = 0.86
-	var mat_leaf_mid := StandardMaterial3D.new(); mat_leaf_mid.albedo_color = Color(0.34, 0.60, 0.24); mat_leaf_mid.roughness = 0.84
-	var mat_leaf_core := StandardMaterial3D.new(); mat_leaf_core.albedo_color = Color(0.56, 0.76, 0.38); mat_leaf_core.roughness = 0.80
-	var mat_pump := StandardMaterial3D.new(); mat_pump.albedo_color = Color(0.86, 0.40, 0.10); mat_pump.roughness = 0.64
-	var mat_stem := StandardMaterial3D.new(); mat_stem.albedo_color = Color(0.22, 0.38, 0.14); mat_stem.roughness = 0.90
 	for row in range(5):
 		for col in range(6):
-			var cx := 8.2 + col * 1.35
-			var cz := 25.0 + row * 1.4
-			_build_cabbage_rosette(parent, Vector3(cx, height_at(cx, cz), cz), mat_leaf_dark, mat_leaf_mid, mat_leaf_core)
+			var cx := 8.15 + col * 1.38 + _rng.randf_range(-0.08, 0.08)
+			var cz := 25.0 + row * 1.40 + _rng.randf_range(-0.08, 0.08)
+			var ch := _rng.randf_range(0.74, 0.86)
+			_place_hd2d_sprite(parent, "CabbageW_%d_%d" % [row, col], "res://assets/sprites/prop-cabbage-25d.png", Vector2(cx, cz), ch, (row + col) % 2 == 1, Vector3.ZERO, -22.0)
 
 	_build_fence_run(parent, Vector3(20.6, 0, 22.6), Vector3(31.2, 0, 22.6))
 	_build_fence_run(parent, Vector3(31.2, 0, 22.6), Vector3(31.2, 0, 31.0))
 	_build_fence_run(parent, Vector3(20.6, 0, 31.0), Vector3(31.2, 0, 31.0))
 	for row in range(5):
 		for col in range(6):
-			var px := 22.0 + col * 1.55
-			var pz := 23.8 + row * 1.5
+			var px := 21.95 + col * 1.56 + _rng.randf_range(-0.08, 0.08)
+			var pz := 23.8 + row * 1.48 + _rng.randf_range(-0.08, 0.08)
 			if col < 3 and row < 3:
-				_build_pumpkin_plant(parent, Vector3(px, height_at(px, pz), pz), mat_pump, mat_stem, mat_leaf_dark)
+				var ph := _rng.randf_range(0.76, 0.88)
+				_place_hd2d_sprite(parent, "Pumpkin_%d_%d" % [row, col], "res://assets/sprites/prop-pumpkin-25d.png", Vector2(px, pz), ph, (row + col) % 2 == 1, Vector3.ZERO, -22.0)
 			else:
-				_build_cabbage_rosette(parent, Vector3(px, height_at(px, pz), pz), mat_leaf_dark, mat_leaf_mid, mat_leaf_core)
+				var ch2 := _rng.randf_range(0.74, 0.86)
+				_place_hd2d_sprite(parent, "CabbageE_%d_%d" % [row, col], "res://assets/sprites/prop-cabbage-25d.png", Vector2(px, pz), ch2, (row + col) % 2 == 0, Vector3.ZERO, -22.0)
 
-	var mat_hay := _make_tex_mat("haystack", "res://assets/textures/tex-roof-thatch.jpg", Color(0.92, 0.84, 0.50), Vector3(1.5, 1.5, 1.5), 0.95)
-	_add_box(parent, "Haystack1", Vector3(3.4, 1.8, 2.4), Vector3(15.5, height_at(15.5, 33.8) + 0.9, 33.8), mat_hay, Vector3(0, 12, 0), true)
-	_add_box(parent, "Haystack2", Vector3(3.0, 1.5, 2.2), Vector3(19.2, height_at(19.2, 34.4) + 0.75, 34.4), mat_hay, Vector3(0, -8, 0), true)
-
-func _build_cabbage_rosette(parent: Node3D, pos: Vector3, m_dark: Material, m_mid: Material, m_core: Material) -> void:
-	var n := Node3D.new()
-	n.position = pos
-	parent.add_child(n)
-	for i in range(4):
-		var ang := i * 90.0 + _rng.randf_range(-12.0, 12.0)
-		var rad := deg_to_rad(ang)
-		_add_box(n, "OuterLeaf", Vector3(0.42, 0.08, 0.56), Vector3(sin(rad) * 0.24, 0.14, cos(rad) * 0.24), m_dark, Vector3(26, ang, 0))
-		var ang2 := ang + 45.0
-		var rad2 := deg_to_rad(ang2)
-		_add_box(n, "InnerLeaf", Vector3(0.32, 0.08, 0.42), Vector3(sin(rad2) * 0.16, 0.22, cos(rad2) * 0.16), m_mid, Vector3(38, ang2, 0))
-	_add_box(n, "Heart", Vector3(0.24, 0.20, 0.24), Vector3(0, 0.22, 0), m_core, Vector3(0, 45, 0))
-
-func _build_pumpkin_plant(parent: Node3D, pos: Vector3, m_pump: Material, m_stem: Material, m_leaf: Material) -> void:
-	var n := Node3D.new()
-	n.position = pos
-	parent.add_child(n)
-	for i in range(3):
-		var lobe := MeshInstance3D.new()
-		var sm := SphereMesh.new(); sm.radius = 0.34; sm.height = 0.52; sm.radial_segments = 10; sm.rings = 6
-		lobe.mesh = sm
-		lobe.material_override = m_pump
-		lobe.scale = Vector3(1.18, 0.85, 0.78)
-		lobe.rotation_degrees = Vector3(0, i * 60.0, 0)
-		lobe.position = Vector3(0, 0.24, 0)
-		n.add_child(lobe)
-	_add_cyl(n, "Stem", 0.04, 0.08, 0.22, Vector3(0, 0.48, 0), m_stem, 6, Vector3(14, 0, 8))
-	_add_box(n, "VineLeaf1", Vector3(0.38, 0.05, 0.34), Vector3(-0.38, 0.08, 0.22), m_leaf, Vector3(8, 22, 0))
-	_add_box(n, "VineLeaf2", Vector3(0.34, 0.05, 0.32), Vector3(0.36, 0.08, -0.20), m_leaf, Vector3(-6, -34, 0))
+	# Hand-Painted Stacked Golden Straw Hay Bales (realistic waist-to-shoulder farm scale, clear of farm road!)
+	_place_hd2d_sprite(parent, "Haystack1", "res://assets/sprites/prop-haystack-25d.png", Vector2(11.8, 33.8), 1.82, false, Vector3(2.0, 1.3, 1.3), -20.0)
+	_place_hd2d_sprite(parent, "Haystack2", "res://assets/sprites/prop-haystack-25d.png", Vector2(15.4, 33.6), 1.66, true, Vector3(1.8, 1.2, 1.2), -20.0)
+	_place_hd2d_sprite(parent, "Haystack3", "res://assets/sprites/prop-haystack-25d.png", Vector2(24.4, 33.4), 1.78, false, Vector3(1.9, 1.2, 1.2), -20.0)
 
 func _build_fence_run(parent: Node3D, a: Vector3, b: Vector3) -> void:
-	var mat_wood := _make_tex_mat("fence_wood", "", Color(0.42, 0.28, 0.15), Vector3.ONE, 0.90)
+	var mat_wood := _make_tex_mat("fence_wood_storybook", "res://assets/textures/tex-wood-timber.jpg", Color(0.86, 0.77, 0.68), Vector3(0.65, 0.65, 0.65), 0.90, true, false)
 	var dist := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
 	var steps := maxi(1, int(ceil(dist / 2.2)))
 	var yaw := rad_to_deg(atan2(b.x - a.x, b.z - a.z))
@@ -1166,7 +1135,8 @@ func _build_fence_run(parent: Node3D, a: Vector3, b: Vector3) -> void:
 		var t := float(i) / float(steps)
 		var px := lerpf(a.x, b.x, t)
 		var pz := lerpf(a.z, b.z, t)
-		_add_box(parent, "FencePost", Vector3(0.16, 1.05, 0.16), Vector3(px, height_at(px, pz) + 0.5, pz), mat_wood)
+		var py := height_at(px, pz)
+		_add_box(parent, "FencePost", Vector3(0.18, 1.04, 0.18), Vector3(px, py + 0.48, pz), mat_wood)
 	for i in range(steps):
 		var t0 := float(i) / float(steps)
 		var t1 := float(i + 1) / float(steps)
@@ -1175,8 +1145,8 @@ func _build_fence_run(parent: Node3D, a: Vector3, b: Vector3) -> void:
 		var mz := lerpf(a.z, b.z, tm)
 		var my := height_at(mx, mz)
 		var seg := dist / float(steps)
-		_add_box(parent, "RailTop", Vector3(0.10, 0.12, seg), Vector3(mx, my + 0.82, mz), mat_wood, Vector3(0, yaw, 0), true)
-		_add_box(parent, "RailLow", Vector3(0.10, 0.12, seg), Vector3(mx, my + 0.44, mz), mat_wood, Vector3(0, yaw, 0))
+		_add_box(parent, "RailTop", Vector3(0.10, 0.13, seg), Vector3(mx, my + 0.80, mz), mat_wood, Vector3(0, yaw, 0), true)
+		_add_box(parent, "RailLow", Vector3(0.10, 0.13, seg), Vector3(mx, my + 0.42, mz), mat_wood, Vector3(0, yaw, 0))
 
 # ==============================================================================
 # HAND-PAINTED 2.5D TREES, BUSHES, BOULDERS & CHARM PROPS (ZERO floating walls!)
@@ -1206,29 +1176,34 @@ func _build_trees_and_props(parent: Node3D) -> void:
 		var td: Array = tree_list[i]
 		_place_hd2d_sprite(parent, "Tree%d" % i, td[1], td[0], td[2], td[3], Vector3(1.4, 3.0, 1.4))
 
-	# Clean Village Charm Props on dry grass (ZERO clotheslines on walls, ZERO props in roads!)
-	_place_hd2d_sprite(parent, "ClotheslineNW", "res://assets/sprites/prop-clothesline.png", Vector2(-20.2, -10.4), 2.4, false)
-	_place_hd2d_sprite(parent, "ClotheslineSW", "res://assets/sprites/prop-clothesline.png", Vector2(-26.4, 6.8), 2.3, true)
-	_place_hd2d_sprite(parent, "GuildBarrels", "res://assets/sprites/prop-bakery-barrels.png", Vector2(-17.4, -12.4), 1.85, false)
-	_place_hd2d_sprite(parent, "BakeryBarrels", "res://assets/sprites/prop-bakery-barrels.png", Vector2(14.0, -1.6), 1.85, true)
-	_place_hd2d_sprite(parent, "MooringStone", "res://assets/sprites/prop-mooring-stone.png", Vector2(-18.2, 14.6), 1.55, false)
+	# Clean Village Charm Props on dry grass (human-calibrated scales, ZERO clotheslines on walls!)
+	_place_hd2d_sprite(parent, "ClotheslineNW", "res://assets/sprites/prop-clothesline.png", Vector2(-20.2, -10.4), 2.15, false)
+	_place_hd2d_sprite(parent, "ClotheslineSW", "res://assets/sprites/prop-clothesline.png", Vector2(-26.4, 6.8), 2.10, true)
+	_place_hd2d_sprite(parent, "GuildBarrels", "res://assets/sprites/prop-bakery-barrels.png", Vector2(-17.4, -12.4), 1.38, false)
+	_place_hd2d_sprite(parent, "BakeryBarrels", "res://assets/sprites/prop-bakery-barrels.png", Vector2(14.0, -1.6), 1.38, true)
+	_place_hd2d_sprite(parent, "MooringStone", "res://assets/sprites/prop-mooring-stone.png", Vector2(-18.2, 14.6), 1.15, false)
 
-	# Hand-painted Riverbank Boulders firmly embedded on dry grassy riverbanks (never hanging over water!)
-	var rock_xs := [-35.0, -28.0, -22.0, -17.4, -5.8, -2.2, 2.4, 5.8, 17.5, 24.5, 32.5, 39.0]
+	# Hand-painted Riverbank Boulders GUARANTEED on dry grassy riverbanks (never in water or near bridges!)
+	var rock_xs := [-35.0, -28.0, -22.0, -5.6, -2.2, 2.4, 5.6, 24.5, 32.5, 39.0]
 	for i in range(rock_xs.size()):
 		var rx: float = rock_xs[i]
 		var side := 1.0 if (i % 2 == 0) else -1.0
-		var rz := river_z_at(rx) + side * (3.45 + _rng.randf_range(0.0, 0.35))
-		_place_hd2d_sprite(parent, "Boulder%d" % i, "res://assets/sprites/prop-boulder.png", Vector2(rx, rz), _rng.randf_range(1.4, 2.0), i % 2 == 1, Vector3.ZERO, -20.0)
+		var rz := river_z_at(rx) + side * 3.8
+		var tries := 0
+		while (height_at(rx, rz) < -0.10 or river_dist_at(rx, rz) < 3.65) and tries < 10:
+			rz += side * 0.45
+			tries += 1
+		if height_at(rx, rz) >= -0.10:
+			_place_hd2d_sprite(parent, "Boulder%d" % i, "res://assets/sprites/prop-boulder.png", Vector2(rx, rz), _rng.randf_range(1.15, 1.55), i % 2 == 1, Vector3.ZERO, -20.0)
 
-	# Wildflower Bushes strictly on dry meadow grass
+	# Wildflower Bushes strictly on dry meadow grass (natural waist-high scale!)
 	var bush_pts := [
 		Vector2(-15.5, -10.0), Vector2(15.5, -10.0), Vector2(-22.0, 4.6), Vector2(22.0, 4.4),
 		Vector2(-8.2, 17.8), Vector2(8.2, 17.8), Vector2(-28.5, 16.5), Vector2(28.5, 16.5),
 		Vector2(-3.2, 28.5), Vector2(3.8, 28.0), Vector2(-31.5, -15.5), Vector2(31.5, -15.5),
 	]
 	for i in range(bush_pts.size()):
-		_place_hd2d_sprite(parent, "FlowerBush%d" % i, "res://assets/sprites/prop-flower-bush.png", bush_pts[i], _rng.randf_range(1.5, 1.9), i % 2 == 1, Vector3.ZERO, -20.0)
+		_place_hd2d_sprite(parent, "FlowerBush%d" % i, "res://assets/sprites/prop-flower-bush.png", bush_pts[i], _rng.randf_range(1.25, 1.55), i % 2 == 1, Vector3.ZERO, -20.0)
 
 func _set_owner_recursive(node: Node, owner_root: Node) -> void:
 	for child in node.get_children():

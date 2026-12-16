@@ -2,34 +2,38 @@ shader_type spatial;
 render_mode blend_mix, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D tex_water : source_color, filter_linear_mipmap, repeat_enable;
-uniform vec3 shallow_color : source_color = vec3(0.28, 0.62, 0.68);
-uniform vec3 deep_color : source_color = vec3(0.12, 0.38, 0.50);
-uniform vec3 foam_color : source_color = vec3(0.88, 0.96, 0.98);
+uniform vec3 shallow_color : source_color = vec3(0.24, 0.60, 0.66);
+uniform vec3 deep_color : source_color = vec3(0.08, 0.34, 0.50);
+uniform vec3 foam_color : source_color = vec3(0.86, 0.96, 0.98);
 
 varying vec3 v_world_pos;
+varying float v_bank_t;
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	VERTEX.y += sin(v_world_pos.x * 0.9 + TIME * 1.8) * 0.022 + cos(v_world_pos.z * 1.1 + TIME * 1.4) * 0.018;
+	v_bank_t = abs(UV.y - 0.5) * 2.0;
+	VERTEX.y += sin(v_world_pos.x * 0.85 + TIME * 1.6) * 0.02 + cos(v_world_pos.z * 1.05 + TIME * 1.3) * 0.016;
 }
 
 void fragment() {
-	vec2 uv1 = v_world_pos.xz * 0.14 + vec2(TIME * 0.04, TIME * 0.01);
-	vec2 uv2 = v_world_pos.xz * 0.21 + vec2(TIME * 0.025, -TIME * 0.015);
+	vec2 uv1 = v_world_pos.xz * 0.22 + vec2(TIME * 0.035, TIME * 0.008);
+	vec2 uv2 = v_world_pos.xz * 0.31 + vec2(TIME * 0.020, -TIME * 0.012);
 
 	vec3 w1 = texture(tex_water, uv1).rgb;
 	vec3 w2 = texture(tex_water, uv2).rgb;
-	vec3 tex = mix(w1, w2, 0.45);
+	// Showcase the hand-painted storybook river pebbles & shimmering caustics directly!
+	vec3 col = mix(w1, w2, 0.36);
 
-	// Painterly storybook current streaks & sparkling water crests
-	float current = sin(v_world_pos.x * 0.9 + sin(v_world_pos.z * 0.7) * 2.2 - TIME * 2.0) * 0.5 + 0.5;
-	float sparkle = smoothstep(0.72, 0.94, (tex.r + tex.g) * 0.52 + current * 0.26);
+	// Match the rich sunlit cerulean-teal tone of the Market Fountain (preventing bright directional sun washout!)
+	float center_deep = 1.0 - smoothstep(0.05, 0.52, v_bank_t);
+	col *= mix(vec3(0.68, 0.84, 0.92), vec3(0.46, 0.72, 0.88), center_deep * 0.65);
 
-	vec3 base_col = mix(deep_color, shallow_color, clamp(tex.g * 0.85 + 0.15, 0.0, 1.0));
-	vec3 col = mix(base_col, foam_color, sparkle * 0.52);
+	// Delicate organic shoreline foam right along the mossy banks
+	float bank_foam = smoothstep(0.56, 0.70, v_bank_t + (w1.r - 0.5) * 0.14) * 0.34;
+	col = mix(col, foam_color, bank_foam);
 
 	ALBEDO = col;
-	ALPHA = 0.86;
-	ROUGHNESS = 0.22;
-	SPECULAR = 0.55;
+	ALPHA = 0.92;
+	ROUGHNESS = 0.85;
+	SPECULAR = 0.08;
 }

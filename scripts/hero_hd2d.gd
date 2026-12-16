@@ -71,6 +71,7 @@ func _ready() -> void:
 	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	_sprite.alpha_scissor_threshold = 0.45
 	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_sprite.modulate = Color(1.0, 0.96, 0.89, 1.0)
 	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_sprite.region_enabled = true
 	add_child(_sprite)

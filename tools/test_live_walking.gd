@@ -75,71 +75,41 @@ func _run_playtest() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 
-	# Motion-Parallax Proof around Outfitter Shop (3 camera angles: Left, Right, South — ZERO foundation drift!)
-	sm.player.global_position = Vector3(-21.5, 0.15, 2.0)
-	sm.player._hero_model.set_facing_yaw(deg_to_rad(60.0), 0.0, true)
-	sm.player._cam_zoom = 1.25
+	# 1. Exact User Screenshot #1 Match: SE Bridge + River + Carpenter Shed + Scaled Woodpile + Unified Carpenter Rowan!
+	sm.player.global_position = Vector3(16.6, 0.15, 19.2)
+	sm.player._hero_model.set_facing_yaw(deg_to_rad(0.0), 0.0, true)
+	sm.player._cam_zoom = 1.15
 	sm.player._snap_camera_immediate()
 	for _i in range(8): await get_tree().process_frame
-	await _snap("ortho_v2_parallax_left.png")
+	await _snap("unify_v5_bridge_carpenter_rowan.png")
 
-	sm.player.global_position = Vector3(-12.5, 0.15, 2.0)
-	sm.player._hero_model.set_facing_yaw(deg_to_rad(-60.0), 0.0, true)
-	sm.player._cam_zoom = 1.25
-	sm.player._snap_camera_immediate()
-	for _i in range(8): await get_tree().process_frame
-	await _snap("ortho_v2_parallax_right.png")
-
-	sm.player.global_position = Vector3(-16.0, 0.15, 5.5)
-	sm.player._hero_model.set_facing_yaw(deg_to_rad(180.0), 0.0, true)
-	sm.player._cam_zoom = 1.25
-	sm.player._snap_camera_immediate()
-	for _i in range(8): await get_tree().process_frame
-	await _snap("ortho_v2_parallax_south.png")
-
-	# NW Cottages, Guildhall & Blossom Tree + Sloped Northern Hill Trees!
-	sm.player.global_position = Vector3(-22.5, 0.15, -11.5)
+	# 2. Exact User Screenshot #2 Match: Hand-Painted Cabbage & Pumpkin Plots + Textured Fences + Stacked Hay Bales!
+	sm.player.global_position = Vector3(18.0, 0.15, 28.5)
 	sm.player._hero_model.set_facing_yaw(deg_to_rad(0.0), 0.0, true)
 	sm.player._cam_zoom = 1.45
 	sm.player._snap_camera_immediate()
 	for _i in range(8): await get_tree().process_frame
-	await _snap("ortho_v2_nw_cottages_trees.png")
+	await _snap("unify_v5_farm_crops_hay.png")
 
-	sm.player.global_position = Vector3(-26.0, 0.15, -19.0)
-	sm.player._hero_model.set_facing_yaw(deg_to_rad(0.0), 0.0, true)
-	sm.player._cam_zoom = 1.65
+	# 3. Market Square with Unified Storybook NPCs (Lena, Leo, Bram, Claire)!
+	sm.player.global_position = Vector3(-1.4, 0.15, 4.2)
+	sm.player._hero_model.set_facing_yaw(deg_to_rad(30.0), 0.0, true)
+	sm.player._cam_zoom = 1.35
 	sm.player._snap_camera_immediate()
 	for _i in range(8): await get_tree().process_frame
-	await _snap("ortho_v2_north_hill_trees.png")
+	await _snap("unify_v5_market_square_npcs.png")
 
-	# Market Square Close-Up (Fountain, Waystone, Stalls, Benches, Lamps, NPCs!)
-	sm.player.global_position = Vector3(-1.4, 0.15, 5.2)
-	sm.player._hero_model.set_facing_yaw(deg_to_rad(40.0), 0.0, true)
-	sm.player._cam_zoom = 1.05
+	# 4. Red Barn, Scaled Coop/Hens/Horses, Unified Farmhand Milo & Angler Barnaby!
+	sm.player.global_position = Vector3(-15.0, 0.15, 22.0)
+	sm.player._hero_model.set_facing_yaw(deg_to_rad(-25.0), 0.0, true)
+	sm.player._cam_zoom = 1.55
 	sm.player._snap_camera_immediate()
 	for _i in range(8): await get_tree().process_frame
-	await _snap("ortho_v2_market_square.png")
+	await _snap("unify_v5_barn_pasture_milo.png")
 
-	# Red Barn & Southern Farmlands (Barn, Coop, Horses, Pasture, Trees!)
-	sm.player.global_position = Vector3(-14.5, 0.15, 24.5)
-	sm.player._hero_model.set_facing_yaw(deg_to_rad(-30.0), 0.0, true)
-	sm.player._cam_zoom = 1.45
-	sm.player._snap_camera_immediate()
-	for _i in range(8): await get_tree().process_frame
-	await _snap("ortho_v2_red_barn_farm.png")
-
-	# BenchWest seated side-by-side with Bramblet
-	sm.player.sit_on_bench(GameState.FOUNTAIN_BENCHES[2])
-	sm.player._cam_zoom = 0.85
-	sm.player._snap_camera_immediate()
-	for _i in range(10): await get_tree().process_frame
-	await _snap("ortho_v2_bench_west.png")
-	sm.player.stand_up_from_bench()
-	await get_tree().physics_frame
-
-	# Live diagonal bridge crossings!
-	var ok1 := await _walk_and_verify(sm, Vector3(-13.0, 0.15, 2.0), Vector3(-13.6, 0.0, 18.8), "SW_BRIDGE", "ortho_v2_bridge_sw.png")
-	var ok2 := await _walk_and_verify(sm, Vector3(4.5, 0.15, 3.0), Vector3(16.0, 0.0, 17.5), "SE_BRIDGE", "ortho_v2_bridge_se.png")
+	# 5. Live diagonal bridge crossings with repainted timber plank decks!
+	var ok1 := await _walk_and_verify(sm, Vector3(-13.0, 0.15, 2.0), Vector3(-13.6, 0.0, 18.8), "SW_BRIDGE", "unify_v5_bridge_sw.png")
+	var ok2 := await _walk_and_verify(sm, Vector3(4.5, 0.15, 3.0), Vector3(16.0, 0.0, 17.5), "SE_BRIDGE", "unify_v5_bridge_se.png")
 
 	if ok1 and ok2:
 		print("[LiveWalkTest] ALL HD-2D WAYFARER M1 TESTS PASSED 100%!")

@@ -94,70 +94,70 @@ func _spawn_village_npcs() -> void:
 	npc_root.name = "VillageNPCs"
 	add_child(npc_root)
 
-	# Positioned cleanly in front of stalls/porches and completely clear of every doorway!
+	# Unified ~6.5-head Storybook HD-2D Village NPCs (exact proportions & art style matching Wayfarer M1!)
 	var npc_defs: Array[Dictionary] = [
 		{
-			"id": "scout_lena", "name": "Scout Lena", "sprite": "res://assets/sprites/npc-2-down.png",
-			"pos_xz": Vector2(2.6, 5.8), "height": 2.0,
+			"id": "scout_lena", "name": "Scout Lena", "sprite": "res://assets/sprites/npc_hd2d/npc-scout-lena.png",
+			"pos_xz": Vector2(2.6, 5.8), "height": 2.16,
 			"lines": [
 				"Welcome to Sunmeadow Village, %s! The cobbled Market Square is the heart of our valley." % GameState.player_name,
 				"If you haven't bonded with your first Wildkin yet, head up the northwest cobblestone path to the Wildbound Guildhall. Guildmaster Aldric is waiting inside!",
 			],
 		},
 		{
-			"id": "herbalist_bram", "name": "Herbalist Bram", "sprite": "res://assets/sprites/npc-5-down.png",
-			"pos_xz": Vector2(-3.3, -5.6), "height": 2.0, "shop": "herb_stall",
+			"id": "herbalist_bram", "name": "Herbalist Bram", "sprite": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png",
+			"pos_xz": Vector2(-3.3, -5.6), "height": 2.26, "shop": "herb_stall",
 			"lines": [
 				"Stock up on Herb Tonics and River Bait before exploring the outer meadows or crossing the southern bridges!",
 			],
 		},
 		{
-			"id": "grocer_claire", "name": "Grocer Claire", "sprite": "res://assets/sprites/npc-8-down.png",
-			"pos_xz": Vector2(3.3, -5.6), "height": 2.0, "shop": "market_grocer",
+			"id": "grocer_claire", "name": "Grocer Claire", "sprite": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png",
+			"pos_xz": Vector2(3.3, -5.6), "height": 2.24, "shop": "market_grocer",
 			"lines": [
 				"Fresh Sunmeadow produce and travel supplies! I also pay fair gold for any berries you harvest or fish you reel in from the river.",
 			],
 		},
 		{
-			"id": "baker_talia", "name": "Baker Talia", "sprite": "res://assets/sprites/npc-6-left.png",
-			"pos_xz": Vector2(13.6, 0.2), "height": 2.0, "shop": "bakery",
+			"id": "baker_talia", "name": "Baker Talia", "sprite": "res://assets/sprites/npc_hd2d/npc-baker-talia.png",
+			"pos_xz": Vector2(13.6, 0.2), "height": 2.16, "shop": "bakery",
 			"lines": [
 				"Smell those fresh Sunberry Tarts? Step inside the bakery anytime, or pick up a warm tart right here to keep your Wildkin lively!",
 			],
 		},
 		{
-			"id": "keeper_orin", "name": "Keeper Orin", "sprite": "res://assets/sprites/npc-4-down.png",
-			"pos_xz": Vector2(18.6, -12.6), "height": 2.0,
+			"id": "keeper_orin", "name": "Keeper Orin", "sprite": "res://assets/sprites/npc_hd2d/npc-keeper-orin.png",
+			"pos_xz": Vector2(18.6, -12.6), "height": 2.26,
 			"lines": [
 				"The Sunapple tree beside my cottage bears crisp golden-red fruit every few minutes. Give it a solid shake to build your Harvesting skill!",
 				"Our village Waystone by the river peninsula hums with ancient Solara energy — touch it anytime to heal your Wildkin and record your journey.",
 			],
 		},
 		{
-			"id": "angler_barnaby", "name": "Angler Barnaby", "sprite": "res://assets/sprites/npc-angler-fish-right.png",
-			"pos_xz": Vector2(-19.5, 14.2), "height": 2.1,
+			"id": "angler_barnaby", "name": "Angler Barnaby", "sprite": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png",
+			"pos_xz": Vector2(-19.5, 14.2), "height": 2.30,
 			"lines": [
 				"Best fishing in Solara is right here along Sunmeadow River! Click the shoreline by the mooring stone or press E near the water to cast your line.",
 				"Reel in when the bobber hits the green zone — you'll land Sunmeadow Trout, Golden Carp, or even hook a wild aquatic Wildkin!",
 			],
 		},
 		{
-			"id": "farmhand_milo", "name": "Farmhand Milo", "sprite": "res://assets/sprites/npc-11-right.png",
-			"pos_xz": Vector2(-12.5, 19.6), "height": 2.0,
+			"id": "farmhand_milo", "name": "Farmhand Milo", "sprite": "res://assets/sprites/npc_hd2d/npc-farmhand-milo.png",
+			"pos_xz": Vector2(-12.5, 19.6), "height": 2.26,
 			"lines": [
 				"The horses love grazing inside the southern pasture, and the hens keep the coop busy all morning. Feel free to step inside the Red Barn anytime!",
 			],
 		},
 		{
-			"id": "carpenter_rowan", "name": "Carpenter Rowan", "sprite": "res://assets/sprites/npc-9-left.png",
-			"pos_xz": Vector2(19.0, 19.4), "height": 2.0,
+			"id": "carpenter_rowan", "name": "Carpenter Rowan", "sprite": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png",
+			"pos_xz": Vector2(18.8, 19.4), "height": 2.28,
 			"lines": [
 				"Both stone-and-timber bridges were rebuilt to curve right over Sunmeadow River. Solid oak beams — not a squeak when you cross!",
 			],
 		},
 		{
-			"id": "apprentice_leo", "name": "Apprentice Leo", "sprite": "res://assets/sprites/npc-1-left.png",
-			"pos_xz": Vector2(4.2, 2.2), "height": 1.95,
+			"id": "apprentice_leo", "name": "Apprentice Leo", "sprite": "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png",
+			"pos_xz": Vector2(4.2, 2.2), "height": 2.18,
 			"lines": [
 				"Have you tried sitting on the benches around the fountain? If you've bonded with a Wildkin, they'll hop right up and sit beside you!",
 			],
@@ -182,7 +182,10 @@ func _spawn_village_npcs() -> void:
 		sp.position = Vector3(0.0, -0.04, 0.0)
 		sp.shaded = true
 		sp.double_sided = true
-		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.alpha_scissor_threshold = 0.45
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		holder.add_child(sp)
 
