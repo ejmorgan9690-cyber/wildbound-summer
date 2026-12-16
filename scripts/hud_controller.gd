@@ -72,17 +72,29 @@ var _levelup_icon: TextureRect
 var _levelup_title: Label
 var _levelup_desc: Label
 
-# Fishing Minigame
+# Fishing Minigame (Authentic Rod Tier + Bait Selector + Hold-to-Reel Physics!)
 var _fish_panel: PanelContainer
+var _fish_title_lbl: Label
+var _fish_rod_lbl: Label
+var _fish_bait_row: HBoxContainer
+var _fish_bait_tag_lbl: Label
 var _fish_bar: Control
 var _fish_marker: ColorRect
 var _fish_zone: ColorRect
+var _fish_progress_bar: ProgressBar
 var _fish_status: Label
+var _fish_reel_btn: Button
 var _fish_active: bool = false
-var _fish_pos: float = 0.0
-var _fish_dir: float = 1.0
-var _fish_zone_start: float = 0.36
-var _fish_zone_end: float = 0.64
+var _fish_phase: String = "waiting" # "waiting" | "reeling" | "caught"
+var _fish_wait_timer: float = 0.0
+var _fish_holding: bool = false
+var _fish_pos: float = 50.0 # 0..100
+var _fish_vel: float = 0.0
+var _fish_zone_center: float = 50.0 # 0..100
+var _fish_zone_target: float = 62.0
+var _fish_zone_width: float = 34.0
+var _fish_progress: float = 24.0 # 0..100
+var _fish_rod_data: Dictionary = {}
 
 # Turn-Based Wildkin Battle
 var _battle_panel: PanelContainer
@@ -1419,10 +1431,32 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 
 			var id_c: String = item_id
 			var m_name: String = str(meta["name"])
-			var btn := _make_btn("Buy" if can_afford else "Need %dG" % price, Color(0.20, 0.48, 0.25) if can_afford else Color(0.28, 0.22, 0.18))
-			btn.custom_minimum_size = Vector2(96, 32)
-			btn.disabled = not can_afford
+			var req_fish_lvl: int = int(meta.get("min_fishing_level", 0))
+			var cur_fish_lvl: int = int(GameState.skills.get("fishing", {}).get("level", 1))
+			var is_unique_owned: bool = bool(meta.get("unique_tool", false)) and owned > 0
+			var level_locked: bool = req_fish_lvl > 0 and cur_fish_lvl < req_fish_lvl
+			var can_buy: bool = can_afford and not is_unique_owned and not level_locked
+			var btn_txt := "Buy"
+			var btn_col := Color(0.20, 0.48, 0.25)
+			if is_unique_owned:
+				btn_txt = "Owned"
+				btn_col = Color(0.24, 0.36, 0.26)
+			elif level_locked:
+				btn_txt = "Fish Lv.%d" % req_fish_lvl
+				btn_col = Color(0.32, 0.22, 0.20)
+			elif not can_afford:
+				btn_txt = "Need %dG" % price
+				btn_col = Color(0.28, 0.22, 0.18)
+			var btn := _make_btn(btn_txt, btn_col)
+			btn.custom_minimum_size = Vector2(104, 32)
+			btn.disabled = not can_buy
 			btn.pressed.connect(func():
+				if is_unique_owned:
+					show_toast("You already own the %s!" % m_name)
+					return
+				if level_locked:
+					show_toast("Requires Fishing Level %d to wield %s!" % [req_fish_lvl, m_name])
+					return
 				if GameState.gold < price:
 					show_toast("Not enough Gold!")
 					return
@@ -1604,103 +1638,219 @@ func _on_skill_leveled_up(skill_id: String, new_level: int) -> void:
 	)
 
 # ==============================================================================
-# INTERACTIVE FISHING REEL-IN MINIGAME
+# AUTHENTIC ROD + BAIT + HOLD-TO-REEL FISHING MINIGAME (Matches Wildbound Spec!)
 # ==============================================================================
 func _build_fishing_overlay() -> void:
 	_fish_panel = PanelContainer.new()
 	_fish_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_fish_panel.offset_left = -260
-	_fish_panel.offset_right = 260
-	_fish_panel.offset_top = -120
-	_fish_panel.offset_bottom = 120
-	_fish_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.20, 0.28, 0.96), Color(0.52, 0.84, 0.96), 14, 3))
+	_fish_panel.offset_left = -295
+	_fish_panel.offset_right = 295
+	_fish_panel.offset_top = -175
+	_fish_panel.offset_bottom = 175
+	_fish_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.14, 0.22, 0.97), Color(0.42, 0.80, 0.98), 16, 3))
 	_fish_panel.visible = false
 	add_child(_fish_panel)
 
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 14)
+	v.add_theme_constant_override("separation", 10)
 	_fish_panel.add_child(v)
 
-	var title := Label.new()
-	title.text = "SUNMEADOW RIVER FISHING"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", Color(0.75, 0.95, 1.0))
-	v.add_child(title)
+	var hdr := HBoxContainer.new()
+	v.add_child(hdr)
+	var hdr_l := VBoxContainer.new()
+	hdr_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(hdr_l)
+
+	_fish_title_lbl = Label.new()
+	_fish_title_lbl.text = "SUNMEADOW RIVER • FISHING LV. 1"
+	_fish_title_lbl.add_theme_font_size_override("font_size", 17)
+	_fish_title_lbl.add_theme_color_override("font_color", Color(0.84, 0.96, 1.0))
+	hdr_l.add_child(_fish_title_lbl)
+
+	_fish_rod_lbl = Label.new()
+	_fish_rod_lbl.text = "Reed Fishing Rod (Tier 1)"
+	_fish_rod_lbl.add_theme_font_size_override("font_size", 13)
+	_fish_rod_lbl.add_theme_color_override("font_color", Color(0.44, 0.84, 1.0))
+	hdr_l.add_child(_fish_rod_lbl)
+
+	var close_x := _make_btn("Release", Color(0.36, 0.18, 0.18))
+	close_x.custom_minimum_size = Vector2(82, 32)
+	close_x.pressed.connect(func():
+		_fish_holding = false
+		close_all_modals()
+	)
+	hdr.add_child(close_x)
+
+	# Bait Selector Row + Exact Fish vs Wildkin Odds Readout
+	var bait_hdr := HBoxContainer.new()
+	v.add_child(bait_hdr)
+	var b_lbl := Label.new()
+	b_lbl.text = "ACTIVE BAIT"
+	b_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_lbl.add_theme_font_size_override("font_size", 11)
+	b_lbl.add_theme_color_override("font_color", Color(0.68, 0.78, 0.88))
+	bait_hdr.add_child(b_lbl)
+
+	_fish_bait_tag_lbl = Label.new()
+	_fish_bait_tag_lbl.text = "60% Fish • 40% Wildkin"
+	_fish_bait_tag_lbl.add_theme_font_size_override("font_size", 11)
+	_fish_bait_tag_lbl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.42))
+	bait_hdr.add_child(_fish_bait_tag_lbl)
+
+	_fish_bait_row = HBoxContainer.new()
+	_fish_bait_row.add_theme_constant_override("separation", 6)
+	v.add_child(_fish_bait_row)
 
 	_fish_status = Label.new()
-	_fish_status.text = "Press REEL IN (or Space) when the gold bobber enters the green zone!"
+	_fish_status.text = "Line cast... waiting for a bite!"
 	_fish_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fish_status.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_fish_status.add_theme_font_size_override("font_size", 14)
+	_fish_status.add_theme_color_override("font_color", Color(0.96, 0.92, 0.76))
 	v.add_child(_fish_status)
 
 	_fish_bar = Control.new()
-	_fish_bar.custom_minimum_size = Vector2(440, 34)
+	_fish_bar.custom_minimum_size = Vector2(530, 42)
 	v.add_child(_fish_bar)
 
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.06, 0.12, 0.18)
+	bg.color = Color(0.05, 0.11, 0.19)
 	_fish_bar.add_child(bg)
 
 	_fish_zone = ColorRect.new()
-	_fish_zone.color = Color(0.26, 0.78, 0.36, 0.85)
+	_fish_zone.color = Color(0.22, 0.78, 0.44, 0.72)
 	_fish_bar.add_child(_fish_zone)
 
 	_fish_marker = ColorRect.new()
-	_fish_marker.color = Color(1.0, 0.86, 0.22)
+	_fish_marker.color = Color(1.0, 0.34, 0.28)
 	_fish_bar.add_child(_fish_marker)
 
-	var btns := HBoxContainer.new()
-	btns.alignment = BoxContainer.ALIGNMENT_CENTER
-	btns.add_theme_constant_override("separation", 14)
-	v.add_child(btns)
+	_fish_progress_bar = ProgressBar.new()
+	_fish_progress_bar.custom_minimum_size = Vector2(0, 14)
+	_fish_progress_bar.min_value = 0.0
+	_fish_progress_bar.max_value = 100.0
+	_fish_progress_bar.value = 24.0
+	_fish_progress_bar.show_percentage = false
+	_style_bar(_fish_progress_bar, Color(0.28, 0.82, 0.56))
+	v.add_child(_fish_progress_bar)
 
-	var reel := _make_btn("REEL IN!", Color(0.18, 0.50, 0.34))
-	reel.pressed.connect(_attempt_fish_reel)
-	btns.add_child(reel)
+	_fish_reel_btn = _make_btn("HOLD TO REEL IN (OR HOLD SPACE)", Color(0.16, 0.50, 0.76), Color(0.68, 0.92, 1.0))
+	_fish_reel_btn.custom_minimum_size = Vector2(0, 44)
+	_fish_reel_btn.button_down.connect(func(): _fish_holding = true)
+	_fish_reel_btn.button_up.connect(func(): _fish_holding = false)
+	v.add_child(_fish_reel_btn)
 
-	var cancel := _make_btn("Cancel", Color(0.38, 0.20, 0.18))
-	cancel.pressed.connect(close_all_modals)
-	btns.add_child(cancel)
+func _refresh_fishing_bait_buttons() -> void:
+	for c in _fish_bait_row.get_children():
+		c.queue_free()
+	var active_id: String = GameState.active_bait_id
+	if active_id != "none" and int(GameState.inventory.get(active_id, 0)) <= 0:
+		active_id = "none"
+		GameState.active_bait_id = "none"
+
+	var b_def: Dictionary = GameState.FISHING_BAIT_DEFS.get(active_id, GameState.FISHING_BAIT_DEFS["none"])
+	_fish_bait_tag_lbl.text = str(b_def["tagline"])
+	_fish_bait_tag_lbl.add_theme_color_override("font_color", b_def["accent"])
+
+	for b_id in ["none", "river_worm", "honey_grub", "shimmer_lure", "aether_bait"]:
+		var def: Dictionary = GameState.FISHING_BAIT_DEFS[b_id]
+		var qty: int = 99 if b_id == "none" else int(GameState.inventory.get(b_id, 0))
+		var is_sel: bool = (active_id == b_id)
+		var short_lbl: String = "Bare Hook" if b_id == "none" else "%s (%d)" % [str(def["name"]).split(" ")[0], qty]
+		var btn := _make_btn(short_lbl, Color(0.18, 0.44, 0.64) if is_sel else Color(0.13, 0.18, 0.25), Color(0.64, 0.92, 1.0) if is_sel else Color(0.36, 0.44, 0.54))
+		btn.add_theme_font_size_override("font_size", 11)
+		btn.custom_minimum_size = Vector2(0, 28)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.disabled = (b_id != "none" and qty <= 0)
+		var captured_id: String = b_id
+		btn.pressed.connect(func():
+			GameState.active_bait_id = captured_id
+			_refresh_fishing_bait_buttons()
+		)
+		_fish_bait_row.add_child(btn)
 
 func start_fishing_minigame() -> void:
+	if not GameState.has_any_fishing_rod():
+		show_toast("You need a Fishing Rod first! Speak with Angler Barnaby at the West Riverbank.")
+		return
 	close_all_modals()
-	_fish_active = true
-	_fish_pos = 0.08
-	_fish_dir = 1.0
+	_fish_rod_data = GameState.get_best_fishing_rod()
 	var lvl: int = int(GameState.skills["fishing"]["level"])
-	var half_w := clampf(0.16 + lvl * 0.004, 0.16, 0.26)
-	var center := randf_range(0.32, 0.68)
-	_fish_zone_start = center - half_w
-	_fish_zone_end = center + half_w
+	var tier: int = int(_fish_rod_data.get("tier", 1))
+	var z_bonus: float = float(_fish_rod_data.get("zone_bonus", 0.0))
+	var spd_mult: float = float(_fish_rod_data.get("reel_speed", 1.0))
+	var rar_b: float = float(_fish_rod_data.get("rarity_boost", 0.0))
+
+	_fish_title_lbl.text = "SUNMEADOW RIVER • FISHING LV. %d" % lvl
+	if tier > 1:
+		_fish_rod_lbl.text = "%s (Tier %d • +%d%% Zone • %.2fx Reel • +%d%% Rare)" % [str(_fish_rod_data["name"]), tier, int(round(z_bonus * 100.0)), spd_mult, int(round(rar_b * 100.0))]
+	else:
+		_fish_rod_lbl.text = "%s (Tier 1 • Base Catch Zone)" % str(_fish_rod_data["name"])
+	_fish_rod_lbl.add_theme_color_override("font_color", _fish_rod_data.get("accent", Color(0.44, 0.84, 1.0)))
+	_refresh_fishing_bait_buttons()
+
+	_fish_active = true
+	_fish_phase = "waiting"
+	_fish_wait_timer = randf_range(0.85, 1.40)
+	_fish_holding = false
+	_fish_pos = 50.0
+	_fish_vel = 0.0
+	_fish_zone_width = minf(54.0, round(34.0 * (1.0 + z_bonus)))
+	_fish_zone_center = 50.0
+	_fish_zone_target = randf_range(34.0, 66.0)
+	_fish_progress = 24.0
+	_fish_progress_bar.value = 24.0
+	_fish_status.text = "Line cast... waiting for a bite!"
+	_fish_reel_btn.text = "WAITING FOR A BITE..."
+	_fish_reel_btn.disabled = true
 	_fish_panel.visible = true
 	_set_modal_open(true)
 
-func _attempt_fish_reel() -> void:
-	if not _fish_active:
-		return
-	var caught := (_fish_pos >= _fish_zone_start and _fish_pos <= _fish_zone_end)
-	close_all_modals()
-	if not caught:
-		show_toast("The fish slipped off the hook! Try reeling in inside the green bar.")
-		return
+func _resolve_fishing_catch() -> void:
+	_fish_active = false
+	_fish_holding = false
+	var lvl: int = int(GameState.skills["fishing"]["level"])
+	var bait_id: String = GameState.active_bait_id
+	if bait_id != "none" and int(GameState.inventory.get(bait_id, 0)) <= 0:
+		bait_id = "none"
+	if bait_id != "none":
+		GameState.consume_item(bait_id, 1)
+	var bait: Dictionary = GameState.FISHING_BAIT_DEFS.get(bait_id, GameState.FISHING_BAIT_DEFS["none"])
+	var total_rarity: float = float(_fish_rod_data.get("rarity_boost", 0.0)) + float(bait.get("rarity_boost", 0.0))
 
+	close_all_modals()
 	GameState.flags["caught_first_fish"] = true
-	var roll := randf()
-	if roll < 0.28 and GameState.starter_chosen:
-		GameState.add_skill_xp("fishing", 34)
+
+	var can_hook_wildkin := GameState.starter_chosen
+	var catch_real_fish := (not can_hook_wildkin) or (randf() < float(bait["fish_chance"]))
+
+	if catch_real_fish:
+		var catch_res := GameState.roll_caught_fish("sunmeadow_village", lvl, total_rarity)
+		var sp_id: String = str(catch_res["species_id"])
+		var wt_lb: float = float(catch_res["weight_lb"])
+		var len_in: float = float(catch_res["length_in"])
+		var is_trophy: bool = bool(catch_res["is_trophy"])
+		var sell_g: int = int(catch_res["sell_gold"])
+		var xp_gain: int = 22 + mini(24, lvl * 2) + (18 if is_trophy else 0)
+		GameState.add_item(sp_id, 1)
+		GameState.add_skill_xp("fishing", xp_gain, sp_id)
+		var wt_str := ("%.2f lb" % wt_lb) if wt_lb < 1.0 else ("%.1f lb" % wt_lb)
+		var trophy_tag := " ★ TROPHY!" if is_trophy else ""
+		show_toast("Reeled in a %s (%.1f\") %s%s (~%dG • +%d XP)" % [wt_str, len_in, str(catch_res["name"]), trophy_tag, sell_g, xp_gain])
+	else:
+		var xp_gain: int = 28 + mini(24, lvl * 3)
+		var bonus_gold := 0
+		if randf() < minf(0.26, 0.08 + float(lvl) * 0.025):
+			bonus_gold = 35 + lvl * 18
+			GameState.gold += bonus_gold
+		GameState.add_skill_xp("fishing", xp_gain)
 		var aqua := ["puddletad", "dewsnail", "nibblefin"]
 		var sp_id: String = aqua[randi() % aqua.size()]
-		show_toast("A wild %s jumped onto the riverbank!" % GameState.SPECIES_DB[sp_id]["name"])
-		start_wild_battle(sp_id, randi_range(3, 5))
-	elif roll < 0.45:
-		GameState.add_item("golden_carp", 1)
-		GameState.add_skill_xp("fishing", 34, "golden_carp")
-	else:
-		GameState.add_item("river_trout", 1)
-		GameState.add_skill_xp("fishing", 34, "river_trout")
+		var extra_g := (" (+%dG sunken pouch!)" % bonus_gold) if bonus_gold > 0 else ""
+		show_toast("Hooked a wild %s%s!" % [GameState.SPECIES_DB[sp_id]["name"], extra_g])
+		start_wild_battle(sp_id, randi_range(3, maxi(4, lvl + 2)))
 
 # ==============================================================================
 # TURN-BASED WILDKIN BATTLE OVERLAY
@@ -1978,23 +2128,64 @@ func _process(delta: float) -> void:
 			_xp_tracker_panel.visible = false
 
 	if _fish_active:
-		_fish_pos += _fish_dir * delta * 0.92
-		if _fish_pos >= 0.96:
-			_fish_pos = 0.96
-			_fish_dir = -1.0
-		elif _fish_pos <= 0.04:
-			_fish_pos = 0.04
-			_fish_dir = 1.0
+		if _fish_phase == "waiting":
+			_fish_wait_timer -= delta
+			if _fish_wait_timer <= 0.0:
+				_fish_phase = "reeling"
+				_play_xp_chime(true)
+				_fish_reel_btn.disabled = false
+				_fish_reel_btn.text = "HOLD TO REEL IN (OR HOLD SPACE)"
+				_fish_status.text = "BITE! Keep the bobber inside the green zone!"
+		elif _fish_phase == "reeling":
+			var dt := minf(0.05, delta)
+			var is_hold := _fish_holding or Input.is_action_pressed("interact") or Input.is_key_pressed(KEY_SPACE)
+			var accel := 155.0 if is_hold else -135.0
+			_fish_vel = clampf(_fish_vel + accel * dt, -52.0, 52.0) * 0.92
+			_fish_pos = clampf(_fish_pos + _fish_vel * dt, 4.0, 96.0)
+			if _fish_pos <= 4.0 or _fish_pos >= 96.0:
+				_fish_vel *= 0.3
+
+			var half_w := _fish_zone_width * 0.5
+			var min_c := half_w + 4.0
+			var max_c := 96.0 - half_w
+			var diff := _fish_zone_target - _fish_zone_center
+			var lvl: int = int(GameState.skills["fishing"]["level"])
+			if absf(diff) < 2.2:
+				_fish_zone_target = randf_range(min_c, maxf(min_c + 2.0, max_c))
+			else:
+				var drift := 16.0 + minf(8.0, float(lvl) * 0.9)
+				_fish_zone_center += signf(diff) * minf(absf(diff), drift * dt)
+
+			var inside := absf(_fish_pos - _fish_zone_center) <= half_w
+			var spd_mult: float = float(_fish_rod_data.get("reel_speed", 1.0))
+			if inside:
+				_fish_progress = minf(100.0, _fish_progress + 33.0 * spd_mult * dt)
+				_fish_status.text = "Smooth reeling — keep the bobber in the green! (%d%%)" % int(round(_fish_progress))
+				_fish_zone.color = Color(0.24, 0.86, 0.48, 0.82)
+			else:
+				_fish_progress = maxf(8.0, _fish_progress - 8.5 * dt)
+				_fish_status.text = "Hold SPACE / REEL to pull right • Release to drift left (%d%%)" % int(round(_fish_progress))
+				_fish_zone.color = Color(0.20, 0.62, 0.36, 0.55)
+			_fish_progress_bar.value = _fish_progress
+			if _fish_progress >= 100.0:
+				_fish_phase = "caught"
+				_play_xp_chime(true)
+				_resolve_fishing_catch()
+				return
+
 		var bw := _fish_bar.size.x
 		var bh := _fish_bar.size.y
-		_fish_zone.position = Vector2(_fish_zone_start * bw, 2.0)
-		_fish_zone.size = Vector2((_fish_zone_end - _fish_zone_start) * bw, bh - 4.0)
-		_fish_marker.position = Vector2(_fish_pos * bw - 5.0, 0.0)
-		_fish_marker.size = Vector2(10.0, bh)
+		var z_left := clampf((_fish_zone_center - _fish_zone_width * 0.5) / 100.0, 0.0, 1.0)
+		var z_w := clampf(_fish_zone_width / 100.0, 0.1, 0.8)
+		_fish_zone.position = Vector2(z_left * bw, 3.0)
+		_fish_zone.size = Vector2(z_w * bw, bh - 6.0)
+		_fish_marker.position = Vector2((_fish_pos / 100.0) * bw - 7.0, 4.0)
+		_fish_marker.size = Vector2(14.0, bh - 8.0)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _fish_active and event.is_action_pressed("interact"):
-		_attempt_fish_reel()
+	if _fish_active and event.is_action_pressed("cancel"):
+		_fish_holding = false
+		close_all_modals()
 		get_viewport().set_input_as_handled()
 	elif _any_modal_open and not _battle_active and event.is_action_pressed("cancel"):
 		close_all_modals()

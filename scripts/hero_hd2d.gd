@@ -10,7 +10,7 @@ extends Node3D
 # - Dedicated Front / Side / Back hand-painted seated poses for all 4 Fountain Benches
 
 const WORLD_STAND_H := 2.22
-const WORLD_SIT_H := 2.02
+const WORLD_SIT_H := 2.44 # Matches exact 1:1 standing head & shoulder scale (sit cell has 111px vs 124px shoulders!)
 const CELL_W := 384
 const CELL_H := 420
 const TILT_X_DEG := -18.0

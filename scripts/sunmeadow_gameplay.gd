@@ -26,6 +26,7 @@ var _barnaby_bobber: Node3D = null
 var _barnaby_ripple: MeshInstance3D = null
 var _barnaby_sprite: Sprite3D = null
 var _barnaby_bobber_base: Vector3 = Vector3(-17.80, -0.56, 9.25)
+var _brass_reel_node: Node3D = null
 var _tex_cow_stand: Texture2D = null
 var _tex_cow_graze: Texture2D = null
 var _tex_cow_walk: Texture2D = null
@@ -630,11 +631,11 @@ func _register_world_interactables() -> void:
 			"tree_data": ft,
 		})
 
-	# 5. Riverbank Fishing Spots (updated West Riverbank spot in open sunlight beside Angler Barnaby!)
+	# 5. Riverbank Fishing Spots (strictly require owning a Fishing Rod earned via Angler Barnaby!)
 	var fish_spots: Array[Dictionary] = [
-		{"id": "fish_mooring", "label": "Cast Fishing Rod (West Riverbank)", "pos_xz": Vector2(-20.4, 8.2), "walk_xz": Vector2(-20.4, 7.2)},
-		{"id": "fish_peninsula", "label": "Cast Fishing Rod (Waystone Bend)", "pos_xz": Vector2(-3.2, 11.4), "walk_xz": Vector2(-3.2, 10.2)},
-		{"id": "fish_east", "label": "Cast Fishing Rod (East Riverbank)", "pos_xz": Vector2(20.5, 13.0), "walk_xz": Vector2(20.5, 14.0)},
+		{"id": "fish_mooring", "label": "Sunmeadow River (West Bank)", "pos_xz": Vector2(-20.4, 8.2), "walk_xz": Vector2(-20.4, 7.2)},
+		{"id": "fish_peninsula", "label": "Sunmeadow River (Waystone Bend)", "pos_xz": Vector2(-3.2, 11.4), "walk_xz": Vector2(-3.2, 10.2)},
+		{"id": "fish_east", "label": "Sunmeadow River (East Bank)", "pos_xz": Vector2(20.5, 13.0), "walk_xz": Vector2(20.5, 14.0)},
 	]
 	for fs in fish_spots:
 		player.interactables.append({
@@ -645,6 +646,60 @@ func _register_world_interactables() -> void:
 			"walk_xz": fs["walk_xz"],
 			"ring_xz": fs["pos_xz"],
 			"click_radius": 2.3,
+		})
+
+	# 6. Angler Barnaby's Lost Brass Fishing Reel (appears across the bridge once Barnaby gives his Rod Quest!)
+	_sync_brass_reel_quest_prop()
+
+func _sync_brass_reel_quest_prop() -> void:
+	var should_show := bool(GameState.flags.get("barnaby_rod_quest_started", false)) and not bool(GameState.flags.get("found_brass_reel", false)) and not GameState.has_any_fishing_rod()
+	if not should_show:
+		if _brass_reel_node != null and is_instance_valid(_brass_reel_node):
+			_brass_reel_node.queue_free()
+			_brass_reel_node = null
+		var kept: Array[Dictionary] = []
+		for it in player.interactables:
+			if str(it.get("kind", "")) != "brass_reel_pickup":
+				kept.append(it)
+		player.interactables = kept
+		return
+
+	if _brass_reel_node == null or not is_instance_valid(_brass_reel_node):
+		var rxz := Vector2(8.6, 18.8)
+		var ry := _sample_ground_y(rxz.x, rxz.y)
+		_brass_reel_node = Node3D.new()
+		_brass_reel_node.name = "BrassReelPickup"
+		_brass_reel_node.position = Vector3(rxz.x, ry + 0.22, rxz.y)
+		add_child(_brass_reel_node)
+
+		var orb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.24; sm.height = 0.42
+		orb.mesh = sm
+		var omat := StandardMaterial3D.new()
+		omat.albedo_color = Color(0.98, 0.80, 0.26)
+		omat.emission_enabled = true
+		omat.emission = Color(1.0, 0.78, 0.22)
+		omat.emission_energy_multiplier = 1.6
+		omat.metallic = 0.65; omat.roughness = 0.25
+		orb.material_override = omat
+		_brass_reel_node.add_child(orb)
+
+		var gl := OmniLight3D.new()
+		gl.light_color = Color(1.0, 0.84, 0.34)
+		gl.light_energy = 1.2
+		gl.omni_range = 3.2
+		gl.position = Vector3(0.0, 0.35, 0.0)
+		_brass_reel_node.add_child(gl)
+
+		player.interactables.append({
+			"kind": "brass_reel_pickup",
+			"id": "brass_reel_pickup",
+			"label": "Pick up Gleaming Brass Fishing Reel",
+			"pos_xz": rxz,
+			"walk_xz": rxz + Vector2(0.0, 1.15),
+			"ring_xz": rxz,
+			"click_radius": 1.8,
 		})
 
 func _on_player_interact(target: Dictionary) -> void:
@@ -673,18 +728,72 @@ func _on_player_interact(target: Dictionary) -> void:
 						player.face_toward_xz(Vector2(n_node.position.x, n_node.position.z))
 					break
 			var lines_arr: Array[String] = []
+			var btns: Array[Dictionary] = []
+			var portrait_path: String = str(nd.get("portrait", nd["sprite"]))
+
+			if str(nd["id"]) == "angler_barnaby":
+				if not GameState.starter_chosen:
+					lines_arr = [
+						"Howdy, %s! Fine afternoon down by Sunmeadow River, isn't it?" % GameState.player_name,
+						"You'll need a proper Fishing Rod before casting out here. Head up to the Wildbound Guildhall and bond with your first Wildkin partner first — then swing back down and I'll set you on the path to earning your first Reed Fishing Rod!",
+					]
+				elif not GameState.has_any_fishing_rod():
+					if bool(GameState.flags.get("found_brass_reel", false)):
+						GameState.consume_item("brass_reel", 1)
+						GameState.add_item("reed_rod", 1)
+						GameState.add_item("river_worm", 5)
+						GameState.flags["earned_fishing_rod"] = true
+						GameState.add_skill_xp("fishing", 45, "reed_rod")
+						GameState.save_game()
+						_sync_brass_reel_quest_prop()
+						lines_arr = [
+							"By Solara's tide, you found my Heirloom Brass Reel! Thank you kindly, %s!" % GameState.player_name,
+							"As promised, this hand-bound Reed Fishing Rod (Tier 1) and 5 River Worms are yours! Click any riverbank spot to cast your line — and check my Tackle Shop anytime for stronger Rods & specialized Baits as your Fishing level grows!",
+						]
+						btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", ["river_worm", "honey_grub", "shimmer_lure", "aether_bait", "willow_rod", "silverstream_rod", "tidecaller_rod", "grandmaster_rod"])})
+					elif bool(GameState.flags.get("barnaby_rod_quest_started", false)):
+						lines_arr = [
+							"Still looking for my Heirloom Brass Reel? I dropped it near the southern riverbank grass just across the east wooden bridge!",
+							"Bring it back to me and I'll gift you your very own Reed Fishing Rod and starter River Worms!",
+						]
+					else:
+						GameState.flags["barnaby_rod_quest_started"] = true
+						GameState.save_game()
+						GameState.state_changed.emit()
+						_sync_brass_reel_quest_prop()
+						lines_arr = [
+							"Ah, I see you've bonded with your Wildkin partner, %s! Ready to learn the art of Solara angling?" % GameState.player_name,
+							"I've got a spare Reed Fishing Rod with your name on it, but I dropped my Heirloom Brass Reel across the wooden bridge along the southern riverbank meadow! Fetch that gleaming brass reel for me and the rod is yours!",
+						]
+				else:
+					var best_rod := GameState.get_best_fishing_rod()
+					var f_lvl := int(GameState.skills["fishing"]["level"])
+					lines_arr = [
+						"Good to see you back at the bend, %s! You're fishing at Lv.%d with your %s." % [GameState.player_name, f_lvl, str(best_rod.get("name", "Reed Fishing Rod"))],
+						"Different Baits shift your Fish vs. Water Wildkin odds — and higher-tier Rods widen your catch zone, speed up reeling, and boost Rare & Trophy lunkers once you reach their Fishing Level!",
+					]
+					btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", ["river_worm", "honey_grub", "shimmer_lure", "aether_bait", "willow_rod", "silverstream_rod", "tidecaller_rod", "grandmaster_rod"])})
+				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+				return
+
 			for ln in nd["lines"]:
 				lines_arr.append(str(ln))
-			var btns: Array[Dictionary] = []
 			var shop_type: String = str(nd.get("shop", ""))
 			if shop_type == "market_grocer":
-				btns.append({"label": "Browse Market Stall", "callback": func(): hud.open_shop_modal("Grocer Claire's Stall", ["crisp_sunapple", "blossom_peach", "earthworm_bait", "aether_prism"])})
+				btns.append({"label": "Browse Market Stall", "callback": func(): hud.open_shop_modal("Grocer Claire's Stall", ["crisp_sunapple", "blossom_peach", "river_worm", "aether_prism"])})
 			elif shop_type == "herb_stall":
-				btns.append({"label": "Browse Herbalist Stall", "callback": func(): hud.open_shop_modal("Herbalist Bram's Remedies", ["herb_tonic", "super_tonic", "earthworm_bait"])})
+				btns.append({"label": "Browse Herbalist Stall", "callback": func(): hud.open_shop_modal("Herbalist Bram's Remedies", ["herb_tonic", "super_tonic", "river_worm"])})
 			elif shop_type == "bakery":
 				btns.append({"label": "Browse Hearth Bakery", "callback": func(): hud.open_shop_modal("Talia's Hearth Bakery", ["sunberry_tart", "crisp_sunapple"])})
-			var portrait_path: String = str(nd.get("portrait", nd["sprite"]))
 			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+
+		"brass_reel_pickup":
+			GameState.flags["found_brass_reel"] = true
+			GameState.add_item("brass_reel", 1)
+			GameState.save_game()
+			GameState.state_changed.emit()
+			_sync_brass_reel_quest_prop()
+			hud.show_toast("Found Angler Barnaby's Heirloom Brass Reel! Bring it back to him at the West Riverbank.")
 
 		"quest_board":
 			hud.open_dialogue("Sunmeadow Daily Quest Board", [
@@ -693,10 +802,14 @@ func _on_player_interact(target: Dictionary) -> void:
 			])
 
 		"waystone":
-			GameState.heal_party_full()
 			GameState.return_world_pos = player.global_position
-			GameState.save_game()
-			hud.show_toast("The Sunmeadow Waystone hums warmly — your Wildkin are fully restored and your adventure is saved!")
+			if GameState.party.is_empty():
+				GameState.save_game()
+				hud.show_toast("The Sunmeadow Waystone hums softly — your journey has been saved!")
+			else:
+				GameState.heal_party_full()
+				GameState.save_game()
+				hud.show_toast("The Sunmeadow Waystone hums warmly — your Wildkin are fully restored and your adventure is saved!")
 
 		"fruit_tree":
 			var td: Dictionary = target["tree_data"]
@@ -733,6 +846,16 @@ func _on_player_interact(target: Dictionary) -> void:
 				hud.show_toast("The %s has no ripe fruit left for now — let it rest a moment!" % str(td["name"]))
 
 		"fishing":
+			if not GameState.has_any_fishing_rod():
+				if not GameState.starter_chosen:
+					hud.show_toast("You need a Fishing Rod to fish here! Bond with your first Wildkin, then speak with Angler Barnaby.")
+				elif bool(GameState.flags.get("found_brass_reel", false)):
+					hud.show_toast("Bring the Heirloom Brass Reel back to Angler Barnaby to earn your Reed Fishing Rod!")
+				elif bool(GameState.flags.get("barnaby_rod_quest_started", false)):
+					hud.show_toast("Find Angler Barnaby's lost Brass Reel across the bridge first to earn your Fishing Rod!")
+				else:
+					hud.show_toast("You don't have a Fishing Rod yet! Speak with Angler Barnaby by the West Riverbank.")
+				return
 			hud.start_fishing_minigame()
 
 func _play_tree_shake_fx(tid: String, pos_xz: Vector2, leaf_col: Color) -> void:

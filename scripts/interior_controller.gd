@@ -458,6 +458,81 @@ func _add_armchair_silhouette_cutout(src_img: Image, u0: float, v0: float, u1: f
 	mi.global_position = quad_pos
 	mi.global_basis = _camera.global_basis
 
+# Pixel-accurate polygon foreground cutout (traces exact painted chair armrests, rocking rails & desk rims!)
+# depth_bias=0.85 cleanly compensates for the hero's -18 deg billboard lean so near armrests & desks ALWAYS sit in front of seated hips/legs!
+func _add_polygon_foreground_cutout(src_img: Image, poly_uv: Array, v_depth_base: float, depth_bias: float = 0.85) -> void:
+	if src_img == null or poly_uv.size() < 3:
+		return
+	var iw := src_img.get_width()
+	var ih := src_img.get_height()
+	var poly_px := PackedVector2Array()
+	var min_x := iw
+	var min_y := ih
+	var max_x := 0
+	var max_y := 0
+	for pt in poly_uv:
+		var uv: Vector2 = pt
+		var px := uv.x * float(iw)
+		var py := uv.y * float(ih)
+		poly_px.append(Vector2(px, py))
+		min_x = mini(min_x, int(floor(px)) - 2)
+		min_y = mini(min_y, int(floor(py)) - 2)
+		max_x = maxi(max_x, int(ceil(px)) + 2)
+		max_y = maxi(max_y, int(ceil(py)) + 2)
+	var x0 := clampi(min_x, 0, iw - 1)
+	var y0 := clampi(min_y, 0, ih - 1)
+	var x1 := clampi(max_x, x0 + 1, iw)
+	var y1 := clampi(max_y, y0 + 1, ih)
+	var cw := x1 - x0
+	var ch := y1 - y0
+	if cw < 3 or ch < 3:
+		return
+
+	var local_poly := PackedVector2Array()
+	for p in poly_px:
+		local_poly.append(Vector2(p.x - float(x0), p.y - float(y0)))
+
+	var sub := Image.create(cw, ch, false, Image.FORMAT_RGBA8)
+	var rgba_src := src_img.duplicate() as Image
+	rgba_src.convert(Image.FORMAT_RGBA8)
+	sub.blit_rect(rgba_src, Rect2i(x0, y0, cw, ch), Vector2i.ZERO)
+	for py in range(ch):
+		for px in range(cw):
+			var p := Vector2(float(px) + 0.5, float(py) + 0.5)
+			if not Geometry2D.is_point_in_polygon(p, local_poly):
+				var c := sub.get_pixel(px, py)
+				sub.set_pixel(px, py, Color(c.r, c.g, c.b, 0.0))
+
+	var cut_tex := ImageTexture.create_from_image(sub)
+	var u_mid := (float(x0) + float(x1)) * 0.5 / float(iw)
+	var v_mid := (float(y0) + float(y1)) * 0.5 / float(ih)
+	var quad_w := (float(cw) / float(iw)) * (INT_ORTHO_SIZE * INT_ASPECT)
+	var quad_h := (float(ch) / float(ih)) * INT_ORTHO_SIZE
+	var base_w := _uv_to_world(u_mid, v_depth_base)
+	var cam_pos := _camera.global_position
+	var cam_right := _camera.global_basis.x
+	var cam_up := _camera.global_basis.y
+	var cam_fwd := -_camera.global_basis.z
+	var depth_along := (base_w - cam_pos).dot(cam_fwd) - depth_bias
+	var quad_pos := cam_pos + cam_fwd * depth_along + cam_right * ((u_mid - 0.5) * (INT_ORTHO_SIZE * INT_ASPECT)) + cam_up * ((0.5 - v_mid) * INT_ORTHO_SIZE)
+
+	var mi := MeshInstance3D.new()
+	mi.name = "PolyForegroundCutout"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(quad_w, quad_h)
+	mi.mesh = qm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = cut_tex
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_room_root.add_child(mi)
+	mi.global_position = quad_pos
+	mi.global_basis = _camera.global_basis
+
 # Invisible solid collision floor (Layer 1 = click-raycast + walking) & wall boxes (Layer 2 = walking ONLY, never steals rug clicks!)
 func _add_invisible_floor() -> void:
 	var sb := StaticBody3D.new()
@@ -786,7 +861,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_place_npc_uv("mira", "res://assets/sprites/npc_hd2d/npc-healer-mira.png", mira_uv.x, mira_uv.y, 2.08)
 			player.interactables.append({
 				"kind": "healer", "is_npc": true, "fixed_walk": true, "npc_key": "mira",
-				"label": "Speak with Healer Mira (Free Full Heal)",
+				"label": "Speak with Healer Mira" if GameState.party.is_empty() else "Speak with Healer Mira (Free Full Heal)",
 				"pos_xz": _uv_to_xz(mira_uv.x, mira_uv.y),
 				"walk_xz": _uv_to_xz(0.37, 0.60),
 				"ring_xz": _uv_to_xz(mira_uv.x, mira_uv.y),
@@ -846,7 +921,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"ring_xz": _uv_to_xz(0.50, 0.59),
 				"click_radius": 2.2,
 				"shop_title": "Outfitter Supply Shop",
-				"stock": ["aether_prism", "herb_tonic", "super_tonic", "earthworm_bait", "wooden_rod"],
+				"stock": ["aether_prism", "herb_tonic", "super_tonic", "river_worm"],
 			})
 			return Vector2(0.50, 0.75)
 
@@ -871,21 +946,26 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			# Furniture colliders (trim coffee table slightly so front doorway mat walkway stays wide open!)
 			_add_wall_uv(0.26, 0.50, 0.37, 0.59)  # Living coffee table
 			_add_wall_uv(0.22, 0.56, 0.29, 0.65)  # Living green armchair
-			_add_wall_uv(0.67, 0.36, 0.80, 0.46)  # Kitchen dining table & chairs
+			_add_wall_uv(0.62, 0.36, 0.72, 0.46)  # Kitchen dining table & chairs
 			_add_wall_uv(0.51, 0.62, 0.61, 0.85)  # Downstairs patchwork bed & nightstand
-			_add_wall_uv(0.76, 0.54, 0.89, 0.88)  # Enclosed right wooden staircase
+			_add_wall_uv(0.765, 0.34, 0.89, 0.755) # Ascending right oak staircase upper flight (foot of stairs in bedroom WIDE OPEN!)
 			# True hollow-arch partition wall cutout at floor base v=0.690 so hero walks UNDER the wooden arch & between doorposts!
-			_add_archway_wall_cutout(img, 0.495, 0.490, 0.768, 0.692, 0.690, 0.625, 0.680, 0.534, 0.584)
+			_add_archway_wall_cutout(img, 0.495, 0.490, 0.760, 0.692, 0.690, 0.625, 0.680, 0.534, 0.584)
 			_add_hearth_fire_uv(0.343, 0.402, 1.04, 1.60, "fireplace") # Living room hearth
 			_add_hearth_fire_uv(0.710, 0.320, 0.86, 0.95, "stove") # Kitchen stove hearth
 			_add_hearth_fire_uv(0.600, 0.642, 0.70, 0.30, "lantern") # Bedside lantern
-			_add_armchair_silhouette_cutout(img, 0.220, 0.556, 0.299, 0.666, 0.668, "green") # Full pixel-accurate green velvet armchair wrap!
-			_register_chair_uv("Cozy Green Armchair", Vector2(0.258, 0.606), Vector2(0.264, 0.654), Vector2(0.316, 0.625), "right", 0.02, 0.95)
-			_register_chair_uv("Kitchen Side Chair", Vector2(0.674, 0.415), Vector2(0.674, 0.472), Vector2(0.635, 0.445), "right", 0.02, 0.80)
-			_register_chair_uv("Kitchen Dining Chair", Vector2(0.764, 0.445), Vector2(0.764, 0.498), Vector2(0.752, 0.510), "up", 0.02, 0.80)
+			# Exact polygon cutout of the green velvet armchair's near backrest wing & rolled armrest!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.224, 0.556), Vector2(0.252, 0.576), Vector2(0.268, 0.580),
+				Vector2(0.270, 0.608), Vector2(0.292, 0.586), Vector2(0.300, 0.596),
+				Vector2(0.298, 0.638), Vector2(0.268, 0.660), Vector2(0.236, 0.638),
+			], 0.690, 0.95)
+			_register_chair_uv("Cozy Green Armchair", Vector2(0.262, 0.606), Vector2(0.264, 0.670), Vector2(0.316, 0.625), "right", 0.02, 0.95)
+			_register_chair_uv("Kitchen Side Chair", Vector2(0.614, 0.415), Vector2(0.620, 0.472), Vector2(0.585, 0.445), "right", 0.02, 0.80)
+			_register_chair_uv("Kitchen Dining Chair", Vector2(0.668, 0.445), Vector2(0.668, 0.498), Vector2(0.668, 0.515), "up", 0.02, 0.80)
 
 			_register_exit_uv(0.325, 0.68, 0.325, 0.65)
-			_register_stairs_uv(0.80, 0.62, 0.77, 0.495, true)
+			_register_stairs_uv(0.81, 0.77, 0.755, 0.805, true)
 			player.interactables.append({
 				"kind": "home_bed",
 				"label": "Rest in Cozy Bed (Full Heal & Save)",
@@ -933,13 +1013,22 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.585, 0.42, 0.722, 0.540) # Kitchen counter, sink & cast-iron woodstove (zero standing on stove!)
 			_add_wall_uv(0.588, 0.618, 0.716, 0.705) # Right-front craftsman desk (wide clear corridor to bottom of stairs!)
 			_add_wall_uv(0.762, 0.30, 0.87, 0.575)  # Far-right oak staircase upper steps (foot of stairs wide open!)
-			_add_foreground_cutout(img, 0.58, 0.59, 0.74, 0.72, 0.70, 5) # Craftsman desk foreground so seated legs tuck neatly under desk!
-			_add_soft_ellipse_cutout(img, 0.206, 0.624, 0.276, 0.702, 0.706) # Near armchair side/armrest so hero sits nestled inside!
+			# Exact polygon cutout of Rowan's Craftsman Desk (top edge strictly at v=0.592 so seated torso sits naturally behind desk!)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.587, 0.592), Vector2(0.712, 0.592), Vector2(0.728, 0.654),
+				Vector2(0.724, 0.702), Vector2(0.596, 0.702), Vector2(0.595, 0.654),
+			], 0.706, 0.95)
+			# Exact polygon cutout of Rowan's Tan Plush Armchair near wing & rolled armrest so EJ sits DEEP INSIDE the chair!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.200, 0.585), Vector2(0.238, 0.592), Vector2(0.256, 0.602),
+				Vector2(0.256, 0.654), Vector2(0.282, 0.630), Vector2(0.294, 0.632),
+				Vector2(0.296, 0.648), Vector2(0.292, 0.700), Vector2(0.218, 0.700),
+			], 0.715, 0.95)
 			_add_hearth_fire_uv(0.50, 0.444, 1.06, 1.65, "fireplace")
 			_add_hearth_fire_uv(0.692, 0.504, 0.44, 0.70, "stove")
 			_add_hearth_fire_uv(0.342, 0.402, 0.68, 0.30, "lantern")
-			_register_chair_uv("Fireside Armchair", Vector2(0.246, 0.642), Vector2(0.254, 0.696), Vector2(0.325, 0.655), "right", 0.04, 1.00)
-			_register_chair_uv("Craftsman Desk Chair", Vector2(0.646, 0.588), Vector2(0.646, 0.672), Vector2(0.562, 0.600), "down", 0.04, 0.86)
+			_register_chair_uv("Fireside Armchair", Vector2(0.246, 0.642), Vector2(0.258, 0.708), Vector2(0.325, 0.655), "right", 0.04, 1.00)
+			_register_chair_uv("Craftsman Desk Chair", Vector2(0.642, 0.578), Vector2(0.642, 0.698), Vector2(0.562, 0.600), "down", 0.04, 0.86)
 
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 			_register_stairs_uv(0.795, 0.56, 0.765, 0.635, true)
@@ -967,11 +1056,16 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.13, 0.56, 0.295, 0.705)  # Tall library bookcases & burgundy reading armchair
 			_add_wall_uv(0.585, 0.41, 0.695, 0.515) # Scholar's celestial globe study desk & chair
 			_add_wall_uv(0.738, 0.30, 0.87, 0.615)  # Far-right oak staircase upper steps (wide-open walkable bottom landing!)
-			_add_armchair_silhouette_cutout(img, 0.198, 0.570, 0.298, 0.706, 0.710, "burgundy") # Full pixel-accurate burgundy armchair wrap!
+			# Exact polygon cutout of Orin's Burgundy Armchair near wing & rolled armrest!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.196, 0.570), Vector2(0.232, 0.585), Vector2(0.254, 0.596),
+				Vector2(0.256, 0.650), Vector2(0.285, 0.628), Vector2(0.297, 0.640),
+				Vector2(0.296, 0.695), Vector2(0.214, 0.695),
+			], 0.736, 0.95)
 			_add_hearth_fire_uv(0.50, 0.444, 1.06, 1.65, "fireplace")
 			_add_hearth_fire_uv(0.172, 0.452, 0.65, 0.30, "lantern")
 			_add_hearth_fire_uv(0.342, 0.405, 0.68, 0.30, "lantern")
-			_register_chair_uv("Burgundy Reading Armchair", Vector2(0.242, 0.635), Vector2(0.254, 0.696), Vector2(0.320, 0.648), "right", 0.04, 1.00)
+			_register_chair_uv("Burgundy Reading Armchair", Vector2(0.242, 0.635), Vector2(0.258, 0.708), Vector2(0.320, 0.648), "right", 0.04, 1.00)
 			_register_chair_uv("Scholar's Study Chair", Vector2(0.645, 0.470), Vector2(0.645, 0.542), Vector2(0.645, 0.565), "up", 0.04, 0.85)
 
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
@@ -1079,10 +1173,17 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.68, 0.35, 0.80, 0.49)  # Dining table & chairs
 			# True hollow-arch partition wall cutout at floor base v=0.716 so hero passes UNDER the wooden arch & between doorposts!
 			_add_archway_wall_cutout(img, 0.145, 0.504, 0.496, 0.718, 0.716, 0.349, 0.410, 0.556, 0.606)
+			# Exact polygon cutout of Fern's Rocking Chair near wooden armrest bar & front post so EJ sits snugly INSIDE the rocker!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.232, 0.427), Vector2(0.257, 0.440), Vector2(0.256, 0.450), Vector2(0.232, 0.436),
+			], 0.522, 0.95)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.248, 0.444), Vector2(0.255, 0.444), Vector2(0.258, 0.495), Vector2(0.251, 0.495),
+			], 0.522, 0.95)
 			_add_hearth_fire_uv(0.343, 0.405, 1.04, 1.60, "fireplace")
 			_add_hearth_fire_uv(0.710, 0.320, 0.86, 0.95, "stove")
 			_add_hearth_fire_uv(0.313, 0.676, 0.68, 0.30, "lantern")
-			_register_chair_uv("Fireside Rocking Chair", Vector2(0.256, 0.432), Vector2(0.252, 0.502), Vector2(0.316, 0.472), "right", 0.02, 0.95)
+			_register_chair_uv("Fireside Rocking Chair", Vector2(0.254, 0.432), Vector2(0.250, 0.518), Vector2(0.316, 0.472), "right", 0.02, 0.95)
 			_register_chair_uv("Left Dining Chair", Vector2(0.725, 0.446), Vector2(0.725, 0.504), Vector2(0.715, 0.525), "up", 0.02, 0.72)
 			_register_chair_uv("Right Dining Chair", Vector2(0.766, 0.446), Vector2(0.766, 0.504), Vector2(0.774, 0.525), "up", 0.02, 0.72)
 
@@ -1132,16 +1233,27 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			# Cozy Upstairs Bedroom & Adventurer Loft (Your Home, Orin's Cottage, Rowan's Cottage!)
 			var img := _set_backdrop_image("res://assets/interiors/int-bedroom-2f.jpg")
 			_add_room_perimeter_uv(0.17, 0.43, 0.74, 0.72)
-			_add_wall_uv(0.26, 0.38, 0.41, 0.55) # Patchwork bed & glowing lamp nightstand
-			_add_wall_uv(0.51, 0.38, 0.58, 0.48) # Cast-iron woodstove
-			_add_wall_uv(0.19, 0.55, 0.39, 0.72) # Adventurer map desk & reading chair
-			_add_wall_uv(0.52, 0.65, 0.67, 0.73) # Front chest & book table
-			_add_wall_uv(0.70, 0.49, 0.84, 0.78) # Recessed far-right stairwell
-			_add_foreground_cutout(img, 0.25, 0.61, 0.39, 0.73, 0.71, 6)
+			_add_wall_uv(0.262, 0.38, 0.372, 0.538) # Patchwork bed (leaves WIDE OPEN walkable corridor to green loft armchair!)
+			_add_wall_uv(0.375, 0.38, 0.415, 0.485) # Glowing lamp nightstand
+			_add_wall_uv(0.51, 0.38, 0.58, 0.48)    # Cast-iron woodstove
+			_add_wall_uv(0.190, 0.550, 0.258, 0.665) # Compact green loft armchair collider
+			_add_wall_uv(0.275, 0.626, 0.386, 0.722) # Compact adventurer map desk collider (separated from armchair!)
+			_add_wall_uv(0.52, 0.65, 0.67, 0.73)    # Front chest & book table
+			_add_wall_uv(0.70, 0.49, 0.84, 0.78)    # Recessed far-right stairwell
+			# Exact polygon cutout of Map Desk strictly starting at wooden tabletop rim v=0.625 (zero floating floor leg-slice!)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.278, 0.625), Vector2(0.386, 0.625), Vector2(0.386, 0.706),
+				Vector2(0.378, 0.725), Vector2(0.268, 0.725), Vector2(0.265, 0.692),
+			], 0.726, 0.95)
+			# Exact polygon cutout of Loft Green Armchair's near green rolled armrest & side panel!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.195, 0.562), Vector2(0.214, 0.582), Vector2(0.242, 0.618),
+				Vector2(0.244, 0.635), Vector2(0.236, 0.676), Vector2(0.208, 0.654),
+			], 0.692, 0.95)
 			_add_hearth_fire_uv(0.548, 0.416, 0.62, 1.15, "stove")
 			_add_hearth_fire_uv(0.396, 0.365, 0.70, 0.30, "lantern")
-			_register_chair_uv("Loft Reading Armchair", Vector2(0.232, 0.608), Vector2(0.232, 0.688), Vector2(0.292, 0.595), "right", 0.04, 0.95)
-			_register_chair_uv("Map Desk Chair", Vector2(0.332, 0.602), Vector2(0.332, 0.680), Vector2(0.402, 0.605), "down", 0.04, 0.90)
+			_register_chair_uv("Loft Reading Armchair", Vector2(0.232, 0.608), Vector2(0.226, 0.684), Vector2(0.292, 0.586), "right", 0.04, 0.95)
+			_register_chair_uv("Map Desk Chair", Vector2(0.332, 0.602), Vector2(0.332, 0.718), Vector2(0.402, 0.602), "down", 0.04, 0.90)
 
 			_register_stairs_uv(0.74, 0.50, 0.67, 0.50, false)
 			if int_id == "sunmeadow_home":
@@ -1266,7 +1378,7 @@ func _on_interact(target: Dictionary) -> void:
 		"stairs_down":
 			var down_uv := Vector2(0.33, 0.71)
 			if _int_id == "sunmeadow_home":
-				down_uv = Vector2(0.77, 0.495)
+				down_uv = Vector2(0.755, 0.805)
 			elif _int_id in ["orin_cottage", "rowan_cottage"]:
 				down_uv = Vector2(0.765, 0.635)
 			_load_floor(1, down_uv)
@@ -1320,13 +1432,23 @@ func _on_interact(target: Dictionary) -> void:
 			)
 
 		"healer":
-			GameState.heal_party_full()
-			GameState.save_game()
-			hud.open_dialogue(
-				"Healer Mira",
-				["Welcome to Sanctuary Lodge! I have restored your Wildkin party to full health — completely free of charge. Travel safely!"],
-				"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
-			)
+			if GameState.party.is_empty():
+				hud.open_dialogue(
+					"Healer Mira",
+					[
+						"Welcome to Sanctuary Lodge, %s! It looks like you haven't bonded with a Wildkin partner yet." % GameState.player_name,
+						"Visit Guildmaster Aldric inside the Wildbound Guildhall across the square for your Bonding Rite — once you have a Wildkin, bring them back here anytime and I'll restore your party to full health for free!",
+					],
+					"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
+				)
+			else:
+				GameState.heal_party_full()
+				GameState.save_game()
+				hud.open_dialogue(
+					"Healer Mira",
+					["Welcome to Sanctuary Lodge! I have restored your Wildkin party to full health — completely free of charge. Travel safely!"],
+					"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
+				)
 
 		"shop":
 			var stock_arr: Array[String] = []
@@ -1335,9 +1457,13 @@ func _on_interact(target: Dictionary) -> void:
 			hud.open_shop_modal(str(target["shop_title"]), stock_arr)
 
 		"home_bed":
-			GameState.heal_party_full()
-			GameState.save_game()
-			hud.show_toast("Rested warmly in your cozy bed — your Wildkin are fully healed and your adventure is saved!")
+			if GameState.party.is_empty():
+				GameState.save_game()
+				hud.show_toast("Rested warmly in your cozy bed — your adventure has been saved!")
+			else:
+				GameState.heal_party_full()
+				GameState.save_game()
+				hud.show_toast("Rested warmly in your cozy bed — your Wildkin are fully healed and your adventure is saved!")
 
 		"resident":
 			var lns: Array[String] = []

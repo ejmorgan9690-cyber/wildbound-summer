@@ -139,6 +139,50 @@ const SPECIES_DB: Dictionary = {
 	},
 }
 
+const FISHING_ROD_TIERS: Array[Dictionary] = [
+	{
+		"id": "reed_rod", "name": "Reed Fishing Rod", "tier": 1, "min_level": 1, "price": 0,
+		"zone_bonus": 0.0, "reel_speed": 1.0, "rarity_boost": 0.0, "accent": Color(0.22, 0.74, 0.97),
+	},
+	{
+		"id": "willow_rod", "name": "Willow Angler Rod", "tier": 2, "min_level": 15, "price": 280,
+		"zone_bonus": 0.18, "reel_speed": 1.15, "rarity_boost": 0.15, "accent": Color(0.20, 0.83, 0.60),
+	},
+	{
+		"id": "silverstream_rod", "name": "Silverstream Rod", "tier": 3, "min_level": 35, "price": 950,
+		"zone_bonus": 0.30, "reel_speed": 1.32, "rarity_boost": 0.30, "accent": Color(0.38, 0.65, 0.98),
+	},
+	{
+		"id": "tidecaller_rod", "name": "Sovereign Tidecaller Rod", "tier": 4, "min_level": 60, "price": 2400,
+		"zone_bonus": 0.42, "reel_speed": 1.48, "rarity_boost": 0.48, "accent": Color(0.66, 0.33, 0.97),
+	},
+	{
+		"id": "grandmaster_rod", "name": "Grandmaster Aether Rod", "tier": 5, "min_level": 80, "price": 4800,
+		"zone_bonus": 0.55, "reel_speed": 1.65, "rarity_boost": 0.70, "accent": Color(0.98, 0.75, 0.14),
+	},
+]
+
+const FISHING_BAIT_DEFS: Dictionary = {
+	"none": {"id": "none", "name": "Bare Hook", "fish_chance": 0.60, "rarity_boost": 0.0, "tagline": "60% Fish • 40% Wildkin", "accent": Color(0.58, 0.64, 0.72)},
+	"river_worm": {"id": "river_worm", "name": "River Worms", "fish_chance": 1.00, "rarity_boost": 0.08, "tagline": "100% Fish Only (+8% Rare)", "accent": Color(0.98, 0.45, 0.09)},
+	"honey_grub": {"id": "honey_grub", "name": "Honeyed Grub", "fish_chance": 0.75, "rarity_boost": 0.22, "tagline": "75% Fish • 25% Wildkin (+22% Rare)", "accent": Color(0.98, 0.75, 0.14)},
+	"shimmer_lure": {"id": "shimmer_lure", "name": "Shimmer Lure", "fish_chance": 0.50, "rarity_boost": 0.32, "tagline": "50% Fish • 50% Wildkin (+32% Rare)", "accent": Color(0.22, 0.74, 0.97)},
+	"aether_bait": {"id": "aether_bait", "name": "Aether Essence Bait", "fish_chance": 0.00, "rarity_boost": 0.25, "tagline": "100% Water Wildkin (+25% Rare)", "accent": Color(0.75, 0.52, 0.99)},
+}
+
+const FISH_SPECIES_DB: Dictionary = {
+	"sunmeadow_minnow": {"id": "sunmeadow_minnow", "name": "Sunmeadow Minnow", "rarity": "Common", "min_level": 1, "min_lb": 0.1, "typ_lb": 0.25, "max_lb": 0.6, "trophy_lb": 0.48, "min_in": 3.0, "max_in": 6.5, "base_gold": 8, "weight": 30, "preferred": ["sunmeadow_village"]},
+	"brook_perch": {"id": "brook_perch", "name": "Brook Perch", "rarity": "Common", "min_level": 1, "min_lb": 0.4, "typ_lb": 1.0, "max_lb": 2.6, "trophy_lb": 2.0, "min_in": 6.0, "max_in": 13.5, "base_gold": 16, "weight": 28, "preferred": ["sunmeadow_village"]},
+	"silver_trout": {"id": "silver_trout", "name": "Silver Trout", "rarity": "Common", "min_level": 1, "min_lb": 0.9, "typ_lb": 2.4, "max_lb": 6.8, "trophy_lb": 5.0, "min_in": 10.0, "max_in": 23.0, "base_gold": 26, "weight": 26, "preferred": ["sunmeadow_village"]},
+	"largemouth_bass": {"id": "largemouth_bass", "name": "Largemouth Bass", "rarity": "Uncommon", "min_level": 1, "min_lb": 1.2, "typ_lb": 3.6, "max_lb": 11.4, "trophy_lb": 8.5, "min_in": 11.0, "max_in": 25.0, "base_gold": 36, "weight": 22, "preferred": ["sunmeadow_village"]},
+	"golden_carp": {"id": "golden_carp", "name": "Golden Carp", "rarity": "Uncommon", "min_level": 2, "min_lb": 2.0, "typ_lb": 5.8, "max_lb": 16.5, "trophy_lb": 12.5, "min_in": 13.0, "max_in": 29.0, "base_gold": 48, "weight": 18, "preferred": ["sunmeadow_village"]},
+	"river_pike": {"id": "river_pike", "name": "River Pike", "rarity": "Uncommon", "min_level": 2, "min_lb": 2.8, "typ_lb": 7.4, "max_lb": 21.5, "trophy_lb": 16.0, "min_in": 18.0, "max_in": 40.0, "base_gold": 56, "weight": 16, "preferred": []},
+	"channel_catfish": {"id": "channel_catfish", "name": "Channel Catfish", "rarity": "Rare", "min_level": 2, "min_lb": 3.4, "typ_lb": 9.5, "max_lb": 32.0, "trophy_lb": 23.0, "min_in": 16.0, "max_in": 39.0, "base_gold": 64, "weight": 14, "preferred": []},
+	"crimson_salmon": {"id": "crimson_salmon", "name": "Crimson Salmon", "rarity": "Rare", "min_level": 3, "min_lb": 4.2, "typ_lb": 11.2, "max_lb": 28.5, "trophy_lb": 21.0, "min_in": 20.0, "max_in": 38.0, "base_gold": 82, "weight": 12, "preferred": []},
+	"tidewater_snapper": {"id": "tidewater_snapper", "name": "Tidewater Snapper", "rarity": "Rare", "min_level": 4, "min_lb": 2.5, "typ_lb": 7.2, "max_lb": 19.5, "trophy_lb": 14.5, "min_in": 14.0, "max_in": 32.0, "base_gold": 98, "weight": 11, "preferred": []},
+	"solara_sturgeon": {"id": "solara_sturgeon", "name": "Solara Sturgeon", "rarity": "Trophy Rare", "min_level": 5, "min_lb": 14.0, "typ_lb": 30.0, "max_lb": 68.0, "trophy_lb": 48.0, "min_in": 34.0, "max_in": 72.0, "base_gold": 165, "weight": 7, "preferred": []},
+}
+
 const ITEMS_DB: Dictionary = {
 	"aether_prism": {"name": "Aether Prism", "desc": "Binds wild Wildkin in battle.", "price": 25, "sell": 10, "kind": "prism"},
 	"herb_tonic": {"name": "Herb Tonic", "desc": "Restores 35 HP to a Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
@@ -146,11 +190,32 @@ const ITEMS_DB: Dictionary = {
 	"crisp_sunapple": {"name": "Crisp Sunapple", "desc": "Equip/Use: Restores 18 HP automatically below 50% HP.", "price": 18, "sell": 7, "kind": "berry", "heal": 18},
 	"blossom_peach": {"name": "Sweet Blossom Peach", "desc": "Equip/Use: Restores 40 HP automatically below 50% HP.", "price": 45, "sell": 18, "kind": "berry", "heal": 40},
 	"sunberry_tart": {"name": "Sunberry Tart", "desc": "Warm bakery treat restoring 50 HP.", "price": 32, "sell": 12, "kind": "heal", "heal": 50},
-	"wooden_rod": {"name": "Willow Fishing Rod", "desc": "Basic fishing pole for Sunmeadow's riverbend.", "price": 40, "sell": 15, "kind": "tool"},
-	"earthworm_bait": {"name": "River Bait", "desc": "Attracts fish & aquatic Wildkin.", "price": 8, "sell": 3, "kind": "bait"},
-	"river_trout": {"name": "Sunmeadow Trout", "desc": "Fresh river trout. Sells well at the Market Square!", "price": 16, "sell": 12, "kind": "fish"},
-	"golden_carp": {"name": "Golden River Carp", "desc": "Prized glittering carp from Sunmeadow River.", "price": 45, "sell": 32, "kind": "fish"},
+	# Quest & Authentic Fishing Rods (Tier 1 via Barnaby Quest, Tiers 2-5 gated by Fishing Level & Gold!)
+	"brass_reel": {"name": "Heirloom Brass Reel", "desc": "Angler Barnaby's lost brass fishing reel. Return it to him by the West Riverbank!", "price": 0, "sell": 0, "kind": "quest"},
+	"reed_rod": {"name": "Reed Fishing Rod", "desc": "Tier 1 Rod (Lv. 1) — Earned from Angler Barnaby. Allows fishing along Solara's waters.", "price": 0, "sell": 0, "kind": "tool", "min_fishing_level": 1, "unique_tool": true},
+	"willow_rod": {"name": "Willow Angler Rod", "desc": "Tier 2 Rod (Fishing Lv. 15) — +18% Catch Zone, 1.15x Reel Speed, +15% Rare/Trophy odds.", "price": 280, "sell": 0, "kind": "tool", "min_fishing_level": 15, "unique_tool": true},
+	"silverstream_rod": {"name": "Silverstream Rod", "desc": "Tier 3 Rod (Fishing Lv. 35) — +30% Catch Zone, 1.32x Reel Speed, +30% Rare/Trophy odds.", "price": 950, "sell": 0, "kind": "tool", "min_fishing_level": 35, "unique_tool": true},
+	"tidecaller_rod": {"name": "Sovereign Tidecaller Rod", "desc": "Tier 4 Rod (Fishing Lv. 60) — +42% Catch Zone, 1.48x Reel Speed, +48% Rare/Trophy odds.", "price": 2400, "sell": 0, "kind": "tool", "min_fishing_level": 60, "unique_tool": true},
+	"grandmaster_rod": {"name": "Grandmaster Aether Rod", "desc": "Tier 5 Rod (Fishing Lv. 80) — +55% Catch Zone, 1.65x Reel Speed, +70% Rare/Trophy odds.", "price": 4800, "sell": 0, "kind": "tool", "min_fishing_level": 80, "unique_tool": true},
+	# Authentic Baits with exact Fish vs Wildkin percentages & Rarity boosts!
+	"river_worm": {"name": "River Worms", "desc": "100% Fish Only (+8% Rare) — pure angling bait for fish, Trophy lunkers & Gold.", "price": 15, "sell": 7, "kind": "bait"},
+	"honey_grub": {"name": "Honeyed Grub", "desc": "75% Fish / 25% Wildkin (+22% Rare) — boosts Rare & Trophy fish size odds.", "price": 30, "sell": 15, "kind": "bait"},
+	"shimmer_lure": {"name": "Shimmer Lure", "desc": "50% Fish / 50% Wildkin (+32% Rare) — attracts rare species & trophy bites.", "price": 45, "sell": 22, "kind": "bait"},
+	"aether_bait": {"name": "Aether Essence Bait", "desc": "100% Water Wildkin (+25% Rare) — draws aquatic Wildkin every cast!", "price": 75, "sell": 35, "kind": "bait"},
+	# Real Fish Species (sellable at Market Square & Tackle Shop!)
+	"sunmeadow_minnow": {"name": "Sunmeadow Minnow", "desc": "Small brook minnow caught in Sunmeadow waters.", "price": 14, "sell": 8, "kind": "fish"},
+	"brook_perch": {"name": "Brook Perch", "desc": "Sweet flaky perch prized in village chowders.", "price": 26, "sell": 16, "kind": "fish"},
+	"silver_trout": {"name": "Silver Trout", "desc": "Delicate river trout with shimmering silver scales.", "price": 40, "sell": 26, "kind": "fish"},
+	"largemouth_bass": {"name": "Largemouth Bass", "desc": "Hearty green-backed bass that puts up a spirited fight.", "price": 56, "sell": 36, "kind": "fish"},
+	"golden_carp": {"name": "Golden Carp", "desc": "Prized glittering golden carp from Sunmeadow River.", "price": 72, "sell": 48, "kind": "fish"},
+	"river_pike": {"name": "River Pike", "desc": "Long predatory river fish prized by trail cooks.", "price": 84, "sell": 56, "kind": "fish"},
+	"channel_catfish": {"name": "Channel Catfish", "desc": "Heavy bottom-dwelling river catfish — true lunkers!", "price": 96, "sell": 64, "kind": "fish"},
+	"crimson_salmon": {"name": "Crimson Salmon", "desc": "Vibrant highland salmon prized for restorative feasts.", "price": 120, "sell": 82, "kind": "fish"},
+	"tidewater_snapper": {"name": "Tidewater Snapper", "desc": "Rare reef snapper sought after by coastal chefs.", "price": 145, "sell": 98, "kind": "fish"},
+	"solara_sturgeon": {"name": "Solara Sturgeon", "desc": "Armored ancient river giant — a legendary Trophy catch!", "price": 240, "sell": 165, "kind": "fish"},
 }
+
+var active_bait_id: String = "none"
 
 func reset_new_game(p_name: String, preset: String, top_name: String = "Classic", bottom_name: String = "Classic") -> void:
 	player_name = p_name.strip_edges()
@@ -171,9 +236,8 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"aether_prism": 5,
 		"herb_tonic": 3,
 		"crisp_sunapple": 2,
-		"wooden_rod": 1,
-		"earthworm_bait": 5,
 	}
+	active_bait_id = "none"
 	skills = {
 		"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
 		"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
@@ -182,6 +246,9 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	flags = {
 		"met_aldric": false,
 		"bonded_starter": false,
+		"barnaby_rod_quest_started": false,
+		"found_brass_reel": false,
+		"earned_fishing_rod": false,
 		"caught_first_fish": false,
 		"harvested_first_fruit": false,
 		"seen_prologue_cutscene": false,
@@ -468,8 +535,12 @@ func get_item_icon(item_id: String) -> Texture2D:
 					var dy := (y - 20.0) / 5.5
 					if dx * dx + dy * dy <= 1.0:
 						img.set_pixel(x, y, jam if (y < 19 and absf(x - 15.5) < 7.5) else crust)
-		"wooden_rod":
-			var wood := Color(0.60, 0.38, 0.18)
+		"reed_rod", "willow_rod", "silverstream_rod", "tidecaller_rod", "grandmaster_rod":
+			var wood := Color(0.64, 0.48, 0.24)
+			if item_id == "willow_rod": wood = Color(0.24, 0.72, 0.46)
+			elif item_id == "silverstream_rod": wood = Color(0.45, 0.72, 0.96)
+			elif item_id == "tidecaller_rod": wood = Color(0.68, 0.38, 0.94)
+			elif item_id == "grandmaster_rod": wood = Color(0.98, 0.78, 0.20)
 			for i in range(22):
 				var x := 5 + i
 				var y := 27 - i
@@ -478,17 +549,34 @@ func get_item_icon(item_id: String) -> Texture2D:
 			for y in range(6, 22): img.set_pixel(26, y, Color(0.85, 0.94, 1.0))
 			for x in range(24, 28): img.set_pixel(x, 22, Color(0.95, 0.26, 0.22))
 			for x in range(24, 28): img.set_pixel(x, 23, Color(1.0, 1.0, 1.0))
-		"earthworm_bait":
+		"brass_reel":
+			for y in range(8, 25):
+				for x in range(8, 25):
+					var d := Vector2(x - 16.0, y - 16.0).length()
+					if d <= 8.5 and d >= 2.5:
+						img.set_pixel(x, y, Color(0.94, 0.76, 0.28) if d > 5.5 else Color(0.62, 0.44, 0.16))
+		"river_worm", "honey_grub", "shimmer_lure", "aether_bait":
 			var jar := Color(0.76, 0.54, 0.32)
+			var accent := Color(0.92, 0.56, 0.56)
+			if item_id == "honey_grub": accent = Color(0.98, 0.78, 0.22)
+			elif item_id == "shimmer_lure": accent = Color(0.30, 0.80, 1.0)
+			elif item_id == "aether_bait": accent = Color(0.76, 0.48, 1.0)
 			var lid := Color(0.42, 0.28, 0.16)
 			for y in range(8, 12):
 				for x in range(10, 22): img.set_pixel(x, y, lid)
 			for y in range(12, 26):
 				for x in range(9, 23): img.set_pixel(x, y, jar)
-			for x in range(12, 20): img.set_pixel(x, 18, Color(0.92, 0.56, 0.56)); img.set_pixel(x, 19, Color(0.92, 0.56, 0.56))
-		"river_trout", "golden_carp":
-			var body := Color(0.40, 0.72, 0.84) if item_id == "river_trout" else Color(0.96, 0.74, 0.16)
-			var belly := Color(0.86, 0.94, 0.96) if item_id == "river_trout" else Color(1.0, 0.92, 0.58)
+			for y in range(17, 21):
+				for x in range(12, 20): img.set_pixel(x, y, accent)
+		"sunmeadow_minnow", "brook_perch", "silver_trout", "largemouth_bass", "golden_carp", "river_pike", "channel_catfish", "crimson_salmon", "tidewater_snapper", "solara_sturgeon":
+			var body := Color(0.40, 0.72, 0.84)
+			var belly := Color(0.86, 0.94, 0.96)
+			if item_id == "golden_carp": body = Color(0.96, 0.74, 0.16); belly = Color(1.0, 0.92, 0.58)
+			elif item_id == "largemouth_bass" or item_id == "river_pike": body = Color(0.24, 0.68, 0.36); belly = Color(0.84, 0.94, 0.78)
+			elif item_id == "crimson_salmon" or item_id == "tidewater_snapper": body = Color(0.92, 0.36, 0.34); belly = Color(1.0, 0.82, 0.78)
+			elif item_id == "brook_perch": body = Color(0.82, 0.68, 0.22); belly = Color(0.96, 0.92, 0.68)
+			elif item_id == "channel_catfish": body = Color(0.44, 0.50, 0.58); belly = Color(0.76, 0.80, 0.84)
+			elif item_id == "solara_sturgeon": body = Color(0.56, 0.42, 0.88); belly = Color(0.86, 0.80, 0.98)
 			for y in range(11, 22):
 				for x in range(8, 25):
 					var dx := (x - 16.0) / 8.5
@@ -522,6 +610,86 @@ func gain_wildkin_xp(wk: Dictionary, amount: int) -> bool:
 	state_changed.emit()
 	return leveled
 
+func has_any_fishing_rod() -> bool:
+	for rod in FISHING_ROD_TIERS:
+		if int(inventory.get(str(rod["id"]), 0)) > 0:
+			return true
+	return false
+
+func get_best_fishing_rod() -> Dictionary:
+	var best: Dictionary = {}
+	for rod in FISHING_ROD_TIERS:
+		if int(inventory.get(str(rod["id"]), 0)) > 0:
+			if best.is_empty() or int(rod["tier"]) > int(best["tier"]):
+				best = rod
+	return best
+
+func get_fish_sell_price(species_id: String, weight_lb: float, is_trophy: bool) -> int:
+	var def: Dictionary = FISH_SPECIES_DB.get(species_id, {})
+	if def.is_empty():
+		return 10
+	var ratio := weight_lb / maxf(0.1, float(def["typ_lb"]))
+	var scaled := float(def["base_gold"]) * pow(maxf(0.45, ratio), 0.78)
+	var trophy_mult := 1.35 if is_trophy else 1.0
+	return maxi(5, int(round(scaled * trophy_mult)))
+
+func roll_caught_fish(zone_id: String, fishing_lvl: int, rarity_boost: float = 0.0) -> Dictionary:
+	var pool: Array[Dictionary] = []
+	for sp_id in FISH_SPECIES_DB.keys():
+		var def: Dictionary = FISH_SPECIES_DB[sp_id]
+		if int(def["min_level"]) <= maxi(1, fishing_lvl):
+			pool.append(def)
+	if pool.is_empty():
+		pool.append(FISH_SPECIES_DB["sunmeadow_minnow"])
+
+	var total_w := 0.0
+	var weights: Array[float] = []
+	for f in pool:
+		var pref: Array = f.get("preferred", [])
+		var hab_boost := 2.1 if zone_id in pref else 0.7
+		var rar: String = str(f["rarity"])
+		var r_bonus := 1.0
+		if rarity_boost > 0.0:
+			if rar == "Rare" or rar == "Trophy Rare":
+				r_bonus = 1.0 + rarity_boost * 1.4
+			elif rar == "Uncommon":
+				r_bonus = 1.0 + rarity_boost * 0.6
+		var w := float(f["weight"]) * hab_boost * r_bonus
+		weights.append(w)
+		total_w += w
+
+	var r := randf() * total_w
+	var picked: Dictionary = pool[0]
+	for i in range(pool.size()):
+		r -= weights[i]
+		if r <= 0.0:
+			picked = pool[i]
+			break
+
+	var skill_bonus := minf(0.18, float(fishing_lvl - 1) * 0.02 + rarity_boost * 0.14)
+	var is_monster := randf() < (0.06 + skill_bonus * 0.38)
+	var t := 0.0
+	if is_monster:
+		t = 0.72 + randf() * 0.28
+	else:
+		var u := (randf() + randf() + randf()) / 3.0
+		t = minf(0.95, pow(u, 1.35) + skill_bonus * 0.5)
+
+	var raw_w := lerpf(float(picked["min_lb"]), float(picked["max_lb"]), t)
+	var weight_lb := snappedf(raw_w, 0.01 if raw_w < 2.0 else 0.1)
+	var len_t := clampf(pow(t, 0.72) + randf_range(-0.04, 0.04), 0.0, 1.0)
+	var length_in := snappedf(lerpf(float(picked["min_in"]), float(picked["max_in"]), len_t), 0.1)
+	var is_trophy := weight_lb >= float(picked["trophy_lb"])
+	return {
+		"species_id": str(picked["id"]),
+		"name": str(picked["name"]),
+		"rarity": str(picked["rarity"]),
+		"weight_lb": weight_lb,
+		"length_in": length_in,
+		"is_trophy": is_trophy,
+		"sell_gold": get_fish_sell_price(str(picked["id"]), weight_lb, is_trophy),
+	}
+
 func get_active_quest_text() -> String:
 	if not starter_chosen:
 		if bool(flags.get("seen_guildhall_cutscene", false)):
@@ -529,8 +697,14 @@ func get_active_quest_text() -> String:
 		return "Visit Guildmaster Aldric inside the NW Wildbound Guildhall for your Bonding Rite"
 	if not flags.get("harvested_first_fruit", false):
 		return "Shake a fruit tree in Sunmeadow Village to practice Harvesting"
+	if not has_any_fishing_rod():
+		if bool(flags.get("found_brass_reel", false)):
+			return "Return the Heirloom Brass Reel to Angler Barnaby at the West Riverbank!"
+		if bool(flags.get("barnaby_rod_quest_started", false)):
+			return "Find Angler Barnaby's lost Brass Reel along the southern riverbank meadow!"
+		return "Speak with Angler Barnaby at the West Riverbank to earn your first Fishing Rod"
 	if not flags.get("caught_first_fish", false):
-		return "Cast your fishing rod by Sunmeadow River to catch a fish or Wildkin"
+		return "Cast your Reed Fishing Rod along Sunmeadow River to reel in your first catch!"
 	return "Explore Sunmeadow Village, train your Wildkin, and level up your skills!"
 
 func type_multiplier(move_type: String, target_type: String) -> float:
@@ -563,6 +737,7 @@ func save_game() -> void:
 		"return_world_pos": var_to_str(return_world_pos),
 		"party": party,
 		"inventory": inventory,
+		"active_bait_id": active_bait_id,
 		"skills": skills,
 		"flags": flags,
 	}
@@ -606,5 +781,16 @@ func load_game() -> bool:
 		skills = d["skills"]
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
+	active_bait_id = str(d.get("active_bait_id", "none"))
+	# Clean migration: strip legacy placeholder free wooden_rod / earthworm_bait from pre-quest saves!
+	if inventory.has("wooden_rod"):
+		inventory.erase("wooden_rod")
+	if inventory.has("earthworm_bait"):
+		inventory.erase("earthworm_bait")
+	if inventory.has("river_trout"):
+		var rt_q := int(inventory.get("river_trout", 0))
+		inventory.erase("river_trout")
+		if rt_q > 0:
+			inventory["silver_trout"] = int(inventory.get("silver_trout", 0)) + rt_q
 	state_changed.emit()
 	return true
