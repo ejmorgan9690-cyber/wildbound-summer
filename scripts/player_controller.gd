@@ -38,7 +38,10 @@ var _has_click_target: bool = false
 var _pending_interact: Dictionary = {}
 
 var _cam_zoom: float = 1.72
+var _cam_focus: Vector3 = Vector3.ZERO
 var _camera: Camera3D = null
+const ORTHO_CAM_OFFSET := Vector3(0.0, 26.0, 33.6)
+const ORTHO_BASE_SIZE := 11.2
 var _hero_model: Node3D = null
 var _facing_yaw: float = 0.0
 var _target_ring: MeshInstance3D = null
@@ -152,16 +155,29 @@ func attach_camera(cam: Camera3D) -> void:
 func _snap_camera_immediate() -> void:
 	if _camera == null:
 		return
-	var offset := Vector3(0.0, 11.2, 14.5) * _cam_zoom if not is_interior_mode else Vector3(0.0, 7.2, 9.6)
-	var look_at_pt := global_position + Vector3(0.0, 1.0, -0.4)
-	_camera.look_at_from_position(global_position + offset, look_at_pt, Vector3.UP)
+	_cam_focus = global_position
+	if is_interior_mode:
+		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		_camera.fov = 38.0
+		var offset := Vector3(0.0, 7.2, 9.6)
+		var look_at_pt := _cam_focus + Vector3(0.0, 1.0, -0.4)
+		_camera.look_at_from_position(_cam_focus + offset, look_at_pt, Vector3.UP)
+	else:
+		# True Orthographic 2.5D RPG camera: parallel rays completely eliminate flat-Sprite3D parallax hovering
+		# while preserving full 3D hills, river valley, arched bridges, and real-time sun/night lighting!
+		_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_camera.near = 0.2
+		_camera.far = 160.0
+		_camera.size = ORTHO_BASE_SIZE * _cam_zoom
+		var look_at_pt := _cam_focus + Vector3(0.0, 0.95, -0.4)
+		_camera.look_at_from_position(_cam_focus + ORTHO_CAM_OFFSET, look_at_pt, Vector3.UP)
 
 func _on_game_state_changed() -> void:
 	_refresh_hero_visuals()
 	_refresh_follower_visuals()
 
 func adjust_zoom(delta_zoom: float) -> void:
-	_cam_zoom = clampf(_cam_zoom + delta_zoom, 0.65, 3.80)
+	_cam_zoom = clampf(_cam_zoom + delta_zoom, 0.72, 2.85)
 
 func _refresh_hero_visuals() -> void:
 	if _hero_model == null:
@@ -563,10 +579,15 @@ func _update_follower(delta: float) -> void:
 func _update_camera(delta: float) -> void:
 	if _camera == null:
 		return
-	var offset := Vector3(0.0, 11.2, 14.5) * _cam_zoom if not is_interior_mode else Vector3(0.0, 7.2, 9.6)
-	var desired_pos := global_position + offset
-	_camera.global_position = _camera.global_position.lerp(desired_pos, clampf(delta * 6.5, 0.0, 1.0))
-	_camera.look_at(global_position + Vector3(0.0, 0.95, -0.4), Vector3.UP)
+	_cam_focus = _cam_focus.lerp(global_position, clampf(delta * 7.5, 0.0, 1.0))
+	if is_interior_mode:
+		var offset := Vector3(0.0, 7.2, 9.6)
+		_camera.global_position = _cam_focus + offset
+		_camera.look_at(_cam_focus + Vector3(0.0, 0.95, -0.4), Vector3.UP)
+	else:
+		_camera.size = lerpf(_camera.size, ORTHO_BASE_SIZE * _cam_zoom, clampf(delta * 10.0, 0.0, 1.0))
+		_camera.global_position = _cam_focus + ORTHO_CAM_OFFSET
+		_camera.look_at(_cam_focus + Vector3(0.0, 0.95, -0.4), Vector3.UP)
 
 func _emit_prompt(txt: String) -> void:
 	if txt != _last_prompt:

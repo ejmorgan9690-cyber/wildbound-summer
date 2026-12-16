@@ -179,12 +179,29 @@ func _spawn_village_npcs() -> void:
 			sp.centered = false
 			sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-		sp.position = Vector3(0.0, -0.02, 0.0)
+		sp.position = Vector3(0.0, -0.04, 0.0)
 		sp.shaded = true
 		sp.double_sided = true
 		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		holder.add_child(sp)
+
+		var ao := MeshInstance3D.new()
+		ao.name = "ContactAO"
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(0.95, 0.56)
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = smat
+		ao.position = Vector3(0.0, 0.025, 0.0)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(ao)
+
 		_ambient_npcs.append(holder)
 
 		player.interactables.append({

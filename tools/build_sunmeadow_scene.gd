@@ -333,10 +333,13 @@ func _build_cameras(root: Node3D) -> void:
 
 	var play_cam := Camera3D.new()
 	play_cam.name = "GameplayCamera"
-	play_cam.fov = 36.0
+	play_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	play_cam.size = 19.26
+	play_cam.near = 0.2
+	play_cam.far = 160.0
 	play_cam.current = false
 	root.add_child(play_cam)
-	play_cam.look_at_from_position(Vector3(0.0, 17.0, 23.0), Vector3(0.0, 0.5, 2.0), Vector3.UP)
+	play_cam.look_at_from_position(Vector3(0.0, 26.0, 33.6), Vector3(0.0, 0.95, -0.4), Vector3.UP)
 
 # ==============================================================================
 # TERRAIN, WATER & ZERO-CLIP HD-2D SPRITE3D HELPERS
@@ -370,6 +373,10 @@ func _make_tex_mat(key: String, tex_path: String, tint := Color.WHITE, uv_scale 
 
 var _bottom_pad_cache: Dictionary = {}
 var _ao_mat_cache: StandardMaterial3D = null
+var _vcol_shadow_mat_cache: StandardMaterial3D = null
+var _grass_tuft_mat_cache: StandardMaterial3D = null
+
+const ORTHO_DZ_PER_DY := 34.0 / 25.05
 
 func _get_ao_shadow_mat() -> StandardMaterial3D:
 	if _ao_mat_cache != null:
@@ -382,9 +389,9 @@ func _get_ao_shadow_mat() -> StandardMaterial3D:
 			var dx := (float(x) + 0.5 - half) / half
 			var dy := (float(y) + 0.5 - half) / half
 			var r := sqrt(dx * dx + dy * dy)
-			var a := clampf(1.0 - smoothstep(0.28, 0.98, r), 0.0, 1.0)
-			a = a * a * 0.46
-			img.set_pixel(x, y, Color(0.07, 0.08, 0.04, a))
+			var a := clampf(1.0 - smoothstep(0.18, 0.98, r), 0.0, 1.0)
+			a = pow(a, 1.45) * 0.62
+			img.set_pixel(x, y, Color(0.05, 0.07, 0.03, a))
 	var ao_path := "res://assets/textures/contact_ao_soft.png"
 	img.save_png(ProjectSettings.globalize_path(ao_path))
 	var tex := ImageTexture.create_from_image(img)
@@ -396,6 +403,217 @@ func _get_ao_shadow_mat() -> StandardMaterial3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_ao_mat_cache = m
 	return m
+
+func _get_vcol_shadow_mat() -> StandardMaterial3D:
+	if _vcol_shadow_mat_cache != null:
+		return _vcol_shadow_mat_cache
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_vcol_shadow_mat_cache = m
+	return m
+
+func _get_grass_tuft_mat() -> StandardMaterial3D:
+	if _grass_tuft_mat_cache != null:
+		return _grass_tuft_mat_cache
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.92
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_grass_tuft_mat_cache = m
+	return m
+
+# Scans the sprite PNG bottom opaque silhouette and projects it along the exact orthographic camera ray
+# onto the 3D terrain plane, producing a smooth array of local Vector2(gx, gz) ground-contact points!
+func _extract_ground_contact_curve(tex: Texture2D, world_h: float, bottom_pad: int, flip_h: bool, tilt_x: float, seat_y: float, max_sy_frac: float, n_samples: int) -> Array[Vector2]:
+	var pts: Array[Vector2] = []
+	var img := tex.get_image()
+	if img == null:
+		return pts
+	var w := img.get_width()
+	var h := img.get_height()
+	var px_size := world_h / maxf(1.0, float(h))
+	var max_sy_world := world_h * max_sy_frac
+	var tilt_rad := deg_to_rad(absf(tilt_x))
+	var cos_t := cos(tilt_rad)
+	var sin_t := sin(tilt_rad)
+
+	var raw_pts: Array[Vector2] = []
+	for i in range(n_samples):
+		var u := (float(i) + 0.5) / float(n_samples)
+		var px_x := clampi(int(round(u * float(w - 1))), 0, w - 1)
+		var sample_x := (w - 1 - px_x) if flip_h else px_x
+		var lowest_y := -1
+		for py_y in range(h - 1, -1, -1):
+			if img.get_pixel(sample_x, py_y).a >= 0.52:
+				lowest_y = py_y
+				break
+		if lowest_y < 0:
+			continue
+		var sy_px := float((h - 1 - bottom_pad) - lowest_y)
+		var sy_world := maxf(0.0, sy_px * px_size)
+		if sy_world > max_sy_world:
+			continue
+		var sx_world := (float(px_x) - float(w) * 0.5) * px_size
+		var py_3d := seat_y + sy_world * cos_t
+		var pz_3d := -sy_world * sin_t
+		var gz := pz_3d - py_3d * ORTHO_DZ_PER_DY
+		raw_pts.append(Vector2(sx_world, gz))
+
+	if raw_pts.size() < 2:
+		return raw_pts
+
+	# 3-tap light smoothing so pixel stairs become a natural ground curve
+	for i in range(raw_pts.size()):
+		if i == 0 or i == raw_pts.size() - 1:
+			pts.append(raw_pts[i])
+		else:
+			var avg_z := (raw_pts[i - 1].y + raw_pts[i].y * 2.0 + raw_pts[i + 1].y) * 0.25
+			pts.append(Vector2(raw_pts[i].x, avg_z))
+	return pts
+
+func _add_terrain_ribbon(parent: Node3D, node_name: String, pos_xz: Vector2, gy: float, curve: Array[Vector2], inner_offset: Vector2, outer_offset: Vector2, c_inner: Color, c_mid: Color, c_outer: Color, y_lift: float) -> void:
+	if curve.size() < 2:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := curve.size()
+	for i in range(n - 1):
+		var a: Vector2 = curve[i]
+		var b: Vector2 = curve[i + 1]
+		var a_in := a + inner_offset
+		var b_in := b + inner_offset
+		var a_out := a + outer_offset
+		var b_out := b + outer_offset
+
+		# Soft end-cap fade at the very left/right ends so corners never clip sharply
+		var fa := 0.35 if i == 0 else 1.0
+		var fb := 0.35 if (i + 1 == n - 1) else 1.0
+		var ci_a := Color(c_inner.r, c_inner.g, c_inner.b, c_inner.a * fa)
+		var ci_b := Color(c_inner.r, c_inner.g, c_inner.b, c_inner.a * fb)
+		var cm_a := Color(c_mid.r, c_mid.g, c_mid.b, c_mid.a * fa)
+		var cm_b := Color(c_mid.r, c_mid.g, c_mid.b, c_mid.a * fb)
+		var co_a := Color(c_outer.r, c_outer.g, c_outer.b, c_outer.a * fa)
+		var co_b := Color(c_outer.r, c_outer.g, c_outer.b, c_outer.a * fb)
+
+		var va_in := Vector3(a_in.x, height_at(pos_xz.x + a_in.x, pos_xz.y + a_in.y) - gy + y_lift, a_in.y)
+		var vb_in := Vector3(b_in.x, height_at(pos_xz.x + b_in.x, pos_xz.y + b_in.y) - gy + y_lift, b_in.y)
+		var va_m := Vector3(a.x, height_at(pos_xz.x + a.x, pos_xz.y + a.y) - gy + y_lift, a.y)
+		var vb_m := Vector3(b.x, height_at(pos_xz.x + b.x, pos_xz.y + b.y) - gy + y_lift, b.y)
+		var va_out := Vector3(a_out.x, height_at(pos_xz.x + a_out.x, pos_xz.y + a_out.y) - gy + y_lift, a_out.y)
+		var vb_out := Vector3(b_out.x, height_at(pos_xz.x + b_out.x, pos_xz.y + b_out.y) - gy + y_lift, b_out.y)
+
+		# Inner band (in -> mid)
+		st.set_color(ci_a); st.add_vertex(va_in)
+		st.set_color(ci_b); st.add_vertex(vb_in)
+		st.set_color(cm_b); st.add_vertex(vb_m)
+		st.set_color(ci_a); st.add_vertex(va_in)
+		st.set_color(cm_b); st.add_vertex(vb_m)
+		st.set_color(cm_a); st.add_vertex(va_m)
+
+		# Outer feathered band (mid -> out)
+		st.set_color(cm_a); st.add_vertex(va_m)
+		st.set_color(cm_b); st.add_vertex(vb_m)
+		st.set_color(co_b); st.add_vertex(vb_out)
+		st.set_color(cm_a); st.add_vertex(va_m)
+		st.set_color(co_b); st.add_vertex(vb_out)
+		st.set_color(co_a); st.add_vertex(va_out)
+
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = st.commit()
+	mi.material_override = _get_vcol_shadow_mat()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+# Terrain-conforming soft oval decal (used for tree canopy shade pools on sloped hills!)
+func _add_terrain_oval_shadow(parent: Node3D, node_name: String, pos_xz: Vector2, gy: float, center_off: Vector2, rad_x: float, rad_z: float, col: Color, y_lift: float) -> void:
+	var segs := 20
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c_y := height_at(pos_xz.x + center_off.x, pos_xz.y + center_off.y) - gy + y_lift
+	var vc := Vector3(center_off.x, c_y, center_off.y)
+	var col_mid := Color(col.r, col.g, col.b, col.a * 0.55)
+	var col_out := Color(col.r, col.g, col.b, 0.0)
+	for i in range(segs):
+		var a0 := float(i) / float(segs) * TAU
+		var a1 := float(i + 1) / float(segs) * TAU
+		var m0 := center_off + Vector2(cos(a0) * rad_x * 0.55, sin(a0) * rad_z * 0.55)
+		var m1 := center_off + Vector2(cos(a1) * rad_x * 0.55, sin(a1) * rad_z * 0.55)
+		var o0 := center_off + Vector2(cos(a0) * rad_x, sin(a0) * rad_z)
+		var o1 := center_off + Vector2(cos(a1) * rad_x, sin(a1) * rad_z)
+
+		var vm0 := Vector3(m0.x, height_at(pos_xz.x + m0.x, pos_xz.y + m0.y) - gy + y_lift, m0.y)
+		var vm1 := Vector3(m1.x, height_at(pos_xz.x + m1.x, pos_xz.y + m1.y) - gy + y_lift, m1.y)
+		var vo0 := Vector3(o0.x, height_at(pos_xz.x + o0.x, pos_xz.y + o0.y) - gy + y_lift, o0.y)
+		var vo1 := Vector3(o1.x, height_at(pos_xz.x + o1.x, pos_xz.y + o1.y) - gy + y_lift, o1.y)
+
+		st.set_color(col); st.add_vertex(vc)
+		st.set_color(col_mid); st.add_vertex(vm0)
+		st.set_color(col_mid); st.add_vertex(vm1)
+
+		st.set_color(col_mid); st.add_vertex(vm0)
+		st.set_color(col_out); st.add_vertex(vo0)
+		st.set_color(col_out); st.add_vertex(vo1)
+		st.set_color(col_mid); st.add_vertex(vm0)
+		st.set_color(col_out); st.add_vertex(vo1)
+		st.set_color(col_mid); st.add_vertex(vm1)
+
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = st.commit()
+	mi.material_override = _get_vcol_shadow_mat()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+# Adds subtle rooted meadow grass tufts right along the stone foundation / tree root contact seam!
+func _add_rooted_grass_tufts(parent: Node3D, pos_xz: Vector2, gy: float, curve: Array[Vector2], is_tree: bool) -> void:
+	if curve.size() < 2:
+		return
+	# Skip tufts inside cobblestone market plaza!
+	if pos_xz.distance_to(Vector2(0.0, -1.2)) < 9.5 or (absf(pos_xz.x) < 5.0 and pos_xz.y > 0.0 and pos_xz.y < 9.0):
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base_col := Color(0.14, 0.30, 0.10)
+	var tip_col := Color(0.32, 0.56, 0.18)
+	var step := 1 if is_tree else 3
+	var blade_count := 0
+	for i in range(0, curve.size(), step):
+		var p: Vector2 = curve[i]
+		# Keep doorways clear on cottages (skip narrow band near x = +0.5..+2.2 on front side)
+		if not is_tree and p.x > 0.25 and p.x < 2.25 and p.y > -0.6:
+			continue
+		var wx := pos_xz.x + p.x
+		var wz := pos_xz.y + p.y + 0.08
+		var wy := height_at(wx, wz) - gy
+		for b in range(3):
+			var ox := (float(b) - 1.0) * 0.14 + _rng.randf_range(-0.06, 0.06)
+			var oz := _rng.randf_range(-0.06, 0.08)
+			var bh := _rng.randf_range(0.16, 0.28)
+			var bw := 0.075
+			var lean_x := (float(b) - 1.0) * 0.09
+			var bx := p.x + ox
+			var bz := p.y + 0.08 + oz
+			var v0 := Vector3(bx - bw, wy - 0.02, bz)
+			var v1 := Vector3(bx + bw, wy - 0.02, bz)
+			var vt := Vector3(bx + lean_x, wy + bh, bz + 0.04)
+			st.set_normal(Vector3(0.0, 0.5, 0.86))
+			st.set_color(base_col); st.add_vertex(v0)
+			st.set_color(base_col); st.add_vertex(v1)
+			st.set_color(tip_col); st.add_vertex(vt)
+			blade_count += 1
+	if blade_count == 0:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "RootedGrassTufts"
+	mi.mesh = st.commit()
+	mi.material_override = _get_grass_tuft_mat()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 func _measure_bottom_pad_px(tex_path: String, tex: Texture2D) -> int:
 	if _bottom_pad_cache.has(tex_path):
@@ -419,23 +637,35 @@ func _measure_bottom_pad_px(tex_path: String, tex: Texture2D) -> int:
 	_bottom_pad_cache[tex_path] = pad
 	return pad
 
-# Places a crisp hand-painted 2.5D Sprite3D PLANTED FIRMLY ON TOP of the 3D terrain:
-# - Auto-trims transparent bottom padding so foundations/trunks touch y=0.0 with ZERO floating!
-# - Replaces detached flat-cardboard Sprite3D shadows with grounded Contact AO + real 3D shadow volumes!
+# Places a crisp hand-painted 2.5D Sprite3D ROOTED FIRMLY INTO the 3D terrain:
+# - Samples minimum terrain elevation across footprint so sloped hills NEVER cause hovering!
+# - Auto-trims transparent bottom padding and computes the EXACT silhouette ground-contact contour!
+# - Builds terrain-conforming Contact AO Crease + cohesive NW Sun Cast Shadow + rooted grass tufts!
 func _place_hd2d_sprite(parent: Node3D, sname: String, tex_path: String, pos_xz: Vector2, world_h: float, flip_h := false, col_size := Vector3.ZERO, tilt_x := -18.0) -> Node3D:
 	var tex := _load_tex(tex_path)
 	if tex == null:
 		return null
+	var is_building := ("house" in tex_path or "cottage" in tex_path or "guildhall" in tex_path or "lodge" in tex_path or "barn" in tex_path or "shed" in tex_path or "coop" in tex_path)
+	var is_tree := ("tree" in tex_path or "pine" in tex_path or "oak" in tex_path)
+	var is_horse_or_chicken := ("horse" in tex_path or "chicken" in tex_path)
+	var is_lamp_or_post := ("lamp" in tex_path or "signpost" in tex_path or "notice-board" in tex_path or "clothesline" in tex_path)
+
+	# Sample minimum terrain height across footprint so trees/boulders on northern slopes NEVER float!
+	var sample_r := 0.95 if is_tree else (col_size.x * 0.34 if (is_building and col_size.x > 0.1) else 0.45)
+	var gy := minf(
+		height_at(pos_xz.x, pos_xz.y),
+		minf(
+			minf(height_at(pos_xz.x - sample_r, pos_xz.y), height_at(pos_xz.x + sample_r, pos_xz.y)),
+			minf(height_at(pos_xz.x, pos_xz.y + sample_r * 0.55), height_at(pos_xz.x, pos_xz.y - sample_r * 0.45))
+		)
+	)
+
 	var holder := Node3D.new()
 	holder.name = sname
-	var gy := height_at(pos_xz.x, pos_xz.y)
 	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
 	parent.add_child(holder)
 
 	var bottom_pad := _measure_bottom_pad_px(tex_path, tex)
-	var is_building := ("house" in tex_path or "cottage" in tex_path or "guildhall" in tex_path or "lodge" in tex_path or "barn" in tex_path or "shed" in tex_path or "coop" in tex_path)
-	var is_tree := ("tree" in tex_path or "pine" in tex_path or "oak" in tex_path)
-	var is_horse_or_chicken := ("horse" in tex_path or "chicken" in tex_path)
 
 	var sp := Sprite3D.new()
 	sp.name = "Sprite"
@@ -446,72 +676,102 @@ func _place_hd2d_sprite(parent: Node3D, sname: String, tex_path: String, pos_xz:
 	sp.offset = Vector2(-float(tex.get_width()) * 0.5, -float(bottom_pad))
 	sp.flip_h = flip_h
 	sp.rotation_degrees = Vector3(tilt_x, 0.0, 0.0)
-	# Micro-seat buildings/trees slightly into grass so angled corner foundations NEVER float!
-	var seat_y := -0.16 if is_building else (-0.10 if is_tree else -0.04)
+	# Plant foundations, trunks, bushes, and bases firmly into terrain!
+	var is_boulder := ("boulder" in tex_path or "mooring" in tex_path)
+	var seat_y := -0.22 if is_building else (-0.20 if is_tree else (-0.16 if is_boulder else (-0.06 if is_horse_or_chicken else -0.10)))
 	sp.position = Vector3(0.0, seat_y, 0.0)
 	sp.shaded = true
 	sp.double_sided = true
 	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sp.alpha_scissor_threshold = 0.56
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	# Disable flat tilted-cardboard shadow (which creates a floating gap!) — use real grounded shadows below!
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(sp)
 
-	# Grounded Soft Contact AO + Subtle Directional Ground Shadow Decals (NEVER casts dark boxes onto painted cottage walls or blossoms!)
-	var ao_w := 1.4
-	var ao_d := 1.0
-	var ao_z := -0.15
-	if is_building and col_size != Vector3.ZERO:
-		ao_w = col_size.x * 1.16
-		ao_d = col_size.z * 0.92
-		ao_z = -col_size.z * 0.24
+	# Build EXACT pixel-silhouette grounded Contact Crease + NW Sun Cast Shadow on the 3D terrain!
+	if is_building:
+		var curve := _extract_ground_contact_curve(tex, world_h, bottom_pad, flip_h, tilt_x, seat_y, 0.34, 28)
+		# 1. Deep Ground-Foundation Contact Occlusion Seam (sews stone base into grass & dirt!)
+		_add_terrain_ribbon(
+			holder, "FoundationContactAO", pos_xz, gy, curve,
+			Vector2(0.0, -0.80), Vector2(0.0, 0.46),
+			Color(0.03, 0.04, 0.02, 0.64),
+			Color(0.02, 0.03, 0.01, 0.78),
+			Color(0.03, 0.04, 0.02, 0.0),
+			0.028
+		)
+		# 2. Cohesive NW Sun Cast Shadow stretching directly from the stone foundation (matching Hero's sun angle!)
+		var sh_len := clampf(world_h * 0.36, 2.0, 3.8)
+		_add_terrain_ribbon(
+			holder, "BuildingSunShadow", pos_xz, gy, curve,
+			Vector2(0.0, -0.15), Vector2(-sh_len * 0.68, -sh_len * 0.88),
+			Color(0.03, 0.06, 0.03, 0.50),
+			Color(0.03, 0.06, 0.03, 0.36),
+			Color(0.03, 0.06, 0.03, 0.0),
+			0.020
+		)
+		# 3. Subtle meadow grass blades growing right against the stone foundation seam
+		_add_rooted_grass_tufts(holder, pos_xz, gy, curve, false)
 	elif is_tree:
-		ao_w = world_h * 0.56
-		ao_d = world_h * 0.36
-		ao_z = -0.18
-	elif "fountain" in tex_path:
-		ao_w = 5.4
-		ao_d = 3.8
-		ao_z = -0.35
-	elif "stall" in tex_path or "cart" in tex_path:
-		ao_w = 2.9
-		ao_d = 1.85
-		ao_z = -0.22
-	elif "bench" in tex_path:
-		ao_w = col_size.x * 1.10 if col_size.x > 0.1 else 1.9
-		ao_d = col_size.z * 1.05 if col_size.z > 0.1 else 0.9
-		ao_z = -0.05
-	elif is_horse_or_chicken:
-		ao_w = world_h * 0.68
-		ao_d = world_h * 0.38
-		ao_z = -0.05
+		var root_curve := _extract_ground_contact_curve(tex, world_h, bottom_pad, flip_h, tilt_x, seat_y, 0.14, 18)
+		# 1. Tight dark root-collar crease anchoring bark directly into soil/grass
+		_add_terrain_ribbon(
+			holder, "RootContactAO", pos_xz, gy, root_curve,
+			Vector2(0.0, -0.48), Vector2(0.0, 0.36),
+			Color(0.02, 0.04, 0.01, 0.66),
+			Color(0.02, 0.03, 0.01, 0.80),
+			Color(0.02, 0.04, 0.01, 0.0),
+			0.028
+		)
+		# 2. Broad terrain-conforming canopy shade pool cast toward NW!
+		_add_terrain_oval_shadow(
+			holder, "TreeCanopyShadow", pos_xz, gy,
+			Vector2(-world_h * 0.15, -world_h * 0.14),
+			world_h * 0.36, world_h * 0.24,
+			Color(0.03, 0.06, 0.03, 0.48), 0.020
+		)
+		# 3. Subtle grass blades hugging the tree roots
+		_add_rooted_grass_tufts(holder, pos_xz, gy, root_curve, true)
+	elif is_lamp_or_post:
+		var post_curve := _extract_ground_contact_curve(tex, world_h, bottom_pad, flip_h, tilt_x, seat_y, 0.16, 12)
+		_add_terrain_ribbon(
+			holder, "PostContactAO", pos_xz, gy, post_curve,
+			Vector2(0.0, -0.24), Vector2(0.0, 0.24),
+			Color(0.03, 0.04, 0.02, 0.62),
+			Color(0.02, 0.03, 0.01, 0.74),
+			Color(0.03, 0.04, 0.02, 0.0),
+			0.026
+		)
+		_add_terrain_ribbon(
+			holder, "PostSunShadow", pos_xz, gy, post_curve,
+			Vector2(0.0, -0.05), Vector2(-world_h * 0.38, -world_h * 0.48),
+			Color(0.03, 0.05, 0.03, 0.44),
+			Color(0.03, 0.05, 0.03, 0.30),
+			Color(0.03, 0.05, 0.03, 0.0),
+			0.020
+		)
 	else:
-		ao_w = maxf(0.82, world_h * 0.50)
-		ao_d = maxf(0.50, world_h * 0.32)
-		ao_z = -0.08
-
-	var ao_mi := MeshInstance3D.new()
-	ao_mi.name = "ContactAO"
-	var ao_pm := PlaneMesh.new()
-	ao_pm.size = Vector2(ao_w, ao_d)
-	ao_mi.mesh = ao_pm
-	ao_mi.material_override = _get_ao_shadow_mat()
-	ao_mi.position = Vector3(0.0, 0.022, ao_z)
-	ao_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(ao_mi)
-
-	# Soft Directional Ground Shadow Oval offset cleanly to the NW sun-shadow side (zero self-shadowing on sprites!)
-	if is_building or is_tree:
-		var dir_sh := MeshInstance3D.new()
-		dir_sh.name = "GroundCastShadow"
-		var sh_pm := PlaneMesh.new()
-		sh_pm.size = Vector2(ao_w * 0.95, ao_d * 0.85)
-		dir_sh.mesh = sh_pm
-		dir_sh.material_override = _get_ao_shadow_mat()
-		dir_sh.position = Vector3(-ao_w * 0.24, 0.018, ao_z - ao_d * 0.24)
-		dir_sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(dir_sh)
+		# Fountain, Waystone, Stalls, Cart, Benches, Bushes, Boulders, Barrels, Horses, Chickens
+		var max_f := 0.30 if ("fountain" in tex_path or "stall" in tex_path or "cart" in tex_path or "waystone" in tex_path) else 0.22
+		var n_samp := 22 if ("fountain" in tex_path or "stall" in tex_path) else 14
+		var prop_curve := _extract_ground_contact_curve(tex, world_h, bottom_pad, flip_h, tilt_x, seat_y, max_f, n_samp)
+		_add_terrain_ribbon(
+			holder, "PropContactAO", pos_xz, gy, prop_curve,
+			Vector2(0.0, -0.42), Vector2(0.0, 0.30),
+			Color(0.03, 0.04, 0.02, 0.62),
+			Color(0.02, 0.03, 0.01, 0.76),
+			Color(0.03, 0.04, 0.02, 0.0),
+			0.026
+		)
+		var sh_p := clampf(world_h * 0.34, 0.50, 2.2)
+		_add_terrain_ribbon(
+			holder, "PropSunShadow", pos_xz, gy, prop_curve,
+			Vector2(0.0, -0.08), Vector2(-sh_p * 0.65, -sh_p * 0.82),
+			Color(0.03, 0.06, 0.03, 0.46),
+			Color(0.03, 0.06, 0.03, 0.32),
+			Color(0.03, 0.06, 0.03, 0.0),
+			0.019
+		)
 
 	if col_size != Vector3.ZERO:
 		var sb := StaticBody3D.new()
@@ -821,10 +1081,10 @@ func _build_farmlands(parent: Node3D) -> void:
 	_build_fence_run(parent, Vector3(-12.2, 0, 23.2), Vector3(-4.5, 0, 23.2))
 	_build_fence_run(parent, Vector3(-26.5, 0, 23.2), Vector3(-22.2, 0, 23.2))
 
-	# 3 Hand-Painted HD-2D Grazing Horses inside the pasture
-	_place_hd2d_sprite(parent, "Horse1", "res://assets/sprites/prop-horse-25d.png", Vector2(-21.5, 28.2), 2.7, false, Vector3.ZERO, -20.0)
-	_place_hd2d_sprite(parent, "Horse2", "res://assets/sprites/prop-horse-25d.png", Vector2(-16.2, 30.8), 2.6, true, Vector3.ZERO, -20.0)
-	_place_hd2d_sprite(parent, "Horse3", "res://assets/sprites/prop-horse-25d.png", Vector2(-10.2, 30.0), 2.65, false, Vector3.ZERO, -20.0)
+	# 3 Hand-Painted HD-2D Grazing Horses inside the pasture (clean separation from coop & hens!)
+	_place_hd2d_sprite(parent, "Horse1", "res://assets/sprites/prop-horse-25d.png", Vector2(-21.8, 28.0), 2.7, false, Vector3.ZERO, -20.0)
+	_place_hd2d_sprite(parent, "Horse2", "res://assets/sprites/prop-horse-25d.png", Vector2(-16.8, 30.8), 2.6, true, Vector3.ZERO, -20.0)
+	_place_hd2d_sprite(parent, "Horse3", "res://assets/sprites/prop-horse-25d.png", Vector2(-12.6, 29.8), 2.65, false, Vector3.ZERO, -20.0)
 
 	# 2. Chicken Coop tucked cleanly INSIDE the grassy pasture yard (clear of both the north fence and the road!) + 4 Hens
 	_place_hd2d_sprite(parent, "ChickenCoop", "res://assets/sprites/prop-chicken-coop-25d.png", Vector2(-8.6, 27.0), 4.0, false, Vector3(2.8, 2.2, 2.2))
@@ -953,12 +1213,12 @@ func _build_trees_and_props(parent: Node3D) -> void:
 	_place_hd2d_sprite(parent, "BakeryBarrels", "res://assets/sprites/prop-bakery-barrels.png", Vector2(14.0, -1.6), 1.85, true)
 	_place_hd2d_sprite(parent, "MooringStone", "res://assets/sprites/prop-mooring-stone.png", Vector2(-18.2, 14.6), 1.55, false)
 
-	# Hand-painted Riverbank Boulders strictly on the shoreline edge
+	# Hand-painted Riverbank Boulders firmly embedded on dry grassy riverbanks (never hanging over water!)
 	var rock_xs := [-35.0, -28.0, -22.0, -17.4, -5.8, -2.2, 2.4, 5.8, 17.5, 24.5, 32.5, 39.0]
 	for i in range(rock_xs.size()):
 		var rx: float = rock_xs[i]
 		var side := 1.0 if (i % 2 == 0) else -1.0
-		var rz := river_z_at(rx) + side * (2.8 + _rng.randf_range(0.0, 0.4))
+		var rz := river_z_at(rx) + side * (3.45 + _rng.randf_range(0.0, 0.35))
 		_place_hd2d_sprite(parent, "Boulder%d" % i, "res://assets/sprites/prop-boulder.png", Vector2(rx, rz), _rng.randf_range(1.4, 2.0), i % 2 == 1, Vector3.ZERO, -20.0)
 
 	# Wildflower Bushes strictly on dry meadow grass
