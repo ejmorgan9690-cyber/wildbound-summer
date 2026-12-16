@@ -96,17 +96,59 @@ var _fish_zone_width: float = 34.0
 var _fish_progress: float = 24.0 # 0..100
 var _fish_rod_data: Dictionary = {}
 
-# Turn-Based Wildkin Battle
-var _battle_panel: PanelContainer
+# Turn-Based Wildkin Battle (Faithful 2D BattleView.tsx Port!)
+var _battle_panel: Control
 var _battle_enemy: Dictionary = {}
-var _battle_enemy_sprite: TextureRect
-var _battle_enemy_name: Label
-var _battle_enemy_hp: ProgressBar
-var _battle_player_sprite: TextureRect
+var _battle_active_party_idx: int = 0
+var _battle_menu_tab: String = "skills" # "skills" | "bag" | "party"
+var _battle_busy: bool = false
+var _battle_aether_charge: int = 25
+var _battle_surge_armed: bool = false
+var _battle_prism_state: String = "none" # "none" | "shaking" | "caught"
+var _battle_anim_t: float = 0.0
+var _battle_p_lunge: float = 0.0
+var _battle_e_lunge: float = 0.0
+var _battle_p_hit: float = 0.0
+var _battle_e_hit: float = 0.0
+var _battle_shake_t: float = 0.0
+var _battle_arena_stage: Control
+var _battle_vs_label: Label
+var _battle_player_portrait: TextureRect
 var _battle_player_name: Label
+var _battle_player_lvl: Label
+var _battle_player_elem: Label
 var _battle_player_hp: ProgressBar
+var _battle_player_hp_lbl: Label
+var _battle_player_xp: ProgressBar
+var _battle_party_orbs: HBoxContainer
+var _battle_enemy_portrait: TextureRect
+var _battle_enemy_name: Label
+var _battle_enemy_lvl: Label
+var _battle_enemy_elem: Label
+var _battle_enemy_elem_sub: Label
+var _battle_enemy_hp: ProgressBar
+var _battle_enemy_hp_lbl: Label
+var _battle_player_stage: Control
+var _battle_player_sprite: TextureRect
+var _battle_player_vfx: Label
+var _battle_enemy_stage: Control
+var _battle_enemy_sprite: TextureRect
+var _battle_enemy_prism_box: Control
+var _battle_enemy_prism_icon: TextureRect
+var _battle_enemy_vfx: Label
 var _battle_log: Label
+var _battle_status_tag: Label
+var _battle_aether_pct: Label
+var _battle_aether_bar: ProgressBar
+var _battle_surge_btn: Button
+var _battle_center_box: Control
 var _battle_moves_box: HBoxContainer
+var _battle_prism_btn: Button
+var _battle_satchel_btn: Button
+var _battle_team_btn: Button
+var _battle_run_btn: Button
+var _battle_lvl_popup: PanelContainer
+var _battle_lvl_body: VBoxContainer
 var _battle_active: bool = false
 
 # Mobile Touch Controls (OFF by default!)
@@ -1853,196 +1895,994 @@ func _resolve_fishing_catch() -> void:
 		start_wild_battle(sp_id, randi_range(3, maxi(4, lvl + 2)))
 
 # ==============================================================================
-# TURN-BASED WILDKIN BATTLE OVERLAY
+# TURN-BASED WILDKIN BATTLE OVERLAY (EXACT 2D BattleView.tsx PORT!)
 # ==============================================================================
+func _elem_colors(el: String) -> Dictionary:
+	match el:
+		"Verdant", "Grass":
+			return {"bg": Color(0.11, 0.44, 0.24), "border": Color(0.32, 0.86, 0.50), "text": Color(0.84, 1.0, 0.88)}
+		"Ember", "Fire":
+			return {"bg": Color(0.58, 0.18, 0.10), "border": Color(0.98, 0.52, 0.22), "text": Color(1.0, 0.90, 0.78)}
+		"Tide", "Water":
+			return {"bg": Color(0.10, 0.34, 0.58), "border": Color(0.30, 0.78, 0.98), "text": Color(0.84, 0.96, 1.0)}
+		"Gale", "Wind":
+			return {"bg": Color(0.12, 0.42, 0.48), "border": Color(0.42, 0.88, 0.88), "text": Color(0.86, 1.0, 0.98)}
+		"Aether":
+			return {"bg": Color(0.34, 0.18, 0.56), "border": Color(0.76, 0.54, 0.98), "text": Color(0.94, 0.88, 1.0)}
+		_:
+			return {"bg": Color(0.22, 0.27, 0.36), "border": Color(0.62, 0.68, 0.78), "text": Color(0.94, 0.95, 0.98)}
+
+func _make_runic_circle_tex(is_enemy: bool) -> ImageTexture:
+	var w := 260
+	var h := 96
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var main_col := Color(0.98, 0.75, 0.18) if is_enemy else Color(0.38, 0.90, 0.98)
+	var soft_col := Color(0.96, 0.62, 0.08) if is_enemy else Color(0.22, 0.74, 0.97)
+	var cx := float(w) * 0.5
+	var cy := float(h) * 0.52
+	for y in range(h):
+		for x in range(w):
+			var dx := (float(x) - cx) / 116.0
+			var dy := (float(y) - cy) / 31.0
+			var r := sqrt(dx * dx + dy * dy)
+			if r > 1.15:
+				continue
+			var out_c := Color(0.0, 0.0, 0.0, 0.0)
+			# Soft outer glow halo
+			if r <= 1.12:
+				var ga := pow(clampf(1.0 - r / 1.12, 0.0, 1.0), 1.6) * 0.34
+				out_c = Color(soft_col.r, soft_col.g, soft_col.b, ga)
+			# Dark grounded center disc
+			if r < 0.96:
+				var da := 0.42 if r < 0.48 else 0.24
+				out_c = out_c.blend(Color(0.02, 0.05, 0.12, da))
+			# Outer solid runic ellipse
+			var ring1 := absf(r - 0.98)
+			if ring1 < 0.032:
+				var a1 := (1.0 - ring1 / 0.032) * 0.92
+				out_c = out_c.blend(Color(main_col.r, main_col.g, main_col.b, a1))
+			# Middle dashed runic ellipse
+			var ring2 := absf(r - 0.85)
+			if ring2 < 0.024:
+				var ang := atan2(dy, dx)
+				if fposmod(ang * 12.0 / PI + 24.0, 2.0) < 1.15:
+					var a2 := (1.0 - ring2 / 0.024) * 0.82
+					out_c = out_c.blend(Color(soft_col.r, soft_col.g, soft_col.b, a2))
+			# Inner arcane ellipse
+			var ring3 := absf(r - 0.62)
+			if ring3 < 0.022:
+				var a3 := (1.0 - ring3 / 0.022) * 0.68
+				out_c = out_c.blend(Color(main_col.r, main_col.g, main_col.b, a3))
+			# Diamond rune inscribed inside
+			var md := absf(dx) / 0.58 + absf(dy) / 0.58
+			var ring4 := absf(md - 1.0)
+			if ring4 < 0.035:
+				var a4 := (1.0 - ring4 / 0.035) * 0.55
+				out_c = out_c.blend(Color(soft_col.r, soft_col.g, soft_col.b, a4))
+			img.set_pixel(x, y, out_c)
+	return ImageTexture.create_from_image(img)
+
 func _build_battle_overlay() -> void:
-	_battle_panel = PanelContainer.new()
-	_battle_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_battle_panel.offset_left = -410
-	_battle_panel.offset_right = 410
-	_battle_panel.offset_top = -260
-	_battle_panel.offset_bottom = 260
-	_battle_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.12, 0.14, 0.11, 0.98), Color(0.88, 0.72, 0.36), 16, 3))
+	_battle_panel = Control.new()
+	_battle_panel.name = "BattleViewExact2D"
+	_battle_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_battle_panel.visible = false
 	add_child(_battle_panel)
 
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	_battle_panel.add_child(v)
+	var bg_base := ColorRect.new()
+	bg_base.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_base.color = Color(0.03, 0.055, 0.095, 1.0)
+	_battle_panel.add_child(bg_base)
 
-	var title := Label.new()
-	title.text = "WILD WILDKIN ENCOUNTER"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.48))
-	v.add_child(title)
+	var root_v := VBoxContainer.new()
+	root_v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root_v.add_theme_constant_override("separation", 0)
+	_battle_panel.add_child(root_v)
 
-	var arena := HBoxContainer.new()
-	arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	arena.add_theme_constant_override("separation", 24)
-	v.add_child(arena)
+	# 1. FULL-BLEED MEADOW BATTLE ARENA STAGE
+	_battle_arena_stage = Control.new()
+	_battle_arena_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_battle_arena_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_arena_stage.clip_contents = true
+	root_v.add_child(_battle_arena_stage)
 
-	# Player side
-	var p_col := VBoxContainer.new()
-	p_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	arena.add_child(p_col)
+	var arena_bg := TextureRect.new()
+	arena_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	arena_bg.texture = GameState.load_tex("res://assets/sprites/battle-bg-meadow.jpg")
+	arena_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	arena_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_battle_arena_stage.add_child(arena_bg)
+
+	# Smooth top & bottom gradient scrims (seamless feathering matching BattleView.tsx!)
+	var top_grad := GradientTexture2D.new()
+	top_grad.width = 4; top_grad.height = 64
+	top_grad.fill_from = Vector2(0, 0); top_grad.fill_to = Vector2(0, 1)
+	var tg := Gradient.new()
+	tg.set_color(0, Color(0.02, 0.04, 0.09, 0.56))
+	tg.set_color(1, Color(0.02, 0.04, 0.09, 0.0))
+	top_grad.gradient = tg
+	var top_scrim := TextureRect.new()
+	top_scrim.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_scrim.offset_bottom = 135
+	top_scrim.texture = top_grad
+	top_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	top_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	top_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battle_arena_stage.add_child(top_scrim)
+
+	var bot_grad := GradientTexture2D.new()
+	bot_grad.width = 4; bot_grad.height = 64
+	bot_grad.fill_from = Vector2(0, 0); bot_grad.fill_to = Vector2(0, 1)
+	var bg_g := Gradient.new()
+	bg_g.set_color(0, Color(0.02, 0.04, 0.09, 0.0))
+	bg_g.set_color(1, Color(0.02, 0.04, 0.09, 0.64))
+	bot_grad.gradient = bg_g
+	var bot_scrim := TextureRect.new()
+	bot_scrim.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bot_scrim.offset_top = -150
+	bot_scrim.texture = bot_grad
+	bot_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bot_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	bot_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battle_arena_stage.add_child(bot_scrim)
+
+	# TOP ORNATE SOLARA CREST HUD BAR
+	var top_bar := HBoxContainer.new()
+	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_bar.offset_left = 18
+	top_bar.offset_right = -18
+	top_bar.offset_top = 14
+	top_bar.offset_bottom = 104
+	top_bar.add_theme_constant_override("separation", 14)
+	_battle_arena_stage.add_child(top_bar)
+
+	# Player Solara Crest Plate (Top-Left)
+	var p_crest := HBoxContainer.new()
+	p_crest.custom_minimum_size = Vector2(355, 86)
+	p_crest.add_theme_constant_override("separation", 0)
+	top_bar.add_child(p_crest)
+
+	var p_med := PanelContainer.new()
+	p_med.custom_minimum_size = Vector2(72, 72)
+	p_med.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p_med.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.12, 0.20, 0.98), Color(0.83, 0.69, 0.39), 36, 2))
+	p_crest.add_child(p_med)
+	_battle_player_portrait = TextureRect.new()
+	_battle_player_portrait.custom_minimum_size = Vector2(56, 56)
+	_battle_player_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_player_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p_med.add_child(_battle_player_portrait)
+
+	var p_plate := PanelContainer.new()
+	p_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p_plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var p_st := _make_panel_style(Color(0.06, 0.11, 0.19, 0.94), Color(0.78, 0.64, 0.35, 0.85), 12, 2)
+	p_st.content_margin_left = 12; p_st.content_margin_right = 12; p_st.content_margin_top = 6; p_st.content_margin_bottom = 6
+	p_plate.add_theme_stylebox_override("panel", p_st)
+	p_crest.add_child(p_plate)
+
+	var p_pv := VBoxContainer.new()
+	p_pv.add_theme_constant_override("separation", 4)
+	p_plate.add_child(p_pv)
+
+	var p_hdr := HBoxContainer.new()
+	p_hdr.add_theme_constant_override("separation", 6)
+	p_pv.add_child(p_hdr)
 	_battle_player_name = Label.new()
-	_battle_player_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_battle_player_name.add_theme_font_size_override("font_size", 16)
-	p_col.add_child(_battle_player_name)
+	_battle_player_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_player_name.add_theme_font_size_override("font_size", 14)
+	_battle_player_name.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88))
+	p_hdr.add_child(_battle_player_name)
+	_battle_player_lvl = Label.new()
+	_battle_player_lvl.add_theme_font_size_override("font_size", 12)
+	_battle_player_lvl.add_theme_color_override("font_color", Color(0.95, 0.82, 0.52))
+	p_hdr.add_child(_battle_player_lvl)
+	_battle_player_elem = Label.new()
+	_battle_player_elem.add_theme_font_size_override("font_size", 10)
+	p_hdr.add_child(_battle_player_elem)
+
+	var p_hp_wrap := Control.new()
+	p_hp_wrap.custom_minimum_size = Vector2(0, 16)
+	p_pv.add_child(p_hp_wrap)
 	_battle_player_hp = ProgressBar.new()
-	_battle_player_hp.custom_minimum_size = Vector2(240, 20)
-	_style_bar(_battle_player_hp, Color(0.24, 0.78, 0.34))
-	p_col.add_child(_battle_player_hp)
+	_battle_player_hp.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_player_hp.show_percentage = false
+	_style_bar(_battle_player_hp, Color(0.20, 0.82, 0.48))
+	p_hp_wrap.add_child(_battle_player_hp)
+	_battle_player_hp_lbl = Label.new()
+	_battle_player_hp_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_player_hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_battle_player_hp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_battle_player_hp_lbl.offset_right = -6
+	_battle_player_hp_lbl.add_theme_font_size_override("font_size", 10)
+	_battle_player_hp_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	_battle_player_hp_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	_battle_player_hp_lbl.add_theme_constant_override("outline_size", 3)
+	p_hp_wrap.add_child(_battle_player_hp_lbl)
+
+	_battle_player_xp = ProgressBar.new()
+	_battle_player_xp.custom_minimum_size = Vector2(0, 6)
+	_battle_player_xp.show_percentage = false
+	_style_bar(_battle_player_xp, Color(0.24, 0.74, 0.98))
+	p_pv.add_child(_battle_player_xp)
+
+	_battle_party_orbs = HBoxContainer.new()
+	_battle_party_orbs.add_theme_constant_override("separation", 5)
+	p_pv.add_child(_battle_party_orbs)
+
+	# Center Heraldic VS Ribbon Banner
+	var vs_wrap := CenterContainer.new()
+	vs_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_bar.add_child(vs_wrap)
+	var vs_panel := PanelContainer.new()
+	var vs_st := _make_panel_style(Color(0.07, 0.12, 0.21, 0.94), Color(0.78, 0.64, 0.35, 0.85), 10, 2)
+	vs_st.content_margin_left = 18; vs_st.content_margin_right = 18; vs_st.content_margin_top = 6; vs_st.content_margin_bottom = 6
+	vs_panel.add_theme_stylebox_override("panel", vs_st)
+	vs_wrap.add_child(vs_panel)
+	_battle_vs_label = Label.new()
+	_battle_vs_label.add_theme_font_size_override("font_size", 13)
+	_battle_vs_label.add_theme_color_override("font_color", Color(0.96, 0.84, 0.54))
+	vs_panel.add_child(_battle_vs_label)
+
+	# Enemy Solara Crest Plate (Top-Right, Mirrored)
+	var e_crest := HBoxContainer.new()
+	e_crest.custom_minimum_size = Vector2(355, 86)
+	e_crest.add_theme_constant_override("separation", 0)
+	top_bar.add_child(e_crest)
+
+	var e_plate := PanelContainer.new()
+	e_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e_plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var e_st := _make_panel_style(Color(0.11, 0.09, 0.16, 0.94), Color(0.78, 0.64, 0.35, 0.85), 12, 2)
+	e_st.content_margin_left = 12; e_st.content_margin_right = 12; e_st.content_margin_top = 6; e_st.content_margin_bottom = 6
+	e_plate.add_theme_stylebox_override("panel", e_st)
+	e_crest.add_child(e_plate)
+
+	var e_pv := VBoxContainer.new()
+	e_pv.add_theme_constant_override("separation", 4)
+	e_plate.add_child(e_pv)
+
+	var e_hdr := HBoxContainer.new()
+	e_hdr.add_theme_constant_override("separation", 6)
+	e_pv.add_child(e_hdr)
+	_battle_enemy_elem = Label.new()
+	_battle_enemy_elem.add_theme_font_size_override("font_size", 10)
+	e_hdr.add_child(_battle_enemy_elem)
+	_battle_enemy_name = Label.new()
+	_battle_enemy_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_battle_enemy_name.add_theme_font_size_override("font_size", 14)
+	_battle_enemy_name.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88))
+	e_hdr.add_child(_battle_enemy_name)
+	_battle_enemy_lvl = Label.new()
+	_battle_enemy_lvl.add_theme_font_size_override("font_size", 12)
+	_battle_enemy_lvl.add_theme_color_override("font_color", Color(0.95, 0.82, 0.52))
+	e_hdr.add_child(_battle_enemy_lvl)
+
+	var e_hp_wrap := Control.new()
+	e_hp_wrap.custom_minimum_size = Vector2(0, 16)
+	e_pv.add_child(e_hp_wrap)
+	_battle_enemy_hp = ProgressBar.new()
+	_battle_enemy_hp.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_enemy_hp.show_percentage = false
+	_style_bar(_battle_enemy_hp, Color(0.92, 0.34, 0.36))
+	e_hp_wrap.add_child(_battle_enemy_hp)
+	_battle_enemy_hp_lbl = Label.new()
+	_battle_enemy_hp_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_enemy_hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_battle_enemy_hp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_battle_enemy_hp_lbl.offset_left = 6
+	_battle_enemy_hp_lbl.add_theme_font_size_override("font_size", 10)
+	_battle_enemy_hp_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	_battle_enemy_hp_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	_battle_enemy_hp_lbl.add_theme_constant_override("outline_size", 3)
+	e_hp_wrap.add_child(_battle_enemy_hp_lbl)
+
+	_battle_enemy_elem_sub = Label.new()
+	_battle_enemy_elem_sub.add_theme_font_size_override("font_size", 10)
+	_battle_enemy_elem_sub.add_theme_color_override("font_color", Color(0.78, 0.82, 0.90))
+	e_pv.add_child(_battle_enemy_elem_sub)
+
+	var e_med := PanelContainer.new()
+	e_med.custom_minimum_size = Vector2(72, 72)
+	e_med.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	e_med.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.12, 0.20, 0.98), Color(0.83, 0.69, 0.39), 36, 2))
+	e_crest.add_child(e_med)
+	_battle_enemy_portrait = TextureRect.new()
+	_battle_enemy_portrait.custom_minimum_size = Vector2(56, 56)
+	_battle_enemy_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_enemy_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	e_med.add_child(_battle_enemy_portrait)
+
+	# SIDE-BY-SIDE JRPG DUEL STAGE (Runic Ground Circles + Wildkin Facing Each Other!)
+	var p_rune_tex := _make_runic_circle_tex(false)
+	var e_rune_tex := _make_runic_circle_tex(true)
+
+	# Player Wildkin (Left — ALWAYS faces RIGHT toward opponent!)
+	_battle_player_stage = Control.new()
+	_battle_player_stage.anchor_left = 0.20
+	_battle_player_stage.anchor_right = 0.20
+	_battle_player_stage.anchor_top = 1.0
+	_battle_player_stage.anchor_bottom = 1.0
+	_battle_player_stage.offset_left = -120
+	_battle_player_stage.offset_right = 120
+	_battle_player_stage.offset_top = -310
+	_battle_player_stage.offset_bottom = -70
+	_battle_arena_stage.add_child(_battle_player_stage)
+
+	var p_rune := TextureRect.new()
+	p_rune.texture = p_rune_tex
+	p_rune.anchor_left = 0.5; p_rune.anchor_right = 0.5; p_rune.anchor_top = 1.0; p_rune.anchor_bottom = 1.0
+	p_rune.offset_left = -152; p_rune.offset_right = 152; p_rune.offset_top = -64; p_rune.offset_bottom = 32
+	p_rune.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p_rune.stretch_mode = TextureRect.STRETCH_SCALE
+	_battle_player_stage.add_child(p_rune)
+
 	_battle_player_sprite = TextureRect.new()
-	_battle_player_sprite.custom_minimum_size = Vector2(150, 150)
+	_battle_player_sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_battle_player_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_battle_player_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	p_col.add_child(_battle_player_sprite)
+	_battle_player_sprite.pivot_offset = Vector2(120, 220)
+	_battle_player_stage.add_child(_battle_player_sprite)
 
-	# Enemy side
-	var e_col := VBoxContainer.new()
-	e_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	e_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	arena.add_child(e_col)
-	_battle_enemy_name = Label.new()
-	_battle_enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_battle_enemy_name.add_theme_font_size_override("font_size", 16)
-	e_col.add_child(_battle_enemy_name)
-	_battle_enemy_hp = ProgressBar.new()
-	_battle_enemy_hp.custom_minimum_size = Vector2(240, 20)
-	_style_bar(_battle_enemy_hp, Color(0.84, 0.30, 0.24))
-	e_col.add_child(_battle_enemy_hp)
+	_battle_player_vfx = Label.new()
+	_battle_player_vfx.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_battle_player_vfx.offset_left = -90; _battle_player_vfx.offset_right = 90; _battle_player_vfx.offset_top = -18; _battle_player_vfx.offset_bottom = 20
+	_battle_player_vfx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_battle_player_vfx.add_theme_font_size_override("font_size", 18)
+	_battle_player_vfx.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+	_battle_player_vfx.add_theme_constant_override("outline_size", 5)
+	_battle_player_vfx.visible = false
+	_battle_player_stage.add_child(_battle_player_vfx)
+
+	# Enemy Wildkin (Right — ALWAYS faces LEFT toward player!)
+	_battle_enemy_stage = Control.new()
+	_battle_enemy_stage.anchor_left = 0.80
+	_battle_enemy_stage.anchor_right = 0.80
+	_battle_enemy_stage.anchor_top = 1.0
+	_battle_enemy_stage.anchor_bottom = 1.0
+	_battle_enemy_stage.offset_left = -120
+	_battle_enemy_stage.offset_right = 120
+	_battle_enemy_stage.offset_top = -310
+	_battle_enemy_stage.offset_bottom = -70
+	_battle_arena_stage.add_child(_battle_enemy_stage)
+
+	var e_rune := TextureRect.new()
+	e_rune.texture = e_rune_tex
+	e_rune.anchor_left = 0.5; e_rune.anchor_right = 0.5; e_rune.anchor_top = 1.0; e_rune.anchor_bottom = 1.0
+	e_rune.offset_left = -152; e_rune.offset_right = 152; e_rune.offset_top = -64; e_rune.offset_bottom = 32
+	e_rune.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	e_rune.stretch_mode = TextureRect.STRETCH_SCALE
+	_battle_enemy_stage.add_child(e_rune)
+
 	_battle_enemy_sprite = TextureRect.new()
-	_battle_enemy_sprite.custom_minimum_size = Vector2(150, 150)
+	_battle_enemy_sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_battle_enemy_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_battle_enemy_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	e_col.add_child(_battle_enemy_sprite)
+	_battle_enemy_sprite.pivot_offset = Vector2(120, 220)
+	_battle_enemy_stage.add_child(_battle_enemy_sprite)
 
+	_battle_enemy_prism_box = Control.new()
+	_battle_enemy_prism_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_battle_enemy_prism_box.offset_left = -48; _battle_enemy_prism_box.offset_right = 48
+	_battle_enemy_prism_box.offset_top = -120; _battle_enemy_prism_box.offset_bottom = -24
+	_battle_enemy_prism_box.visible = false
+	_battle_enemy_stage.add_child(_battle_enemy_prism_box)
+
+	var prism_ring := Panel.new()
+	prism_ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	prism_ring.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.74, 0.98, 0.22), Color(0.45, 0.88, 1.0, 0.90), 48, 3))
+	_battle_enemy_prism_box.add_child(prism_ring)
+
+	_battle_enemy_prism_icon = TextureRect.new()
+	_battle_enemy_prism_icon.set_anchors_preset(Control.PRESET_CENTER)
+	_battle_enemy_prism_icon.offset_left = -32; _battle_enemy_prism_icon.offset_right = 32
+	_battle_enemy_prism_icon.offset_top = -32; _battle_enemy_prism_icon.offset_bottom = 32
+	_battle_enemy_prism_icon.pivot_offset = Vector2(32, 32)
+	_battle_enemy_prism_icon.texture = GameState.load_tex("res://assets/sprites/aether-prism.png")
+	_battle_enemy_prism_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_enemy_prism_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_battle_enemy_prism_box.add_child(_battle_enemy_prism_icon)
+
+	_battle_enemy_vfx = Label.new()
+	_battle_enemy_vfx.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_battle_enemy_vfx.offset_left = -95; _battle_enemy_vfx.offset_right = 95; _battle_enemy_vfx.offset_top = -18; _battle_enemy_vfx.offset_bottom = 20
+	_battle_enemy_vfx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_battle_enemy_vfx.add_theme_font_size_override("font_size", 18)
+	_battle_enemy_vfx.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+	_battle_enemy_vfx.add_theme_constant_override("outline_size", 5)
+	_battle_enemy_vfx.visible = false
+	_battle_enemy_stage.add_child(_battle_enemy_vfx)
+
+	# TRANSLUCENT BEVELED NARRATIVE STRIP (Docked right above Bottom Command Dock!)
+	var nar_panel := PanelContainer.new()
+	nar_panel.anchor_left = 0.5; nar_panel.anchor_right = 0.5; nar_panel.anchor_top = 1.0; nar_panel.anchor_bottom = 1.0
+	nar_panel.offset_left = -420; nar_panel.offset_right = 420; nar_panel.offset_top = -48; nar_panel.offset_bottom = -10
+	var nar_st := _make_panel_style(Color(0.04, 0.075, 0.135, 0.92), Color(0.78, 0.64, 0.35, 0.78), 10, 2)
+	nar_st.content_margin_left = 16; nar_st.content_margin_right = 16; nar_st.content_margin_top = 6; nar_st.content_margin_bottom = 6
+	nar_panel.add_theme_stylebox_override("panel", nar_st)
+	_battle_arena_stage.add_child(nar_panel)
+
+	var nar_h := HBoxContainer.new()
+	nar_h.add_theme_constant_override("separation", 12)
+	nar_panel.add_child(nar_h)
 	_battle_log = Label.new()
-	_battle_log.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_battle_log.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_battle_log.add_theme_font_size_override("font_size", 15)
-	_battle_log.add_theme_color_override("font_color", Color(0.98, 0.94, 0.80))
-	v.add_child(_battle_log)
+	_battle_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_log.add_theme_font_size_override("font_size", 14)
+	_battle_log.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88))
+	nar_h.add_child(_battle_log)
+	_battle_status_tag = Label.new()
+	_battle_status_tag.add_theme_font_size_override("font_size", 12)
+	_battle_status_tag.add_theme_color_override("font_color", Color(0.56, 0.84, 0.98))
+	nar_h.add_child(_battle_status_tag)
+
+	# 2. BOTTOM MODERN FANTASY JRPG COMMAND DOCK (EXACT 3-COLUMN LAYOUT FROM BattleView.tsx!)
+	var dock := PanelContainer.new()
+	dock.custom_minimum_size = Vector2(0, 134)
+	var dock_st := StyleBoxFlat.new()
+	dock_st.bg_color = Color(0.045, 0.075, 0.135, 0.99)
+	dock_st.border_color = Color(0.78, 0.64, 0.35, 0.88)
+	dock_st.border_width_top = 2
+	dock_st.content_margin_left = 18; dock_st.content_margin_right = 18; dock_st.content_margin_top = 10; dock_st.content_margin_bottom = 10
+	dock.add_theme_stylebox_override("panel", dock_st)
+	root_v.add_child(dock)
+
+	var dock_h := HBoxContainer.new()
+	dock_h.add_theme_constant_override("separation", 12)
+	dock.add_child(dock_h)
+
+	# LEFT COLUMN: Aether Prism Resonance Gauge & Aether Surge
+	var left_card := PanelContainer.new()
+	left_card.custom_minimum_size = Vector2(232, 0)
+	var card_st := _make_panel_style(Color(0.05, 0.09, 0.16, 0.96), Color(0.78, 0.64, 0.35, 0.58), 12, 1)
+	card_st.content_margin_left = 10; card_st.content_margin_right = 10; card_st.content_margin_top = 8; card_st.content_margin_bottom = 8
+	left_card.add_theme_stylebox_override("panel", card_st)
+	dock_h.add_child(left_card)
+
+	var lv := VBoxContainer.new()
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
+	lv.add_theme_constant_override("separation", 6)
+	left_card.add_child(lv)
+
+	var a_row := HBoxContainer.new()
+	a_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	a_row.add_theme_constant_override("separation", 10)
+	lv.add_child(a_row)
+	var a_icon := TextureRect.new()
+	a_icon.custom_minimum_size = Vector2(36, 36)
+	a_icon.texture = GameState.load_tex("res://assets/sprites/aether-prism.png")
+	a_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	a_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	a_row.add_child(a_icon)
+	var a_txt_v := VBoxContainer.new()
+	a_txt_v.add_theme_constant_override("separation", 1)
+	a_row.add_child(a_txt_v)
+	_battle_aether_pct = Label.new()
+	_battle_aether_pct.text = "25%"
+	_battle_aether_pct.add_theme_font_size_override("font_size", 15)
+	_battle_aether_pct.add_theme_color_override("font_color", Color(0.74, 0.91, 1.0))
+	a_txt_v.add_child(_battle_aether_pct)
+	var a_lbl := Label.new()
+	a_lbl.text = "AETHER RESONANCE"
+	a_lbl.add_theme_font_size_override("font_size", 10)
+	a_lbl.add_theme_color_override("font_color", Color(0.85, 0.74, 0.48))
+	a_txt_v.add_child(a_lbl)
+
+	_battle_aether_bar = ProgressBar.new()
+	_battle_aether_bar.custom_minimum_size = Vector2(0, 7)
+	_battle_aether_bar.max_value = 100.0
+	_battle_aether_bar.show_percentage = false
+	_style_bar(_battle_aether_bar, Color(0.22, 0.74, 0.97))
+	lv.add_child(_battle_aether_bar)
+
+	_battle_surge_btn = _make_btn("★ Aether Surge", Color(0.14, 0.18, 0.26))
+	_battle_surge_btn.custom_minimum_size = Vector2(0, 32)
+	_battle_surge_btn.add_theme_font_size_override("font_size", 12)
+	_battle_surge_btn.pressed.connect(_battle_toggle_surge)
+	lv.add_child(_battle_surge_btn)
+
+	# CENTER COLUMN: Clickable Elemental Skill Cards (or Satchel / Bond Team drawer)
+	var center_card := PanelContainer.new()
+	center_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_card.add_theme_stylebox_override("panel", card_st.duplicate())
+	dock_h.add_child(center_card)
+
+	_battle_center_box = VBoxContainer.new()
+	_battle_center_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_center_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center_card.add_child(_battle_center_box)
 
 	_battle_moves_box = HBoxContainer.new()
-	_battle_moves_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_battle_moves_box.add_theme_constant_override("separation", 10)
-	v.add_child(_battle_moves_box)
+	_battle_moves_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_moves_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_battle_moves_box.add_theme_constant_override("separation", 8)
+	_battle_center_box.add_child(_battle_moves_box)
 
-	var util_row := HBoxContainer.new()
-	util_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	util_row.add_theme_constant_override("separation", 12)
-	v.add_child(util_row)
+	# RIGHT COLUMN: 2x2 Ornate Dark-Gold Utility Grid
+	var right_grid := GridContainer.new()
+	right_grid.columns = 2
+	right_grid.custom_minimum_size = Vector2(280, 0)
+	right_grid.add_theme_constant_override("h_separation", 8)
+	right_grid.add_theme_constant_override("v_separation", 8)
+	dock_h.add_child(right_grid)
 
-	var catch_b := _make_btn("Throw Aether Prism", Color(0.20, 0.36, 0.56))
-	catch_b.pressed.connect(_battle_throw_prism)
-	util_row.add_child(catch_b)
+	_battle_prism_btn = _make_btn("◆ Cast Prism (5)", Color(0.09, 0.21, 0.34))
+	_battle_prism_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_prism_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_battle_prism_btn.pressed.connect(_battle_throw_prism)
+	right_grid.add_child(_battle_prism_btn)
 
-	var heal_b := _make_btn("Use Herb Tonic", Color(0.20, 0.44, 0.24))
-	heal_b.pressed.connect(_battle_use_tonic)
-	util_row.add_child(heal_b)
-
-	var run_b := _make_btn("Run Away", Color(0.42, 0.20, 0.18))
-	run_b.pressed.connect(func():
-		close_all_modals()
-		show_toast("Safely retreated from battle.")
+	_battle_satchel_btn = _make_btn("Satchel", Color(0.10, 0.14, 0.22))
+	_battle_satchel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_satchel_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_battle_satchel_btn.pressed.connect(func():
+		if _battle_busy: return
+		_battle_menu_tab = "skills" if _battle_menu_tab == "bag" else "bag"
+		_refresh_battle_ui()
 	)
-	util_row.add_child(run_b)
+	right_grid.add_child(_battle_satchel_btn)
 
-func start_wild_battle(species_id: String, level: int = 3) -> void:
+	_battle_team_btn = _make_btn("Bond Team", Color(0.10, 0.14, 0.22))
+	_battle_team_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_team_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_battle_team_btn.pressed.connect(func():
+		if _battle_busy: return
+		_battle_menu_tab = "skills" if _battle_menu_tab == "party" else "party"
+		_refresh_battle_ui()
+	)
+	right_grid.add_child(_battle_team_btn)
+
+	_battle_run_btn = _make_btn("Retreat", Color(0.12, 0.14, 0.20))
+	_battle_run_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_run_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_battle_run_btn.pressed.connect(_battle_retreat)
+	right_grid.add_child(_battle_run_btn)
+
+	# Level-Up Celebration Popup inside Battle View
+	_battle_lvl_popup = PanelContainer.new()
+	_battle_lvl_popup.set_anchors_preset(Control.PRESET_CENTER)
+	_battle_lvl_popup.offset_left = -210; _battle_lvl_popup.offset_right = 210
+	_battle_lvl_popup.offset_top = -150; _battle_lvl_popup.offset_bottom = 150
+	_battle_lvl_popup.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.12, 0.22, 0.98), Color(0.98, 0.78, 0.24), 16, 3))
+	_battle_lvl_popup.visible = false
+	_battle_panel.add_child(_battle_lvl_popup)
+	_battle_lvl_body = VBoxContainer.new()
+	_battle_lvl_body.alignment = BoxContainer.ALIGNMENT_CENTER
+	_battle_lvl_body.add_theme_constant_override("separation", 10)
+	_battle_lvl_popup.add_child(_battle_lvl_body)
+
+func start_wild_battle(species_id: String, level: int = 2) -> void:
 	if GameState.party.is_empty():
 		show_toast("Bond with a starter Wildkin in the NW Guildhall first!")
 		return
-	if int(GameState.party[0]["hp"]) <= 0:
+	var first_alive := -1
+	for i in range(GameState.party.size()):
+		if int(GameState.party[i]["hp"]) > 0:
+			first_alive = i
+			break
+	if first_alive < 0:
 		GameState.heal_party_full()
+		first_alive = 0
 	close_all_modals()
+	_battle_active_party_idx = first_alive
 	_battle_enemy = GameState.create_wildkin(species_id, level)
+	_battle_menu_tab = "skills"
+	_battle_busy = false
+	_battle_aether_charge = 25
+	_battle_surge_armed = false
+	_battle_prism_state = "none"
+	_battle_p_lunge = 0.0
+	_battle_e_lunge = 0.0
+	_battle_p_hit = 0.0
+	_battle_e_hit = 0.0
+	_battle_enemy_sprite.visible = true
+	_battle_enemy_sprite.modulate = Color(1, 1, 1, 1)
+	_battle_player_sprite.modulate = Color(1, 1, 1, 1)
+	_battle_enemy_prism_box.visible = false
+	_battle_player_vfx.visible = false
+	_battle_enemy_vfx.visible = false
+	_battle_lvl_popup.visible = false
 	_battle_active = true
 	_battle_panel.visible = true
 	_set_modal_open(true)
-	_battle_log.text = "A wild Lv.%d %s appeared!" % [level, _battle_enemy["name"]]
+	_battle_log.text = "A wild %s sprang from the tall grass!" % _battle_enemy["name"]
+	_battle_status_tag.text = ""
+	_refresh_battle_ui()
+
+func _battle_toggle_surge() -> void:
+	if _battle_busy or _battle_aether_charge < 100:
+		return
+	_battle_surge_armed = not _battle_surge_armed
+	_play_xp_chime(true)
+	if _battle_surge_armed:
+		_battle_log.text = "★ Aether Surge armed! Pick a skill (1.5× DMG) or Cast Prism (+45% catch)!"
+	else:
+		_battle_log.text = "Aether Surge standing by. Choose %s's skill." % GameState.party[_battle_active_party_idx]["name"]
 	_refresh_battle_ui()
 
 func _refresh_battle_ui() -> void:
-	var pwk: Dictionary = GameState.party[0]
-	_battle_player_name.text = "%s  Lv.%d (%s)" % [pwk["name"], int(pwk["level"]), pwk["type"]]
+	if not _battle_active or GameState.party.is_empty():
+		return
+	_battle_active_party_idx = clampi(_battle_active_party_idx, 0, GameState.party.size() - 1)
+	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	var p_sp_id := str(pwk["species_id"])
+	var e_sp_id := str(_battle_enemy["species_id"])
+	var p_tex := GameState.load_crisp_tex(str(GameState.SPECIES_DB[p_sp_id]["sprite"]))
+	var e_tex := GameState.load_crisp_tex(str(GameState.SPECIES_DB[e_sp_id]["sprite"]))
+
+	# Top-Left Player Crest Plate
+	_battle_player_portrait.texture = p_tex
+	_battle_player_portrait.flip_h = GameState.should_flip_battle_sprite(p_sp_id, true)
+	_battle_player_name.text = str(pwk["name"]).to_upper()
+	_battle_player_lvl.text = "Lv.%d" % int(pwk["level"])
+	var p_ec := _elem_colors(str(pwk["type"]))
+	_battle_player_elem.text = " [%s] " % str(pwk["type"]).to_upper()
+	_battle_player_elem.add_theme_color_override("font_color", p_ec["border"])
+	var p_ratio := float(pwk["hp"]) / maxf(1.0, float(pwk["max_hp"]))
 	_battle_player_hp.max_value = float(pwk["max_hp"])
 	_battle_player_hp.value = float(pwk["hp"])
-	_battle_player_sprite.texture = GameState.load_tex(str(GameState.SPECIES_DB[pwk["species_id"]]["sprite"]))
+	_style_bar(_battle_player_hp, Color(0.20, 0.84, 0.50) if p_ratio > 0.5 else (Color(0.96, 0.72, 0.16) if p_ratio > 0.22 else Color(0.92, 0.26, 0.34)))
+	_battle_player_hp_lbl.text = "%d/%d HP" % [int(pwk["hp"]), int(pwk["max_hp"])]
+	_battle_player_xp.max_value = float(maxi(1, int(pwk.get("next_xp", 35))))
+	_battle_player_xp.value = float(int(pwk.get("xp", 0)))
 
-	_battle_enemy_name.text = "Wild %s  Lv.%d (%s)" % [_battle_enemy["name"], int(_battle_enemy["level"]), _battle_enemy["type"]]
+	for c in _battle_party_orbs.get_children():
+		c.queue_free()
+	for idx in range(GameState.party.size()):
+		var k: Dictionary = GameState.party[idx]
+		var orb := Panel.new()
+		orb.custom_minimum_size = Vector2(12, 12)
+		var alive := int(k["hp"]) > 0
+		var fill := Color(0.98, 0.80, 0.26) if (alive and idx == _battle_active_party_idx) else (Color(0.84, 0.62, 0.18) if alive else Color(0.28, 0.32, 0.38))
+		var bdr := Color(1, 1, 1) if (alive and idx == _battle_active_party_idx) else Color(0.92, 0.80, 0.48, 0.7)
+		orb.add_theme_stylebox_override("panel", _make_panel_style(fill, bdr, 6, 1))
+		_battle_party_orbs.add_child(orb)
+
+	# Center VS Ribbon
+	_battle_vs_label.text = "%s   VS   WILD %s" % [GameState.player_name.to_upper(), str(_battle_enemy["name"]).to_upper()]
+
+	# Top-Right Enemy Crest Plate
+	_battle_enemy_portrait.texture = e_tex
+	_battle_enemy_portrait.flip_h = GameState.should_flip_battle_sprite(e_sp_id, false)
+	_battle_enemy_name.text = str(_battle_enemy["name"]).to_upper()
+	_battle_enemy_lvl.text = "Lv.%d" % int(_battle_enemy["level"])
+	var e_ec := _elem_colors(str(_battle_enemy["type"]))
+	_battle_enemy_elem.text = " [%s] " % str(_battle_enemy["type"]).to_upper()
+	_battle_enemy_elem.add_theme_color_override("font_color", e_ec["border"])
+	_battle_enemy_elem_sub.text = "Wild • %s Element" % str(_battle_enemy["type"])
+	var e_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
 	_battle_enemy_hp.max_value = float(_battle_enemy["max_hp"])
 	_battle_enemy_hp.value = float(_battle_enemy["hp"])
-	_battle_enemy_sprite.texture = GameState.load_tex(str(GameState.SPECIES_DB[_battle_enemy["species_id"]]["sprite"]))
+	_style_bar(_battle_enemy_hp, Color(0.94, 0.38, 0.32) if e_ratio > 0.5 else (Color(0.96, 0.72, 0.16) if e_ratio > 0.22 else Color(0.88, 0.20, 0.28)))
+	_battle_enemy_hp_lbl.text = "%d%%" % int(round(e_ratio * 100.0))
 
+	# Duel Stage Wildkin Sprites (Facing each other + authentic tiny-species battle scale!)
+	_battle_player_sprite.texture = p_tex
+	_battle_player_sprite.flip_h = GameState.should_flip_battle_sprite(p_sp_id, true)
+	var p_sc := 0.74 if (p_sp_id in GameState.TINY_BATTLE_SPECIES) else 0.96
+	_battle_player_sprite.scale = Vector2(p_sc, p_sc)
+
+	_battle_enemy_sprite.texture = e_tex
+	_battle_enemy_sprite.flip_h = GameState.should_flip_battle_sprite(e_sp_id, false)
+	var e_sc := 0.74 if (e_sp_id in GameState.TINY_BATTLE_SPECIES) else 0.96
+	_battle_enemy_sprite.scale = Vector2(e_sc, e_sc)
+
+	# Aether Resonance & Surge
+	_battle_aether_pct.text = "%d%%" % _battle_aether_charge
+	_battle_aether_bar.value = float(_battle_aether_charge)
+	var surge_ready := _battle_aether_charge >= 100
+	_style_bar(_battle_aether_bar, Color(0.98, 0.78, 0.20) if surge_ready else Color(0.22, 0.74, 0.97))
+	_battle_surge_btn.disabled = _battle_busy or not surge_ready
+	_battle_surge_btn.text = "★ Surge Armed!" if _battle_surge_armed else "★ Aether Surge"
+	if _battle_surge_armed:
+		_battle_surge_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.98, 0.80, 0.22), Color(1, 1, 1), 8, 2))
+		_battle_surge_btn.add_theme_color_override("font_color", Color(0.08, 0.08, 0.12))
+	elif surge_ready:
+		_battle_surge_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.78, 0.58, 0.20), Color(0.98, 0.88, 0.52), 8, 2))
+		_battle_surge_btn.add_theme_color_override("font_color", Color(0.08, 0.08, 0.12))
+	else:
+		_battle_surge_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.10, 0.14, 0.22), Color(0.26, 0.32, 0.42), 8, 1))
+		_battle_surge_btn.add_theme_color_override("font_color", Color(0.55, 0.62, 0.72))
+
+	# Utility buttons
+	var prism_cnt := int(GameState.inventory.get("aether_prism", 0))
+	_battle_prism_btn.text = "◆ Cast Prism (%d)" % prism_cnt
+	_battle_prism_btn.disabled = _battle_busy or prism_cnt <= 0
+	_battle_satchel_btn.disabled = _battle_busy
+	_battle_team_btn.disabled = _battle_busy
+	_battle_run_btn.disabled = _battle_busy
+	_battle_status_tag.text = "Resolving..." if _battle_busy else ""
+
+	# Rebuild Center Drawer (Skills / Satchel / Bond Team)
 	for c in _battle_moves_box.get_children():
 		c.queue_free()
-	var moves: Array = GameState.SPECIES_DB[pwk["species_id"]]["moves"]
-	for mv in moves:
-		var m_dict: Dictionary = mv
-		var b := _make_btn("%s (%s)" % [m_dict["name"], m_dict["type"]], Color(0.32, 0.24, 0.16))
-		b.pressed.connect(func(): _battle_player_attack(m_dict))
-		_battle_moves_box.add_child(b)
+
+	if _battle_menu_tab == "skills":
+		var moves: Array = GameState.SPECIES_DB[p_sp_id]["moves"]
+		for mv in moves:
+			var m_dict: Dictionary = mv
+			var mc := _elem_colors(str(m_dict["type"]))
+			var mult := GameState.type_multiplier(str(m_dict["type"]), str(_battle_enemy["type"]))
+			var eff_tag := "  [2×]" if mult > 1.1 else ("  [½×]" if mult < 0.9 else "")
+			var btn := Button.new()
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			btn.disabled = _battle_busy
+			btn.text = "%s%s\n%s • %d PWR" % [str(m_dict["name"]), eff_tag, str(m_dict["type"]), int(m_dict["power"])]
+			btn.add_theme_font_size_override("font_size", 13)
+			btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+			var bdr_c: Color = Color(0.98, 0.84, 0.26) if _battle_surge_armed else mc["border"]
+			btn.add_theme_stylebox_override("normal", _make_panel_style(mc["bg"], bdr_c, 10, 2))
+			btn.add_theme_stylebox_override("hover", _make_panel_style(mc["bg"].lightened(0.14), Color(1.0, 0.95, 0.72), 10, 2))
+			btn.add_theme_stylebox_override("pressed", _make_panel_style(mc["bg"].darkened(0.15), bdr_c, 10, 2))
+			btn.pressed.connect(func(): _battle_player_attack(m_dict))
+			_battle_moves_box.add_child(btn)
+	elif _battle_menu_tab == "bag":
+		var bag_items := [
+			{"id": "aether_prism", "label": "Aether Prism", "sub": "Capture Wildkin", "col": Color(0.10, 0.28, 0.46), "cb": _battle_throw_prism},
+			{"id": "herb_tonic", "label": "Herb Tonic", "sub": "+35 HP", "col": Color(0.12, 0.36, 0.22), "cb": func(): _battle_use_heal_item("herb_tonic", 35)},
+			{"id": "crisp_sunapple", "label": "Crisp Sunapple", "sub": "+22 HP", "col": Color(0.36, 0.24, 0.12), "cb": func(): _battle_use_heal_item("crisp_sunapple", 22)},
+		]
+		for bi in bag_items:
+			var qty := int(GameState.inventory.get(str(bi["id"]), 0))
+			var b := _make_btn("%s (×%d)\n%s" % [bi["label"], qty, bi["sub"]], bi["col"])
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			b.disabled = _battle_busy or qty <= 0
+			b.pressed.connect(bi["cb"])
+			_battle_moves_box.add_child(b)
+		var back_b := _make_btn("← Skills", Color(0.16, 0.18, 0.26))
+		back_b.custom_minimum_size = Vector2(96, 0)
+		back_b.pressed.connect(func(): _battle_menu_tab = "skills"; _refresh_battle_ui())
+		_battle_moves_box.add_child(back_b)
+	else: # "party"
+		for idx in range(GameState.party.size()):
+			var k: Dictionary = GameState.party[idx]
+			var is_cur := (idx == _battle_active_party_idx)
+			var b := _make_btn("%s\nLv.%d • %d/%d HP" % [k["name"], int(k["level"]), int(k["hp"]), int(k["max_hp"])], Color(0.12, 0.28, 0.42) if is_cur else Color(0.10, 0.16, 0.26))
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			b.disabled = _battle_busy or is_cur or int(k["hp"]) <= 0
+			var target_i := idx
+			b.pressed.connect(func(): _battle_switch_party(target_i))
+			_battle_moves_box.add_child(b)
+		var back_p := _make_btn("← Skills", Color(0.16, 0.18, 0.26))
+		back_p.custom_minimum_size = Vector2(96, 0)
+		back_p.pressed.connect(func(): _battle_menu_tab = "skills"; _refresh_battle_ui())
+		_battle_moves_box.add_child(back_p)
+
+func _battle_flash_vfx(is_enemy: bool, txt: String, col: Color) -> void:
+	var lbl := _battle_enemy_vfx if is_enemy else _battle_player_vfx
+	lbl.text = txt
+	lbl.add_theme_color_override("font_color", col)
+	lbl.visible = true
+	await get_tree().create_timer(0.55).timeout
+	if is_instance_valid(lbl):
+		lbl.visible = false
 
 func _battle_player_attack(mv: Dictionary) -> void:
-	if not _battle_active: return
-	var pwk: Dictionary = GameState.party[0]
-	var mult := GameState.type_multiplier(str(mv["type"]), str(_battle_enemy["type"]))
-	var dmg := maxi(3, int(round((float(mv["power"]) + float(pwk["atk"]) - float(_battle_enemy["def"]) * 0.45) * mult)))
-	_battle_enemy["hp"] = maxi(0, int(_battle_enemy["hp"]) - dmg)
-	var eff := " Super effective!" if mult > 1.1 else (" Not very effective..." if mult < 0.9 else "")
-	_battle_log.text = "%s used %s for %d damage!%s" % [pwk["name"], mv["name"], dmg, eff]
-	if int(_battle_enemy["hp"]) <= 0:
-		var xp_gain := 24 + int(_battle_enemy["level"]) * 10
-		var gold_gain := 12 + int(_battle_enemy["level"]) * 4
-		GameState.gold += gold_gain
-		var lvled := GameState.gain_wildkin_xp(pwk, xp_gain)
-		GameState.save_game()
-		close_all_modals()
-		var extra := " %s grew to Lv.%d!" % [pwk["name"], int(pwk["level"])] if lvled else ""
-		show_toast("Victory! +%d XP, +%d Gold!%s" % [xp_gain, gold_gain, extra])
+	if not _battle_active or _battle_busy:
 		return
-	_battle_enemy_turn()
+	_battle_busy = true
+	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	var used_surge := _battle_surge_armed
+	if used_surge:
+		_battle_surge_armed = false
+		_battle_aether_charge = 0
+	var mult := GameState.type_multiplier(str(mv["type"]), str(_battle_enemy["type"]))
+	var is_crit := randf() < 0.10
+	var base_dmg := (float(mv["power"]) + float(pwk["atk"]) - float(_battle_enemy["def"]) * 0.42) * mult
+	if used_surge:
+		base_dmg *= 1.5
+	if is_crit:
+		base_dmg *= 1.35
+	var dmg := maxi(3, int(round(base_dmg)))
+
+	_battle_log.text = ("★ AETHER SURGE! %s unleashed supercharged %s!" if used_surge else "%s used %s!") % [pwk["name"], mv["name"]]
+	_battle_p_lunge = 1.0
+	_refresh_battle_ui()
+	await get_tree().create_timer(0.24).timeout
+	if not _battle_active: return
+
+	_battle_enemy["hp"] = maxi(0, int(_battle_enemy["hp"]) - dmg)
+	_battle_e_hit = 1.0
+	if used_surge or mult > 1.1 or is_crit:
+		_battle_shake_t = 0.26
+	if not used_surge:
+		_battle_aether_charge = mini(100, _battle_aether_charge + 25)
+	_play_xp_chime(mult > 1.1 or is_crit)
+	var vfx_txt := "-%d SUPER!" % dmg if mult > 1.1 else ("-%d CRIT!" % dmg if is_crit else "-%d" % dmg)
+	var ec := _elem_colors(str(mv["type"]))
+	_battle_flash_vfx(true, vfx_txt, ec["border"])
+	var eff := " It's super effective!" if mult > 1.1 else (" Not very effective..." if mult < 0.9 else (" Critical strike!" if is_crit else ""))
+	_battle_log.text = "%s dealt %d damage!%s" % [mv["name"], dmg, eff]
+	_refresh_battle_ui()
+	await get_tree().create_timer(0.55).timeout
+	if not _battle_active: return
+
+	if int(_battle_enemy["hp"]) <= 0:
+		await _battle_handle_victory()
+		return
+	await _battle_enemy_turn()
+
+func _battle_handle_victory() -> void:
+	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	_battle_enemy_sprite.modulate = Color(0.5, 0.5, 0.5, 0.25)
+	_battle_log.text = "Wild %s fainted!" % _battle_enemy["name"]
+	_battle_flash_vfx(true, "FAINTED!", Color(1.0, 0.36, 0.36))
+	await get_tree().create_timer(0.65).timeout
+	if not _battle_active: return
+
+	var old_lv := int(pwk["level"])
+	var old_hp := int(pwk["max_hp"])
+	var old_atk := int(pwk["atk"])
+	var old_def := int(pwk["def"])
+	var old_spd := int(pwk["spd"])
+	var xp_gain := 26 + int(_battle_enemy["level"]) * 12
+	var gold_gain := 12 + int(_battle_enemy["level"]) * 5
+	GameState.gold += gold_gain
+	var lvled := GameState.gain_wildkin_xp(pwk, xp_gain)
+	GameState.save_game()
+	_refresh_battle_ui()
+
+	if lvled:
+		_play_xp_chime(true)
+		_show_battle_levelup_card(pwk, old_lv, old_hp, old_atk, old_def, old_spd, xp_gain, gold_gain)
+	else:
+		_battle_log.text = "Victory! %s gained +%d XP and +%d Gold!" % [pwk["name"], xp_gain, gold_gain]
+		await get_tree().create_timer(0.95).timeout
+		if not _battle_active: return
+		close_all_modals()
+		show_toast("Victory! +%d XP, +%d Gold!" % [xp_gain, gold_gain])
+
+func _show_battle_levelup_card(pwk: Dictionary, old_lv: int, old_hp: int, old_atk: int, old_def: int, old_spd: int, xp_g: int, gold_g: int) -> void:
+	for c in _battle_lvl_body.get_children():
+		c.queue_free()
+	var hdr := Label.new()
+	hdr.text = "★  LEVEL UP!  ★"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 18)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.32))
+	_battle_lvl_body.add_child(hdr)
+
+	var sub := Label.new()
+	sub.text = "%s grew from Lv.%d → Lv.%d!" % [pwk["name"], old_lv, int(pwk["level"])]
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 15)
+	sub.add_theme_color_override("font_color", Color(0.86, 1.0, 0.90))
+	_battle_lvl_body.add_child(sub)
+
+	var stats := Label.new()
+	stats.text = "HP: %d (+%d)   •   ATK: %d (+%d)\nDEF: %d (+%d)   •   SPD: %d (+%d)" % [
+		int(pwk["max_hp"]), int(pwk["max_hp"]) - old_hp,
+		int(pwk["atk"]), int(pwk["atk"]) - old_atk,
+		int(pwk["def"]), int(pwk["def"]) - old_def,
+		int(pwk["spd"]), int(pwk["spd"]) - old_spd,
+	]
+	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stats.add_theme_font_size_override("font_size", 13)
+	stats.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
+	_battle_lvl_body.add_child(stats)
+
+	var ok_b := _make_btn("Continue (+%d XP, +%d Gold)" % [xp_g, gold_g], Color(0.16, 0.44, 0.26))
+	ok_b.pressed.connect(func():
+		_battle_lvl_popup.visible = false
+		close_all_modals()
+		show_toast("%s reached Lv.%d! (+%d XP, +%d Gold)" % [pwk["name"], int(pwk["level"]), xp_g, gold_g])
+	)
+	_battle_lvl_body.add_child(ok_b)
+	_battle_lvl_popup.visible = true
 
 func _battle_throw_prism() -> void:
-	if not _battle_active: return
+	if not _battle_active or _battle_busy:
+		return
 	if not GameState.consume_item("aether_prism", 1):
 		_battle_log.text = "No Aether Prisms left! Buy more at the Outfitter Shop."
 		return
+	_battle_busy = true
+	_battle_menu_tab = "skills"
+	var used_surge := _battle_surge_armed
+	if used_surge:
+		_battle_surge_armed = false
+		_battle_aether_charge = 0
+	_battle_prism_state = "shaking"
+	_battle_enemy_sprite.visible = false
+	_battle_enemy_prism_box.visible = true
+	_battle_log.text = "Cast an Aether Prism at wild %s..." % _battle_enemy["name"]
+	_refresh_battle_ui()
+	await get_tree().create_timer(1.05).timeout
+	if not _battle_active: return
+
 	var hp_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
-	var chance := clampf(0.32 + (1.0 - hp_ratio) * 0.62, 0.25, 0.94)
+	var chance := clampf(0.38 + (1.0 - hp_ratio) * 0.56 + (0.45 if used_surge else 0.0), 0.30, 0.96)
 	if randf() <= chance:
+		_battle_prism_state = "caught"
+		_play_xp_chime(true)
+		_battle_flash_vfx(true, "BOUND!", Color(0.32, 0.96, 0.62))
+		_battle_log.text = "★ Gotcha! Wild %s was bound to your Aether Prism!" % _battle_enemy["name"]
 		if GameState.party.size() < 6:
 			GameState.party.append(_battle_enemy.duplicate(true))
 		GameState.save_game()
 		GameState.state_changed.emit()
+		await get_tree().create_timer(1.05).timeout
+		if not _battle_active: return
 		close_all_modals()
-		show_toast("Bound wild %s in an Aether Prism! Added to your Party!" % _battle_enemy["name"])
+		show_toast("Bound wild %s in an Aether Prism! Added to your Bond Team!" % _battle_enemy["name"])
 		return
-	_battle_log.text = "Wild %s broke free of the Aether Prism!" % _battle_enemy["name"]
-	_battle_enemy_turn()
 
-func _battle_use_tonic() -> void:
+	_battle_prism_state = "none"
+	_battle_enemy_prism_box.visible = false
+	_battle_enemy_sprite.visible = true
+	_battle_log.text = "Oh no! Wild %s broke free from the Aether Prism!" % _battle_enemy["name"]
+	_refresh_battle_ui()
+	await get_tree().create_timer(0.65).timeout
 	if not _battle_active: return
-	if not GameState.consume_item("herb_tonic", 1):
-		_battle_log.text = "No Herb Tonics left!"
+	await _battle_enemy_turn()
+
+func _battle_use_heal_item(item_id: String, amt: int) -> void:
+	if not _battle_active or _battle_busy:
 		return
-	var pwk: Dictionary = GameState.party[0]
-	pwk["hp"] = mini(int(pwk["max_hp"]), int(pwk["hp"]) + 35)
-	_battle_log.text = "Used Herb Tonic! %s recovered HP." % pwk["name"]
-	_battle_enemy_turn()
+	if not GameState.consume_item(item_id, 1):
+		_battle_log.text = "None left in your satchel!"
+		return
+	_battle_busy = true
+	_battle_menu_tab = "skills"
+	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	var before := int(pwk["hp"])
+	pwk["hp"] = mini(int(pwk["max_hp"]), before + amt)
+	var gained := int(pwk["hp"]) - before
+	_play_xp_chime(true)
+	_battle_flash_vfx(false, "+%d HP" % gained, Color(0.34, 0.94, 0.56))
+	_battle_log.text = "%s recovered +%d HP!" % [pwk["name"], gained]
+	_refresh_battle_ui()
+	await get_tree().create_timer(0.65).timeout
+	if not _battle_active: return
+	await _battle_enemy_turn()
+
+func _battle_switch_party(new_idx: int) -> void:
+	if not _battle_active or _battle_busy or new_idx == _battle_active_party_idx:
+		return
+	_battle_busy = true
+	_battle_menu_tab = "skills"
+	_battle_active_party_idx = new_idx
+	_battle_log.text = "Go, %s!" % GameState.party[new_idx]["name"]
+	_refresh_battle_ui()
+	await get_tree().create_timer(0.60).timeout
+	if not _battle_active: return
+	await _battle_enemy_turn()
+
+func _battle_retreat() -> void:
+	if not _battle_active or _battle_busy:
+		return
+	_battle_busy = true
+	_battle_log.text = "Got away safely!"
+	_refresh_battle_ui()
+	await get_tree().create_timer(0.45).timeout
+	if not _battle_active: return
+	close_all_modals()
+	show_toast("Safely retreated from battle.")
 
 func _battle_enemy_turn() -> void:
-	var pwk: Dictionary = GameState.party[0]
+	if not _battle_active:
+		return
+	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
 	var emoves: Array = GameState.SPECIES_DB[_battle_enemy["species_id"]]["moves"]
 	var emv: Dictionary = emoves[randi() % emoves.size()]
 	var mult := GameState.type_multiplier(str(emv["type"]), str(pwk["type"]))
-	var dmg := maxi(2, int(round((float(emv["power"]) + float(_battle_enemy["atk"]) - float(pwk["def"]) * 0.5) * mult * 0.85)))
+	var dmg := maxi(2, int(round((float(emv["power"]) + float(_battle_enemy["atk"]) - float(pwk["def"]) * 0.48) * mult * 0.82)))
+
+	_battle_log.text = "Wild %s used %s!" % [_battle_enemy["name"], emv["name"]]
+	_battle_e_lunge = 1.0
+	_refresh_battle_ui()
+	await get_tree().create_timer(0.24).timeout
+	if not _battle_active: return
+
 	pwk["hp"] = maxi(0, int(pwk["hp"]) - dmg)
-	_battle_log.text += "\nWild %s used %s for %d damage!" % [_battle_enemy["name"], emv["name"], dmg]
+	_battle_p_hit = 1.0
+	_battle_aether_charge = mini(100, _battle_aether_charge + 15)
+	var ec := _elem_colors(str(emv["type"]))
+	_battle_flash_vfx(false, "-%d" % dmg, ec["border"])
+	_battle_log.text = "Wild %s used %s for %d damage!" % [_battle_enemy["name"], emv["name"], dmg]
 
 	# Auto-eat held berry if HP drops below 50%!
 	var held: String = str(pwk.get("held_item", ""))
@@ -2052,11 +2892,30 @@ func _battle_enemy_turn() -> void:
 		pwk["held_item"] = ""
 		_battle_log.text += " %s ate its %s (+%d HP)!" % [pwk["name"], GameState.ITEMS_DB[held]["name"], heal_amt]
 
+	_refresh_battle_ui()
+	await get_tree().create_timer(0.55).timeout
+	if not _battle_active: return
+
 	if int(pwk["hp"]) <= 0:
+		# Check for another conscious Wildkin in party!
+		var next_alive := -1
+		for i in range(GameState.party.size()):
+			if int(GameState.party[i]["hp"]) > 0:
+				next_alive = i
+				break
+		if next_alive >= 0:
+			_battle_active_party_idx = next_alive
+			_battle_log.text = "%s fainted! Go, %s!" % [pwk["name"], GameState.party[next_alive]["name"]]
+			_battle_busy = false
+			_refresh_battle_ui()
+			return
 		GameState.heal_party_full()
 		close_all_modals()
 		show_toast("%s fainted! Returned safely to Sanctuary Lodge and restored to full health." % pwk["name"])
 		return
+
+	_battle_busy = false
+	_battle_log.text = "What will %s do?" % pwk["name"]
 	_refresh_battle_ui()
 
 # ==============================================================================
@@ -2107,6 +2966,43 @@ func _toggle_touch_pad() -> void:
 # FRAME UPDATE (TOAST TIMER + FISHING BOBBER MOTION)
 # ==============================================================================
 func _process(delta: float) -> void:
+	if _battle_active:
+		_battle_anim_t += delta
+		var bob_p := sin(_battle_anim_t * 3.1) * 5.0
+		var bob_e := sin(_battle_anim_t * 3.1 + 1.4) * 5.0
+		if _battle_p_lunge > 0.0:
+			_battle_p_lunge = maxf(0.0, _battle_p_lunge - delta * 4.2)
+		if _battle_e_lunge > 0.0:
+			_battle_e_lunge = maxf(0.0, _battle_e_lunge - delta * 4.2)
+		if _battle_p_hit > 0.0:
+			_battle_p_hit = maxf(0.0, _battle_p_hit - delta * 3.5)
+		if _battle_e_hit > 0.0:
+			_battle_e_hit = maxf(0.0, _battle_e_hit - delta * 3.5)
+		var p_dx := sin(_battle_p_lunge * PI) * 44.0 + sin(_battle_p_hit * PI * 6.0) * 8.0 * _battle_p_hit
+		var e_dx := -sin(_battle_e_lunge * PI) * 44.0 + sin(_battle_e_hit * PI * 6.0) * 8.0 * _battle_e_hit
+		_battle_player_sprite.position = Vector2(p_dx, bob_p)
+		_battle_enemy_sprite.position = Vector2(e_dx, bob_e)
+		if _battle_p_hit > 0.05:
+			_battle_player_sprite.modulate = Color(1.0, 0.55, 0.55, 1.0)
+		elif _battle_surge_armed:
+			_battle_player_sprite.modulate = Color(1.18, 1.12, 0.85, 1.0)
+		else:
+			_battle_player_sprite.modulate = Color(1, 1, 1, 1)
+		if _battle_e_hit > 0.05:
+			_battle_enemy_sprite.modulate = Color(1.0, 0.55, 0.55, 1.0)
+		elif int(_battle_enemy.get("hp", 1)) > 0:
+			_battle_enemy_sprite.modulate = Color(1, 1, 1, 1)
+		if _battle_enemy_prism_box.visible:
+			if _battle_prism_state == "shaking":
+				_battle_enemy_prism_icon.rotation_degrees = sin(_battle_anim_t * 16.0) * 20.0
+			else:
+				_battle_enemy_prism_icon.rotation_degrees = 0.0
+		if _battle_shake_t > 0.0:
+			_battle_shake_t = maxf(0.0, _battle_shake_t - delta)
+			_battle_arena_stage.position = Vector2(sin(_battle_anim_t * 62.0) * 7.0 * (_battle_shake_t / 0.26), cos(_battle_anim_t * 54.0) * 4.0 * (_battle_shake_t / 0.26))
+		else:
+			_battle_arena_stage.position = Vector2.ZERO
+
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.35 and _toast_panel.visible:

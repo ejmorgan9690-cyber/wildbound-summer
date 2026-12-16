@@ -25,6 +25,7 @@ var is_interior_mode: bool = false
 var input_locked: bool = false
 var mobile_move_vec: Vector2 = Vector2.ZERO
 var interactables: Array[Dictionary] = []
+var tall_grass_zones: Array[Rect2] = []
 var pathfinder: RefCounted = null
 
 var facing_dir: String = "down"
@@ -1028,14 +1029,22 @@ func _physics_process(delta: float) -> void:
 					_step_dust.restart()
 					_step_dust.emitting = true
 
-		# Wild tall grass encounter check on outer village edges
-		if not is_interior_mode and GameState.starter_chosen:
-			var out_of_town := absf(global_position.x) > 33.5 or global_position.z < -22.0 or global_position.z > 32.5
-			if out_of_town:
+		# Pokémon-style Tall Wild Grass Encounter check (strictly inside planted northern tall grass beds!)
+		if not is_interior_mode and not tall_grass_zones.is_empty():
+			var in_tall_grass := false
+			var p2 := Vector2(global_position.x, global_position.z)
+			for zrect in tall_grass_zones:
+				if zrect.has_point(p2):
+					# Keep winding north dirt road safe from wild ambushes!
+					var road_cx := sin(global_position.z * 0.14) * 1.4
+					if absf(global_position.x - road_cx) >= 2.75:
+						in_tall_grass = true
+						break
+			if in_tall_grass:
 				_grass_step_accum += actual_moved
-				if _grass_step_accum > 7.5:
+				if _grass_step_accum > 4.2:
 					_grass_step_accum = 0.0
-					if randf() < 0.36:
+					if randf() < 0.40:
 						wild_grass_step.emit()
 	else:
 		if _is_walking:

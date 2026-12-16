@@ -20,6 +20,9 @@ var _farm_animals: Array[Dictionary] = []
 var _npc_agents: Array[Dictionary] = []
 var _occluders: Array[Dictionary] = []
 var _street_lamps: Array[Dictionary] = []
+var _window_glows: Array[Dictionary] = []
+var _tall_grass_tufts: Array[Dictionary] = []
+var _no_starter_grass_toast_cd: float = 0.0
 var _talking_npc_id: String = ""
 var _barnaby_line_mesh: ImmediateMesh = null
 var _barnaby_bobber: Node3D = null
@@ -107,12 +110,13 @@ func _ready() -> void:
 	player.interactable_clicked.connect(_on_interactable_clicked)
 	player.wild_grass_step.connect(_on_wild_grass_encounter)
 
-	# Populate living village NPCs, interactive triggers, grazing farm animals, lamps & see-through occluders
+	# Populate living village NPCs, interactive triggers, grazing farm animals, lamps, glowing night windows & north tall grass
 	_upgrade_river_water_texture()
 	_spawn_village_npcs()
 	_register_world_interactables()
 	_cache_ambient_animals()
 	_cache_occluders_and_lamps()
+	_spawn_north_tall_grass()
 	_apply_time_of_day()
 
 	if not bool(GameState.flags.get("seen_prologue_cutscene", false)):
@@ -262,6 +266,8 @@ func _cache_occluders_and_lamps() -> void:
 
 	# Attach animated Dusk/Night lanterns to every exterior hanging lantern on village buildings & market stalls!
 	_attach_exterior_house_lanterns(play_cam)
+	# Attach cozy warm Dusk/Night interior window glows across every cottage & hall in Sunmeadow Village!
+	_attach_exterior_window_glows(play_cam)
 
 func _setup_south_bench_depth_split() -> void:
 	var bench_s := get_node_or_null("MarketSquare/BenchSouth") as Node3D
@@ -373,6 +379,248 @@ func _attach_exterior_house_lanterns(play_cam: Camera3D) -> void:
 			"phase": 12.4 + float(idx) * 1.43,
 		})
 		idx += 1
+
+func _make_window_glow_tex() -> ImageTexture:
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	for y in range(sz):
+		for x in range(sz):
+			var nx := (float(x) + 0.5) / float(sz) * 2.0 - 1.0
+			var ny := (float(y) + 0.5) / float(sz) * 2.0 - 1.0
+			# Rounded window-pane superellipse falloff -> bright warm window core + soft golden exterior halo!
+			var r_box := pow(absf(nx), 2.8) + pow(absf(ny), 2.8)
+			var r := pow(r_box, 1.0 / 2.8)
+			var core := pow(clampf(1.0 - r * 1.15, 0.0, 1.0), 1.6)
+			var halo := pow(clampf(1.0 - r, 0.0, 1.0), 2.4) * 0.55
+			var a := clampf(core * 0.92 + halo, 0.0, 1.0)
+			var col := Color(1.0, 0.72 + core * 0.24, 0.24 + core * 0.44, a)
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
+
+func _attach_exterior_window_glows(play_cam: Camera3D) -> void:
+	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
+	var glow_tex := _make_window_glow_tex()
+	# Pixel-measured window rectangles (center_x, center_y, width, height) for all 10 Sunmeadow buildings!
+	var bldg_windows: Dictionary = {
+		"Buildings/WildboundGuildhall": {
+			"wins": [
+				Rect2(68, 150, 18, 28), Rect2(124, 165, 20, 26), Rect2(184, 163, 20, 28), Rect2(229, 143, 18, 28),
+				Rect2(124, 229, 20, 26), Rect2(170, 232, 14, 24), Rect2(234, 206, 14, 24),
+			],
+			"spill_px": Vector2(176, 198), "spill_e": 1.65,
+		},
+		"Buildings/SanctuaryLodge": {
+			"wins": [
+				Rect2(82, 117, 22, 32), Rect2(212, 130, 20, 30), Rect2(42, 200, 18, 28),
+				Rect2(130, 222, 24, 32), Rect2(184, 214, 20, 32), Rect2(228, 198, 20, 30),
+			],
+			"spill_px": Vector2(184, 214), "spill_e": 1.45,
+		},
+		"Buildings/OutfitterShop": {
+			"wins": [Rect2(157, 179, 22, 36)],
+			"spill_px": Vector2(157, 179), "spill_e": 0.90,
+		},
+		"Buildings/TaliaBakery": {
+			"wins": [Rect2(43, 141, 24, 32), Rect2(147, 163, 26, 34)],
+			"spill_px": Vector2(115, 162), "spill_e": 1.65,
+		},
+		"Buildings/YourHomeCottage": {
+			"wins": [Rect2(104, 176, 32, 32), Rect2(193, 171, 30, 34)],
+			"spill_px": Vector2(128, 176), "spill_e": 1.55,
+		},
+		"Buildings/RowanCottage": {
+			"wins": [Rect2(214, 165, 28, 34)],
+			"spill_px": Vector2(214, 168), "spill_e": 1.45,
+		},
+		"Buildings/KaelCottage": {
+			"wins": [Rect2(104, 176, 32, 32), Rect2(193, 171, 30, 34)],
+			"spill_px": Vector2(128, 176), "spill_e": 1.55,
+		},
+		"Buildings/OrinCottage": {
+			"wins": [Rect2(104, 176, 32, 32), Rect2(193, 171, 30, 34)],
+			"spill_px": Vector2(128, 176), "spill_e": 1.55,
+		},
+		"Buildings/FernCottage": {
+			"wins": [Rect2(104, 176, 32, 32), Rect2(193, 171, 30, 34)],
+			"spill_px": Vector2(128, 176), "spill_e": 1.55,
+		},
+		"Buildings/PipCottage": {
+			"wins": [Rect2(64, 111, 16, 18), Rect2(212, 122, 14, 18), Rect2(134, 180, 24, 30), Rect2(211, 166, 24, 30)],
+			"spill_px": Vector2(158, 178), "spill_e": 1.15,
+		},
+	}
+	var w_idx := 0
+	for bpath in bldg_windows.keys():
+		var holder := get_node_or_null(str(bpath)) as Node3D
+		if holder == null:
+			continue
+		var sp := holder.get_node_or_null("Sprite") as Sprite3D
+		if sp == null or sp.texture == null:
+			continue
+		var tw := float(sp.texture.get_width())
+		var th := float(sp.texture.get_height())
+		var cfg: Dictionary = bldg_windows[bpath]
+		var wins: Array = cfg["wins"]
+		var meshes: Array[MeshInstance3D] = []
+		var mats: Array[StandardMaterial3D] = []
+		for wr in wins:
+			var r: Rect2 = wr
+			var x_px := (tw - r.position.x) if sp.flip_h else r.position.x
+			var y_px := th - r.position.y
+			var local_pt := Vector3((sp.offset.x + x_px) * sp.pixel_size, (sp.offset.y + y_px) * sp.pixel_size, 0.0)
+			var world_pt := sp.to_global(local_pt) + cam_ray * 0.24
+
+			var mi := MeshInstance3D.new()
+			mi.name = "WindowGlow_%d" % w_idx
+			var qm := QuadMesh.new()
+			qm.size = Vector2(r.size.x * sp.pixel_size * 1.45, r.size.y * sp.pixel_size * 1.45)
+			mi.mesh = qm
+			var mat := StandardMaterial3D.new()
+			mat.albedo_texture = glow_tex
+			mat.albedo_color = Color(1.0, 0.84, 0.42, 0.0)
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visible = false
+			holder.add_child(mi)
+			mi.position = holder.to_local(world_pt)
+			if play_cam != null and is_instance_valid(play_cam):
+				mi.global_basis = play_cam.global_basis
+			meshes.append(mi)
+			mats.append(mat)
+			w_idx += 1
+
+		# Soft warm cozy window spill light on exterior wall & grass below
+		var spill_px: Vector2 = cfg["spill_px"]
+		var sx_px := (tw - spill_px.x) if sp.flip_h else spill_px.x
+		var sy_px := th - spill_px.y
+		var sworld := sp.to_global(Vector3((sp.offset.x + sx_px) * sp.pixel_size, (sp.offset.y + sy_px) * sp.pixel_size, 0.0))
+		var wlt := OmniLight3D.new()
+		wlt.name = "WindowWarmLight"
+		wlt.light_color = Color(1.0, 0.74, 0.34)
+		wlt.light_energy = 0.0
+		wlt.omni_range = 7.4
+		wlt.omni_attenuation = 1.35
+		wlt.position = holder.to_local(sworld + Vector3(0.0, 0.15, 1.35))
+		holder.add_child(wlt)
+
+		_window_glows.append({
+			"meshes": meshes,
+			"mats": mats,
+			"light": wlt,
+			"night_e": float(cfg["spill_e"]),
+			"phase": float(w_idx) * 0.93,
+		})
+
+func _spawn_north_tall_grass() -> void:
+	var grass_tex := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass.png")
+	if grass_tex == null:
+		return
+	var root_g := Node3D.new()
+	root_g.name = "NorthTallGrass"
+	add_child(root_g)
+
+	# 6 dense Pokémon-style wild grass meadow beds flanking both sides of the winding north road & northern glades!
+	var patches: Array[Rect2] = [
+		Rect2(-9.2, -24.5, 6.2, 8.8),   # West Near Roadside Meadow (between Guildhall & North Road)
+		Rect2(3.0, -24.5, 6.2, 8.8),    # East Near Roadside Meadow (between Sanctuary & North Road)
+		Rect2(-17.8, -35.8, 14.5, 11.5), # North-West Dense Wilds (behind Guildhall)
+		Rect2(3.3, -35.8, 14.0, 11.5),   # North-East Dense Wilds (behind Sanctuary)
+		Rect2(-27.2, -31.8, 8.8, 9.2),   # Far North-West Glade
+		Rect2(19.6, -31.8, 8.6, 9.2),    # Far North-East Glade
+	]
+	player.tall_grass_zones = patches
+
+	# Keep clear of north trees so grass tufts never clip inside trunks
+	var avoid_pts: Array[Vector3] = [
+		Vector3(-30.0, -22.5, 2.5), Vector3(-19.5, -19.5, 2.4), Vector3(17.5, -24.5, 2.5),
+		Vector3(30.5, -24.8, 2.5), Vector3(-12.6, -14.2, 5.2), Vector3(12.6, -14.2, 5.2),
+		Vector3(-26.8, -13.2, 4.4), Vector3(26.6, -15.4, 4.4),
+	]
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42088
+	var idx := 0
+	for rect in patches:
+		var step_x := 1.02
+		var step_z := 0.88
+		var gz := rect.position.y + 0.4
+		while gz <= rect.end.y - 0.25:
+			var gx := rect.position.x + 0.4
+			while gx <= rect.end.x - 0.25:
+				var jx := gx + rng.randf_range(-0.34, 0.34)
+				var jz := gz + rng.randf_range(-0.28, 0.28)
+				# Keep winding north dirt road completely clear!
+				var road_cx := sin(jz * 0.14) * 1.4
+				if absf(jx - road_cx) < 2.85:
+					gx += step_x
+					continue
+				var blocked := false
+				for ap in avoid_pts:
+					if Vector2(jx, jz).distance_to(Vector2(ap.x, ap.y)) < ap.z:
+						blocked = true
+						break
+				if blocked:
+					gx += step_x
+					continue
+
+				var sp := Sprite3D.new()
+				sp.name = "TallGrass_%d" % idx
+				sp.texture = grass_tex
+				var tuft_h := rng.randf_range(1.24, 1.56)
+				sp.pixel_size = tuft_h / maxf(1.0, float(grass_tex.get_height()))
+				sp.centered = false
+				sp.offset = Vector2(-float(grass_tex.get_width()) * 0.5, 0.0)
+				sp.flip_h = (rng.randf() < 0.5)
+				sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+				sp.shaded = true
+				sp.double_sided = true
+				sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				sp.alpha_scissor_threshold = 0.42
+				sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				# Rich lush emerald-meadow wild grass shading (stands out naturally against short grass without looking washed out!)
+				var shade := rng.randf_range(0.76, 0.94)
+				sp.modulate = Color(shade * 0.72, shade * 0.92, shade * 0.52, 1.0)
+				sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				sp.position = Vector3(jx, _sample_ground_y(jx, jz) - 0.06, jz)
+				root_g.add_child(sp)
+				_tall_grass_tufts.append({
+					"sprite": sp, "x": jx, "z": jz, "base_y": sp.position.y,
+					"phase": rng.randf_range(0.0, TAU), "rustle": 0.0,
+				})
+				idx += 1
+				gx += step_x
+			gz += step_z
+
+	# Snap every single tuft flush onto the actual 3D terrain collider once physics is ready!
+	call_deferred("_ground_tall_grass_to_terrain")
+
+func _ground_tall_grass_to_terrain() -> void:
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return
+	var excl: Array[RID] = []
+	if player != null:
+		excl.append(player.get_rid())
+	for g in _tall_grass_tufts:
+		var sp: Sprite3D = g["sprite"]
+		if sp == null:
+			continue
+		var gx := float(g["x"])
+		var gz := float(g["z"])
+		var q := PhysicsRayQueryParameters3D.create(Vector3(gx, 24.0, gz), Vector3(gx, -4.0, gz))
+		q.collision_mask = 3 # Catch terrain collider regardless of layer 1 or 2!
+		q.exclude = excl
+		var hit := space.intersect_ray(q)
+		var gy := _sample_ground_y(gx, gz) - 0.06
+		if not hit.is_empty():
+			gy = float((hit["position"] as Vector3).y) - 0.06
+		g["base_y"] = gy
+		sp.position.y = gy
 
 func _spawn_village_npcs() -> void:
 	var npc_root := Node3D.new()
@@ -1042,9 +1290,30 @@ func _play_tree_shake_fx(tid: String, pos_xz: Vector2, leaf_col: Color) -> void:
 	)
 
 func _on_wild_grass_encounter() -> void:
-	var pool := ["pipmouse", "peepchick", "cottontuft", "twigsprout"]
-	var sp_id: String = pool[randi() % pool.size()]
-	hud.start_wild_battle(sp_id, randi_range(2, 4))
+	if GameState.party.is_empty():
+		if _no_starter_grass_toast_cd <= 0.0:
+			_no_starter_grass_toast_cd = 6.0
+			hud.show_toast("Wild Wildkin rustle in the tall grass! Visit Guildmaster Aldric in the NW Guildhall to bond with your first Wildkin first.")
+		return
+	# Exact 2D Sunmeadow Village weighted wild encounter table (maps.ts)!
+	var table: Array[Dictionary] = [
+		{"id": "pipmouse",   "w": 26, "min_l": 1, "max_l": 2},
+		{"id": "peepchick",  "w": 24, "min_l": 1, "max_l": 2},
+		{"id": "cottontuft", "w": 20, "min_l": 1, "max_l": 2},
+		{"id": "twigsprout", "w": 16, "min_l": 1, "max_l": 2},
+		{"id": "fluffseed",  "w": 14, "min_l": 1, "max_l": 2},
+	]
+	var total_w := 100
+	var roll := randi() % total_w
+	var chosen: Dictionary = table[0]
+	var acc := 0
+	for entry in table:
+		acc += int(entry["w"])
+		if roll < acc:
+			chosen = entry
+			break
+	var lvl := randi_range(int(chosen["min_l"]), int(chosen["max_l"]))
+	hud.start_wild_battle(str(chosen["id"]), lvl)
 
 # ==============================================================================
 # ZERO-LOAD INSTANT BUILDING ENTER / EXIT (KEEPS SUNMEADOW CACHED IN MEMORY!)
@@ -1148,17 +1417,33 @@ func _apply_time_of_day() -> void:
 			hl.visible = lamp_on
 		if lf:
 			lf.visible = lamp_on
+
+	# Cozy warm glowing home windows at Dusk & Night (OFF during Day!)
+	var win_on := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night")
+	var win_a := 0.44 if GameState.time_of_day == "dusk" else (0.86 if GameState.time_of_day == "night" else 0.0)
+	var win_lmult := 0.48 if GameState.time_of_day == "dusk" else (1.0 if GameState.time_of_day == "night" else 0.0)
+	for wg in _window_glows:
+		for mi in wg["meshes"]:
+			(mi as MeshInstance3D).visible = win_on
+		for mt in wg["mats"]:
+			(mt as StandardMaterial3D).albedo_color.a = win_a
+		var wlt: OmniLight3D = wg["light"]
+		if wlt:
+			wlt.light_energy = float(wg["night_e"]) * win_lmult
 	if hud:
 		hud._refresh_top_bar()
 
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
+	if _no_starter_grass_toast_cd > 0.0:
+		_no_starter_grass_toast_cd = maxf(0.0, _no_starter_grass_toast_cd - delta)
 	_update_farm_animals(delta, t)
 	_update_living_npcs(delta, t)
 	_update_barnaby_fishing_rig(t)
 	_update_occlusion_fade(delta)
+	_update_tall_grass_sway(delta, t)
 
-	# Subtle living lantern flame flicker at Dusk & Night
+	# Subtle living lantern flame & cozy hearth-lit window flicker at Dusk & Night
 	if GameState.time_of_day != "day":
 		var is_dusk := (GameState.time_of_day == "dusk")
 		for ldata in _street_lamps:
@@ -1167,6 +1452,41 @@ func _process(delta: float) -> void:
 				var base_e := float(ldata.get("dusk_e", 1.65)) if is_dusk else float(ldata.get("night_e", 3.10))
 				var flick_amp := base_e * 0.09
 				lt.light_energy = base_e + sin(t * 7.2 + float(ldata["phase"])) * flick_amp + cos(t * 11.5 + float(ldata["phase"])) * (flick_amp * 0.45)
+		var base_wa := 0.44 if is_dusk else 0.86
+		var base_wl := 0.48 if is_dusk else 1.0
+		for wg in _window_glows:
+			var ph := float(wg["phase"])
+			var shimmer := sin(t * 3.4 + ph) * 0.055 + cos(t * 6.1 + ph * 1.4) * 0.03
+			for mt in wg["mats"]:
+				(mt as StandardMaterial3D).albedo_color.a = clampf(base_wa + shimmer, 0.15, 0.96)
+			var wlt: OmniLight3D = wg["light"]
+			if wlt:
+				wlt.light_energy = float(wg["night_e"]) * base_wl * (1.0 + shimmer * 1.1)
+
+func _update_tall_grass_sway(delta: float, t: float) -> void:
+	if _tall_grass_tufts.is_empty():
+		return
+	var px := player.global_position.x if player != null else 9999.0
+	var pz := player.global_position.z if player != null else 9999.0
+	var p_moving: bool = (player != null and bool(player.get("_is_walking")))
+	for g in _tall_grass_tufts:
+		var sp: Sprite3D = g["sprite"]
+		if sp == null:
+			continue
+		var dx := float(g["x"]) - px
+		var dz := float(g["z"]) - pz
+		var dist_sq := dx * dx + dz * dz
+		var r := float(g["rustle"])
+		if dist_sq < 1.35 and p_moving:
+			r = 1.0
+		elif r > 0.0:
+			r = maxf(0.0, r - delta * 3.2)
+		g["rustle"] = r
+		var ph := float(g["phase"])
+		var wind := sin(t * 2.1 + ph) * 2.4
+		var rustle_sway := sin(t * 22.0 + ph) * 11.5 * r
+		sp.rotation_degrees.z = wind + rustle_sway
+		sp.scale.y = 1.0 - r * 0.10
 
 func _set_animal_single_tex(sp: Sprite3D, tex: Texture2D, world_h: float) -> void:
 	if sp == null or tex == null:

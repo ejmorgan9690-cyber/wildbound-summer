@@ -122,6 +122,11 @@ const SPECIES_DB: Dictionary = {
 		"sprite": "res://assets/sprites/twigsprout.png",
 		"moves": [{"name": "Leaf Flick", "type": "Verdant", "power": 11}, {"name": "Root Tap", "type": "Verdant", "power": 13}],
 	},
+	"fluffseed": {
+		"name": "Fluffseed", "type": "Verdant", "hp": 23, "atk": 9, "def": 9, "spd": 12,
+		"sprite": "res://assets/sprites/fluffseed.png",
+		"moves": [{"name": "Spore Drift", "type": "Verdant", "power": 10}, {"name": "Seed Toss", "type": "Normal", "power": 11}],
+	},
 	"puddletad": {
 		"name": "Puddletad", "type": "Tide", "hp": 24, "atk": 9, "def": 9, "spd": 11,
 		"sprite": "res://assets/sprites/puddletad.png",
@@ -707,11 +712,25 @@ func get_active_quest_text() -> String:
 		return "Cast your Reed Fishing Rod along Sunmeadow River to reel in your first catch!"
 	return "Explore Sunmeadow Village, train your Wildkin, and level up your skills!"
 
+const RIGHT_FACING_BATTLE_SPRITES: Array[String] = [
+	"blazeling", "nibblefin", "morphkin", "pipmouse", "twigsprout", "dewsnail",
+]
+
+const TINY_BATTLE_SPECIES: Array[String] = [
+	"peepchick", "pipmouse", "dewsnail", "fluffseed", "puddletad", "twigsprout", "cottontuft",
+]
+
+func should_flip_battle_sprite(species_id: String, want_right: bool) -> bool:
+	var naturally_right := species_id in RIGHT_FACING_BATTLE_SPRITES
+	return (not naturally_right) if want_right else naturally_right
+
 func type_multiplier(move_type: String, target_type: String) -> float:
 	if move_type == "Verdant" and target_type == "Tide": return 1.5
 	if move_type == "Tide" and target_type == "Ember": return 1.5
 	if move_type == "Ember" and target_type == "Verdant": return 1.5
+	if move_type == "Gale" and target_type == "Verdant": return 1.5
 	if move_type == "Verdant" and target_type == "Ember": return 0.65
+	if move_type == "Verdant" and target_type == "Gale": return 0.65
 	if move_type == "Tide" and target_type == "Verdant": return 0.65
 	if move_type == "Ember" and target_type == "Tide": return 0.65
 	return 1.0
