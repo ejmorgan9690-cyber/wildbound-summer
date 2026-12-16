@@ -54,6 +54,8 @@ var _follower_phase: float = 0.0
 var _follower_species_loaded: String = ""
 
 var _last_prompt: String = ""
+var _touch_points: Dictionary = {}
+var _last_pinch_dist: float = 0.0
 
 func _ready() -> void:
 	name = "Player"
@@ -159,9 +161,10 @@ func _snap_camera_immediate() -> void:
 	if is_interior_mode:
 		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 		_camera.fov = 38.0
-		var offset := Vector3(0.0, 7.2, 9.6)
-		var look_at_pt := _cam_focus + Vector3(0.0, 1.0, -0.4)
-		_camera.look_at_from_position(_cam_focus + offset, look_at_pt, Vector3.UP)
+		var clamped_f := Vector3(clampf(_cam_focus.x, -2.2, 2.2), _cam_focus.y, clampf(_cam_focus.z, -1.6, 3.0))
+		var offset := Vector3(0.0, 9.2, 11.4)
+		var look_at_pt := clamped_f + Vector3(0.0, 1.0, -0.8)
+		_camera.look_at_from_position(clamped_f + offset, look_at_pt, Vector3.UP)
 	else:
 		# True Orthographic 2.5D RPG camera: parallel rays completely eliminate flat-Sprite3D parallax hovering
 		# while preserving full 3D hills, river valley, arched bridges, and real-time sun/night lighting!
@@ -251,8 +254,49 @@ func _apply_follower_sprite(dir: String, sitting: bool) -> void:
 		_follower_sprite.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 		_follower_sprite.flip_h = flip_h
 
+func face_toward_xz(target_xz: Vector2) -> void:
+	var dx := target_xz.x - global_position.x
+	var dz := target_xz.y - global_position.z
+	if dx * dx + dz * dz < 0.0004:
+		return
+	_facing_yaw = atan2(dx, dz)
+	if absf(dx) > absf(dz):
+		facing_dir = "right" if dx > 0.0 else "left"
+	else:
+		facing_dir = "down" if dz > 0.0 else "up"
+	if _hero_model != null:
+		_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
+		_hero_model.set_locomotion(0.0, false, false)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if input_locked:
+		return
+
+	# Trackpad / Mobile Pinch-to-Zoom!
+	if event is InputEventMagnifyGesture:
+		var mg := event as InputEventMagnifyGesture
+		adjust_zoom((1.0 - mg.factor) * 1.6)
+		return
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			_touch_points[st.index] = st.position
+		else:
+			_touch_points.erase(st.index)
+			_last_pinch_dist = 0.0
+		if _touch_points.size() == 2:
+			var pts := _touch_points.values()
+			_last_pinch_dist = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+			return
+	elif event is InputEventScreenDrag and _touch_points.size() == 2:
+		var sd := event as InputEventScreenDrag
+		_touch_points[sd.index] = sd.position
+		var pts := _touch_points.values()
+		var cur_dist := (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+		if _last_pinch_dist > 10.0:
+			var delta_p := (_last_pinch_dist - cur_dist) * 0.0045
+			adjust_zoom(delta_p)
+		_last_pinch_dist = cur_dist
 		return
 
 	if event is InputEventMouseButton:
@@ -295,6 +339,15 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	var clicked_obj := _find_clicked_interactable(hit_pos)
 	if not clicked_obj.is_empty():
 		var walk_xz: Vector2 = clicked_obj.get("walk_xz", clicked_obj["pos_xz"])
+		# Live NPCs can roam! Walk right in front of their LIVE position so you meet them face-to-face!
+		if str(clicked_obj.get("kind", "")) == "npc":
+			var live_pos: Vector2 = clicked_obj["pos_xz"]
+			var approach_dir := (Vector2(global_position.x, global_position.z) - live_pos)
+			if approach_dir.length() < 0.1:
+				approach_dir = Vector2(0.0, 1.0)
+			else:
+				approach_dir = approach_dir.normalized()
+			walk_xz = live_pos + approach_dir * 1.35
 		var dest := Vector3(walk_xz.x, hit_pos.y, walk_xz.y)
 		_set_click_destination(dest)
 		_pending_interact = clicked_obj
@@ -353,8 +406,8 @@ func sit_on_bench(bench_data: Dictionary) -> void:
 	_facing_yaw = _dir_to_yaw(facing_dir)
 
 	var seat_p: Vector3 = bench_data["seat_player"]
-	# Grounded 3D seated pose: feet rest cleanly at cobblestone y=0.0 while hips rest on bench plank!
-	global_position = Vector3(seat_p.x, 0.02, seat_p.z)
+	# Grounded 2.5D seated pose: hips sit squarely ON the wooden bench plank!
+	global_position = seat_p
 	if _hero_model != null:
 		_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
 		_hero_model.set_locomotion(0.0, false, true)
@@ -383,6 +436,8 @@ func _execute_interaction(target: Dictionary) -> void:
 	if str(target.get("kind", "")) == "bench":
 		sit_on_bench(target["bench_data"])
 		return
+	if target.has("pos_xz"):
+		face_toward_xz(target["pos_xz"])
 	interact_triggered.emit(target)
 
 func _physics_process(delta: float) -> void:
@@ -463,8 +518,8 @@ func _physics_process(delta: float) -> void:
 			_has_click_target = false
 			_target_ring.visible = false
 	else:
-		global_position.x = clampf(global_position.x, -6.2, 6.2)
-		global_position.z = clampf(global_position.z, -4.6, 4.6)
+		global_position.x = clampf(global_position.x, -7.8, 7.8)
+		global_position.z = clampf(global_position.z, -4.7, 5.2)
 
 	# Distance-Driven Natural 4-Beat Walk Cycle (ZERO ice skating, feet match actual ground moved!)
 	var actual_moved := Vector2(global_position.x - prev_pos.x, global_position.z - prev_pos.z).length()
@@ -581,9 +636,10 @@ func _update_camera(delta: float) -> void:
 		return
 	_cam_focus = _cam_focus.lerp(global_position, clampf(delta * 7.5, 0.0, 1.0))
 	if is_interior_mode:
-		var offset := Vector3(0.0, 7.2, 9.6)
-		_camera.global_position = _cam_focus + offset
-		_camera.look_at(_cam_focus + Vector3(0.0, 0.95, -0.4), Vector3.UP)
+		var clamped_f := Vector3(clampf(_cam_focus.x, -2.2, 2.2), _cam_focus.y, clampf(_cam_focus.z, -1.6, 3.0))
+		var offset := Vector3(0.0, 9.2, 11.4)
+		_camera.global_position = clamped_f + offset
+		_camera.look_at(clamped_f + Vector3(0.0, 1.0, -0.8), Vector3.UP)
 	else:
 		_camera.size = lerpf(_camera.size, ORTHO_BASE_SIZE * _cam_zoom, clampf(delta * 10.0, 0.0, 1.0))
 		_camera.global_position = _cam_focus + ORTHO_CAM_OFFSET

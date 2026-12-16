@@ -60,7 +60,54 @@ func _init() -> void:
 		440
 	)
 
-	print("[ProcessWorldUnification] ALL textures, farm props, and 9 unified NPCs processed cleanly!")
+	# 4. Slice new farm animals (Standing Cow, Grazing Cow, Pecking Hen)
+	_slice_row(
+		ART_DIR + "/farm_animals_storybook_sheet_1797395296299.jpg",
+		[
+			"res://assets/sprites/prop-cow-stand-25d.png",
+			"res://assets/sprites/prop-cow-graze-25d.png",
+			"res://assets/sprites/prop-chicken-peck-25d.png",
+		],
+		[0.0, 0.37, 0.74, 1.0],
+		400
+	)
+
+	# 5. Slice 4 unified interior NPCs (Aldric, Mira, Corin, Kael)
+	_slice_row(
+		ART_DIR + "/npc_sheet_interiors_1797395308013.jpg",
+		[
+			"res://assets/sprites/npc_hd2d/npc-guildmaster-aldric.png",
+			"res://assets/sprites/npc_hd2d/npc-healer-mira.png",
+			"res://assets/sprites/npc_hd2d/npc-merchant-corin.png",
+			"res://assets/sprites/npc_hd2d/npc-rival-kael.png",
+		],
+		[0.0, 0.25, 0.50, 0.75, 1.0],
+		440
+	)
+
+	# 6. Slice cozy interior kitchen & living furniture sets (including 2nd-floor staircase!)
+	_slice_row(
+		ART_DIR + "/interior_furniture_kitchen_1797395324955.jpg",
+		[
+			"res://assets/sprites/prop-int-kitchen-hutch.png",
+			"res://assets/sprites/prop-int-stove.png",
+			"res://assets/sprites/prop-int-dining-table.png",
+		],
+		[0.0, 0.35, 0.64, 1.0],
+		440
+	)
+	_slice_row(
+		ART_DIR + "/interior_furniture_living_1797395295578.jpg",
+		[
+			"res://assets/sprites/prop-int-stairs-up.png",
+			"res://assets/sprites/prop-int-wardrobe.png",
+			"res://assets/sprites/prop-int-armchair.png",
+		],
+		[0.0, 0.35, 0.66, 1.0],
+		440
+	)
+
+	print("[ProcessWorldUnification] ALL textures, farm props, animals, furniture, and 13 unified NPCs processed cleanly!")
 	quit(0)
 
 func _copy_tex(src_name: String, dst_res: String) -> void:
@@ -79,6 +126,9 @@ func _is_magenta_bg(c: Color) -> bool:
 	return mag_score > 0.24 and c.r > 0.42 and c.b > 0.42
 
 func _slice_trio(src_path: String, out_paths: Array, cuts: Array, max_dim: int) -> void:
+	_slice_row(src_path, out_paths, cuts, max_dim)
+
+func _slice_row(src_path: String, out_paths: Array, cuts: Array, max_dim: int) -> void:
 	var src := Image.load_from_file(src_path)
 	if src == null:
 		push_error("[ProcessWorldUnification] Failed to load sheet: %s" % src_path)
@@ -87,7 +137,7 @@ func _slice_trio(src_path: String, out_paths: Array, cuts: Array, max_dim: int) 
 	var sw := src.get_width()
 	var sh := src.get_height()
 
-	for idx in range(3):
+	for idx in range(out_paths.size()):
 		var x0 := clampi(int(round(float(cuts[idx]) * float(sw))), 0, sw - 1)
 		var x1 := clampi(int(round(float(cuts[idx + 1]) * float(sw))), x0 + 1, sw)
 		var rw := x1 - x0

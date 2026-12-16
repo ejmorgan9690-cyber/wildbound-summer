@@ -35,7 +35,33 @@ void fragment() {
 	c_grass = mix(c_grass, c_grass * vec3(1.10, 1.04, 0.82), hill_warm * 0.55);
 
 	vec3 c_cobble = texture(tex_cobble, uv_cobble).rgb * vec3(0.84, 0.80, 0.72);
-	vec3 c_dirt = texture(tex_dirt, uv_dirt).rgb * vec3(1.04, 0.92, 0.72);
+
+	// High-Detail Storybook Dirt Paths: layered earth grain + scattered warm river pebbles + grassy edge tufts!
+	vec3 dirt_base = texture(tex_dirt, uv_dirt).rgb * vec3(1.02, 0.90, 0.70);
+	vec3 dirt_fine = texture(tex_dirt, uv_dirt * 2.7 + vec2(0.31, 0.67)).rgb;
+	float dirt_var = sin(v_world_pos.x * 0.48 + cos(v_world_pos.z * 0.42) * 1.6) * 0.07;
+	vec3 c_dirt = mix(dirt_base, dirt_base * (0.86 + dirt_fine * 0.32), 0.55) * (1.0 + dirt_var);
+
+	// Subtle earthy trail pebbles embedded naturally into the trodden dirt (warm muted stone tones, never polka dots!)
+	vec2 peb_cell = floor(v_world_pos.xz * 2.1);
+	vec2 peb_f = fract(v_world_pos.xz * 2.1) - vec2(0.5);
+	float h1 = fract(sin(dot(peb_cell, vec2(127.1, 311.7))) * 43758.5453);
+	float h2 = fract(sin(dot(peb_cell, vec2(269.5, 183.3))) * 43758.5453);
+	vec2 peb_off = vec2(h1 - 0.5, h2 - 0.5) * 0.54;
+	float peb_d = length((peb_f - peb_off) * vec2(1.0, 1.35));
+	float peb_rad = 0.06 + 0.08 * fract(h1 * 17.3);
+	float peb_mask = (1.0 - smoothstep(peb_rad * 0.55, peb_rad, peb_d)) * step(0.79, h2);
+	vec3 peb_col = mix(vec3(0.32, 0.26, 0.19), vec3(0.48, 0.41, 0.31), fract(h1 * 9.1));
+	float peb_rim = (1.0 - smoothstep(peb_rad * 0.85, peb_rad * 1.45, peb_d)) * step(0.79, h2);
+	c_dirt = mix(c_dirt, c_dirt * 0.76, peb_rim * 0.35);
+	c_dirt = mix(c_dirt, peb_col, peb_mask * 0.58);
+
+	// Small organic grass & clover tufts peeking along the worn edges of dirt paths
+	float edge_band = smoothstep(0.08, 0.42, splat.g) * (1.0 - smoothstep(0.46, 0.88, splat.g));
+	float patch_noise = sin(v_world_pos.x * 2.1 + cos(v_world_pos.z * 2.4) * 1.8) * 0.5 + 0.5;
+	float grass_specks = smoothstep(0.48, 0.78, patch_noise * (0.65 + dirt_fine.g * 0.6)) * edge_band;
+	c_dirt = mix(c_dirt, c_grass * 0.92, grass_specks * 0.78);
+
 	vec3 c_bank = texture(tex_bank, uv_bank).rgb * vec3(0.64, 0.70, 0.56);
 	// Rich dark plowed farmland soil with horizontal furrow ridges (stored in splat.a < 0.9)
 	float furrow = sin(v_world_pos.z * 4.5) * 0.16;

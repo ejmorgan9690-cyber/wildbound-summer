@@ -163,27 +163,27 @@ func _get_road_polylines() -> Array:
 		# 2. East Village Road — sweeps smoothly SOUTH of Baker Talia's Bakery (zero buildings in road!)
 		[1.8, [Vector2(8.8, 0.8), Vector2(15.5, 2.0), Vector2(24.5, 1.4), Vector2(32.5, 0.4), Vector2(40.0, -0.4), Vector2(48.0, -0.8)]],
 
-		# === ALL 11 UNOBSTRUCTED DOORSTEP FOOTPATHS (reaching DIRECTLY under every front step & porch!) ===
-		# 1. Wildbound Guildhall: directly under stone steps at (-10.2, -15.4)
-		[1.6, [Vector2(-6.4, -6.2), Vector2(-8.2, -10.4), Vector2(-9.6, -13.6), Vector2(-10.2, -15.4)]],
-		# 2. Sanctuary Lodge: directly under stone steps at (+10.3, -15.4)
-		[1.6, [Vector2(6.4, -6.2), Vector2(8.2, -10.4), Vector2(9.6, -13.6), Vector2(10.3, -15.4)]],
-		# 3. Outfitter Shop: straight north from West Road under front door at (-15.3, -2.8)
-		[1.4, [Vector2(-15.5, 2.0), Vector2(-15.3, -2.8)]],
-		# 4. Baker Talia's Bakery: straight north from East Road under front porch at (+16.1, -2.8)
-		[1.4, [Vector2(15.5, 2.0), Vector2(16.1, -2.8)]],
-		# 5. Your Home Cottage: cleanly west of Outfitter Shop, directly under stone steps at (-24.8, -14.6)
-		[1.4, [Vector2(-23.8, 1.3), Vector2(-24.3, -6.8), Vector2(-24.8, -14.6)]],
-		# 6. Carpenter Rowan's Cottage: directly under front door at (-33.1, -5.6)
-		[1.4, [Vector2(-31.8, 0.2), Vector2(-32.5, -2.8), Vector2(-33.1, -5.6)]],
-		# 7. Kael's Cottage: clean spur south from West Road directly under stone steps at (-29.2, 4.8)
-		[1.4, [Vector2(-28.6, 0.7), Vector2(-29.0, 3.0), Vector2(-29.2, 4.8)]],
-		# 8. Keeper Orin's Cottage: cleanly east of Talia's Bakery, directly under stone steps at (+24.6, -16.8)
-		[1.4, [Vector2(24.5, 1.4), Vector2(24.6, -7.2), Vector2(24.6, -16.8)]],
-		# 9. Herbalist Fern's Cottage: directly under stone steps at (+33.0, -8.2)
-		[1.4, [Vector2(32.5, 0.4), Vector2(32.8, -3.8), Vector2(33.0, -8.2)]],
-		# 10. Miller Pip's Cottage: clean spur south from East Road directly under stone steps at (+32.1, 4.0)
-		[1.4, [Vector2(31.4, 0.6), Vector2(31.8, 2.4), Vector2(32.1, 4.0)]],
+		# === ALL 11 UNOBSTRUCTED DOORSTEP FOOTPATHS (reaching DIRECTLY under every front step & porch — ZERO green gap!) ===
+		# 1. Wildbound Guildhall: directly under stone steps at (-10.2, -14.2)
+		[1.65, [Vector2(-6.4, -6.2), Vector2(-8.2, -10.4), Vector2(-9.6, -13.2), Vector2(-10.2, -14.8)]],
+		# 2. Sanctuary Lodge: directly under stone steps at (+10.3, -14.2)
+		[1.65, [Vector2(6.4, -6.2), Vector2(8.2, -10.4), Vector2(9.6, -13.2), Vector2(10.3, -14.8)]],
+		# 3. Outfitter Shop: straight north from West Road right under front door at (-15.5, -1.6)
+		[1.45, [Vector2(-15.5, 2.0), Vector2(-15.5, -2.4)]],
+		# 4. Baker Talia's Bakery: straight north from East Road right under front porch at (+16.0, -1.6)
+		[1.45, [Vector2(15.5, 2.0), Vector2(16.0, -2.4)]],
+		# 5. Your Home Cottage: cleanly west of Outfitter Shop, directly under stone steps at (-24.8, -13.2)
+		[1.45, [Vector2(-23.8, 1.3), Vector2(-24.3, -6.8), Vector2(-24.8, -14.2)]],
+		# 6. Carpenter Rowan's Cottage: directly under front door at (-33.0, -4.4)
+		[1.45, [Vector2(-31.8, 0.2), Vector2(-32.5, -2.4), Vector2(-33.1, -5.2)]],
+		# 7. Kael's Cottage: clean spur south from West Road reaching ALL THE WAY to front steps at (-29.5, 6.4)!
+		[1.45, [Vector2(-28.6, 0.7), Vector2(-28.9, 3.6), Vector2(-29.5, 6.4)]],
+		# 8. Keeper Orin's Cottage: cleanly east of Talia's Bakery, directly under stone steps at (+24.6, -15.4)
+		[1.45, [Vector2(24.5, 1.4), Vector2(24.6, -7.2), Vector2(24.6, -16.4)]],
+		# 9. Herbalist Fern's Cottage: directly under stone steps at (+33.0, -7.0)
+		[1.45, [Vector2(32.5, 0.4), Vector2(32.8, -3.6), Vector2(33.0, -7.8)]],
+		# 10. Miller Pip's Cottage: clean spur south from East Road reaching ALL THE WAY to front steps at (+32.2, 5.6)!
+		[1.45, [Vector2(31.4, 0.6), Vector2(31.7, 3.2), Vector2(32.2, 5.6)]],
 
 		# === TWIN ANGLED BRIDGES (+-42 deg) & CLEAN SOUTHERN FARMLANDS ROADS ===
 		# SW Bridge Landings: Peninsula (-7.85, 7.4) <-> Farmlands Bank (-14.55, 13.4)
@@ -209,20 +209,20 @@ func _bake_splat_texture() -> ImageTexture:
 	var res := 512
 	var img := Image.create(res, res, false, Image.FORMAT_RGBA8)
 	var roads := _get_road_polylines()
-	# Flared trodden-earth doorstep & porch aprons around ALL 11 entrances so dirt flows naturally around every porch!
+	# Flared trodden-earth doorstep & porch aprons around ALL 11 entrances so dirt flows seamlessly under every step!
 	var porch_aprons: Array = [
-		[Vector2(-10.3, -14.8), 2.5], # 1. Wildbound Guildhall steps & barrels
-		[Vector2(10.3, -14.8), 2.5],  # 2. Sanctuary Lodge porch & steps
-		[Vector2(-15.5, -2.6), 2.0],  # 3. Outfitter Shop doorway
-		[Vector2(16.0, -2.6), 2.1],   # 4. Baker Talia's Bakery porch
-		[Vector2(-24.8, -14.2), 1.9], # 5. Your Home Cottage doorstep
-		[Vector2(-33.0, -5.2), 1.9],  # 6. Carpenter Rowan's Cottage doorstep
-		[Vector2(-29.3, 5.2), 1.9],   # 7. Kael's Cottage doorstep
-		[Vector2(24.7, -16.4), 1.9],  # 8. Keeper Orin's Cottage doorstep
-		[Vector2(33.1, -7.8), 1.9],   # 9. Herbalist Fern's Cottage doorstep
-		[Vector2(32.1, 4.4), 1.9],    # 10. Miller Pip's Cottage doorstep
-		[Vector2(-16.6, 22.0), 2.9],  # 11. Sunmeadow Red Barn double-door threshold!
-		[Vector2(-15.2, 22.4), 2.4],  # Red Barn right-door flare
+		[Vector2(-10.2, -14.2), 2.8], # 1. Wildbound Guildhall steps & barrels
+		[Vector2(10.3, -14.2), 2.8],  # 2. Sanctuary Lodge porch & steps
+		[Vector2(-15.5, -2.0), 2.3],  # 3. Outfitter Shop doorway
+		[Vector2(16.0, -2.0), 2.3],   # 4. Baker Talia's Bakery porch
+		[Vector2(-24.8, -13.4), 2.3], # 5. Your Home Cottage doorstep
+		[Vector2(-33.0, -4.4), 2.3],  # 6. Carpenter Rowan's Cottage doorstep
+		[Vector2(-29.6, 6.4), 2.4],   # 7. Kael's Cottage doorstep
+		[Vector2(24.6, -15.6), 2.3],  # 8. Keeper Orin's Cottage doorstep
+		[Vector2(33.0, -7.0), 2.3],   # 9. Herbalist Fern's Cottage doorstep
+		[Vector2(32.2, 5.6), 2.4],    # 10. Miller Pip's Cottage doorstep
+		[Vector2(-16.6, 22.0), 3.0],  # 11. Sunmeadow Red Barn double-door threshold!
+		[Vector2(-15.2, 22.4), 2.5],  # Red Barn right-door flare
 	]
 
 	for py in range(res):
@@ -947,7 +947,7 @@ func _build_all_11_buildings(parent: Node3D) -> void:
 # HAND-PAINTED MARKET SQUARE (Open NW/NE Corridors to Guildhall & Sanctuary!)
 # ==============================================================================
 func _build_market_square(parent: Node3D) -> void:
-	# 1. Tiered Stone Fountain at (0, -0.8) with SOLID cylinder collision
+	# 1. Tiered Stone Fountain at (0, -0.8) with SOLID cylinder collision & LIVE ANIMATED WATER SPRAY!
 	var ftn := _place_hd2d_sprite(parent, "CentralFountain", "res://assets/sprites/prop-fountain-25d.png", Vector2(0.0, -0.8), 5.0, false, Vector3.ZERO, -20.0)
 	if ftn:
 		var sb := StaticBody3D.new()
@@ -959,6 +959,56 @@ func _build_market_square(parent: Node3D) -> void:
 		sb.position = Vector3(0.0, 1.1, -0.4)
 		sb.add_child(cs)
 		ftn.add_child(sb)
+
+		# Animated Sparkling Fountain Plume & Delicate Cascading Droplets!
+		var f_mat := StandardMaterial3D.new()
+		f_mat.albedo_color = Color(0.86, 0.97, 1.0, 0.62)
+		f_mat.emission_enabled = true
+		f_mat.emission = Color(0.62, 0.88, 1.0)
+		f_mat.emission_energy_multiplier = 0.45
+		f_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		f_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var drop_mesh := SphereMesh.new()
+		drop_mesh.radius = 0.042; drop_mesh.height = 0.085; drop_mesh.radial_segments = 6; drop_mesh.rings = 4
+		drop_mesh.material = f_mat
+
+		var spray := CPUParticles3D.new()
+		spray.name = "FountainSpray"
+		spray.position = Vector3(0.0, 3.65, -0.78)
+		spray.amount = 34
+		spray.lifetime = 0.95
+		spray.mesh = drop_mesh
+		spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		spray.emission_ring_radius = 0.14
+		spray.emission_ring_inner_radius = 0.02
+		spray.emission_ring_height = 0.04
+		spray.direction = Vector3(0.0, 1.0, 0.0)
+		spray.spread = 38.0
+		spray.initial_velocity_min = 1.65
+		spray.initial_velocity_max = 2.45
+		spray.gravity = Vector3(0.0, -6.2, 0.0)
+		spray.scale_amount_min = 0.6
+		spray.scale_amount_max = 1.15
+		ftn.add_child(spray)
+
+		var splash := CPUParticles3D.new()
+		splash.name = "FountainBasinSplash"
+		splash.position = Vector3(0.0, 1.55, -0.32)
+		splash.amount = 24
+		splash.lifetime = 0.65
+		splash.mesh = drop_mesh
+		splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		splash.emission_ring_radius = 1.35
+		splash.emission_ring_inner_radius = 0.72
+		splash.emission_ring_height = 0.08
+		splash.direction = Vector3(0.0, 1.0, 0.0)
+		splash.spread = 48.0
+		splash.initial_velocity_min = 0.55
+		splash.initial_velocity_max = 1.15
+		splash.gravity = Vector3(0.0, -3.8, 0.0)
+		splash.scale_amount_min = 0.45
+		splash.scale_amount_max = 0.90
+		ftn.add_child(splash)
 
 	# 2. 4 Inward-Facing Hand-Painted Benches around the Fountain
 	_place_hd2d_sprite(parent, "BenchNorth", "res://assets/sprites/prop-bench.png", Vector2(0.0, -5.0), 1.85, false, Vector3(2.0, 1.0, 0.8), -20.0)
@@ -983,7 +1033,7 @@ func _build_market_square(parent: Node3D) -> void:
 		wlight.omni_range = 6.5
 		ws.add_child(wlight)
 
-	# 5. Streetlamps, Notice Board & Directional Signpost
+	# 5. Streetlamps with REAL Nighttime Warm Lantern Glows, Centered Quest Notice Board & Signpost!
 	var lamp_pts := [
 		[Vector2(-8.0, -0.6), false],
 		[Vector2(8.0, -0.6), true],
@@ -992,11 +1042,42 @@ func _build_market_square(parent: Node3D) -> void:
 		[Vector2(-3.8, 7.8), false],
 		[Vector2(3.8, 7.8), true],
 	]
+	var halo_mat := StandardMaterial3D.new()
+	halo_mat.albedo_color = Color(1.0, 0.82, 0.36, 0.36)
+	halo_mat.emission_enabled = true
+	halo_mat.emission = Color(1.0, 0.74, 0.24)
+	halo_mat.emission_energy_multiplier = 1.9
+	halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var halo_sphere := SphereMesh.new()
+	halo_sphere.radius = 0.12; halo_sphere.height = 0.24; halo_sphere.radial_segments = 10; halo_sphere.rings = 6
+
 	for i in range(lamp_pts.size()):
 		var lp: Array = lamp_pts[i]
-		_place_hd2d_sprite(parent, "Lamp%d" % i, "res://assets/sprites/prop-lamp.png", lp[0], 3.3, lp[1])
+		var is_flip: bool = bool(lp[1])
+		var lnode := _place_hd2d_sprite(parent, "Lamp%d" % i, "res://assets/sprites/prop-lamp.png", lp[0], 3.3, is_flip)
+		if lnode:
+			var lantern_x := -0.42 if is_flip else 0.42
+			var llight := OmniLight3D.new()
+			llight.name = "LampGlowLight"
+			llight.position = Vector3(lantern_x, 2.35, 0.25)
+			llight.light_color = Color(1.0, 0.76, 0.36)
+			llight.light_energy = 0.0 # Automatically blooms warmly at Dusk & Night!
+			llight.omni_range = 9.2
+			llight.omni_attenuation = 1.20
+			lnode.add_child(llight)
 
-	_place_hd2d_sprite(parent, "NoticeBoard", "res://assets/sprites/prop-notice-board.png", Vector2(-14.6, -11.6), 2.4, false, Vector3(1.4, 1.5, 0.6))
+			var halo := MeshInstance3D.new()
+			halo.name = "LampFlameHalo"
+			halo.mesh = halo_sphere
+			halo.material_override = halo_mat
+			halo.position = Vector3(lantern_x, 2.02, 0.14)
+			halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			halo.visible = false
+			lnode.add_child(halo)
+
+	# Centered Sunmeadow Daily Quest Notice Board right on the Market Square plaza rim!
+	_place_hd2d_sprite(parent, "NoticeBoard", "res://assets/sprites/prop-notice-board.png", Vector2(4.6, 5.2), 2.35, false, Vector3(1.4, 1.5, 0.6))
 	_place_hd2d_sprite(parent, "SignpostE", "res://assets/sprites/prop-signpost.png", Vector2(10.8, 4.8), 2.1, false)
 
 # ==============================================================================
@@ -1081,10 +1162,10 @@ func _build_farmlands(parent: Node3D) -> void:
 	_build_fence_run(parent, Vector3(-12.2, 0, 23.2), Vector3(-4.5, 0, 23.2))
 	_build_fence_run(parent, Vector3(-26.5, 0, 23.2), Vector3(-22.2, 0, 23.2))
 
-	# 3 Hand-Painted HD-2D Grazing Horses inside the pasture (human-calibrated scale & clean separation from hens!)
-	_place_hd2d_sprite(parent, "Horse1", "res://assets/sprites/prop-horse-25d.png", Vector2(-21.8, 28.0), 2.42, false, Vector3.ZERO, -20.0)
-	_place_hd2d_sprite(parent, "Horse2", "res://assets/sprites/prop-horse-25d.png", Vector2(-16.8, 30.8), 2.35, true, Vector3.ZERO, -20.0)
-	_place_hd2d_sprite(parent, "Horse3", "res://assets/sprites/prop-horse-25d.png", Vector2(-12.6, 29.8), 2.38, false, Vector3.ZERO, -20.0)
+	# 1 Grazing Horse + 2 Natural Grazing Dairy Cows inside the pasture (animated grazing & wandering at runtime!)
+	_place_hd2d_sprite(parent, "Horse1", "res://assets/sprites/prop-horse-25d.png", Vector2(-22.2, 28.0), 2.42, false, Vector3.ZERO, -20.0)
+	_place_hd2d_sprite(parent, "Cow1", "res://assets/sprites/prop-cow-stand-25d.png", Vector2(-17.2, 30.2), 2.15, true, Vector3.ZERO, -20.0)
+	_place_hd2d_sprite(parent, "Cow2", "res://assets/sprites/prop-cow-graze-25d.png", Vector2(-13.2, 28.4), 2.02, false, Vector3.ZERO, -20.0)
 
 	# 2. Chicken Coop tucked cleanly INSIDE the grassy pasture yard (calibrated scale!) + 4 Farm Hens
 	_place_hd2d_sprite(parent, "ChickenCoop", "res://assets/sprites/prop-chicken-coop-25d.png", Vector2(-8.6, 27.0), 3.15, false, Vector3(2.4, 2.0, 2.0))

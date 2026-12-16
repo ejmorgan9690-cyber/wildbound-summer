@@ -19,6 +19,7 @@ var _top_loc_label: Label
 var _top_quest_label: Label
 var _top_gold_label: Label
 var _top_name_label: Label
+var _top_sky_btn: Button
 var _top_portrait: TextureRect
 var _top_portrait_mat: ShaderMaterial
 
@@ -39,6 +40,7 @@ var _dlg_actions: HBoxContainer
 var _dlg_pages: Array[String] = []
 var _dlg_page_idx: int = 0
 var _dlg_buttons: Array[Dictionary] = []
+var _dlg_opened_msec: int = 0
 
 var _window_panel: PanelContainer
 var _window_title: Label
@@ -156,21 +158,31 @@ func _make_btn(text: String, accent := Color(0.27, 0.20, 0.14), border := Color(
 	return b
 
 # ==============================================================================
-# TOP STORYBOOK BAR
+# TOP STORYBOOK RPG HUD BAR (Clean Gilded Parchment-Wood Tabs — Zero Z-/Z+ Clutter!)
 # ==============================================================================
 func _build_top_bar() -> void:
 	var bar := PanelContainer.new()
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	bar.offset_left = 12
 	bar.offset_right = -12
-	bar.offset_top = 10
+	bar.offset_top = 8
 	bar.offset_bottom = 72
-	bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.11, 0.08, 0.90), Color(0.84, 0.68, 0.36), 12, 2))
+	var bar_style := _make_panel_style(Color(0.11, 0.08, 0.06, 0.93), Color(0.86, 0.68, 0.32), 14, 2)
+	bar_style.content_margin_left = 12; bar_style.content_margin_right = 12
+	bar_style.content_margin_top = 7; bar_style.content_margin_bottom = 7
+	bar.add_theme_stylebox_override("panel", bar_style)
 	add_child(bar)
 
 	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 12)
+	hbox.add_theme_constant_override("separation", 10)
 	bar.add_child(hbox)
+
+	# Gilded Portrait Medallion Frame
+	var pframe := PanelContainer.new()
+	var pstyle := _make_panel_style(Color(0.22, 0.16, 0.10, 0.96), Color(0.92, 0.76, 0.36), 10, 2)
+	pstyle.content_margin_left = 3; pstyle.content_margin_right = 3; pstyle.content_margin_top = 2; pstyle.content_margin_bottom = 2
+	pframe.add_theme_stylebox_override("panel", pstyle)
+	hbox.add_child(pframe)
 
 	_top_portrait = TextureRect.new()
 	_top_portrait.custom_minimum_size = Vector2(44, 44)
@@ -179,80 +191,87 @@ func _build_top_bar() -> void:
 	_top_portrait_mat = ShaderMaterial.new()
 	_top_portrait_mat.shader = OutfitShader2D
 	_top_portrait.material = _top_portrait_mat
-	hbox.add_child(_top_portrait)
+	pframe.add_child(_top_portrait)
 
 	var id_col := VBoxContainer.new()
 	id_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	id_col.add_theme_constant_override("separation", 2)
 	hbox.add_child(id_col)
 
 	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 10)
+	row1.add_theme_constant_override("separation", 8)
 	id_col.add_child(row1)
 
 	_top_name_label = Label.new()
 	_top_name_label.add_theme_font_size_override("font_size", 15)
-	_top_name_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.56))
+	_top_name_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.58))
 	row1.add_child(_top_name_label)
+
+	# Location Crest Pill
+	var loc_pill := PanelContainer.new()
+	var lp_st := _make_panel_style(Color(0.14, 0.28, 0.18, 0.90), Color(0.46, 0.72, 0.44), 8, 1)
+	lp_st.content_margin_left = 8; lp_st.content_margin_right = 8; lp_st.content_margin_top = 1; lp_st.content_margin_bottom = 1
+	loc_pill.add_theme_stylebox_override("panel", lp_st)
+	row1.add_child(loc_pill)
 
 	_top_loc_label = Label.new()
 	_top_loc_label.text = _location_name
-	_top_loc_label.add_theme_font_size_override("font_size", 14)
-	_top_loc_label.add_theme_color_override("font_color", Color(0.82, 0.92, 0.80))
-	row1.add_child(_top_loc_label)
+	_top_loc_label.add_theme_font_size_override("font_size", 13)
+	_top_loc_label.add_theme_color_override("font_color", Color(0.86, 0.97, 0.84))
+	loc_pill.add_child(_top_loc_label)
 
 	_top_quest_label = Label.new()
 	_top_quest_label.add_theme_font_size_override("font_size", 12)
-	_top_quest_label.add_theme_color_override("font_color", Color(0.94, 0.88, 0.74))
+	_top_quest_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.72))
 	id_col.add_child(_top_quest_label)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbox.add_child(spacer)
 
+	# Styled Gold Coin Pouch Pill
+	var gold_pill := PanelContainer.new()
+	var gp_st := _make_panel_style(Color(0.24, 0.17, 0.08, 0.95), Color(0.96, 0.78, 0.28), 10, 2)
+	gp_st.content_margin_left = 10; gp_st.content_margin_right = 10; gp_st.content_margin_top = 4; gp_st.content_margin_bottom = 4
+	gold_pill.add_theme_stylebox_override("panel", gp_st)
+	hbox.add_child(gold_pill)
+
 	_top_gold_label = Label.new()
 	_top_gold_label.add_theme_font_size_override("font_size", 15)
-	_top_gold_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
-	hbox.add_child(_top_gold_label)
+	_top_gold_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.34))
+	gold_pill.add_child(_top_gold_label)
 
-	var b_party := _make_btn("Party")
+	# Rich Color-Coded RPG Navigation Tabs (Mouse wheel / pinch handles zoom — zero Z-/Z+ buttons!)
+	var b_party := _make_btn("Wildkin", Color(0.22, 0.34, 0.20), Color(0.68, 0.86, 0.50))
 	b_party.pressed.connect(open_party_modal)
 	hbox.add_child(b_party)
 
-	var b_pack := _make_btn("Pack")
+	var b_pack := _make_btn("Bag", Color(0.32, 0.22, 0.12), Color(0.88, 0.70, 0.36))
 	b_pack.pressed.connect(open_pack_modal)
 	hbox.add_child(b_pack)
 
-	var b_skills := _make_btn("Skills")
+	var b_skills := _make_btn("Skills", Color(0.18, 0.26, 0.38), Color(0.56, 0.78, 0.96))
 	b_skills.pressed.connect(open_skills_modal)
 	hbox.add_child(b_skills)
 
-	var b_zout := _make_btn("Z-")
-	b_zout.tooltip_text = "Zoom Camera Out"
-	b_zout.pressed.connect(func(): zoom_delta_requested.emit(0.32))
-	hbox.add_child(b_zout)
+	_top_sky_btn = _make_btn("Day", Color(0.26, 0.22, 0.34), Color(0.76, 0.72, 0.92))
+	_top_sky_btn.tooltip_text = "Cycle Time of Day (Day / Dusk / Night)"
+	_top_sky_btn.pressed.connect(func(): time_cycle_requested.emit())
+	hbox.add_child(_top_sky_btn)
 
-	var b_zin := _make_btn("Z+")
-	b_zin.tooltip_text = "Zoom Camera In"
-	b_zin.pressed.connect(func(): zoom_delta_requested.emit(-0.32))
-	hbox.add_child(b_zin)
-
-	var b_time := _make_btn("Sky")
-	b_time.pressed.connect(func(): time_cycle_requested.emit())
-	hbox.add_child(b_time)
-
-	var b_pad := _make_btn("Pad")
+	var b_pad := _make_btn("Pad", Color(0.22, 0.19, 0.16), Color(0.66, 0.58, 0.44))
 	b_pad.tooltip_text = "Toggle Touch Controls (Android / Mobile)"
 	b_pad.pressed.connect(_toggle_touch_pad)
 	hbox.add_child(b_pad)
 
-	var b_save := _make_btn("Save", Color(0.18, 0.34, 0.22))
+	var b_save := _make_btn("Save", Color(0.16, 0.36, 0.24), Color(0.54, 0.86, 0.62))
 	b_save.pressed.connect(func():
 		GameState.save_game()
 		show_toast("Adventure saved to journal!")
 	)
 	hbox.add_child(b_save)
 
-	var b_title := _make_btn("Title", Color(0.32, 0.16, 0.14))
+	var b_title := _make_btn("Menu", Color(0.36, 0.16, 0.14), Color(0.88, 0.54, 0.46))
 	b_title.pressed.connect(func():
 		GameState.save_game()
 		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
@@ -265,6 +284,8 @@ func _refresh_top_bar() -> void:
 	_top_name_label.text = "%s (%s)" % [GameState.player_name, GameState.rank]
 	_top_gold_label.text = "%d G" % GameState.gold
 	_top_quest_label.text = "Guide: %s" % GameState.get_active_quest_text()
+	if _top_sky_btn != null:
+		_top_sky_btn.text = GameState.time_of_day.capitalize()
 	var ptex := GameState.load_tex("res://assets/sprites/portrait-%s.png" % GameState.hero_preset)
 	if ptex == null:
 		ptex = GameState.load_tex("res://assets/sprites/portrait-hero-male-1.png")
@@ -389,6 +410,7 @@ func open_dialogue(speaker: String, pages: Array[String], portrait_path: String 
 	_dlg_pages = pages
 	_dlg_page_idx = 0
 	_dlg_buttons = buttons
+	_dlg_opened_msec = Time.get_ticks_msec()
 	var ptex := GameState.load_tex(portrait_path) if not portrait_path.is_empty() else null
 	_dlg_portrait.visible = (ptex != null)
 	if ptex != null:
@@ -397,13 +419,47 @@ func open_dialogue(speaker: String, pages: Array[String], portrait_path: String 
 	_set_modal_open(true)
 	_render_dialogue_page()
 
+func _input(event: InputEvent) -> void:
+	if _dialogue_box == null or not _dialogue_box.visible:
+		return
+	# Small debounce so the initial click that opened the NPC dialogue never immediately skips page 1
+	if Time.get_ticks_msec() - _dlg_opened_msec < 180:
+		return
+	var advance := false
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			# Let dedicated action buttons (Shop / Bond / etc.) receive their own clicks cleanly
+			for child in _dlg_actions.get_children():
+				if child is Button and (child as Button).get_global_rect().has_point(mb.position):
+					return
+			advance = true
+	elif event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and ke.keycode in [KEY_SPACE, KEY_ENTER, KEY_E]:
+			advance = true
+
+	if advance:
+		get_viewport().set_input_as_handled()
+		if _dlg_page_idx < _dlg_pages.size() - 1:
+			_dlg_page_idx += 1
+			_render_dialogue_page()
+		else:
+			close_all_modals()
+
 func _render_dialogue_page() -> void:
 	if _dlg_page_idx < _dlg_pages.size():
 		_dlg_text.text = _dlg_pages[_dlg_page_idx]
 	for c in _dlg_actions.get_children():
 		c.queue_free()
 
+	var hint := Label.new()
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.46, 0.34, 0.20, 0.85))
 	if _dlg_page_idx < _dlg_pages.size() - 1:
+		hint.text = "Click anywhere to continue... (%d/%d)" % [_dlg_page_idx + 1, _dlg_pages.size()]
+		_dlg_actions.add_child(hint)
 		var nxt := _make_btn("Continue ->", Color(0.24, 0.42, 0.24))
 		nxt.pressed.connect(func():
 			_dlg_page_idx += 1
@@ -411,6 +467,8 @@ func _render_dialogue_page() -> void:
 		)
 		_dlg_actions.add_child(nxt)
 	else:
+		hint.text = "Click anywhere to close"
+		_dlg_actions.add_child(hint)
 		for bdef in _dlg_buttons:
 			var cb: Callable = bdef["callback"]
 			var btn := _make_btn(str(bdef["label"]), bdef.get("color", Color(0.24, 0.42, 0.24)))
