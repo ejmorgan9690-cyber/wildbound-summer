@@ -77,6 +77,7 @@ func _trigger_guildhall_cutscene() -> void:
 	hud.play_cutscene("chapter1_lab_bonding", func():
 		GameState.flags["seen_guildhall_cutscene"] = true
 		GameState.save_game()
+		GameState.state_changed.emit()
 		hud.show_toast("Step up to a Starter Pedestal or speak with Guildmaster Aldric to bond with your first Wildkin!")
 	)
 
@@ -1278,12 +1279,20 @@ func _on_interact(target: Dictionary) -> void:
 					{"label": "Bond with Blazeling (Ember)", "color": Color(0.56, 0.22, 0.14), "callback": func(): _complete_bonding("blazeling")},
 					{"label": "Bond with Finspark (Tide)", "color": Color(0.16, 0.38, 0.62), "callback": func(): _complete_bonding("finspark")},
 				]
-				hud.open_dialogue(
-					"Guildmaster Aldric",
-					[
+				var aldric_lines: Array[String] = []
+				if bool(GameState.flags.get("seen_guildhall_cutscene", false)):
+					aldric_lines = [
+						"Go ahead, %s — your Heartshard is already resonating with them! Step up to one of the three Resonance Pedestals to bond with your first Wildkin partner." % GameState.player_name,
+						"Bramblet (Verdant), Blazeling (Ember), and Finspark (Tide) are all waiting eagerly for you — or choose right here if you're ready!",
+					]
+				else:
+					aldric_lines = [
 						"Ah, %s! Welcome to the Wildbound Guildhall. Today marks your Bonding Rite as an Initiate of Solara." % GameState.player_name,
 						"Before you stand three rare starter Wildkin: swift Bramblet (Verdant), fierce Blazeling (Ember), and spirited Finspark (Tide). Which partner calls to you?",
-					],
+					]
+				hud.open_dialogue(
+					"Guildmaster Aldric",
+					aldric_lines,
 					"res://assets/sprites/portrait-aldric.png",
 					choices
 				)

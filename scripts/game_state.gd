@@ -524,6 +524,8 @@ func gain_wildkin_xp(wk: Dictionary, amount: int) -> bool:
 
 func get_active_quest_text() -> String:
 	if not starter_chosen:
+		if bool(flags.get("seen_guildhall_cutscene", false)):
+			return "Step up to a Resonance Pedestal in the Guildhall to bond with Bramblet, Blazeling, or Finspark!"
 		return "Visit Guildmaster Aldric inside the NW Wildbound Guildhall for your Bonding Rite"
 	if not flags.get("harvested_first_fruit", false):
 		return "Shake a fruit tree in Sunmeadow Village to practice Harvesting"
