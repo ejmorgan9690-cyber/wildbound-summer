@@ -259,7 +259,7 @@ const BUILDING_DOORS: Array[Dictionary] = [
 	{"id": "talia_cottage", "name": "Baker Talia's Hearth Bakery", "door_xz": Vector2(16.0, -1.6), "exit_xz": Vector2(15.8, 0.2)},
 	{"id": "sunmeadow_home", "name": "Your Home Cottage", "door_xz": Vector2(-24.8, -13.2), "exit_xz": Vector2(-24.6, -11.4)},
 	{"id": "rowan_cottage", "name": "Carpenter Rowan's Cottage", "door_xz": Vector2(-33.0, -4.4), "exit_xz": Vector2(-32.4, -2.5)},
-	{"id": "kael_home", "name": "Kael's Family Cottage", "door_xz": Vector2(-29.2, 5.4), "exit_xz": Vector2(-29.0, 3.6)},
+	{"id": "kael_home", "name": "Kael's Family Cottage", "door_xz": Vector2(-29.4, 5.8), "exit_xz": Vector2(-28.3, 5.1)},
 	{"id": "orin_cottage", "name": "Keeper Orin's Lore Cottage", "door_xz": Vector2(24.6, -15.4), "exit_xz": Vector2(24.6, -13.6)},
 	{"id": "fern_cottage", "name": "Herbalist Fern's Cottage", "door_xz": Vector2(33.0, -7.0), "exit_xz": Vector2(32.8, -5.0)},
 	{"id": "pip_cottage", "name": "Miller Pip's Cottage", "door_xz": Vector2(32.0, 4.4), "exit_xz": Vector2(31.8, 2.5)},

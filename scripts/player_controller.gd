@@ -6,6 +6,7 @@ class_name PlayerController
 # walking over angled 3D bridges, riverbank safety, and side-by-side bench sitting.
 
 signal interact_triggered(target: Dictionary)
+signal interactable_clicked(target: Dictionary)
 signal nearest_prompt_changed(prompt_text: String)
 signal wild_grass_step
 
@@ -320,40 +321,53 @@ func _unhandled_input(event: InputEvent) -> void:
 func _handle_world_click(screen_pos: Vector2) -> void:
 	if _camera == null:
 		return
-	var ray_from := _camera.project_ray_origin(screen_pos)
-	var ray_dir := _camera.project_ray_normal(screen_pos)
-	var ray_to := ray_from + ray_dir * 160.0
-
-	var space := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(ray_from, ray_to)
-	query.exclude = [get_rid()]
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return
-
-	var hit_pos: Vector3 = hit["position"]
 	if is_sitting:
 		stand_up_from_bench()
 
-	# Check if user clicked near a specific door, bench, NPC, tree, waystone, or fishing spot
-	var clicked_obj := _find_clicked_interactable(hit_pos)
+	# 1. Screen-Space Direct NPC Body Click Check FIRST (clicking hat, face, torso, OR boots always hits the NPC!)
+	var clicked_obj := _find_screen_clicked_npc(screen_pos)
+	var hit_pos := Vector3.ZERO
 	if not clicked_obj.is_empty():
+		var live_xz: Vector2 = clicked_obj["pos_xz"]
+		var npc_y: float = float(clicked_obj.get("pos_y", global_position.y))
+		hit_pos = Vector3(live_xz.x, npc_y, live_xz.y)
+	else:
+		var ray_from := _camera.project_ray_origin(screen_pos)
+		var ray_dir := _camera.project_ray_normal(screen_pos)
+		var ray_to := ray_from + ray_dir * 160.0
+		var space := get_world_3d().direct_space_state
+		var query := PhysicsRayQueryParameters3D.create(ray_from, ray_to)
+		query.exclude = [get_rid()]
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return
+		hit_pos = hit["position"]
+		clicked_obj = _find_clicked_interactable(hit_pos)
+
+	if not clicked_obj.is_empty():
+		interactable_clicked.emit(clicked_obj)
 		var walk_xz: Vector2 = clicked_obj.get("walk_xz", clicked_obj["pos_xz"])
-		# Live NPCs can roam! Walk right in front of their LIVE position so you meet them face-to-face!
+		var ring_xz: Vector2 = clicked_obj.get("ring_xz", clicked_obj["pos_xz"])
+		var ring_y: float = float(clicked_obj.get("pos_y", maxf(hit_pos.y, 0.0)))
+
+		# For NPCs: ALWAYS approach cleanly to a visible side/front face-to-face spot (NEVER behind their back!)
 		if str(clicked_obj.get("kind", "")) == "npc":
 			var live_pos: Vector2 = clicked_obj["pos_xz"]
-			var approach_dir := (Vector2(global_position.x, global_position.z) - live_pos)
-			if approach_dir.length() < 0.1:
-				approach_dir = Vector2(0.0, 1.0)
-			else:
-				approach_dir = approach_dir.normalized()
-			walk_xz = live_pos + approach_dir * 1.35
-		var dest := Vector3(walk_xz.x, hit_pos.y, walk_xz.y)
+			ring_xz = live_pos
+			walk_xz = _compute_npc_face_to_face_spot(clicked_obj, live_pos)
+			# If already standing right beside/in front of them, face each other & talk immediately!
+			var p_xz := Vector2(global_position.x, global_position.z)
+			if p_xz.distance_to(walk_xz) <= 0.85 or (p_xz.distance_to(live_pos) <= 1.75 and p_xz.y >= live_pos.y - 0.10):
+				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.06, ring_xz.y)
+				_target_ring.visible = true
+				_execute_interaction(clicked_obj)
+				return
+
+		var dest := Vector3(walk_xz.x, ring_y, walk_xz.y)
 		_set_click_destination(dest)
 		_pending_interact = clicked_obj
-		# Place glowing gold click ring precisely on the target's base/doorstep!
-		var ring_xz: Vector2 = clicked_obj.get("ring_xz", clicked_obj["pos_xz"])
-		_target_ring.global_position = Vector3(ring_xz.x, maxf(hit_pos.y, 0.0) + 0.06, ring_xz.y)
+		# Place glowing gold click ring directly on the NPC's feet / target doorstep!
+		_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.06, ring_xz.y)
 		_target_ring.visible = true
 		return
 
@@ -362,6 +376,49 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	_set_click_destination(hit_pos)
 	_target_ring.global_position = hit_pos + Vector3(0.0, 0.06, 0.0)
 	_target_ring.visible = true
+
+func _compute_npc_face_to_face_spot(npc_item: Dictionary, live_pos: Vector2) -> Vector2:
+	# Angler Barnaby holds a long fishing rod extending east over the river -> always stand to his NW/left side!
+	if str(npc_item.get("id", "")) == "angler_barnaby":
+		return live_pos + Vector2(-1.40, -0.25)
+	var rel := Vector2(global_position.x, global_position.z) - live_pos
+	# Keep player either beside (slightly front-left / front-right) or directly in front (+Z), NEVER behind (-Z)!
+	if rel.x < -0.35:
+		return live_pos + Vector2(-1.38, 0.30)
+	elif rel.x > 0.35:
+		return live_pos + Vector2(1.38, 0.30)
+	else:
+		return live_pos + Vector2(0.0, 1.38)
+
+func _find_screen_clicked_npc(screen_pos: Vector2) -> Dictionary:
+	if _camera == null:
+		return {}
+	var best: Dictionary = {}
+	var best_score := 99999.0
+	for item in interactables:
+		if str(item.get("kind", "")) != "npc":
+			continue
+		var pos_xz: Vector2 = item["pos_xz"]
+		var py: float = float(item.get("pos_y", 0.0))
+		var base_w := Vector3(pos_xz.x, py, pos_xz.y)
+		var head_w := Vector3(pos_xz.x, py + 2.30, pos_xz.y)
+		if _camera.is_position_behind(base_w):
+			continue
+		var base_s := _camera.unproject_position(base_w)
+		var head_s := _camera.unproject_position(head_w)
+		var body_h := maxf(48.0, absf(base_s.y - head_s.y))
+		var half_w := clampf(body_h * 0.42, 28.0, 68.0)
+		var min_x := minf(base_s.x, head_s.x) - half_w
+		var max_x := maxf(base_s.x, head_s.x) + half_w
+		var min_y := minf(head_s.y, base_s.y) - 14.0
+		var max_y := maxf(head_s.y, base_s.y) + 16.0
+		if screen_pos.x >= min_x and screen_pos.x <= max_x and screen_pos.y >= min_y and screen_pos.y <= max_y:
+			var center_s := Vector2((min_x + max_x) * 0.5, (min_y + max_y) * 0.5)
+			var score := screen_pos.distance_to(center_s)
+			if score < best_score:
+				best_score = score
+				best = item
+	return best
 
 func _set_click_destination(dest: Vector3) -> void:
 	if pathfinder != null and not is_interior_mode:
@@ -466,7 +523,8 @@ func _physics_process(delta: float) -> void:
 				var wp: Vector3 = _path_waypoints[0]
 				var to_wp := Vector2(wp.x - global_position.x, wp.z - global_position.z)
 				var is_last := (_path_waypoints.size() == 1)
-				var arrive_r := (0.92 if not _pending_interact.is_empty() else 0.36) if is_last else 0.48
+				var is_npc_pend := (not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "npc")
+				var arrive_r := (0.38 if is_npc_pend else (0.88 if not _pending_interact.is_empty() else 0.36)) if is_last else 0.48
 				if to_wp.length() <= arrive_r:
 					_path_waypoints.pop_front()
 				else:
@@ -586,8 +644,12 @@ func _physics_process(delta: float) -> void:
 			if _hero_model.has_method("advance_stride"):
 				_hero_model.advance_stride(0.0, 0.0, delta)
 
-	# Pulse Click Ring
+	# Keep glowing gold Click Ring locked directly onto a clicked NPC's feet while walking up to them!
 	if _target_ring.visible:
+		if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "npc":
+			var rxz: Vector2 = _pending_interact["pos_xz"]
+			var ry: float = float(_pending_interact.get("pos_y", 0.0))
+			_target_ring.global_position = Vector3(rxz.x, ry + 0.06, rxz.y)
 		var s := 1.0 + sin(Time.get_ticks_msec() * 0.009) * 0.12
 		_target_ring.scale = Vector3(s, 1.0, s)
 

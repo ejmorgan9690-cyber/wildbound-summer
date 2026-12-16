@@ -17,6 +17,11 @@ var _npc_agents: Array[Dictionary] = []
 var _occluders: Array[Dictionary] = []
 var _street_lamps: Array[Dictionary] = []
 var _talking_npc_id: String = ""
+var _barnaby_line_mesh: ImmediateMesh = null
+var _barnaby_bobber: Node3D = null
+var _barnaby_ripple: MeshInstance3D = null
+var _barnaby_sprite: Sprite3D = null
+var _barnaby_bobber_base: Vector3 = Vector3(-17.80, -0.56, 9.25)
 var _tex_cow_stand: Texture2D = null
 var _tex_cow_graze: Texture2D = null
 var _tex_cow_walk: Texture2D = null
@@ -93,6 +98,7 @@ func _ready() -> void:
 	)
 	player.nearest_prompt_changed.connect(hud.set_prompt_text)
 	player.interact_triggered.connect(_on_player_interact)
+	player.interactable_clicked.connect(_on_interactable_clicked)
 	player.wild_grass_step.connect(_on_wild_grass_encounter)
 
 	# Populate living village NPCs, interactive triggers, grazing farm animals, lamps & see-through occluders
@@ -257,8 +263,10 @@ func _spawn_village_npcs() -> void:
 			],
 		},
 		{
-			"id": "angler_barnaby", "name": "Angler Barnaby", "sprite": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png",
-			"pos_xz": Vector2(-21.5, 7.0), "height": 2.30,
+			"id": "angler_barnaby", "name": "Angler Barnaby",
+			"sprite": "res://assets/sprites/npc_hd2d/npc-angler-barnaby-fishing.png",
+			"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png",
+			"pos_xz": Vector2(-21.2, 7.5), "height": 2.30, "foot_cx_px": 98.3, "yaw_deg": -14.0,
 			"lines": [
 				"Best fishing in Solara is right here along this sunny bend of Sunmeadow River! Click the shoreline by the mooring stone or press E near the water to cast your line.",
 				"Reel in when the bobber hits the green zone — you'll land Sunmeadow Trout, Golden Carp, or even hook a wild aquatic Wildkin!",
@@ -300,8 +308,10 @@ func _spawn_village_npcs() -> void:
 			sp.texture = tex
 			sp.pixel_size = float(nd["height"]) / maxf(1.0, float(tex.get_height()))
 			sp.centered = false
-			sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
-		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			var custom_cx := float(nd.get("foot_cx_px", -1.0))
+			var off_x := -custom_cx if custom_cx > 0.0 else -float(tex.get_width()) * 0.5
+			sp.offset = Vector2(off_x, 0.0)
+		sp.rotation_degrees = Vector3(-18.0, float(nd.get("yaw_deg", 0.0)), 0.0)
 		sp.position = Vector3(0.0, -0.04, 0.0)
 		sp.shaded = true
 		sp.double_sided = true
@@ -311,6 +321,11 @@ func _spawn_village_npcs() -> void:
 		sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		holder.add_child(sp)
+
+		# Live 3D taut fishing line + floating red-and-white cork bobber + water ripple in Sunmeadow River for Angler Barnaby!
+		if str(nd["id"]) == "angler_barnaby":
+			_barnaby_sprite = sp
+			_build_barnaby_fishing_rig(npc_root)
 
 		var ao := MeshInstance3D.new()
 		ao.name = "ContactAO"
@@ -333,9 +348,10 @@ func _spawn_village_npcs() -> void:
 			"id": nd["id"],
 			"label": "Talk to %s" % nd["name"],
 			"pos_xz": xz,
-			"walk_xz": xz + Vector2(0.0, 1.25),
+			"pos_y": holder.position.y,
+			"walk_xz": xz + Vector2(0.0, 1.35),
 			"ring_xz": xz,
-			"click_radius": 1.5,
+			"click_radius": 1.65,
 			"npc_data": nd,
 		}
 		player.interactables.append(inter_entry)
@@ -378,7 +394,118 @@ func _spawn_village_npcs() -> void:
 			"dir4": "down",
 			"stationary": stationary,
 			"phase": randf_range(0.0, TAU),
+			"highlight_timer": 0.0,
 		})
+
+func _build_barnaby_fishing_rig(parent: Node3D) -> void:
+	# Taut crisp fishing line connecting exact rod tip -> floating cork bobber in Sunmeadow River!
+	_barnaby_line_mesh = ImmediateMesh.new()
+	var line_mi := MeshInstance3D.new()
+	line_mi.name = "BarnabyFishingLine"
+	line_mi.mesh = _barnaby_line_mesh
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color(0.95, 0.98, 1.0, 0.88)
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	line_mi.material_override = lmat
+	line_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(line_mi)
+
+	# Floating Red-and-White Cork Fishing Bobber sitting right on the river surface!
+	_barnaby_bobber = Node3D.new()
+	_barnaby_bobber.name = "BarnabyBobber"
+	_barnaby_bobber.position = _barnaby_bobber_base
+	parent.add_child(_barnaby_bobber)
+
+	var top_sp := MeshInstance3D.new()
+	var sm_top := SphereMesh.new()
+	sm_top.radius = 0.085; sm_top.height = 0.14; sm_top.radial_segments = 12; sm_top.rings = 8
+	top_sp.mesh = sm_top
+	top_sp.position = Vector3(0.0, 0.05, 0.0)
+	var red_mat := StandardMaterial3D.new()
+	red_mat.albedo_color = Color(0.92, 0.18, 0.14)
+	red_mat.roughness = 0.35
+	top_sp.material_override = red_mat
+	_barnaby_bobber.add_child(top_sp)
+
+	var bot_sp := MeshInstance3D.new()
+	var sm_bot := SphereMesh.new()
+	sm_bot.radius = 0.082; sm_bot.height = 0.12; sm_bot.radial_segments = 12; sm_bot.rings = 8
+	bot_sp.mesh = sm_bot
+	bot_sp.position = Vector3(0.0, -0.02, 0.0)
+	var wht_mat := StandardMaterial3D.new()
+	wht_mat.albedo_color = Color(0.98, 0.96, 0.92)
+	wht_mat.roughness = 0.40
+	bot_sp.material_override = wht_mat
+	_barnaby_bobber.add_child(bot_sp)
+
+	# Expanding translucent water ripple ring right around the floating bobber!
+	_barnaby_ripple = MeshInstance3D.new()
+	_barnaby_ripple.name = "BarnabyWaterRipple"
+	var rip_t := TorusMesh.new()
+	rip_t.inner_radius = 0.16; rip_t.outer_radius = 0.21; rip_t.rings = 20; rip_t.ring_segments = 6
+	_barnaby_ripple.mesh = rip_t
+	_barnaby_ripple.scale = Vector3(1.0, 0.18, 1.0)
+	_barnaby_ripple.position = Vector3(_barnaby_bobber_base.x, -0.55, _barnaby_bobber_base.z)
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.92, 0.98, 1.0, 0.55)
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_barnaby_ripple.material_override = rmat
+	_barnaby_ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(_barnaby_ripple)
+
+func _update_barnaby_fishing_rig(t: float) -> void:
+	if _barnaby_sprite == null or _barnaby_line_mesh == null or _barnaby_bobber == null:
+		return
+	# Exact rod tip pixel (812, 370) in 819x512 sprite (from_bottom=142, foot_cx=98.3) -> 3D world space!
+	var px := _barnaby_sprite.pixel_size
+	var tip_local := Vector3((812.0 - 98.3) * px, 142.0 * px, 0.0)
+	var tip_w := _barnaby_sprite.to_global(tip_local)
+
+	# Gentle natural river bobbing + occasional fish nibble dip!
+	var nibble := maxf(0.0, sin(t * 0.65)) * maxf(0.0, sin(t * 9.5)) * 0.05
+	var bob_y := _barnaby_bobber_base.y + sin(t * 2.6) * 0.025 - nibble
+	var bob_x := _barnaby_bobber_base.x + sin(t * 1.1) * 0.04
+	var bob_z := _barnaby_bobber_base.z + cos(t * 1.3) * 0.03
+	var bob_pos := Vector3(bob_x, bob_y, bob_z)
+	_barnaby_bobber.global_position = bob_pos
+
+	# Draw crisp thin 2-triangle ribbon fishing line with natural gentle catenary sag from rod tip to bobber!
+	_barnaby_line_mesh.clear_surfaces()
+	_barnaby_line_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var segs := 8
+	var half_thick := 0.011
+	var p0 := tip_w
+	var p1 := bob_pos + Vector3(0.0, 0.07, 0.0)
+	for s_i in range(segs + 1):
+		var u := float(s_i) / float(segs)
+		var pt := p0.lerp(p1, u)
+		pt.y -= sin(u * PI) * 0.08 # Realistic gentle fishing-line slack curve!
+		_barnaby_line_mesh.surface_add_vertex(pt + Vector3(-half_thick, 0.0, 0.0))
+		_barnaby_line_mesh.surface_add_vertex(pt + Vector3(half_thick, 0.0, 0.0))
+	_barnaby_line_mesh.surface_end()
+
+	if _barnaby_ripple != null:
+		var rc := fposmod(t * 0.65, 1.0)
+		var rs := 0.65 + rc * 1.65
+		_barnaby_ripple.global_position = Vector3(bob_x, -0.555, bob_z)
+		_barnaby_ripple.scale = Vector3(rs, 0.16, rs)
+		var rmat := _barnaby_ripple.material_override as StandardMaterial3D
+		if rmat != null:
+			rmat.albedo_color.a = (1.0 - rc) * 0.58
+
+func _on_interactable_clicked(target: Dictionary) -> void:
+	if str(target.get("kind", "")) != "npc":
+		return
+	var tid: String = str(target.get("id", ""))
+	for ag in _npc_agents:
+		if str(ag["id"]) == tid:
+			# Instantly light up the clicked NPC for ~0.5s AND pause roaming so the player walks right up to them!
+			ag["highlight_timer"] = 0.52
+			ag["wait_timer"] = maxf(float(ag["wait_timer"]), 3.5)
+			break
 
 func _register_world_interactables() -> void:
 	# 1. All 11 Enterable Building Doors (click right on the doorway or walk up and press E!)
@@ -497,7 +624,8 @@ func _on_player_interact(target: Dictionary) -> void:
 				btns.append({"label": "Browse Herbalist Stall", "callback": func(): hud.open_shop_modal("Herbalist Bram's Remedies", ["herb_tonic", "super_tonic", "earthworm_bait"])})
 			elif shop_type == "bakery":
 				btns.append({"label": "Browse Hearth Bakery", "callback": func(): hud.open_shop_modal("Talia's Hearth Bakery", ["sunberry_tart", "crisp_sunapple"])})
-			hud.open_dialogue(str(nd["name"]), lines_arr, str(nd["sprite"]), btns)
+			var portrait_path: String = str(nd.get("portrait", nd["sprite"]))
+			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 
 		"quest_board":
 			hud.open_dialogue("Sunmeadow Daily Quest Board", [
@@ -605,6 +733,7 @@ func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	_update_farm_animals(delta, t)
 	_update_living_npcs(delta, t)
+	_update_barnaby_fishing_rig(t)
 	_update_occlusion_fade(delta)
 
 	# Subtle living lantern flame flicker at Dusk & Night
@@ -700,28 +829,38 @@ func _update_farm_animals(delta: float, t: float) -> void:
 					sp.flip_h = (steer.x < 0.0)
 
 				# Advance REAL 4-frame animated hoof/leg walk cycle synced to actual distance walked!
+				# Hooves stay 100% planted on the ground — ZERO vertical hovering or rocking!
 				var stride_cycle := 0.85 if kind == "chicken" else 1.85
 				var wp := fposmod(float(a["walk_phase"]) + (actual_step / stride_cycle) * 4.0, 4.0)
 				a["walk_phase"] = wp
 				var walk_sheet := _tex_cow_walk if kind == "cow" else (_tex_horse_walk if kind == "horse" else _tex_hen_walk)
 				_set_animal_walk_frame(sp, walk_sheet, int(floor(wp)) % 4, float(a["walk_h"]))
-				sp.position.y = -0.06 + absf(sin(wp * PI * 0.5)) * (0.025 if kind == "chicken" else 0.018)
+				sp.position.y = -0.06
 				sp.rotation_degrees.z = 0.0
+				sp.scale = Vector3.ONE
 		else:
-			if state == "graze":
-				sp.rotation_degrees.z = sin(t * 2.6 + phase) * 2.2
-				sp.scale.y = 1.0 + sin(t * 2.2 + phase) * 0.016
-			elif state == "peck":
-				var pk := maxf(0.0, sin(t * 6.5 + phase))
-				sp.rotation_degrees.z = (-1.0 if sp.flip_h else 1.0) * pk * 6.5
-				sp.scale.y = 1.0 - pk * 0.035
-			else:
-				sp.rotation_degrees.z = sin(t * 0.9 + phase) * 1.2
-				sp.scale.y = 1.0 + sin(t * 1.8 + phase) * 0.012
+			# Grounded natural standing / grazing / pecking (hooves & feet stay planted solidly — ZERO rocking/hovering!)
+			sp.position.y = -0.06
+			sp.rotation_degrees.z = 0.0
+			sp.scale = Vector3.ONE
 
 			if float(a["timer"]) <= 0.0:
-				sp.scale = Vector3.ONE
-				sp.rotation_degrees.z = 0.0
+				# Cows alternate naturally between standing upright -> lowering head to graze -> strolling!
+				if kind == "cow" and state == "idle" and randf() < 0.55:
+					a["state"] = "graze"
+					a["timer"] = randf_range(4.0, 7.5)
+					_set_animal_single_tex(sp, _tex_cow_graze, float(a["graze_h"]))
+					continue
+				if kind == "cow" and state == "graze" and randf() < 0.45:
+					a["state"] = "idle"
+					a["timer"] = randf_range(2.8, 5.2)
+					_set_animal_single_tex(sp, _tex_cow_stand, float(a["base_h"]))
+					continue
+				if kind == "chicken" and state == "idle" and randf() < 0.55:
+					a["state"] = "peck"
+					a["timer"] = randf_range(1.8, 3.6)
+					_set_animal_single_tex(sp, _tex_hen_peck, float(a["peck_h"]))
+					continue
 				var cur := Vector2(node.position.x, node.position.z)
 				var rad := 2.4 if kind == "chicken" else 3.6
 				# Pick a clear non-overlapping destination inside the pasture!
@@ -774,6 +913,9 @@ func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 	var sp: Sprite3D = ag["sprite"]
 	if sp == null:
 		return
+	# Keep Angler Barnaby holding his long fishing rod angled out over the river!
+	if str(ag["id"]) == "angler_barnaby":
+		return
 	if ag["walk_tex"] != null:
 		var d4 := "down"
 		if absf(dx) > absf(dz) * 1.15:
@@ -796,6 +938,8 @@ func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 				sp.flip_h = (dx < 0.0)
 
 func _update_living_npcs(delta: float, t: float) -> void:
+	var base_mod := Color(1.0, 0.96, 0.89, 1.0)
+	var flash_mod := Color(1.78, 1.65, 1.28, 1.0)
 	for i in range(_npc_agents.size()):
 		var ag: Dictionary = _npc_agents[i]
 		var node: Node3D = ag["node"]
@@ -805,7 +949,17 @@ func _update_living_npcs(delta: float, t: float) -> void:
 		if node == null or sp == null:
 			continue
 
-		node.scale.y = 1.0 + sin(t * 2.2 + phase) * 0.011
+		# Crisp warm click highlight flash when clicked/tapped (shows immediately that the NPC was selected!)
+		var ht: float = float(ag.get("highlight_timer", 0.0))
+		if ht > 0.0:
+			ht = maxf(0.0, ht - delta)
+			ag["highlight_timer"] = ht
+			var glow_k := sin(clampf(ht / 0.52, 0.0, 1.0) * PI)
+			sp.modulate = base_mod.lerp(flash_mod, glow_k)
+		else:
+			sp.modulate = base_mod
+
+		node.scale.y = 1.0 + sin(t * 2.2 + phase) * 0.008
 
 		if bool(ag["stationary"]) or str(ag["id"]) == _talking_npc_id or player.input_locked:
 			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
@@ -877,8 +1031,9 @@ func _update_living_npcs(delta: float, t: float) -> void:
 
 			var live_xz := Vector2(node.position.x, node.position.z)
 			inter["pos_xz"] = live_xz
+			inter["pos_y"] = node.position.y
 			inter["ring_xz"] = live_xz
-			inter["walk_xz"] = live_xz + Vector2(0.0, 1.25)
+			inter["walk_xz"] = live_xz + Vector2(0.0, 1.35)
 
 func _update_occlusion_fade(delta: float) -> void:
 	if player == null:
@@ -892,8 +1047,8 @@ func _update_occlusion_fade(delta: float) -> void:
 			continue
 		var bx := node.global_position.x
 		var bz := node.global_position.z
-		# Only fade when the local player is actually tucked behind the structure's roof/back wall!
-		var behind := absf(px - bx) < float(occ["half_w"]) and pz < (bz - 0.90) and pz > (bz - float(occ["depth_z"]))
+		# Only fade when the local player is actually tucked BEHIND the back wall/roof (never on the front doorstep!)
+		var behind := absf(px - bx) < float(occ["half_w"]) and pz < (bz - 2.40) and pz > (bz - float(occ["depth_z"]))
 		var target_tr := 0.58 if behind else 0.0
 		var cur_tr := lerpf(float(occ["cur_tr"]), target_tr, clampf(delta * 9.0, 0.0, 1.0))
 		occ["cur_tr"] = cur_tr

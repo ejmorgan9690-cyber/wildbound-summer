@@ -176,16 +176,14 @@ func _get_road_polylines() -> Array:
 		[1.45, [Vector2(-23.8, 1.3), Vector2(-24.3, -6.8), Vector2(-24.8, -14.2)]],
 		# 6. Carpenter Rowan's Cottage: directly under front door at (-33.0, -4.4)
 		[1.45, [Vector2(-31.8, 0.2), Vector2(-32.5, -2.4), Vector2(-33.1, -5.2)]],
-		# 7. Kael's Cottage: welcoming walkway curving OUT IN FRONT OF the front porch cleanly up to the West Road!
-		[1.45, [Vector2(-29.8, 6.8), Vector2(-27.0, 6.4), Vector2(-26.2, 3.8), Vector2(-26.6, 1.0)]],
-		# Scenic riverbank footpath spur down to Angler Barnaby's sunny open fishing spot
-		[1.25, [Vector2(-21.5, 1.4), Vector2(-21.4, 7.2)]],
+		# 7. Kael's Cottage: clean direct footpath straight out from the front stone step up to the West Road!
+		[1.18, [Vector2(-29.4, 5.8), Vector2(-27.8, 4.9), Vector2(-26.8, 3.0), Vector2(-26.6, 1.2)]],
 		# 8. Keeper Orin's Cottage: cleanly east of Talia's Bakery, directly under stone steps at (+24.6, -15.4)
 		[1.45, [Vector2(24.5, 1.4), Vector2(24.6, -7.2), Vector2(24.6, -16.4)]],
 		# 9. Herbalist Fern's Cottage: directly under stone steps at (+33.0, -7.0)
 		[1.45, [Vector2(32.5, 0.4), Vector2(32.8, -3.6), Vector2(33.0, -7.8)]],
-		# 10. Miller Pip's Cottage: welcoming walkway curving OUT IN FRONT OF the front porch cleanly up to the East Road!
-		[1.45, [Vector2(32.2, 6.0), Vector2(29.4, 5.6), Vector2(28.8, 3.2), Vector2(29.2, 0.8)]],
+		# 10. Miller Pip's Cottage: clean direct footpath straight out from the front stone step up to the East Road!
+		[1.18, [Vector2(32.1, 4.8), Vector2(30.4, 4.0), Vector2(29.4, 2.4), Vector2(29.2, 0.8)]],
 
 		# === TWIN ANGLED BRIDGES (+-42 deg) & CLEAN SOUTHERN FARMLANDS ROADS ===
 		# SW Bridge Landings: Peninsula (-7.85, 7.4) <-> Farmlands Bank (-14.55, 13.4)
@@ -224,10 +222,10 @@ func _bake_splat_texture() -> ImageTexture:
 		[Vector2(16.0, -2.0), 2.3],   # 4. Baker Talia's Bakery porch
 		[Vector2(-24.8, -13.4), 2.3], # 5. Your Home Cottage doorstep
 		[Vector2(-33.0, -4.4), 2.3],  # 6. Carpenter Rowan's Cottage doorstep
-		[Vector2(-29.6, 6.4), 2.4],   # 7. Kael's Cottage doorstep
+		[Vector2(-29.4, 5.8), 1.45],  # 7. Kael's Cottage doorstep (neat threshold right at stone step!)
 		[Vector2(24.6, -15.6), 2.3],  # 8. Keeper Orin's Cottage doorstep
 		[Vector2(33.0, -7.0), 2.3],   # 9. Herbalist Fern's Cottage doorstep
-		[Vector2(32.2, 5.6), 2.4],    # 10. Miller Pip's Cottage doorstep
+		[Vector2(32.1, 4.8), 1.45],   # 10. Miller Pip's Cottage doorstep (neat threshold right at stone step!)
 		[Vector2(-16.6, 22.0), 3.0],  # 11. Sunmeadow Red Barn double-door threshold!
 		[Vector2(-15.2, 22.4), 2.5],  # Red Barn right-door flare
 	]
@@ -1273,8 +1271,8 @@ func _build_trees_and_props(parent: Node3D) -> void:
 	_place_hd2d_sprite(parent, "ClotheslineSW", "res://assets/sprites/prop-clothesline.png", Vector2(-24.2, 7.6), 2.10, true)
 	_place_hd2d_sprite(parent, "GuildBarrels", "res://assets/sprites/prop-bakery-barrels.png", Vector2(-17.4, -12.4), 1.38, false)
 	_place_hd2d_sprite(parent, "BakeryBarrels", "res://assets/sprites/prop-bakery-barrels.png", Vector2(14.0, -1.6), 1.38, true)
-	# Relocated Mooring Stone right on the sunny open West Riverbank beside Angler Barnaby!
-	_place_hd2d_sprite(parent, "MooringStone", "res://assets/sprites/prop-mooring-stone.png", Vector2(-19.8, 7.5), 1.15, false)
+	# Mooring Stone planted cleanly on open dry meadow grass east of Angler Barnaby (clear of clothesline & water!)
+	_place_hd2d_sprite(parent, "MooringStone", "res://assets/sprites/prop-mooring-stone.png", Vector2(-17.2, 5.8), 1.15, false)
 
 	# Natural Ground Life Scatter: wild weed tufts, fallen oak branches near trees, mossy pebbles & wildflowers!
 	var scatter_specs := [
@@ -1329,7 +1327,7 @@ func _build_trees_and_props(parent: Node3D) -> void:
 
 	# Wildflower Bushes strictly on dry meadow grass (natural waist-high scale!)
 	var bush_pts := [
-		Vector2(-15.5, -10.0), Vector2(15.5, -10.0), Vector2(-22.0, 4.6), Vector2(22.0, 4.4),
+		Vector2(-15.5, -10.0), Vector2(15.5, -10.0), Vector2(-24.4, 4.6), Vector2(22.0, 4.4),
 		Vector2(-8.2, 17.8), Vector2(8.2, 17.8), Vector2(-28.5, 16.5), Vector2(28.5, 16.5),
 		Vector2(-3.2, 28.5), Vector2(3.8, 28.0), Vector2(-31.5, -15.5), Vector2(31.5, -15.5),
 	]
