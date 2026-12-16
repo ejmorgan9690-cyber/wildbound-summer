@@ -191,6 +191,19 @@ static func _retarget_clip(
 
 			var local_vroid := (parent_dg.inverse() * dg_vroid).orthonormalized()
 			var q_out := local_vroid.get_rotation_quaternion().normalized()
+			# Polish Idle posture: relax arms closer to sides, soften elbows, & lift chin subtly so anime face reads clearly!
+			if src_anim.resource_name == "Idle" or (not is_sit_clip and dst.length > 2.2):
+				var vn: String = str(pinfo["v_name"])
+				if vn == "J_Bip_L_UpperArm":
+					q_out = (Quaternion(Vector3(0, 0, 1), deg_to_rad(8.0)) * q_out).normalized()
+				elif vn == "J_Bip_R_UpperArm":
+					q_out = (Quaternion(Vector3(0, 0, 1), deg_to_rad(-8.0)) * q_out).normalized()
+				elif vn == "J_Bip_L_LowerArm":
+					q_out = (Quaternion(Vector3(0, 1, 0), deg_to_rad(14.0)) * q_out).normalized()
+				elif vn == "J_Bip_R_LowerArm":
+					q_out = (Quaternion(Vector3(0, 1, 0), deg_to_rad(-14.0)) * q_out).normalized()
+				elif vn == "J_Bip_C_Head":
+					q_out = (Quaternion(Vector3(1, 0, 0), deg_to_rad(11.0)) * q_out).normalized()
 			dst.rotation_track_insert_key(int(pinfo["track_idx"]), t, q_out)
 
 		# Retarget Hips translation cleanly (preserve vertical bob & bench drop; remove forward drift)
@@ -207,4 +220,40 @@ static func _retarget_clip(
 				out_hips.y = clampf(out_hips.y, 0.42, 0.56)
 		dst.position_track_insert_key(hips_pos_track, t, out_hips)
 
+	# Retarget Hips translation cleanly (preserve vertical bob & bench drop; remove forward drift)
+	# Also add natural relaxed curled fingers (eliminates stiff flat T-pose paddle hands!)
+	_add_relaxed_finger_tracks(dst, vroid_skel, skel_prefix, src_anim.length)
+
 	return dst
+
+static func _add_relaxed_finger_tracks(dst: Animation, vroid_skel: Skeleton3D, skel_prefix: String, anim_len: float) -> void:
+	# Natural gentle curl on all 30 VRoid finger bones so hands look alive & relaxed!
+	var fingers := ["Index", "Middle", "Ring", "Little"]
+	var curls_deg := [20.0, 30.0, 18.0] # prox, inter, dist
+	for side_i in range(2):
+		var side := "L" if side_i == 0 else "R"
+		# In VRoid T-pose: Left arm extends -X, curl inward is +Z; Right arm extends +X, curl inward is -Z
+		var z_sign := 1.0 if side == "L" else -1.0
+		for fi in range(fingers.size()):
+			var spread := float(fi) * 3.5 # Ring & Little curl slightly more naturally
+			for seg in range(3):
+				var bname := "J_Bip_%s_%s%d" % [side, fingers[fi], seg + 1]
+				if vroid_skel.find_bone(bname) < 0:
+					continue
+				var t_idx := dst.add_track(Animation.TYPE_ROTATION_3D)
+				dst.track_set_path(t_idx, NodePath("%s:%s" % [skel_prefix, bname]))
+				var q := Quaternion(Vector3(0.0, 0.0, 1.0), deg_to_rad((curls_deg[seg] + spread) * z_sign))
+				dst.rotation_track_insert_key(t_idx, 0.0, q)
+				dst.rotation_track_insert_key(t_idx, anim_len, q)
+		# Softly relax thumb inward toward palm
+		for seg in range(3):
+			var tb := "J_Bip_%s_Thumb%d" % [side, seg + 1]
+			if vroid_skel.find_bone(tb) < 0:
+				continue
+			var t_idx := dst.add_track(Animation.TYPE_ROTATION_3D)
+			dst.track_set_path(t_idx, NodePath("%s:%s" % [skel_prefix, tb]))
+			var angle_y := deg_to_rad((-18.0 if seg == 0 else -12.0) * z_sign)
+			var angle_z := deg_to_rad((10.0 if seg > 0 else 6.0) * z_sign)
+			var q := (Quaternion(Vector3.UP, angle_y) * Quaternion(Vector3.BACK, angle_z)).normalized()
+			dst.rotation_track_insert_key(t_idx, 0.0, q)
+			dst.rotation_track_insert_key(t_idx, anim_len, q)

@@ -1,10 +1,10 @@
 class_name HeroModel3D
 extends Node3D
 
-# High-Detail Anime 3D Hero Controller for Wildbound: Chronicles of Solara.
-# Uses high-res VRoid anime 3D rigs (.glb) with hand-painted anime eyes, eyelashes,
-# sculpted layered anime hair, textured MToon 2-band cel-shading, alpha-aware ink outlines,
-# 60 FPS retargeted humanoid animations (Idle / Walk / Run / Sit), and independent Top/Bottom dyes.
+# High-Detail Storybook Anime 3D Hero Controller for Wildbound: Chronicles of Solara.
+# Uses high-res VRoid anime 3D rigs (.glb) styled with warm storybook skin tones, crisp facial
+# features (zero paper-white blow-out!), fantasy two-tone open jackets/vests over cream inner shirts,
+# relaxed curled fingers, heroic JRPG proportions, and 60 FPS retargeted humanoid animations.
 # Drop-in custom VRoid Studio override: place res://assets/models/hero_custom/<preset_id>.glb!
 
 const ANIME_SHADER := preload("res://shaders/anime_toon_3d.gdshader")
@@ -14,94 +14,129 @@ const RetargeterScript := preload("res://scripts/vroid_anim_retargeter.gd")
 
 const PRESET_SPECS := {
 	"hero-male-1": {
-		"glb": "res://assets/models/hero_anime/vroid_male_1.glb",
-		"target_h": 1.86,
-		"skin_tint": Color(1.00, 0.96, 0.92), # Warm fair peach
-		"hair_recolor": 0.78,
-		"hair_color": Color(0.52, 0.30, 0.16), # Spiky chestnut
-		"classic_top": Color(0.18, 0.52, 0.49), # Teal Wayfarer jacket
-		"classic_bottom": Color(0.20, 0.25, 0.35), # Dark slate pants
-		"top_recolor": 0.82,
-		"bot_recolor": 0.78,
-		"accessory": "none",
+		# Wayfarer M1: Open Teal Adventurer Jacket over Cream Shirt + Cargo Pants + Tall Brown Boots + Chestnut Hair!
+		"glb": "res://assets/models/hero_anime/vroid_male_3.glb",
+		"target_h": 1.84,
+		"skin_tint": Color(0.92, 0.78, 0.67), # Warm peach (zero paper-white washout!)
+		"hair_recolor": 0.90,
+		"hair_color": Color(0.55, 0.31, 0.16), # Warm chestnut
+		"classic_top": Color(0.18, 0.50, 0.47), # Teal Wayfarer open jacket
+		"classic_bottom": Color(0.20, 0.25, 0.34), # Dark slate utility pants
+		"top_recolor": 0.92,
+		"bot_recolor": 0.88,
+		"two_tone_top": true,
+		"split_lum": 0.23,
+		"shirt_color": Color(0.93, 0.88, 0.77), # Cream V-neck inner shirt
+		"boot_color": Color(0.42, 0.25, 0.14), # Rich leather adventurer boots
+		"strip_neon_body": false,
+		"accessory": "wayfarer_straps",
 	},
 	"hero-male-2": {
+		# Scout M2: Forest-Green Layered Vest over Cream Shirt + Golden Scarf + Dark Brown Hair + Brown Boots!
 		"glb": "res://assets/models/hero_anime/vroid_male_2.glb",
-		"target_h": 1.86,
-		"skin_tint": Color(0.98, 0.92, 0.86), # Warm light tan
-		"hair_recolor": 0.72,
-		"hair_color": Color(0.28, 0.18, 0.11), # Dark brown hair
-		"classic_top": Color(0.18, 0.45, 0.25), # Forest-green Scout vest
-		"classic_bottom": Color(0.24, 0.22, 0.19), # Dark slate-brown pants
-		"top_recolor": 0.80,
-		"bot_recolor": 0.76,
+		"target_h": 1.84,
+		"skin_tint": Color(0.90, 0.74, 0.62), # Warm light tan
+		"hair_recolor": 0.88,
+		"hair_color": Color(0.28, 0.18, 0.11), # Dark brown parted hair
+		"classic_top": Color(0.18, 0.44, 0.25), # Forest-green Scout vest
+		"classic_bottom": Color(0.26, 0.23, 0.19), # Dark earth-brown pants
+		"top_recolor": 0.90,
+		"bot_recolor": 0.88,
+		"two_tone_top": true,
+		"split_lum": 0.45,
+		"shirt_color": Color(0.94, 0.89, 0.79), # Cream collared inner shirt
+		"boot_color": Color(0.39, 0.23, 0.13),
+		"strip_neon_body": false,
 		"accessory": "golden_scarf",
 	},
 	"hero-male-3": {
+		# Scholar M3: Deep Navy Explorer Coat over Cream Shirt + Rich Warm Brown Skin + Dark Hair & Short Beard!
 		"glb": "res://assets/models/hero_anime/vroid_male_3.glb",
-		"target_h": 1.88,
-		"skin_tint": Color(0.66, 0.48, 0.37), # Rich warm brown skin
-		"hair_recolor": 0.65,
-		"hair_color": Color(0.12, 0.09, 0.08), # Deep espresso hair
+		"target_h": 1.86,
+		"skin_tint": Color(0.62, 0.43, 0.32), # Rich warm brown skin
+		"hair_recolor": 0.85,
+		"hair_color": Color(0.13, 0.10, 0.08), # Deep espresso hair
 		"classic_top": Color(0.16, 0.26, 0.44), # Deep navy Scholar jacket
-		"classic_bottom": Color(0.19, 0.22, 0.29), # Dark scholar pants
-		"top_recolor": 0.74,
-		"bot_recolor": 0.74,
-		"accessory": "none",
+		"classic_bottom": Color(0.19, 0.22, 0.29), # Dark slate trousers
+		"top_recolor": 0.92,
+		"bot_recolor": 0.88,
+		"two_tone_top": true,
+		"split_lum": 0.23,
+		"shirt_color": Color(0.94, 0.89, 0.79),
+		"boot_color": Color(0.34, 0.20, 0.12),
+		"strip_neon_body": false,
+		"accessory": "scholar_beard",
 	},
 	"hero-female-1": {
+		# Wayfarer F1: Cropped Open Teal Jacket over Cream Tunic + High Chestnut Ponytail + Dark Pants + Brown Boots!
 		"glb": "res://assets/models/hero_anime/vroid_female_1.glb",
-		"target_h": 1.78,
-		"skin_tint": Color(1.00, 0.96, 0.92), # Warm fair peach
-		"hair_recolor": 0.72,
-		"hair_color": Color(0.54, 0.31, 0.17), # Warm chestnut hair
-		"classic_top": Color(0.18, 0.52, 0.49), # Teal cropped cardigan/jacket
+		"target_h": 1.76,
+		"skin_tint": Color(0.93, 0.79, 0.68), # Warm fair peach
+		"hair_recolor": 0.88,
+		"hair_color": Color(0.55, 0.31, 0.17), # Warm chestnut hair
+		"classic_top": Color(0.18, 0.50, 0.47), # Teal open adventurer jacket
 		"classic_bottom": Color(0.21, 0.26, 0.36), # Dark slate bottoms
-		"top_recolor": 0.80,
-		"bot_recolor": 0.74,
-		"accessory": "none",
+		"top_recolor": 0.88,
+		"bot_recolor": 0.86,
+		"two_tone_top": false,
+		"split_lum": 0.50,
+		"shirt_color": Color(0.93, 0.88, 0.78),
+		"boot_color": Color(0.42, 0.25, 0.14),
+		"strip_neon_body": true, # Turns dark black inner shirt into warm cream tunic matching portrait!
+		"accessory": "high_ponytail",
 	},
 	"hero-female-2": {
+		# Scout F2: Long Flowing Dark Brown Hair + Cobalt Vest over Cream Sleeves + Dark Bottoms + Brown Boots!
 		"glb": "res://assets/models/hero_anime/vroid_female_2.glb",
-		"target_h": 1.78,
-		"skin_tint": Color(0.99, 0.95, 0.90), # Warm light skin
-		"hair_recolor": 0.74,
-		"hair_color": Color(0.25, 0.15, 0.10), # Deep dark brown long hair
-		"classic_top": Color(0.18, 0.39, 0.70), # Cobalt Scout vest/jacket
-		"classic_bottom": Color(0.22, 0.24, 0.32), # Dark scout bottoms
-		"top_recolor": 0.82,
-		"bot_recolor": 0.76,
+		"target_h": 1.76,
+		"skin_tint": Color(0.92, 0.78, 0.67),
+		"hair_recolor": 0.88,
+		"hair_color": Color(0.25, 0.15, 0.10), # Deep dark brown
+		"classic_top": Color(0.18, 0.38, 0.68), # Cobalt Scout vest
+		"classic_bottom": Color(0.22, 0.24, 0.32),
+		"top_recolor": 0.90,
+		"bot_recolor": 0.88,
+		"two_tone_top": true,
+		"split_lum": 0.48,
+		"shirt_color": Color(0.94, 0.89, 0.79), # Crisp cream inner sleeves
+		"boot_color": Color(0.39, 0.23, 0.13),
+		"strip_neon_body": false,
 		"accessory": "none",
 	},
 	"hero-female-3": {
+		# Scholar F3: Rich Brown Skin + Crimson Vest over Cream Sleeves + Clean Cream Undershirt + Gold Hoops!
 		"glb": "res://assets/models/hero_anime/vroid_female_3.glb",
-		"target_h": 1.80,
-		"skin_tint": Color(0.76, 0.57, 0.45), # Rich warm brown skin (preserves baked tan!)
-		"hair_recolor": 0.68,
-		"hair_color": Color(0.13, 0.09, 0.09), # Deep dark tied-up hair
-		"classic_top": Color(0.68, 0.18, 0.22), # Crimson Scholar jacket
-		"classic_bottom": Color(0.20, 0.22, 0.29), # Dark scholar bottoms
-		"top_recolor": 0.78,
-		"bot_recolor": 0.74,
+		"target_h": 1.78,
+		"skin_tint": Color(0.76, 0.56, 0.43), # Rich warm brown skin
+		"hair_recolor": 0.86,
+		"hair_color": Color(0.13, 0.09, 0.09), # Deep dark braided hair
+		"classic_top": Color(0.66, 0.18, 0.22), # Crimson Scholar jacket
+		"classic_bottom": Color(0.20, 0.22, 0.29),
+		"top_recolor": 0.92,
+		"bot_recolor": 0.88,
+		"two_tone_top": true,
+		"split_lum": 0.44,
+		"shirt_color": Color(0.94, 0.89, 0.79), # Cream sleeves matching portrait!
+		"boot_color": Color(0.38, 0.22, 0.13),
+		"strip_neon_body": true, # Replaces modern neon cyberpunk logo with clean cream linen undershirt!
 		"accessory": "gold_hoops",
 	},
 }
 
-# Exact Top & Bottom dye colors (matched to GameState.OUTFIT_TOP_DYES / OUTFIT_BOTTOM_DYES)
 const TOP_SWATCH_COLORS := {
 	"Classic": Color(-1, -1, -1),
-	"Emerald": Color(0.16, 0.58, 0.32),
-	"Cobalt": Color(0.17, 0.41, 0.76),
-	"Crimson": Color(0.74, 0.18, 0.23),
-	"Sunlit Gold": Color(0.88, 0.64, 0.18),
-	"Amethyst": Color(0.52, 0.26, 0.70),
+	"Emerald": Color(0.16, 0.54, 0.31),
+	"Cobalt": Color(0.18, 0.40, 0.72),
+	"Crimson": Color(0.70, 0.18, 0.22),
+	"Sunlit Gold": Color(0.84, 0.60, 0.17),
+	"Amethyst": Color(0.49, 0.25, 0.66),
 }
 
 const BOTTOM_SWATCH_COLORS := {
 	"Classic": Color(-1, -1, -1),
 	"Indigo": Color(0.18, 0.28, 0.50),
 	"Forest": Color(0.17, 0.38, 0.23),
-	"Burgundy": Color(0.50, 0.16, 0.21),
+	"Burgundy": Color(0.48, 0.16, 0.21),
 	"Khaki": Color(0.68, 0.58, 0.40),
 	"Charcoal": Color(0.21, 0.22, 0.26),
 }
@@ -115,7 +150,7 @@ var _skeleton: Skeleton3D
 var _anim_player: AnimationPlayer
 var _anim_tree: AnimationTree
 var _state_playback: AnimationNodeStateMachinePlayback
-var _outline_width: float = 0.0028
+var _outline_width: float = 0.0026
 
 var _top_mats: Array[ShaderMaterial] = []
 var _bottom_mats: Array[ShaderMaterial] = []
@@ -124,8 +159,7 @@ var _current_state: String = "Idle"
 var _facing_yaw: float = 0.0
 
 func set_outline_width(w: float) -> void:
-	# VRoid meshes are denser/finer than low-poly meshes, so keep outline crisp & sleek
-	_outline_width = clampf(w * 0.52, 0.0018, 0.0038)
+	_outline_width = clampf(w * 0.48, 0.0018, 0.0034)
 	for om in _outline_mats:
 		if is_instance_valid(om):
 			om.set_shader_parameter("outline_width", _outline_width)
@@ -156,7 +190,6 @@ func _rebuild_rig(preset_id: String) -> void:
 	_outline_mats.clear()
 
 	var spec: Dictionary = PRESET_SPECS[preset_id]
-	# Automatic drop-in override if user exports a custom VRoid Studio model!
 	var custom_path := "res://assets/models/hero_custom/%s.glb" % preset_id
 	var glb_path := custom_path if ResourceLoader.exists(custom_path) else str(spec["glb"])
 	var ps := load(glb_path) as PackedScene
@@ -175,15 +208,17 @@ func _rebuild_rig(preset_id: String) -> void:
 		push_error("[HeroModel3D] Skeleton3D missing in %s" % glb_path)
 		return
 
-	# Normalize anime rig height to match consistent heroic storybook proportions
+	# Heroic Storybook JRPG Proportions (slightly sturdier & clearer face/hair readability in Sunmeadow Village!)
 	var head_idx := _skeleton.find_bone("J_Bip_C_Head")
 	var raw_h := 1.62
 	if head_idx >= 0:
 		raw_h = _skeleton.get_bone_global_rest(head_idx).origin.y + 0.16
+		# Gentle JRPG head scale boost (+10%) so anime eyes & hair read clearly from 3/4 gameplay camera!
+		_skeleton.set_bone_pose_scale(head_idx, Vector3(1.10, 1.08, 1.10))
 	var norm_scale := float(spec["target_h"]) / maxf(1.0, raw_h)
-	_rig_root.scale = Vector3.ONE * norm_scale
+	_rig_root.scale = Vector3(norm_scale * 1.07, norm_scale * 0.96, norm_scale * 1.07)
 
-	# Apply textured anime MToon 2-band cel-shader + alpha-aware espresso ink outline
+	# Apply warm storybook MToon cel-shader + alpha-aware espresso ink outline
 	_skin_vroid_materials(_rig_root, spec)
 	_apply_outfit_colors(preset_id)
 
@@ -216,6 +251,11 @@ func _skin_vroid_materials(node: Node, spec: Dictionary) -> void:
 			var hair_rec: float = float(spec["hair_recolor"])
 			var top_rec: float = float(spec["top_recolor"])
 			var bot_rec: float = float(spec["bot_recolor"])
+			var two_tone: bool = bool(spec.get("two_tone_top", false))
+			var split_lum: float = float(spec.get("split_lum", 0.36))
+			var shirt_col: Color = spec.get("shirt_color", Color(0.93, 0.88, 0.78))
+			var boot_col: Color = spec.get("boot_color", Color(0.40, 0.24, 0.14))
+			var strip_neon: bool = bool(spec.get("strip_neon_body", false))
 
 			for s in range(m.get_surface_count()):
 				var orig := m.surface_get_material(s)
@@ -234,6 +274,7 @@ func _skin_vroid_materials(node: Node, spec: Dictionary) -> void:
 				var is_eye_feature := ("Eye" in mname or "Brow" in mname or "Mouth" in mname)
 				var is_eye_glow := ("EyeIris" in mname or "EyeWhite" in mname or "EyeHighlight" in mname)
 				var is_face_skin := ("Face_00_SKIN" in mname)
+				var is_body_skin := ("Body_00_SKIN" in mname)
 				var is_skin := ("SKIN" in mname)
 				var is_hair := ("HAIR" in mname)
 				var is_top := ("Tops" in mname or "Outer" in mname or "Jacket" in mname)
@@ -242,7 +283,7 @@ func _skin_vroid_materials(node: Node, spec: Dictionary) -> void:
 				var is_neck_acc := ("AccessoryNeck" in mname)
 
 				var use_scissor := (orig_tr != BaseMaterial3D.TRANSPARENCY_DISABLED) or is_eye_feature or is_hair or is_top or is_bottom or is_shoes
-				var scissor_val := 0.34 if is_eye_feature else 0.50
+				var scissor_val := 0.30 if is_eye_feature else 0.50
 				sm.set_shader_parameter("use_alpha_scissor", use_scissor)
 				sm.set_shader_parameter("alpha_scissor", scissor_val)
 				sm.set_shader_parameter("is_unlit_eye", is_eye_glow)
@@ -250,39 +291,53 @@ func _skin_vroid_materials(node: Node, spec: Dictionary) -> void:
 
 				if is_skin:
 					sm.set_shader_parameter("tint_color", skin_tint)
+					if is_body_skin and strip_neon:
+						sm.set_shader_parameter("strip_neon_logo", true)
 					if not is_face_skin:
 						sm.next_pass = _make_outline_mat(tex, use_scissor, scissor_val)
 				elif is_hair:
-					sm.set_shader_parameter("recolor_strength", maxf(hair_rec, 0.88))
+					sm.set_shader_parameter("recolor_strength", hair_rec)
 					sm.set_shader_parameter("recolor_target", hair_col)
-					sm.set_shader_parameter("recolor_lum_gain", 1.28)
-					sm.set_shader_parameter("recolor_lum_bias", 0.62)
+					sm.set_shader_parameter("recolor_lum_gain", 1.24)
+					sm.set_shader_parameter("recolor_lum_bias", 0.64)
 					sm.next_pass = _make_outline_mat(tex, use_scissor, scissor_val)
 				elif is_top:
-					sm.set_shader_parameter("recolor_strength", maxf(top_rec, 0.85))
+					sm.set_shader_parameter("recolor_strength", top_rec)
 					sm.set_shader_parameter("recolor_target", spec["classic_top"])
-					sm.set_shader_parameter("recolor_lum_gain", 1.26)
-					sm.set_shader_parameter("recolor_lum_bias", 0.56)
+					sm.set_shader_parameter("recolor_lum_gain", 1.24)
+					sm.set_shader_parameter("recolor_lum_bias", 0.58)
+					if two_tone:
+						sm.set_shader_parameter("use_two_tone_split", true)
+						sm.set_shader_parameter("split_lum_thresh", split_lum)
+						sm.set_shader_parameter("secondary_color", shirt_col)
 					sm.next_pass = _make_outline_mat(tex, use_scissor, scissor_val)
 					_top_mats.append(sm)
 				elif is_bottom:
-					sm.set_shader_parameter("recolor_strength", maxf(bot_rec, 0.88))
+					sm.set_shader_parameter("recolor_strength", bot_rec)
 					sm.set_shader_parameter("recolor_target", spec["classic_bottom"])
-					sm.set_shader_parameter("recolor_lum_gain", 1.24)
+					sm.set_shader_parameter("recolor_lum_gain", 1.22)
 					sm.set_shader_parameter("recolor_lum_bias", 0.66)
 					sm.next_pass = _make_outline_mat(tex, use_scissor, scissor_val)
 					_bottom_mats.append(sm)
 				elif is_neck_acc:
-					# Golden accent tie / collar ribbon
-					sm.set_shader_parameter("recolor_strength", 0.72)
+					sm.set_shader_parameter("recolor_strength", 0.80)
 					sm.set_shader_parameter("recolor_target", Color(0.90, 0.68, 0.22))
 					sm.next_pass = _make_outline_mat(tex, use_scissor, scissor_val)
 				elif is_shoes:
-					sm.set_shader_parameter("tint_color", Color(0.92, 0.85, 0.78))
+					# Warm brown leather adventurer boots matching all 6 portraits!
+					sm.set_shader_parameter("recolor_strength", 0.85)
+					sm.set_shader_parameter("recolor_target", boot_col)
+					sm.set_shader_parameter("recolor_lum_gain", 1.22)
+					sm.set_shader_parameter("recolor_lum_bias", 0.58)
 					sm.next_pass = _make_outline_mat(tex, use_scissor, scissor_val)
-				elif "FaceBrow" in mname:
-					sm.set_shader_parameter("recolor_strength", 0.75)
-					sm.set_shader_parameter("recolor_target", hair_col.darkened(0.25))
+				elif "FaceBrow" in mname or "FaceEyeline" in mname or "FaceEyelash" in mname:
+					sm.set_shader_parameter("tint_color", Color(0.65, 0.50, 0.42))
+				elif "FaceMouth" in mname:
+					sm.set_shader_parameter("tint_color", Color(0.88, 0.62, 0.58))
+				elif "EyeIris" in mname:
+					# Warm expressive amber-brown / dark anime irises matching portraits
+					sm.set_shader_parameter("recolor_strength", 0.62)
+					sm.set_shader_parameter("recolor_target", hair_col.lightened(0.18))
 
 				mi.set_surface_override_material(s, sm)
 
@@ -315,7 +370,7 @@ func _make_solid_toon(col: Color, roughness: float = 0.70, metallic: float = 0.0
 	return sm
 
 func _attach_adventurer_gear(spec: Dictionary) -> void:
-	# 1. Styled Adventurer Leather Backpack attached cleanly to UpperChest (+Z is back in VRoid space!)
+	# 1. Styled Adventurer Leather Backpack + Shoulder Straps attached cleanly to UpperChest
 	var pack_ba := BoneAttachment3D.new()
 	pack_ba.name = "AdventurerBackpack"
 	pack_ba.bone_name = "J_Bip_C_UpperChest" if _skeleton.find_bone("J_Bip_C_UpperChest") >= 0 else "J_Bip_C_Chest"
@@ -326,48 +381,44 @@ func _attach_adventurer_gear(spec: Dictionary) -> void:
 	var roll_mat := _make_solid_toon(Color(0.30, 0.44, 0.30), 0.78, 0.0)
 	var gold_mat := _make_solid_toon(Color(0.90, 0.72, 0.26), 0.28, 0.55)
 
-	# Main rounded pack body
 	var main_pack := MeshInstance3D.new()
 	var pm := BoxMesh.new()
 	pm.size = Vector3(0.24, 0.30, 0.13)
 	main_pack.mesh = pm
 	main_pack.material_override = leather_mat
-	main_pack.position = Vector3(0.0, -0.02, 0.145)
+	main_pack.position = Vector3(0.0, -0.02, 0.15)
 	pack_ba.add_child(main_pack)
 
-	# Top flap lid
 	var flap := MeshInstance3D.new()
 	var fm := BoxMesh.new()
 	fm.size = Vector3(0.255, 0.09, 0.145)
 	flap.mesh = fm
 	flap.material_override = flap_mat
-	flap.position = Vector3(0.0, 0.095, 0.145)
+	flap.position = Vector3(0.0, 0.095, 0.15)
 	pack_ba.add_child(flap)
 
-	# Rolled adventure bedroll on top of backpack
 	var bedroll := MeshInstance3D.new()
 	var bm := CylinderMesh.new()
-	bm.top_radius = 0.048
-	bm.bottom_radius = 0.048
-	bm.height = 0.28
+	bm.top_radius = 0.046
+	bm.bottom_radius = 0.046
+	bm.height = 0.27
 	bm.radial_segments = 14
 	bedroll.mesh = bm
 	bedroll.material_override = roll_mat
-	bedroll.position = Vector3(0.0, 0.165, 0.145)
+	bedroll.position = Vector3(0.0, 0.162, 0.15)
 	bedroll.rotation_degrees = Vector3(0.0, 0.0, 90.0)
 	pack_ba.add_child(bedroll)
 
-	# Two golden clasp buckles on backpack
 	for sx in [-0.065, 0.065]:
 		var buckle := MeshInstance3D.new()
 		var bkm := BoxMesh.new()
 		bkm.size = Vector3(0.032, 0.042, 0.022)
 		buckle.mesh = bkm
 		buckle.material_override = gold_mat
-		buckle.position = Vector3(sx, 0.055, 0.215)
+		buckle.position = Vector3(sx, 0.055, 0.22)
 		pack_ba.add_child(buckle)
 
-	# 2. Preset-specific portrait signature accessories
+	# 2. Preset-specific signature accessories matching the 6 portraits!
 	var acc := str(spec.get("accessory", "none"))
 	if acc == "golden_scarf" and _skeleton.find_bone("J_Bip_C_Neck") >= 0:
 		var scarf_ba := BoneAttachment3D.new()
@@ -394,9 +445,55 @@ func _attach_adventurer_gear(spec: Dictionary) -> void:
 		cm.height = 0.20
 		tail.mesh = cm
 		tail.material_override = scarf_mat
-		tail.position = Vector3(-0.045, -0.08, -0.075)
+		tail.position = Vector3(-0.045, -0.085, -0.075)
 		tail.rotation_degrees = Vector3(-20.0, 0.0, 14.0)
 		scarf_ba.add_child(tail)
+
+	elif acc == "high_ponytail" and _skeleton.find_bone("J_Bip_C_Head") >= 0:
+		# Sculpted high chestnut ponytail matching Wayfarer F1's portrait!
+		var pt_ba := BoneAttachment3D.new()
+		pt_ba.name = "HighPonytail"
+		pt_ba.bone_name = "J_Bip_C_Head"
+		_skeleton.add_child(pt_ba)
+		var hair_mat := _make_solid_toon(spec["hair_color"], 0.56, 0.0)
+		var band_mat := _make_solid_toon(Color(0.82, 0.62, 0.24), 0.45, 0.25)
+
+		var band := MeshInstance3D.new()
+		var btm := TorusMesh.new()
+		btm.inner_radius = 0.024
+		btm.outer_radius = 0.045
+		band.mesh = btm
+		band.material_override = band_mat
+		band.position = Vector3(0.0, 0.175, 0.095)
+		band.rotation_degrees = Vector3(-50.0, 0.0, 0.0)
+		pt_ba.add_child(band)
+
+		var tail := MeshInstance3D.new()
+		var ptm := CapsuleMesh.new()
+		ptm.radius = 0.052
+		ptm.height = 0.28
+		tail.mesh = ptm
+		tail.material_override = hair_mat
+		tail.position = Vector3(0.0, 0.10, 0.155)
+		tail.rotation_degrees = Vector3(-26.0, 0.0, 0.0)
+		pt_ba.add_child(tail)
+
+	elif acc == "scholar_beard" and _skeleton.find_bone("J_Bip_C_Head") >= 0:
+		# Neat short beard along jawline matching Scholar M3's portrait!
+		var bd_ba := BoneAttachment3D.new()
+		bd_ba.name = "ScholarBeard"
+		bd_ba.bone_name = "J_Bip_C_Head"
+		_skeleton.add_child(bd_ba)
+		var beard_mat := _make_solid_toon(spec["hair_color"], 0.80, 0.0)
+		var chin := MeshInstance3D.new()
+		var csm := SphereMesh.new()
+		csm.radius = 0.054
+		csm.height = 0.070
+		chin.mesh = csm
+		chin.material_override = beard_mat
+		chin.position = Vector3(0.0, 0.015, -0.052)
+		chin.scale = Vector3(1.15, 0.78, 0.92)
+		bd_ba.add_child(chin)
 
 	elif acc == "gold_hoops" and _skeleton.find_bone("J_Bip_C_Head") >= 0:
 		var ear_ba := BoneAttachment3D.new()

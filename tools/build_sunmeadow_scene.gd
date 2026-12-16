@@ -368,7 +368,60 @@ func _make_tex_mat(key: String, tex_path: String, tint := Color.WHITE, uv_scale 
 	_mat_cache[key] = m
 	return m
 
-# Places a crisp hand-painted 2.5D Sprite3D seated FLUSH ON TOP of the 3D terrain (ZERO bottom slicing, ZERO fake dark discs!)
+var _bottom_pad_cache: Dictionary = {}
+var _ao_mat_cache: StandardMaterial3D = null
+
+func _get_ao_shadow_mat() -> StandardMaterial3D:
+	if _ao_mat_cache != null:
+		return _ao_mat_cache
+	var sz := 128
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := float(sz) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var dx := (float(x) + 0.5 - half) / half
+			var dy := (float(y) + 0.5 - half) / half
+			var r := sqrt(dx * dx + dy * dy)
+			var a := clampf(1.0 - smoothstep(0.28, 0.98, r), 0.0, 1.0)
+			a = a * a * 0.46
+			img.set_pixel(x, y, Color(0.07, 0.08, 0.04, a))
+	var ao_path := "res://assets/textures/contact_ao_soft.png"
+	img.save_png(ProjectSettings.globalize_path(ao_path))
+	var tex := ImageTexture.create_from_image(img)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ResourceLoader.load(ao_path) if ResourceLoader.exists(ao_path) else tex
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ao_mat_cache = m
+	return m
+
+func _measure_bottom_pad_px(tex_path: String, tex: Texture2D) -> int:
+	if _bottom_pad_cache.has(tex_path):
+		return int(_bottom_pad_cache[tex_path])
+	var img := tex.get_image()
+	if img == null:
+		_bottom_pad_cache[tex_path] = 0
+		return 0
+	var w := img.get_width()
+	var h := img.get_height()
+	var pad := 0
+	var found := false
+	for y in range(h - 1, -1, -1):
+		for x in range(0, w, 2):
+			if img.get_pixel(x, y).a >= 0.45:
+				pad = (h - 1) - y
+				found = true
+				break
+		if found:
+			break
+	_bottom_pad_cache[tex_path] = pad
+	return pad
+
+# Places a crisp hand-painted 2.5D Sprite3D PLANTED FIRMLY ON TOP of the 3D terrain:
+# - Auto-trims transparent bottom padding so foundations/trunks touch y=0.0 with ZERO floating!
+# - Replaces detached flat-cardboard Sprite3D shadows with grounded Contact AO + real 3D shadow volumes!
 func _place_hd2d_sprite(parent: Node3D, sname: String, tex_path: String, pos_xz: Vector2, world_h: float, flip_h := false, col_size := Vector3.ZERO, tilt_x := -18.0) -> Node3D:
 	var tex := _load_tex(tex_path)
 	if tex == null:
@@ -379,22 +432,86 @@ func _place_hd2d_sprite(parent: Node3D, sname: String, tex_path: String, pos_xz:
 	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
 	parent.add_child(holder)
 
+	var bottom_pad := _measure_bottom_pad_px(tex_path, tex)
+	var is_building := ("house" in tex_path or "cottage" in tex_path or "guildhall" in tex_path or "lodge" in tex_path or "barn" in tex_path or "shed" in tex_path or "coop" in tex_path)
+	var is_tree := ("tree" in tex_path or "pine" in tex_path or "oak" in tex_path)
+	var is_horse_or_chicken := ("horse" in tex_path or "chicken" in tex_path)
+
 	var sp := Sprite3D.new()
 	sp.name = "Sprite"
 	sp.texture = tex
 	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
 	sp.centered = false
-	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	# Shift down by exact transparent bottom padding so visible stone base / roots sit flush on ground!
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, -float(bottom_pad))
 	sp.flip_h = flip_h
 	sp.rotation_degrees = Vector3(tilt_x, 0.0, 0.0)
-	# Seat firmly right on ground (-0.05m micro-anchor so ZERO hovering AND ZERO bottom clipping!)
-	sp.position = Vector3(0.0, -0.05, 0.0)
+	# Micro-seat buildings/trees slightly into grass so angled corner foundations NEVER float!
+	var seat_y := -0.16 if is_building else (-0.10 if is_tree else -0.04)
+	sp.position = Vector3(0.0, seat_y, 0.0)
 	sp.shaded = true
 	sp.double_sided = true
-	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.56
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# Disable flat tilted-cardboard shadow (which creates a floating gap!) — use real grounded shadows below!
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(sp)
+
+	# Grounded Soft Contact AO + Subtle Directional Ground Shadow Decals (NEVER casts dark boxes onto painted cottage walls or blossoms!)
+	var ao_w := 1.4
+	var ao_d := 1.0
+	var ao_z := -0.15
+	if is_building and col_size != Vector3.ZERO:
+		ao_w = col_size.x * 1.16
+		ao_d = col_size.z * 0.92
+		ao_z = -col_size.z * 0.24
+	elif is_tree:
+		ao_w = world_h * 0.56
+		ao_d = world_h * 0.36
+		ao_z = -0.18
+	elif "fountain" in tex_path:
+		ao_w = 5.4
+		ao_d = 3.8
+		ao_z = -0.35
+	elif "stall" in tex_path or "cart" in tex_path:
+		ao_w = 2.9
+		ao_d = 1.85
+		ao_z = -0.22
+	elif "bench" in tex_path:
+		ao_w = col_size.x * 1.10 if col_size.x > 0.1 else 1.9
+		ao_d = col_size.z * 1.05 if col_size.z > 0.1 else 0.9
+		ao_z = -0.05
+	elif is_horse_or_chicken:
+		ao_w = world_h * 0.68
+		ao_d = world_h * 0.38
+		ao_z = -0.05
+	else:
+		ao_w = maxf(0.82, world_h * 0.50)
+		ao_d = maxf(0.50, world_h * 0.32)
+		ao_z = -0.08
+
+	var ao_mi := MeshInstance3D.new()
+	ao_mi.name = "ContactAO"
+	var ao_pm := PlaneMesh.new()
+	ao_pm.size = Vector2(ao_w, ao_d)
+	ao_mi.mesh = ao_pm
+	ao_mi.material_override = _get_ao_shadow_mat()
+	ao_mi.position = Vector3(0.0, 0.022, ao_z)
+	ao_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ao_mi)
+
+	# Soft Directional Ground Shadow Oval offset cleanly to the NW sun-shadow side (zero self-shadowing on sprites!)
+	if is_building or is_tree:
+		var dir_sh := MeshInstance3D.new()
+		dir_sh.name = "GroundCastShadow"
+		var sh_pm := PlaneMesh.new()
+		sh_pm.size = Vector2(ao_w * 0.95, ao_d * 0.85)
+		dir_sh.mesh = sh_pm
+		dir_sh.material_override = _get_ao_shadow_mat()
+		dir_sh.position = Vector3(-ao_w * 0.24, 0.018, ao_z - ao_d * 0.24)
+		dir_sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(dir_sh)
 
 	if col_size != Vector3.ZERO:
 		var sb := StaticBody3D.new()
