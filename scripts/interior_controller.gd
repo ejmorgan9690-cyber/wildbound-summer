@@ -1166,7 +1166,7 @@ func _build_starter_pedestals_uv() -> void:
 	var starters := [
 		{"id": "bramblet", "name": "Bramblet", "type": "Verdant", "uv": Vector2(0.45, 0.56), "color": Color(0.32, 0.84, 0.36)},
 		{"id": "blazeling", "name": "Blazeling", "type": "Ember", "uv": Vector2(0.53, 0.58), "color": Color(1.0, 0.45, 0.20)},
-		{"id": "morphkin", "name": "Morphkin", "type": "Tide", "uv": Vector2(0.61, 0.56), "color": Color(0.28, 0.72, 1.0)},
+		{"id": "finspark", "name": "Finspark", "type": "Tide", "uv": Vector2(0.61, 0.56), "color": Color(0.24, 0.78, 1.0)},
 	]
 	for st in starters:
 		var uv: Vector2 = st["uv"]
@@ -1276,13 +1276,13 @@ func _on_interact(target: Dictionary) -> void:
 				var choices: Array[Dictionary] = [
 					{"label": "Bond with Bramblet (Verdant)", "color": Color(0.18, 0.44, 0.22), "callback": func(): _complete_bonding("bramblet")},
 					{"label": "Bond with Blazeling (Ember)", "color": Color(0.56, 0.22, 0.14), "callback": func(): _complete_bonding("blazeling")},
-					{"label": "Bond with Morphkin (Tide)", "color": Color(0.16, 0.34, 0.56), "callback": func(): _complete_bonding("morphkin")},
+					{"label": "Bond with Finspark (Tide)", "color": Color(0.16, 0.38, 0.62), "callback": func(): _complete_bonding("finspark")},
 				]
 				hud.open_dialogue(
 					"Guildmaster Aldric",
 					[
 						"Ah, %s! Welcome to the Wildbound Guildhall. Today marks your Bonding Rite as an Initiate of Solara." % GameState.player_name,
-						"Before you stand three rare starter Wildkin: sturdy Bramblet (Verdant), swift Blazeling (Ember), and resilient Morphkin (Tide). Which partner calls to you?",
+						"Before you stand three rare starter Wildkin: swift Bramblet (Verdant), fierce Blazeling (Ember), and spirited Finspark (Tide). Which partner calls to you?",
 					],
 					"res://assets/sprites/portrait-aldric.png",
 					choices
@@ -1373,6 +1373,25 @@ func _process(delta: float) -> void:
 			var sc := 1.0 + flick * 0.35
 			gm.scale = Vector3(sc, sc * (1.0 + sin(t * 10.2 + ph) * 0.06), 1.0)
 			gmat.albedo_color.a = clampf(0.38 + flick * 0.32, 0.22, 0.56)
+
+	# Living breathing & gentle eager bounce for Starter Wildkin perched on Guildhall pedestals!
+	var ped_i := 0
+	for sp_id in _pedestal_nodes.keys():
+		var pn: Node3D = _pedestal_nodes[sp_id]
+		if pn != null and is_instance_valid(pn):
+			for c in pn.get_children():
+				if c is Sprite3D and c.visible:
+					var ph_p := float(ped_i) * 1.9
+					var breath := sin(t * 3.1 + ph_p)
+					var hop_c := fposmod(t + ph_p, 4.2)
+					var hop_y := 0.0
+					if hop_c < 0.36:
+						var u_h := hop_c / 0.36
+						hop_y = sin(u_h * PI) * 0.14
+					c.position.y = 0.66 + hop_y
+					c.scale = Vector3(1.0 - breath * 0.025, 1.0 + breath * 0.038, 1.0)
+					c.rotation_degrees.z = sin(t * 1.9 + ph_p) * 2.2
+		ped_i += 1
 
 	# Gentle healing fountain water ripples in Sanctuary Lodge!
 	for ring in _fountain_rings:

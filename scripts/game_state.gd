@@ -84,12 +84,21 @@ const SPECIES_DB: Dictionary = {
 			{"name": "Quick Scratch", "type": "Normal", "power": 11},
 		],
 	},
+	"finspark": {
+		"name": "Finspark", "type": "Tide", "hp": 35, "atk": 14, "def": 11, "spd": 15,
+		"sprite": "res://assets/sprites/finspark.png",
+		"moves": [
+			{"name": "Tide Flick", "type": "Tide", "power": 14},
+			{"name": "Aqua Dart", "type": "Tide", "power": 18},
+			{"name": "Reef Slap", "type": "Normal", "power": 12},
+		],
+	},
 	"morphkin": {
-		"name": "Morphkin", "type": "Tide", "hp": 35, "atk": 12, "def": 13, "spd": 12,
+		"name": "Morphkin", "type": "Aether", "hp": 35, "atk": 12, "def": 13, "spd": 12,
 		"sprite": "res://assets/sprites/morphkin.png",
 		"moves": [
-			{"name": "Bubble Jet", "type": "Tide", "power": 14},
-			{"name": "Tidal Splash", "type": "Tide", "power": 18},
+			{"name": "Prism Ray", "type": "Aether", "power": 14},
+			{"name": "Shimmer Pulse", "type": "Aether", "power": 18},
 			{"name": "Tail Slap", "type": "Normal", "power": 11},
 		],
 	},
