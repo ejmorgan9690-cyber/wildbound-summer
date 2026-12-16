@@ -1213,20 +1213,42 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.16, 0.42, 0.33, 0.71) # Recessed left stairwell & balusters
 			_add_wall_uv(0.50, 0.50, 0.77, 0.68) # Scholar's research table + astrolabe + armchairs
 			_add_wall_uv(0.69, 0.39, 0.79, 0.49) # Iron-bound Guild Archive chest
-			_add_foreground_cutout(img, 0.56, 0.54, 0.72, 0.68, 0.66, 6)
+			# Exact polygon cutout of ONLY the solid wooden Research Table top & front apron (ZERO blue rug over boots!)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.568, 0.522), Vector2(0.695, 0.522), Vector2(0.710, 0.608),
+				Vector2(0.708, 0.622), Vector2(0.572, 0.622), Vector2(0.571, 0.608),
+			], 0.658, 0.85)
+			# Near green armrest & side wing of Green Study Armchair
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.512, 0.542), Vector2(0.524, 0.570), Vector2(0.543, 0.586),
+				Vector2(0.544, 0.628), Vector2(0.520, 0.606),
+			], 0.658, 0.85)
+			# Near amber armrest & side wing of Amber Study Armchair
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.764, 0.542), Vector2(0.752, 0.570), Vector2(0.731, 0.586),
+				Vector2(0.730, 0.628), Vector2(0.754, 0.606),
+			], 0.658, 0.85)
 			_register_stairs_uv(0.26, 0.71, 0.34, 0.70, false)
-			_register_chair_uv("Green Study Armchair", Vector2(0.538, 0.580), Vector2(0.536, 0.658), Vector2(0.478, 0.610), "right", 0.04, 0.95)
-			_register_chair_uv("Amber Study Armchair", Vector2(0.736, 0.578), Vector2(0.738, 0.658), Vector2(0.742, 0.665), "left", 0.04, 0.95)
+			_register_chair_uv("Green Study Armchair", Vector2(0.538, 0.580), Vector2(0.540, 0.652), Vector2(0.478, 0.610), "right", 0.04, 0.95)
+			_register_chair_uv("Amber Study Armchair", Vector2(0.736, 0.578), Vector2(0.740, 0.658), Vector2(0.742, 0.665), "left", 0.04, 0.95)
 			return Vector2(0.37, 0.69)
 
 		"sanctuary_lodge":
-			var _img := _set_backdrop_image("res://assets/interiors/int-sanctuary-2f.jpg")
+			var img := _set_backdrop_image("res://assets/interiors/int-sanctuary-2f.jpg")
 			_add_room_perimeter_uv(0.18, 0.47, 0.82, 0.74)
 			_add_wall_uv(0.16, 0.40, 0.30, 0.68) # Left stairwell opening
 			_add_wall_uv(0.32, 0.42, 0.68, 0.59) # 3 curtained recovery beds along back wall
 			_add_wall_uv(0.72, 0.46, 0.84, 0.66) # Reading armchair & tea table
+			# Near green armrest & round tea table foreground cutouts so hero sits naturally inside Sanctuary Reading Armchair!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.785, 0.524), Vector2(0.762, 0.540), Vector2(0.758, 0.594), Vector2(0.784, 0.576),
+			], 0.620, 0.85)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.772, 0.542), Vector2(0.818, 0.542), Vector2(0.822, 0.578),
+				Vector2(0.798, 0.592), Vector2(0.772, 0.578),
+			], 0.622, 0.85)
 			_register_stairs_uv(0.25, 0.70, 0.33, 0.69, false)
-			_register_chair_uv("Reading Armchair", Vector2(0.758, 0.528), Vector2(0.764, 0.608), Vector2(0.706, 0.595), "left", 0.04, 0.95)
+			_register_chair_uv("Reading Armchair", Vector2(0.758, 0.528), Vector2(0.768, 0.628), Vector2(0.706, 0.595), "left", 0.04, 0.95)
 			return Vector2(0.35, 0.69)
 
 		_:
@@ -1314,16 +1336,24 @@ func _build_starter_pedestals_uv() -> void:
 		pnode.add_child(gl)
 
 		var wk_sp := Sprite3D.new()
-		var wtex := GameState.load_tex(str(GameState.SPECIES_DB[st["id"]]["sprite"]))
+		var wtex := GameState.load_crisp_tex(str(GameState.SPECIES_DB[st["id"]]["sprite"]))
 		if wtex != null:
 			wk_sp.texture = wtex
-			wk_sp.pixel_size = 1.18 / maxf(1.0, float(wtex.get_height()))
+			wk_sp.pixel_size = 1.24 / maxf(1.0, float(wtex.get_height()))
 			wk_sp.centered = false
 			wk_sp.offset = Vector2(-float(wtex.get_width()) * 0.5, 0.0)
-		wk_sp.position = Vector3(0.0, 0.66, 0.0)
+		wk_sp.position = Vector3(0.0, 0.64, 0.0)
 		wk_sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		wk_sp.shaded = true
 		wk_sp.double_sided = true
 		wk_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		wk_sp.alpha_scissor_threshold = 0.45
+		wk_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		var wk_mat := ShaderMaterial.new()
+		wk_mat.shader = CrispCharShader
+		wk_mat.set_shader_parameter("sprite_tex", wtex)
+		wk_mat.set_shader_parameter("sprite_tint", Color(1.0, 0.98, 0.94))
+		wk_sp.material_override = wk_mat
 		pnode.add_child(wk_sp)
 		_pedestal_nodes[st["id"]] = pnode
 

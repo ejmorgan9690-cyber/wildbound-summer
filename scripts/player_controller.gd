@@ -280,12 +280,20 @@ func _apply_follower_sprite(dir: String, sitting: bool) -> void:
 		elif dir == "left":
 			flip_h = true
 
-	var tex := GameState.load_tex(tex_path)
+	var tex := GameState.load_crisp_tex(tex_path)
 	if tex != null:
 		_follower_sprite.texture = tex
 		_follower_sprite.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
 		_follower_sprite.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 		_follower_sprite.flip_h = flip_h
+		_follower_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		var cmat := _follower_sprite.material_override as ShaderMaterial
+		if cmat == null:
+			cmat = ShaderMaterial.new()
+			cmat.shader = load("res://shaders/crisp_character_3d.gdshader")
+			_follower_sprite.material_override = cmat
+		cmat.set_shader_parameter("sprite_tex", tex)
+		cmat.set_shader_parameter("sprite_tint", Color(1.0, 0.98, 0.94))
 
 func snap_follower_beside(offset := Vector3(0.85, 0.0, 0.15)) -> void:
 	if _follower_root != null:
