@@ -29,6 +29,9 @@ var _left_portrait: TextureRect
 var _right_portrait: TextureRect
 var _left_hero_mat: ShaderMaterial
 var _right_hero_mat: ShaderMaterial
+var _shard_aura_outer: TextureRect
+var _shard_aura_star: TextureRect
+var _shard_glow_active: bool = false
 var _showcase_row: HBoxContainer
 var _speaker_badge: Label
 var _speaker_sub: Label
@@ -156,6 +159,34 @@ func _build_ui() -> void:
 	_left_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_left_portrait)
 
+	# Live Animated Additive Azure Glow + Starlight Glint centered on the Solara Heartshard in Aldric's hand!
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+	_shard_aura_outer = TextureRect.new()
+	_shard_aura_outer.texture = _make_shard_glow_tex(false)
+	_shard_aura_outer.material = add_mat
+	_shard_aura_outer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_shard_aura_outer.stretch_mode = TextureRect.STRETCH_SCALE
+	_shard_aura_outer.size = Vector2(168, 168)
+	_shard_aura_outer.pivot_offset = Vector2(84, 84)
+	_shard_aura_outer.position = Vector2(246 - 84, 130 - 84)
+	_shard_aura_outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shard_aura_outer.visible = false
+	_left_portrait.add_child(_shard_aura_outer)
+
+	_shard_aura_star = TextureRect.new()
+	_shard_aura_star.texture = _make_shard_glow_tex(true)
+	_shard_aura_star.material = add_mat
+	_shard_aura_star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_shard_aura_star.stretch_mode = TextureRect.STRETCH_SCALE
+	_shard_aura_star.size = Vector2(116, 116)
+	_shard_aura_star.pivot_offset = Vector2(58, 58)
+	_shard_aura_star.position = Vector2(246 - 58, 130 - 58)
+	_shard_aura_star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shard_aura_star.visible = false
+	_left_portrait.add_child(_shard_aura_star)
+
 	_right_portrait = TextureRect.new()
 	_right_portrait.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_right_portrait.offset_left = -330
@@ -247,6 +278,33 @@ func _build_ui() -> void:
 	_flash_rect.color = Color(0.88, 0.72, 1.0, 0.0)
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_flash_rect)
+
+func _make_shard_glow_tex(star_flare: bool) -> ImageTexture:
+	var sz := 128
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := float(sz) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var dx := (float(x) + 0.5 - half) / half
+			var dy := (float(y) + 0.5 - half) / half
+			var r := sqrt(dx * dx + dy * dy)
+			if not star_flare:
+				# Smooth radiant azure-cyan crystal halo (zero jagged edge!)
+				var a := pow(clampf(1.0 - r, 0.0, 1.0), 2.35)
+				var core := pow(clampf(1.0 - r * 1.8, 0.0, 1.0), 2.0)
+				var col := Color(0.18, 0.78, 1.0, a * 0.78).lerp(Color(0.82, 0.98, 1.0, a * 0.95), core)
+				img.set_pixel(x, y, Color(col.r, col.g, col.b, a * 0.82))
+			else:
+				# Crisp 4-point starlight ray flare + crystalline diamond sparkle
+				var ax := absf(dx)
+				var ay := absf(dy)
+				var ray_h := exp(-ay * 18.0) * clampf(1.0 - ax * 1.15, 0.0, 1.0)
+				var ray_v := exp(-ax * 18.0) * clampf(1.0 - ay * 1.15, 0.0, 1.0)
+				var diag := exp(-absf(ax - ay) * 14.0) * clampf(1.0 - r * 1.65, 0.0, 1.0) * 0.45
+				var center := exp(-r * 6.5) * 0.85
+				var v := clampf(ray_h + ray_v + diag + center, 0.0, 1.0)
+				img.set_pixel(x, y, Color(0.76, 0.96, 1.0, v * 0.88))
+	return ImageTexture.create_from_image(img)
 
 func _get_cutscene_data(cs_id: String) -> Dictionary:
 	var pname := GameState.player_name
@@ -433,8 +491,17 @@ func _show_beat(idx: int, default_bg: String) -> void:
 		_bg_rect.texture = GameState.load_tex(str(BACKDROPS[bg_key]))
 
 	var active_side: String = str(b.get("active", "center"))
-	_apply_portrait(_left_portrait, _left_hero_mat, str(b.get("left", "")), str(b.get("left_mood", "neutral")), active_side == "left" or active_side == "center")
+	var l_key: String = str(b.get("left", ""))
+	var l_mood: String = str(b.get("left_mood", "neutral"))
+	_apply_portrait(_left_portrait, _left_hero_mat, l_key, l_mood, active_side == "left" or active_side == "center")
 	_apply_portrait(_right_portrait, _right_hero_mat, str(b.get("right", "")), str(b.get("right_mood", "neutral")), active_side == "right" or active_side == "center")
+
+	# Activate live animated azure Heartshard radiance whenever Aldric holds up the crystal!
+	_shard_glow_active = (l_key == "aldric" and l_mood == "thinking")
+	if _shard_aura_outer != null:
+		_shard_aura_outer.visible = _shard_glow_active
+	if _shard_aura_star != null:
+		_shard_aura_star.visible = _shard_glow_active
 
 	for c in _showcase_row.get_children():
 		c.queue_free()
@@ -508,6 +575,18 @@ func _process(delta: float) -> void:
 		_root.position = Vector2(randf_range(-mag, mag), randf_range(-mag, mag))
 	elif _root.position != Vector2.ZERO:
 		_root.position = Vector2.ZERO
+
+	# Living azure Heartshard glow pulse & shimmering starlight glint in Aldric's hand!
+	if _shard_glow_active and _shard_aura_outer != null and _shard_aura_star != null:
+		var t := Time.get_ticks_msec() * 0.001
+		var pulse := 0.5 + 0.5 * sin(t * 3.8)
+		var s_out := 0.94 + pulse * 0.18
+		_shard_aura_outer.scale = Vector2(s_out, s_out)
+		_shard_aura_outer.modulate = Color(1.0, 1.0, 1.0, 0.72 + pulse * 0.28)
+		var s_star := 0.85 + (0.5 + 0.5 * cos(t * 5.2)) * 0.26
+		_shard_aura_star.scale = Vector2(s_star, s_star)
+		_shard_aura_star.rotation = sin(t * 1.1) * 0.18
+		_shard_aura_star.modulate = Color(1.0, 1.0, 1.0, 0.62 + pulse * 0.34)
 
 func _input(event: InputEvent) -> void:
 	if not _active:
