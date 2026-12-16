@@ -1,20 +1,22 @@
 extends CharacterBody3D
 class_name PlayerController
 
-# HD-2D Playable Hero + Wildkin Follower + Smooth 3/4 Follow Camera
-# Supports WASD / Arrows, Mouse Click-to-Move & Click-to-Interact, Mobile Touch D-Pad,
+# Rigged 3D Cel-Shaded Playable Hero + Wildkin Follower + Smooth 3/4 Follow Camera
+# Supports WASD / Arrows, Shift Sprint, Mouse Click-to-Move & Click-to-Interact, Mobile Touch D-Pad,
 # walking over angled 3D bridges, riverbank safety, and side-by-side bench sitting.
 
 signal interact_triggered(target: Dictionary)
 signal nearest_prompt_changed(prompt_text: String)
 signal wild_grass_step
 
-const OutfitShader3D := preload("res://shaders/outfit_recolor_3d.gdshader")
+const HeroModelScript := preload("res://scripts/hero_model_3d.gd")
 
 const MOVE_SPEED := 4.65
+const RUN_SPEED := 6.15
+const HERO_WORLD_SCALE := 1.12
 const GRAVITY := 24.0
 const WATER_GUARD_Y := -0.60
-const STRIDE_DIST := 0.56 # Distance-driven stride cadence (zero ice skating!)
+const STRIDE_DIST := 0.56 # Distance-driven footstep dust cadence (zero ice skating!)
 
 var is_interior_mode: bool = false
 var input_locked: bool = false
@@ -37,8 +39,8 @@ var _pending_interact: Dictionary = {}
 
 var _cam_zoom: float = 1.72
 var _camera: Camera3D = null
-var _sprite: Sprite3D = null
-var _hero_mat: ShaderMaterial = null
+var _hero_model: Node3D = null
+var _facing_yaw: float = 0.0
 var _target_ring: MeshInstance3D = null
 var _step_dust: CPUParticles3D = null
 
@@ -65,22 +67,13 @@ func _ready() -> void:
 	col.position = Vector3(0.0, 0.725, 0.0)
 	add_child(col)
 
-	# HD-2D Hero Sprite3D (grounded cleanly, tilted -18 deg to match Concept 1 village art, garment-only dye shader!)
-	_sprite = Sprite3D.new()
-	_sprite.name = "HeroSprite"
-	_sprite.centered = false
-	_sprite.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-	_sprite.position = Vector3(0.0, -0.02, 0.0)
-	_sprite.shaded = true
-	_sprite.double_sided = true
-	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_hero_mat = ShaderMaterial.new()
-	_hero_mat.shader = OutfitShader3D
-	_sprite.material_override = _hero_mat
-	add_child(_sprite)
-	_refresh_hero_sprite()
+	# Real Rigged 3D Cel-Shaded Hero (Skeleton3D + 60 FPS AnimationTree: Idle / Walk / Run / Sit!)
+	_hero_model = HeroModelScript.new()
+	_hero_model.name = "HeroModel3D"
+	_hero_model.scale = Vector3.ONE * HERO_WORLD_SCALE
+	add_child(_hero_model)
+	_hero_model.set_outline_width(0.0060)
+	_refresh_hero_visuals()
 
 	# Crisp Glowing Gold Click-to-Move / Interaction Ground Ring
 	_target_ring = MeshInstance3D.new()
@@ -164,41 +157,27 @@ func _snap_camera_immediate() -> void:
 	_camera.look_at_from_position(global_position + offset, look_at_pt, Vector3.UP)
 
 func _on_game_state_changed() -> void:
-	_refresh_hero_sprite()
+	_refresh_hero_visuals()
 	_refresh_follower_visuals()
 
 func adjust_zoom(delta_zoom: float) -> void:
 	_cam_zoom = clampf(_cam_zoom + delta_zoom, 0.65, 3.80)
 
-func _refresh_hero_sprite() -> void:
-	if _sprite == null:
+func _refresh_hero_visuals() -> void:
+	if _hero_model == null:
 		return
-	var suffix := ""
-	if _is_walking and not is_sitting:
-		var beat := _walk_frame_idx % 4
-		if beat == 1:
-			suffix = "-walk1"
-		elif beat == 3:
-			suffix = "-walk2"
+	_hero_model.apply_customization(GameState.hero_preset, GameState.outfit_top_name, GameState.outfit_bottom_name)
+	_hero_model.set_locomotion(1.0 if _is_walking else 0.0, false, is_sitting)
 
-	var tex_path: String = "res://assets/sprites/%s-%s%s.png" % [GameState.hero_preset, facing_dir, suffix]
-	var tex := GameState.load_tex(tex_path)
-	if tex == null:
-		tex = GameState.load_tex("res://assets/sprites/%s-%s.png" % [GameState.hero_preset, facing_dir])
-	if tex == null:
-		tex = GameState.load_tex("res://assets/sprites/hero-male-1-down.png")
+func _refresh_hero_sprite() -> void:
+	_refresh_hero_visuals()
 
-	var world_h := 2.08 if is_sitting else 2.48
-	if tex != null:
-		_sprite.texture = tex
-		_sprite.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
-		_sprite.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
-		_sprite.flip_h = false
-		_sprite.modulate = Color.WHITE
-		if _hero_mat != null:
-			_hero_mat.set_shader_parameter("sprite_tex", tex)
-			_hero_mat.set_shader_parameter("flip_x", false)
-			GameState.apply_outfit_dye_to_material(_hero_mat, GameState.hero_preset, GameState.outfit_top_name, GameState.outfit_bottom_name, false)
+func _dir_to_yaw(dir: String) -> float:
+	match dir:
+		"up": return PI
+		"right": return PI * 0.5
+		"left": return -PI * 0.5
+		_: return 0.0
 
 func _refresh_follower_visuals() -> void:
 	if _follower_root == null or _follower_sprite == null:
@@ -355,10 +334,14 @@ func sit_on_bench(bench_data: Dictionary) -> void:
 	_target_ring.visible = false
 	velocity = Vector3.ZERO
 	facing_dir = str(bench_data.get("face_dir", "down"))
+	_facing_yaw = _dir_to_yaw(facing_dir)
 
 	var seat_p: Vector3 = bench_data["seat_player"]
-	global_position = seat_p
-	_refresh_hero_sprite()
+	# Grounded 3D seated pose: feet rest cleanly at cobblestone y=0.0 while hips rest on bench plank!
+	global_position = Vector3(seat_p.x, 0.02, seat_p.z)
+	if _hero_model != null:
+		_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
+		_hero_model.set_locomotion(0.0, false, true)
 
 	# Hop Wildkin right beside the player facing the exact same direction!
 	if not GameState.party.is_empty():
@@ -373,7 +356,8 @@ func stand_up_from_bench() -> void:
 	is_sitting = false
 	current_bench = {}
 	global_position = Vector3(front_xz.x, 0.12, front_xz.y)
-	_refresh_hero_sprite()
+	if _hero_model != null:
+		_hero_model.set_locomotion(0.0, false, false)
 	_apply_follower_sprite(facing_dir, false)
 
 func _execute_interaction(target: Dictionary) -> void:
@@ -433,9 +417,17 @@ func _physics_process(delta: float) -> void:
 	if move_dir.length() > 1.0:
 		move_dir = move_dir.normalized()
 
+	var is_sprinting := Input.is_key_pressed(KEY_SHIFT)
+	if not is_sprinting and _has_click_target and not _path_waypoints.is_empty():
+		var final_wp: Vector3 = _path_waypoints[_path_waypoints.size() - 1]
+		var rem_dist := Vector2(final_wp.x - global_position.x, final_wp.z - global_position.z).length()
+		if rem_dist > 5.5 and not is_interior_mode:
+			is_sprinting = true
+
+	var active_speed := RUN_SPEED if is_sprinting else MOVE_SPEED
 	var prev_pos := global_position
-	velocity.x = move_dir.x * MOVE_SPEED
-	velocity.z = move_dir.y * MOVE_SPEED
+	velocity.x = move_dir.x * active_speed
+	velocity.z = move_dir.y * active_speed
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
@@ -475,35 +467,30 @@ func _physics_process(delta: float) -> void:
 		_stuck_timer = 0.0
 
 	if moving:
-		var new_dir := facing_dir
+		# Smooth 360-degree facing rotation following WASD or A* bridge waypoints!
+		_facing_yaw = atan2(move_dir.x, move_dir.y)
+		if _hero_model != null:
+			_hero_model.set_facing_yaw(_facing_yaw, delta, false)
+			_hero_model.set_locomotion(1.0, is_sprinting, false)
+
 		if absf(move_dir.x) > absf(move_dir.y):
-			new_dir = "right" if move_dir.x > 0.0 else "left"
+			facing_dir = "right" if move_dir.x > 0.0 else "left"
 		else:
-			new_dir = "down" if move_dir.y > 0.0 else "up"
-		var need_refresh := false
-		if new_dir != facing_dir:
-			facing_dir = new_dir
-			need_refresh = true
+			facing_dir = "down" if move_dir.y > 0.0 else "up"
+
 		if not _is_walking:
 			_is_walking = true
 			_walk_frame_idx = 1
 			_dist_accum = 0.0
-			need_refresh = true
 		else:
 			_dist_accum += actual_moved
 			if _dist_accum >= STRIDE_DIST:
 				_dist_accum -= STRIDE_DIST
 				_walk_frame_idx = (_walk_frame_idx + 1) % 4
-				need_refresh = true
-				# Emit tiny dust puff right when boot plants on contact frames (1 & 3)!
+				# Emit tiny dust puff right when boot plants on contact beats (1 & 3)!
 				if (_walk_frame_idx == 1 or _walk_frame_idx == 3) and _step_dust != null:
 					_step_dust.restart()
 					_step_dust.emitting = true
-		if need_refresh:
-			_refresh_hero_sprite()
-		# Natural gait head bob: rises slightly (+5cm) on passing frame (0, 2), plants solidly (0cm) on foot contact (1, 3)!
-		var gait_lift := 0.055 if (_walk_frame_idx % 2 == 0) else 0.0
-		_sprite.position.y = lerpf(_sprite.position.y, -0.02 + gait_lift, delta * 22.0)
 
 		# Wild tall grass encounter check on outer village edges
 		if not is_interior_mode and GameState.starter_chosen:
@@ -519,8 +506,8 @@ func _physics_process(delta: float) -> void:
 			_is_walking = false
 			_walk_frame_idx = 0
 			_dist_accum = 0.0
-			_refresh_hero_sprite()
-		_sprite.position.y = lerpf(_sprite.position.y, -0.02, delta * 18.0)
+		if _hero_model != null:
+			_hero_model.set_locomotion(0.0, false, false)
 
 	# Pulse Click Ring
 	if _target_ring.visible:

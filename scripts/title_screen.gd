@@ -1,10 +1,11 @@
 extends Control
 
-# Wildbound: Chronicles of Solara — Polished Storybook Title Screen & Character Creator
+# Wildbound: Chronicles of Solara — Polished Storybook Title Screen & 3D Character Creator
 # Features independent Top (Jacket/Vest) & Bottom (Pants/Trousers) color customization (6 choices each with color swatches),
-# 6 mature ~18-20yo Hero Presets, live Dialogue Portrait + Playable Hero 4-direction turntable, and Randomize button!
+# 6 Hero Presets, live Dialogue Portrait + real-time 360-degree 3D Cel-Shaded Hero SubViewport Turntable, and Randomize button!
 
 const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
+const HeroModelScript := preload("res://scripts/hero_model_3d.gd")
 
 const HERO_PRESETS: Array[Dictionary] = [
 	{"id": "hero-male-1", "label": "Wayfarer M1"},
@@ -15,20 +16,21 @@ const HERO_PRESETS: Array[Dictionary] = [
 	{"id": "hero-female-3", "label": "Scholar F3"},
 ]
 
-const DIRS := ["down", "right", "up", "left"]
-const DIR_LABELS := ["Front", "Right", "Back", "Left"]
-
 var _selected_preset: String = "hero-male-1"
 var _selected_top_name: String = "Classic"
 var _selected_bottom_name: String = "Classic"
-var _preview_dir_idx: int = 0
+var _turntable_yaw: float = deg_to_rad(-16.0)
+var _target_yaw: float = deg_to_rad(-16.0)
+var _dragging_3d: bool = false
+var _preview_walking: bool = false
 
 var _name_input: LineEdit
 var _portrait_rect: TextureRect
-var _sprite_rect: TextureRect
 var _portrait_mat: ShaderMaterial
-var _sprite_mat: ShaderMaterial
+var _turntable_container: SubViewportContainer
+var _hero_preview_3d: Node3D
 var _dir_label: Label
+var _walk_btn: Button
 var _summary_label: Label
 var _preset_buttons: Dictionary = {}
 var _top_buttons: Dictionary = {}
@@ -38,6 +40,11 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
 	_refresh_preview()
+
+func _process(delta: float) -> void:
+	if _hero_preview_3d != null:
+		_turntable_yaw = lerp_angle(_turntable_yaw, _target_yaw, clampf(delta * 10.0, 0.0, 1.0))
+		_hero_preview_3d.rotation.y = _turntable_yaw
 
 func _make_style(bg: Color, border: Color, radius := 12, bw := 2, pad_x := 16, pad_y := 12) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -147,7 +154,7 @@ func _build_ui() -> void:
 	title_box.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Sunmeadow Village  —  True HD-2D Storybook Edition"
+	subtitle.text = "Sunmeadow Village  —  3D Storybook RPG Edition"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 14)
 	subtitle.add_theme_color_override("font_color", Color(0.92, 0.95, 0.84))
@@ -231,56 +238,141 @@ func _build_ui() -> void:
 	p_cap.add_theme_color_override("font_color", Color(0.84, 0.78, 0.66))
 	p_col.add_child(p_cap)
 
-	# Full-Body Playable Hero Card
+	# Full-Body Live 3D Cel-Shaded Turntable Card (Drag or Click to Rotate 360!)
 	var s_col := VBoxContainer.new()
 	s_col.add_theme_constant_override("separation", 5)
 	prev_row.add_child(s_col)
 	var sp_frame := PanelContainer.new()
-	sp_frame.add_theme_stylebox_override("panel", _make_style(Color(0.22, 0.33, 0.18), Color(0.84, 0.68, 0.34), 12, 2, 8, 8))
+	sp_frame.add_theme_stylebox_override("panel", _make_style(Color(0.18, 0.27, 0.16), Color(0.84, 0.68, 0.34), 12, 2, 6, 6))
 	s_col.add_child(sp_frame)
-	_sprite_rect = TextureRect.new()
-	_sprite_rect.custom_minimum_size = Vector2(166, 250)
-	_sprite_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_sprite_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_sprite_mat = ShaderMaterial.new()
-	_sprite_mat.shader = OutfitShader2D
-	_sprite_rect.material = _sprite_mat
-	sp_frame.add_child(_sprite_rect)
+
+	_turntable_container = SubViewportContainer.new()
+	_turntable_container.custom_minimum_size = Vector2(180, 250)
+	_turntable_container.stretch = true
+	_turntable_container.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_turntable_container.gui_input.connect(_on_turntable_gui_input)
+	sp_frame.add_child(_turntable_container)
+
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.size = Vector2i(360, 500)
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_turntable_container.add_child(vp)
+
+	var stage := Node3D.new()
+	stage.name = "HeroTurntableStage"
+	vp.add_child(stage)
+
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.24, 0.36, 0.26)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.76, 0.80, 0.72)
+	env.ambient_light_energy = 0.56
+	we.environment = env
+	stage.add_child(we)
+
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-34.0, 28.0, 0.0)
+	key_light.light_color = Color(1.0, 0.94, 0.84)
+	key_light.light_energy = 0.96
+	key_light.shadow_enabled = true
+	stage.add_child(key_light)
+
+	var rim_light := DirectionalLight3D.new()
+	rim_light.rotation_degrees = Vector3(-22.0, -145.0, 0.0)
+	rim_light.light_color = Color(0.78, 0.90, 1.0)
+	rim_light.light_energy = 0.32
+	stage.add_child(rim_light)
+
+	# Storybook Meadow Pedestal under Hero Boots
+	var ped := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.72
+	cyl.bottom_radius = 0.78
+	cyl.height = 0.14
+	cyl.radial_segments = 24
+	ped.mesh = cyl
+	var ped_mat := StandardMaterial3D.new()
+	ped_mat.albedo_color = Color(0.45, 0.58, 0.34)
+	ped_mat.roughness = 0.88
+	ped.material_override = ped_mat
+	ped.position = Vector3(0.0, -0.07, 0.0)
+	stage.add_child(ped)
+
+	var ped_rim := MeshInstance3D.new()
+	var rcyl := CylinderMesh.new()
+	rcyl.top_radius = 0.80
+	rcyl.bottom_radius = 0.84
+	rcyl.height = 0.09
+	rcyl.radial_segments = 24
+	ped_rim.mesh = rcyl
+	var rim_mat := StandardMaterial3D.new()
+	rim_mat.albedo_color = Color(0.56, 0.50, 0.41)
+	rim_mat.roughness = 0.92
+	ped_rim.material_override = rim_mat
+	ped_rim.position = Vector3(0.0, -0.11, 0.0)
+	stage.add_child(ped_rim)
+
+	_hero_preview_3d = HeroModelScript.new()
+	_hero_preview_3d.name = "PreviewHero3D"
+	stage.add_child(_hero_preview_3d)
+	_hero_preview_3d.set_outline_width(0.0046)
+	_hero_preview_3d.rotation.y = _turntable_yaw
+
+	var cam := Camera3D.new()
+	cam.fov = 26.0
+	cam.position = Vector3(0.0, 1.18, 4.35)
+	stage.add_child(cam)
+	cam.look_at(Vector3(0.0, 0.94, 0.0), Vector3.UP)
+	cam.current = true
+
 	var s_cap := Label.new()
-	s_cap.text = "In-Game Character"
+	s_cap.text = "Live 3D Hero (Drag to Spin)"
 	s_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s_cap.add_theme_font_size_override("font_size", 12)
 	s_cap.add_theme_color_override("font_color", Color(0.84, 0.78, 0.66))
 	s_col.add_child(s_cap)
 
-	# Turntable Controls + Randomize
+	# Turntable Controls + Walk Toggle + Randomize
 	var rot_row := HBoxContainer.new()
 	rot_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	rot_row.add_theme_constant_override("separation", 10)
+	rot_row.add_theme_constant_override("separation", 8)
 	left.add_child(rot_row)
 
-	var rl := _make_btn("< Turn", Color(0.26, 0.21, 0.15))
+	var rl := _make_btn("< Turn", Color(0.26, 0.21, 0.15), Color(0.76, 0.60, 0.32), 13)
 	rl.pressed.connect(func():
-		_preview_dir_idx = (_preview_dir_idx + 3) % 4
-		_refresh_preview()
+		_target_yaw -= PI * 0.25
+		_update_dir_label()
 	)
 	rot_row.add_child(rl)
 
 	_dir_label = Label.new()
-	_dir_label.custom_minimum_size = Vector2(72, 0)
+	_dir_label.custom_minimum_size = Vector2(56, 0)
 	_dir_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dir_label.add_theme_font_size_override("font_size", 14)
+	_dir_label.add_theme_font_size_override("font_size", 13)
 	_dir_label.add_theme_color_override("font_color", Color(0.98, 0.92, 0.78))
 	rot_row.add_child(_dir_label)
 
-	var rr := _make_btn("Turn >", Color(0.26, 0.21, 0.15))
+	var rr := _make_btn("Turn >", Color(0.26, 0.21, 0.15), Color(0.76, 0.60, 0.32), 13)
 	rr.pressed.connect(func():
-		_preview_dir_idx = (_preview_dir_idx + 1) % 4
-		_refresh_preview()
+		_target_yaw += PI * 0.25
+		_update_dir_label()
 	)
 	rot_row.add_child(rr)
 
-	var rand_btn := _make_btn("Randomize", Color(0.28, 0.24, 0.38), Color(0.78, 0.66, 0.94))
+	_walk_btn = _make_btn("Walk", Color(0.22, 0.32, 0.24), Color(0.68, 0.82, 0.56), 13)
+	_walk_btn.pressed.connect(func():
+		_preview_walking = not _preview_walking
+		_walk_btn.text = "Idle" if _preview_walking else "Walk"
+		if _hero_preview_3d != null:
+			_hero_preview_3d.set_locomotion(1.0 if _preview_walking else 0.0, false, false)
+	)
+	rot_row.add_child(_walk_btn)
+
+	var rand_btn := _make_btn("Random", Color(0.28, 0.24, 0.38), Color(0.78, 0.66, 0.94), 13)
 	rand_btn.pressed.connect(_on_randomize)
 	rot_row.add_child(rand_btn)
 
@@ -387,6 +479,32 @@ func _build_ui() -> void:
 	start_btn.pressed.connect(_on_begin_adventure)
 	right.add_child(start_btn)
 
+func _on_turntable_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_dragging_3d = mb.pressed
+	elif event is InputEventMouseMotion and _dragging_3d:
+		var mm := event as InputEventMouseMotion
+		_target_yaw += mm.relative.x * 0.015
+		_turntable_yaw = _target_yaw
+		if _hero_preview_3d != null:
+			_hero_preview_3d.rotation.y = _turntable_yaw
+		_update_dir_label()
+
+func _update_dir_label() -> void:
+	if _dir_label == null:
+		return
+	var deg := int(round(fposmod(rad_to_deg(_target_yaw) + 360.0, 360.0)))
+	if deg < 30 or deg >= 330:
+		_dir_label.text = "Front"
+	elif deg < 120:
+		_dir_label.text = "Right"
+	elif deg < 240:
+		_dir_label.text = "Back"
+	else:
+		_dir_label.text = "Left"
+
 func _on_randomize() -> void:
 	_selected_preset = str(HERO_PRESETS[randi() % HERO_PRESETS.size()]["id"])
 	_selected_top_name = str(GameState.OUTFIT_TOP_DYES[randi() % GameState.OUTFIT_TOP_DYES.size()]["name"])
@@ -394,15 +512,14 @@ func _on_randomize() -> void:
 	_refresh_preview()
 
 func _refresh_preview() -> void:
-	var dir_s: String = DIRS[_preview_dir_idx]
-	_dir_label.text = DIR_LABELS[_preview_dir_idx]
+	_update_dir_label()
 	_portrait_rect.texture = GameState.load_tex("res://assets/sprites/portrait-%s.png" % _selected_preset)
-	_sprite_rect.texture = GameState.load_tex("res://assets/sprites/%s-%s.png" % [_selected_preset, dir_s])
 	_portrait_rect.modulate = Color.WHITE
-	_sprite_rect.modulate = Color.WHITE
-
 	GameState.apply_outfit_dye_to_material(_portrait_mat, _selected_preset, _selected_top_name, _selected_bottom_name, true)
-	GameState.apply_outfit_dye_to_material(_sprite_mat, _selected_preset, _selected_top_name, _selected_bottom_name, false)
+
+	if _hero_preview_3d != null:
+		_hero_preview_3d.apply_customization(_selected_preset, _selected_top_name, _selected_bottom_name)
+		_hero_preview_3d.set_locomotion(1.0 if _preview_walking else 0.0, false, false)
 
 	_summary_label.text = "Top: %s   •   Pants: %s" % [_selected_top_name, _selected_bottom_name]
 

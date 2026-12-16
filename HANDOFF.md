@@ -1,6 +1,6 @@
 # Wildbound: Chronicles of Solara — Multi-PC Handoff & Next Milestone Brief
 
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-16
 **Repository:** `https://github.com/ejmorgan9690-cyber/wildbound-summer` (`main`)
 **Engine:** Summer Engine (Godot 4.7 desktop app — `%LOCALAPPDATA%\Summer\engines\summerengine-*\summerengine.exe`)
 
@@ -18,49 +18,25 @@
 ---
 
 ## 2. Where We Are Right Now (Completed & Working)
-- **True HD-2D Storybook Sunmeadow Village (`scenes/sunmeadow_village.tscn` built by `tools/build_sunmeadow_scene.gd`, wrapped by `scenes/sunmeadow_playable.tscn`):**
-  - Sculpted 3D rolling northern hills, sunken S-curve river (`WATER_Y = -0.52`), circular cobblestone Market Square + Waystone Peninsula, flared trodden-earth doorstep aprons directly under all 11 building doors, twin `±42°` walkable 3D arched stone bridges (`BridgeSW`, `BridgeSE`) with smooth beveled entrance ramps & solid invisible side guardrails.
-  - All 11 hand-painted HD-2D buildings grounded at `y = -0.05m` (`WildboundGuildhall`, `SanctuaryLodge`, `OutfitterShop`, `TaliaBakery`, `YourHomeCottage`, `RowanCottage`, `KaelCottage`, `OrinCottage`, `FernCottage`, `PipCottage`, `SunmeadowRedBarn`), solid Central Fountain, 4 inward benches, 5 market stalls, glowing Waystone Obelisk, Red Barn, Horse Pasture (3 horses) + Chicken Coop (4 hens), Carpenter Timber Shed, and multi-leaf Cabbage & ribbed Pumpkin crop plots.
-- **Playable Core Mechanics (All Wired & Verified Zero-Error):**
-  - `scripts/game_state.gd` (Autoload `GameState`): Character customization (`player_name`, `hero_preset`, `outfit_top_name`, `outfit_bottom_name`), versioned JSON save/load (`user://wildbound_save_v1.json`), RuneScape 1–99 OSRS XP curve, Wildkin DB, Item DB with actual drawn item icons + gold values, building door & bench catalogs.
-  - `scripts/title_screen.gd` (`scenes/title_screen.tscn`): Storybook Title Screen + Character Creator with Hero Name, 6 Hero Presets (`hero-male-1/2/3`, `hero-female-1/2/3`), independent **Top / Jacket Color (6 options)** and **Bottom / Pants Color (6 options)** with color swatches, turntable preview, Randomize, and Continue Adventure.
-  - `scripts/village_pathfinder.gd`: Road- & bridge-aware `AStarGrid2D` pathfinder (prefers cobblestone & dirt roads, avoids obstacles & deep water, seals bridge railings so paths only enter cleanly through open bridge mouths — live-physics verified across BOTH `BridgeSW` and `BridgeSE`!).
-  - `scripts/player_controller.gd`: WASD/Arrows, Click-to-Move with A\* pathfinding, wider camera zoom (`0.65×`–`3.80×` via scroll wheel + HUD `Z-`/`Z+`), Wildkin follower, bench sitting side-by-side, footstep dust puffs.
-  - `scripts/sunmeadow_gameplay.gd`: Spawns player outside `YourHomeCottage` (`(-24.6, 0.0, -10.8)`), 9 village NPCs, all 11 enterable doors, 4 fountain benches, Waystone heal+save, Sunapple & Blossom Peach fruit trees (Harvesting XP), 3 river fishing spots, outer meadow wild encounters, Day/Dusk/Night lighting toggle.
-  - `scripts/interior_controller.gd` (`scenes/interior_room.tscn`): All 11 enterable building interiors including **Wildbound Guildhall** (Guildmaster Aldric + 3 Starter Pedestals: `Bramblet`, `Blazeling`, `Morphkin`), Sanctuary Lodge (free full heal), Outfitter Shop, Hearth Bakery, Your Home Cottage, and Red Barn.
-  - `scripts/hud_controller.gd`: Storybook Top Bar, Parchment Toasts, Dialogue Modal, Party Modal, Pack Modal (item icons + gold values + heal/equip), OSRS 1–99 Skills Modal + Level-Up Celebration Banner, Shop Modal, Fishing Reel-In Timing Bar, Turn-Based Wildkin Battle Overlay, optional Touch D-Pad (OFF by default).
+- **Milestone 3 (Option A) — Rigged 3D Cel-Shaded Playable Hero + Live 3D Character Creator (COMPLETE & GPU-VERIFIED):**
+  - **CC0 Rigged 3D Modular Character Pack (`assets/models/hero/`):** 8 CC0 1.0 Quaternius modular humanoid `.glb` rigs sharing an identical 62-bone `Skeleton3D` + 24 built-in 60 FPS animations (`Idle`, `Walk`, `Run`, `Wave`, `Interact`, etc.) + `LICENSE-Quaternius.txt`.
+  - **Hand-Painted Storybook Cel-Shader (`shaders/hero_toon_3d.gdshader` + `shaders/hero_outline_3d.gdshader`):** Mobile-safe 2-band storybook diffuse shading with warm plum-brown shadows, subtle rim highlight, and thin warm espresso inverted-hull ink outline (`0.0046`–`0.0060`) that stays razor-sharp at every zoom (`0.65×`–`3.80×`).
+  - **Reusable 3D Hero Controller (`scripts/hero_model_3d.gd`, `HeroModel3D`):** Assembles all **6 portrait-accurate presets** (`hero-male-1/2/3`, `hero-female-1/2/3`) including distinct hairstyles, skin tones, backpacks, golden scarf (Scout M2), ponytail (Wayfarer F1), and gold hoops (Scholar F3). Separate per-surface material overrides guarantee **100% independent Top / Jacket (6 options) & Bottom / Pants (6 options)** colors with **zero color bleed**. Includes `AnimationTree` StateMachine (`Idle ↔ Walk ↔ Run ↔ Sit`) with synthesized anatomically-grounded bent-knee `Sit` pose for Fountain benches.
+  - **360° 3D Gameplay Navigation (`scripts/player_controller.gd`):** Smooth 360° yaw rotation following WASD/Arrows & road-aware A\* bridge waypoints, `Shift` / long-click Sprint (`Run` ↔ `Walk` ↔ `Idle`), footstep dust puffs, and grounded bench sitting side-by-side with your Wildkin follower.
+  - **Live 3D Character Creator Turntable (`scripts/title_screen.gd`):** Embedded 3D `SubViewportContainer` studio with meadow pedestal right beside the Dialogue Portrait — supports click-and-drag 360° spinning, `< Turn` / `Turn >`, `Walk`/`Idle` toggle, `Random`, and instant real-time 3D preset & dye swapping.
+- **True HD-2D Storybook Sunmeadow Village (`scenes/sunmeadow_village.tscn`, wrapped by `scenes/sunmeadow_playable.tscn`):**
+  - Sculpted 3D rolling northern hills, sunken S-curve river, circular cobblestone Market Square + Waystone Peninsula, flared doorstep aprons under all 11 enterable buildings, twin `±42°` walkable 3D arched stone bridges (`BridgeSW`, `BridgeSE`), Central Fountain, 4 inward benches, 5 market stalls, glowing Waystone Obelisk, Red Barn, Horse Pasture, Chicken Coop, Carpenter Timber Shed, and Cabbage/Pumpkin plots.
+- **Playable Core Mechanics (`game_state.gd`, `sunmeadow_gameplay.gd`, `interior_controller.gd`, `hud_controller.gd`, `village_pathfinder.gd`):**
+  - All 11 interiors (including Wildbound Guildhall starter selection), 9 village NPCs, OSRS 1–99 Skills, Harvesting, Fishing timing minigame, Turn-based Wildkin battles, Shops, Pack/Party/Save modals, Day/Dusk/Night cycle.
 
 ---
 
-## 3. EXACT NEXT TASK (Approved by User — Start Here on the Other PC!)
+## 3. EXACT NEXT TASK (Milestone 4 — Next Up!)
 
-### **Milestone 3: Upgrade Playable Hero to Option A — Real 3D Cel-Shaded Anime Character Rig (`.glb` + `Skeleton3D` + `AnimationTree`)**
-
-**Why the user chose Option A:**
-- 2D flipbook sprite walking (even with 48 painted stride frames + distance-driven cadence) still felt unnatural/stiff when navigating a 3D world with curved bridges, and thin 2D sprites got mipmap-blurred compared to the old chibi NPCs (which also clashed in art style).
-- The user approved **Option A**: Keep our gorgeous **HD-2D Storybook Sunmeadow Village** (3D terrain, river, arched stone bridges, hand-painted cottages/fountain/stalls), and upgrade the **playable hero to a real rigged 3D cel-shaded anime character** based directly off the **original 6 character portraits**:
-  - `assets/sprites/portrait-hero-male-1.png` (Wayfarer M1: spiky chestnut hair, teal jacket, cream V-neck shirt, brown backpack, dark slate pants, brown boots)
-  - `assets/sprites/portrait-hero-male-2.png` (Scout M2: parted dark brown hair, forest-green gold-trimmed vest, golden scarf, cream laced shirt, backpack)
-  - `assets/sprites/portrait-hero-male-3.png` (Scholar M3: curly fade, neat short beard, navy gold-trimmed long coat, cream shirt, backpack)
-  - `assets/sprites/portrait-hero-female-1.png` (Wayfarer F1: high chestnut ponytail, cropped teal jacket, cream shirt, backpack, dark slate pants, boots)
-  - `assets/sprites/portrait-hero-female-2.png` (Scout F2: long wavy dark brown hair + side braid, cobalt gold-trimmed jacket, cream laced shirt, backpack)
-  - `assets/sprites/portrait-hero-female-3.png` (Scholar F3: braided updo with gold cuffs, gold hoops, crimson gold-trimmed vest, cream rolled sleeves, backpack)
-
-**Key Requirements for Milestone 3:**
-1. **NO blocky Roblox code-box models** and **\$0 paid Summer Engine credits**:
-   - Inspect/source a **real, clean stylized anime/RPG 3D humanoid base rig** (`.glb` with clean `Skeleton3D` + smooth 60 FPS **Idle, Walk, Run, and Bench-Sit** animations — e.g., VRoid Studio / CC0 anime humanoid base + Mixamo/Godot retargeted animations, OR ask the user if they want to export a free VRoid Studio `.vrm`/`.glb` base or use a free open-source stylized anime `.glb` rig we can fetch/configure cleanly).
-   - **Discuss the exact rig sourcing approach briefly with the user first** if any external download/VRoid export is needed before building.
-2. **Hand-Painted Storybook Cel-Shader (`shaders/hero_toon_3d.gdshader`):**
-   - Warm 2-band storybook cel-shading + subtle warm dark-brown inverted-hull or fresnel outline so the 3D hero looks **hand-painted** and blends seamlessly right into Sunmeadow Village's cottages, fountain, and bridges!
-   - Zero blurriness at every zoom level (`0.65×`–`3.80×`).
-3. **True 60 FPS 360° Movement & Navigation:**
-   - Smooth character facing rotation in 360° (following both WASD and Click-to-Move A\* paths smoothly over both arched bridges!).
-   - Real skeletal `AnimationTree` blending: `Idle ↔ Walk ↔ Run`, plus a real **Seated** pose with actual bent knees when sitting side-by-side with your Wildkin on any of the 4 Market Square benches!
-4. **True 3D Character Customization in the Character Creator:**
-   - Embed a live **3D `SubViewport` Turntable** right in the Character Creator (`scripts/title_screen.gd`) next to the **Dialogue Portrait** so the player can rotate their real 3D cel-shaded hero 360°!
-   - Swap separate 3D material slots for **Top / Jacket Color (6+ options)** and **Bottom / Pants Color (6+ options)** (plus hair/skin/preset meshes) with 100% clean separation and zero shader bleed.
-5. **Follow-Up (After Hero Navigation Feels Great):**
-   - Bring Sunmeadow Village NPCs onto matching stylized 3D rigs/proportions so every character in town shares one cohesive art style!
+### **Milestone 4: Cohesive 3D Cel-Shaded Village NPCs & Living Town Polish**
+1. **Upgrade Sunmeadow Village's 9 NPCs (+ Guildmaster Aldric inside Guildhall)** onto the same CC0 stylized 3D cel-shaded rig (`HeroModel3D` / `NpcModel3D`) with distinct outfits, hairstyles, idle animations, gentle look-at-player facing when spoken to, and matching proportions so every character in town shares one cohesive storybook art style (no more old chibi sprites clashing next to the 3D hero!).
+2. **Angler Barnaby** holding a proper 3D fishing rod along Sunmeadow River with subtle casting idle animation.
+3. **Optional 3D / Polished Wildkin Follower & Interior Hero Camera Polish.**
 
 ---
 
