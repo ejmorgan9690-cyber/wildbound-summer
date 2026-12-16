@@ -9,11 +9,11 @@ signal interact_triggered(target: Dictionary)
 signal nearest_prompt_changed(prompt_text: String)
 signal wild_grass_step
 
-const HeroModelScript := preload("res://scripts/hero_model_3d.gd")
+const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 
 const MOVE_SPEED := 4.65
 const RUN_SPEED := 6.15
-const HERO_WORLD_SCALE := 1.12
+const HERO_WORLD_SCALE := 1.00
 const GRAVITY := 24.0
 const WATER_GUARD_Y := -0.60
 const STRIDE_DIST := 0.56 # Distance-driven footstep dust cadence (zero ice skating!)
@@ -410,6 +410,8 @@ func _physics_process(delta: float) -> void:
 					_execute_interaction(p)
 
 	if is_sitting:
+		if _hero_model != null and _hero_model.has_method("advance_stride"):
+			_hero_model.advance_stride(0.0, 0.0, delta)
 		_update_camera(delta)
 		_emit_prompt("Seated on Bench — Press E or Move to stand up")
 		return
@@ -467,11 +469,13 @@ func _physics_process(delta: float) -> void:
 		_stuck_timer = 0.0
 
 	if moving:
-		# Smooth 360-degree facing rotation following WASD or A* bridge waypoints!
+		# Smooth 8-directional facing rotation following WASD or A* bridge waypoints!
 		_facing_yaw = atan2(move_dir.x, move_dir.y)
 		if _hero_model != null:
 			_hero_model.set_facing_yaw(_facing_yaw, delta, false)
 			_hero_model.set_locomotion(1.0, is_sprinting, false)
+			if _hero_model.has_method("advance_stride"):
+				_hero_model.advance_stride(actual_moved, move_dir.x, delta)
 
 		if absf(move_dir.x) > absf(move_dir.y):
 			facing_dir = "right" if move_dir.x > 0.0 else "left"
@@ -508,6 +512,8 @@ func _physics_process(delta: float) -> void:
 			_dist_accum = 0.0
 		if _hero_model != null:
 			_hero_model.set_locomotion(0.0, false, false)
+			if _hero_model.has_method("advance_stride"):
+				_hero_model.advance_stride(0.0, 0.0, delta)
 
 	# Pulse Click Ring
 	if _target_ring.visible:

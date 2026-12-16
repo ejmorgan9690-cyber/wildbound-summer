@@ -270,8 +270,8 @@ const BUILDING_DOORS: Array[Dictionary] = [
 const FOUNTAIN_BENCHES: Array[Dictionary] = [
 	{"id": "bench_north", "name": "North Fountain Bench", "pos_xz": Vector2(0.0, -5.0), "front_xz": Vector2(0.0, -3.7), "face_dir": "down", "seat_player": Vector3(-0.42, 0.02, -4.68), "seat_wk": Vector3(0.45, 0.40, -4.68)},
 	{"id": "bench_south", "name": "South Fountain Bench", "pos_xz": Vector2(0.0, 2.7), "front_xz": Vector2(0.0, 1.5), "face_dir": "up", "seat_player": Vector3(-0.42, 0.02, 2.02), "seat_wk": Vector3(0.45, 0.38, 2.02)},
-	{"id": "bench_west", "name": "West Fountain Bench", "pos_xz": Vector2(-4.2, -1.2), "front_xz": Vector2(-2.9, -1.2), "face_dir": "right", "seat_player": Vector3(-3.95, 0.02, -1.48), "seat_wk": Vector3(-3.95, 0.40, -0.58)},
-	{"id": "bench_east", "name": "East Fountain Bench", "pos_xz": Vector2(4.2, -1.2), "front_xz": Vector2(2.9, -1.2), "face_dir": "left", "seat_player": Vector3(3.95, 0.02, -1.48), "seat_wk": Vector3(3.95, 0.40, -0.58)},
+	{"id": "bench_west", "name": "West Fountain Bench", "pos_xz": Vector2(-4.2, -1.2), "front_xz": Vector2(-2.9, -1.2), "face_dir": "right", "seat_player": Vector3(-3.84, 0.06, -1.04), "seat_wk": Vector3(-3.84, 0.40, -0.42)},
+	{"id": "bench_east", "name": "East Fountain Bench", "pos_xz": Vector2(4.2, -1.2), "front_xz": Vector2(2.9, -1.2), "face_dir": "left", "seat_player": Vector3(3.84, 0.06, -1.04), "seat_wk": Vector3(3.84, 0.40, -0.42)},
 ]
 
 # Per-preset garment UV & HSV mask keys (guarantees ZERO bleed between Top, Bottom, skin, hair, and boots!)

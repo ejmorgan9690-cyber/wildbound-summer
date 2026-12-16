@@ -5,7 +5,7 @@ extends Control
 # 6 Hero Presets, live Dialogue Portrait + real-time 360-degree 3D Cel-Shaded Hero SubViewport Turntable, and Randomize button!
 
 const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
-const HeroModelScript := preload("res://scripts/hero_model_3d.gd")
+const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 
 const HERO_PRESETS: Array[Dictionary] = [
 	{"id": "hero-male-1", "label": "Wayfarer M1"},
@@ -44,7 +44,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _hero_preview_3d != null:
 		_turntable_yaw = lerp_angle(_turntable_yaw, _target_yaw, clampf(delta * 10.0, 0.0, 1.0))
-		_hero_preview_3d.rotation.y = _turntable_yaw
+		_hero_preview_3d.set_facing_yaw(_turntable_yaw, delta, true)
+		if _hero_preview_3d.has_method("advance_stride"):
+			_hero_preview_3d.advance_stride(4.6 * delta if _preview_walking else 0.0, 0.0, delta)
 
 func _make_style(bg: Color, border: Color, radius := 12, bw := 2, pad_x := 16, pad_y := 12) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -323,14 +325,14 @@ func _build_ui() -> void:
 	_hero_preview_3d.rotation.y = _turntable_yaw
 
 	var cam := Camera3D.new()
-	cam.fov = 26.0
-	cam.position = Vector3(0.0, 1.18, 4.35)
+	cam.fov = 27.0
+	cam.position = Vector3(0.0, 1.38, 4.95)
 	stage.add_child(cam)
-	cam.look_at(Vector3(0.0, 0.94, 0.0), Vector3.UP)
+	cam.look_at(Vector3(0.0, 1.04, 0.0), Vector3.UP)
 	cam.current = true
 
 	var s_cap := Label.new()
-	s_cap.text = "Live 3D Hero (Drag to Spin)"
+	s_cap.text = "HD-2D Hero (8-Dir Preview)"
 	s_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s_cap.add_theme_font_size_override("font_size", 12)
 	s_cap.add_theme_color_override("font_color", Color(0.84, 0.78, 0.66))
@@ -489,7 +491,7 @@ func _on_turntable_gui_input(event: InputEvent) -> void:
 		_target_yaw += mm.relative.x * 0.015
 		_turntable_yaw = _target_yaw
 		if _hero_preview_3d != null:
-			_hero_preview_3d.rotation.y = _turntable_yaw
+			_hero_preview_3d.set_facing_yaw(_turntable_yaw, 0.0, true)
 		_update_dir_label()
 
 func _update_dir_label() -> void:
