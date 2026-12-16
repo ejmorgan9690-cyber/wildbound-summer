@@ -763,7 +763,24 @@ func _set_animal_walk_frame(sp: Sprite3D, sheet: Texture2D, frame_idx: int, worl
 	sp.pixel_size = world_h / maxf(1.0, ch)
 	sp.offset = Vector2(-cw * 0.5, 0.0)
 
-func _update_farm_animals(delta: float, t: float) -> void:
+func _stop_animal_naturally(a: Dictionary, sp: Sprite3D) -> void:
+	var kind: String = str(a["kind"])
+	if kind == "cow":
+		a["state"] = "graze"
+		a["timer"] = randf_range(4.2, 8.2)
+		_set_animal_single_tex(sp, _tex_cow_graze, float(a["graze_h"]))
+	elif kind == "chicken":
+		a["state"] = "peck"
+		a["timer"] = randf_range(2.0, 4.5)
+		_set_animal_single_tex(sp, _tex_hen_peck, float(a["peck_h"]))
+	else:
+		a["state"] = "idle"
+		a["timer"] = randf_range(3.2, 6.5)
+		_set_animal_single_tex(sp, _tex_horse_stand, float(a["base_h"]))
+	sp.position.y = -0.06
+	sp.rotation_degrees.z = 0.0
+
+func _update_farm_animals(delta: float, _t: float) -> void:
 	var coop_pos := Vector2(-8.6, 27.0)
 	for i in range(_farm_animals.size()):
 		var a: Dictionary = _farm_animals[i]
@@ -774,8 +791,11 @@ func _update_farm_animals(delta: float, t: float) -> void:
 		var kind: String = str(a["kind"])
 		var state: String = str(a["state"])
 		var bounds: Rect2 = a["bounds"]
-		var phase: float = float(a["phase"])
 		a["timer"] = float(a["timer"]) - delta
+
+		# Ensure standing hens always use crisp right-facing frame 0 (prop-chicken-25d faces opposite & is low-res!)
+		if kind == "chicken" and state == "idle" and sp.texture == _tex_hen_stand and _tex_hen_walk != null:
+			_set_animal_walk_frame(sp, _tex_hen_walk, 0, float(a["walk_h"]))
 
 		if state == "walk":
 			var tgt: Vector2 = a["target"]
@@ -783,54 +803,48 @@ func _update_farm_animals(delta: float, t: float) -> void:
 			var diff := tgt - cur
 			var dist := diff.length()
 			if dist < 0.25 or float(a["timer"]) <= 0.0:
-				# Arrive -> transition naturally to grazing (cows), idle (horse), or pecking (chickens)!
-				if kind == "cow":
-					a["state"] = "graze"
-					a["timer"] = randf_range(4.2, 8.2)
-					_set_animal_single_tex(sp, _tex_cow_graze, float(a["graze_h"]))
-				elif kind == "chicken":
-					a["state"] = "peck"
-					a["timer"] = randf_range(2.0, 4.5)
-					_set_animal_single_tex(sp, _tex_hen_peck, float(a["peck_h"]))
-				else:
-					a["state"] = "idle"
-					a["timer"] = randf_range(3.2, 6.5)
-					_set_animal_single_tex(sp, _tex_horse_stand, float(a["base_h"]))
-				sp.position.y = -0.06
-				sp.rotation_degrees.z = 0.0
+				_stop_animal_naturally(a, sp)
 			else:
-				var move_dir := diff.normalized()
-				# Live Animal-to-Animal separation + Chicken Coop avoidance so ZERO animals overlap each other!
-				var sep_push := Vector2.ZERO
-				for j in range(_farm_animals.size()):
-					if i == j: continue
-					var other_n: Node3D = _farm_animals[j]["node"]
-					if other_n == null: continue
-					var op := Vector2(other_n.position.x, other_n.position.z)
-					var d_vec := cur - op
-					var d_len := d_vec.length()
-					var min_d := maxf(float(a["sep_r"]), float(_farm_animals[j]["sep_r"]))
-					if d_len < min_d and d_len > 0.001:
-						sep_push += (d_vec / d_len) * ((min_d - d_len) / min_d) * 1.8
-				var coop_d := cur - coop_pos
-				if coop_d.length() < 2.25 and coop_d.length() > 0.001:
-					sep_push += coop_d.normalized() * 2.0
+				# Strict side-profile walk cone (|dz| <= |dx| * 0.32) so side-facing cows/horses/hens NEVER slide sideways!
+				var dx := diff.x
+				var dz := clampf(diff.y, -absf(dx) * 0.32, absf(dx) * 0.32)
+				if absf(dx) < 0.12:
+					_stop_animal_naturally(a, sp)
+					continue
+				var move_dir := Vector2(dx, dz).normalized()
 
-				var steer := move_dir + sep_push
-				if steer.length() > 0.05:
-					steer = steer.normalized()
+				# Look slightly ahead along the walk path — if another animal or the coop is ahead, stop & graze naturally instead of shoving sideways!
+				var probe := cur + move_dir * (1.2 if kind == "chicken" else 1.85)
+				var blocked := probe.distance_to(coop_pos) < 2.25
+				if not blocked:
+					for j in range(_farm_animals.size()):
+						if i == j: continue
+						var other_n: Node3D = _farm_animals[j]["node"]
+						if other_n == null: continue
+						var op := Vector2(other_n.position.x, other_n.position.z)
+						var min_d := maxf(float(a["sep_r"]), float(_farm_animals[j]["sep_r"])) * 0.92
+						if probe.distance_to(op) < min_d and cur.distance_to(op) > probe.distance_to(op):
+							blocked = true
+							break
+				if blocked:
+					_stop_animal_naturally(a, sp)
+					continue
+
 				var step_dist := float(a["speed"]) * delta
-				var nx := clampf(node.position.x + steer.x * step_dist, bounds.position.x, bounds.end.x)
-				var nz := clampf(node.position.z + steer.y * step_dist, bounds.position.y, bounds.end.y)
-				var actual_step := Vector2(nx - node.position.x, nz - node.position.z).length()
+				var nx := clampf(node.position.x + move_dir.x * step_dist, bounds.position.x, bounds.end.x)
+				var nz := clampf(node.position.z + move_dir.y * step_dist, bounds.position.y, bounds.end.y)
+				var actual_dx := nx - node.position.x
+				var actual_dz := nz - node.position.z
+				var actual_step := Vector2(actual_dx, actual_dz).length()
+				if actual_step < 0.0005 or absf(actual_dz) > absf(actual_dx) * 0.38:
+					_stop_animal_naturally(a, sp)
+					continue
 				node.position.x = nx
 				node.position.z = nz
-				if absf(steer.x) > 0.08:
-					sp.flip_h = (steer.x < 0.0)
+				sp.flip_h = (move_dir.x < 0.0)
 
-				# Advance REAL 4-frame animated hoof/leg walk cycle synced to actual distance walked!
-				# Hooves stay 100% planted on the ground — ZERO vertical hovering or rocking!
-				var stride_cycle := 0.85 if kind == "chicken" else 1.85
+				# Advance REAL 4-frame animated hoof/leg walk cycle synced tightly to actual horizontal distance walked!
+				var stride_cycle := 0.68 if kind == "chicken" else 1.45
 				var wp := fposmod(float(a["walk_phase"]) + (actual_step / stride_cycle) * 4.0, 4.0)
 				a["walk_phase"] = wp
 				var walk_sheet := _tex_cow_walk if kind == "cow" else (_tex_horse_walk if kind == "horse" else _tex_hen_walk)
@@ -839,7 +853,7 @@ func _update_farm_animals(delta: float, t: float) -> void:
 				sp.rotation_degrees.z = 0.0
 				sp.scale = Vector3.ONE
 		else:
-			# Grounded natural standing / grazing / pecking (hooves & feet stay planted solidly — ZERO rocking/hovering!)
+			# Grounded natural standing / grazing / pecking (hooves & feet stay planted solidly!)
 			sp.position.y = -0.06
 			sp.rotation_degrees.z = 0.0
 			sp.scale = Vector3.ONE
@@ -861,29 +875,54 @@ func _update_farm_animals(delta: float, t: float) -> void:
 					a["timer"] = randf_range(1.8, 3.6)
 					_set_animal_single_tex(sp, _tex_hen_peck, float(a["peck_h"]))
 					continue
+				if kind == "chicken" and state == "peck" and randf() < 0.40:
+					a["state"] = "idle"
+					a["timer"] = randf_range(1.4, 2.8)
+					_set_animal_walk_frame(sp, _tex_hen_walk, 0, float(a["walk_h"]))
+					continue
+
+				# Pick a primarily horizontal East/West stroll target (within +-16 deg of side profile -> ZERO sideways sliding!)
 				var cur := Vector2(node.position.x, node.position.z)
-				var rad := 2.4 if kind == "chicken" else 3.6
-				# Pick a clear non-overlapping destination inside the pasture!
+				var min_dx := 1.1 if kind == "chicken" else 1.8
+				var max_dx := 2.8 if kind == "chicken" else 4.2
 				var best_pt := cur
-				for _try in range(6):
-					var cand := Vector2(
-						clampf(cur.x + randf_range(-rad, rad), bounds.position.x, bounds.end.x),
-						clampf(cur.y + randf_range(-rad, rad), bounds.position.y, bounds.end.y)
-					)
-					var clear := cand.distance_to(coop_pos) > 2.3
-					if clear:
-						for j in range(_farm_animals.size()):
-							if i == j: continue
-							var on: Node3D = _farm_animals[j]["node"]
-							if on and cand.distance_to(Vector2(on.position.x, on.position.z)) < float(a["sep_r"]):
-								clear = false
-								break
+				var found := false
+				for _try in range(10):
+					var dir_sign := 1.0 if randf() < 0.5 else -1.0
+					# Prefer turning inward if close to left/right pasture fence
+					if cur.x < bounds.position.x + 1.6:
+						dir_sign = 1.0
+					elif cur.x > bounds.end.x - 1.6:
+						dir_sign = -1.0
+					var step_x := dir_sign * randf_range(min_dx, max_dx)
+					var cand_x := clampf(cur.x + step_x, bounds.position.x, bounds.end.x)
+					var real_dx := cand_x - cur.x
+					if absf(real_dx) < min_dx * 0.75:
+						continue
+					# Gentle natural Z drift strictly capped at 28% of horizontal travel!
+					var max_dz := absf(real_dx) * 0.28
+					var cand_z := clampf(cur.y + randf_range(-max_dz, max_dz), bounds.position.y, bounds.end.y)
+					var cand := Vector2(cand_x, cand_z)
+					if cand.distance_to(coop_pos) < 2.35:
+						continue
+					var clear := true
+					for j in range(_farm_animals.size()):
+						if i == j: continue
+						var on: Node3D = _farm_animals[j]["node"]
+						if on and cand.distance_to(Vector2(on.position.x, on.position.z)) < float(a["sep_r"]):
+							clear = false
+							break
 					if clear:
 						best_pt = cand
+						found = true
 						break
-				a["target"] = best_pt
-				a["state"] = "walk"
-				a["timer"] = randf_range(3.5, 6.5)
+				if found:
+					a["target"] = best_pt
+					a["state"] = "walk"
+					a["timer"] = randf_range(3.5, 6.5)
+					sp.flip_h = (best_pt.x < cur.x)
+				else:
+					a["timer"] = randf_range(2.0, 4.0)
 
 func _set_npc_walk_frame(ag: Dictionary, dir4: String, frame_idx: int) -> void:
 	var sp: Sprite3D = ag["sprite"]
