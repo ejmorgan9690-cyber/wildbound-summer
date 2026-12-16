@@ -5,3 +5,7 @@
 *.bak
 .DS_Store
 Thumbs.db
+# Auto-extracted GLB textures & sidecar caches (rebuilt automatically on import from embedded GLBs)
+assets/models/hero_anime/vroid_*_*.png
+assets/models/hero_anime/*.import
+assets/models/hero_anime/*.uid
