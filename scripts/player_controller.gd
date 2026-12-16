@@ -298,6 +298,113 @@ func face_toward_xz(target_xz: Vector2) -> void:
 		_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
 		_hero_model.set_locomotion(0.0, false, false)
 
+func play_harvest_bounce() -> void:
+	if _hero_model == null:
+		return
+	var base_s := _hero_model.scale
+	var tw := create_tween()
+	tw.tween_property(_hero_model, "scale", Vector3(base_s.x * 1.07, base_s.y * 0.91, base_s.z), 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_hero_model, "scale", Vector3(base_s.x * 0.96, base_s.y * 1.06, base_s.z), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_hero_model, "scale", base_s, 0.12)
+
+# PUBLIC 3D WORLD LEVEL-UP CELEBRATION (Visible to EVERYONE in the world / multiplayer!)
+# Spawns rising golden/emerald magical sparkles, expanding ground ring, warm beacon light, and public 3D "LEVEL UP!" crest!
+func play_world_levelup_celebration(skill_id: String, new_level: int) -> void:
+	var fx_root := Node3D.new()
+	fx_root.name = "WorldLevelUpCelebration"
+	add_child(fx_root)
+
+	var accent := Color(1.0, 0.84, 0.24)
+	if skill_id == "harvesting":
+		accent = Color(0.46, 0.96, 0.42)
+	elif skill_id == "fishing":
+		accent = Color(0.38, 0.86, 1.0)
+	elif skill_id == "mining":
+		accent = Color(1.0, 0.72, 0.34)
+
+	# 1. Warm Golden Magical Pillar Light
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.0, 1.4, 0.4)
+	light.light_color = Color(1.0, 0.88, 0.42)
+	light.light_energy = 3.2
+	light.omni_range = 7.5
+	fx_root.add_child(light)
+
+	# 2. Swirling Rising Golden & Skill-Tinted Magic Sparkles (OSRS fireworks/aura feel!)
+	var sp_mesh := SphereMesh.new()
+	sp_mesh.radius = 0.07; sp_mesh.height = 0.14; sp_mesh.radial_segments = 6; sp_mesh.rings = 4
+	var sp_mat := StandardMaterial3D.new()
+	sp_mat.albedo_color = Color(1.0, 0.94, 0.56, 0.95)
+	sp_mat.emission_enabled = true
+	sp_mat.emission = accent.lerp(Color(1.0, 0.86, 0.28), 0.55)
+	sp_mat.emission_energy_multiplier = 2.6
+	sp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sp_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sp_mesh.material = sp_mat
+
+	var burst := CPUParticles3D.new()
+	burst.position = Vector3(0.0, 0.25, 0.0)
+	burst.amount = 44
+	burst.lifetime = 1.65
+	burst.one_shot = true
+	burst.explosiveness = 0.42
+	burst.mesh = sp_mesh
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	burst.emission_ring_radius = 0.92
+	burst.emission_ring_inner_radius = 0.35
+	burst.emission_ring_height = 0.20
+	burst.direction = Vector3(0.0, 1.0, 0.0)
+	burst.spread = 28.0
+	burst.initial_velocity_min = 1.85
+	burst.initial_velocity_max = 3.35
+	burst.gravity = Vector3(0.0, -0.65, 0.0)
+	burst.scale_amount_min = 0.65
+	burst.scale_amount_max = 1.35
+	fx_root.add_child(burst)
+	burst.emitting = true
+
+	# 3. Expanding Glowing Golden Aura Ring around hero's boots
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.62; tm.outer_radius = 0.78; tm.rings = 28; tm.ring_segments = 8
+	ring.mesh = tm
+	ring.scale = Vector3(0.45, 0.16, 0.45)
+	ring.position = Vector3(0.0, 0.08, 0.0)
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(1.0, 0.88, 0.32, 0.90)
+	rmat.emission_enabled = true
+	rmat.emission = Color(1.0, 0.82, 0.22)
+	rmat.emission_energy_multiplier = 2.2
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = rmat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fx_root.add_child(ring)
+
+	# 4. Public 3D World Floating "LEVEL UP!" Crest (visible to nearby players in multiplayer!)
+	var sk_name: String = str(GameState.skills.get(skill_id, {}).get("name", skill_id.capitalize()))
+	var lbl3d := Label3D.new()
+	lbl3d.text = "★ %s Lv. %d! ★" % [sk_name, new_level]
+	lbl3d.font_size = 42
+	lbl3d.outline_size = 12
+	lbl3d.modulate = Color(1.0, 0.92, 0.42, 1.0)
+	lbl3d.outline_modulate = Color(0.18, 0.10, 0.03, 1.0)
+	lbl3d.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl3d.no_depth_test = true
+	lbl3d.position = Vector3(0.0, 3.35, 0.0)
+	lbl3d.scale = Vector3.ONE * 0.55
+	fx_root.add_child(lbl3d)
+
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3(2.35, 0.10, 2.35), 1.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(rmat, "albedo_color:a", 0.0, 1.25).set_delay(0.25)
+	tw.tween_property(light, "light_energy", 0.0, 1.80).set_delay(0.60)
+	tw.tween_property(lbl3d, "scale", Vector3.ONE * 1.05, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl3d, "position:y", 4.35, 2.60).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl3d, "modulate:a", 0.0, 0.70).set_delay(2.05)
+	tw.tween_property(lbl3d, "outline_modulate:a", 0.0, 0.70).set_delay(2.05)
+	tw.chain().tween_callback(fx_root.queue_free)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if input_locked:
 		return

@@ -4,6 +4,7 @@ extends Node
 # Holds player character customization, party, RuneScape 1-99 skills, inventory, quests, interiors, and JSON save/load.
 
 signal state_changed
+signal skill_xp_gained(skill_id: String, amount: int, item_id: String)
 signal skill_leveled_up(skill_id: String, new_level: int)
 signal skill_unlocked(skill_id: String)
 signal toast_requested(message: String)
@@ -238,20 +239,26 @@ func xp_for_level(lvl: int) -> int:
 		pts += floor(float(i) + 300.0 * pow(2.0, float(i) / 7.0))
 	return int(floor(pts / 4.0))
 
-func add_skill_xp(skill_id: String, amount: int) -> void:
+func add_skill_xp(skill_id: String, amount: int, item_id: String = "") -> void:
 	if not skills.has(skill_id):
 		return
 	var sk: Dictionary = skills[skill_id]
 	sk["xp"] = int(sk["xp"]) + amount
 	var cur_lvl: int = int(sk["level"])
+	var leveled_to := -1
 	while cur_lvl < 99 and int(sk["xp"]) >= xp_for_level(cur_lvl + 1):
 		cur_lvl += 1
 		sk["level"] = cur_lvl
-		skill_leveled_up.emit(skill_id, cur_lvl)
+		leveled_to = cur_lvl
 	save_game()
+	# Strictly client-local XP drop signal (only the earning player's HUD listens!)
+	skill_xp_gained.emit(skill_id, amount, item_id)
+	if leveled_to > 0:
+		skill_leveled_up.emit(skill_id, leveled_to)
 	state_changed.emit()
 
 var _tex_cache: Dictionary = {}
+var _crisp_tex_cache: Dictionary = {}
 var _item_icon_cache: Dictionary = {}
 
 # Shared doorway locations matching build_sunmeadow_scene.gd exact doorstep thresholds!
@@ -378,6 +385,23 @@ func load_tex(res_path: String) -> Texture2D:
 				tex = ImageTexture.create_from_image(img)
 	if tex != null:
 		_tex_cache[res_path] = tex
+	return tex
+
+# Loads character/NPC sprites directly from lossless PNG with full generated mipmaps (eliminates 3D downscale shimmer & compression blur!)
+func load_crisp_tex(res_path: String) -> Texture2D:
+	if _crisp_tex_cache.has(res_path):
+		return _crisp_tex_cache[res_path]
+	var tex: Texture2D = null
+	var abs_path := ProjectSettings.globalize_path(res_path)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.load_from_file(abs_path)
+		if img != null:
+			img.generate_mipmaps()
+			tex = ImageTexture.create_from_image(img)
+	if tex == null:
+		tex = load_tex(res_path)
+	if tex != null:
+		_crisp_tex_cache[res_path] = tex
 	return tex
 
 func get_item_icon(item_id: String) -> Texture2D:

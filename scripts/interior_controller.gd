@@ -51,6 +51,7 @@ func _ready() -> void:
 	player.position = Vector3(0.0, 0.05, 4.0)
 	add_child(player)
 	player.attach_camera(_camera)
+	hud.set_local_player_ref(player)
 
 	hud.modal_state_changed.connect(func(is_open: bool): player.input_locked = is_open)
 	hud.mobile_vector_changed.connect(func(v: Vector2): player.mobile_move_vec = v)
@@ -367,7 +368,7 @@ func _place_npc_uv(npc_key: String, sprite_path: String, u: float, v: float, hei
 
 	var sp := Sprite3D.new()
 	sp.name = "Sprite"
-	var tex := GameState.load_tex(sprite_path)
+	var tex := GameState.load_crisp_tex(sprite_path)
 	if tex != null:
 		sp.texture = tex
 		sp.pixel_size = scaled_h / maxf(1.0, float(tex.get_height()))

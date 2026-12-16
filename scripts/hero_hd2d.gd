@@ -112,7 +112,7 @@ func _ready() -> void:
 func _get_tex(path: String) -> Texture2D:
 	if _tex_cache.has(path):
 		return _tex_cache[path]
-	var t := GameState.load_tex(path)
+	var t := GameState.load_crisp_tex(path)
 	if t != null:
 		_tex_cache[path] = t
 	return t

@@ -29,9 +29,24 @@ var _hud_icon_cache: Dictionary = {}
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
 
-var _toast_panel: PanelContainer
+var _toast_panel: Control
 var _toast_label: Label
 var _toast_timer: float = 0.0
+
+# Client-Local-Only Floating Overhead XP Pops + Auto-Hiding OSRS Skill XP Tracker + Procedural Chimes
+var _local_player: Node3D = null
+var _xp_float_layer: Control = null
+var _xp_stagger_count: int = 0
+var _xp_combo_timer: float = 0.0
+var _xp_combo_steps: int = 0
+var _xp_tracker_panel: PanelContainer = null
+var _xp_tracker_icon: TextureRect = null
+var _xp_tracker_title: Label = null
+var _xp_tracker_sub: Label = null
+var _xp_tracker_bar: ProgressBar = null
+var _xp_tracker_timer: float = 0.0
+var _sfx_player: AudioStreamPlayer = null
+var _skill_icon_cache: Dictionary = {}
 
 # Modals
 var _modal_dim: ColorRect
@@ -50,6 +65,7 @@ var _window_title: Label
 var _window_body: VBoxContainer
 
 var _levelup_panel: PanelContainer
+var _levelup_icon: TextureRect
 var _levelup_title: Label
 var _levelup_desc: Label
 
@@ -86,7 +102,14 @@ var _any_modal_open: bool = false
 
 func _ready() -> void:
 	layer = 10
+	_xp_float_layer = Control.new()
+	_xp_float_layer.name = "LocalFloatingXPLayer"
+	_xp_float_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_xp_float_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_xp_float_layer)
+
 	_build_top_bar()
+	_build_xp_tracker()
 	_build_prompt_and_toast()
 	_build_modal_backdrop()
 	_build_dialogue_box()
@@ -95,11 +118,16 @@ func _ready() -> void:
 	_build_fishing_overlay()
 	_build_battle_overlay()
 	_build_touch_controls()
+	_setup_sfx_synth()
 
 	GameState.state_changed.connect(_refresh_top_bar)
+	GameState.skill_xp_gained.connect(_on_local_skill_xp_gained)
 	GameState.skill_leveled_up.connect(_on_skill_leveled_up)
 	GameState.toast_requested.connect(show_toast)
 	_refresh_top_bar()
+
+func set_local_player_ref(p: Node3D) -> void:
+	_local_player = p
 
 func set_location_name(loc: String) -> void:
 	_location_name = loc
@@ -118,6 +146,11 @@ func set_prompt_text(txt: String) -> void:
 func show_toast(msg: String) -> void:
 	_toast_label.text = msg
 	_toast_panel.visible = true
+	_toast_panel.modulate.a = 0.0
+	_toast_panel.scale = Vector2(0.90, 0.96)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_toast_panel, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_toast_panel, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_toast_timer = 4.2
 
 func _make_panel_style(bg: Color, border: Color, radius: int = 10, border_w: int = 2) -> StyleBoxFlat:
@@ -479,23 +512,316 @@ func _build_prompt_and_toast() -> void:
 	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.80))
 	_prompt_panel.add_child(_prompt_label)
 
-	# Parchment Scroll Banner Toast (requested by user instead of green pill!)
-	_toast_panel = PanelContainer.new()
+	# Hand-Drawn Watercolor Parchment Scroll Banner (neatly positioned at top-center, clear of quest bar!)
+	_toast_panel = Control.new()
+	_toast_panel.name = "ParchmentScrollBanner"
 	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast_panel.offset_left = -310
-	_toast_panel.offset_right = 310
-	_toast_panel.offset_top = 86
-	_toast_panel.offset_bottom = 140
-	_toast_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.94, 0.88, 0.74, 0.97), Color(0.56, 0.38, 0.18), 14, 3))
+	_toast_panel.offset_left = -265
+	_toast_panel.offset_right = 265
+	_toast_panel.offset_top = 98
+	_toast_panel.offset_bottom = 172
+	_toast_panel.pivot_offset = Vector2(265, 37)
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.visible = false
 	add_child(_toast_panel)
 
+	var scroll_bg := TextureRect.new()
+	scroll_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scroll_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	scroll_bg.texture = GameState.load_tex("res://assets/ui/scroll_banner.png")
+	scroll_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.add_child(scroll_bg)
+
+	var scroll_pad := MarginContainer.new()
+	scroll_pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll_pad.add_theme_constant_override("margin_left", 68)
+	scroll_pad.add_theme_constant_override("margin_right", 68)
+	scroll_pad.add_theme_constant_override("margin_top", 14)
+	scroll_pad.add_theme_constant_override("margin_bottom", 14)
+	scroll_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.add_child(scroll_pad)
+
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_toast_label.add_theme_font_size_override("font_size", 15)
-	_toast_label.add_theme_color_override("font_color", Color(0.22, 0.14, 0.07))
-	_toast_panel.add_child(_toast_label)
+	_toast_label.add_theme_font_size_override("font_size", 14)
+	_toast_label.add_theme_color_override("font_color", Color(0.24, 0.14, 0.06))
+	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scroll_pad.add_child(_toast_label)
+
+# ==============================================================================
+# AUTO-HIDING OSRS MINI SKILL XP TRACKER + CLIENT-LOCAL OVERHEAD FLOATING XP
+# ==============================================================================
+func _get_skill_icon(skill_id: String) -> ImageTexture:
+	if _skill_icon_cache.has(skill_id):
+		return _skill_icon_cache[skill_id]
+	var sz := 28
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	match skill_id:
+		"harvesting":
+			# Crisp sunlit emerald leaf with golden midrib
+			var leaf_hi := Color(0.42, 0.88, 0.34)
+			var leaf_lo := Color(0.18, 0.56, 0.18)
+			var vein := Color(0.92, 0.98, 0.62)
+			for y in range(4, 24):
+				for x in range(4, 24):
+					var dx := (float(x) - 14.0) / 9.0
+					var dy := (float(y) - 13.0) / 9.5
+					var u := (dx + dy) * 0.72
+					var v := (dx - dy) * 0.72
+					if u * u * 0.75 + v * v * 2.1 <= 0.85:
+						img.set_pixel(x, y, leaf_hi if (x + y < 27) else leaf_lo)
+					if absf(v) < 0.09 and u > -0.70 and u < 0.82:
+						img.set_pixel(x, y, vein)
+		"fishing":
+			# Crisp bright azure river fish & sparkle
+			var body := Color(0.32, 0.78, 0.98)
+			var fin := Color(0.16, 0.48, 0.78)
+			for y in range(8, 21):
+				for x in range(8, 24):
+					var dx := (float(x) - 16.0) / 7.5
+					var dy := (float(y) - 14.0) / 4.8
+					if dx * dx + dy * dy <= 1.0:
+						img.set_pixel(x, y, body if y < 15 else fin)
+			for y in range(9, 20):
+				for x in range(4, 9):
+					if absf(float(y) - 14.0) <= float(9 - x):
+						img.set_pixel(x, y, fin)
+			img.set_pixel(20, 12, Color(0.08, 0.12, 0.18))
+		_:
+			# Crisp golden-steel mining pickaxe
+			var wood := Color(0.62, 0.40, 0.20)
+			var steel := Color(0.76, 0.82, 0.90)
+			for i in range(6, 23):
+				img.set_pixel(i, 27 - i, wood)
+				img.set_pixel(mini(27, i + 1), 27 - i, wood)
+			for x in range(6, 22):
+				var y := int(round(6.0 + absf(float(x) - 14.0) * 0.48))
+				if y >= 0 and y < sz:
+					img.set_pixel(x, y, steel)
+					if y + 1 < sz:
+						img.set_pixel(x, y + 1, steel)
+	var tex := ImageTexture.create_from_image(img)
+	_skill_icon_cache[skill_id] = tex
+	return tex
+
+func _build_xp_tracker() -> void:
+	_xp_tracker_panel = PanelContainer.new()
+	_xp_tracker_panel.name = "MiniXPTracker"
+	_xp_tracker_panel.position = Vector2(16, 108)
+	_xp_tracker_panel.custom_minimum_size = Vector2(292, 58)
+	_xp_tracker_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_xp_tracker_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.09, 0.07, 0.92), Color(0.92, 0.76, 0.34), 11, 2))
+	_xp_tracker_panel.visible = false
+	add_child(_xp_tracker_panel)
+
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_xp_tracker_panel.add_child(h)
+
+	_xp_tracker_icon = TextureRect.new()
+	_xp_tracker_icon.custom_minimum_size = Vector2(30, 30)
+	_xp_tracker_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_xp_tracker_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_xp_tracker_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_xp_tracker_icon)
+
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 4)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+
+	var top_r := HBoxContainer.new()
+	top_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(top_r)
+
+	_xp_tracker_title = Label.new()
+	_xp_tracker_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_xp_tracker_title.add_theme_font_size_override("font_size", 13)
+	_xp_tracker_title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
+	_xp_tracker_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_r.add_child(_xp_tracker_title)
+
+	_xp_tracker_sub = Label.new()
+	_xp_tracker_sub.add_theme_font_size_override("font_size", 11)
+	_xp_tracker_sub.add_theme_color_override("font_color", Color(0.86, 0.88, 0.78))
+	_xp_tracker_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_r.add_child(_xp_tracker_sub)
+
+	_xp_tracker_bar = ProgressBar.new()
+	_xp_tracker_bar.custom_minimum_size = Vector2(0, 10)
+	_xp_tracker_bar.min_value = 0.0
+	_xp_tracker_bar.max_value = 100.0
+	_xp_tracker_bar.show_percentage = false
+	_xp_tracker_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_bar(_xp_tracker_bar, Color(0.32, 0.84, 0.36))
+	v.add_child(_xp_tracker_bar)
+
+func _setup_sfx_synth() -> void:
+	_sfx_player = AudioStreamPlayer.new()
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = 22050.0
+	gen.buffer_length = 0.35
+	_sfx_player.stream = gen
+	_sfx_player.volume_db = -9.0
+	add_child(_sfx_player)
+
+func _play_synth_notes(notes: Array) -> void:
+	if _sfx_player == null:
+		return
+	if not _sfx_player.playing:
+		_sfx_player.play()
+	var pb := _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if pb == null:
+		return
+	var sr := 22050.0
+	var phase := 0.0
+	for n in notes:
+		var freq: float = float(n[0])
+		var dur: float = float(n[1])
+		var vol: float = float(n[2])
+		var frames := mini(pb.get_frames_available(), int(sr * dur))
+		for i in range(frames):
+			var t := float(i) / maxf(1.0, float(frames))
+			var env := sin(minf(1.0, t * 14.0) * PI * 0.5) * pow(1.0 - t, 1.55)
+			var sample := (sin(phase * TAU) * 0.78 + sin(phase * TAU * 2.0) * 0.22) * env * vol
+			pb.push_frame(Vector2(sample, sample))
+			phase = fposmod(phase + freq / sr, 1.0)
+
+func _play_xp_chime(is_item_drop: bool) -> void:
+	var pitch_mul := pow(1.05946, float(mini(_xp_combo_steps, 6)))
+	if is_item_drop:
+		_play_synth_notes([[523.25 * pitch_mul, 0.065, 0.36], [659.25 * pitch_mul, 0.11, 0.40]])
+	else:
+		_play_synth_notes([[440.0 * pitch_mul, 0.09, 0.26]])
+
+func _play_levelup_fanfare() -> void:
+	_play_synth_notes([[523.25, 0.08, 0.42], [659.25, 0.08, 0.44], [783.99, 0.09, 0.48], [1046.5, 0.18, 0.55]])
+
+func _get_local_head_screen_pos() -> Vector2:
+	var vp := get_viewport()
+	if vp == null:
+		return Vector2(640, 300)
+	var vp_sz := vp.get_visible_rect().size
+	if _local_player != null and is_instance_valid(_local_player):
+		var cam := vp.get_camera_3d()
+		if cam != null:
+			var head_w := _local_player.global_position + Vector3(0.0, 2.52, 0.0)
+			if not cam.is_position_behind(head_w):
+				return cam.unproject_position(head_w)
+	return Vector2(vp_sz.x * 0.5, vp_sz.y * 0.42)
+
+# Strictly CLIENT-LOCAL overhead floating XP & item pop (NEVER visible to other players in multiplayer!)
+func _on_local_skill_xp_gained(skill_id: String, amount: int, item_id: String) -> void:
+	if amount <= 0 or _xp_float_layer == null:
+		return
+	_xp_combo_timer = 3.2
+	_xp_combo_steps += 1
+	_play_xp_chime(not item_id.is_empty())
+
+	var head_s := _get_local_head_screen_pos()
+	var stagger_y := float(_xp_stagger_count % 3) * 28.0
+	_xp_stagger_count += 1
+
+	# 1. Floating Overhead "[Skill Icon] +28 XP" badge right over the local player's head!
+	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else Color(1.0, 0.86, 0.40))
+	_spawn_local_overhead_pop(
+		head_s + Vector2(0.0, -14.0 - stagger_y),
+		_get_skill_icon(skill_id),
+		"+%d XP" % amount,
+		xp_color,
+		19
+	)
+
+	# 2. Paired Item Loot Pop ("[Apple/Fish Icon] +1 Crisp Sunapple") slightly offset!
+	if not item_id.is_empty() and GameState.ITEMS_DB.has(item_id):
+		var item_name: String = str(GameState.ITEMS_DB[item_id]["name"])
+		_spawn_local_overhead_pop(
+			head_s + Vector2(18.0, 14.0 - stagger_y),
+			GameState.get_item_icon(item_id),
+			"+1 %s" % item_name,
+			Color(1.0, 0.94, 0.62),
+			15
+		)
+
+	# 3. Update & show Auto-Hiding OSRS-style Mini Skill XP Tracker!
+	_show_mini_xp_tracker(skill_id)
+
+func _spawn_local_overhead_pop(screen_center: Vector2, icon_tex: Texture2D, text_str: String, text_col: Color, font_sz: int) -> void:
+	var holder := HBoxContainer.new()
+	holder.alignment = BoxContainer.ALIGNMENT_CENTER
+	holder.add_theme_constant_override("separation", 6)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	if icon_tex != null:
+		var ic := TextureRect.new()
+		ic.texture = icon_tex
+		ic.custom_minimum_size = Vector2(24, 24)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(ic)
+
+	var lbl := Label.new()
+	lbl.text = text_str
+	lbl.add_theme_font_size_override("font_size", font_sz)
+	lbl.add_theme_color_override("font_color", text_col)
+	lbl.add_theme_color_override("font_outline_color", Color(0.10, 0.06, 0.02, 0.98))
+	lbl.add_theme_constant_override("outline_size", 5)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(lbl)
+
+	_xp_float_layer.add_child(holder)
+	var est_w := float(text_str.length()) * (float(font_sz) * 0.62) + 34.0
+	holder.position = Vector2(screen_center.x - est_w * 0.5, screen_center.y)
+	holder.pivot_offset = Vector2(est_w * 0.5, 14.0)
+	holder.scale = Vector2(0.62, 0.62)
+	holder.modulate.a = 0.0
+
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(holder, "modulate:a", 1.0, 0.14)
+	tw.tween_property(holder, "scale", Vector2(1.16, 1.16), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(holder, "position:y", holder.position.y - 68.0, 1.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(holder, "scale", Vector2.ONE, 0.18).set_delay(0.16)
+	tw.tween_property(holder, "modulate:a", 0.0, 0.42).set_delay(1.02)
+	tw.chain().tween_callback(holder.queue_free)
+
+func _show_mini_xp_tracker(skill_id: String) -> void:
+	if _xp_tracker_panel == null or not GameState.skills.has(skill_id):
+		return
+	var sk: Dictionary = GameState.skills[skill_id]
+	var lvl: int = int(sk["level"])
+	var xp: int = int(sk["xp"])
+	var cur_base := GameState.xp_for_level(lvl)
+	var next_req := GameState.xp_for_level(mini(99, lvl + 1))
+	var span := maxf(1.0, float(next_req - cur_base))
+	var pct := clampf(float(xp - cur_base) / span * 100.0, 0.0, 100.0)
+	var rem := maxi(0, next_req - xp)
+
+	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else Color(0.94, 0.72, 0.28))
+	_style_bar(_xp_tracker_bar, bar_col)
+	_xp_tracker_icon.texture = _get_skill_icon(skill_id)
+	_xp_tracker_title.text = "%s  Lv. %d" % [sk["name"], lvl]
+	_xp_tracker_sub.text = "%d XP to Lv. %d" % [rem, mini(99, lvl + 1)] if lvl < 99 else "MAX LEVEL!"
+
+	if not _xp_tracker_panel.visible:
+		_xp_tracker_panel.visible = true
+		_xp_tracker_panel.modulate.a = 0.0
+		_xp_tracker_bar.value = maxf(0.0, pct - 10.0)
+		var fade_in := create_tween()
+		fade_in.tween_property(_xp_tracker_panel, "modulate:a", 1.0, 0.18)
+	else:
+		_xp_tracker_panel.modulate.a = 1.0
+
+	var bar_tw := create_tween()
+	bar_tw.tween_property(_xp_tracker_bar, "value", pct, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_xp_tracker_timer = 4.6
 
 # ==============================================================================
 # MODAL BACKDROP & STATE MANAGEMENT
@@ -987,11 +1313,22 @@ func _build_levelup_banner() -> void:
 	v.add_theme_constant_override("separation", 12)
 	_levelup_panel.add_child(v)
 
+	var hdr_row := HBoxContainer.new()
+	hdr_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hdr_row.add_theme_constant_override("separation", 12)
+	v.add_child(hdr_row)
+
+	_levelup_icon = TextureRect.new()
+	_levelup_icon.custom_minimum_size = Vector2(40, 40)
+	_levelup_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_levelup_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hdr_row.add_child(_levelup_icon)
+
 	_levelup_title = Label.new()
 	_levelup_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_levelup_title.add_theme_font_size_override("font_size", 26)
 	_levelup_title.add_theme_color_override("font_color", Color(0.55, 0.28, 0.04))
-	v.add_child(_levelup_title)
+	hdr_row.add_child(_levelup_title)
 
 	_levelup_desc = Label.new()
 	_levelup_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1010,10 +1347,21 @@ func _build_levelup_banner() -> void:
 
 func _on_skill_leveled_up(skill_id: String, new_level: int) -> void:
 	var sk_name: String = str(GameState.skills[skill_id]["name"])
-	_levelup_title.text = "SKILL LEVEL UP!"
+	_play_levelup_fanfare()
+	# Public 3D world celebration aura around the hero (visible to everyone in the world!)
+	if _local_player != null and is_instance_valid(_local_player) and _local_player.has_method("play_world_levelup_celebration"):
+		_local_player.play_world_levelup_celebration(skill_id, new_level)
+	if _levelup_icon != null:
+		_levelup_icon.texture = _get_skill_icon(skill_id)
+	_levelup_title.text = "%s LEVEL %d!" % [sk_name.to_upper(), new_level]
 	_levelup_desc.text = "Congratulations! Your %s skill has reached Level %d!" % [sk_name, new_level]
-	_levelup_panel.visible = true
-	_set_modal_open(true)
+	# Brief 0.45s beat so the player watches the magical golden sparkle swirl burst around their hero first!
+	var tw := create_tween()
+	tw.tween_interval(0.45)
+	tw.tween_callback(func():
+		_levelup_panel.visible = true
+		_set_modal_open(true)
+	)
 
 # ==============================================================================
 # INTERACTIVE FISHING REEL-IN MINIGAME
@@ -1100,21 +1448,19 @@ func _attempt_fish_reel() -> void:
 		return
 
 	GameState.flags["caught_first_fish"] = true
-	GameState.add_skill_xp("fishing", 34)
 	var roll := randf()
 	if roll < 0.28 and GameState.starter_chosen:
+		GameState.add_skill_xp("fishing", 34)
 		var aqua := ["puddletad", "dewsnail", "nibblefin"]
 		var sp_id: String = aqua[randi() % aqua.size()]
 		show_toast("A wild %s jumped onto the riverbank!" % GameState.SPECIES_DB[sp_id]["name"])
 		start_wild_battle(sp_id, randi_range(3, 5))
 	elif roll < 0.45:
 		GameState.add_item("golden_carp", 1)
-		GameState.save_game()
-		show_toast("Reeled in a glittering Golden River Carp! (+34 Fishing XP)")
+		GameState.add_skill_xp("fishing", 34, "golden_carp")
 	else:
 		GameState.add_item("river_trout", 1)
-		GameState.save_game()
-		show_toast("Reeled in a fresh Sunmeadow Trout! (+34 Fishing XP)")
+		GameState.add_skill_xp("fishing", 34, "river_trout")
 
 # ==============================================================================
 # TURN-BASED WILDKIN BATTLE OVERLAY
@@ -1373,8 +1719,23 @@ func _toggle_touch_pad() -> void:
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
+		if _toast_timer <= 0.35 and _toast_panel.visible:
+			_toast_panel.modulate.a = clampf(_toast_timer / 0.35, 0.0, 1.0)
 		if _toast_timer <= 0.0:
 			_toast_panel.visible = false
+
+	if _xp_combo_timer > 0.0:
+		_xp_combo_timer -= delta
+		if _xp_combo_timer <= 0.0:
+			_xp_combo_steps = 0
+			_xp_stagger_count = 0
+
+	if _xp_tracker_timer > 0.0 and _xp_tracker_panel != null:
+		_xp_tracker_timer -= delta
+		if _xp_tracker_timer <= 0.50:
+			_xp_tracker_panel.modulate.a = clampf(_xp_tracker_timer / 0.50, 0.0, 1.0)
+		if _xp_tracker_timer <= 0.0:
+			_xp_tracker_panel.visible = false
 
 	if _fish_active:
 		_fish_pos += _fish_dir * delta * 0.92

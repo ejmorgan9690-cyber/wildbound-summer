@@ -4,7 +4,7 @@ render_mode cull_disabled, depth_draw_opaque, diffuse_burley, specular_schlick_g
 // Independent Top (Jacket/Vest) & Bottom (Pants/Trousers) Garment Dye Shader (3D HD-2D Sprite3D)
 // Supports both single-frame sprites and multi-cell horizontal HD-2D sprite sheets via uv_region!
 
-uniform sampler2D sprite_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D sprite_tex : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 uv_region = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec3 sprite_tint : source_color = vec3(1.0, 0.96, 0.89);
 uniform float is_portrait = 0.0;
@@ -57,13 +57,14 @@ void fragment() {
 	if (flip_x) {
 		uv.x = 1.0 - uv.x;
 	}
-	vec4 tex = texture(sprite_tex, uv);
+	vec4 tex = texture(sprite_tex, uv, -0.55);
 	if (tex.a < 0.45) {
 		discard;
 	}
 	// Normalized 0..1 coordinates within the current sprite-sheet cell!
 	vec2 cell_uv = clamp((uv - uv_region.xy) / max(uv_region.zw, vec2(0.0001)), vec2(0.0), vec2(1.0));
-	vec3 srgb = lin2srgb(tex.rgb);
+	// sprite_tex is lossless sRGB ImageTexture with generated mipmaps -> already exact sRGB for HSV matching!
+	vec3 srgb = tex.rgb;
 	vec3 hsv = rgb2hsv(srgb);
 	float top_mask = 0.0;
 

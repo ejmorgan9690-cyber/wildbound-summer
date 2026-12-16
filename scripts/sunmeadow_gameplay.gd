@@ -12,6 +12,8 @@ var hud: CanvasLayer
 var pathfinder: RefCounted
 
 var _tree_cooldowns: Dictionary = {}
+var _tree_shakes_left: Dictionary = {}
+var _tree_sprites: Dictionary = {}
 var _farm_animals: Array[Dictionary] = []
 var _npc_agents: Array[Dictionary] = []
 var _occluders: Array[Dictionary] = []
@@ -82,6 +84,7 @@ func _ready() -> void:
 	player.attach_camera(play_cam)
 
 	# Wire HUD <-> Player
+	hud.set_local_player_ref(player)
 	hud.modal_state_changed.connect(func(is_open: bool):
 		player.input_locked = is_open
 		if not is_open:
@@ -315,7 +318,7 @@ func _spawn_village_npcs() -> void:
 		npc_root.add_child(holder)
 
 		var sp := Sprite3D.new()
-		var tex := GameState.load_tex(str(nd["sprite"]))
+		var tex := GameState.load_crisp_tex(str(nd["sprite"]))
 		if tex != null:
 			sp.texture = tex
 			sp.pixel_size = float(nd["height"]) / maxf(1.0, float(tex.get_height()))
@@ -397,7 +400,7 @@ func _spawn_village_npcs() -> void:
 			"node": holder,
 			"sprite": sp,
 			"idle_tex": tex,
-			"walk_tex": GameState.load_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null,
+			"walk_tex": GameState.load_crisp_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null,
 			"height": float(nd["height"]),
 			"interactable": inter_entry,
 			"waypoints": waypoints,
@@ -568,15 +571,31 @@ func _register_world_interactables() -> void:
 		"click_radius": 1.6,
 	})
 
-	# 4. Harvestable Fruit Trees (Sunapple & Blossom Peach)
+	# 4. Harvestable Fruit Trees (Sunapple & Blossom Peach — multi-shake with live canopy rustle & falling leaves!)
 	var fruit_trees: Array[Dictionary] = [
-		{"id": "tree_sunapple", "name": "Crisp Sunapple Tree", "item": "crisp_sunapple", "pos_xz": Vector2(20.6, -13.0), "walk_xz": Vector2(20.6, -11.3), "xp": 28},
-		{"id": "tree_blossom", "name": "Blossom Peach Tree", "item": "blossom_peach", "pos_xz": Vector2(-20.4, -12.6), "walk_xz": Vector2(-20.4, -10.9), "xp": 36},
+		{"id": "tree_sunapple", "name": "Crisp Sunapple Tree", "item": "crisp_sunapple", "pos_xz": Vector2(20.6, -13.0), "walk_xz": Vector2(20.6, -11.3), "xp": 28, "leaf_col": Color(0.36, 0.78, 0.24)},
+		{"id": "tree_blossom", "name": "Blossom Peach Tree", "item": "blossom_peach", "pos_xz": Vector2(-20.4, -12.6), "walk_xz": Vector2(-20.4, -10.9), "xp": 36, "leaf_col": Color(0.98, 0.68, 0.78)},
 	]
+	var props_root := get_node_or_null("VillageProps")
 	for ft in fruit_trees:
+		var tid: String = str(ft["id"])
+		_tree_shakes_left[tid] = randi_range(3, 5)
+		if props_root != null:
+			var best_sp: Sprite3D = null
+			var best_d := 2.4
+			for child in props_root.get_children():
+				if child is Node3D:
+					var d := Vector2(child.position.x, child.position.z).distance_to(ft["pos_xz"])
+					if d < best_d:
+						var sp := child.get_node_or_null("Sprite") as Sprite3D
+						if sp != null:
+							best_d = d
+							best_sp = sp
+			if best_sp != null:
+				_tree_sprites[tid] = best_sp
 		player.interactables.append({
 			"kind": "fruit_tree",
-			"id": ft["id"],
+			"id": tid,
 			"label": "Shake %s" % ft["name"],
 			"pos_xz": ft["pos_xz"],
 			"walk_xz": ft["walk_xz"],
@@ -659,23 +678,100 @@ func _on_player_interact(target: Dictionary) -> void:
 			var now_s := Time.get_ticks_msec() / 1000.0
 			var ready_at: float = float(_tree_cooldowns.get(tid, 0.0))
 			if now_s < ready_at:
-				hud.show_toast("This tree's branches are still regrowing fresh fruit. Try another tree!")
+				hud.show_toast("This tree is resting to grow fresh fruit. Try another tree!")
 				return
-			_tree_cooldowns[tid] = now_s + 75.0
+
+			var rem_shakes: int = int(_tree_shakes_left.get(tid, 0))
+			if rem_shakes <= 0:
+				rem_shakes = randi_range(3, 5)
+
+			# Tactile 3D tree canopy rustle + falling leaves/petals burst + hero shake bounce!
+			_play_tree_shake_fx(tid, td["pos_xz"], td.get("leaf_col", Color(0.38, 0.78, 0.26)))
+			if player.has_method("play_harvest_bounce"):
+				player.play_harvest_bounce()
+
 			var lvl: int = int(GameState.skills["harvesting"]["level"])
-			var chance := clampf(0.65 + float(lvl) * 0.012, 0.65, 0.96)
+			var chance := clampf(0.68 + float(lvl) * 0.012, 0.68, 0.96)
 			if randf() <= chance:
 				var item_id: String = str(td["item"])
 				GameState.add_item(item_id, 1)
 				GameState.flags["harvested_first_fruit"] = true
-				GameState.add_skill_xp("harvesting", int(td["xp"]))
-				hud.show_toast("Shook the branches and harvested a %s! (+%d Harvesting XP)" % [GameState.ITEMS_DB[item_id]["name"], int(td["xp"])])
+				GameState.add_skill_xp("harvesting", int(td["xp"]), item_id)
 			else:
-				GameState.add_skill_xp("harvesting", 10)
-				hud.show_toast("Leaves rustled down, but no ripe fruit dropped this time. (+10 Harvesting XP)")
+				GameState.add_skill_xp("harvesting", 12, "")
+
+			rem_shakes -= 1
+			_tree_shakes_left[tid] = rem_shakes
+			if rem_shakes <= 0:
+				_tree_cooldowns[tid] = now_s + 45.0
+				hud.show_toast("The %s has no ripe fruit left for now — let it rest a moment!" % str(td["name"]))
 
 		"fishing":
 			hud.start_fishing_minigame()
+
+func _play_tree_shake_fx(tid: String, pos_xz: Vector2, leaf_col: Color) -> void:
+	# 1. Snappy decaying spring wobble on the 3D tree canopy sprite!
+	var sp: Sprite3D = _tree_sprites.get(tid, null)
+	if sp != null and is_instance_valid(sp):
+		var base_rx := sp.rotation_degrees.x
+		var base_ry := sp.rotation_degrees.y
+		var tw := create_tween()
+		tw.tween_property(sp, "rotation_degrees", Vector3(base_rx, base_ry, 4.6), 0.06).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "rotation_degrees", Vector3(base_rx, base_ry, -4.0), 0.07).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "rotation_degrees", Vector3(base_rx, base_ry, 2.4), 0.07).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "rotation_degrees", Vector3(base_rx, base_ry, -1.3), 0.07).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "rotation_degrees", Vector3(base_rx, base_ry, 0.0), 0.08).set_trans(Tween.TRANS_SINE)
+
+	# 2. Shower of organic hand-shaped falling 3D leaves/petals from the canopy!
+	var limg := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	limg.fill(Color(0, 0, 0, 0))
+	var hi_c := leaf_col.lightened(0.18)
+	var lo_c := leaf_col.darkened(0.22)
+	var edge_c := leaf_col.darkened(0.45)
+	for ly in range(24):
+		for lx in range(24):
+			var dx := (float(lx) - 12.0) / 9.0
+			var dy := (float(ly) - 12.0) / 9.0
+			var u := (dx + dy) * 0.72
+			var v := (dx - dy) * 0.72
+			var d := u * u * 0.80 + v * v * 2.5
+			if d <= 0.85:
+				var col := edge_c if d > 0.65 else (hi_c if (lx + ly < 23) else lo_c)
+				limg.set_pixel(lx, ly, col)
+	var leaf_tex := ImageTexture.create_from_image(limg)
+	var leaf_mesh := QuadMesh.new()
+	leaf_mesh.size = Vector2(0.32, 0.32)
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_texture = leaf_tex
+	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lmat.alpha_scissor_threshold = 0.35
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	leaf_mesh.material = lmat
+
+	var leaves := CPUParticles3D.new()
+	leaves.position = Vector3(pos_xz.x, _sample_ground_y(pos_xz.x, pos_xz.y) + 3.8, pos_xz.y + 0.3)
+	leaves.amount = 14
+	leaves.lifetime = 1.20
+	leaves.one_shot = true
+	leaves.explosiveness = 0.68
+	leaves.mesh = leaf_mesh
+	leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	leaves.emission_sphere_radius = 1.65
+	leaves.direction = Vector3(0.0, -0.35, 0.25)
+	leaves.spread = 85.0
+	leaves.initial_velocity_min = 0.75
+	leaves.initial_velocity_max = 1.75
+	leaves.gravity = Vector3(0.0, -2.2, 0.0)
+	leaves.scale_amount_min = 0.65
+	leaves.scale_amount_max = 1.15
+	add_child(leaves)
+	leaves.emitting = true
+	get_tree().create_timer(1.6).timeout.connect(func():
+		if is_instance_valid(leaves):
+			leaves.queue_free()
+	)
 
 func _on_wild_grass_encounter() -> void:
 	var pool := ["pipmouse", "peepchick", "cottontuft", "twigsprout"]
