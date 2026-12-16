@@ -292,8 +292,8 @@ func _setup_south_bench_depth_split() -> void:
 	overlay.alpha_scissor_threshold = base_sp.alpha_scissor_threshold
 	overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	overlay.region_enabled = true
-	# Rows 0..9 of prop-bench-north.png (108x54) are the seat plank & far armrests; rows 10..53 are the wooden backrest & legs!
-	overlay.region_rect = Rect2(0.0, 10.0, 108.0, 44.0)
+	# Rows 0..8 of prop-bench-north.png (108x54) are the seat plank & far armrests; rows 9..53 are the wooden backrest & legs!
+	overlay.region_rect = Rect2(0.0, 9.0, 108.0, 45.0)
 	overlay.position = orig_pos + cam_ray * 0.55
 	bench_s.add_child(overlay)
 

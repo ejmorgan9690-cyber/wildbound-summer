@@ -257,15 +257,22 @@ func _apply_frame() -> void:
 
 		var tex_w := maxf(1.0, float(tex.get_width()))
 		var tex_h := maxf(1.0, float(tex.get_height()))
+		var reg_h := float(CELL_H)
+		var off_y := 0.0
+		# When seated facing UP (away from camera on a solid wooden bench), legs bend FORWARD away from camera
+		# behind the seat plank — clip straight lower legs/boots below hips so they NEVER hang below the bench!
+		if _state == "Sit" and _dir8 == "up":
+			reg_h = float(CELL_H) * 0.66
+			off_y = float(CELL_H) - reg_h
 		_sprite.region_enabled = true
 		_sprite.texture = tex
-		_sprite.region_rect = Rect2(float(cell_idx * CELL_W), 0.0, float(CELL_W), float(CELL_H))
+		_sprite.region_rect = Rect2(float(cell_idx * CELL_W), 0.0, float(CELL_W), reg_h)
 		_sprite.pixel_size = world_h / float(CELL_H)
-		_sprite.offset = Vector2(-float(CELL_W) * 0.5, 0.0)
+		_sprite.offset = Vector2(-float(CELL_W) * 0.5, off_y)
 		_sprite.flip_h = flip_h
 		if _outfit_mat != null:
 			_outfit_mat.set_shader_parameter("sprite_tex", tex)
-			_outfit_mat.set_shader_parameter("uv_region", Vector4(float(cell_idx * CELL_W) / tex_w, 0.0, float(CELL_W) / tex_w, float(CELL_H) / tex_h))
+			_outfit_mat.set_shader_parameter("uv_region", Vector4(float(cell_idx * CELL_W) / tex_w, 0.0, float(CELL_W) / tex_w, reg_h / tex_h))
 		return
 
 	# 4-directional full-body hand-painted presets (Scout M2, Scholar M3, Wayfarer F1, Scout F2, Scholar F3)
@@ -284,10 +291,24 @@ func _apply_frame() -> void:
 	if tex_p == null:
 		return
 	var wh := WORLD_SIT_H if _state == "Sit" else WORLD_STAND_H
+	var pw := float(tex_p.get_width())
+	var ph := maxf(1.0, float(tex_p.get_height()))
+	if _state == "Sit" and d4 == "up":
+		var clip_ph := ph * 0.66
+		_sprite.region_enabled = true
+		_sprite.texture = tex_p
+		_sprite.region_rect = Rect2(0.0, 0.0, pw, clip_ph)
+		_sprite.pixel_size = wh / ph
+		_sprite.offset = Vector2(-pw * 0.5, ph - clip_ph)
+		_sprite.flip_h = false
+		if _outfit_mat != null:
+			_outfit_mat.set_shader_parameter("sprite_tex", tex_p)
+			_outfit_mat.set_shader_parameter("uv_region", Vector4(0.0, 0.0, 1.0, clip_ph / ph))
+		return
 	_sprite.region_enabled = false
 	_sprite.texture = tex_p
-	_sprite.pixel_size = wh / maxf(1.0, float(tex_p.get_height()))
-	_sprite.offset = Vector2(-float(tex_p.get_width()) * 0.5, 0.0)
+	_sprite.pixel_size = wh / ph
+	_sprite.offset = Vector2(-pw * 0.5, 0.0)
 	_sprite.flip_h = false
 	if _outfit_mat != null:
 		_outfit_mat.set_shader_parameter("sprite_tex", tex_p)

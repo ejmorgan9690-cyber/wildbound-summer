@@ -62,6 +62,11 @@ var _follower_walk_phase: float = 0.0
 var _follower_dir: String = "down"
 var _follower_species_loaded: String = ""
 var _follower_walk_tex: Texture2D = null
+var _wk_bench_home: Vector3 = Vector3.ZERO
+var _wk_bench_target: Vector3 = Vector3.ZERO
+var _wk_bench_state: String = "idle_look" # "idle_look" | "happy_wag" | "stroll"
+var _wk_bench_timer: float = 0.0
+var _wk_wag_phase: float = 0.0
 
 var _last_prompt: String = ""
 var _touch_points: Dictionary = {}
@@ -828,11 +833,20 @@ func sit_on_bench(bench_data: Dictionary) -> void:
 		_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
 		_hero_model.set_locomotion(0.0, false, true)
 
-	# Hop Wildkin right beside the player facing the exact same direction!
+	# Keep Wildkin standing naturally beside the bench on the cobblestones — looking around, wagging & strolling happily!
 	if not GameState.party.is_empty():
-		var seat_wk: Vector3 = bench_data["seat_wk"]
-		_follower_root.global_position = seat_wk
-		_apply_follower_sprite(facing_dir, true)
+		var wk_spot: Vector3 = bench_data.get("wk_stand", bench_data.get("seat_wk", seat_p + Vector3(1.6, 0.0, 0.4)))
+		_wk_bench_home = wk_spot
+		_wk_bench_target = wk_spot
+		_wk_bench_state = "stroll"
+		_wk_bench_timer = 1.8
+		_wk_wag_phase = 0.0
+		# If far away, bring nearby smoothly; if already close, it walks right over to its lounge spot!
+		if _follower_root.global_position.distance_to(wk_spot) > 4.5:
+			_follower_root.global_position = wk_spot
+			_wk_bench_state = "happy_wag"
+			_wk_bench_timer = 2.4
+			_set_follower_walk_frame(facing_dir, 1)
 
 func stand_up_from_bench() -> void:
 	if not is_sitting:
@@ -913,6 +927,7 @@ func _physics_process(delta: float) -> void:
 	if is_sitting:
 		if _hero_model != null and _hero_model.has_method("advance_stride"):
 			_hero_model.advance_stride(0.0, 0.0, delta)
+		_update_follower_at_bench(delta)
 		_update_camera(delta)
 		var s_lbl: String = str(current_bench.get("seat_label", "Bench"))
 		_emit_prompt("Seated in %s — Press E or Move to stand up" % s_lbl)
@@ -1053,6 +1068,72 @@ func _physics_process(delta: float) -> void:
 		_emit_prompt("Press E or Click: %s" % str(near.get("label", "Interact")))
 	else:
 		_emit_prompt("")
+
+func _update_follower_at_bench(delta: float) -> void:
+	if _follower_root == null or not _follower_root.visible:
+		return
+	_wk_bench_timer -= delta
+	if _wk_bench_state == "stroll":
+		var diff := _wk_bench_target - _follower_root.global_position
+		var flat := Vector2(diff.x, diff.z)
+		if flat.length() > 0.14:
+			var move_step := minf(flat.length(), 2.2 * delta)
+			var dir2 := flat.normalized()
+			_follower_root.global_position.x += dir2.x * move_step
+			_follower_root.global_position.z += dir2.y * move_step
+			_follower_root.global_position.y = lerpf(_follower_root.global_position.y, _wk_bench_home.y, clampf(delta * 8.0, 0.0, 1.0))
+			_follower_walk_phase = fposmod(_follower_walk_phase + (move_step / 1.25) * 4.0, 4.0)
+			var fdir := "down"
+			if absf(dir2.x) > absf(dir2.y):
+				fdir = "right" if dir2.x > 0.0 else "left"
+			else:
+				fdir = "down" if dir2.y > 0.0 else "up"
+			_follower_dir = fdir
+			_set_follower_walk_frame(fdir, int(floor(_follower_walk_phase)) % 4)
+			_follower_sprite.position.y = absf(sin(_follower_walk_phase * PI * 0.5)) * 0.028
+			return
+		# Arrived at lounge spot — face toward the fountain or player and wag happily!
+		_wk_bench_state = "happy_wag"
+		_wk_bench_timer = randf_range(2.2, 3.6)
+		_wk_wag_phase = 0.0
+		_follower_sprite.position.y = 0.0
+
+	if _wk_bench_state == "happy_wag":
+		# Cheerful tail-wag & eager foot-shift in place using crisp HD walk-sheet frames (zero rotation blur!)
+		_wk_wag_phase = fposmod(_wk_wag_phase + delta * 5.2, 4.0)
+		var f_idx := int(floor(_wk_wag_phase)) % 4
+		_set_follower_walk_frame(_follower_dir, f_idx)
+		_follower_sprite.position.y = absf(sin(_wk_wag_phase * PI * 0.5)) * 0.035
+		if _wk_bench_timer <= 0.0:
+			_wk_bench_state = "idle_look"
+			_wk_bench_timer = randf_range(1.6, 2.8)
+			_set_follower_walk_frame(_follower_dir, 1)
+			_follower_sprite.position.y = 0.0
+		return
+
+	# "idle_look": stands naturally beside the bench, periodically glancing around, wagging, or taking a short step!
+	_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+	if _wk_bench_timer <= 0.0:
+		var roll := randf()
+		if roll < 0.48:
+			# Look around in a new direction (glance at fountain, player, or plaza!)
+			var dirs := ["down", "left", "right", "up"]
+			var pick: String = dirs[randi() % dirs.size()]
+			_follower_dir = pick
+			_set_follower_walk_frame(pick, 1)
+			_wk_bench_timer = randf_range(1.5, 2.8)
+		elif roll < 0.78:
+			# Happy tail-wag / eager bounce!
+			_wk_bench_state = "happy_wag"
+			_wk_wag_phase = 0.0
+			_wk_bench_timer = randf_range(1.6, 2.6)
+		else:
+			# Take a short playful step on the cobblestones right beside the bench!
+			var ox := randf_range(-0.55, 0.55)
+			var oz := randf_range(-0.45, 0.45)
+			_wk_bench_target = _wk_bench_home + Vector3(ox, 0.0, oz)
+			_wk_bench_state = "stroll"
+			_wk_bench_timer = 3.5
 
 func _update_follower(delta: float) -> void:
 	if _follower_root == null or not _follower_root.visible:
