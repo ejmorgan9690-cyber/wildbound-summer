@@ -878,9 +878,14 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			# Depth-sorted pastry counter cutout (top edge right at counter rim v=0.505) so Talia stands waist-up behind the counter!
 			_add_foreground_cutout(img, 0.48, 0.505, 0.82, 0.68, 0.665, 6)
 			_add_hearth_fire_uv(0.318, 0.398, 1.16, 1.75, "oven")
-			_add_soft_ellipse_cutout(img, 0.270, 0.594, 0.360, 0.678, 0.764) # Round café tabletop so seated knees tuck cleanly under table!
-			_register_chair_uv("Left Café Chair", Vector2(0.252, 0.665), Vector2(0.252, 0.752), Vector2(0.280, 0.768), "right", 0.04, 0.95)
-			_register_chair_uv("Right Café Chair", Vector2(0.376, 0.680), Vector2(0.378, 0.760), Vector2(0.428, 0.725), "left", 0.04, 0.95)
+			# Exact polygon cutout of the Round Café Tabletop so seated knees tuck cleanly UNDER the table!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.268, 0.634), Vector2(0.282, 0.604), Vector2(0.316, 0.592),
+				Vector2(0.350, 0.604), Vector2(0.364, 0.636), Vector2(0.352, 0.668),
+				Vector2(0.316, 0.682), Vector2(0.280, 0.668),
+			], 0.752, 0.95)
+			_register_chair_uv("Left Café Chair", Vector2(0.256, 0.668), Vector2(0.266, 0.736), Vector2(0.280, 0.768), "right", 0.04, 0.95)
+			_register_chair_uv("Right Café Chair", Vector2(0.376, 0.680), Vector2(0.372, 0.748), Vector2(0.428, 0.725), "left", 0.04, 0.95)
 
 			_register_exit_uv(0.50, 0.83, 0.50, 0.78)
 
@@ -959,10 +964,18 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				Vector2(0.224, 0.556), Vector2(0.252, 0.576), Vector2(0.268, 0.580),
 				Vector2(0.270, 0.608), Vector2(0.292, 0.586), Vector2(0.300, 0.596),
 				Vector2(0.298, 0.638), Vector2(0.268, 0.660), Vector2(0.236, 0.638),
-			], 0.690, 0.95)
-			_register_chair_uv("Cozy Green Armchair", Vector2(0.262, 0.606), Vector2(0.264, 0.670), Vector2(0.316, 0.625), "right", 0.02, 0.95)
-			_register_chair_uv("Kitchen Side Chair", Vector2(0.614, 0.415), Vector2(0.620, 0.472), Vector2(0.585, 0.445), "right", 0.02, 0.80)
-			_register_chair_uv("Kitchen Dining Chair", Vector2(0.668, 0.445), Vector2(0.668, 0.498), Vector2(0.668, 0.515), "up", 0.02, 0.80)
+			], 0.676, 0.95)
+			# Exact polygon cutout of Kitchen Tabletop (knees tuck UNDER table!) & Front Dining Chair Backrest!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.629, 0.365), Vector2(0.696, 0.365), Vector2(0.706, 0.415),
+				Vector2(0.705, 0.425), Vector2(0.638, 0.425), Vector2(0.636, 0.414),
+			], 0.468, 0.95)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.656, 0.400), Vector2(0.686, 0.400), Vector2(0.681, 0.486), Vector2(0.654, 0.486),
+			], 0.490, 0.95)
+			_register_chair_uv("Cozy Green Armchair", Vector2(0.262, 0.606), Vector2(0.264, 0.662), Vector2(0.316, 0.625), "up_right", 0.02, 0.95)
+			_register_chair_uv("Kitchen Side Chair", Vector2(0.618, 0.415), Vector2(0.628, 0.464), Vector2(0.585, 0.445), "right", 0.02, 0.80)
+			_register_chair_uv("Kitchen Dining Chair", Vector2(0.670, 0.445), Vector2(0.670, 0.484), Vector2(0.668, 0.515), "up", 0.02, 0.80)
 
 			_register_exit_uv(0.325, 0.68, 0.325, 0.65)
 			_register_stairs_uv(0.81, 0.77, 0.755, 0.805, true)
@@ -1027,14 +1040,14 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_hearth_fire_uv(0.50, 0.444, 1.06, 1.65, "fireplace")
 			_add_hearth_fire_uv(0.692, 0.504, 0.44, 0.70, "stove")
 			_add_hearth_fire_uv(0.342, 0.402, 0.68, 0.30, "lantern")
-			_register_chair_uv("Fireside Armchair", Vector2(0.246, 0.642), Vector2(0.258, 0.708), Vector2(0.325, 0.655), "right", 0.04, 1.00)
-			_register_chair_uv("Craftsman Desk Chair", Vector2(0.642, 0.578), Vector2(0.642, 0.698), Vector2(0.562, 0.600), "down", 0.04, 0.86)
+			_register_chair_uv("Fireside Armchair", Vector2(0.246, 0.642), Vector2(0.258, 0.704), Vector2(0.325, 0.655), "up_right", 0.04, 1.00)
+			_register_chair_uv("Craftsman Desk Chair", Vector2(0.642, 0.578), Vector2(0.642, 0.696), Vector2(0.562, 0.600), "down", 0.04, 0.86)
 
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 			_register_stairs_uv(0.795, 0.56, 0.765, 0.635, true)
 
 			var rowan_uv := Vector2(0.44, 0.56)
-			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", rowan_uv.x, rowan_uv.y, 2.10)
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", rowan_uv.x, rowan_uv.y, 2.02)
 			player.interactables.append({
 				"kind": "resident", "is_npc": true, "npc_key": "host",
 				"label": "Talk with Carpenter Rowan",
@@ -1056,23 +1069,26 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.13, 0.56, 0.295, 0.705)  # Tall library bookcases & burgundy reading armchair
 			_add_wall_uv(0.585, 0.41, 0.695, 0.515) # Scholar's celestial globe study desk & chair
 			_add_wall_uv(0.738, 0.30, 0.87, 0.615)  # Far-right oak staircase upper steps (wide-open walkable bottom landing!)
-			# Exact polygon cutout of Orin's Burgundy Armchair near wing & rolled armrest!
+			# Exact polygon cutout of Orin's Burgundy Armchair near wing & rolled armrest + Study Chair Backrest!
 			_add_polygon_foreground_cutout(img, [
 				Vector2(0.196, 0.570), Vector2(0.232, 0.585), Vector2(0.254, 0.596),
 				Vector2(0.256, 0.650), Vector2(0.285, 0.628), Vector2(0.297, 0.640),
 				Vector2(0.296, 0.695), Vector2(0.214, 0.695),
-			], 0.736, 0.95)
+			], 0.715, 0.95)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.633, 0.428), Vector2(0.662, 0.428), Vector2(0.658, 0.522), Vector2(0.632, 0.522),
+			], 0.526, 0.95)
 			_add_hearth_fire_uv(0.50, 0.444, 1.06, 1.65, "fireplace")
 			_add_hearth_fire_uv(0.172, 0.452, 0.65, 0.30, "lantern")
 			_add_hearth_fire_uv(0.342, 0.405, 0.68, 0.30, "lantern")
-			_register_chair_uv("Burgundy Reading Armchair", Vector2(0.242, 0.635), Vector2(0.258, 0.708), Vector2(0.320, 0.648), "right", 0.04, 1.00)
-			_register_chair_uv("Scholar's Study Chair", Vector2(0.645, 0.470), Vector2(0.645, 0.542), Vector2(0.645, 0.565), "up", 0.04, 0.85)
+			_register_chair_uv("Burgundy Reading Armchair", Vector2(0.242, 0.635), Vector2(0.258, 0.704), Vector2(0.320, 0.648), "up_right", 0.04, 1.00)
+			_register_chair_uv("Scholar's Study Chair", Vector2(0.645, 0.470), Vector2(0.646, 0.522), Vector2(0.645, 0.565), "up", 0.04, 0.85)
 
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 			_register_stairs_uv(0.795, 0.56, 0.790, 0.665, true)
 
 			var orin_uv := Vector2(0.45, 0.57)
-			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-keeper-orin.png", orin_uv.x, orin_uv.y, 2.10)
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-keeper-orin.png", orin_uv.x, orin_uv.y, 2.02)
 			player.interactables.append({
 				"kind": "resident", "is_npc": true, "npc_key": "host",
 				"label": "Talk with Keeper Orin",
@@ -1096,13 +1112,23 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.505, 0.42, 0.705, 0.495) # Kitchen counter & hearth cooking stove
 			_add_wall_uv(0.735, 0.42, 0.86, 0.705)  # Bookshelf, storage trunk & potted fern
 			_add_wall_uv(0.585, 0.515, 0.728, 0.645) # Oak dining table & chairs
-			_add_soft_ellipse_cutout(img, 0.452, 0.442, 0.486, 0.504, 0.538) # Near wooden chair arm so hero sits snugly back in seat!
+			# Exact polygon cutouts of Kael's Fireside Wooden Chair armrest + BOTH Kitchen Chair Backrests & Rear Legs!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.453, 0.436), Vector2(0.478, 0.422), Vector2(0.481, 0.432),
+				Vector2(0.460, 0.450), Vector2(0.460, 0.502), Vector2(0.452, 0.502),
+			], 0.518, 0.95)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.614, 0.550), Vector2(0.648, 0.550), Vector2(0.645, 0.666), Vector2(0.611, 0.666),
+			], 0.668, 0.95)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.673, 0.550), Vector2(0.707, 0.550), Vector2(0.704, 0.666), Vector2(0.670, 0.666),
+			], 0.668, 0.95)
 			_add_hearth_fire_uv(0.391, 0.426, 1.02, 1.60, "fireplace")
 			_add_hearth_fire_uv(0.651, 0.464, 0.72, 0.90, "stove")
 			_add_hearth_fire_uv(0.208, 0.502, 0.66, 0.30, "lantern")
-			_register_chair_uv("Fireside Wooden Chair", Vector2(0.458, 0.455), Vector2(0.464, 0.532), Vector2(0.435, 0.558), "left", 0.04, 0.92)
-			_register_chair_uv("Left Kitchen Chair", Vector2(0.630, 0.600), Vector2(0.630, 0.666), Vector2(0.625, 0.684), "up", 0.04, 0.78)
-			_register_chair_uv("Right Kitchen Chair", Vector2(0.688, 0.600), Vector2(0.688, 0.666), Vector2(0.692, 0.684), "up", 0.04, 0.78)
+			_register_chair_uv("Fireside Wooden Chair", Vector2(0.458, 0.455), Vector2(0.454, 0.512), Vector2(0.435, 0.558), "down_left", 0.04, 0.92)
+			_register_chair_uv("Left Kitchen Chair", Vector2(0.630, 0.600), Vector2(0.630, 0.656), Vector2(0.625, 0.684), "up", 0.04, 0.78)
+			_register_chair_uv("Right Kitchen Chair", Vector2(0.688, 0.600), Vector2(0.688, 0.656), Vector2(0.692, 0.684), "up", 0.04, 0.78)
 
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 
@@ -1128,11 +1154,16 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.20, 0.42, 0.425, 0.515)  # Stacked flour sacks, grain bins & kneading table
 			_add_wall_uv(0.13, 0.51, 0.348, 0.695)  # Sunflower patchwork bed & barrel nightstand
 			_add_wall_uv(0.615, 0.475, 0.805, 0.635) # Checkered dining table & 2 chairs
-			_add_soft_ellipse_cutout(img, 0.652, 0.468, 0.768, 0.568, 0.645) # Checkered tabletop so seated knees tuck cleanly under table!
+			# Exact polygon cutout of Pip's Round Checkered Tabletop & hanging cloth runner so knees tuck cleanly UNDER the table!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.652, 0.490), Vector2(0.674, 0.465), Vector2(0.712, 0.460),
+				Vector2(0.750, 0.476), Vector2(0.768, 0.506), Vector2(0.765, 0.538),
+				Vector2(0.736, 0.560), Vector2(0.700, 0.542), Vector2(0.662, 0.530), Vector2(0.648, 0.508),
+			], 0.642, 0.95)
 			_add_hearth_fire_uv(0.500, 0.452, 0.96, 1.55, "fireplace")
 			_add_hearth_fire_uv(0.151, 0.596, 0.68, 0.30, "lantern")
-			_register_chair_uv("Left Dining Chair", Vector2(0.640, 0.562), Vector2(0.636, 0.635), Vector2(0.578, 0.610), "right", 0.04, 0.90)
-			_register_chair_uv("Right Dining Chair", Vector2(0.778, 0.568), Vector2(0.780, 0.638), Vector2(0.815, 0.668), "left", 0.04, 0.90)
+			_register_chair_uv("Left Dining Chair", Vector2(0.642, 0.562), Vector2(0.660, 0.624), Vector2(0.578, 0.610), "right", 0.04, 0.90)
+			_register_chair_uv("Right Dining Chair", Vector2(0.774, 0.568), Vector2(0.756, 0.630), Vector2(0.815, 0.668), "left", 0.04, 0.90)
 
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 
@@ -1173,19 +1204,25 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.68, 0.35, 0.80, 0.49)  # Dining table & chairs
 			# True hollow-arch partition wall cutout at floor base v=0.716 so hero passes UNDER the wooden arch & between doorposts!
 			_add_archway_wall_cutout(img, 0.145, 0.504, 0.496, 0.718, 0.716, 0.349, 0.410, 0.556, 0.606)
-			# Exact polygon cutout of Fern's Rocking Chair near wooden armrest bar & front post so EJ sits snugly INSIDE the rocker!
+			# Exact polygon cutout of Fern's Rocking Chair near armrest + BOTH Kitchen Dining Chair Backrests!
 			_add_polygon_foreground_cutout(img, [
 				Vector2(0.232, 0.427), Vector2(0.257, 0.440), Vector2(0.256, 0.450), Vector2(0.232, 0.436),
-			], 0.522, 0.95)
+			], 0.514, 0.95)
 			_add_polygon_foreground_cutout(img, [
 				Vector2(0.248, 0.444), Vector2(0.255, 0.444), Vector2(0.258, 0.495), Vector2(0.251, 0.495),
-			], 0.522, 0.95)
+			], 0.514, 0.95)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.708, 0.398), Vector2(0.743, 0.398), Vector2(0.736, 0.486), Vector2(0.708, 0.486),
+			], 0.494, 0.95)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.752, 0.398), Vector2(0.785, 0.398), Vector2(0.776, 0.486), Vector2(0.748, 0.486),
+			], 0.494, 0.95)
 			_add_hearth_fire_uv(0.343, 0.405, 1.04, 1.60, "fireplace")
 			_add_hearth_fire_uv(0.710, 0.320, 0.86, 0.95, "stove")
 			_add_hearth_fire_uv(0.313, 0.676, 0.68, 0.30, "lantern")
-			_register_chair_uv("Fireside Rocking Chair", Vector2(0.254, 0.432), Vector2(0.250, 0.518), Vector2(0.316, 0.472), "right", 0.02, 0.95)
-			_register_chair_uv("Left Dining Chair", Vector2(0.725, 0.446), Vector2(0.725, 0.504), Vector2(0.715, 0.525), "up", 0.02, 0.72)
-			_register_chair_uv("Right Dining Chair", Vector2(0.766, 0.446), Vector2(0.766, 0.504), Vector2(0.774, 0.525), "up", 0.02, 0.72)
+			_register_chair_uv("Fireside Rocking Chair", Vector2(0.254, 0.432), Vector2(0.254, 0.514), Vector2(0.316, 0.472), "right", 0.02, 0.95)
+			_register_chair_uv("Left Dining Chair", Vector2(0.725, 0.446), Vector2(0.725, 0.488), Vector2(0.715, 0.525), "up", 0.02, 0.72)
+			_register_chair_uv("Right Dining Chair", Vector2(0.766, 0.446), Vector2(0.766, 0.488), Vector2(0.774, 0.525), "up", 0.02, 0.72)
 
 			_register_exit_uv(0.615, 0.86, 0.615, 0.80)
 
@@ -1229,8 +1266,8 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 				Vector2(0.730, 0.628), Vector2(0.754, 0.606),
 			], 0.658, 0.85)
 			_register_stairs_uv(0.26, 0.71, 0.34, 0.70, false)
-			_register_chair_uv("Green Study Armchair", Vector2(0.538, 0.580), Vector2(0.540, 0.652), Vector2(0.478, 0.610), "right", 0.04, 0.95)
-			_register_chair_uv("Amber Study Armchair", Vector2(0.736, 0.578), Vector2(0.740, 0.658), Vector2(0.742, 0.665), "left", 0.04, 0.95)
+			_register_chair_uv("Green Study Armchair", Vector2(0.538, 0.580), Vector2(0.532, 0.642), Vector2(0.478, 0.610), "down_right", 0.04, 0.95)
+			_register_chair_uv("Amber Study Armchair", Vector2(0.736, 0.578), Vector2(0.744, 0.642), Vector2(0.742, 0.665), "down_left", 0.04, 0.95)
 			return Vector2(0.37, 0.69)
 
 		"sanctuary_lodge":
@@ -1242,13 +1279,13 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			# Near green armrest & round tea table foreground cutouts so hero sits naturally inside Sanctuary Reading Armchair!
 			_add_polygon_foreground_cutout(img, [
 				Vector2(0.785, 0.524), Vector2(0.762, 0.540), Vector2(0.758, 0.594), Vector2(0.784, 0.576),
-			], 0.620, 0.85)
+			], 0.624, 0.95)
 			_add_polygon_foreground_cutout(img, [
 				Vector2(0.772, 0.542), Vector2(0.818, 0.542), Vector2(0.822, 0.578),
 				Vector2(0.798, 0.592), Vector2(0.772, 0.578),
-			], 0.622, 0.85)
+			], 0.626, 0.95)
 			_register_stairs_uv(0.25, 0.70, 0.33, 0.69, false)
-			_register_chair_uv("Reading Armchair", Vector2(0.758, 0.528), Vector2(0.768, 0.628), Vector2(0.706, 0.595), "left", 0.04, 0.95)
+			_register_chair_uv("Reading Armchair", Vector2(0.758, 0.528), Vector2(0.764, 0.618), Vector2(0.706, 0.595), "down_left", 0.04, 0.95)
 			return Vector2(0.35, 0.69)
 
 		_:
@@ -1274,8 +1311,8 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			], 0.692, 0.95)
 			_add_hearth_fire_uv(0.548, 0.416, 0.62, 1.15, "stove")
 			_add_hearth_fire_uv(0.396, 0.365, 0.70, 0.30, "lantern")
-			_register_chair_uv("Loft Reading Armchair", Vector2(0.232, 0.608), Vector2(0.226, 0.684), Vector2(0.292, 0.586), "right", 0.04, 0.95)
-			_register_chair_uv("Map Desk Chair", Vector2(0.332, 0.602), Vector2(0.332, 0.718), Vector2(0.402, 0.602), "down", 0.04, 0.90)
+			_register_chair_uv("Loft Reading Armchair", Vector2(0.232, 0.608), Vector2(0.232, 0.684), Vector2(0.292, 0.586), "down_right", 0.04, 0.95)
+			_register_chair_uv("Map Desk Chair", Vector2(0.332, 0.602), Vector2(0.332, 0.716), Vector2(0.402, 0.602), "down", 0.04, 0.90)
 
 			_register_stairs_uv(0.74, 0.50, 0.67, 0.50, false)
 			if int_id == "sunmeadow_home":

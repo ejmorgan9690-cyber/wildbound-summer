@@ -227,8 +227,12 @@ func _refresh_hero_sprite() -> void:
 func _dir_to_yaw(dir: String) -> float:
 	match dir:
 		"up": return PI
+		"up_right": return PI * 0.75
 		"right": return PI * 0.5
+		"down_right": return PI * 0.25
+		"down_left": return -PI * 0.25
 		"left": return -PI * 0.5
+		"up_left": return -PI * 0.75
 		_: return 0.0
 
 func _refresh_follower_visuals() -> void:
@@ -257,11 +261,11 @@ func _apply_follower_sprite(dir: String, sitting: bool) -> void:
 			var cand := "res://assets/sprites/%s-sit-down.png" % sp_id
 			if GameState.load_tex(cand) != null:
 				tex_path = cand
-		elif dir == "right":
+		elif dir in ["right", "down_right", "up_right"]:
 			var cand_r := "res://assets/sprites/%s-sit-right.png" % sp_id
 			if GameState.load_tex(cand_r) != null:
 				tex_path = cand_r
-		elif dir == "left":
+		elif dir in ["left", "down_left", "up_left"]:
 			var cand_l := "res://assets/sprites/%s-sit-right.png" % sp_id
 			if GameState.load_tex(cand_l) != null:
 				tex_path = cand_l
