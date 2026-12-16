@@ -19,8 +19,8 @@ const HERO_PRESETS: Array[Dictionary] = [
 var _selected_preset: String = "hero-male-1"
 var _selected_top_name: String = "Classic"
 var _selected_bottom_name: String = "Classic"
-var _turntable_yaw: float = deg_to_rad(-16.0)
-var _target_yaw: float = deg_to_rad(-16.0)
+var _turntable_yaw: float = 0.0
+var _target_yaw: float = 0.0
 var _dragging_3d: bool = false
 var _preview_walking: bool = false
 
@@ -358,15 +358,17 @@ func _build_ui() -> void:
 
 	_hero_preview_3d = HeroModelScript.new()
 	_hero_preview_3d.name = "PreviewHero3D"
+	_hero_preview_3d.set_preview_flat(true)
 	stage.add_child(_hero_preview_3d)
 	_hero_preview_3d.set_outline_width(0.0046)
-	_hero_preview_3d.rotation.y = _turntable_yaw
+	_hero_preview_3d.position = Vector3.ZERO
+	_hero_preview_3d.rotation = Vector3.ZERO
 
 	var cam := Camera3D.new()
 	cam.fov = 27.0
-	cam.position = Vector3(0.0, 1.38, 4.95)
+	cam.position = Vector3(0.0, 1.24, 5.15)
 	stage.add_child(cam)
-	cam.look_at(Vector3(0.0, 1.04, 0.0), Vector3.UP)
+	cam.look_at(Vector3(0.0, 1.06, 0.0), Vector3.UP)
 	cam.current = true
 
 	var s_cap := Label.new()
@@ -384,13 +386,14 @@ func _build_ui() -> void:
 
 	var rl := _make_btn("< Turn", Color(0.26, 0.21, 0.15), Color(0.76, 0.60, 0.32), 13)
 	rl.pressed.connect(func():
-		_target_yaw -= PI * 0.25
+		var step := PI * 0.25 if _selected_preset == "hero-male-1" else PI * 0.5
+		_target_yaw -= step
 		_update_dir_label()
 	)
 	rot_row.add_child(rl)
 
 	_dir_label = Label.new()
-	_dir_label.custom_minimum_size = Vector2(56, 0)
+	_dir_label.custom_minimum_size = Vector2(64, 0)
 	_dir_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_dir_label.add_theme_font_size_override("font_size", 13)
 	_dir_label.add_theme_color_override("font_color", Color(0.98, 0.92, 0.78))
@@ -398,7 +401,8 @@ func _build_ui() -> void:
 
 	var rr := _make_btn("Turn >", Color(0.26, 0.21, 0.15), Color(0.76, 0.60, 0.32), 13)
 	rr.pressed.connect(func():
-		_target_yaw += PI * 0.25
+		var step := PI * 0.25 if _selected_preset == "hero-male-1" else PI * 0.5
+		_target_yaw += step
 		_update_dir_label()
 	)
 	rot_row.add_child(rr)
@@ -535,15 +539,33 @@ func _on_turntable_gui_input(event: InputEvent) -> void:
 func _update_dir_label() -> void:
 	if _dir_label == null:
 		return
-	var deg := int(round(fposmod(rad_to_deg(_target_yaw) + 360.0, 360.0)))
-	if deg < 30 or deg >= 330:
-		_dir_label.text = "Front"
-	elif deg < 120:
-		_dir_label.text = "Right"
-	elif deg < 240:
-		_dir_label.text = "Back"
+	var deg := fposmod(rad_to_deg(_target_yaw) + 360.0, 360.0)
+	if _selected_preset == "hero-male-1":
+		if deg >= 337.5 or deg < 22.5:
+			_dir_label.text = "Front"
+		elif deg < 67.5:
+			_dir_label.text = "Front-R"
+		elif deg < 112.5:
+			_dir_label.text = "Right"
+		elif deg < 157.5:
+			_dir_label.text = "Back-R"
+		elif deg < 202.5:
+			_dir_label.text = "Back"
+		elif deg < 247.5:
+			_dir_label.text = "Back-L"
+		elif deg < 292.5:
+			_dir_label.text = "Left"
+		else:
+			_dir_label.text = "Front-L"
 	else:
-		_dir_label.text = "Left"
+		if deg >= 315.0 or deg < 45.0:
+			_dir_label.text = "Front"
+		elif deg < 135.0:
+			_dir_label.text = "Right"
+		elif deg < 225.0:
+			_dir_label.text = "Back"
+		else:
+			_dir_label.text = "Left"
 
 func _on_randomize() -> void:
 	_selected_preset = str(HERO_PRESETS[randi() % HERO_PRESETS.size()]["id"])

@@ -50,9 +50,17 @@ const SIT_CELL := {
 	"down_left": [1, true],
 }
 
+const OutfitShader3D := preload("res://shaders/outfit_recolor_3d.gdshader")
+
 var _sprite: Sprite3D
+var _outfit_mat: ShaderMaterial
 var _shadow_disc: MeshInstance3D
 var _tex_cache: Dictionary = {}
+
+var _preset_id: String = "hero-male-1"
+var _top_name: String = "Classic"
+var _bottom_name: String = "Classic"
+var _preview_flat: bool = false
 
 var _dir8: String = "down"
 var _state: String = "Idle" # "Idle" | "Walk" | "Run" | "Sit"
@@ -64,8 +72,8 @@ func _ready() -> void:
 	_sprite = Sprite3D.new()
 	_sprite.name = "HeroSpriteHD2D"
 	_sprite.centered = false
-	_sprite.rotation_degrees = Vector3(TILT_X_DEG, 0.0, 0.0)
-	_sprite.position = Vector3(0.0, -0.04, 0.0)
+	_sprite.rotation_degrees = Vector3(0.0 if _preview_flat else TILT_X_DEG, 0.0, 0.0)
+	_sprite.position = Vector3(0.0, 0.0 if _preview_flat else -0.04, 0.0)
 	_sprite.shaded = true
 	_sprite.double_sided = true
 	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -74,6 +82,11 @@ func _ready() -> void:
 	_sprite.modulate = Color(1.0, 0.96, 0.89, 1.0)
 	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_sprite.region_enabled = true
+
+	_outfit_mat = ShaderMaterial.new()
+	_outfit_mat.shader = OutfitShader3D
+	_outfit_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	_sprite.material_override = _outfit_mat
 	add_child(_sprite)
 
 	# Grounded soft Contact AO oval right under his boots so he NEVER looks floating!
@@ -93,6 +106,7 @@ func _ready() -> void:
 	_shadow_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_shadow_disc)
 
+	_apply_dye_uniforms()
 	_apply_frame()
 
 func _get_tex(path: String) -> Texture2D:
@@ -106,8 +120,25 @@ func _get_tex(path: String) -> Texture2D:
 func set_outline_width(_w: float) -> void:
 	pass
 
-func apply_customization(_preset_id: String, _top_name: String, _bottom_name: String) -> void:
+func set_preview_flat(enabled: bool) -> void:
+	_preview_flat = enabled
+	if _sprite != null:
+		_sprite.rotation_degrees = Vector3(0.0 if _preview_flat else TILT_X_DEG, 0.0, 0.0)
+		_sprite.position = Vector3(0.0, 0.0 if _preview_flat else -0.04, 0.0)
+	if _outfit_mat != null:
+		_outfit_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+
+func apply_customization(preset_id: String, top_name: String, bottom_name: String) -> void:
+	_preset_id = preset_id if not preset_id.is_empty() else "hero-male-1"
+	_top_name = top_name if not top_name.is_empty() else "Classic"
+	_bottom_name = bottom_name if not bottom_name.is_empty() else "Classic"
+	_apply_dye_uniforms()
 	_apply_frame()
+
+func _apply_dye_uniforms() -> void:
+	if _outfit_mat == null:
+		return
+	GameState.apply_outfit_dye_to_material(_outfit_mat, _preset_id, _top_name, _bottom_name, false)
 
 func set_facing_yaw(yaw_rad: float, _delta: float, _immediate: bool = false) -> void:
 	# Convert 360-degree yaw (atan2(move.x, move.z)) cleanly to 8-directional octant!
@@ -148,26 +179,31 @@ func set_locomotion(speed_ratio: float, is_running: bool, is_sitting: bool) -> v
 		_apply_frame()
 
 func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
+	var tilt_x := 0.0 if _preview_flat else TILT_X_DEG
+	var base_y := 0.0 if _preview_flat else -0.04
 	if _state == "Walk" or _state == "Run":
 		# Smooth distance-synced frame rate: 1 full 6-frame stride cycle every ~2.25m walked!
-		var info: Dictionary = WALK_SHEETS.get(_dir8, WALK_SHEETS["down"])
-		var n_frames: int = int(info["frames"])
-		var cycle_dist := 2.25 if n_frames == 6 else 1.85
+		var n_frames := 4
+		var cycle_dist := 1.85
+		if _preset_id == "hero-male-1":
+			var info: Dictionary = WALK_SHEETS.get(_dir8, WALK_SHEETS["down"])
+			n_frames = int(info["frames"])
+			cycle_dist = 2.25 if n_frames == 6 else 1.85
 		_walk_phase = fposmod(_walk_phase + (actual_moved / cycle_dist) * float(n_frames), float(n_frames))
 		_apply_frame()
 
 		# Subtle organic vertical step bounce (peaking softly mid-stride, planted on contact)
 		var bounce := absf(sin((_walk_phase / float(n_frames)) * PI * 2.0)) * 0.045
-		_sprite.position.y = lerpf(_sprite.position.y, -0.04 + bounce, clampf(delta * 20.0, 0.0, 1.0))
+		_sprite.position.y = lerpf(_sprite.position.y, base_y + bounce, clampf(delta * 20.0, 0.0, 1.0))
 		# Subtle gentle lean into horizontal movement
 		var target_lean := clampf(-move_x * 2.4, -2.5, 2.5)
 		_lean_z = lerpf(_lean_z, target_lean, clampf(delta * 12.0, 0.0, 1.0))
-		_sprite.rotation_degrees = Vector3(TILT_X_DEG, 0.0, _lean_z)
+		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, _lean_z)
 		_sprite.scale = _sprite.scale.lerp(Vector3.ONE, clampf(delta * 14.0, 0.0, 1.0))
-		_shadow_disc.visible = true
+		_shadow_disc.visible = not _preview_flat
 	elif _state == "Sit":
 		_sprite.position.y = -0.02
-		_sprite.rotation_degrees = Vector3(TILT_X_DEG, 0.0, 0.0)
+		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, 0.0)
 		_sprite.scale = Vector3.ONE
 		_shadow_disc.visible = false
 	else:
@@ -175,45 +211,87 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		_idle_time += delta
 		var breath := 1.0 + sin(_idle_time * 2.4) * 0.012
 		_sprite.scale = Vector3(1.0, breath, 1.0)
-		_sprite.position.y = lerpf(_sprite.position.y, -0.04, clampf(delta * 14.0, 0.0, 1.0))
+		_sprite.position.y = lerpf(_sprite.position.y, base_y, clampf(delta * 14.0, 0.0, 1.0))
 		_lean_z = lerpf(_lean_z, 0.0, clampf(delta * 12.0, 0.0, 1.0))
-		_sprite.rotation_degrees = Vector3(TILT_X_DEG, 0.0, _lean_z)
-		_shadow_disc.visible = true
+		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, _lean_z)
+		_shadow_disc.visible = not _preview_flat
+
+func _dir8_to_dir4(d8: String) -> String:
+	match d8:
+		"up", "up_right", "up_left": return "up"
+		"right": return "right"
+		"left": return "left"
+		_: return "down"
 
 func _apply_frame() -> void:
 	if _sprite == null:
 		return
-	var tex: Texture2D = null
-	var cell_idx := 0
-	var flip_h := false
-	var world_h := WORLD_STAND_H
 
-	if _state == "Sit":
-		tex = _get_tex(TEX_SIT)
-		var sc: Array = SIT_CELL.get(_dir8, [0, false])
-		cell_idx = int(sc[0])
-		flip_h = bool(sc[1])
-		world_h = WORLD_SIT_H
-	elif _state == "Walk" or _state == "Run":
-		var info: Dictionary = WALK_SHEETS.get(_dir8, WALK_SHEETS["down"])
-		tex = _get_tex(str(info["path"]))
-		var n_frames: int = int(info["frames"])
-		cell_idx = int(floor(_walk_phase)) % n_frames
-		flip_h = bool(info["flip"])
-	else:
-		tex = _get_tex(TEX_IDLE)
-		var ic: Array = IDLE_CELL.get(_dir8, [0, false])
-		cell_idx = int(ic[0])
-		flip_h = bool(ic[1])
+	# Full 8-directional HD-2D sprite sheets for Wayfarer M1
+	if _preset_id == "hero-male-1":
+		var tex: Texture2D = null
+		var cell_idx := 0
+		var flip_h := false
+		var world_h := WORLD_STAND_H
 
-	if tex == null:
+		if _state == "Sit":
+			tex = _get_tex(TEX_SIT)
+			var sc: Array = SIT_CELL.get(_dir8, [0, false])
+			cell_idx = int(sc[0])
+			flip_h = bool(sc[1])
+			world_h = WORLD_SIT_H
+		elif _state == "Walk" or _state == "Run":
+			var info: Dictionary = WALK_SHEETS.get(_dir8, WALK_SHEETS["down"])
+			tex = _get_tex(str(info["path"]))
+			var n_frames: int = int(info["frames"])
+			cell_idx = int(floor(_walk_phase)) % n_frames
+			flip_h = bool(info["flip"])
+		else:
+			tex = _get_tex(TEX_IDLE)
+			var ic: Array = IDLE_CELL.get(_dir8, [0, false])
+			cell_idx = int(ic[0])
+			flip_h = bool(ic[1])
+
+		if tex == null:
+			return
+
+		var tex_w := maxf(1.0, float(tex.get_width()))
+		var tex_h := maxf(1.0, float(tex.get_height()))
+		_sprite.region_enabled = true
+		_sprite.texture = tex
+		_sprite.region_rect = Rect2(float(cell_idx * CELL_W), 0.0, float(CELL_W), float(CELL_H))
+		_sprite.pixel_size = world_h / float(CELL_H)
+		_sprite.offset = Vector2(-float(CELL_W) * 0.5, 0.0)
+		_sprite.flip_h = flip_h
+		if _outfit_mat != null:
+			_outfit_mat.set_shader_parameter("sprite_tex", tex)
+			_outfit_mat.set_shader_parameter("uv_region", Vector4(float(cell_idx * CELL_W) / tex_w, 0.0, float(CELL_W) / tex_w, float(CELL_H) / tex_h))
 		return
 
-	_sprite.texture = tex
-	_sprite.region_rect = Rect2(float(cell_idx * CELL_W), 0.0, float(CELL_W), float(CELL_H))
-	_sprite.pixel_size = world_h / float(CELL_H)
-	_sprite.offset = Vector2(-float(CELL_W) * 0.5, 0.0)
-	_sprite.flip_h = flip_h
+	# 4-directional full-body hand-painted presets (Scout M2, Scholar M3, Wayfarer F1, Scout F2, Scholar F3)
+	var d4 := _dir8_to_dir4(_dir8)
+	var suffix := ""
+	if _state == "Walk" or _state == "Run":
+		var step_i := int(floor(_walk_phase)) % 4
+		if step_i == 1:
+			suffix = "-walk1"
+		elif step_i == 3:
+			suffix = "-walk2"
+	var path := "res://assets/sprites/%s-%s%s.png" % [_preset_id, d4, suffix]
+	var tex_p := _get_tex(path)
+	if tex_p == null:
+		tex_p = _get_tex("res://assets/sprites/%s-%s.png" % [_preset_id, d4])
+	if tex_p == null:
+		return
+	var wh := WORLD_SIT_H if _state == "Sit" else WORLD_STAND_H
+	_sprite.region_enabled = false
+	_sprite.texture = tex_p
+	_sprite.pixel_size = wh / maxf(1.0, float(tex_p.get_height()))
+	_sprite.offset = Vector2(-float(tex_p.get_width()) * 0.5, 0.0)
+	_sprite.flip_h = false
+	if _outfit_mat != null:
+		_outfit_mat.set_shader_parameter("sprite_tex", tex_p)
+		_outfit_mat.set_shader_parameter("uv_region", Vector4(0.0, 0.0, 1.0, 1.0))
 
 func get_current_state() -> String:
 	return _state
