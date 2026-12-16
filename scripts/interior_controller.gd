@@ -10,6 +10,7 @@ const PlayerScript := preload("res://scripts/player_controller.gd")
 const HudScript := preload("res://scripts/hud_controller.gd")
 const InteriorPathfinderScript := preload("res://scripts/interior_pathfinder.gd")
 const CrispCharShader := preload("res://shaders/crisp_character_3d.gdshader")
+const StorybookFireScript := preload("res://scripts/storybook_fire.gd")
 
 const INT_ORTHO_SIZE := 11.6
 const INT_ASPECT := 16.0 / 9.0
@@ -276,74 +277,51 @@ func _add_room_perimeter_uv(u_min: float, v_min: float, u_max: float, v_max: flo
 	else:
 		_add_wall_uv(u_min, v_max, u_max, 1.0)
 
-# Subtle, warm animated firelight tucked STRICTLY inside a painted fireplace / brick oven firebox!
-# Zero ugly floating orange circles — just a soft flickering amber glow + warm 3D light + delicate rising sparks!
-func _add_hearth_fire_uv(u: float, v: float, glow_size: float = 0.95, light_energy: float = 1.6) -> void:
+# True Hand-Painted Animated Storybook Fire tucked strictly inside a fireplace, stove, oven, or lantern!
+# Uses multi-tongue scrolling FBM flames + GPUParticles3D rising flame wisps + glowing embers + flickering hearth light!
+func _add_hearth_fire_uv(u: float, v: float, glow_size: float = 0.95, light_energy: float = 1.6, preset: String = "fireplace") -> void:
 	var wpos := _uv_to_world(u, v)
 	var cam_pos := _camera.global_position
 	var cam_fwd := -_camera.global_basis.z
 	var cam_right := _camera.global_basis.x
 	var cam_up := _camera.global_basis.y
-	# Place soft additive glow right at the painted firebox screen position, slightly behind floor objects
+	# Place right on the firebox plane (clearly in front of backdrop at z=-70, cleanly behind floor characters!)
 	var screen_x := (u - 0.5) * (INT_ORTHO_SIZE * INT_ASPECT)
 	var screen_y := (0.5 - v) * INT_ORTHO_SIZE
-	var glow_pos := cam_pos + cam_fwd * 58.0 + cam_right * screen_x + cam_up * screen_y
+	var fire_pos := cam_pos + cam_fwd * 58.0 + cam_right * screen_x + cam_up * screen_y
+	var light_pos := Vector3(wpos.x, 1.25, wpos.z + 1.15)
+	var fire := StorybookFireScript.create(preset, glow_size, light_energy, _camera, light_pos)
+	_room_root.add_child(fire)
+	fire.global_position = fire_pos
 
-	var glow_mi := MeshInstance3D.new()
-	glow_mi.name = "HearthGlow"
-	var qm := QuadMesh.new()
-	qm.size = Vector2(glow_size * 1.15, glow_size * 0.92)
-	glow_mi.mesh = qm
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_texture = _soft_glow_tex
-	gmat.albedo_color = Color(1.0, 0.72, 0.32, 0.42)
-	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	gmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	gmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	gmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	glow_mi.material_override = gmat
-	glow_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_room_root.add_child(glow_mi)
-	glow_mi.global_position = glow_pos
-	glow_mi.global_basis = _camera.global_basis
-
-	# Delicate warm ember sparks tucked strictly inside the hearth arch (tiny motes, never spilling outside!)
-	var spark_mat := StandardMaterial3D.new()
-	spark_mat.albedo_color = Color(1.0, 0.82, 0.36, 0.82)
-	spark_mat.emission_enabled = true
-	spark_mat.emission = Color(1.0, 0.62, 0.16)
-	spark_mat.emission_energy_multiplier = 2.0
-	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var sm := SphereMesh.new()
-	sm.radius = 0.022; sm.height = 0.044; sm.radial_segments = 5; sm.rings = 3
-	sm.material = spark_mat
-	var sparks := CPUParticles3D.new()
-	sparks.amount = 6
-	sparks.lifetime = 0.85
-	sparks.mesh = sm
-	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	sparks.emission_box_extents = Vector3(glow_size * 0.24, 0.04, 0.04)
-	sparks.direction = Vector3(0.0, 1.0, 0.0)
-	sparks.spread = 12.0
-	sparks.initial_velocity_min = 0.18
-	sparks.initial_velocity_max = 0.36
-	sparks.gravity = Vector3(0.0, 0.06, 0.0)
-	_room_root.add_child(sparks)
-	sparks.global_position = glow_pos + cam_fwd * -0.4 - cam_up * (glow_size * 0.15)
-
-	# Warm 3D firelight illuminating the player & NPCs when walking near the hearth!
-	var fl := OmniLight3D.new()
-	fl.position = Vector3(wpos.x, 1.2, wpos.z + 1.1)
-	fl.light_color = Color(1.0, 0.68, 0.32)
-	fl.light_energy = light_energy
-	fl.omni_range = 8.5
-	_room_root.add_child(fl)
-
-	_hearth_effects.append({
-		"glow": glow_mi, "mat": gmat, "light": fl,
-		"base_e": light_energy, "phase": u * 9.7 + v * 5.3,
+func _register_chair_uv(chair_name: String, click_uv: Vector2, seat_uv: Vector2, front_uv: Vector2, face_dir: String, seat_y: float = 0.04, click_r: float = 0.92) -> void:
+	var click_xz := _uv_to_xz(click_uv.x, click_uv.y)
+	var seat_xz := _uv_to_xz(seat_uv.x, seat_uv.y)
+	var front_xz := _uv_to_xz(front_uv.x, front_uv.y)
+	# Place Wildkin follower gently beside the chair on the floor/rug if one is bonded!
+	var wk_offset := Vector3(0.0, 0.0, 0.0)
+	match face_dir:
+		"right": wk_offset = Vector3(0.75, 0.0, 0.85)
+		"left":  wk_offset = Vector3(-0.75, 0.0, 0.85)
+		"up":    wk_offset = Vector3(-0.90, 0.0, 0.55)
+		_:       wk_offset = Vector3(0.85, 0.0, 0.55)
+	var seat_data := {
+		"id": chair_name.to_lower().replace(" ", "_"),
+		"seat_label": chair_name,
+		"pos_xz": click_xz,
+		"front_xz": front_xz,
+		"face_dir": face_dir,
+		"seat_player": Vector3(seat_xz.x, seat_y, seat_xz.y),
+		"seat_wk": Vector3(front_xz.x + wk_offset.x * 0.45, 0.06, front_xz.y + wk_offset.z * 0.35),
+	}
+	player.interactables.append({
+		"kind": "bench",
+		"label": "Sit in %s" % chair_name,
+		"pos_xz": click_xz,
+		"walk_xz": front_xz,
+		"ring_xz": click_xz,
+		"click_radius": click_r,
+		"bench_data": seat_data,
 	})
 
 func _add_fountain_shimmer_uv(u: float, v: float) -> void:
@@ -540,7 +518,10 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.06, 0.32, 0.28, 0.80) # Carved oak left staircase
 			_add_wall_uv(0.77, 0.52, 0.90, 0.74) # Right scholar lore desk
 			_add_foreground_cutout(img, 0.41, 0.69, 0.59, 0.95, 0.92, 6) # Stone front entrance archway!
-			_add_hearth_fire_uv(0.50, 0.355, 1.05, 1.8)
+			_add_hearth_fire_uv(0.50, 0.352, 1.24, 1.85, "fireplace")
+			_add_hearth_fire_uv(0.436, 0.255, 0.72, 0.35, "lantern")
+			_add_hearth_fire_uv(0.564, 0.255, 0.72, 0.35, "lantern")
+			_register_chair_uv("Guild Scribe's Chair", Vector2(0.796, 0.620), Vector2(0.800, 0.688), Vector2(0.745, 0.640), "right", 0.06, 0.95)
 
 			_register_exit_uv(0.50, 0.85, 0.50, 0.79)
 			_register_stairs_uv(0.28, 0.72, 0.32, 0.72, true)
@@ -593,7 +574,9 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.48, 0.50, 0.82, 0.67) # Long oak pastry display counter
 			# Depth-sorted pastry counter cutout (top edge right at counter rim v=0.505) so Talia stands waist-up behind the counter!
 			_add_foreground_cutout(img, 0.48, 0.505, 0.82, 0.68, 0.665, 6)
-			_add_hearth_fire_uv(0.318, 0.398, 0.95, 1.65)
+			_add_hearth_fire_uv(0.318, 0.398, 1.16, 1.75, "oven")
+			_register_chair_uv("Left Café Chair", Vector2(0.252, 0.665), Vector2(0.262, 0.742), Vector2(0.280, 0.765), "right", 0.06, 0.95)
+			_register_chair_uv("Right Café Chair", Vector2(0.376, 0.680), Vector2(0.370, 0.750), Vector2(0.428, 0.725), "left", 0.06, 0.95)
 
 			_register_exit_uv(0.50, 0.83, 0.50, 0.78)
 
@@ -619,7 +602,8 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.73, 0.38, 0.86, 0.75) # Right cloaks & boots shelving
 			# Depth-sorted central merchant counter so Corin stands cleanly BEHIND the ledger & scales!
 			_add_foreground_cutout(img, 0.37, 0.44, 0.63, 0.61, 0.598, 6)
-			_add_hearth_fire_uv(0.274, 0.435, 0.82, 1.50)
+			_add_hearth_fire_uv(0.274, 0.432, 0.88, 1.55, "fireplace")
+			_add_hearth_fire_uv(0.591, 0.452, 0.78, 0.35, "lantern")
 
 			_register_exit_uv(0.50, 0.83, 0.50, 0.77)
 
@@ -663,8 +647,12 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.76, 0.54, 0.89, 0.88)  # Enclosed right wooden staircase
 			# Depth-sorted interior archway & half-timber partition wall so you visibly walk THROUGH the wooden arch!
 			_add_foreground_cutout(img, 0.49, 0.48, 0.77, 0.60, 0.58, 6)
-			_add_hearth_fire_uv(0.343, 0.400, 0.85, 1.55) # Living room hearth
-			_add_hearth_fire_uv(0.710, 0.320, 0.55, 0.90) # Kitchen stove hearth
+			_add_hearth_fire_uv(0.343, 0.402, 1.04, 1.60, "fireplace") # Living room hearth
+			_add_hearth_fire_uv(0.710, 0.320, 0.86, 0.95, "stove") # Kitchen stove hearth
+			_add_hearth_fire_uv(0.600, 0.642, 0.70, 0.30, "lantern") # Bedside lantern
+			_register_chair_uv("Cozy Green Armchair", Vector2(0.258, 0.606), Vector2(0.268, 0.654), Vector2(0.316, 0.625), "right", 0.04, 0.95)
+			_register_chair_uv("Kitchen Side Chair", Vector2(0.674, 0.415), Vector2(0.680, 0.466), Vector2(0.635, 0.445), "right", 0.04, 0.80)
+			_register_chair_uv("Kitchen Dining Chair", Vector2(0.764, 0.445), Vector2(0.764, 0.498), Vector2(0.752, 0.510), "up", 0.04, 0.80)
 
 			_register_exit_uv(0.325, 0.68, 0.325, 0.65)
 			_register_stairs_uv(0.79, 0.51, 0.75, 0.48, true)
@@ -708,13 +696,18 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			return Vector2(0.50, 0.66)
 
 		"rowan_cottage", "orin_cottage":
-			var _img := _set_backdrop_image("res://assets/interiors/int-cottage-craft-1f.jpg")
+			var img := _set_backdrop_image("res://assets/interiors/int-cottage-craft-1f.jpg")
 			_add_room_perimeter_uv(0.16, 0.48, 0.80, 0.75, 0.44, 0.56, 0.08)
 			_add_wall_uv(0.19, 0.42, 0.36, 0.57) # Back-left forest-green bed & nightstand
 			_add_wall_uv(0.13, 0.56, 0.31, 0.71) # Left bookshelf & armchair
 			_add_wall_uv(0.58, 0.58, 0.74, 0.71) # Right-front craftsman/scholar desk
 			_add_wall_uv(0.73, 0.38, 0.86, 0.66) # Far-right oak staircase
-			_add_hearth_fire_uv(0.50, 0.445, 0.90, 1.60)
+			_add_foreground_cutout(img, 0.58, 0.59, 0.74, 0.72, 0.70, 5) # Craftsman desk foreground so seated legs tuck neatly under desk!
+			_add_hearth_fire_uv(0.50, 0.444, 1.06, 1.65, "fireplace")
+			_add_hearth_fire_uv(0.692, 0.504, 0.44, 0.70, "stove")
+			_add_hearth_fire_uv(0.342, 0.402, 0.68, 0.30, "lantern")
+			_register_chair_uv("Fireside Armchair", Vector2(0.246, 0.642), Vector2(0.256, 0.704), Vector2(0.325, 0.660), "right", 0.06, 1.00)
+			_register_chair_uv("Craftsman Desk Chair", Vector2(0.646, 0.588), Vector2(0.646, 0.672), Vector2(0.575, 0.605), "down", 0.06, 0.92)
 
 			_register_exit_uv(0.50, 0.76, 0.50, 0.72)
 			_register_stairs_uv(0.78, 0.63, 0.74, 0.64, true)
@@ -759,8 +752,12 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.68, 0.35, 0.80, 0.49)  # Dining table & chairs
 			# Depth-sorted interior archway cutout
 			_add_foreground_cutout(img, 0.14, 0.50, 0.51, 0.62, 0.60, 6)
-			_add_hearth_fire_uv(0.342, 0.405, 0.88, 1.55)
-			_add_hearth_fire_uv(0.710, 0.320, 0.55, 0.90)
+			_add_hearth_fire_uv(0.343, 0.405, 1.04, 1.60, "fireplace")
+			_add_hearth_fire_uv(0.710, 0.320, 0.86, 0.95, "stove")
+			_add_hearth_fire_uv(0.313, 0.676, 0.68, 0.30, "lantern")
+			_register_chair_uv("Fireside Rocking Chair", Vector2(0.256, 0.432), Vector2(0.264, 0.496), Vector2(0.316, 0.472), "right", 0.04, 0.95)
+			_register_chair_uv("Left Dining Chair", Vector2(0.725, 0.446), Vector2(0.725, 0.506), Vector2(0.715, 0.525), "up", 0.04, 0.72)
+			_register_chair_uv("Right Dining Chair", Vector2(0.766, 0.446), Vector2(0.766, 0.506), Vector2(0.774, 0.525), "up", 0.04, 0.72)
 
 			_register_exit_uv(0.615, 0.86, 0.615, 0.80)
 
@@ -795,6 +792,8 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.69, 0.39, 0.79, 0.49) # Iron-bound Guild Archive chest
 			_add_foreground_cutout(img, 0.56, 0.54, 0.72, 0.68, 0.66, 6)
 			_register_stairs_uv(0.26, 0.71, 0.34, 0.70, false)
+			_register_chair_uv("Green Study Armchair", Vector2(0.538, 0.580), Vector2(0.544, 0.648), Vector2(0.478, 0.610), "right", 0.06, 0.95)
+			_register_chair_uv("Amber Study Armchair", Vector2(0.736, 0.578), Vector2(0.728, 0.648), Vector2(0.742, 0.665), "left", 0.06, 0.95)
 			return Vector2(0.37, 0.69)
 
 		"sanctuary_lodge":
@@ -804,6 +803,7 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.32, 0.42, 0.68, 0.59) # 3 curtained recovery beds along back wall
 			_add_wall_uv(0.72, 0.46, 0.84, 0.66) # Reading armchair & tea table
 			_register_stairs_uv(0.25, 0.70, 0.33, 0.69, false)
+			_register_chair_uv("Reading Armchair", Vector2(0.758, 0.528), Vector2(0.752, 0.598), Vector2(0.706, 0.595), "left", 0.06, 0.95)
 			return Vector2(0.35, 0.69)
 
 		_:
@@ -816,7 +816,10 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.52, 0.65, 0.67, 0.73) # Front chest & book table
 			_add_wall_uv(0.70, 0.49, 0.84, 0.78) # Recessed far-right stairwell
 			_add_foreground_cutout(img, 0.25, 0.61, 0.39, 0.73, 0.71, 6)
-			_add_hearth_fire_uv(0.548, 0.414, 0.52, 1.05)
+			_add_hearth_fire_uv(0.548, 0.416, 0.62, 1.15, "stove")
+			_add_hearth_fire_uv(0.396, 0.365, 0.70, 0.30, "lantern")
+			_register_chair_uv("Loft Reading Armchair", Vector2(0.232, 0.608), Vector2(0.240, 0.676), Vector2(0.292, 0.595), "right", 0.06, 0.95)
+			_register_chair_uv("Map Desk Chair", Vector2(0.332, 0.602), Vector2(0.332, 0.676), Vector2(0.402, 0.605), "down", 0.06, 0.90)
 
 			_register_stairs_uv(0.74, 0.50, 0.67, 0.50, false)
 			if int_id == "sunmeadow_home":

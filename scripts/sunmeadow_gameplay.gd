@@ -7,6 +7,7 @@ const PlayerScript := preload("res://scripts/player_controller.gd")
 const HudScript := preload("res://scripts/hud_controller.gd")
 const PathfinderScript := preload("res://scripts/village_pathfinder.gd")
 const CrispCharShader := preload("res://shaders/crisp_character_3d.gdshader")
+const StorybookFireScript := preload("res://scripts/storybook_fire.gd")
 
 var player: CharacterBody3D
 var hud: CanvasLayer
@@ -232,15 +233,24 @@ func _cache_occluders_and_lamps() -> void:
 						"half_w": w_world * 0.34, "depth_z": h_world * 0.72, "cur_tr": 0.0,
 					})
 
-	# Cache all 10 Market Square streetlamp lights & lantern halos for Dusk/Night illumination!
+	# Cache all 10 Market Square streetlamp lights & attach animated storybook lantern flames for Dusk/Night!
 	var plaza := get_node_or_null("MarketSquare")
+	var play_cam := get_node_or_null("GameplayCamera") as Camera3D
 	if plaza:
 		for i in range(10):
 			var lnode := plaza.get_node_or_null("Lamp%d" % i)
 			if lnode:
+				var halo := lnode.get_node_or_null("LampFlameHalo") as MeshInstance3D
+				var lamp_fire: Node3D = null
+				if halo != null:
+					lamp_fire = StorybookFireScript.create("lantern", 1.15, 0.0, play_cam)
+					lnode.add_child(lamp_fire)
+					lamp_fire.position = halo.position + Vector3(0.0, 0.06, 0.14)
+					lamp_fire.visible = false
 				_street_lamps.append({
 					"light": lnode.get_node_or_null("LampGlowLight") as OmniLight3D,
-					"halo": lnode.get_node_or_null("LampFlameHalo") as MeshInstance3D,
+					"halo": halo,
+					"fire": lamp_fire,
 					"phase": float(i) * 1.17,
 				})
 
@@ -891,10 +901,13 @@ func _apply_time_of_day() -> void:
 	for ldata in _street_lamps:
 		var lt: OmniLight3D = ldata["light"]
 		var hl: MeshInstance3D = ldata["halo"]
+		var lf: Node3D = ldata.get("fire", null)
 		if lt:
 			lt.light_energy = lamp_energy
 		if hl:
 			hl.visible = lamp_on
+		if lf:
+			lf.visible = lamp_on
 	if hud:
 		hud._refresh_top_bar()
 

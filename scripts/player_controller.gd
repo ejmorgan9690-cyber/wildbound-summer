@@ -488,10 +488,12 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	if is_sitting:
 		stand_up_from_bench()
 
-	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Portal!
+	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Chair, then Portal!
 	var clicked_obj := _find_screen_clicked_npc(screen_pos)
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_door(screen_pos)
+	if clicked_obj.is_empty():
+		clicked_obj = _find_screen_clicked_chair(screen_pos)
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_portal(screen_pos)
 	var hit_pos := Vector3.ZERO
@@ -546,6 +548,13 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			if p_xz0.distance_to(walk_xz) <= 1.35 or p_xz0.distance_to(clicked_obj["pos_xz"]) <= 1.65:
 				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.06, ring_xz.y)
 				_target_ring.visible = true
+				_execute_interaction(clicked_obj)
+				return
+
+		# For Benches & Interior Chairs: if already standing right in front of the seat, sit down immediately!
+		if clicked_kind == "bench":
+			var p_xz_s := Vector2(global_position.x, global_position.z)
+			if p_xz_s.distance_to(walk_xz) <= 1.05:
 				_execute_interaction(clicked_obj)
 				return
 
@@ -677,6 +686,30 @@ func _find_screen_clicked_portal(screen_pos: Vector2) -> Dictionary:
 		var edge_s := _camera.unproject_position(center_w + Vector3(1.45, 0.0, 0.0))
 		var half_w := clampf(absf(edge_s.x - center_s.x), 52.0, 130.0)
 		var half_h := clampf(half_w * 0.72, 38.0, 92.0)
+		if absf(screen_pos.x - center_s.x) <= half_w and absf(screen_pos.y - center_s.y) <= half_h:
+			var score := screen_pos.distance_to(center_s)
+			if score < best_score:
+				best_score = score
+				best = item
+	return best
+
+func _find_screen_clicked_chair(screen_pos: Vector2) -> Dictionary:
+	if _camera == null or not is_interior_mode:
+		return {}
+	var best: Dictionary = {}
+	var best_score := 99999.0
+	for item in interactables:
+		if str(item.get("kind", "")) != "bench":
+			continue
+		var pos_xz: Vector2 = item["pos_xz"]
+		var center_w := Vector3(pos_xz.x, 0.0, pos_xz.y)
+		if _camera.is_position_behind(center_w):
+			continue
+		var center_s := _camera.unproject_position(center_w)
+		var cr: float = float(item.get("click_radius", 0.90))
+		var edge_s := _camera.unproject_position(center_w + Vector3(cr, 0.0, 0.0))
+		var half_w := clampf(absf(edge_s.x - center_s.x), 24.0, 62.0)
+		var half_h := clampf(half_w * 1.15, 28.0, 68.0)
 		if absf(screen_pos.x - center_s.x) <= half_w and absf(screen_pos.y - center_s.y) <= half_h:
 			var score := screen_pos.distance_to(center_s)
 			if score < best_score:
@@ -822,7 +855,8 @@ func _physics_process(delta: float) -> void:
 		if _hero_model != null and _hero_model.has_method("advance_stride"):
 			_hero_model.advance_stride(0.0, 0.0, delta)
 		_update_camera(delta)
-		_emit_prompt("Seated on Bench — Press E or Move to stand up")
+		var s_lbl: String = str(current_bench.get("seat_label", "Bench"))
+		_emit_prompt("Seated in %s — Press E or Move to stand up" % s_lbl)
 		return
 
 	if move_dir.length() > 1.0:

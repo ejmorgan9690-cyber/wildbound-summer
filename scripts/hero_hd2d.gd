@@ -214,7 +214,7 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		_sprite.position.y = lerpf(_sprite.position.y, base_y, clampf(delta * 14.0, 0.0, 1.0))
 		_lean_z = lerpf(_lean_z, 0.0, clampf(delta * 12.0, 0.0, 1.0))
 		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, _lean_z)
-		_shadow_disc.visible = not _preview_flat
+		_shadow_disc.visible = (not _preview_flat) and (_state != "Sit")
 
 func _dir8_to_dir4(d8: String) -> String:
 	match d8:
