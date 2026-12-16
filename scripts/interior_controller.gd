@@ -231,6 +231,105 @@ func _add_foreground_cutout(src_img: Image, u0: float, v0: float, u1: float, v1:
 	mi.global_position = quad_pos
 	mi.global_basis = _camera.global_basis
 
+# Creates a depth-sorted HOLLOW-ARCHWAY partition wall cutout from the room's own hand-painted diorama!
+# The solid wall, top wooden beam, curved arch lintel, and vertical doorposts render IN FRONT OF characters
+# walking behind/through the doorway (v < v_depth_base), while the arched doorway opening itself is punched
+# cleanly transparent so you literally walk UNDERNEATH the arch and BETWEEN the doorposts with zero clipping!
+func _add_archway_wall_cutout(
+	src_img: Image,
+	u0: float, v0: float, u1: float, v1: float,
+	v_depth_base: float,
+	hole_u0: float, hole_u1: float,
+	hole_v_peak: float, hole_v_spring: float,
+	feather_px: float = 2.0
+) -> void:
+	if src_img == null:
+		return
+	var iw := src_img.get_width()
+	var ih := src_img.get_height()
+	var x0 := clampi(int(floor(u0 * float(iw))), 0, iw - 1)
+	var y0 := clampi(int(floor(v0 * float(ih))), 0, ih - 1)
+	var x1 := clampi(int(ceil(u1 * float(iw))), x0 + 1, iw)
+	var y1 := clampi(int(ceil(v1 * float(ih))), y0 + 1, ih)
+	var cw := x1 - x0
+	var ch := y1 - y0
+	if cw < 4 or ch < 4:
+		return
+
+	var sub := Image.create(cw, ch, false, Image.FORMAT_RGBA8)
+	var rgba_src := src_img.duplicate() as Image
+	rgba_src.convert(Image.FORMAT_RGBA8)
+	sub.blit_rect(rgba_src, Rect2i(x0, y0, cw, ch), Vector2i.ZERO)
+
+	var h_mid_u := (hole_u0 + hole_u1) * 0.5
+	var h_half_u := maxf(0.001, (hole_u1 - hole_u0) * 0.5)
+	var arch_rise := maxf(0.001, hole_v_spring - hole_v_peak)
+	var feath_u := feather_px / float(iw)
+	var feath_v := feather_px / float(ih)
+
+	for py in range(ch):
+		var v := (float(y0 + py) + 0.5) / float(ih)
+		var a_edge := 1.0
+		if py < 3:
+			a_edge = minf(a_edge, float(py + 1) / 4.0)
+		elif py >= ch - 3:
+			a_edge = minf(a_edge, float(ch - py) / 4.0)
+		for px in range(cw):
+			var u := (float(x0 + px) + 0.5) / float(iw)
+			var a := a_edge
+			if px < 3:
+				a = minf(a, float(px + 1) / 4.0)
+			elif px >= cw - 3:
+				a = minf(a, float(cw - px) / 4.0)
+
+			# Punch transparent arched doorway opening (smooth anti-aliased along arch curve & doorposts!)
+			if u >= hole_u0 - feath_u and u <= hole_u1 + feath_u:
+				var nx := clampf((u - h_mid_u) / h_half_u, -1.0, 1.0)
+				var arch_v := hole_v_spring - arch_rise * sqrt(maxf(0.0, 1.0 - nx * nx))
+				# Signed distance inside the doorway opening (positive = inside open hole)
+				var d_side := minf((u - hole_u0) / maxf(feath_u, 0.0001), (hole_u1 - u) / maxf(feath_u, 0.0001))
+				var d_top := (v - arch_v) / maxf(feath_v, 0.0001)
+				var inside := clampf(minf(d_side, d_top), 0.0, 1.0)
+				a *= (1.0 - inside)
+
+			if a < 0.995:
+				var c := sub.get_pixel(px, py)
+				sub.set_pixel(px, py, Color(c.r, c.g, c.b, a))
+
+	var cut_tex := ImageTexture.create_from_image(sub)
+	var u_mid := (float(x0) + float(x1)) * 0.5 / float(iw)
+	var v_mid := (float(y0) + float(y1)) * 0.5 / float(ih)
+	var quad_w := (float(cw) / float(iw)) * (INT_ORTHO_SIZE * INT_ASPECT)
+	var quad_h := (float(ch) / float(ih)) * INT_ORTHO_SIZE
+
+	var base_w := _uv_to_world(u_mid, v_depth_base)
+	var cam_pos := _camera.global_position
+	var cam_right := _camera.global_basis.x
+	var cam_up := _camera.global_basis.y
+	var cam_fwd := -_camera.global_basis.z
+	var depth_along := (base_w - cam_pos).dot(cam_fwd) - 0.12
+
+	var screen_off_x := (u_mid - 0.5) * (INT_ORTHO_SIZE * INT_ASPECT)
+	var screen_off_y := (0.5 - v_mid) * INT_ORTHO_SIZE
+	var quad_pos := cam_pos + cam_fwd * depth_along + cam_right * screen_off_x + cam_up * screen_off_y
+
+	var mi := MeshInstance3D.new()
+	mi.name = "ArchwayWallCutout"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(quad_w, quad_h)
+	mi.mesh = qm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = cut_tex
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_room_root.add_child(mi)
+	mi.global_position = quad_pos
+	mi.global_basis = _camera.global_basis
+
 # Invisible solid collision floor (Layer 1 = click-raycast + walking) & wall boxes (Layer 2 = walking ONLY, never steals rug clicks!)
 func _add_invisible_floor() -> void:
 	var sb := StaticBody3D.new()
@@ -480,10 +579,10 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 
 	_add_invisible_floor()
 
-	# Scale characters proportionally to each room's camera zoom (multi-room cottages are wider than single-room shops!)
+	# Scale characters to true 1:1 architectural proportions (head fits cleanly underneath multi-room wooden doorframes!)
 	var is_multi_room := (floor_num == 1 and _int_id in ["sunmeadow_home", "kael_home", "fern_cottage", "pip_cottage"])
-	_room_char_scale = 1.24 if is_multi_room else INTERIOR_NPC_SCALE
-	player.set_interior_visual_scale(_room_char_scale, 1.16 if is_multi_room else 1.36)
+	_room_char_scale = 1.04 if is_multi_room else INTERIOR_NPC_SCALE
+	player.set_interior_visual_scale(_room_char_scale, 0.98 if is_multi_room else 1.36)
 
 	var default_spawn_uv := Vector2(0.50, 0.74)
 	if floor_num == 1:
@@ -517,7 +616,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_room_perimeter_uv(0.16, 0.41, 0.89, 0.79, 0.44, 0.56, 0.12)
 			_add_wall_uv(0.06, 0.32, 0.28, 0.80) # Carved oak left staircase
 			_add_wall_uv(0.77, 0.52, 0.90, 0.74) # Right scholar lore desk
-			_add_foreground_cutout(img, 0.41, 0.69, 0.59, 0.95, 0.92, 6) # Stone front entrance archway!
+			_add_archway_wall_cutout(img, 0.41, 0.69, 0.59, 0.95, 0.92, 0.448, 0.552, 0.735, 0.790) # Carved stone front entrance archway!
 			_add_hearth_fire_uv(0.50, 0.352, 1.24, 1.85, "fireplace")
 			_add_hearth_fire_uv(0.436, 0.255, 0.72, 0.35, "lantern")
 			_add_hearth_fire_uv(0.564, 0.255, 0.72, 0.35, "lantern")
@@ -548,7 +647,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.72, 0.56, 0.89, 0.72) # Front recovery bed
 			# Depth-sorted front half of the carved stone healing basin + entrance stone arch!
 			_add_foreground_cutout(img, 0.41, 0.51, 0.59, 0.64, 0.61, 8)
-			_add_foreground_cutout(img, 0.41, 0.69, 0.59, 0.95, 0.91, 6)
+			_add_archway_wall_cutout(img, 0.41, 0.69, 0.59, 0.95, 0.91, 0.448, 0.552, 0.735, 0.790)
 			_add_fountain_shimmer_uv(0.50, 0.50)
 
 			_register_exit_uv(0.50, 0.84, 0.50, 0.78)
@@ -636,23 +735,23 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.49, 0.86, 1.0, 1.0)
 			# Interior living-to-bedroom divider wall (wide open passage between living & kitchen at v=0.41..0.52!)
 			_add_wall_uv(0.485, 0.52, 0.515, 0.88)
-			# Interior kitchen-to-bedroom partition wall (wide open arched wooden doorway at u=0.612..0.698!)
-			_add_wall_uv(0.50, 0.51, 0.612, 0.58)
-			_add_wall_uv(0.698, 0.51, 0.77, 0.72) # Includes bedroom oak wardrobe
+			# Interior kitchen-to-bedroom partition wall (true floor footprint leaving arched wooden doorway open at u=0.618..0.686!)
+			_add_wall_uv(0.50, 0.51, 0.618, 0.690)
+			_add_wall_uv(0.686, 0.51, 0.77, 0.720) # Includes bedroom oak wardrobe
 			# Furniture colliders (trim coffee table slightly so front doorway mat walkway stays wide open!)
 			_add_wall_uv(0.26, 0.50, 0.37, 0.59)  # Living coffee table
 			_add_wall_uv(0.22, 0.56, 0.29, 0.65)  # Living green armchair
 			_add_wall_uv(0.67, 0.36, 0.80, 0.46)  # Kitchen dining table & chairs
 			_add_wall_uv(0.51, 0.62, 0.61, 0.85)  # Downstairs patchwork bed & nightstand
 			_add_wall_uv(0.76, 0.54, 0.89, 0.88)  # Enclosed right wooden staircase
-			# Depth-sorted interior archway & half-timber partition wall so you visibly walk THROUGH the wooden arch!
-			_add_foreground_cutout(img, 0.49, 0.48, 0.77, 0.60, 0.58, 6)
+			# True hollow-arch partition wall cutout at floor base v=0.690 so hero walks UNDER the wooden arch & between doorposts!
+			_add_archway_wall_cutout(img, 0.495, 0.490, 0.768, 0.692, 0.690, 0.625, 0.680, 0.534, 0.584)
 			_add_hearth_fire_uv(0.343, 0.402, 1.04, 1.60, "fireplace") # Living room hearth
 			_add_hearth_fire_uv(0.710, 0.320, 0.86, 0.95, "stove") # Kitchen stove hearth
 			_add_hearth_fire_uv(0.600, 0.642, 0.70, 0.30, "lantern") # Bedside lantern
-			_register_chair_uv("Cozy Green Armchair", Vector2(0.258, 0.606), Vector2(0.268, 0.654), Vector2(0.316, 0.625), "right", 0.04, 0.95)
-			_register_chair_uv("Kitchen Side Chair", Vector2(0.674, 0.415), Vector2(0.680, 0.466), Vector2(0.635, 0.445), "right", 0.04, 0.80)
-			_register_chair_uv("Kitchen Dining Chair", Vector2(0.764, 0.445), Vector2(0.764, 0.498), Vector2(0.752, 0.510), "up", 0.04, 0.80)
+			_register_chair_uv("Cozy Green Armchair", Vector2(0.258, 0.606), Vector2(0.266, 0.646), Vector2(0.316, 0.625), "right", 0.04, 0.95)
+			_register_chair_uv("Kitchen Side Chair", Vector2(0.674, 0.415), Vector2(0.678, 0.458), Vector2(0.635, 0.445), "right", 0.04, 0.80)
+			_register_chair_uv("Kitchen Dining Chair", Vector2(0.764, 0.445), Vector2(0.764, 0.490), Vector2(0.752, 0.510), "up", 0.04, 0.80)
 
 			_register_exit_uv(0.325, 0.68, 0.325, 0.65)
 			_register_stairs_uv(0.79, 0.51, 0.75, 0.48, true)
@@ -742,22 +841,22 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.14, 0.85, 0.57, 1.0)
 			_add_wall_uv(0.66, 0.85, 0.88, 1.0)
 			_add_wall_uv(0.56, 0.90, 0.67, 1.0)
-			# Partition wall separating parlor & bedroom (leaving arched wooden doorway OPEN at u=0.35..0.415!)
-			_add_wall_uv(0.14, 0.51, 0.35, 0.61)
-			_add_wall_uv(0.415, 0.51, 0.51, 0.74) # Includes bedroom oak wardrobe
-			_add_wall_uv(0.49, 0.51, 0.52, 0.86)  # Center vertical divider wall between bedroom & foyer
+			# Partition wall separating parlor & bedroom (true floor footprint leaving arched wooden doorway OPEN at u=0.345..0.415!)
+			_add_wall_uv(0.145, 0.520, 0.345, 0.716)
+			_add_wall_uv(0.415, 0.520, 0.512, 0.745) # Includes bedroom oak wardrobe
+			_add_wall_uv(0.490, 0.510, 0.518, 0.860) # Center vertical divider wall between bedroom & foyer
 			# Furniture colliders
 			_add_wall_uv(0.22, 0.38, 0.30, 0.49)  # Rocking chair
 			_add_wall_uv(0.12, 0.66, 0.33, 0.86)  # Floral quilt bed & nightstand
 			_add_wall_uv(0.68, 0.35, 0.80, 0.49)  # Dining table & chairs
-			# Depth-sorted interior archway cutout
-			_add_foreground_cutout(img, 0.14, 0.50, 0.51, 0.62, 0.60, 6)
+			# True hollow-arch partition wall cutout at floor base v=0.716 so hero passes UNDER the wooden arch & between doorposts!
+			_add_archway_wall_cutout(img, 0.145, 0.504, 0.496, 0.718, 0.716, 0.349, 0.410, 0.556, 0.606)
 			_add_hearth_fire_uv(0.343, 0.405, 1.04, 1.60, "fireplace")
 			_add_hearth_fire_uv(0.710, 0.320, 0.86, 0.95, "stove")
 			_add_hearth_fire_uv(0.313, 0.676, 0.68, 0.30, "lantern")
-			_register_chair_uv("Fireside Rocking Chair", Vector2(0.256, 0.432), Vector2(0.264, 0.496), Vector2(0.316, 0.472), "right", 0.04, 0.95)
-			_register_chair_uv("Left Dining Chair", Vector2(0.725, 0.446), Vector2(0.725, 0.506), Vector2(0.715, 0.525), "up", 0.04, 0.72)
-			_register_chair_uv("Right Dining Chair", Vector2(0.766, 0.446), Vector2(0.766, 0.506), Vector2(0.774, 0.525), "up", 0.04, 0.72)
+			_register_chair_uv("Fireside Rocking Chair", Vector2(0.256, 0.432), Vector2(0.262, 0.488), Vector2(0.316, 0.472), "right", 0.04, 0.95)
+			_register_chair_uv("Left Dining Chair", Vector2(0.725, 0.446), Vector2(0.725, 0.498), Vector2(0.715, 0.525), "up", 0.04, 0.72)
+			_register_chair_uv("Right Dining Chair", Vector2(0.766, 0.446), Vector2(0.766, 0.498), Vector2(0.774, 0.525), "up", 0.04, 0.72)
 
 			_register_exit_uv(0.615, 0.86, 0.615, 0.80)
 
