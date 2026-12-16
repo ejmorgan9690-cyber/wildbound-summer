@@ -361,7 +361,7 @@ const BUILDING_DOORS: Array[Dictionary] = [
 # Shared bench seats around the Central Fountain (each faces INWARD toward the Fountain, seated cleanly ON the bench plank!)
 const FOUNTAIN_BENCHES: Array[Dictionary] = [
 	{"id": "bench_north", "name": "North Fountain Bench", "pos_xz": Vector2(0.0, -5.0), "front_xz": Vector2(0.0, -3.7), "face_dir": "down", "seat_player": Vector3(-0.42, 0.08, -4.82), "seat_wk": Vector3(0.45, 0.42, -4.82)},
-	{"id": "bench_south", "name": "South Fountain Bench", "pos_xz": Vector2(0.0, 2.7), "front_xz": Vector2(0.0, 1.4), "face_dir": "up", "seat_player": Vector3(-0.42, 0.44, 2.38), "seat_wk": Vector3(0.45, 0.70, 2.24)},
+	{"id": "bench_south", "name": "South Fountain Bench", "pos_xz": Vector2(0.0, 2.7), "front_xz": Vector2(0.0, 1.4), "face_dir": "up", "seat_player": Vector3(-0.42, 0.34, 2.68), "seat_wk": Vector3(0.45, 0.84, 2.60)},
 	{"id": "bench_west", "name": "West Fountain Bench", "pos_xz": Vector2(-4.2, -1.2), "front_xz": Vector2(-2.9, -1.2), "face_dir": "right", "seat_player": Vector3(-4.06, 0.08, -1.22), "seat_wk": Vector3(-4.12, 0.52, -0.78)},
 	{"id": "bench_east", "name": "East Fountain Bench", "pos_xz": Vector2(4.2, -1.2), "front_xz": Vector2(2.9, -1.2), "face_dir": "left", "seat_player": Vector3(4.06, 0.08, -1.22), "seat_wk": Vector3(4.12, 0.52, -0.78)},
 ]

@@ -19,6 +19,8 @@ const INT_SIN_PITCH := 20.0 / 32.4863048 # Exact sin(pitch) for (0, 20, 25.6) ->
 const INTERIOR_NPC_SCALE := 1.45
 const INTERIOR_ANIMAL_SCALE := 1.32
 const INTERIOR_PEDESTAL_SCALE := 1.25
+# Temporarily disabled in gameplay while preserving all chair data, cutouts & seated pose assets for future rework.
+const INTERIOR_CHAIRS_ENABLED := false
 
 var player: CharacterBody3D
 var hud: CanvasLayer
@@ -597,6 +599,8 @@ func _add_hearth_fire_uv(u: float, v: float, glow_size: float = 0.95, light_ener
 	fire.global_position = fire_pos
 
 func _register_chair_uv(chair_name: String, click_uv: Vector2, seat_uv: Vector2, front_uv: Vector2, face_dir: String, seat_y: float = 0.04, click_r: float = 0.92) -> void:
+	if not INTERIOR_CHAIRS_ENABLED:
+		return
 	var click_xz := _uv_to_xz(click_uv.x, click_uv.y)
 	var seat_xz := _uv_to_xz(seat_uv.x, seat_uv.y)
 	var front_xz := _uv_to_xz(front_uv.x, front_uv.y)

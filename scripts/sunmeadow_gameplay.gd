@@ -252,8 +252,127 @@ func _cache_occluders_and_lamps() -> void:
 					"light": lnode.get_node_or_null("LampGlowLight") as OmniLight3D,
 					"halo": halo,
 					"fire": lamp_fire,
+					"dusk_e": 1.65,
+					"night_e": 3.10,
 					"phase": float(i) * 1.17,
 				})
+
+	# Depth-split BenchSouth (seat plank behind occupant, wooden backrest cleanly in front of occupant!)
+	_setup_south_bench_depth_split()
+
+	# Attach animated Dusk/Night lanterns to every exterior hanging lantern on village buildings & market stalls!
+	_attach_exterior_house_lanterns(play_cam)
+
+func _setup_south_bench_depth_split() -> void:
+	var bench_s := get_node_or_null("MarketSquare/BenchSouth") as Node3D
+	if bench_s == null:
+		return
+	var base_sp := bench_s.get_node_or_null("Sprite") as Sprite3D
+	if base_sp == null or base_sp.texture == null:
+		return
+	if bench_s.get_node_or_null("BenchBackrestOverlay") != null:
+		return
+	# Shift full bench sprite (with top seat plank) strictly backward along the orthographic camera ray,
+	# and place a pixel-locked backrest-only overlay strictly forward along the same ray -> ZERO screen shift,
+	# while EJ & Wildkin sit squarely ON the seat plank with their backs pressed flush against the backrest!
+	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
+	var orig_pos := base_sp.position
+	base_sp.position = orig_pos - cam_ray * 0.55
+
+	var overlay := Sprite3D.new()
+	overlay.name = "BenchBackrestOverlay"
+	overlay.texture = base_sp.texture
+	overlay.pixel_size = base_sp.pixel_size
+	overlay.centered = base_sp.centered
+	overlay.offset = base_sp.offset
+	overlay.flip_h = base_sp.flip_h
+	overlay.rotation = base_sp.rotation
+	overlay.shaded = base_sp.shaded
+	overlay.alpha_cut = base_sp.alpha_cut
+	overlay.alpha_scissor_threshold = base_sp.alpha_scissor_threshold
+	overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	overlay.region_enabled = true
+	# Rows 0..9 of prop-bench-north.png (108x54) are the seat plank & far armrests; rows 10..53 are the wooden backrest & legs!
+	overlay.region_rect = Rect2(0.0, 10.0, 108.0, 44.0)
+	overlay.position = orig_pos + cam_ray * 0.55
+	bench_s.add_child(overlay)
+
+func _attach_exterior_house_lanterns(play_cam: Camera3D) -> void:
+	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
+	# Exact pixel-measured hanging lanterns on every village building & market stall sprite!
+	var lantern_defs: Array[Dictionary] = [
+		{"node_path": "Buildings/PipCottage",      "px": Vector2(85.5, 178.5),  "fire_s": 1.18, "halo_r": 0.14, "range": 8.6, "dusk_e": 1.65, "night_e": 3.10},
+		{"node_path": "Buildings/SanctuaryLodge",  "px": Vector2(104.5, 210.0), "fire_s": 1.24, "halo_r": 0.15, "range": 9.0, "dusk_e": 1.65, "night_e": 3.10},
+		{"node_path": "Buildings/OutfitterShop",   "px": Vector2(178.0, 173.0), "fire_s": 1.08, "halo_r": 0.13, "range": 8.4, "dusk_e": 1.65, "night_e": 3.05},
+		{"node_path": "MarketSquare/StallBlueNW",  "px": Vector2(21.5, 79.0),   "fire_s": 0.72, "halo_r": 0.08, "range": 4.6, "dusk_e": 0.80, "night_e": 1.50},
+		{"node_path": "MarketSquare/StallBlueNW",  "px": Vector2(55.5, 103.5),  "fire_s": 0.76, "halo_r": 0.09, "range": 5.0, "dusk_e": 0.90, "night_e": 1.65},
+		{"node_path": "MarketSquare/StallCreamNE", "px": Vector2(21.5, 79.0),   "fire_s": 0.72, "halo_r": 0.08, "range": 4.6, "dusk_e": 0.80, "night_e": 1.50},
+		{"node_path": "MarketSquare/StallCreamNE", "px": Vector2(55.5, 103.5),  "fire_s": 0.76, "halo_r": 0.09, "range": 5.0, "dusk_e": 0.90, "night_e": 1.65},
+	]
+	var idx := 0
+	for ldef in lantern_defs:
+		var holder := get_node_or_null(str(ldef["node_path"])) as Node3D
+		if holder == null:
+			continue
+		var sp := holder.get_node_or_null("Sprite") as Sprite3D
+		if sp == null or sp.texture == null:
+			continue
+		var tw := float(sp.texture.get_width())
+		var th := float(sp.texture.get_height())
+		var px_pt: Vector2 = ldef["px"]
+		var x_px := (tw - px_pt.x) if sp.flip_h else px_pt.x
+		var y_px := th - px_pt.y
+		var local_on_sprite := Vector3((sp.offset.x + x_px) * sp.pixel_size, (sp.offset.y + y_px) * sp.pixel_size, 0.0)
+		var world_on_sprite := sp.to_global(local_on_sprite)
+
+		# Place animated StorybookFire lantern flame + soft warm halo strictly along camera ray in front of the wall sprite!
+		var fx_world := world_on_sprite + cam_ray * 0.34
+		var fx_local := holder.to_local(fx_world)
+
+		var halo := MeshInstance3D.new()
+		halo.name = "WallLanternHalo_%d" % idx
+		var sm := SphereMesh.new()
+		var hr := float(ldef["halo_r"])
+		sm.radius = hr
+		sm.height = hr * 2.0
+		sm.radial_segments = 10
+		sm.rings = 6
+		halo.mesh = sm
+		var hmat := StandardMaterial3D.new()
+		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hmat.albedo_color = Color(1.0, 0.82, 0.36, 0.42)
+		halo.material_override = hmat
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		halo.position = fx_local
+		halo.visible = false
+		holder.add_child(halo)
+
+		var lamp_fire := StorybookFireScript.create("lantern", float(ldef["fire_s"]), 0.0, play_cam)
+		lamp_fire.name = "WallLanternFire_%d" % idx
+		holder.add_child(lamp_fire)
+		lamp_fire.position = fx_local + cam_ray * 0.06
+		lamp_fire.visible = false
+
+		# Warm flickering OmniLight3D just out from the doorway wall so the lantern casts cozy golden light over the porch & player!
+		var lt := OmniLight3D.new()
+		lt.name = "WallLanternLight_%d" % idx
+		lt.light_color = Color(1.0, 0.76, 0.36)
+		lt.light_energy = 0.0
+		lt.omni_range = float(ldef["range"])
+		lt.omni_attenuation = 1.2
+		lt.position = holder.to_local(world_on_sprite + Vector3(0.0, 0.28, 1.05))
+		holder.add_child(lt)
+
+		_street_lamps.append({
+			"light": lt,
+			"halo": halo,
+			"fire": lamp_fire,
+			"dusk_e": float(ldef["dusk_e"]),
+			"night_e": float(ldef["night_e"]),
+			"phase": 12.4 + float(idx) * 1.43,
+		})
+		idx += 1
 
 func _spawn_village_npcs() -> void:
 	var npc_root := Node3D.new()
@@ -1012,21 +1131,19 @@ func _apply_time_of_day() -> void:
 			env.ambient_light_energy = 0.36
 			env.tonemap_exposure = 0.80
 
-	# Illuminate all 6 Market Square streetlamps warmly at Dusk & Night!
-	var lamp_energy := 0.0
-	var lamp_on := false
-	if GameState.time_of_day == "dusk":
-		lamp_energy = 1.65
-		lamp_on = true
-	elif GameState.time_of_day == "night":
-		lamp_energy = 3.10
-		lamp_on = true
+	# Illuminate all Market Square streetlamps + exterior hanging house & stall lanterns warmly at Dusk & Night!
+	var lamp_on := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night")
 	for ldata in _street_lamps:
 		var lt: OmniLight3D = ldata["light"]
 		var hl: MeshInstance3D = ldata["halo"]
 		var lf: Node3D = ldata.get("fire", null)
+		var target_e := 0.0
+		if GameState.time_of_day == "dusk":
+			target_e = float(ldata.get("dusk_e", 1.65))
+		elif GameState.time_of_day == "night":
+			target_e = float(ldata.get("night_e", 3.10))
 		if lt:
-			lt.light_energy = lamp_energy
+			lt.light_energy = target_e
 		if hl:
 			hl.visible = lamp_on
 		if lf:
@@ -1043,11 +1160,13 @@ func _process(delta: float) -> void:
 
 	# Subtle living lantern flame flicker at Dusk & Night
 	if GameState.time_of_day != "day":
-		var base_e := 1.65 if GameState.time_of_day == "dusk" else 3.10
+		var is_dusk := (GameState.time_of_day == "dusk")
 		for ldata in _street_lamps:
 			var lt: OmniLight3D = ldata["light"]
 			if lt:
-				lt.light_energy = base_e + sin(t * 7.2 + float(ldata["phase"])) * 0.22 + cos(t * 11.5 + float(ldata["phase"])) * 0.10
+				var base_e := float(ldata.get("dusk_e", 1.65)) if is_dusk else float(ldata.get("night_e", 3.10))
+				var flick_amp := base_e * 0.09
+				lt.light_energy = base_e + sin(t * 7.2 + float(ldata["phase"])) * flick_amp + cos(t * 11.5 + float(ldata["phase"])) * (flick_amp * 0.45)
 
 func _set_animal_single_tex(sp: Sprite3D, tex: Texture2D, world_h: float) -> void:
 	if sp == null or tex == null:
