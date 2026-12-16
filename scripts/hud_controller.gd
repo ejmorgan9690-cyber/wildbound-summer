@@ -20,8 +20,11 @@ var _top_quest_label: Label
 var _top_gold_label: Label
 var _top_name_label: Label
 var _top_sky_btn: Button
+var _top_sky_icon: TextureRect
+var _top_sky_lbl: Label
 var _top_portrait: TextureRect
 var _top_portrait_mat: ShaderMaterial
+var _hud_icon_cache: Dictionary = {}
 
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
@@ -158,34 +161,184 @@ func _make_btn(text: String, accent := Color(0.27, 0.20, 0.14), border := Color(
 	return b
 
 # ==============================================================================
-# TOP STORYBOOK RPG HUD BAR (Clean Gilded Parchment-Wood Tabs — Zero Z-/Z+ Clutter!)
+# CRISP CUSTOM RPG HUD ICONS (24x24 Hand-Crafted Pixel/Emblem Icons — Zero Broken Fonts!)
+# ==============================================================================
+func _get_hud_icon(icon_id: String) -> ImageTexture:
+	if _hud_icon_cache.has(icon_id):
+		return _hud_icon_cache[icon_id]
+	var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	match icon_id:
+		"wildkin":
+			# Vibrant emerald spirit leaf / paw emblem
+			for y in range(4, 20):
+				for x in range(4, 20):
+					var dx := (x - 12.0) / 7.5
+					var dy := (y - 12.0) / 7.5
+					if dx * dx + dy * dy <= 1.0 and (x + y >= 15) and (x + y <= 33):
+						var hi := Color(0.56, 0.96, 0.54) if (x < 12 and y < 12) else Color(0.24, 0.74, 0.34)
+						img.set_pixel(x, y, hi)
+			for i in range(6, 19):
+				img.set_pixel(i, 24 - i, Color(0.92, 1.0, 0.78))
+		"bag":
+			# Warm leather adventurer satchel with golden clasp
+			for y in range(9, 21):
+				for x in range(4, 20):
+					var c := Color(0.76, 0.48, 0.22) if y < 14 else Color(0.60, 0.36, 0.16)
+					if x == 4 or x == 19 or y == 20: c = Color(0.32, 0.18, 0.08)
+					img.set_pixel(x, y, c)
+			for x in range(8, 16):
+				img.set_pixel(x, 6, Color(0.84, 0.62, 0.32))
+				img.set_pixel(x, 7, Color(0.68, 0.44, 0.20))
+			for y in range(7, 10):
+				img.set_pixel(8, y, Color(0.76, 0.52, 0.24))
+				img.set_pixel(15, y, Color(0.76, 0.52, 0.24))
+			for y in range(13, 17):
+				for x in range(10, 14):
+					img.set_pixel(x, y, Color(1.0, 0.84, 0.32))
+		"skills":
+			# Bright golden 4-point skill mastery star + sapphire gem center
+			for y in range(3, 21):
+				for x in range(3, 21):
+					var ax := absf(x - 11.5)
+					var ay := absf(y - 11.5)
+					if (ax + ay <= 7.2) or (ax <= 1.8 and ay <= 8.5) or (ay <= 1.8 and ax <= 8.5):
+						var c := Color(0.45, 0.82, 1.0) if (ax + ay < 3.2) else Color(0.98, 0.82, 0.34)
+						img.set_pixel(x, y, c)
+		"day":
+			# Radiant golden sun
+			for y in range(6, 18):
+				for x in range(6, 18):
+					if (x - 11.5) * (x - 11.5) + (y - 11.5) * (y - 11.5) <= 22.0:
+						img.set_pixel(x, y, Color(1.0, 0.86, 0.28))
+			for r in [Vector2i(12, 2), Vector2i(12, 3), Vector2i(12, 20), Vector2i(12, 21), Vector2i(2, 12), Vector2i(3, 12), Vector2i(20, 12), Vector2i(21, 12), Vector2i(5, 5), Vector2i(18, 5), Vector2i(5, 18), Vector2i(18, 18)]:
+				img.set_pixel(r.x, r.y, Color(1.0, 0.92, 0.50))
+		"dusk":
+			# Warm sunset half-sun over horizon
+			for y in range(8, 17):
+				for x in range(5, 19):
+					if (x - 11.5) * (x - 11.5) + (y - 16.0) * (y - 16.0) <= 34.0:
+						img.set_pixel(x, y, Color(1.0, 0.56, 0.26))
+			for x in range(3, 21):
+				img.set_pixel(x, 17, Color(0.96, 0.78, 0.42))
+				img.set_pixel(x, 18, Color(0.68, 0.42, 0.56))
+		"night":
+			# Luminous silver-gold crescent moon + tiny stars
+			for y in range(4, 20):
+				for x in range(4, 20):
+					var d1 := (x - 11.0) * (x - 11.0) + (y - 12.0) * (y - 12.0)
+					var d2 := (x - 14.2) * (x - 14.2) + (y - 10.5) * (y - 10.5)
+					if d1 <= 46.0 and d2 >= 32.0:
+						img.set_pixel(x, y, Color(0.84, 0.90, 1.0))
+			img.set_pixel(17, 6, Color(1.0, 0.94, 0.60)); img.set_pixel(18, 15, Color(1.0, 0.94, 0.60))
+		"pad":
+			# Classic golden-bronze RPG D-pad cross
+			for y in range(5, 19):
+				for x in range(9, 15): img.set_pixel(x, y, Color(0.86, 0.76, 0.56))
+			for y in range(9, 15):
+				for x in range(5, 19): img.set_pixel(x, y, Color(0.86, 0.76, 0.56))
+			for y in range(10, 14):
+				for x in range(10, 14): img.set_pixel(x, y, Color(0.54, 0.44, 0.30))
+		"save":
+			# Bound adventure journal / quill seal
+			for y in range(4, 20):
+				for x in range(6, 19):
+					var c := Color(0.32, 0.76, 0.46) if x > 7 else Color(0.18, 0.46, 0.28)
+					img.set_pixel(x, y, c)
+			for y in range(7, 13):
+				for x in range(9, 16): img.set_pixel(x, y, Color(0.98, 0.92, 0.74))
+			for x in range(9, 16): img.set_pixel(x, 16, Color(0.98, 0.82, 0.34))
+		"menu":
+			# Crisp gilded heraldic menu bars
+			for row_y in [6, 11, 16]:
+				for dy in range(2):
+					for x in range(5, 19):
+						img.set_pixel(x, row_y + dy, Color(0.98, 0.84, 0.52))
+		"coin":
+			# Gleaming Solara gold coin
+			for y in range(4, 20):
+				for x in range(4, 20):
+					var d := (x - 11.5) * (x - 11.5) + (y - 11.5) * (y - 11.5)
+					if d <= 56.0:
+						var c := Color(1.0, 0.88, 0.30) if d < 36.0 else Color(0.82, 0.58, 0.14)
+						img.set_pixel(x, y, c)
+	var tex := ImageTexture.create_from_image(img)
+	_hud_icon_cache[icon_id] = tex
+	return tex
+
+func _make_icon_tab(label_txt: String, icon_id: String, accent: Color, border: Color, cb: Callable) -> Dictionary:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(62, 54)
+	var st := _make_panel_style(accent, border, 10, 2)
+	st.content_margin_left = 4; st.content_margin_right = 4; st.content_margin_top = 4; st.content_margin_bottom = 3
+	st.border_width_top = 3
+	var st_h := _make_panel_style(accent.lightened(0.16), Color(1.0, 0.90, 0.48), 10, 2)
+	st_h.content_margin_left = 4; st_h.content_margin_right = 4; st_h.content_margin_top = 4; st_h.content_margin_bottom = 3
+	st_h.border_width_top = 3
+	btn.add_theme_stylebox_override("normal", st)
+	btn.add_theme_stylebox_override("hover", st_h)
+	btn.add_theme_stylebox_override("pressed", st_h)
+	btn.pressed.connect(cb)
+
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(v)
+
+	var ic := TextureRect.new()
+	ic.texture = _get_hud_icon(icon_id)
+	ic.custom_minimum_size = Vector2(24, 24)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(ic)
+
+	var lbl := Label.new()
+	lbl.text = label_txt
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", Color(0.98, 0.94, 0.82))
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(lbl)
+
+	return {"btn": btn, "icon": ic, "label": lbl}
+
+# ==============================================================================
+# SCULPTED FLOATING RPG TOP HUD (Adventurer Crest Left + Ornate Icon-Tab Dock Right!)
 # ==============================================================================
 func _build_top_bar() -> void:
-	var bar := PanelContainer.new()
-	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	bar.offset_left = 12
-	bar.offset_right = -12
-	bar.offset_top = 8
-	bar.offset_bottom = 72
-	var bar_style := _make_panel_style(Color(0.11, 0.08, 0.06, 0.93), Color(0.86, 0.68, 0.32), 14, 2)
-	bar_style.content_margin_left = 12; bar_style.content_margin_right = 12
-	bar_style.content_margin_top = 7; bar_style.content_margin_bottom = 7
-	bar.add_theme_stylebox_override("panel", bar_style)
-	add_child(bar)
+	# 1. TOP-LEFT FLOATING ADVENTURER CREST CARD + PARCHMENT QUEST RIBBON
+	var left_stack := VBoxContainer.new()
+	left_stack.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	left_stack.offset_left = 14
+	left_stack.offset_top = 10
+	left_stack.offset_right = 470
+	left_stack.offset_bottom = 114
+	left_stack.add_theme_constant_override("separation", 5)
+	left_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(left_stack)
 
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
-	bar.add_child(hbox)
+	var crest := PanelContainer.new()
+	var c_st := _make_panel_style(Color(0.14, 0.10, 0.07, 0.94), Color(0.88, 0.70, 0.34), 14, 2)
+	c_st.content_margin_left = 10; c_st.content_margin_right = 14; c_st.content_margin_top = 6; c_st.content_margin_bottom = 6
+	crest.add_theme_stylebox_override("panel", c_st)
+	left_stack.add_child(crest)
 
-	# Gilded Portrait Medallion Frame
+	var ch := HBoxContainer.new()
+	ch.add_theme_constant_override("separation", 10)
+	crest.add_child(ch)
+
 	var pframe := PanelContainer.new()
-	var pstyle := _make_panel_style(Color(0.22, 0.16, 0.10, 0.96), Color(0.92, 0.76, 0.36), 10, 2)
+	var pstyle := _make_panel_style(Color(0.24, 0.17, 0.10, 0.98), Color(0.96, 0.80, 0.38), 11, 2)
 	pstyle.content_margin_left = 3; pstyle.content_margin_right = 3; pstyle.content_margin_top = 2; pstyle.content_margin_bottom = 2
 	pframe.add_theme_stylebox_override("panel", pstyle)
-	hbox.add_child(pframe)
+	ch.add_child(pframe)
 
 	_top_portrait = TextureRect.new()
-	_top_portrait.custom_minimum_size = Vector2(44, 44)
+	_top_portrait.custom_minimum_size = Vector2(46, 46)
 	_top_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_top_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_top_portrait_mat = ShaderMaterial.new()
@@ -193,99 +346,111 @@ func _build_top_bar() -> void:
 	_top_portrait.material = _top_portrait_mat
 	pframe.add_child(_top_portrait)
 
-	var id_col := VBoxContainer.new()
-	id_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	id_col.add_theme_constant_override("separation", 2)
-	hbox.add_child(id_col)
+	var info_col := VBoxContainer.new()
+	info_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info_col.add_theme_constant_override("separation", 4)
+	ch.add_child(info_col)
 
-	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 8)
-	id_col.add_child(row1)
+	var r1 := HBoxContainer.new()
+	r1.add_theme_constant_override("separation", 8)
+	info_col.add_child(r1)
 
 	_top_name_label = Label.new()
-	_top_name_label.add_theme_font_size_override("font_size", 15)
-	_top_name_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.58))
-	row1.add_child(_top_name_label)
+	_top_name_label.add_theme_font_size_override("font_size", 16)
+	_top_name_label.add_theme_color_override("font_color", Color(1.0, 0.93, 0.62))
+	r1.add_child(_top_name_label)
 
-	# Location Crest Pill
 	var loc_pill := PanelContainer.new()
-	var lp_st := _make_panel_style(Color(0.14, 0.28, 0.18, 0.90), Color(0.46, 0.72, 0.44), 8, 1)
+	var lp_st := _make_panel_style(Color(0.14, 0.30, 0.19, 0.94), Color(0.50, 0.78, 0.46), 8, 1)
 	lp_st.content_margin_left = 8; lp_st.content_margin_right = 8; lp_st.content_margin_top = 1; lp_st.content_margin_bottom = 1
 	loc_pill.add_theme_stylebox_override("panel", lp_st)
-	row1.add_child(loc_pill)
+	r1.add_child(loc_pill)
 
 	_top_loc_label = Label.new()
 	_top_loc_label.text = _location_name
-	_top_loc_label.add_theme_font_size_override("font_size", 13)
-	_top_loc_label.add_theme_color_override("font_color", Color(0.86, 0.97, 0.84))
+	_top_loc_label.add_theme_font_size_override("font_size", 12)
+	_top_loc_label.add_theme_color_override("font_color", Color(0.88, 0.98, 0.86))
 	loc_pill.add_child(_top_loc_label)
+
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 6)
+	info_col.add_child(r2)
+
+	var coin_ic := TextureRect.new()
+	coin_ic.texture = _get_hud_icon("coin")
+	coin_ic.custom_minimum_size = Vector2(18, 18)
+	coin_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r2.add_child(coin_ic)
+
+	_top_gold_label = Label.new()
+	_top_gold_label.add_theme_font_size_override("font_size", 14)
+	_top_gold_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.34))
+	r2.add_child(_top_gold_label)
+
+	# Warm Parchment Quest Scroll Ribbon tucked cleanly below the crest!
+	var q_panel := PanelContainer.new()
+	var q_st := _make_panel_style(Color(0.93, 0.87, 0.72, 0.92), Color(0.56, 0.38, 0.18), 9, 2)
+	q_st.content_margin_left = 10; q_st.content_margin_right = 10; q_st.content_margin_top = 3; q_st.content_margin_bottom = 3
+	q_panel.add_theme_stylebox_override("panel", q_st)
+	left_stack.add_child(q_panel)
 
 	_top_quest_label = Label.new()
 	_top_quest_label.add_theme_font_size_override("font_size", 12)
-	_top_quest_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.72))
-	id_col.add_child(_top_quest_label)
+	_top_quest_label.add_theme_color_override("font_color", Color(0.24, 0.15, 0.08))
+	q_panel.add_child(_top_quest_label)
 
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_child(spacer)
+	# 2. TOP-RIGHT FLOATING ORNATE RPG ICON-TAB DOCK (7 Sculpted Icon Medallions!)
+	var dock := PanelContainer.new()
+	dock.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	dock.offset_left = -498
+	dock.offset_right = -14
+	dock.offset_top = 10
+	dock.offset_bottom = 78
+	var d_st := _make_panel_style(Color(0.12, 0.09, 0.06, 0.92), Color(0.86, 0.68, 0.34), 14, 2)
+	d_st.content_margin_left = 8; d_st.content_margin_right = 8; d_st.content_margin_top = 6; d_st.content_margin_bottom = 6
+	dock.add_theme_stylebox_override("panel", d_st)
+	add_child(dock)
 
-	# Styled Gold Coin Pouch Pill
-	var gold_pill := PanelContainer.new()
-	var gp_st := _make_panel_style(Color(0.24, 0.17, 0.08, 0.95), Color(0.96, 0.78, 0.28), 10, 2)
-	gp_st.content_margin_left = 10; gp_st.content_margin_right = 10; gp_st.content_margin_top = 4; gp_st.content_margin_bottom = 4
-	gold_pill.add_theme_stylebox_override("panel", gp_st)
-	hbox.add_child(gold_pill)
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 6)
+	dock.add_child(tab_row)
 
-	_top_gold_label = Label.new()
-	_top_gold_label.add_theme_font_size_override("font_size", 15)
-	_top_gold_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.34))
-	gold_pill.add_child(_top_gold_label)
+	tab_row.add_child(_make_icon_tab("Wildkin", "wildkin", Color(0.18, 0.30, 0.18), Color(0.62, 0.84, 0.46), open_party_modal)["btn"])
+	tab_row.add_child(_make_icon_tab("Bag", "bag", Color(0.30, 0.20, 0.11), Color(0.88, 0.70, 0.36), open_pack_modal)["btn"])
+	tab_row.add_child(_make_icon_tab("Skills", "skills", Color(0.16, 0.24, 0.36), Color(0.54, 0.78, 0.96), open_skills_modal)["btn"])
 
-	# Rich Color-Coded RPG Navigation Tabs (Mouse wheel / pinch handles zoom — zero Z-/Z+ buttons!)
-	var b_party := _make_btn("Wildkin", Color(0.22, 0.34, 0.20), Color(0.68, 0.86, 0.50))
-	b_party.pressed.connect(open_party_modal)
-	hbox.add_child(b_party)
-
-	var b_pack := _make_btn("Bag", Color(0.32, 0.22, 0.12), Color(0.88, 0.70, 0.36))
-	b_pack.pressed.connect(open_pack_modal)
-	hbox.add_child(b_pack)
-
-	var b_skills := _make_btn("Skills", Color(0.18, 0.26, 0.38), Color(0.56, 0.78, 0.96))
-	b_skills.pressed.connect(open_skills_modal)
-	hbox.add_child(b_skills)
-
-	_top_sky_btn = _make_btn("Day", Color(0.26, 0.22, 0.34), Color(0.76, 0.72, 0.92))
+	var sky_t := _make_icon_tab("Day", "day", Color(0.24, 0.20, 0.34), Color(0.76, 0.72, 0.94), func(): time_cycle_requested.emit())
+	_top_sky_btn = sky_t["btn"]
+	_top_sky_icon = sky_t["icon"]
+	_top_sky_lbl = sky_t["label"]
 	_top_sky_btn.tooltip_text = "Cycle Time of Day (Day / Dusk / Night)"
-	_top_sky_btn.pressed.connect(func(): time_cycle_requested.emit())
-	hbox.add_child(_top_sky_btn)
+	tab_row.add_child(_top_sky_btn)
 
-	var b_pad := _make_btn("Pad", Color(0.22, 0.19, 0.16), Color(0.66, 0.58, 0.44))
-	b_pad.tooltip_text = "Toggle Touch Controls (Android / Mobile)"
-	b_pad.pressed.connect(_toggle_touch_pad)
-	hbox.add_child(b_pad)
+	var pad_t := _make_icon_tab("Pad", "pad", Color(0.22, 0.18, 0.14), Color(0.68, 0.58, 0.44), _toggle_touch_pad)
+	(pad_t["btn"] as Button).tooltip_text = "Toggle Touch Controls (Android / Mobile)"
+	tab_row.add_child(pad_t["btn"])
 
-	var b_save := _make_btn("Save", Color(0.16, 0.36, 0.24), Color(0.54, 0.86, 0.62))
-	b_save.pressed.connect(func():
+	tab_row.add_child(_make_icon_tab("Save", "save", Color(0.14, 0.32, 0.22), Color(0.52, 0.86, 0.62), func():
 		GameState.save_game()
 		show_toast("Adventure saved to journal!")
-	)
-	hbox.add_child(b_save)
+	)["btn"])
 
-	var b_title := _make_btn("Menu", Color(0.36, 0.16, 0.14), Color(0.88, 0.54, 0.46))
-	b_title.pressed.connect(func():
+	tab_row.add_child(_make_icon_tab("Menu", "menu", Color(0.34, 0.15, 0.13), Color(0.88, 0.54, 0.46), func():
 		GameState.save_game()
 		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
-	)
-	hbox.add_child(b_title)
+	)["btn"])
 
 func _refresh_top_bar() -> void:
 	if _top_name_label == null:
 		return
-	_top_name_label.text = "%s (%s)" % [GameState.player_name, GameState.rank]
-	_top_gold_label.text = "%d G" % GameState.gold
-	_top_quest_label.text = "Guide: %s" % GameState.get_active_quest_text()
-	if _top_sky_btn != null:
-		_top_sky_btn.text = GameState.time_of_day.capitalize()
+	_top_name_label.text = "%s  •  %s" % [GameState.player_name, GameState.rank]
+	_top_gold_label.text = "%d Gold" % GameState.gold
+	_top_quest_label.text = "Quest: %s" % GameState.get_active_quest_text()
+	if _top_sky_lbl != null:
+		_top_sky_lbl.text = GameState.time_of_day.capitalize()
+	if _top_sky_icon != null:
+		_top_sky_icon.texture = _get_hud_icon(GameState.time_of_day)
 	var ptex := GameState.load_tex("res://assets/sprites/portrait-%s.png" % GameState.hero_preset)
 	if ptex == null:
 		ptex = GameState.load_tex("res://assets/sprites/portrait-hero-male-1.png")

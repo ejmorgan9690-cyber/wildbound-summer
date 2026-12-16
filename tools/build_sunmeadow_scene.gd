@@ -176,14 +176,16 @@ func _get_road_polylines() -> Array:
 		[1.45, [Vector2(-23.8, 1.3), Vector2(-24.3, -6.8), Vector2(-24.8, -14.2)]],
 		# 6. Carpenter Rowan's Cottage: directly under front door at (-33.0, -4.4)
 		[1.45, [Vector2(-31.8, 0.2), Vector2(-32.5, -2.4), Vector2(-33.1, -5.2)]],
-		# 7. Kael's Cottage: clean spur south from West Road reaching ALL THE WAY to front steps at (-29.5, 6.4)!
-		[1.45, [Vector2(-28.6, 0.7), Vector2(-28.9, 3.6), Vector2(-29.5, 6.4)]],
+		# 7. Kael's Cottage: welcoming walkway curving OUT IN FRONT OF the front porch cleanly up to the West Road!
+		[1.45, [Vector2(-29.8, 6.8), Vector2(-27.0, 6.4), Vector2(-26.2, 3.8), Vector2(-26.6, 1.0)]],
+		# Scenic riverbank footpath spur down to Angler Barnaby's sunny open fishing spot
+		[1.25, [Vector2(-21.5, 1.4), Vector2(-21.4, 7.2)]],
 		# 8. Keeper Orin's Cottage: cleanly east of Talia's Bakery, directly under stone steps at (+24.6, -15.4)
 		[1.45, [Vector2(24.5, 1.4), Vector2(24.6, -7.2), Vector2(24.6, -16.4)]],
 		# 9. Herbalist Fern's Cottage: directly under stone steps at (+33.0, -7.0)
 		[1.45, [Vector2(32.5, 0.4), Vector2(32.8, -3.6), Vector2(33.0, -7.8)]],
-		# 10. Miller Pip's Cottage: clean spur south from East Road reaching ALL THE WAY to front steps at (+32.2, 5.6)!
-		[1.45, [Vector2(31.4, 0.6), Vector2(31.7, 3.2), Vector2(32.2, 5.6)]],
+		# 10. Miller Pip's Cottage: welcoming walkway curving OUT IN FRONT OF the front porch cleanly up to the East Road!
+		[1.45, [Vector2(32.2, 6.0), Vector2(29.4, 5.6), Vector2(28.8, 3.2), Vector2(29.2, 0.8)]],
 
 		# === TWIN ANGLED BRIDGES (+-42 deg) & CLEAN SOUTHERN FARMLANDS ROADS ===
 		# SW Bridge Landings: Peninsula (-7.85, 7.4) <-> Farmlands Bank (-14.55, 13.4)
@@ -200,9 +202,14 @@ func _get_road_polylines() -> Array:
 		[1.95, [Vector2(0.0, 20.4), Vector2(-0.3, 28.0), Vector2(-0.6, 38.0)]],
 		# Pasture Gate spur (connects South Valley Road into East Horse Pasture Gate at (-4.5, 27.0))
 		[1.3, [Vector2(-0.3, 27.0), Vector2(-4.8, 27.0)]],
-		# Carpenter Shed apron & SE Crop Plots lane
+		# Carpenter Shed apron & STRAIGHT SE Crop Plots center corridor + farmer work paths around BOTH plots!
 		[1.45, [Vector2(14.2, 16.8), Vector2(21.2, 18.2)]],
-		[1.5, [Vector2(14.2, 16.8), Vector2(17.8, 24.0), Vector2(20.5, 31.5), Vector2(23.5, 38.0)]],
+		[1.65, [Vector2(14.2, 16.8), Vector2(18.5, 20.4), Vector2(18.5, 38.0)]],
+		# Trodden farmer walkways wrapping along front & back of BOTH crop plots!
+		[1.25, [Vector2(18.5, 22.8), Vector2(7.0, 22.8)]],
+		[1.20, [Vector2(18.5, 32.8), Vector2(7.0, 32.8)]],
+		[1.25, [Vector2(18.5, 21.8), Vector2(31.0, 21.8)]],
+		[1.20, [Vector2(18.5, 32.0), Vector2(31.0, 32.0)]],
 	]
 
 func _bake_splat_texture() -> ImageTexture:
@@ -1033,7 +1040,7 @@ func _build_market_square(parent: Node3D) -> void:
 		wlight.omni_range = 6.5
 		ws.add_child(wlight)
 
-	# 5. Streetlamps with REAL Nighttime Warm Lantern Glows, Centered Quest Notice Board & Signpost!
+	# 5. 10 Streetlamps around Center Market Square & Gateways with REAL Nighttime Warm Lantern Glows!
 	var lamp_pts := [
 		[Vector2(-8.0, -0.6), false],
 		[Vector2(8.0, -0.6), true],
@@ -1041,6 +1048,10 @@ func _build_market_square(parent: Node3D) -> void:
 		[Vector2(6.6, 3.0), true],
 		[Vector2(-3.8, 7.8), false],
 		[Vector2(3.8, 7.8), true],
+		[Vector2(-5.4, -5.6), false],
+		[Vector2(5.4, -5.6), true],
+		[Vector2(-2.6, -9.2), false],
+		[Vector2(2.6, -9.2), true],
 	]
 	var halo_mat := StandardMaterial3D.new()
 	halo_mat.albedo_color = Color(1.0, 0.82, 0.36, 0.36)
@@ -1162,10 +1173,13 @@ func _build_farmlands(parent: Node3D) -> void:
 	_build_fence_run(parent, Vector3(-12.2, 0, 23.2), Vector3(-4.5, 0, 23.2))
 	_build_fence_run(parent, Vector3(-26.5, 0, 23.2), Vector3(-22.2, 0, 23.2))
 
-	# 1 Grazing Horse + 2 Natural Grazing Dairy Cows inside the pasture (animated grazing & wandering at runtime!)
-	_place_hd2d_sprite(parent, "Horse1", "res://assets/sprites/prop-horse-25d.png", Vector2(-22.2, 28.0), 2.42, false, Vector3.ZERO, -20.0)
-	_place_hd2d_sprite(parent, "Cow1", "res://assets/sprites/prop-cow-stand-25d.png", Vector2(-17.2, 30.2), 2.15, true, Vector3.ZERO, -20.0)
-	_place_hd2d_sprite(parent, "Cow2", "res://assets/sprites/prop-cow-graze-25d.png", Vector2(-13.2, 28.4), 2.02, false, Vector3.ZERO, -20.0)
+	# 1 Grazing Horse + 2 Natural Grazing Dairy Cows inside the pasture + Stacked Golden Hay Bales right with the cattle!
+	_place_hd2d_sprite(parent, "Horse1", "res://assets/sprites/prop-horse-25d.png", Vector2(-22.2, 28.4), 2.42, false, Vector3.ZERO, -20.0)
+	_place_hd2d_sprite(parent, "Cow1", "res://assets/sprites/prop-cow-stand-25d.png", Vector2(-17.4, 30.4), 2.15, true, Vector3.ZERO, -20.0)
+	_place_hd2d_sprite(parent, "Cow2", "res://assets/sprites/prop-cow-graze-25d.png", Vector2(-13.4, 28.4), 2.02, false, Vector3.ZERO, -20.0)
+	_place_hd2d_sprite(parent, "Haystack1", "res://assets/sprites/prop-haystack-25d.png", Vector2(-24.4, 24.5), 1.82, false, Vector3(2.0, 1.3, 1.3), -20.0)
+	_place_hd2d_sprite(parent, "Haystack2", "res://assets/sprites/prop-haystack-25d.png", Vector2(-21.8, 24.2), 1.66, true, Vector3(1.8, 1.2, 1.2), -20.0)
+	_place_hd2d_sprite(parent, "Haystack3", "res://assets/sprites/prop-haystack-25d.png", Vector2(-13.4, 24.3), 1.72, false, Vector3(1.9, 1.2, 1.2), -20.0)
 
 	# 2. Chicken Coop tucked cleanly INSIDE the grassy pasture yard (calibrated scale!) + 4 Farm Hens
 	_place_hd2d_sprite(parent, "ChickenCoop", "res://assets/sprites/prop-chicken-coop-25d.png", Vector2(-8.6, 27.0), 3.15, false, Vector3(2.4, 2.0, 2.0))
@@ -1202,10 +1216,7 @@ func _build_farmlands(parent: Node3D) -> void:
 				var ch2 := _rng.randf_range(0.74, 0.86)
 				_place_hd2d_sprite(parent, "CabbageE_%d_%d" % [row, col], "res://assets/sprites/prop-cabbage-25d.png", Vector2(px, pz), ch2, (row + col) % 2 == 0, Vector3.ZERO, -22.0)
 
-	# Hand-Painted Stacked Golden Straw Hay Bales (realistic waist-to-shoulder farm scale, clear of farm road!)
-	_place_hd2d_sprite(parent, "Haystack1", "res://assets/sprites/prop-haystack-25d.png", Vector2(11.8, 33.8), 1.82, false, Vector3(2.0, 1.3, 1.3), -20.0)
-	_place_hd2d_sprite(parent, "Haystack2", "res://assets/sprites/prop-haystack-25d.png", Vector2(15.4, 33.6), 1.66, true, Vector3(1.8, 1.2, 1.2), -20.0)
-	_place_hd2d_sprite(parent, "Haystack3", "res://assets/sprites/prop-haystack-25d.png", Vector2(24.4, 33.4), 1.78, false, Vector3(1.9, 1.2, 1.2), -20.0)
+	# (Hay bales relocated cleanly over to the Cattle & Horse Pasture beside the Red Barn!)
 
 func _build_fence_run(parent: Node3D, a: Vector3, b: Vector3) -> void:
 	var mat_wood := _make_tex_mat("fence_wood_storybook", "res://assets/textures/tex-wood-timber.jpg", Color(0.86, 0.77, 0.68), Vector3(0.65, 0.65, 0.65), 0.90, true, false)
@@ -1257,12 +1268,51 @@ func _build_trees_and_props(parent: Node3D) -> void:
 		var td: Array = tree_list[i]
 		_place_hd2d_sprite(parent, "Tree%d" % i, td[1], td[0], td[2], td[3], Vector3(1.4, 3.0, 1.4))
 
-	# Clean Village Charm Props on dry grass (human-calibrated scales, ZERO clotheslines on walls!)
+	# Clean Village Charm Props on dry grass (human-calibrated scales, clear of front porches & hidden barn backs!)
 	_place_hd2d_sprite(parent, "ClotheslineNW", "res://assets/sprites/prop-clothesline.png", Vector2(-20.2, -10.4), 2.15, false)
-	_place_hd2d_sprite(parent, "ClotheslineSW", "res://assets/sprites/prop-clothesline.png", Vector2(-26.4, 6.8), 2.10, true)
+	_place_hd2d_sprite(parent, "ClotheslineSW", "res://assets/sprites/prop-clothesline.png", Vector2(-24.2, 7.6), 2.10, true)
 	_place_hd2d_sprite(parent, "GuildBarrels", "res://assets/sprites/prop-bakery-barrels.png", Vector2(-17.4, -12.4), 1.38, false)
 	_place_hd2d_sprite(parent, "BakeryBarrels", "res://assets/sprites/prop-bakery-barrels.png", Vector2(14.0, -1.6), 1.38, true)
-	_place_hd2d_sprite(parent, "MooringStone", "res://assets/sprites/prop-mooring-stone.png", Vector2(-18.2, 14.6), 1.15, false)
+	# Relocated Mooring Stone right on the sunny open West Riverbank beside Angler Barnaby!
+	_place_hd2d_sprite(parent, "MooringStone", "res://assets/sprites/prop-mooring-stone.png", Vector2(-19.8, 7.5), 1.15, false)
+
+	# Natural Ground Life Scatter: wild weed tufts, fallen oak branches near trees, mossy pebbles & wildflowers!
+	var scatter_specs := [
+		["res://assets/sprites/prop-weed-tuft.png", 0.58, 0.85],
+		["res://assets/sprites/prop-fallen-branch.png", 0.52, 0.78],
+		["res://assets/sprites/prop-mossy-stones.png", 0.44, 0.68],
+		["res://assets/sprites/prop-wildflowers.png", 0.52, 0.76],
+	]
+	var scatter_pts: Array[Vector3] = [
+		# Meadow weeds, wildflowers & mossy stones across village greens & roadsides (x, z, type_idx)
+		Vector3(-21.2, -6.4, 0), Vector3(-19.0, -3.6, 3), Vector3(-12.2, -4.6, 0), Vector3(-11.4, -8.2, 3),
+		Vector3(-6.8, -14.8, 2), Vector3(-3.8, -12.4, 0), Vector3(3.6, -13.0, 3), Vector3(7.2, -15.6, 0),
+		Vector3(12.2, -6.2, 3), Vector3(13.8, -4.2, 0), Vector3(20.6, -6.8, 2), Vector3(21.4, -2.4, 3),
+		Vector3(28.4, -11.2, 0), Vector3(29.8, -4.8, 3), Vector3(26.4, 3.8, 0), Vector3(24.0, 6.2, 2),
+		Vector3(-21.4, 4.4, 3), Vector3(-25.8, -3.4, 0), Vector3(-29.2, -9.8, 3), Vector3(-36.4, -9.2, 0),
+		Vector3(-36.2, 2.8, 2), Vector3(-35.4, 8.6, 0), Vector3(-16.2, 5.2, 3), Vector3(15.2, 5.6, 0),
+		Vector3(-7.4, 16.2, 0), Vector3(7.6, 16.4, 3), Vector3(2.8, 22.8, 0), Vector3(-2.6, 23.4, 3),
+		Vector3(3.6, 32.0, 2), Vector3(-3.8, 34.4, 0), Vector3(-28.6, 26.8, 3), Vector3(-28.4, 32.0, 0),
+		Vector3(-19.5, 35.0, 3), Vector3(-9.5, 35.2, 0), Vector3(10.4, 35.4, 3), Vector3(26.6, 34.8, 0),
+		Vector3(34.2, 26.5, 3), Vector3(33.8, 17.8, 0), Vector3(26.2, 16.4, 2), Vector3(-24.6, 17.4, 0),
+		Vector3(-12.2, -21.0, 3), Vector3(-4.2, -22.5, 0), Vector3(5.6, -21.8, 3), Vector3(14.0, -21.2, 0),
+		Vector3(-25.6, -20.8, 0), Vector3(24.4, -21.6, 3), Vector3(-13.6, 11.2, 2), Vector3(14.8, 11.6, 2),
+		# Fallen weathered oak branches naturally nestled near trees & wooded margins!
+		Vector3(-35.4, -23.4, 1), Vector3(-28.2, -20.8, 1), Vector3(-18.2, -18.2, 1), Vector3(-39.2, -8.8, 1),
+		Vector3(-38.6, 5.8, 1), Vector3(-34.2, 24.4, 1), Vector3(18.8, -22.8, 1), Vector3(31.8, -23.0, 1),
+		Vector3(37.4, -20.6, 1), Vector3(40.2, -12.4, 1), Vector3(39.8, 8.2, 1), Vector3(-19.0, -11.4, 1),
+		Vector3(21.8, -11.8, 1), Vector3(29.8, 16.0, 1), Vector3(35.8, 21.0, 1), Vector3(-30.0, 22.4, 1),
+		Vector3(36.2, 29.8, 1),
+	]
+	for si in range(scatter_pts.size()):
+		var sp_v: Vector3 = scatter_pts[si]
+		var xz_s := Vector2(sp_v.x, sp_v.y)
+		if river_dist_at(xz_s.x, xz_s.y) < 3.4 or height_at(xz_s.x, xz_s.y) < -0.05:
+			continue
+		var kind_i := int(sp_v.z)
+		var spec: Array = scatter_specs[kind_i]
+		var h_s := _rng.randf_range(float(spec[1]), float(spec[2]))
+		_place_hd2d_sprite(parent, "GroundScatter%d" % si, str(spec[0]), xz_s, h_s, si % 2 == 1, Vector3.ZERO, -24.0)
 
 	# Hand-painted Riverbank Boulders GUARANTEED on dry grassy riverbanks (never in water or near bridges!)
 	var rock_xs := [-35.0, -28.0, -22.0, -5.6, -2.2, 2.4, 5.6, 24.5, 32.5, 39.0]

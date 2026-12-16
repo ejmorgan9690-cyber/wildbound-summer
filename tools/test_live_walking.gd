@@ -1,15 +1,6 @@
 extends Node
 
-# COMPREHENSIVE LIVE GPU PLAYTEST — ZERO TELEPORTING ON BRIDGES!
-# Verifies ALL Living World, Visual Polish & Interior Overhaul upgrades:
-# 1. Pasture: 1 Horse + 2 Cows (standing & head-down grazing) + Chickens
-# 2. Nighttime Market Square: Glowing Streetlamps + Animated Fountain + Centered Quest Board + Upgraded HUD Bar
-# 3. Fixed West & South Fountain Benches (cleanly seated ON bench planks!)
-# 4. Client-Side MMO-Ready See-Through Building Fade-Out when walking behind Outfitter Shop
-# 5. Fixed Doorstep Dirt Paths (Kael & Pip Cottages) + High-Detail Pebble Dirt + Vibrant Animated River
-# 6. Cozy Overhauled Multi-Room Interiors (Kael 1F with unified Kael & kitchen/fire + Home 2F Upstairs Bedroom!)
-# 7. Live 60 FPS diagonal walking across BOTH arched stone-and-plank bridges!
-
+# FULL POLISH GPU PLAYTEST — ZERO TELEPORTING ON BRIDGES!
 const OUT_DIR := "C:/Users/ejmor/.gemini/antigravity/brain/02496495-0b94-4dbf-b64a-c724d138e82b/scratch/verify"
 
 func _ready() -> void:
@@ -65,90 +56,57 @@ func _run_playtest() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 
-	# 1. Pasture: 1 Horse + 2 Dairy Cows (Standing & Grazing!) + Chickens!
-	sm.player.global_position = Vector3(-16.0, 0.15, 29.0)
-	sm.player._hero_model.set_facing_yaw(deg_to_rad(0.0), 0.0, true)
-	sm.player._cam_zoom = 1.20
+	# 1. Kael's New Front-Porch Walkway + Relocated Open-Riverbank Angler Barnaby + Natural Weeds/Flora!
+	sm.player.global_position = Vector3(-25.8, 0.15, 5.2)
+	sm.player._hero_model.set_facing_yaw(deg_to_rad(-30.0), 0.0, true)
+	sm.player._cam_zoom = 1.35
 	sm.player._snap_camera_immediate()
 	for _i in range(12): await get_tree().process_frame
-	await _snap("living_v2_pasture_cows_hens.png")
+	await _snap("polish_v1_kael_walkway_barnaby.png")
 
-	# 2. Fixed Kael & Pip Doorstep Dirt Paths + Pebble Dirt Detail + Vibrant River!
-	sm.player.global_position = Vector3(-28.4, 0.15, 4.4)
-	sm.player._hero_model.set_facing_yaw(deg_to_rad(-45.0), 0.0, true)
-	sm.player._cam_zoom = 1.15
+	# 2. Miller Pip's New Front-Porch Walkway + Ground Scatter!
+	sm.player.global_position = Vector3(29.8, 0.15, 4.6)
+	sm.player._hero_model.set_facing_yaw(deg_to_rad(30.0), 0.0, true)
+	sm.player._cam_zoom = 1.25
 	sm.player._snap_camera_immediate()
 	for _i in range(10): await get_tree().process_frame
-	await _snap("living_v2_door_kael.png")
+	await _snap("polish_v1_pip_walkway.png")
 
-	sm.player.global_position = Vector3(31.2, 0.15, 3.8)
-	sm.player._hero_model.set_facing_yaw(deg_to_rad(45.0), 0.0, true)
-	sm.player._cam_zoom = 1.15
+	# 3. Cattle & Horse Pasture with Relocated Hay Bales + Animated Walking Animals (zero overlap)!
+	sm.player.global_position = Vector3(-16.0, 0.15, 27.6)
+	sm.player._hero_model.set_facing_yaw(deg_to_rad(0.0), 0.0, true)
+	sm.player._cam_zoom = 1.35
+	sm.player._snap_camera_immediate()
+	# Let animals step mid-walk for a couple seconds to verify animated legs!
+	for _i in range(40): await get_tree().process_frame
+	await _snap("polish_v1_pasture_hay_animals.png")
+
+	# 4. Straightened Crop Plots Center Corridor + Trodden Work Paths Around Both Plots (Zero Hay Bales)!
+	sm.player.global_position = Vector3(18.5, 0.15, 27.0)
+	sm.player._hero_model.set_facing_yaw(deg_to_rad(0.0), 0.0, true)
+	sm.player._cam_zoom = 1.48
 	sm.player._snap_camera_immediate()
 	for _i in range(10): await get_tree().process_frame
-	await _snap("living_v2_door_pip.png")
+	await _snap("polish_v1_crop_plots_straight_paths.png")
 
-	# 3. Client-Side Building See-Through Fade when walking behind Outfitter Shop!
-	sm.player.global_position = Vector3(-17.4, 0.15, -4.6)
-	sm.player._hero_model.set_facing_yaw(deg_to_rad(0.0), 0.0, true)
-	sm.player._cam_zoom = 1.05
-	sm.player._snap_camera_immediate()
-	for _i in range(28): await get_tree().process_frame
-	await _snap("living_v2_behind_house_fade.png")
-
-	# 4. Fixed West & South Benches!
-	sm.player.sit_on_bench(GameState.FOUNTAIN_BENCHES[2])
-	sm.player._cam_zoom = 0.78
-	sm.player._snap_camera_immediate()
-	for _i in range(12): await get_tree().process_frame
-	await _snap("living_v2_bench_west.png")
-	sm.player.stand_up_from_bench()
-	await get_tree().physics_frame
-
-	sm.player.sit_on_bench(GameState.FOUNTAIN_BENCHES[1])
-	sm.player._cam_zoom = 0.78
-	sm.player._snap_camera_immediate()
-	for _i in range(12): await get_tree().process_frame
-	await _snap("living_v2_bench_south.png")
-	sm.player.stand_up_from_bench()
-	await get_tree().physics_frame
-
-	# 5. Nighttime Market Square: Glowing Streetlamps + Animated Fountain Spray + Centered Quest Board + Sleek HUD!
+	# 5. Nighttime Market Square: Sculpted New RPG Icon-Tab HUD + ALL 10 Glowing Streetlamps + Animated Roamers!
 	GameState.time_of_day = "night"
 	sm._apply_time_of_day()
-	sm.player.global_position = Vector3(1.2, 0.15, 4.6)
+	sm.player.global_position = Vector3(0.0, 0.15, 1.5)
 	sm.player._hero_model.set_facing_yaw(deg_to_rad(0.0), 0.0, true)
-	sm.player._cam_zoom = 1.38
+	sm.player._cam_zoom = 1.55
 	sm.player._snap_camera_immediate()
-	for _i in range(24): await get_tree().process_frame
-	await _snap("living_v2_night_lamps_fountain.png")
+	for _i in range(30): await get_tree().process_frame
+	await _snap("polish_v1_hud_night_10lamps.png")
 
-	# Restore Day for Live Bridge Crossings!
+	# 6. Restore Day + Live Diagonal Bridge Crossings!
 	GameState.time_of_day = "day"
 	sm._apply_time_of_day()
-	var ok1 := await _walk_and_verify(sm, Vector3(-13.0, 0.15, 2.0), Vector3(-13.6, 0.0, 18.8), "SW_BRIDGE", "living_v2_bridge_sw.png")
-	var ok2 := await _walk_and_verify(sm, Vector3(4.5, 0.15, 3.0), Vector3(16.0, 0.0, 17.5), "SE_BRIDGE", "living_v2_bridge_se.png")
-
-	sm.queue_free()
-	await get_tree().process_frame
-	await get_tree().process_frame
-
-	# 6. Cozy Overhauled Interiors: Kael's Home 1st Floor (Kitchen + Animated Fire + Dining + Unified Kael + Stairs!)
-	GameState.current_interior_id = "kael_home"
-	var ips := load("res://scenes/interior_room.tscn") as PackedScene
-	var intr := ips.instantiate()
-	add_child(intr)
-	for _i in range(20): await get_tree().process_frame
-	await _snap("living_v2_interior_kael_1f.png")
-
-	# Climb Upstairs to 2nd Floor Bedroom & Study Loft!
-	intr._load_floor(2, Vector3(-4.2, 0.15, 1.0))
-	for _i in range(18): await get_tree().process_frame
-	await _snap("living_v2_interior_kael_2f.png")
-	intr.queue_free()
+	var ok1 := await _walk_and_verify(sm, Vector3(-13.0, 0.15, 2.0), Vector3(-13.6, 0.0, 18.8), "SW_BRIDGE", "polish_v1_bridge_sw.png")
+	var ok2 := await _walk_and_verify(sm, Vector3(4.5, 0.15, 3.0), Vector3(16.0, 0.0, 17.5), "SE_BRIDGE", "polish_v1_bridge_se.png")
 
 	if ok1 and ok2:
-		print("[LiveWalkTest] ALL LIVING WORLD & INTERIOR TESTS PASSED 100%!")
+		print("[LiveWalkTest] ALL POLISH VERIFICATION TESTS PASSED 100%!")
 		get_tree().quit(0)
 	else:
 		get_tree().quit(1)

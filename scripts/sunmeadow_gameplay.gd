@@ -19,8 +19,30 @@ var _street_lamps: Array[Dictionary] = []
 var _talking_npc_id: String = ""
 var _tex_cow_stand: Texture2D = null
 var _tex_cow_graze: Texture2D = null
+var _tex_cow_walk: Texture2D = null
+var _tex_horse_stand: Texture2D = null
+var _tex_horse_walk: Texture2D = null
 var _tex_hen_stand: Texture2D = null
 var _tex_hen_peck: Texture2D = null
+var _tex_hen_walk: Texture2D = null
+
+# Static circular obstacles in Market Square & village plazas so roaming NPCs NEVER walk through benches/fountains!
+const NPC_OBSTACLES: Array[Vector3] = [
+	Vector3(0.0, -0.8, 3.0),   # Central Fountain
+	Vector3(0.0, -5.0, 1.55),  # BenchNorth
+	Vector3(0.0, 2.7, 1.55),   # BenchSouth
+	Vector3(-4.2, -1.2, 1.45), # BenchWest
+	Vector3(4.2, -1.2, 1.45),  # BenchEast
+	Vector3(0.0, 7.6, 1.55),   # Waystone
+	Vector3(4.6, 5.2, 1.40),   # Quest Notice Board
+	Vector3(-5.4, 4.2, 1.75),  # Produce Cart
+	Vector3(-7.1, -2.2, 1.85), # StallBlueNW
+	Vector3(-3.3, -7.2, 1.85), # StallRedNNW
+	Vector3(3.3, -7.2, 1.85),  # StallGreenNNE
+	Vector3(7.1, -2.2, 1.85),  # StallCreamNE
+	Vector3(-18.5, 22.8, 4.2), # Red Barn
+	Vector3(-8.6, 27.0, 2.4),  # Chicken Coop
+]
 
 func _ready() -> void:
 	# Spawn HUD
@@ -95,44 +117,48 @@ func _sample_ground_y(x: float, z: float) -> float:
 func _cache_ambient_animals() -> void:
 	_tex_cow_stand = GameState.load_tex("res://assets/sprites/prop-cow-stand-25d.png")
 	_tex_cow_graze = GameState.load_tex("res://assets/sprites/prop-cow-graze-25d.png")
+	_tex_cow_walk = GameState.load_tex("res://assets/sprites/prop-cow-walk-sheet.png")
+	_tex_horse_stand = GameState.load_tex("res://assets/sprites/prop-horse-25d.png")
+	_tex_horse_walk = GameState.load_tex("res://assets/sprites/prop-horse-walk-sheet.png")
 	_tex_hen_stand = GameState.load_tex("res://assets/sprites/prop-chicken-25d.png")
 	_tex_hen_peck = GameState.load_tex("res://assets/sprites/prop-chicken-peck-25d.png")
+	_tex_hen_walk = GameState.load_tex("res://assets/sprites/prop-chicken-walk-sheet.png")
 
 	var farms := get_node_or_null("Farmlands")
 	if farms == null:
 		return
 
-	# 1 Horse gently roaming/grazing west pasture
+	# 1 Horse gently roaming/grazing west pasture with real 4-frame stepping hooves!
 	var horse := farms.get_node_or_null("Horse1") as Node3D
 	if horse:
 		_farm_animals.append({
 			"kind": "horse", "node": horse, "sprite": horse.get_node_or_null("Sprite") as Sprite3D,
-			"bounds": Rect2(-24.8, 25.4, 6.2, 6.2), "target": Vector2(horse.position.x, horse.position.z),
-			"state": "idle", "timer": 3.5, "speed": 0.95, "base_h": 2.42, "phase": 0.4,
+			"bounds": Rect2(-25.0, 26.2, 6.2, 5.8), "target": Vector2(horse.position.x, horse.position.z),
+			"state": "idle", "timer": 3.5, "speed": 1.05, "base_h": 2.42, "walk_h": 2.48, "walk_phase": 0.0, "sep_r": 2.5, "phase": 0.4,
 		})
 
-	# 2 Natural Dairy Cows that wander, lower heads to graze grass, and chew peacefully!
+	# 2 Natural Dairy Cows that step with real 4-frame walking legs, lower heads to graze grass, and never collide!
 	var cow_idx := 0
 	for cname in ["Cow1", "Cow2"]:
 		var cn := farms.get_node_or_null(cname) as Node3D
 		if cn:
 			_farm_animals.append({
 				"kind": "cow", "node": cn, "sprite": cn.get_node_or_null("Sprite") as Sprite3D,
-				"bounds": Rect2(-21.5, 25.4, 9.2, 6.4), "target": Vector2(cn.position.x, cn.position.z),
+				"bounds": Rect2(-21.5, 26.2, 9.0, 5.8), "target": Vector2(cn.position.x, cn.position.z),
 				"state": "graze" if cow_idx == 1 else "idle", "timer": 2.8 + float(cow_idx) * 2.5,
-				"speed": 0.78, "base_h": 2.15, "graze_h": 1.98, "phase": float(cow_idx) * 1.9,
+				"speed": 0.85, "base_h": 2.15, "walk_h": 2.20, "graze_h": 1.98, "walk_phase": 0.0, "sep_r": 2.4, "phase": float(cow_idx) * 1.9,
 			})
 			cow_idx += 1
 
-	# 4 Lively Farm Chickens wandering & pecking inside the coop yard!
+	# 4 Lively Farm Chickens stepping with real 4-frame legs & pecking inside the coop yard (never overlapping!)
 	for i in range(4):
 		var hn := farms.get_node_or_null("Hen%d" % i) as Node3D
 		if hn:
 			_farm_animals.append({
 				"kind": "chicken", "node": hn, "sprite": hn.get_node_or_null("Sprite") as Sprite3D,
-				"bounds": Rect2(-11.8, 25.4, 6.0, 6.0), "target": Vector2(hn.position.x, hn.position.z),
+				"bounds": Rect2(-11.8, 25.8, 6.0, 5.8), "target": Vector2(hn.position.x, hn.position.z),
 				"state": "peck" if i % 2 == 0 else "idle", "timer": 1.2 + float(i) * 0.9,
-				"speed": 1.15, "base_h": 0.64, "peck_h": 0.62, "phase": float(i) * 1.4,
+				"speed": 1.15, "base_h": 0.64, "walk_h": 0.66, "peck_h": 0.62, "walk_phase": 0.0, "sep_r": 0.95, "phase": float(i) * 1.4,
 			})
 
 func _cache_occluders_and_lamps() -> void:
@@ -174,10 +200,10 @@ func _cache_occluders_and_lamps() -> void:
 						"half_w": w_world * 0.34, "depth_z": h_world * 0.72, "cur_tr": 0.0,
 					})
 
-	# Cache all 6 Market Square streetlamp lights & lantern halos for Dusk/Night illumination!
+	# Cache all 10 Market Square streetlamp lights & lantern halos for Dusk/Night illumination!
 	var plaza := get_node_or_null("MarketSquare")
 	if plaza:
-		for i in range(6):
+		for i in range(10):
 			var lnode := plaza.get_node_or_null("Lamp%d" % i)
 			if lnode:
 				_street_lamps.append({
@@ -232,9 +258,9 @@ func _spawn_village_npcs() -> void:
 		},
 		{
 			"id": "angler_barnaby", "name": "Angler Barnaby", "sprite": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png",
-			"pos_xz": Vector2(-19.5, 14.2), "height": 2.30,
+			"pos_xz": Vector2(-21.5, 7.0), "height": 2.30,
 			"lines": [
-				"Best fishing in Solara is right here along Sunmeadow River! Click the shoreline by the mooring stone or press E near the water to cast your line.",
+				"Best fishing in Solara is right here along this sunny bend of Sunmeadow River! Click the shoreline by the mooring stone or press E near the water to cast your line.",
 				"Reel in when the bobber hits the green zone — you'll land Sunmeadow Trout, Golden Carp, or even hook a wild aquatic Wildkin!",
 			],
 		},
@@ -314,38 +340,42 @@ func _spawn_village_npcs() -> void:
 		}
 		player.interactables.append(inter_entry)
 
-		# Smart living village patrol routes (roamers stroll neighborhoods; stall/shop keepers stay near posts!)
+		# Clean obstacle-free neighborhood stroll routes (4 animated roamers + 5 comfortable post-keepers!)
 		var waypoints: Array[Vector2] = [xz]
-		var stationary := false
+		var stationary := true
+		var walk_sheet_path := ""
 		match str(nd["id"]):
 			"scout_lena":
-				waypoints = [Vector2(2.6, 5.8), Vector2(-2.8, 5.6), Vector2(-3.2, 2.2), Vector2(2.8, 3.6)]
+				stationary = false
+				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-scout-lena.png"
+				waypoints = [Vector2(2.4, 5.4), Vector2(-2.2, 5.4), Vector2(-2.4, 4.2), Vector2(2.2, 4.2)]
 			"apprentice_leo":
-				waypoints = [Vector2(4.2, 2.2), Vector2(5.4, -1.0), Vector2(2.6, -4.6), Vector2(4.6, 0.4)]
+				stationary = false
+				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-apprentice-leo.png"
+				waypoints = [Vector2(5.6, 1.2), Vector2(6.0, -3.4), Vector2(4.2, -5.0), Vector2(5.8, -1.2)]
 			"keeper_orin":
-				waypoints = [Vector2(18.6, -12.6), Vector2(21.4, -11.8), Vector2(23.5, -13.2), Vector2(19.6, -10.8)]
+				stationary = false
+				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-keeper-orin.png"
+				waypoints = [Vector2(18.6, -12.6), Vector2(22.2, -12.4), Vector2(22.6, -9.8), Vector2(18.8, -10.0)]
 			"farmhand_milo":
-				waypoints = [Vector2(-12.5, 19.6), Vector2(-9.6, 18.8), Vector2(-14.2, 17.8), Vector2(-15.0, 20.6)]
-			"herbalist_bram":
-				waypoints = [Vector2(-3.3, -5.6), Vector2(-2.5, -5.4), Vector2(-4.0, -5.5)]
-			"grocer_claire":
-				waypoints = [Vector2(3.3, -5.6), Vector2(4.0, -5.4), Vector2(2.6, -5.5)]
-			"baker_talia":
-				waypoints = [Vector2(13.6, 0.2), Vector2(14.5, 0.6), Vector2(13.2, -0.4)]
-			"carpenter_rowan":
-				waypoints = [Vector2(18.8, 19.4), Vector2(18.0, 18.6), Vector2(19.4, 20.0)]
-			"angler_barnaby":
-				stationary = true
+				stationary = false
+				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-farmhand-milo.png"
+				waypoints = [Vector2(-12.5, 19.6), Vector2(-7.8, 19.2), Vector2(-11.4, 17.8), Vector2(-14.2, 18.8)]
 
 		_npc_agents.append({
 			"id": str(nd["id"]),
 			"node": holder,
 			"sprite": sp,
+			"idle_tex": tex,
+			"walk_tex": GameState.load_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null,
+			"height": float(nd["height"]),
 			"interactable": inter_entry,
 			"waypoints": waypoints,
 			"wp_idx": 0,
-			"wait_timer": randf_range(1.5, 4.5),
-			"move_speed": 1.35 if waypoints.size() >= 4 else 0.72,
+			"wait_timer": randf_range(1.2, 3.8),
+			"move_speed": 1.45,
+			"walk_phase": 0.0,
+			"dir4": "down",
 			"stationary": stationary,
 			"phase": randf_range(0.0, TAU),
 		})
@@ -414,9 +444,9 @@ func _register_world_interactables() -> void:
 			"tree_data": ft,
 		})
 
-	# 5. Riverbank Fishing Spots
+	# 5. Riverbank Fishing Spots (updated West Riverbank spot in open sunlight beside Angler Barnaby!)
 	var fish_spots: Array[Dictionary] = [
-		{"id": "fish_mooring", "label": "Cast Fishing Rod (West Riverbank)", "pos_xz": Vector2(-18.0, 14.5), "walk_xz": Vector2(-17.8, 15.2)},
+		{"id": "fish_mooring", "label": "Cast Fishing Rod (West Riverbank)", "pos_xz": Vector2(-20.4, 8.2), "walk_xz": Vector2(-20.4, 7.2)},
 		{"id": "fish_peninsula", "label": "Cast Fishing Rod (Waystone Bend)", "pos_xz": Vector2(-3.2, 11.4), "walk_xz": Vector2(-3.2, 10.2)},
 		{"id": "fish_east", "label": "Cast Fishing Rod (East Riverbank)", "pos_xz": Vector2(20.5, 13.0), "walk_xz": Vector2(20.5, 14.0)},
 	]
@@ -445,15 +475,15 @@ func _on_player_interact(target: Dictionary) -> void:
 		"npc":
 			var nd: Dictionary = target["npc_data"]
 			_talking_npc_id = str(nd["id"])
-			# Mutual face-to-face greeting: NPC stops & turns toward Wayfarer M1, and Wayfarer M1 faces the NPC!
+			# Mutual face-to-face greeting: NPC stops, switches to idle facing Wayfarer M1, and Wayfarer M1 faces NPC!
 			for ag in _npc_agents:
 				if str(ag["id"]) == _talking_npc_id:
 					var n_node: Node3D = ag["node"]
 					var n_sp: Sprite3D = ag["sprite"]
 					if n_node and n_sp:
 						var dx := player.global_position.x - n_node.position.x
-						if absf(dx) > 0.15:
-							n_sp.flip_h = (dx < 0.0)
+						var dz := player.global_position.z - n_node.position.z
+						_set_npc_idle_facing(ag, dx, dz)
 						player.face_toward_xz(Vector2(n_node.position.x, n_node.position.z))
 					break
 			var lines_arr: Array[String] = []
@@ -585,8 +615,29 @@ func _process(delta: float) -> void:
 			if lt:
 				lt.light_energy = base_e + sin(t * 7.2 + float(ldata["phase"])) * 0.22 + cos(t * 11.5 + float(ldata["phase"])) * 0.10
 
+func _set_animal_single_tex(sp: Sprite3D, tex: Texture2D, world_h: float) -> void:
+	if sp == null or tex == null:
+		return
+	sp.region_enabled = false
+	sp.texture = tex
+	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+
+func _set_animal_walk_frame(sp: Sprite3D, sheet: Texture2D, frame_idx: int, world_h: float) -> void:
+	if sp == null or sheet == null:
+		return
+	var cw := float(sheet.get_width()) / 4.0
+	var ch := float(sheet.get_height())
+	sp.texture = sheet
+	sp.region_enabled = true
+	sp.region_rect = Rect2(float(frame_idx % 4) * cw, 0.0, cw, ch)
+	sp.pixel_size = world_h / maxf(1.0, ch)
+	sp.offset = Vector2(-cw * 0.5, 0.0)
+
 func _update_farm_animals(delta: float, t: float) -> void:
-	for a in _farm_animals:
+	var coop_pos := Vector2(-8.6, 27.0)
+	for i in range(_farm_animals.size()):
+		var a: Dictionary = _farm_animals[i]
 		var node: Node3D = a["node"]
 		var sp: Sprite3D = a["sprite"]
 		if node == null or sp == null:
@@ -602,76 +653,151 @@ func _update_farm_animals(delta: float, t: float) -> void:
 			var cur := Vector2(node.position.x, node.position.z)
 			var diff := tgt - cur
 			var dist := diff.length()
-			if dist < 0.22 or float(a["timer"]) <= 0.0:
-				# Arrive -> transition naturally to grazing (cows/horse) or pecking (chickens)!
+			if dist < 0.25 or float(a["timer"]) <= 0.0:
+				# Arrive -> transition naturally to grazing (cows), idle (horse), or pecking (chickens)!
 				if kind == "cow":
 					a["state"] = "graze"
 					a["timer"] = randf_range(4.2, 8.2)
-					if _tex_cow_graze != null:
-						sp.texture = _tex_cow_graze
-						sp.pixel_size = float(a["graze_h"]) / maxf(1.0, float(_tex_cow_graze.get_height()))
-						sp.offset = Vector2(-float(_tex_cow_graze.get_width()) * 0.5, 0.0)
+					_set_animal_single_tex(sp, _tex_cow_graze, float(a["graze_h"]))
 				elif kind == "chicken":
 					a["state"] = "peck"
 					a["timer"] = randf_range(2.0, 4.5)
-					if _tex_hen_peck != null:
-						sp.texture = _tex_hen_peck
-						sp.pixel_size = float(a["peck_h"]) / maxf(1.0, float(_tex_hen_peck.get_height()))
-						sp.offset = Vector2(-float(_tex_hen_peck.get_width()) * 0.5, 0.0)
+					_set_animal_single_tex(sp, _tex_hen_peck, float(a["peck_h"]))
 				else:
 					a["state"] = "idle"
-					a["timer"] = randf_range(3.0, 6.5)
+					a["timer"] = randf_range(3.2, 6.5)
+					_set_animal_single_tex(sp, _tex_horse_stand, float(a["base_h"]))
 				sp.position.y = -0.06
 				sp.rotation_degrees.z = 0.0
 			else:
-				var step_v := diff.normalized() * float(a["speed"]) * delta
-				node.position.x = clampf(node.position.x + step_v.x, bounds.position.x, bounds.end.x)
-				node.position.z = clampf(node.position.z + step_v.y, bounds.position.y, bounds.end.y)
-				if absf(diff.x) > 0.08:
-					sp.flip_h = (diff.x < 0.0)
-				# Natural hoof/chicken waddle bob!
-				var bob_freq := 11.0 if kind == "chicken" else 5.2
-				var bob_amp := 0.045 if kind == "chicken" else 0.032
-				sp.position.y = -0.06 + absf(sin(t * bob_freq + phase)) * bob_amp
-				sp.rotation_degrees.z = sin(t * bob_freq + phase) * (3.5 if kind == "chicken" else 1.8)
+				var move_dir := diff.normalized()
+				# Live Animal-to-Animal separation + Chicken Coop avoidance so ZERO animals overlap each other!
+				var sep_push := Vector2.ZERO
+				for j in range(_farm_animals.size()):
+					if i == j: continue
+					var other_n: Node3D = _farm_animals[j]["node"]
+					if other_n == null: continue
+					var op := Vector2(other_n.position.x, other_n.position.z)
+					var d_vec := cur - op
+					var d_len := d_vec.length()
+					var min_d := maxf(float(a["sep_r"]), float(_farm_animals[j]["sep_r"]))
+					if d_len < min_d and d_len > 0.001:
+						sep_push += (d_vec / d_len) * ((min_d - d_len) / min_d) * 1.8
+				var coop_d := cur - coop_pos
+				if coop_d.length() < 2.25 and coop_d.length() > 0.001:
+					sep_push += coop_d.normalized() * 2.0
+
+				var steer := move_dir + sep_push
+				if steer.length() > 0.05:
+					steer = steer.normalized()
+				var step_dist := float(a["speed"]) * delta
+				var nx := clampf(node.position.x + steer.x * step_dist, bounds.position.x, bounds.end.x)
+				var nz := clampf(node.position.z + steer.y * step_dist, bounds.position.y, bounds.end.y)
+				var actual_step := Vector2(nx - node.position.x, nz - node.position.z).length()
+				node.position.x = nx
+				node.position.z = nz
+				if absf(steer.x) > 0.08:
+					sp.flip_h = (steer.x < 0.0)
+
+				# Advance REAL 4-frame animated hoof/leg walk cycle synced to actual distance walked!
+				var stride_cycle := 0.85 if kind == "chicken" else 1.85
+				var wp := fposmod(float(a["walk_phase"]) + (actual_step / stride_cycle) * 4.0, 4.0)
+				a["walk_phase"] = wp
+				var walk_sheet := _tex_cow_walk if kind == "cow" else (_tex_horse_walk if kind == "horse" else _tex_hen_walk)
+				_set_animal_walk_frame(sp, walk_sheet, int(floor(wp)) % 4, float(a["walk_h"]))
+				sp.position.y = -0.06 + absf(sin(wp * PI * 0.5)) * (0.025 if kind == "chicken" else 0.018)
+				sp.rotation_degrees.z = 0.0
 		else:
-			# Grazing / Pecking / Idle animation!
 			if state == "graze":
-				# Gentle natural chewing/munching nod with head down on the grass
-				sp.rotation_degrees.z = sin(t * 2.6 + phase) * 2.4
-				sp.scale.y = 1.0 + sin(t * 2.2 + phase) * 0.018
+				sp.rotation_degrees.z = sin(t * 2.6 + phase) * 2.2
+				sp.scale.y = 1.0 + sin(t * 2.2 + phase) * 0.016
 			elif state == "peck":
-				# Quick cute chicken pecking bobs
 				var pk := maxf(0.0, sin(t * 6.5 + phase))
-				sp.rotation_degrees.z = (-1.0 if sp.flip_h else 1.0) * pk * 7.5
-				sp.scale.y = 1.0 - pk * 0.04
+				sp.rotation_degrees.z = (-1.0 if sp.flip_h else 1.0) * pk * 6.5
+				sp.scale.y = 1.0 - pk * 0.035
 			else:
-				sp.rotation_degrees.z = sin(t * 0.9 + phase) * 1.6
+				sp.rotation_degrees.z = sin(t * 0.9 + phase) * 1.2
 				sp.scale.y = 1.0 + sin(t * 1.8 + phase) * 0.012
 
 			if float(a["timer"]) <= 0.0:
-				# Lift head & choose a new cozy spot inside the pasture!
-				if kind == "cow" and _tex_cow_stand != null:
-					sp.texture = _tex_cow_stand
-					sp.pixel_size = float(a["base_h"]) / maxf(1.0, float(_tex_cow_stand.get_height()))
-					sp.offset = Vector2(-float(_tex_cow_stand.get_width()) * 0.5, 0.0)
-				elif kind == "chicken" and _tex_hen_stand != null:
-					sp.texture = _tex_hen_stand
-					sp.pixel_size = float(a["base_h"]) / maxf(1.0, float(_tex_hen_stand.get_height()))
-					sp.offset = Vector2(-float(_tex_hen_stand.get_width()) * 0.5, 0.0)
 				sp.scale = Vector3.ONE
 				sp.rotation_degrees.z = 0.0
-
 				var cur := Vector2(node.position.x, node.position.z)
-				var rad := 2.4 if kind == "chicken" else 3.4
-				var nx := clampf(cur.x + randf_range(-rad, rad), bounds.position.x, bounds.end.x)
-				var nz := clampf(cur.y + randf_range(-rad, rad), bounds.position.y, bounds.end.y)
-				a["target"] = Vector2(nx, nz)
+				var rad := 2.4 if kind == "chicken" else 3.6
+				# Pick a clear non-overlapping destination inside the pasture!
+				var best_pt := cur
+				for _try in range(6):
+					var cand := Vector2(
+						clampf(cur.x + randf_range(-rad, rad), bounds.position.x, bounds.end.x),
+						clampf(cur.y + randf_range(-rad, rad), bounds.position.y, bounds.end.y)
+					)
+					var clear := cand.distance_to(coop_pos) > 2.3
+					if clear:
+						for j in range(_farm_animals.size()):
+							if i == j: continue
+							var on: Node3D = _farm_animals[j]["node"]
+							if on and cand.distance_to(Vector2(on.position.x, on.position.z)) < float(a["sep_r"]):
+								clear = false
+								break
+					if clear:
+						best_pt = cand
+						break
+				a["target"] = best_pt
 				a["state"] = "walk"
 				a["timer"] = randf_range(3.5, 6.5)
 
+func _set_npc_walk_frame(ag: Dictionary, dir4: String, frame_idx: int) -> void:
+	var sp: Sprite3D = ag["sprite"]
+	var wtex: Texture2D = ag["walk_tex"]
+	if sp == null or wtex == null:
+		return
+	var cw := float(wtex.get_width()) / 4.0
+	var ch := float(wtex.get_height()) / 3.0
+	var row := 0
+	var flip := false
+	if dir4 == "right":
+		row = 1; flip = false
+	elif dir4 == "left":
+		row = 1; flip = true
+	elif dir4 == "up":
+		row = 2; flip = false
+	else:
+		row = 0; flip = false
+	sp.texture = wtex
+	sp.region_enabled = true
+	sp.region_rect = Rect2(float(frame_idx % 4) * cw, float(row) * ch, cw, ch)
+	sp.pixel_size = float(ag["height"]) / maxf(1.0, ch)
+	sp.offset = Vector2(-cw * 0.5, 0.0)
+	sp.flip_h = flip
+
+func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
+	var sp: Sprite3D = ag["sprite"]
+	if sp == null:
+		return
+	if ag["walk_tex"] != null:
+		var d4 := "down"
+		if absf(dx) > absf(dz) * 1.15:
+			d4 = "right" if dx > 0.0 else "left"
+		elif dz < -0.25:
+			d4 = "up"
+		else:
+			d4 = "down"
+		ag["dir4"] = d4
+		# Frame 1 of each row is the clean upright neutral standing pose facing that exact direction!
+		_set_npc_walk_frame(ag, d4, 1)
+	else:
+		var itex: Texture2D = ag["idle_tex"]
+		if itex != null:
+			sp.region_enabled = false
+			sp.texture = itex
+			sp.pixel_size = float(ag["height"]) / maxf(1.0, float(itex.get_height()))
+			sp.offset = Vector2(-float(itex.get_width()) * 0.5, 0.0)
+			if absf(dx) > 0.15:
+				sp.flip_h = (dx < 0.0)
+
 func _update_living_npcs(delta: float, t: float) -> void:
-	for ag in _npc_agents:
+	for i in range(_npc_agents.size()):
+		var ag: Dictionary = _npc_agents[i]
 		var node: Node3D = ag["node"]
 		var sp: Sprite3D = ag["sprite"]
 		var inter: Dictionary = ag["interactable"]
@@ -679,13 +805,11 @@ func _update_living_npcs(delta: float, t: float) -> void:
 		if node == null or sp == null:
 			continue
 
-		# Breathing idle always active
-		node.scale.y = 1.0 + sin(t * 2.2 + phase) * 0.012
+		node.scale.y = 1.0 + sin(t * 2.2 + phase) * 0.011
 
-		# Pause completely when stationary OR currently speaking with the player
 		if bool(ag["stationary"]) or str(ag["id"]) == _talking_npc_id or player.input_locked:
 			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
-			sp.rotation_degrees.z = lerpf(sp.rotation_degrees.z, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+			sp.rotation_degrees.z = 0.0
 			continue
 
 		var wps: Array = ag["waypoints"]
@@ -694,28 +818,63 @@ func _update_living_npcs(delta: float, t: float) -> void:
 
 		if float(ag["wait_timer"]) > 0.0:
 			ag["wait_timer"] = float(ag["wait_timer"]) - delta
+			if ag["walk_tex"] != null:
+				_set_npc_walk_frame(ag, str(ag["dir4"]), 1)
 			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
-			sp.rotation_degrees.z = lerpf(sp.rotation_degrees.z, 0.0, clampf(delta * 10.0, 0.0, 1.0))
 			continue
 
 		var wp_idx: int = int(ag["wp_idx"]) % wps.size()
 		var tgt: Vector2 = wps[wp_idx]
 		var cur := Vector2(node.position.x, node.position.z)
 		var diff := tgt - cur
-		if diff.length() < 0.20:
+		if diff.length() < 0.28:
 			ag["wp_idx"] = (wp_idx + 1) % wps.size()
-			ag["wait_timer"] = randf_range(2.8, 6.5)
+			ag["wait_timer"] = randf_range(2.8, 6.0)
+			if ag["walk_tex"] != null:
+				_set_npc_walk_frame(ag, "down", 1)
+				ag["dir4"] = "down"
 		else:
-			var step_v := diff.normalized() * float(ag["move_speed"]) * delta
-			node.position.x += step_v.x
-			node.position.z += step_v.y
+			var steer := diff.normalized()
+			# Obstacle repulsion (benches, fountain, waystone, stalls, notice board) + NPC-to-NPC & Player separation!
+			for obs in NPC_OBSTACLES:
+				var op := Vector2(obs.x, obs.y)
+				var dv := cur - op
+				var dl := dv.length()
+				if dl < obs.z and dl > 0.001:
+					steer += (dv / dl) * ((obs.z - dl) / obs.z) * 2.4
+			for j in range(_npc_agents.size()):
+				if i == j: continue
+				var on: Node3D = _npc_agents[j]["node"]
+				if on == null: continue
+				var dv2 := cur - Vector2(on.position.x, on.position.z)
+				var dl2 := dv2.length()
+				if dl2 < 1.55 and dl2 > 0.001:
+					steer += (dv2 / dl2) * ((1.55 - dl2) / 1.55) * 2.2
+			if player != null:
+				var dvp := cur - Vector2(player.global_position.x, player.global_position.z)
+				var dlp := dvp.length()
+				if dlp < 1.35 and dlp > 0.001:
+					steer += (dvp / dlp) * ((1.35 - dlp) / 1.35) * 2.0
+
+			if steer.length() > 0.05:
+				steer = steer.normalized()
+			var step_dist := float(ag["move_speed"]) * delta
+			node.position.x += steer.x * step_dist
+			node.position.z += steer.y * step_dist
 			node.position.y = _sample_ground_y(node.position.x, node.position.z)
-			if absf(diff.x) > 0.06:
-				sp.flip_h = (diff.x < 0.0)
-			# Subtle natural walking cadence bob
-			sp.position.y = -0.04 + absf(sin(t * 7.2 + phase)) * 0.04
-			sp.rotation_degrees.z = sin(t * 7.2 + phase) * 1.6
-			# Sync live position back into player's interactables so click-to-talk always walks straight to them!
+
+			# Choose exact 4-directional facing & advance smooth 4-frame leg/arm stride cycle (ZERO sliding!)
+			var d4 := "down"
+			if absf(steer.x) > absf(steer.y) * 0.95:
+				d4 = "right" if steer.x > 0.0 else "left"
+			else:
+				d4 = "down" if steer.y > 0.0 else "up"
+			ag["dir4"] = d4
+			var wp := fposmod(float(ag["walk_phase"]) + (step_dist / 1.75) * 4.0, 4.0)
+			ag["walk_phase"] = wp
+			_set_npc_walk_frame(ag, d4, int(floor(wp)) % 4)
+			sp.position.y = -0.04 + absf(sin(wp * PI * 0.5)) * 0.028
+
 			var live_xz := Vector2(node.position.x, node.position.z)
 			inter["pos_xz"] = live_xz
 			inter["ring_xz"] = live_xz
