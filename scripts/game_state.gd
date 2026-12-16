@@ -267,19 +267,19 @@ var _tex_cache: Dictionary = {}
 var _crisp_tex_cache: Dictionary = {}
 var _item_icon_cache: Dictionary = {}
 
-# Shared doorway locations matching build_sunmeadow_scene.gd exact painted door centers & thresholds!
+# Shared doorway locations matching build_sunmeadow_scene.gd exact painted door centers & front-step walk thresholds!
 const BUILDING_DOORS: Array[Dictionary] = [
-	{"id": "wayfarer_lab", "name": "Wildbound Guildhall", "door_xz": Vector2(-10.2, -14.2), "door_y": 1.38, "door_w": 1.45, "door_h": 2.35, "exit_xz": Vector2(-10.0, -12.4)},
-	{"id": "sanctuary_lodge", "name": "Sanctuary Lodge", "door_xz": Vector2(10.3, -14.2), "door_y": 1.38, "door_w": 1.45, "door_h": 2.35, "exit_xz": Vector2(10.0, -12.4)},
+	{"id": "wayfarer_lab", "name": "Wildbound Guildhall", "door_xz": Vector2(-9.95, -14.2), "door_y": 1.85, "door_w": 1.55, "door_h": 2.45, "exit_xz": Vector2(-10.0, -12.2)},
+	{"id": "sanctuary_lodge", "name": "Sanctuary Lodge", "door_xz": Vector2(10.10, -14.2), "door_y": 1.82, "door_w": 1.50, "door_h": 2.40, "exit_xz": Vector2(10.0, -12.2)},
 	{"id": "outfitter_shop", "name": "Outfitter Supply Shop", "door_xz": Vector2(-14.72, -1.85), "door_y": 1.65, "door_w": 1.25, "door_h": 2.15, "exit_xz": Vector2(-14.9, 0.2)},
-	{"id": "talia_cottage", "name": "Baker Talia's Hearth Bakery", "door_xz": Vector2(16.0, -1.6), "door_y": 1.24, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(15.8, 0.2)},
-	{"id": "sunmeadow_home", "name": "Your Home Cottage", "door_xz": Vector2(-24.8, -13.2), "door_y": 1.05, "door_w": 1.20, "door_h": 1.90, "exit_xz": Vector2(-24.6, -11.4)},
-	{"id": "rowan_cottage", "name": "Carpenter Rowan's Cottage", "door_xz": Vector2(-33.0, -4.4), "door_y": 1.05, "door_w": 1.20, "door_h": 1.90, "exit_xz": Vector2(-32.4, -2.5)},
-	{"id": "kael_home", "name": "Kael's Family Cottage", "door_xz": Vector2(-29.4, 5.8), "door_y": 1.05, "door_w": 1.20, "door_h": 1.90, "exit_xz": Vector2(-28.3, 5.1)},
-	{"id": "orin_cottage", "name": "Keeper Orin's Lore Cottage", "door_xz": Vector2(24.6, -15.4), "door_y": 1.05, "door_w": 1.20, "door_h": 1.90, "exit_xz": Vector2(24.6, -13.6)},
-	{"id": "fern_cottage", "name": "Herbalist Fern's Cottage", "door_xz": Vector2(33.0, -7.0), "door_y": 1.05, "door_w": 1.20, "door_h": 1.90, "exit_xz": Vector2(32.8, -5.0)},
-	{"id": "pip_cottage", "name": "Miller Pip's Cottage", "door_xz": Vector2(32.0, 4.4), "door_y": 1.05, "door_w": 1.20, "door_h": 1.90, "exit_xz": Vector2(31.8, 2.5)},
-	{"id": "sunmeadow_barn", "name": "Sunmeadow Red Barn", "door_xz": Vector2(-16.2, 22.0), "door_y": 1.45, "door_w": 2.10, "door_h": 2.40, "exit_xz": Vector2(-15.4, 19.8)},
+	{"id": "talia_cottage", "name": "Baker Talia's Hearth Bakery", "door_xz": Vector2(16.0, -1.6), "door_y": 1.24, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(15.8, 0.3)},
+	{"id": "sunmeadow_home", "name": "Your Home Cottage", "door_xz": Vector2(-24.25, -13.25), "door_y": 1.55, "door_w": 1.25, "door_h": 2.05, "exit_xz": Vector2(-24.4, -11.2)},
+	{"id": "rowan_cottage", "name": "Carpenter Rowan's Cottage", "door_xz": Vector2(-32.75, -4.10), "door_y": 1.42, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(-32.2, -3.1)},
+	{"id": "kael_home", "name": "Kael's Family Cottage", "door_xz": Vector2(-28.60, 5.70), "door_y": 1.50, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(-28.0, 6.6)},
+	{"id": "orin_cottage", "name": "Keeper Orin's Lore Cottage", "door_xz": Vector2(24.15, -15.10), "door_y": 1.52, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(24.3, -13.1)},
+	{"id": "fern_cottage", "name": "Herbalist Fern's Cottage", "door_xz": Vector2(32.55, -6.55), "door_y": 1.50, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(32.2, -4.6)},
+	{"id": "pip_cottage", "name": "Miller Pip's Cottage", "door_xz": Vector2(31.85, 5.50), "door_y": 1.38, "door_w": 1.30, "door_h": 2.05, "exit_xz": Vector2(31.2, 6.5)},
+	{"id": "sunmeadow_barn", "name": "Sunmeadow Red Barn", "door_xz": Vector2(-16.1, 22.0), "door_y": 1.55, "door_w": 2.20, "door_h": 2.50, "exit_xz": Vector2(-15.3, 24.0)},
 ]
 
 # Shared bench seats around the Central Fountain (each faces INWARD toward the Fountain, seated cleanly ON the bench plank!)

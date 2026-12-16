@@ -330,6 +330,133 @@ func _add_archway_wall_cutout(
 	mi.global_position = quad_pos
 	mi.global_basis = _camera.global_basis
 
+# Elliptical feathered foreground cutout for chair armrests & round tabletops so seated characters
+# genuinely tuck BEHIND the near armrest or tabletop edge without rectangular seams or covering boots!
+func _add_soft_ellipse_cutout(src_img: Image, u0: float, v0: float, u1: float, v1: float, v_depth_base: float) -> void:
+	if src_img == null:
+		return
+	var iw := src_img.get_width()
+	var ih := src_img.get_height()
+	var x0 := clampi(int(floor(u0 * float(iw))), 0, iw - 1)
+	var y0 := clampi(int(floor(v0 * float(ih))), 0, ih - 1)
+	var x1 := clampi(int(ceil(u1 * float(iw))), x0 + 1, iw)
+	var y1 := clampi(int(ceil(v1 * float(ih))), y0 + 1, ih)
+	var cw := x1 - x0
+	var ch := y1 - y0
+	if cw < 4 or ch < 4:
+		return
+
+	var sub := Image.create(cw, ch, false, Image.FORMAT_RGBA8)
+	var rgba_src := src_img.duplicate() as Image
+	rgba_src.convert(Image.FORMAT_RGBA8)
+	sub.blit_rect(rgba_src, Rect2i(x0, y0, cw, ch), Vector2i.ZERO)
+	var rx := float(cw) * 0.5
+	var ry := float(ch) * 0.5
+	for py in range(ch):
+		var ny := (float(py) + 0.5 - ry) / maxf(1.0, ry)
+		for px in range(cw):
+			var nx := (float(px) + 0.5 - rx) / maxf(1.0, rx)
+			var r := sqrt(nx * nx + ny * ny)
+			var a := clampf(1.0 - smoothstep(0.68, 1.0, r), 0.0, 1.0)
+			if a < 0.995:
+				var c := sub.get_pixel(px, py)
+				sub.set_pixel(px, py, Color(c.r, c.g, c.b, a))
+
+	var cut_tex := ImageTexture.create_from_image(sub)
+	var u_mid := (float(x0) + float(x1)) * 0.5 / float(iw)
+	var v_mid := (float(y0) + float(y1)) * 0.5 / float(ih)
+	var quad_w := (float(cw) / float(iw)) * (INT_ORTHO_SIZE * INT_ASPECT)
+	var quad_h := (float(ch) / float(ih)) * INT_ORTHO_SIZE
+	var base_w := _uv_to_world(u_mid, v_depth_base)
+	var cam_pos := _camera.global_position
+	var cam_right := _camera.global_basis.x
+	var cam_up := _camera.global_basis.y
+	var cam_fwd := -_camera.global_basis.z
+	var depth_along := (base_w - cam_pos).dot(cam_fwd) - 0.12
+	var quad_pos := cam_pos + cam_fwd * depth_along + cam_right * ((u_mid - 0.5) * (INT_ORTHO_SIZE * INT_ASPECT)) + cam_up * ((0.5 - v_mid) * INT_ORTHO_SIZE)
+
+	var mi := MeshInstance3D.new()
+	mi.name = "SoftEllipseCutout"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(quad_w, quad_h)
+	mi.mesh = qm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = cut_tex
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_room_root.add_child(mi)
+	mi.global_position = quad_pos
+	mi.global_basis = _camera.global_basis
+
+# Pixel-accurate foreground cutout for plush back-angled armchairs (green / burgundy upholstery)
+# so when seated, the chair's upholstered backrest & near armrest wrap naturally IN FRONT of your hips & legs!
+func _add_armchair_silhouette_cutout(src_img: Image, u0: float, v0: float, u1: float, v1: float, v_depth_base: float, mask_mode: String) -> void:
+	if src_img == null:
+		return
+	var iw := src_img.get_width()
+	var ih := src_img.get_height()
+	var x0 := clampi(int(floor(u0 * float(iw))), 0, iw - 1)
+	var y0 := clampi(int(floor(v0 * float(ih))), 0, ih - 1)
+	var x1 := clampi(int(ceil(u1 * float(iw))), x0 + 1, iw)
+	var y1 := clampi(int(ceil(v1 * float(ih))), y0 + 1, ih)
+	var cw := x1 - x0
+	var ch := y1 - y0
+	if cw < 4 or ch < 4:
+		return
+
+	var sub := Image.create(cw, ch, false, Image.FORMAT_RGBA8)
+	var rgba_src := src_img.duplicate() as Image
+	rgba_src.convert(Image.FORMAT_RGBA8)
+	sub.blit_rect(rgba_src, Rect2i(x0, y0, cw, ch), Vector2i.ZERO)
+	for py in range(ch):
+		for px in range(cw):
+			var c := sub.get_pixel(px, py)
+			var keep := false
+			if mask_mode == "burgundy":
+				# Rich burgundy upholstery & dark ink outlines (excludes warm tan wood floorboards & beige rug!)
+				keep = (c.r > c.g + 0.10 and c.r > c.b + 0.08 and c.r < 0.72) or (c.r < 0.28 and c.g < 0.22 and c.b < 0.22)
+			elif mask_mode == "green":
+				# Sage/forest green velvet armchair & dark ink outlines (excludes golden-tan wood floorboards!)
+				keep = (c.g > c.r * 0.96 and c.g > c.b + 0.07 and c.r < 0.62) or (c.r < 0.26 and c.g < 0.26 and c.b < 0.22)
+			else:
+				keep = true
+			if not keep:
+				sub.set_pixel(px, py, Color(c.r, c.g, c.b, 0.0))
+
+	var cut_tex := ImageTexture.create_from_image(sub)
+	var u_mid := (float(x0) + float(x1)) * 0.5 / float(iw)
+	var v_mid := (float(y0) + float(y1)) * 0.5 / float(ih)
+	var quad_w := (float(cw) / float(iw)) * (INT_ORTHO_SIZE * INT_ASPECT)
+	var quad_h := (float(ch) / float(ih)) * INT_ORTHO_SIZE
+	var base_w := _uv_to_world(u_mid, v_depth_base)
+	var cam_pos := _camera.global_position
+	var cam_right := _camera.global_basis.x
+	var cam_up := _camera.global_basis.y
+	var cam_fwd := -_camera.global_basis.z
+	var depth_along := (base_w - cam_pos).dot(cam_fwd) - 0.12
+	var quad_pos := cam_pos + cam_fwd * depth_along + cam_right * ((u_mid - 0.5) * (INT_ORTHO_SIZE * INT_ASPECT)) + cam_up * ((0.5 - v_mid) * INT_ORTHO_SIZE)
+
+	var mi := MeshInstance3D.new()
+	mi.name = "ArmchairSilhouetteCutout"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(quad_w, quad_h)
+	mi.mesh = qm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = cut_tex
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_room_root.add_child(mi)
+	mi.global_position = quad_pos
+	mi.global_basis = _camera.global_basis
+
 # Invisible solid collision floor (Layer 1 = click-raycast + walking) & wall boxes (Layer 2 = walking ONLY, never steals rug clicks!)
 func _add_invisible_floor() -> void:
 	var sb := StaticBody3D.new()
@@ -579,10 +706,11 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 
 	_add_invisible_floor()
 
-	# Scale characters to true 1:1 architectural proportions (head fits cleanly underneath multi-room wooden doorframes!)
-	var is_multi_room := (floor_num == 1 and _int_id in ["sunmeadow_home", "kael_home", "fern_cottage", "pip_cottage"])
-	_room_char_scale = 1.04 if is_multi_room else INTERIOR_NPC_SCALE
-	player.set_interior_visual_scale(_room_char_scale, 0.98 if is_multi_room else 1.36)
+	# Scale characters to true 1:1 architectural proportions per room diorama zoom!
+	var is_multi_room := (floor_num == 1 and _int_id in ["sunmeadow_home", "fern_cottage"])
+	var is_single_cottage := (floor_num == 1 and _int_id in ["rowan_cottage", "orin_cottage", "kael_home", "pip_cottage"])
+	_room_char_scale = 1.04 if is_multi_room else (1.32 if is_single_cottage else INTERIOR_NPC_SCALE)
+	player.set_interior_visual_scale(_room_char_scale, 0.98 if is_multi_room else (1.22 if is_single_cottage else 1.36))
 
 	var default_spawn_uv := Vector2(0.50, 0.74)
 	if floor_num == 1:
@@ -620,10 +748,10 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_hearth_fire_uv(0.50, 0.352, 1.24, 1.85, "fireplace")
 			_add_hearth_fire_uv(0.436, 0.255, 0.72, 0.35, "lantern")
 			_add_hearth_fire_uv(0.564, 0.255, 0.72, 0.35, "lantern")
-			_register_chair_uv("Guild Scribe's Chair", Vector2(0.796, 0.620), Vector2(0.800, 0.688), Vector2(0.745, 0.640), "right", 0.06, 0.95)
+			_register_chair_uv("Guild Scribe's Chair", Vector2(0.796, 0.620), Vector2(0.794, 0.696), Vector2(0.745, 0.640), "right", 0.04, 0.95)
 
 			_register_exit_uv(0.50, 0.85, 0.50, 0.79)
-			_register_stairs_uv(0.28, 0.72, 0.32, 0.72, true)
+			_register_stairs_uv(0.22, 0.62, 0.33, 0.72, true)
 
 			var aldric_uv := Vector2(0.38, 0.49)
 			_place_npc_uv("aldric", "res://assets/sprites/npc_hd2d/npc-guildmaster-aldric.png", aldric_uv.x, aldric_uv.y, 2.15)
@@ -651,7 +779,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_fountain_shimmer_uv(0.50, 0.50)
 
 			_register_exit_uv(0.50, 0.84, 0.50, 0.78)
-			_register_stairs_uv(0.28, 0.71, 0.32, 0.71, true)
+			_register_stairs_uv(0.21, 0.60, 0.33, 0.71, true)
 
 			var mira_uv := Vector2(0.37, 0.51)
 			_place_npc_uv("mira", "res://assets/sprites/npc_hd2d/npc-healer-mira.png", mira_uv.x, mira_uv.y, 2.08)
@@ -674,8 +802,9 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			# Depth-sorted pastry counter cutout (top edge right at counter rim v=0.505) so Talia stands waist-up behind the counter!
 			_add_foreground_cutout(img, 0.48, 0.505, 0.82, 0.68, 0.665, 6)
 			_add_hearth_fire_uv(0.318, 0.398, 1.16, 1.75, "oven")
-			_register_chair_uv("Left Café Chair", Vector2(0.252, 0.665), Vector2(0.262, 0.742), Vector2(0.280, 0.765), "right", 0.06, 0.95)
-			_register_chair_uv("Right Café Chair", Vector2(0.376, 0.680), Vector2(0.370, 0.750), Vector2(0.428, 0.725), "left", 0.06, 0.95)
+			_add_soft_ellipse_cutout(img, 0.270, 0.594, 0.360, 0.678, 0.764) # Round café tabletop so seated knees tuck cleanly under table!
+			_register_chair_uv("Left Café Chair", Vector2(0.252, 0.665), Vector2(0.252, 0.752), Vector2(0.280, 0.768), "right", 0.04, 0.95)
+			_register_chair_uv("Right Café Chair", Vector2(0.376, 0.680), Vector2(0.378, 0.760), Vector2(0.428, 0.725), "left", 0.04, 0.95)
 
 			_register_exit_uv(0.50, 0.83, 0.50, 0.78)
 
@@ -749,12 +878,13 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_hearth_fire_uv(0.343, 0.402, 1.04, 1.60, "fireplace") # Living room hearth
 			_add_hearth_fire_uv(0.710, 0.320, 0.86, 0.95, "stove") # Kitchen stove hearth
 			_add_hearth_fire_uv(0.600, 0.642, 0.70, 0.30, "lantern") # Bedside lantern
-			_register_chair_uv("Cozy Green Armchair", Vector2(0.258, 0.606), Vector2(0.266, 0.646), Vector2(0.316, 0.625), "right", 0.04, 0.95)
-			_register_chair_uv("Kitchen Side Chair", Vector2(0.674, 0.415), Vector2(0.678, 0.458), Vector2(0.635, 0.445), "right", 0.04, 0.80)
-			_register_chair_uv("Kitchen Dining Chair", Vector2(0.764, 0.445), Vector2(0.764, 0.490), Vector2(0.752, 0.510), "up", 0.04, 0.80)
+			_add_armchair_silhouette_cutout(img, 0.220, 0.556, 0.299, 0.666, 0.668, "green") # Full pixel-accurate green velvet armchair wrap!
+			_register_chair_uv("Cozy Green Armchair", Vector2(0.258, 0.606), Vector2(0.264, 0.654), Vector2(0.316, 0.625), "right", 0.02, 0.95)
+			_register_chair_uv("Kitchen Side Chair", Vector2(0.674, 0.415), Vector2(0.674, 0.472), Vector2(0.635, 0.445), "right", 0.02, 0.80)
+			_register_chair_uv("Kitchen Dining Chair", Vector2(0.764, 0.445), Vector2(0.764, 0.498), Vector2(0.752, 0.510), "up", 0.02, 0.80)
 
 			_register_exit_uv(0.325, 0.68, 0.325, 0.65)
-			_register_stairs_uv(0.79, 0.51, 0.75, 0.48, true)
+			_register_stairs_uv(0.80, 0.62, 0.77, 0.495, true)
 			player.interactables.append({
 				"kind": "home_bed",
 				"label": "Rest in Cozy Bed (Full Heal & Save)",
@@ -794,44 +924,141 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			})
 			return Vector2(0.50, 0.66)
 
-		"rowan_cottage", "orin_cottage":
+		"rowan_cottage":
 			var img := _set_backdrop_image("res://assets/interiors/int-cottage-craft-1f.jpg")
-			_add_room_perimeter_uv(0.16, 0.48, 0.80, 0.75, 0.44, 0.56, 0.08)
-			_add_wall_uv(0.19, 0.42, 0.36, 0.57) # Back-left forest-green bed & nightstand
-			_add_wall_uv(0.13, 0.56, 0.31, 0.71) # Left bookshelf & armchair
-			_add_wall_uv(0.58, 0.58, 0.74, 0.71) # Right-front craftsman/scholar desk
-			_add_wall_uv(0.73, 0.38, 0.86, 0.66) # Far-right oak staircase
+			_add_room_perimeter_uv(0.16, 0.485, 0.86, 0.705, 0.44, 0.56, 0.08)
+			_add_wall_uv(0.19, 0.42, 0.365, 0.565)  # Back-left forest-green bed & nightstand
+			_add_wall_uv(0.13, 0.56, 0.295, 0.705)  # Left bookshelf & armchair
+			_add_wall_uv(0.585, 0.42, 0.722, 0.540) # Kitchen counter, sink & cast-iron woodstove (zero standing on stove!)
+			_add_wall_uv(0.588, 0.618, 0.716, 0.705) # Right-front craftsman desk (wide clear corridor to bottom of stairs!)
+			_add_wall_uv(0.762, 0.30, 0.87, 0.575)  # Far-right oak staircase upper steps (foot of stairs wide open!)
 			_add_foreground_cutout(img, 0.58, 0.59, 0.74, 0.72, 0.70, 5) # Craftsman desk foreground so seated legs tuck neatly under desk!
+			_add_soft_ellipse_cutout(img, 0.206, 0.624, 0.276, 0.702, 0.706) # Near armchair side/armrest so hero sits nestled inside!
 			_add_hearth_fire_uv(0.50, 0.444, 1.06, 1.65, "fireplace")
 			_add_hearth_fire_uv(0.692, 0.504, 0.44, 0.70, "stove")
 			_add_hearth_fire_uv(0.342, 0.402, 0.68, 0.30, "lantern")
-			_register_chair_uv("Fireside Armchair", Vector2(0.246, 0.642), Vector2(0.256, 0.704), Vector2(0.325, 0.660), "right", 0.06, 1.00)
-			_register_chair_uv("Craftsman Desk Chair", Vector2(0.646, 0.588), Vector2(0.646, 0.672), Vector2(0.575, 0.605), "down", 0.06, 0.92)
+			_register_chair_uv("Fireside Armchair", Vector2(0.246, 0.642), Vector2(0.254, 0.696), Vector2(0.325, 0.655), "right", 0.04, 1.00)
+			_register_chair_uv("Craftsman Desk Chair", Vector2(0.646, 0.588), Vector2(0.646, 0.672), Vector2(0.562, 0.600), "down", 0.04, 0.86)
 
-			_register_exit_uv(0.50, 0.76, 0.50, 0.72)
-			_register_stairs_uv(0.78, 0.63, 0.74, 0.64, true)
+			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
+			_register_stairs_uv(0.795, 0.56, 0.765, 0.635, true)
 
-			var is_orin := (int_id == "orin_cottage")
-			var host_name := "Keeper Orin" if is_orin else "Carpenter Rowan"
-			var host_sprite := "res://assets/sprites/npc_hd2d/npc-keeper-orin.png" if is_orin else "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png"
-			var host_uv := Vector2(0.45, 0.57)
-			_place_npc_uv("host", host_sprite, host_uv.x, host_uv.y, 2.10)
+			var rowan_uv := Vector2(0.44, 0.56)
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", rowan_uv.x, rowan_uv.y, 2.10)
 			player.interactables.append({
 				"kind": "resident", "is_npc": true, "npc_key": "host",
-				"label": "Talk with %s" % host_name,
-				"pos_xz": _uv_to_xz(host_uv.x, host_uv.y),
-				"walk_xz": _uv_to_xz(0.45, 0.66),
-				"ring_xz": _uv_to_xz(host_uv.x, host_uv.y),
+				"label": "Talk with Carpenter Rowan",
+				"pos_xz": _uv_to_xz(rowan_uv.x, rowan_uv.y),
+				"walk_xz": _uv_to_xz(0.44, 0.65),
+				"ring_xz": _uv_to_xz(rowan_uv.x, rowan_uv.y),
 				"click_radius": 1.6,
-				"speaker": host_name, "portrait": host_sprite,
+				"speaker": "Carpenter Rowan", "portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png",
 				"lines": [
-					"Make yourself right at home, %s! Pull up a chair by the fire or head upstairs to the loft anytime." % GameState.player_name,
+					"Make yourself right at home, %s! Pull up a chair by the fire or head up those oak stairs I carved myself!" % GameState.player_name,
 				],
 			})
-			return Vector2(0.50, 0.69)
+			return Vector2(0.50, 0.67)
+
+		"orin_cottage":
+			var img := _set_backdrop_image("res://assets/interiors/int-orin-lore-1f.jpg")
+			_add_room_perimeter_uv(0.16, 0.485, 0.86, 0.705, 0.44, 0.56, 0.08)
+			_add_wall_uv(0.19, 0.42, 0.365, 0.565)  # Back-left star-quilt bed & nightstand
+			_add_wall_uv(0.13, 0.56, 0.295, 0.705)  # Tall library bookcases & burgundy reading armchair
+			_add_wall_uv(0.585, 0.41, 0.695, 0.515) # Scholar's celestial globe study desk & chair
+			_add_wall_uv(0.738, 0.30, 0.87, 0.615)  # Far-right oak staircase upper steps (wide-open walkable bottom landing!)
+			_add_armchair_silhouette_cutout(img, 0.198, 0.570, 0.298, 0.706, 0.710, "burgundy") # Full pixel-accurate burgundy armchair wrap!
+			_add_hearth_fire_uv(0.50, 0.444, 1.06, 1.65, "fireplace")
+			_add_hearth_fire_uv(0.172, 0.452, 0.65, 0.30, "lantern")
+			_add_hearth_fire_uv(0.342, 0.405, 0.68, 0.30, "lantern")
+			_register_chair_uv("Burgundy Reading Armchair", Vector2(0.242, 0.635), Vector2(0.254, 0.696), Vector2(0.320, 0.648), "right", 0.04, 1.00)
+			_register_chair_uv("Scholar's Study Chair", Vector2(0.645, 0.470), Vector2(0.645, 0.542), Vector2(0.645, 0.565), "up", 0.04, 0.85)
+
+			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
+			_register_stairs_uv(0.795, 0.56, 0.790, 0.665, true)
+
+			var orin_uv := Vector2(0.45, 0.57)
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-keeper-orin.png", orin_uv.x, orin_uv.y, 2.10)
+			player.interactables.append({
+				"kind": "resident", "is_npc": true, "npc_key": "host",
+				"label": "Talk with Keeper Orin",
+				"pos_xz": _uv_to_xz(orin_uv.x, orin_uv.y),
+				"walk_xz": _uv_to_xz(0.45, 0.66),
+				"ring_xz": _uv_to_xz(orin_uv.x, orin_uv.y),
+				"click_radius": 1.6,
+				"speaker": "Keeper Orin", "portrait": "res://assets/sprites/npc_hd2d/npc-keeper-orin.png",
+				"lines": [
+					"Welcome to my Lore Library, %s! These shelves hold centuries of Solara's Waystone chronicles — take a seat in my reading chair anytime." % GameState.player_name,
+				],
+			})
+			return Vector2(0.50, 0.67)
+
+		"kael_home":
+			var img := _set_backdrop_image("res://assets/interiors/int-kael-home-1f.jpg")
+			_add_room_perimeter_uv(0.16, 0.485, 0.855, 0.705, 0.44, 0.56, 0.08)
+			_add_wall_uv(0.13, 0.42, 0.328, 0.575)  # Wayfarer gear rack, nightstand & indigo plaid bed
+			_add_wall_uv(0.13, 0.56, 0.23, 0.705)   # Lower gear rack & boots bench
+			_add_wall_uv(0.428, 0.42, 0.488, 0.515) # Fireside wooden armchair
+			_add_wall_uv(0.505, 0.42, 0.705, 0.495) # Kitchen counter & hearth cooking stove
+			_add_wall_uv(0.735, 0.42, 0.86, 0.705)  # Bookshelf, storage trunk & potted fern
+			_add_wall_uv(0.585, 0.515, 0.728, 0.645) # Oak dining table & chairs
+			_add_soft_ellipse_cutout(img, 0.452, 0.442, 0.486, 0.504, 0.538) # Near wooden chair arm so hero sits snugly back in seat!
+			_add_hearth_fire_uv(0.391, 0.426, 1.02, 1.60, "fireplace")
+			_add_hearth_fire_uv(0.651, 0.464, 0.72, 0.90, "stove")
+			_add_hearth_fire_uv(0.208, 0.502, 0.66, 0.30, "lantern")
+			_register_chair_uv("Fireside Wooden Chair", Vector2(0.458, 0.455), Vector2(0.464, 0.532), Vector2(0.435, 0.558), "left", 0.04, 0.92)
+			_register_chair_uv("Left Kitchen Chair", Vector2(0.630, 0.600), Vector2(0.630, 0.666), Vector2(0.625, 0.684), "up", 0.04, 0.78)
+			_register_chair_uv("Right Kitchen Chair", Vector2(0.688, 0.600), Vector2(0.688, 0.666), Vector2(0.692, 0.684), "up", 0.04, 0.78)
+
+			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
+
+			var kael_uv := Vector2(0.545, 0.56)
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-rival-kael.png", kael_uv.x, kael_uv.y, 2.08)
+			player.interactables.append({
+				"kind": "resident", "is_npc": true, "npc_key": "host",
+				"label": "Talk with Kael",
+				"pos_xz": _uv_to_xz(kael_uv.x, kael_uv.y),
+				"walk_xz": _uv_to_xz(0.545, 0.65),
+				"ring_xz": _uv_to_xz(kael_uv.x, kael_uv.y),
+				"click_radius": 1.6,
+				"speaker": "Kael", "portrait": "res://assets/sprites/npc_hd2d/npc-rival-kael.png",
+				"lines": [
+					"Hey %s! I've been packing my travel gear and checking the wall map of Solara all morning. Once our Wildkin are ready, let's test our skills!" % GameState.player_name,
+				],
+			})
+			return Vector2(0.50, 0.67)
+
+		"pip_cottage":
+			var img := _set_backdrop_image("res://assets/interiors/int-pip-mill-1f.jpg")
+			_add_room_perimeter_uv(0.16, 0.485, 0.855, 0.705, 0.44, 0.56, 0.08)
+			_add_wall_uv(0.20, 0.42, 0.425, 0.515)  # Stacked flour sacks, grain bins & kneading table
+			_add_wall_uv(0.13, 0.51, 0.348, 0.695)  # Sunflower patchwork bed & barrel nightstand
+			_add_wall_uv(0.615, 0.475, 0.805, 0.635) # Checkered dining table & 2 chairs
+			_add_soft_ellipse_cutout(img, 0.652, 0.468, 0.768, 0.568, 0.645) # Checkered tabletop so seated knees tuck cleanly under table!
+			_add_hearth_fire_uv(0.500, 0.452, 0.96, 1.55, "fireplace")
+			_add_hearth_fire_uv(0.151, 0.596, 0.68, 0.30, "lantern")
+			_register_chair_uv("Left Dining Chair", Vector2(0.640, 0.562), Vector2(0.636, 0.635), Vector2(0.578, 0.610), "right", 0.04, 0.90)
+			_register_chair_uv("Right Dining Chair", Vector2(0.778, 0.568), Vector2(0.780, 0.638), Vector2(0.815, 0.668), "left", 0.04, 0.90)
+
+			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
+
+			var pip_uv := Vector2(0.46, 0.57)
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", pip_uv.x, pip_uv.y, 2.08)
+			player.interactables.append({
+				"kind": "resident", "is_npc": true, "npc_key": "host",
+				"label": "Talk with Miller Pip",
+				"pos_xz": _uv_to_xz(pip_uv.x, pip_uv.y),
+				"walk_xz": _uv_to_xz(0.46, 0.65),
+				"ring_xz": _uv_to_xz(pip_uv.x, pip_uv.y),
+				"click_radius": 1.6,
+				"speaker": "Miller Pip", "portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png",
+				"lines": [
+					"Fresh-milled golden wheat flour from the river mill, %s! Pull up a chair by the cauldron fire and grab a slice of warm bread anytime." % GameState.player_name,
+				],
+			})
+			return Vector2(0.50, 0.67)
 
 		_:
-			# Kael's Family Cottage, Herbalist Fern's Cottage, & Miller Pip's Cottage (Multi-Room Herbalist/Family Layout!)
+			# Herbalist Fern's Multi-Room Apothecary & Cottage!
 			var img := _set_backdrop_image("res://assets/interiors/int-cottage-herb-1f.jpg")
 			_add_wall_uv(0.0, 0.0, 0.50, 0.43)  # Parlor back wall
 			_add_wall_uv(0.50, 0.0, 1.0, 0.36)  # Kitchen back wall
@@ -854,30 +1081,25 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_hearth_fire_uv(0.343, 0.405, 1.04, 1.60, "fireplace")
 			_add_hearth_fire_uv(0.710, 0.320, 0.86, 0.95, "stove")
 			_add_hearth_fire_uv(0.313, 0.676, 0.68, 0.30, "lantern")
-			_register_chair_uv("Fireside Rocking Chair", Vector2(0.256, 0.432), Vector2(0.262, 0.488), Vector2(0.316, 0.472), "right", 0.04, 0.95)
-			_register_chair_uv("Left Dining Chair", Vector2(0.725, 0.446), Vector2(0.725, 0.498), Vector2(0.715, 0.525), "up", 0.04, 0.72)
-			_register_chair_uv("Right Dining Chair", Vector2(0.766, 0.446), Vector2(0.766, 0.498), Vector2(0.774, 0.525), "up", 0.04, 0.72)
+			_register_chair_uv("Fireside Rocking Chair", Vector2(0.256, 0.432), Vector2(0.252, 0.502), Vector2(0.316, 0.472), "right", 0.02, 0.95)
+			_register_chair_uv("Left Dining Chair", Vector2(0.725, 0.446), Vector2(0.725, 0.504), Vector2(0.715, 0.525), "up", 0.02, 0.72)
+			_register_chair_uv("Right Dining Chair", Vector2(0.766, 0.446), Vector2(0.766, 0.504), Vector2(0.774, 0.525), "up", 0.02, 0.72)
 
 			_register_exit_uv(0.615, 0.86, 0.615, 0.80)
 
-			var host_name := "Kael" if int_id == "kael_home" else ("Herbalist Fern" if int_id == "fern_cottage" else "Miller Pip")
-			var host_sprite := "res://assets/sprites/npc_hd2d/npc-rival-kael.png" if int_id == "kael_home" else ("res://assets/sprites/npc_hd2d/npc-grocer-claire.png" if int_id == "fern_cottage" else "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png")
-			var lines: Array[String] = []
-			if int_id == "kael_home":
-				lines.append("Hey %s! I've been packing my gear all morning for our adventure across Solara. Once your Wildkin is ready, let's test our skills!" % GameState.player_name)
-			else:
-				lines.append("Welcome in, %s! The kettle is always warm on the stove — feel free to warm up by the hearth anytime." % GameState.player_name)
-			var host_uv := Vector2(0.60, 0.58)
-			_place_npc_uv("host", host_sprite, host_uv.x, host_uv.y, 2.08)
+			var fern_uv := Vector2(0.60, 0.58)
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", fern_uv.x, fern_uv.y, 2.08)
 			player.interactables.append({
 				"kind": "resident", "is_npc": true, "npc_key": "host",
-				"label": "Talk with %s" % host_name,
-				"pos_xz": _uv_to_xz(host_uv.x, host_uv.y),
+				"label": "Talk with Herbalist Fern",
+				"pos_xz": _uv_to_xz(fern_uv.x, fern_uv.y),
 				"walk_xz": _uv_to_xz(0.60, 0.67),
-				"ring_xz": _uv_to_xz(host_uv.x, host_uv.y),
+				"ring_xz": _uv_to_xz(fern_uv.x, fern_uv.y),
 				"click_radius": 1.6,
-				"speaker": host_name, "portrait": host_sprite,
-				"lines": lines,
+				"speaker": "Herbalist Fern", "portrait": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png",
+				"lines": [
+					"Welcome in, %s! The kettle is always warm on the stove — feel free to rock by the hearth anytime." % GameState.player_name,
+				],
 			})
 			return Vector2(0.615, 0.76)
 
@@ -891,8 +1113,8 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.69, 0.39, 0.79, 0.49) # Iron-bound Guild Archive chest
 			_add_foreground_cutout(img, 0.56, 0.54, 0.72, 0.68, 0.66, 6)
 			_register_stairs_uv(0.26, 0.71, 0.34, 0.70, false)
-			_register_chair_uv("Green Study Armchair", Vector2(0.538, 0.580), Vector2(0.544, 0.648), Vector2(0.478, 0.610), "right", 0.06, 0.95)
-			_register_chair_uv("Amber Study Armchair", Vector2(0.736, 0.578), Vector2(0.728, 0.648), Vector2(0.742, 0.665), "left", 0.06, 0.95)
+			_register_chair_uv("Green Study Armchair", Vector2(0.538, 0.580), Vector2(0.536, 0.658), Vector2(0.478, 0.610), "right", 0.04, 0.95)
+			_register_chair_uv("Amber Study Armchair", Vector2(0.736, 0.578), Vector2(0.738, 0.658), Vector2(0.742, 0.665), "left", 0.04, 0.95)
 			return Vector2(0.37, 0.69)
 
 		"sanctuary_lodge":
@@ -902,7 +1124,7 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.32, 0.42, 0.68, 0.59) # 3 curtained recovery beds along back wall
 			_add_wall_uv(0.72, 0.46, 0.84, 0.66) # Reading armchair & tea table
 			_register_stairs_uv(0.25, 0.70, 0.33, 0.69, false)
-			_register_chair_uv("Reading Armchair", Vector2(0.758, 0.528), Vector2(0.752, 0.598), Vector2(0.706, 0.595), "left", 0.06, 0.95)
+			_register_chair_uv("Reading Armchair", Vector2(0.758, 0.528), Vector2(0.764, 0.608), Vector2(0.706, 0.595), "left", 0.04, 0.95)
 			return Vector2(0.35, 0.69)
 
 		_:
@@ -917,8 +1139,8 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			_add_foreground_cutout(img, 0.25, 0.61, 0.39, 0.73, 0.71, 6)
 			_add_hearth_fire_uv(0.548, 0.416, 0.62, 1.15, "stove")
 			_add_hearth_fire_uv(0.396, 0.365, 0.70, 0.30, "lantern")
-			_register_chair_uv("Loft Reading Armchair", Vector2(0.232, 0.608), Vector2(0.240, 0.676), Vector2(0.292, 0.595), "right", 0.06, 0.95)
-			_register_chair_uv("Map Desk Chair", Vector2(0.332, 0.602), Vector2(0.332, 0.676), Vector2(0.402, 0.605), "down", 0.06, 0.90)
+			_register_chair_uv("Loft Reading Armchair", Vector2(0.232, 0.608), Vector2(0.232, 0.688), Vector2(0.292, 0.595), "right", 0.04, 0.95)
+			_register_chair_uv("Map Desk Chair", Vector2(0.332, 0.602), Vector2(0.332, 0.680), Vector2(0.402, 0.605), "down", 0.04, 0.90)
 
 			_register_stairs_uv(0.74, 0.50, 0.67, 0.50, false)
 			if int_id == "sunmeadow_home":
@@ -1043,9 +1265,9 @@ func _on_interact(target: Dictionary) -> void:
 		"stairs_down":
 			var down_uv := Vector2(0.33, 0.71)
 			if _int_id == "sunmeadow_home":
-				down_uv = Vector2(0.75, 0.48)
+				down_uv = Vector2(0.77, 0.495)
 			elif _int_id in ["orin_cottage", "rowan_cottage"]:
-				down_uv = Vector2(0.73, 0.64)
+				down_uv = Vector2(0.765, 0.635)
 			_load_floor(1, down_uv)
 			hud.show_toast("Walked back downstairs.")
 

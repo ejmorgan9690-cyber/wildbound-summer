@@ -683,9 +683,10 @@ func _find_screen_clicked_portal(screen_pos: Vector2) -> Dictionary:
 		if _camera.is_position_behind(center_w):
 			continue
 		var center_s := _camera.unproject_position(center_w)
-		var edge_s := _camera.unproject_position(center_w + Vector3(1.45, 0.0, 0.0))
-		var half_w := clampf(absf(edge_s.x - center_s.x), 52.0, 130.0)
-		var half_h := clampf(half_w * 0.72, 38.0, 92.0)
+		var is_stairs := (k == "stairs_up" or k == "stairs_down")
+		var edge_s := _camera.unproject_position(center_w + Vector3(1.65 if is_stairs else 1.45, 0.0, 0.0))
+		var half_w := clampf(absf(edge_s.x - center_s.x), 56.0, 130.0)
+		var half_h := clampf(half_w * (1.55 if is_stairs else 0.72), 42.0, 145.0 if is_stairs else 92.0)
 		if absf(screen_pos.x - center_s.x) <= half_w and absf(screen_pos.y - center_s.y) <= half_h:
 			var score := screen_pos.distance_to(center_s)
 			if score < best_score:
