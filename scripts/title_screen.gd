@@ -66,7 +66,7 @@ func _ready() -> void:
 func _show_title_stage() -> void:
 	_title_stage.visible = true
 	_creator_stage.visible = false
-	_creator_dim.color = Color(0.05, 0.04, 0.05, 0.22)
+	_creator_dim.color = Color(0.04, 0.03, 0.06, 0.06)
 
 func _show_creator_stage() -> void:
 	_title_stage.visible = false
@@ -258,8 +258,54 @@ func _build_backdrop_and_motes() -> void:
 			"phase": randf_range(0.0, 12.0), "alpha": randf_range(0.35, 0.78),
 		})
 
+func _make_glass_title_btn(txt: String, bg: Color, hover_bg: Color, border: Color, font_sz := 14, min_w := 170) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.custom_minimum_size = Vector2(min_w, 38)
+	b.add_theme_font_size_override("font_size", font_sz)
+	b.add_theme_color_override("font_color", Color(0.99, 0.96, 0.86))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.72))
+	b.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.92))
+	b.add_theme_constant_override("outline_size", 3)
+
+	var n := StyleBoxFlat.new()
+	n.bg_color = bg
+	n.border_color = border
+	n.border_width_left = 1
+	n.border_width_right = 1
+	n.border_width_top = 2
+	n.border_width_bottom = 2
+	n.set_corner_radius_all(19)
+	n.content_margin_left = 20
+	n.content_margin_right = 20
+	n.content_margin_top = 6
+	n.content_margin_bottom = 6
+	n.shadow_color = Color(0.0, 0.0, 0.0, 0.30)
+	n.shadow_size = 6
+
+	var h := StyleBoxFlat.new()
+	h.bg_color = hover_bg
+	h.border_color = Color(1.0, 0.90, 0.50, 0.96)
+	h.border_width_left = 2
+	h.border_width_right = 2
+	h.border_width_top = 2
+	h.border_width_bottom = 2
+	h.set_corner_radius_all(19)
+	h.content_margin_left = 20
+	h.content_margin_right = 20
+	h.content_margin_top = 6
+	h.content_margin_bottom = 6
+	h.shadow_color = Color(0.96, 0.78, 0.30, 0.35)
+	h.shadow_size = 10
+
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", h)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	return b
+
 # ==============================================================================
-# STAGE 1: OFFICIAL FULL-KEY-ART TITLE SCREEN (Sculpted Logo + Clean Menu!)
+# STAGE 1: OFFICIAL FULL-KEY-ART TITLE SCREEN (Top Crest + Sleek Glass Ribbon!)
 # ==============================================================================
 func _build_title_stage() -> void:
 	_title_stage = Control.new()
@@ -267,96 +313,101 @@ func _build_title_stage() -> void:
 	_title_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_title_stage)
 
-	# Silky-smooth bottom atmospheric gradient fade (zero hard horizontal line!)
+	# Whisper-soft bottom gradient feather strictly at the very bottom edge (never dims the town or characters!)
 	var bot_grad := Gradient.new()
-	bot_grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	bot_grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
 	bot_grad.colors = PackedColorArray([
-		Color(0.04, 0.03, 0.05, 0.0),
-		Color(0.04, 0.03, 0.05, 0.24),
-		Color(0.04, 0.03, 0.05, 0.68),
+		Color(0.03, 0.03, 0.05, 0.0),
+		Color(0.03, 0.03, 0.05, 0.22),
+		Color(0.03, 0.03, 0.05, 0.58),
 	])
 	var bot_gtex := GradientTexture2D.new()
 	bot_gtex.gradient = bot_grad
 	bot_gtex.fill_from = Vector2(0.5, 0.0)
 	bot_gtex.fill_to = Vector2(0.5, 1.0)
 	bot_gtex.width = 16
-	bot_gtex.height = 128
+	bot_gtex.height = 96
 	var bot_fade := TextureRect.new()
 	bot_fade.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bot_fade.offset_top = -230
+	bot_fade.offset_top = -125
 	bot_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bot_fade.stretch_mode = TextureRect.STRETCH_SCALE
 	bot_fade.texture = bot_gtex
 	bot_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_stage.add_child(bot_fade)
 
-	# Official Sculpted Fantasy Logo Crest positioned proudly in the upper-right open sky (never blocks hero or Wildkin!)
+	# Official Sculpted Fantasy Logo Crest centered cleanly at the TOP of the image (clean sky gap above Hero & Heartshard!)
 	_hero_logo_rect = TextureRect.new()
-	_hero_logo_rect.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_hero_logo_rect.offset_left = -590
-	_hero_logo_rect.offset_right = -46
-	_hero_logo_rect.offset_top = 24
-	_hero_logo_rect.offset_bottom = 290
-	_hero_logo_rect.set_meta("base_y", 24.0)
+	_hero_logo_rect.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_hero_logo_rect.offset_left = -192
+	_hero_logo_rect.offset_right = 218
+	_hero_logo_rect.offset_top = 6
+	_hero_logo_rect.offset_bottom = 184
+	_hero_logo_rect.set_meta("base_y", 6.0)
 	_hero_logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hero_logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_hero_logo_rect.texture = GameState.load_crisp_tex("res://assets/ui/wildbound_logo.png")
 	_hero_logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_stage.add_child(_hero_logo_rect)
 
-	# Ornate Double-Trimmed RPG Action Menu Panel along the lower right (cleanly above Windows taskbar!)
-	var menu_outer := PanelContainer.new()
-	menu_outer.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	menu_outer.offset_left = -468
-	menu_outer.offset_right = -52
-	menu_outer.offset_top = -286
-	menu_outer.offset_bottom = -64
-	var mo_st := _make_style(Color(0.10, 0.08, 0.06, 0.86), Color(0.92, 0.76, 0.38), 16, 3, 5, 5)
-	mo_st.border_width_top = 4
-	menu_outer.add_theme_stylebox_override("panel", mo_st)
-	_title_stage.add_child(menu_outer)
+	# Sleek, Translucent Floating RPG Action Ribbon along the bottom edge (100% open view of Sunmeadow Village, waterfall & windmill!)
+	var btn_center := CenterContainer.new()
+	btn_center.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	btn_center.offset_top = -76
+	btn_center.offset_bottom = -26
+	btn_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_stage.add_child(btn_center)
 
-	var menu_panel := PanelContainer.new()
-	var mp_st := _make_style(Color(0.13, 0.10, 0.07, 0.88), Color(0.62, 0.48, 0.24, 0.70), 11, 1, 18, 15)
-	mp_st.shadow_size = 0
-	menu_panel.add_theme_stylebox_override("panel", mp_st)
-	menu_outer.add_child(menu_panel)
-
-	var mv := VBoxContainer.new()
-	mv.alignment = BoxContainer.ALIGNMENT_CENTER
-	mv.add_theme_constant_override("separation", 12)
-	menu_panel.add_child(mv)
+	var mh := HBoxContainer.new()
+	mh.alignment = BoxContainer.ALIGNMENT_CENTER
+	mh.add_theme_constant_override("separation", 14)
+	btn_center.add_child(mh)
 
 	if GameState.has_save():
-		var cont_btn := _make_btn("Continue Adventure  ->", Color(0.18, 0.46, 0.24), Color(1.0, 0.88, 0.44), 17)
-		cont_btn.custom_minimum_size = Vector2(0, 48)
+		var cont_btn := _make_glass_title_btn(
+			"✦  Continue Adventure  ✦",
+			Color(0.08, 0.30, 0.18, 0.56),
+			Color(0.14, 0.44, 0.24, 0.78),
+			Color(0.96, 0.84, 0.44, 0.86),
+			15, 224
+		)
 		cont_btn.pressed.connect(func():
 			GameState.load_game()
 			_start_loading_world()
 		)
-		mv.add_child(cont_btn)
+		mh.add_child(cont_btn)
 
-	var new_btn := _make_btn("New Adventure  —  Create Hero", Color(0.24, 0.20, 0.14) if GameState.has_save() else Color(0.18, 0.46, 0.24), Color(0.96, 0.82, 0.42), 16)
-	new_btn.custom_minimum_size = Vector2(0, 46)
+	var has_sv := GameState.has_save()
+	var new_btn := _make_glass_title_btn(
+		"✦  New Adventure  ✦",
+		Color(0.06, 0.08, 0.12, 0.44) if has_sv else Color(0.08, 0.30, 0.18, 0.56),
+		Color(0.16, 0.18, 0.22, 0.72) if has_sv else Color(0.14, 0.44, 0.24, 0.78),
+		Color(0.90, 0.76, 0.42, 0.78),
+		14 if has_sv else 15, 196
+	)
 	new_btn.pressed.connect(_show_creator_stage)
-	mv.add_child(new_btn)
+	mh.add_child(new_btn)
 
-	var quit_btn := _make_btn("Exit Game", Color(0.22, 0.14, 0.13), Color(0.72, 0.52, 0.38), 14)
-	quit_btn.custom_minimum_size = Vector2(0, 38)
+	var quit_btn := _make_glass_title_btn(
+		"Exit",
+		Color(0.10, 0.06, 0.08, 0.38),
+		Color(0.28, 0.12, 0.14, 0.70),
+		Color(0.76, 0.58, 0.42, 0.65),
+		13, 96
+	)
 	quit_btn.pressed.connect(func(): get_tree().quit())
-	mv.add_child(quit_btn)
+	mh.add_child(quit_btn)
 
-	# Bottom-left subtle version & edition badge
+	# Subtle whisper-light edition label in top-left corner so bottom stays spotless
 	var ver_lbl := Label.new()
-	ver_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	ver_lbl.offset_left = 36
-	ver_lbl.offset_bottom = -28
-	ver_lbl.offset_top = -54
-	ver_lbl.text = "Sunmeadow Village  •  Storybook HD-2D Edition"
-	ver_lbl.add_theme_font_size_override("font_size", 13)
-	ver_lbl.add_theme_color_override("font_color", Color(0.95, 0.90, 0.76, 0.86))
-	ver_lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03))
-	ver_lbl.add_theme_constant_override("outline_size", 3)
+	ver_lbl.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	ver_lbl.offset_left = 22
+	ver_lbl.offset_top = 16
+	ver_lbl.text = "Sunmeadow Village • HD-2D"
+	ver_lbl.add_theme_font_size_override("font_size", 11)
+	ver_lbl.add_theme_color_override("font_color", Color(0.92, 0.88, 0.78, 0.55))
+	ver_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.80))
+	ver_lbl.add_theme_constant_override("outline_size", 2)
 	_title_stage.add_child(ver_lbl)
 
 # ==============================================================================
@@ -857,13 +908,13 @@ func _build_loading_overlay() -> void:
 	key_art.texture = GameState.load_tex("res://assets/textures/title-keyart.jpg")
 	_loading_overlay.add_child(key_art)
 
-	# Sculpted logo gently framed in the top-right sky during loading
+	# Sculpted logo centered cleanly at the TOP of the image during loading (matching Title Screen!)
 	var load_logo := TextureRect.new()
-	load_logo.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	load_logo.offset_left = -450
-	load_logo.offset_right = -36
-	load_logo.offset_top = 22
-	load_logo.offset_bottom = 220
+	load_logo.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	load_logo.offset_left = -192
+	load_logo.offset_right = 218
+	load_logo.offset_top = 6
+	load_logo.offset_bottom = 184
 	load_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	load_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	load_logo.texture = GameState.load_crisp_tex("res://assets/ui/wildbound_logo.png")
@@ -871,21 +922,27 @@ func _build_loading_overlay() -> void:
 
 	var banner := PanelContainer.new()
 	banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	banner.offset_left = 48
-	banner.offset_right = -48
-	banner.offset_top = -114
-	banner.offset_bottom = -32
-	banner.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.07, 0.05, 0.86), Color(0.92, 0.76, 0.38, 0.92), 14, 2, 24, 14))
+	banner.offset_left = 190
+	banner.offset_right = -190
+	banner.offset_top = -78
+	banner.offset_bottom = -22
+	var b_sb := _make_style(Color(0.06, 0.06, 0.09, 0.50), Color(0.92, 0.78, 0.42, 0.76), 16, 1, 20, 8)
+	b_sb.border_width_top = 2
+	b_sb.border_width_bottom = 2
+	banner.add_theme_stylebox_override("panel", b_sb)
 	_loading_overlay.add_child(banner)
 
 	var bv := VBoxContainer.new()
-	bv.add_theme_constant_override("separation", 8)
+	bv.add_theme_constant_override("separation", 6)
 	banner.add_child(bv)
 
 	_loading_status = Label.new()
 	_loading_status.text = "Awakening Sunmeadow Village..."
-	_loading_status.add_theme_font_size_override("font_size", 15)
-	_loading_status.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78))
+	_loading_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading_status.add_theme_font_size_override("font_size", 13)
+	_loading_status.add_theme_color_override("font_color", Color(1.0, 0.95, 0.80))
+	_loading_status.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.90))
+	_loading_status.add_theme_constant_override("outline_size", 2)
 	bv.add_child(_loading_status)
 
 	_loading_bar = ProgressBar.new()
@@ -893,9 +950,9 @@ func _build_loading_overlay() -> void:
 	_loading_bar.max_value = 100.0
 	_loading_bar.value = 6.0
 	_loading_bar.show_percentage = false
-	_loading_bar.custom_minimum_size = Vector2(0, 14)
+	_loading_bar.custom_minimum_size = Vector2(0, 8)
 	var bg_sb := StyleBoxFlat.new()
-	bg_sb.bg_color = Color(0.18, 0.14, 0.10, 0.95)
+	bg_sb.bg_color = Color(0.10, 0.09, 0.12, 0.65)
 	bg_sb.border_color = Color(0.76, 0.60, 0.30, 0.88)
 	bg_sb.set_border_width_all(2)
 	bg_sb.set_corner_radius_all(7)
