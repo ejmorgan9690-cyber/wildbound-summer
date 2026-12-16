@@ -57,14 +57,27 @@ void fragment() {
 	if (flip_x) {
 		uv.x = 1.0 - uv.x;
 	}
-	vec4 tex = texture(sprite_tex, uv, -0.55);
+	vec4 tex = texture(sprite_tex, uv, -0.80);
 	if (tex.a < 0.45) {
 		discard;
 	}
+
+	// Contrast-Adaptive Sharpening (CAS) inside opaque pixels for razor-sharp anime lineart & faces!
+	vec2 off = (1.0 / vec2(textureSize(sprite_tex, 0))) * 0.82;
+	vec4 n = texture(sprite_tex, uv + vec2(0.0, -off.y), -0.80);
+	vec4 s = texture(sprite_tex, uv + vec2(0.0,  off.y), -0.80);
+	vec4 e = texture(sprite_tex, uv + vec2( off.x, 0.0), -0.80);
+	vec4 w = texture(sprite_tex, uv + vec2(-off.x, 0.0), -0.80);
+	float interior = step(0.45, n.a) * step(0.45, s.a) * step(0.45, e.a) * step(0.45, w.a);
+	vec3 avg4 = (n.rgb + s.rgb + e.rgb + w.rgb) * 0.25;
+	vec3 mn = min(tex.rgb, min(min(n.rgb, s.rgb), min(e.rgb, w.rgb)));
+	vec3 mx = max(tex.rgb, max(max(n.rgb, s.rgb), max(e.rgb, w.rgb)));
+	vec3 sharp_srgb = clamp(tex.rgb + (tex.rgb - avg4) * 0.65, mn * 0.92, min(vec3(1.0), mx * 1.06));
+
 	// Normalized 0..1 coordinates within the current sprite-sheet cell!
 	vec2 cell_uv = clamp((uv - uv_region.xy) / max(uv_region.zw, vec2(0.0001)), vec2(0.0), vec2(1.0));
 	// sprite_tex is lossless sRGB ImageTexture with generated mipmaps -> already exact sRGB for HSV matching!
-	vec3 srgb = tex.rgb;
+	vec3 srgb = mix(tex.rgb, sharp_srgb, interior);
 	vec3 hsv = rgb2hsv(srgb);
 	float top_mask = 0.0;
 

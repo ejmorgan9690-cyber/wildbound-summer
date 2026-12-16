@@ -6,6 +6,7 @@ extends Node3D
 const PlayerScript := preload("res://scripts/player_controller.gd")
 const HudScript := preload("res://scripts/hud_controller.gd")
 const PathfinderScript := preload("res://scripts/village_pathfinder.gd")
+const CrispCharShader := preload("res://shaders/crisp_character_3d.gdshader")
 
 var player: CharacterBody3D
 var hud: CanvasLayer
@@ -57,12 +58,12 @@ func _ready() -> void:
 	add_child(hud)
 	hud.set_location_name("Sunmeadow Village")
 
-	# Spawn Player right outside Your Home Cottage (or saved doorstep/position)
+	# Spawn Player beside the Sunmeadow Waystone (new game) or saved doorstep/position
 	player = PlayerScript.new()
 	player.is_interior_mode = false
 	var start_pos := GameState.return_world_pos
 	if start_pos.length() < 0.01:
-		start_pos = Vector3(-24.6, 0.0, -10.8)
+		start_pos = Vector3(-2.4, 0.0, 7.6)
 	player.position = Vector3(start_pos.x, _sample_ground_y(start_pos.x, start_pos.z) + 0.15, start_pos.z)
 	add_child(player)
 
@@ -112,8 +113,18 @@ func _ready() -> void:
 	_cache_occluders_and_lamps()
 	_apply_time_of_day()
 
-	if not GameState.starter_chosen:
-		hud.show_toast("Welcome to Sunmeadow Village, %s! Head to the NW Wildbound Guildhall to meet Guildmaster Aldric." % GameState.player_name)
+	if not bool(GameState.flags.get("seen_prologue_cutscene", false)):
+		player.face_toward_xz(Vector2(0.0, 4.0))
+		call_deferred("_trigger_opening_prologue")
+	elif not GameState.starter_chosen:
+		hud.show_toast("Welcome back to Sunmeadow Village, %s! Head to the NW Wildbound Guildhall to meet Guildmaster Aldric." % GameState.player_name)
+
+func _trigger_opening_prologue() -> void:
+	hud.play_cutscene("prologue_fracture", func():
+		GameState.flags["seen_prologue_cutscene"] = true
+		GameState.save_game()
+		hud.show_toast("The Waystone hums beside you! Head up the northwest path to the Wildbound Guildhall.")
+	)
 
 func _upgrade_river_water_texture() -> void:
 	var river := get_node_or_null("RiverWater") as MeshInstance3D
@@ -335,6 +346,11 @@ func _spawn_village_npcs() -> void:
 		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var cmat := ShaderMaterial.new()
+		cmat.shader = CrispCharShader
+		cmat.set_shader_parameter("sprite_tex", tex)
+		cmat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+		sp.material_override = cmat
 		holder.add_child(sp)
 
 		# Live 3D taut fishing line + floating red-and-white cork bobber + water ripple in Sunmeadow River for Angler Barnaby!
@@ -848,12 +864,13 @@ func _apply_time_of_day() -> void:
 			env.ambient_light_energy = 0.44
 			env.tonemap_exposure = 0.90
 		"dusk":
-			sun.light_color = Color(1.0, 0.62, 0.38)
-			sun.light_energy = 0.78
-			sun.rotation_degrees = Vector3(-18.0, 62.0, 0.0)
-			env.ambient_light_color = Color(0.72, 0.54, 0.56)
-			env.ambient_light_energy = 0.40
-			env.tonemap_exposure = 0.86
+			# Soft, readable twilight dusk (brighter than night, gentle lavender-blue tint, NOT heavy orange!)
+			sun.light_color = Color(0.84, 0.85, 0.96)
+			sun.light_energy = 0.56
+			sun.rotation_degrees = Vector3(-24.0, 56.0, 0.0)
+			env.ambient_light_color = Color(0.56, 0.62, 0.78)
+			env.ambient_light_energy = 0.44
+			env.tonemap_exposure = 0.88
 		"night":
 			sun.light_color = Color(0.55, 0.70, 0.98)
 			sun.light_energy = 0.36
@@ -1099,6 +1116,9 @@ func _set_npc_walk_frame(ag: Dictionary, dir4: String, frame_idx: int) -> void:
 	sp.pixel_size = float(ag["height"]) / maxf(1.0, ch)
 	sp.offset = Vector2(-cw * 0.5, 0.0)
 	sp.flip_h = flip
+	var cmat := sp.material_override as ShaderMaterial
+	if cmat != null:
+		cmat.set_shader_parameter("sprite_tex", wtex)
 
 func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 	var sp: Sprite3D = ag["sprite"]
@@ -1128,6 +1148,9 @@ func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 			# Gently pivot stationary front-facing NPCs toward the player so they visibly turn to meet your gaze!
 			var yaw_deg := clampf(rad_to_deg(atan2(dx, maxf(dz, 0.35))) * 0.42, -22.0, 22.0)
 			sp.rotation_degrees.y = yaw_deg
+			var cmat := sp.material_override as ShaderMaterial
+			if cmat != null:
+				cmat.set_shader_parameter("sprite_tex", itex)
 
 func _update_living_npcs(delta: float, t: float) -> void:
 	var base_mod := Color(1.0, 0.96, 0.89, 1.0)
@@ -1143,13 +1166,16 @@ func _update_living_npcs(delta: float, t: float) -> void:
 
 		# Crisp warm click highlight flash when clicked/tapped (shows immediately that the NPC was selected!)
 		var ht: float = float(ag.get("highlight_timer", 0.0))
+		var cur_tint := base_mod
 		if ht > 0.0:
 			ht = maxf(0.0, ht - delta)
 			ag["highlight_timer"] = ht
 			var glow_k := sin(clampf(ht / 0.52, 0.0, 1.0) * PI)
-			sp.modulate = base_mod.lerp(flash_mod, glow_k)
-		else:
-			sp.modulate = base_mod
+			cur_tint = base_mod.lerp(flash_mod, glow_k)
+		sp.modulate = cur_tint
+		var cmat := sp.material_override as ShaderMaterial
+		if cmat != null:
+			cmat.set_shader_parameter("sprite_tint", cur_tint)
 
 		node.scale.y = 1.0 + sin(t * 2.2 + phase) * 0.008
 

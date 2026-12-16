@@ -1,0 +1,538 @@
+extends CanvasLayer
+class_name CutsceneOverlay
+
+# Full-Screen Cinematic Storybook Cutscene Theater for Wildbound: Chronicles of Solara!
+# Ported faithfully from the original Wildbound story scripts & hand-painted cutscene backdrops:
+# - prologue_fracture: "THE FRACTURE OF SOLARA" (triggers on new game right beside the Sunmeadow Waystone!)
+# - chapter1_lab_bonding: "THE BONDING RITE" (triggers on first entry into Wildbound Guildhall!)
+# - chapter1_after_starter: "A BOND FORGED" (triggers right after bonding your first starter Wildkin!)
+
+signal cutscene_finished(cutscene_id: String)
+
+const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
+
+const BACKDROPS := {
+	"sunmeadow_peaceful": "res://assets/cutscenes/cutscene-sunmeadow_peaceful.jpg",
+	"sunmeadow_dawn": "res://assets/cutscenes/cutscene-sunmeadow_dawn.jpg",
+	"wayfarer_lab": "res://assets/cutscenes/cutscene-wayfarer_lab.jpg",
+	"rift_clearing": "res://assets/cutscenes/cutscene-rift_clearing.jpg",
+	"sanctum_hall": "res://assets/cutscenes/cutscene-sanctum_hall.jpg",
+}
+
+var _root: Control
+var _bg_rect: TextureRect
+var _blackout_rect: ColorRect
+var _flash_rect: ColorRect
+var _chapter_pill: Label
+var _title_lbl: Label
+var _left_portrait: TextureRect
+var _right_portrait: TextureRect
+var _left_hero_mat: ShaderMaterial
+var _right_hero_mat: ShaderMaterial
+var _showcase_row: HBoxContainer
+var _speaker_badge: Label
+var _speaker_sub: Label
+var _body_lbl: Label
+var _hint_lbl: Label
+var _next_btn: Button
+
+var _active: bool = false
+var _cur_id: String = ""
+var _beats: Array[Dictionary] = []
+var _beat_idx: int = 0
+var _full_text: String = ""
+var _shown_chars: float = 0.0
+var _shake_timer: float = 0.0
+var _opened_msec: int = 0
+var _on_complete: Callable = Callable()
+
+func _ready() -> void:
+	layer = 40
+	_build_ui()
+	visible = false
+
+func _make_box(bg: Color, border: Color, radius := 12, bw := 2, px := 16, py := 12) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = px
+	sb.content_margin_right = px
+	sb.content_margin_top = py
+	sb.content_margin_bottom = py
+	return sb
+
+func _build_ui() -> void:
+	# Solid dark backing beneath _root so dramatic screen-shake NEVER exposes village pixels at screen edges!
+	var under_bg := ColorRect.new()
+	under_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	under_bg.color = Color(0.04, 0.03, 0.05, 1.0)
+	under_bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(under_bg)
+
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_root)
+
+	# 1. Full-Bleed Cutscene Backdrop (slightly overscanned so shake stays edge-to-edge!)
+	_bg_rect = TextureRect.new()
+	_bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bg_rect.offset_left = -14
+	_bg_rect.offset_top = -14
+	_bg_rect.offset_right = 14
+	_bg_rect.offset_bottom = 14
+	_bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_bg_rect)
+
+	# Soft atmospheric letterbox shading top & bottom
+	var top_bar := ColorRect.new()
+	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_bar.offset_bottom = 68
+	top_bar.color = Color(0.05, 0.04, 0.06, 0.72)
+	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(top_bar)
+
+	var bot_dim := ColorRect.new()
+	bot_dim.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bot_dim.offset_top = -280
+	bot_dim.color = Color(0.05, 0.04, 0.06, 0.56)
+	bot_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(bot_dim)
+
+	# 2. Top Cinematic Chapter Header + Skip Button
+	var hdr := HBoxContainer.new()
+	hdr.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	hdr.offset_left = 28
+	hdr.offset_right = -28
+	hdr.offset_top = 14
+	hdr.offset_bottom = 56
+	hdr.add_theme_constant_override("separation", 14)
+	_root.add_child(hdr)
+
+	var pill_wrap := PanelContainer.new()
+	pill_wrap.add_theme_stylebox_override("panel", _make_box(Color(0.95, 0.76, 0.24), Color(1.0, 0.92, 0.62), 6, 1, 12, 4))
+	hdr.add_child(pill_wrap)
+	_chapter_pill = Label.new()
+	_chapter_pill.text = "PROLOGUE"
+	_chapter_pill.add_theme_font_size_override("font_size", 13)
+	_chapter_pill.add_theme_color_override("font_color", Color(0.12, 0.08, 0.03))
+	pill_wrap.add_child(_chapter_pill)
+
+	_title_lbl = Label.new()
+	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_lbl.add_theme_font_size_override("font_size", 19)
+	_title_lbl.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88))
+	_title_lbl.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.04))
+	_title_lbl.add_theme_constant_override("outline_size", 4)
+	hdr.add_child(_title_lbl)
+
+	var skip_btn := Button.new()
+	skip_btn.text = "Skip Cutscene >>"
+	skip_btn.add_theme_font_size_override("font_size", 13)
+	skip_btn.add_theme_color_override("font_color", Color(0.96, 0.92, 0.84))
+	skip_btn.add_theme_stylebox_override("normal", _make_box(Color(0.18, 0.14, 0.11, 0.88), Color(0.84, 0.68, 0.34), 8, 2, 12, 6))
+	skip_btn.add_theme_stylebox_override("hover", _make_box(Color(0.28, 0.22, 0.16, 0.96), Color(1.0, 0.88, 0.48), 8, 2, 12, 6))
+	skip_btn.pressed.connect(_finish_cutscene)
+	hdr.add_child(skip_btn)
+
+	# 3. Left & Right Expressive Character Bust Portraits (standing cleanly above dialogue box!)
+	_left_hero_mat = ShaderMaterial.new()
+	_left_hero_mat.shader = OutfitShader2D
+	_right_hero_mat = ShaderMaterial.new()
+	_right_hero_mat.shader = OutfitShader2D
+
+	_left_portrait = TextureRect.new()
+	_left_portrait.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_left_portrait.offset_left = 48
+	_left_portrait.offset_right = 330
+	_left_portrait.offset_top = -530
+	_left_portrait.offset_bottom = -205
+	_left_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_left_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_left_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_left_portrait)
+
+	_right_portrait = TextureRect.new()
+	_right_portrait.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_right_portrait.offset_left = -330
+	_right_portrait.offset_right = -48
+	_right_portrait.offset_top = -530
+	_right_portrait.offset_bottom = -205
+	_right_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_right_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_right_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_right_portrait)
+
+	# Optional Center 3-Starter Wildkin Showcase Strip
+	_showcase_row = HBoxContainer.new()
+	_showcase_row.set_anchors_preset(Control.PRESET_CENTER)
+	_showcase_row.offset_left = -220
+	_showcase_row.offset_right = 220
+	_showcase_row.offset_top = -110
+	_showcase_row.offset_bottom = 26
+	_showcase_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_showcase_row.add_theme_constant_override("separation", 26)
+	_showcase_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_showcase_row.visible = false
+	_root.add_child(_showcase_row)
+
+	# 4. Ornate Bottom Storybook Dialogue Box (neatly inside screen with generous bottom margin!)
+	var dlg := PanelContainer.new()
+	dlg.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	dlg.offset_left = 56
+	dlg.offset_right = -56
+	dlg.offset_top = -226
+	dlg.offset_bottom = -42
+	dlg.add_theme_stylebox_override("panel", _make_box(Color(0.11, 0.09, 0.07, 0.94), Color(0.90, 0.74, 0.34), 14, 3, 24, 16))
+	_root.add_child(dlg)
+
+	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 8)
+	dlg.add_child(dv)
+
+	var sp_row := HBoxContainer.new()
+	sp_row.add_theme_constant_override("separation", 12)
+	dv.add_child(sp_row)
+
+	_speaker_badge = Label.new()
+	_speaker_badge.add_theme_font_size_override("font_size", 21)
+	_speaker_badge.add_theme_color_override("font_color", Color(1.0, 0.88, 0.46))
+	sp_row.add_child(_speaker_badge)
+
+	_speaker_sub = Label.new()
+	_speaker_sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_speaker_sub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_speaker_sub.add_theme_font_size_override("font_size", 13)
+	_speaker_sub.add_theme_color_override("font_color", Color(0.76, 0.74, 0.66))
+	sp_row.add_child(_speaker_sub)
+
+	_body_lbl = Label.new()
+	_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_body_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body_lbl.add_theme_font_size_override("font_size", 17)
+	_body_lbl.add_theme_color_override("font_color", Color(0.97, 0.94, 0.86))
+	dv.add_child(_body_lbl)
+
+	var foot := HBoxContainer.new()
+	dv.add_child(foot)
+
+	_hint_lbl = Label.new()
+	_hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint_lbl.add_theme_font_size_override("font_size", 13)
+	_hint_lbl.add_theme_color_override("font_color", Color(0.74, 0.68, 0.56))
+	foot.add_child(_hint_lbl)
+
+	_next_btn = Button.new()
+	_next_btn.text = "Continue ->"
+	_next_btn.add_theme_font_size_override("font_size", 14)
+	_next_btn.add_theme_color_override("font_color", Color(0.98, 0.96, 0.88))
+	_next_btn.add_theme_stylebox_override("normal", _make_box(Color(0.20, 0.46, 0.24), Color(0.96, 0.82, 0.38), 8, 2, 16, 6))
+	_next_btn.add_theme_stylebox_override("hover", _make_box(Color(0.26, 0.56, 0.30), Color(1.0, 0.92, 0.52), 8, 2, 16, 6))
+	_next_btn.pressed.connect(_advance)
+	foot.add_child(_next_btn)
+
+	# 5. Dramatic Blackout & Rift Flash Overlays
+	_blackout_rect = ColorRect.new()
+	_blackout_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_blackout_rect.color = Color(0.03, 0.02, 0.05, 0.0)
+	_blackout_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_blackout_rect)
+
+	_flash_rect = ColorRect.new()
+	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash_rect.color = Color(0.88, 0.72, 1.0, 0.0)
+	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_flash_rect)
+
+func _get_cutscene_data(cs_id: String) -> Dictionary:
+	var pname := GameState.player_name
+	match cs_id:
+		"prologue_fracture":
+			return {
+				"chapter": "PROLOGUE",
+				"title": "THE FRACTURE OF SOLARA",
+				"default_bg": "sunmeadow_dawn",
+				"beats": [
+					{
+						"speaker": "Narrator", "sub": "", "accent": Color(0.96, 0.88, 0.60),
+						"bg": "sunmeadow_peaceful", "active": "center",
+						"text": "For centuries, the continent of Solara lived in quiet harmony — humans and elemental creatures called Wildkin bound together by resonant crystals known as Aether Prisms.",
+					},
+					{
+						"speaker": "Narrator", "sub": "", "accent": Color(0.82, 0.64, 1.0),
+						"bg": "sunmeadow_dawn", "active": "center", "blackout": true, "flash": true, "shake": true,
+						"text": "Until last night... when a violet rift tore open above the Celestial Summit, sending shockwaves across every ancient Waystone on the continent.",
+					},
+					{
+						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
+						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "right", "shake": true,
+						"text": "Whoa, %s — did you just see that?! The sky literally tore open over the northern peaks! Half the village just ran outside — what on earth was that shockwave?!" % pname,
+					},
+					{
+						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
+						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "right",
+						"text": "Look at the old Waystone Obelisk right here in the square — it's humming so loud you can feel it in your boots! I've never seen the runes flare like that in my entire life.",
+					},
+					{
+						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
+						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "right", "flash": true,
+						"text": "Wait a second... look down at your pocket! Isn't that the ancient stone your family has passed down for generations? It's never done anything before — and now it's glowing bright blue!",
+					},
+					{
+						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
+						"left": "hero", "left_mood": "neutral", "right": "kael", "right_mood": "neutral", "active": "right",
+						"text": "Today's our Bonding Rite anyway, and if your shard is reacting to whatever split the sky open, Guildmaster Aldric needs to see it immediately. Head up the northwest cobblestone path to the Wildbound Guildhall!",
+					},
+				],
+			}
+		"chapter1_lab_bonding":
+			return {
+				"chapter": "CHAPTER 1",
+				"title": "THE BONDING RITE",
+				"default_bg": "wayfarer_lab",
+				"beats": [
+					{
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
+						"left": "aldric", "right": "kael", "active": "left",
+						"text": "Welcome to the Wildbound Guildhall, you two. I know today is your Bonding Rite, and I'm relieved you both made it inside safely after that shockwave —",
+					},
+					{
+						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
+						"left": "aldric", "right": "kael", "right_mood": "shocked", "active": "right",
+						"text": "Guildmaster, wait — you have to see this first! Right when the sky split open, that old family stone %s has carried for generations suddenly came alive and started glowing!" % pname,
+					},
+					{
+						"speaker": "Narrator", "sub": "", "accent": Color(0.62, 0.90, 1.0),
+						"left": "aldric", "left_mood": "thinking", "right": "hero", "right_mood": "shocked", "active": "center", "flash": true,
+						"text": "You pull the ancient heirloom crystal from your pocket and hold it up. A wave of pure azure light ripples across the Guildhall floor, making every chandelier chime in resonance.",
+					},
+					{
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
+						"left": "aldric", "left_mood": "thinking", "right": "hero", "right_mood": "shocked", "active": "left",
+						"text": "Impossible... That is the Solara Heartshard — a one-of-a-kind relic chipped from the First Waystone centuries ago! Everyone thought it was lost to legend, yet it awakened in your hand!",
+					},
+					{
+						"speaker": "Commander Vex", "sub": "Syndicate of Cinders · Holo-Transmission", "accent": Color(0.98, 0.34, 0.44),
+						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "right", "flash": true, "shake": true,
+						"text": "Heh... Still clinging to dusty folklore, Aldric? The Syndicate of Cinders doesn't wait for Mythic Guardians to bless us — we will siphon their Leyline power ourselves.",
+					},
+					{
+						"speaker": "Commander Vex", "sub": "Syndicate of Cinders · Holo-Transmission", "accent": Color(0.98, 0.34, 0.44),
+						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "right",
+						"text": "Tell your little Wayfarer initiates to stay off the trails. By the time they collect their precious Sigils, Aetherion's throne will already belong to us.",
+					},
+					{
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
+						"left": "aldric", "left_mood": "serious", "right": "kael", "right_mood": "shocked", "active": "left",
+						"text": "That was Commander Vex — once a brilliant researcher of our own Order, now leader of the Syndicate of Cinders. Every Warden across Solara will need help, making today's Bonding Rite more vital than ever.",
+					},
+					{
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
+						"left": "aldric", "left_mood": "neutral", "right": "hero", "active": "left",
+						"showcase": ["bramblet", "blazeling", "morphkin"],
+						"text": "Look — Bramblet, Blazeling, and Morphkin on the pedestals are all answering the Heartshard's call! Step up to a pedestal or speak with me to bond with your first Wildkin partner!",
+					},
+				],
+			}
+		"chapter1_after_starter":
+			var sp_name: String = str(GameState.SPECIES_DB.get(GameState.starter_species, {}).get("name", "your Wildkin"))
+			return {
+				"chapter": "CHAPTER 1",
+				"title": "A BOND FORGED",
+				"default_bg": "wayfarer_lab",
+				"beats": [
+					{
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
+						"left": "aldric", "right": "hero", "active": "left", "flash": true,
+						"text": "Look at that crystal glow! The Solara Heartshard forged an instant Resonance Bond — %s is already eager to walk right beside you, %s!" % [sp_name, pname],
+					},
+					{
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
+						"left": "aldric", "right": "hero", "active": "left",
+						"text": "I've stocked your pack with Aether Prisms and healing Herb Tonics. Practice your Harvesting and Fishing around Sunmeadow Village, and weaken wild Wildkin before binding them!",
+					},
+					{
+						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
+						"left": "hero", "right": "kael", "active": "right",
+						"text": "Whoa — your shard actually lit up for %s?! I just bonded with my partner too! Train up around the village, and we'll take on the trails of Solara together!" % sp_name,
+					},
+				],
+			}
+		_:
+			return {}
+
+func play_cutscene(cs_id: String, on_complete: Callable = Callable()) -> void:
+	var data := _get_cutscene_data(cs_id)
+	if data.is_empty():
+		if on_complete.is_valid():
+			on_complete.call()
+		return
+	_cur_id = cs_id
+	_on_complete = on_complete
+	_beats.clear()
+	for b in data["beats"]:
+		_beats.append(b)
+	_beat_idx = 0
+	_chapter_pill.text = str(data["chapter"])
+	_title_lbl.text = str(data["title"])
+	_active = true
+	visible = true
+	_opened_msec = Time.get_ticks_msec()
+	_show_beat(0, str(data["default_bg"]))
+
+func _resolve_portrait(key: String, mood: String) -> Dictionary:
+	if key.is_empty() or key == "none":
+		return {"tex": null, "is_hero": false}
+	if key == "hero":
+		var preset := GameState.hero_preset
+		var path := "res://assets/sprites/portrait-%s.png" % preset
+		if mood in ["shocked", "serious"]:
+			if preset == "hero-male-1":
+				path = "res://assets/cutscenes/portrait-hero-male-1-shocked.png"
+			elif preset == "hero-female-1":
+				path = "res://assets/cutscenes/portrait-hero-female-1-shocked.png"
+		return {"tex": GameState.load_tex(path), "is_hero": true}
+	if key == "aldric":
+		var p := "res://assets/cutscenes/portrait-aldric.png"
+		if mood == "shocked": p = "res://assets/cutscenes/portrait-aldric-shocked.png"
+		elif mood == "serious": p = "res://assets/cutscenes/portrait-aldric-serious.png"
+		elif mood == "thinking": p = "res://assets/cutscenes/portrait-aldric-thinking.png"
+		return {"tex": GameState.load_tex(p), "is_hero": false}
+	if key == "kael":
+		var p := "res://assets/cutscenes/portrait-kael-shocked.png" if mood in ["shocked", "serious"] else "res://assets/cutscenes/portrait-kael.png"
+		return {"tex": GameState.load_tex(p), "is_hero": false}
+	if key == "vex":
+		return {"tex": GameState.load_tex("res://assets/cutscenes/portrait-vex.png"), "is_hero": false}
+	return {"tex": null, "is_hero": false}
+
+func _apply_portrait(rect: TextureRect, mat: ShaderMaterial, key: String, mood: String, is_active: bool) -> void:
+	var info := _resolve_portrait(key, mood)
+	var tex: Texture2D = info["tex"]
+	rect.visible = (tex != null)
+	if tex == null:
+		return
+	rect.texture = tex
+	if bool(info["is_hero"]):
+		rect.material = mat
+		GameState.apply_outfit_dye_to_material(mat, GameState.hero_preset, GameState.outfit_top_name, GameState.outfit_bottom_name, true)
+	else:
+		rect.material = null
+	rect.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_active else Color(0.56, 0.56, 0.62, 0.90)
+
+func _show_beat(idx: int, default_bg: String) -> void:
+	if idx < 0 or idx >= _beats.size():
+		_finish_cutscene()
+		return
+	var b: Dictionary = _beats[idx]
+	var bg_key: String = str(b.get("bg", default_bg))
+	if BACKDROPS.has(bg_key):
+		_bg_rect.texture = GameState.load_tex(str(BACKDROPS[bg_key]))
+
+	var active_side: String = str(b.get("active", "center"))
+	_apply_portrait(_left_portrait, _left_hero_mat, str(b.get("left", "")), str(b.get("left_mood", "neutral")), active_side == "left" or active_side == "center")
+	_apply_portrait(_right_portrait, _right_hero_mat, str(b.get("right", "")), str(b.get("right_mood", "neutral")), active_side == "right" or active_side == "center")
+
+	for c in _showcase_row.get_children():
+		c.queue_free()
+	var sc_list: Array = b.get("showcase", [])
+	_showcase_row.visible = not sc_list.is_empty()
+	for sp_id in sc_list:
+		var sp_path := "res://assets/sprites/%s.png" % str(sp_id)
+		var tr := TextureRect.new()
+		tr.custom_minimum_size = Vector2(116, 116)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture = GameState.load_tex(sp_path)
+		_showcase_row.add_child(tr)
+
+	_speaker_badge.text = str(b.get("speaker", "Narrator"))
+	_speaker_badge.add_theme_color_override("font_color", b.get("accent", Color(1.0, 0.88, 0.46)))
+	_speaker_sub.text = str(b.get("sub", ""))
+	_full_text = str(b.get("text", ""))
+	_shown_chars = 0.0
+	_body_lbl.text = ""
+	_hint_lbl.text = "Click or press Space to continue  (%d / %d)" % [idx + 1, _beats.size()]
+	_next_btn.text = "Begin ->" if idx == _beats.size() - 1 else "Continue ->"
+
+	if bool(b.get("shake", false)):
+		_shake_timer = 0.42
+	if bool(b.get("blackout", false)):
+		_blackout_rect.color.a = 1.0
+		var btw := create_tween()
+		btw.tween_property(_blackout_rect, "color:a", 0.0, 0.35).set_delay(0.14)
+	if bool(b.get("flash", false)):
+		_flash_rect.color.a = 0.82
+		var ftw := create_tween()
+		ftw.tween_property(_flash_rect, "color:a", 0.0, 0.38).set_delay(0.08)
+
+func _advance() -> void:
+	if not _active:
+		return
+	if int(_shown_chars) < _full_text.length():
+		_shown_chars = float(_full_text.length())
+		_body_lbl.text = _full_text
+		return
+	if _beat_idx + 1 < _beats.size():
+		_beat_idx += 1
+		var def_bg := str(_get_cutscene_data(_cur_id).get("default_bg", "sunmeadow_dawn"))
+		_show_beat(_beat_idx, def_bg)
+	else:
+		_finish_cutscene()
+
+func _finish_cutscene() -> void:
+	if not _active:
+		return
+	_active = false
+	visible = false
+	_root.position = Vector2.ZERO
+	var finished_id := _cur_id
+	var cb := _on_complete
+	_on_complete = Callable()
+	cutscene_finished.emit(finished_id)
+	if cb.is_valid():
+		cb.call()
+
+func _process(delta: float) -> void:
+	if not _active:
+		return
+	if int(_shown_chars) < _full_text.length():
+		_shown_chars = minf(float(_full_text.length()), _shown_chars + delta * 78.0)
+		_body_lbl.text = _full_text.substr(0, int(_shown_chars))
+	if _shake_timer > 0.0:
+		_shake_timer = maxf(0.0, _shake_timer - delta)
+		var mag := (_shake_timer / 0.42) * 9.0
+		_root.position = Vector2(randf_range(-mag, mag), randf_range(-mag, mag))
+	elif _root.position != Vector2.ZERO:
+		_root.position = Vector2.ZERO
+
+func _input(event: InputEvent) -> void:
+	if not _active:
+		return
+	if Time.get_ticks_msec() - _opened_msec < 200:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			if _next_btn.get_global_rect().has_point(mb.position):
+				return
+			# Allow Skip button click cleanly
+			for child in _root.get_children():
+				if child is HBoxContainer:
+					for sub in child.get_children():
+						if sub is Button and (sub as Button).get_global_rect().has_point(mb.position):
+							return
+			get_viewport().set_input_as_handled()
+			_advance()
+	elif event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo:
+			if ke.keycode in [KEY_SPACE, KEY_ENTER, KEY_E]:
+				get_viewport().set_input_as_handled()
+				_advance()
+			elif ke.keycode == KEY_ESCAPE:
+				get_viewport().set_input_as_handled()
+				_finish_cutscene()

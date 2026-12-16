@@ -13,6 +13,7 @@ signal mobile_vector_changed(vec: Vector2)
 signal mobile_interact_pressed
 
 const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
+const CutsceneOverlayScript := preload("res://scripts/cutscene_overlay.gd")
 
 var _location_name: String = "Sunmeadow Village"
 var _top_loc_label: Label
@@ -63,6 +64,8 @@ var _dlg_opened_msec: int = 0
 var _window_panel: PanelContainer
 var _window_title: Label
 var _window_body: VBoxContainer
+var _shop_active_tab: String = "buy"
+var _cutscene_overlay: CanvasLayer = null
 
 var _levelup_panel: PanelContainer
 var _levelup_icon: TextureRect
@@ -120,6 +123,12 @@ func _ready() -> void:
 	_build_touch_controls()
 	_setup_sfx_synth()
 
+	_cutscene_overlay = CutsceneOverlayScript.new()
+	add_child(_cutscene_overlay)
+	_cutscene_overlay.cutscene_finished.connect(func(_cid: String):
+		_set_modal_open(false)
+	)
+
 	GameState.state_changed.connect(_refresh_top_bar)
 	GameState.skill_xp_gained.connect(_on_local_skill_xp_gained)
 	GameState.skill_leveled_up.connect(_on_skill_leveled_up)
@@ -128,6 +137,15 @@ func _ready() -> void:
 
 func set_local_player_ref(p: Node3D) -> void:
 	_local_player = p
+
+func play_cutscene(cutscene_id: String, on_complete: Callable = Callable()) -> void:
+	if _cutscene_overlay == null:
+		if on_complete.is_valid():
+			on_complete.call()
+		return
+	close_all_modals()
+	_set_modal_open(true)
+	_cutscene_overlay.play_cutscene(cutscene_id, on_complete)
 
 func set_location_name(loc: String) -> void:
 	_location_name = loc
@@ -984,11 +1002,11 @@ func _render_dialogue_page() -> void:
 func _build_generic_window() -> void:
 	_window_panel = PanelContainer.new()
 	_window_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_window_panel.offset_left = -360
-	_window_panel.offset_right = 360
-	_window_panel.offset_top = -250
-	_window_panel.offset_bottom = 250
-	_window_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.15, 0.12, 0.09, 0.97), Color(0.86, 0.70, 0.36), 14, 3))
+	_window_panel.offset_left = -420
+	_window_panel.offset_right = 420
+	_window_panel.offset_top = -268
+	_window_panel.offset_bottom = 268
+	_window_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.13, 0.10, 0.08, 0.98), Color(0.88, 0.72, 0.36), 16, 3))
 	_window_panel.visible = false
 	add_child(_window_panel)
 
@@ -1214,85 +1232,307 @@ func open_skills_modal() -> void:
 		l.add_theme_color_override("font_color", Color(0.60, 0.56, 0.48))
 		card.add_child(l)
 
-func open_shop_modal(shop_title: String, stock_ids: Array[String]) -> void:
-	_open_window("%s  —  Your Gold: %d G" % [shop_title, GameState.gold])
-	var buy_lbl := Label.new()
-	buy_lbl.text = "BUY SUPPLIES"
-	buy_lbl.add_theme_font_size_override("font_size", 15)
-	buy_lbl.add_theme_color_override("font_color", Color(0.86, 0.94, 0.76))
-	_window_body.add_child(buy_lbl)
+func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
+	var low := shop_title.to_lower()
+	if "bakery" in low or "talia" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-baker-talia.png", "sub": "Freshly baked hearth pastries & travel treats"}
+	if "herb" in low or "bram" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", "sub": "Hand-brewed Wildkin tonics & natural remedies"}
+	if "grocer" in low or "claire" in low or "market" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", "sub": "Sunmeadow fresh produce, supplies & fair trade"}
+	if "outfitter" in low or "corin" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-merchant-corin.png", "sub": "Aether Prisms, fishing gear & Wayfarer essentials"}
+	return {"portrait": "", "sub": "Quality goods & fair coin for every Wayfarer"}
 
-	for item_id in stock_ids:
-		if not GameState.ITEMS_DB.has(item_id): continue
-		var meta: Dictionary = GameState.ITEMS_DB[item_id]
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		_window_body.add_child(row)
+func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = "") -> void:
+	if not active_tab.is_empty():
+		_shop_active_tab = active_tab
+	_open_window(shop_title)
 
-		var ic := TextureRect.new()
-		ic.custom_minimum_size = Vector2(32, 32)
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.texture = GameState.get_item_icon(item_id)
-		row.add_child(ic)
+	var keeper := _resolve_shop_keeper_meta(shop_title)
 
-		var l := Label.new()
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.text = "%s — %d G  (%s)" % [meta["name"], int(meta["price"]), meta["desc"]]
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD
-		row.add_child(l)
+	# 1. Official Storybook Merchant Header Card (Merchant Portrait + Flavor Sub + Gilded Gold Purse + Buy/Sell Tabs!)
+	var top_card := PanelContainer.new()
+	top_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.19, 0.15, 0.11, 0.96), Color(0.76, 0.60, 0.30), 12, 2))
+	_window_body.add_child(top_card)
 
-		var id_c: String = item_id
-		var price: int = int(meta["price"])
-		var btn := _make_btn("Buy (%dG)" % price, Color(0.20, 0.42, 0.24))
-		btn.pressed.connect(func():
-			if GameState.gold < price:
-				show_toast("Not enough Gold!")
-				return
-			GameState.gold -= price
-			GameState.add_item(id_c, 1)
-			GameState.save_game()
-			show_toast("Bought %s!" % meta["name"])
-			open_shop_modal(shop_title, stock_ids)
-		)
-		row.add_child(btn)
+	var th := HBoxContainer.new()
+	th.add_theme_constant_override("separation", 14)
+	top_card.add_child(th)
 
-	# Sell section for Fish & Harvested Fruits
-	var sell_lbl := Label.new()
-	sell_lbl.text = "\nSELL CATCHES & HARVEST"
-	sell_lbl.add_theme_font_size_override("font_size", 15)
-	sell_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.46))
-	_window_body.add_child(sell_lbl)
+	var p_path: String = str(keeper["portrait"])
+	if not p_path.is_empty():
+		var p_frame := PanelContainer.new()
+		var p_sb := _make_panel_style(Color(0.12, 0.10, 0.08), Color(0.86, 0.68, 0.34), 10, 2)
+		p_sb.content_margin_left = 4; p_sb.content_margin_right = 4; p_sb.content_margin_top = 4; p_sb.content_margin_bottom = 4
+		p_sb.shadow_size = 0
+		p_frame.add_theme_stylebox_override("panel", p_sb)
+		th.add_child(p_frame)
+		var pt := TextureRect.new()
+		pt.custom_minimum_size = Vector2(54, 54)
+		pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pt.texture = GameState.load_tex(p_path)
+		p_frame.add_child(pt)
 
-	var any_sell := false
-	for item_id in GameState.inventory.keys():
-		var qty: int = int(GameState.inventory[item_id])
-		if qty <= 0 or not GameState.ITEMS_DB.has(item_id): continue
-		var meta: Dictionary = GameState.ITEMS_DB[item_id]
-		if meta["kind"] in ["fish", "berry"]:
+	var info_v := VBoxContainer.new()
+	info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	info_v.add_theme_constant_override("separation", 4)
+	th.add_child(info_v)
+
+	var sub_l := Label.new()
+	sub_l.text = str(keeper["sub"])
+	sub_l.add_theme_font_size_override("font_size", 14)
+	sub_l.add_theme_color_override("font_color", Color(0.90, 0.85, 0.74))
+	info_v.add_child(sub_l)
+
+	# Buy / Sell Tab Strip
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 8)
+	info_v.add_child(tab_row)
+
+	var is_buy := (_shop_active_tab != "sell")
+	var buy_tab := _make_btn("Buy Supplies", Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
+	buy_tab.custom_minimum_size = Vector2(132, 32)
+	buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
+	tab_row.add_child(buy_tab)
+
+	var sell_tab := _make_btn("Sell Goods", Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
+	sell_tab.custom_minimum_size = Vector2(132, 32)
+	sell_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "sell"))
+	tab_row.add_child(sell_tab)
+
+	# Gilded Gold Purse Badge
+	var purse := PanelContainer.new()
+	var purse_sb := _make_panel_style(Color(0.24, 0.18, 0.08, 0.96), Color(0.98, 0.82, 0.34), 10, 2)
+	purse_sb.content_margin_left = 14; purse_sb.content_margin_right = 14; purse_sb.content_margin_top = 8; purse_sb.content_margin_bottom = 8
+	purse_sb.shadow_size = 0
+	purse.add_theme_stylebox_override("panel", purse_sb)
+	purse.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	th.add_child(purse)
+
+	var pv := VBoxContainer.new()
+	pv.alignment = BoxContainer.ALIGNMENT_CENTER
+	purse.add_child(pv)
+	var pl_hdr := Label.new()
+	pl_hdr.text = "YOUR GOLD"
+	pl_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pl_hdr.add_theme_font_size_override("font_size", 10)
+	pl_hdr.add_theme_color_override("font_color", Color(0.86, 0.78, 0.56))
+	pv.add_child(pl_hdr)
+	var pl_val := Label.new()
+	pl_val.text = "%d G" % GameState.gold
+	pl_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pl_val.add_theme_font_size_override("font_size", 20)
+	pl_val.add_theme_color_override("font_color", Color(1.0, 0.88, 0.38))
+	pv.add_child(pl_val)
+
+	# 2. Organized 2-Column Grid of Individual Framed Storybook Item Cards!
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	_window_body.add_child(grid)
+
+	if is_buy:
+		for item_id in stock_ids:
+			if not GameState.ITEMS_DB.has(item_id): continue
+			var meta: Dictionary = GameState.ITEMS_DB[item_id]
+			var price: int = int(meta["price"])
+			var owned: int = int(GameState.inventory.get(item_id, 0))
+			var can_afford := (GameState.gold >= price)
+
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var card_sb := _make_panel_style(Color(0.18, 0.14, 0.10, 0.96), Color(0.68, 0.54, 0.28), 11, 2)
+			card_sb.content_margin_left = 12; card_sb.content_margin_right = 12; card_sb.content_margin_top = 10; card_sb.content_margin_bottom = 10
+			card_sb.shadow_size = 3
+			card.add_theme_stylebox_override("panel", card_sb)
+			grid.add_child(card)
+
+			var cv := VBoxContainer.new()
+			cv.add_theme_constant_override("separation", 8)
+			card.add_child(cv)
+
+			var top_row := HBoxContainer.new()
+			top_row.add_theme_constant_override("separation", 10)
+			cv.add_child(top_row)
+
+			# Framed Inset Icon Slot
+			var icon_box := PanelContainer.new()
+			var ic_sb := _make_panel_style(Color(0.11, 0.09, 0.07), Color(0.56, 0.44, 0.24), 8, 1)
+			ic_sb.content_margin_left = 6; ic_sb.content_margin_right = 6; ic_sb.content_margin_top = 6; ic_sb.content_margin_bottom = 6
+			ic_sb.shadow_size = 0
+			icon_box.add_theme_stylebox_override("panel", ic_sb)
+			icon_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			top_row.add_child(icon_box)
+
+			var ic := TextureRect.new()
+			ic.custom_minimum_size = Vector2(40, 40)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.texture = GameState.get_item_icon(item_id)
+			icon_box.add_child(ic)
+
+			var txt_v := VBoxContainer.new()
+			txt_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			txt_v.add_theme_constant_override("separation", 2)
+			top_row.add_child(txt_v)
+
+			var name_row := HBoxContainer.new()
+			txt_v.add_child(name_row)
+
+			var nl := Label.new()
+			nl.text = str(meta["name"])
+			nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nl.add_theme_font_size_override("font_size", 15)
+			nl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78))
+			name_row.add_child(nl)
+
+			if owned > 0:
+				var own_l := Label.new()
+				own_l.text = "Owned: %d" % owned
+				own_l.add_theme_font_size_override("font_size", 11)
+				own_l.add_theme_color_override("font_color", Color(0.68, 0.86, 0.64))
+				name_row.add_child(own_l)
+
+			var dl := Label.new()
+			dl.text = str(meta["desc"])
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			dl.add_theme_font_size_override("font_size", 12)
+			dl.add_theme_color_override("font_color", Color(0.80, 0.76, 0.66))
+			txt_v.add_child(dl)
+
+			# Bottom Price & Buy Action Footer inside the Card!
+			var foot := HBoxContainer.new()
+			foot.add_theme_constant_override("separation", 8)
+			cv.add_child(foot)
+
+			var pr_l := Label.new()
+			pr_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pr_l.text = "Price: %d G" % price
+			pr_l.add_theme_font_size_override("font_size", 14)
+			pr_l.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36) if can_afford else Color(0.88, 0.42, 0.38))
+			foot.add_child(pr_l)
+
+			var id_c: String = item_id
+			var m_name: String = str(meta["name"])
+			var btn := _make_btn("Buy" if can_afford else "Need %dG" % price, Color(0.20, 0.48, 0.25) if can_afford else Color(0.28, 0.22, 0.18))
+			btn.custom_minimum_size = Vector2(96, 32)
+			btn.disabled = not can_afford
+			btn.pressed.connect(func():
+				if GameState.gold < price:
+					show_toast("Not enough Gold!")
+					return
+				GameState.gold -= price
+				GameState.add_item(id_c, 1)
+				GameState.save_game()
+				_play_xp_chime(true)
+				show_toast("Purchased %s for %d G!" % [m_name, price])
+				open_shop_modal(shop_title, stock_ids, "buy")
+			)
+			foot.add_child(btn)
+	else:
+		var any_sell := false
+		for item_id in GameState.inventory.keys():
+			var qty: int = int(GameState.inventory[item_id])
+			if qty <= 0 or not GameState.ITEMS_DB.has(item_id): continue
+			var meta: Dictionary = GameState.ITEMS_DB[item_id]
+			var sv: int = int(meta.get("sell", 0))
+			if sv <= 0: continue
 			any_sell = true
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 10)
-			_window_body.add_child(row)
-			var l := Label.new()
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			l.text = "%s x%d  (Sell for %d G each)" % [meta["name"], qty, int(meta["sell"])]
-			row.add_child(l)
+
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var card_sb := _make_panel_style(Color(0.18, 0.14, 0.10, 0.96), Color(0.72, 0.56, 0.26), 11, 2)
+			card_sb.content_margin_left = 12; card_sb.content_margin_right = 12; card_sb.content_margin_top = 10; card_sb.content_margin_bottom = 10
+			card_sb.shadow_size = 3
+			card.add_theme_stylebox_override("panel", card_sb)
+			grid.add_child(card)
+
+			var cv := VBoxContainer.new()
+			cv.add_theme_constant_override("separation", 8)
+			card.add_child(cv)
+
+			var top_row := HBoxContainer.new()
+			top_row.add_theme_constant_override("separation", 10)
+			cv.add_child(top_row)
+
+			var icon_box := PanelContainer.new()
+			var ic_sb := _make_panel_style(Color(0.11, 0.09, 0.07), Color(0.56, 0.44, 0.24), 8, 1)
+			ic_sb.content_margin_left = 6; ic_sb.content_margin_right = 6; ic_sb.content_margin_top = 6; ic_sb.content_margin_bottom = 6
+			ic_sb.shadow_size = 0
+			icon_box.add_theme_stylebox_override("panel", ic_sb)
+			top_row.add_child(icon_box)
+
+			var ic := TextureRect.new()
+			ic.custom_minimum_size = Vector2(40, 40)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.texture = GameState.get_item_icon(item_id)
+			icon_box.add_child(ic)
+
+			var txt_v := VBoxContainer.new()
+			txt_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			top_row.add_child(txt_v)
+
+			var nl := Label.new()
+			nl.text = "%s  x%d" % [meta["name"], qty]
+			nl.add_theme_font_size_override("font_size", 15)
+			nl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78))
+			txt_v.add_child(nl)
+
+			var vl := Label.new()
+			vl.text = "Sells for %d G each  (Total: %d G)" % [sv, sv * qty]
+			vl.add_theme_font_size_override("font_size", 12)
+			vl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
+			txt_v.add_child(vl)
+
+			var foot := HBoxContainer.new()
+			foot.alignment = BoxContainer.ALIGNMENT_END
+			foot.add_theme_constant_override("separation", 8)
+			cv.add_child(foot)
+
 			var id_s: String = item_id
-			var sv: int = int(meta["sell"])
-			var sb := _make_btn("Sell 1 (+%dG)" % sv, Color(0.45, 0.34, 0.14))
-			sb.pressed.connect(func():
+			var m_name: String = str(meta["name"])
+			var s1 := _make_btn("Sell 1 (+%dG)" % sv, Color(0.46, 0.34, 0.14))
+			s1.custom_minimum_size = Vector2(108, 30)
+			s1.pressed.connect(func():
 				if GameState.consume_item(id_s, 1):
 					GameState.gold += sv
 					GameState.save_game()
 					GameState.state_changed.emit()
-					open_shop_modal(shop_title, stock_ids)
+					_play_xp_chime(true)
+					open_shop_modal(shop_title, stock_ids, "sell")
 			)
-			row.add_child(sb)
-	if not any_sell:
-		var none_l := Label.new()
-		none_l.text = "Harvest fruit trees or fish in Sunmeadow River to sell goods here!"
-		none_l.add_theme_color_override("font_color", Color(0.72, 0.68, 0.60))
-		_window_body.add_child(none_l)
+			foot.add_child(s1)
+
+			if qty > 1:
+				var sa := _make_btn("Sell All (+%dG)" % (sv * qty), Color(0.56, 0.36, 0.12))
+				sa.custom_minimum_size = Vector2(124, 30)
+				sa.pressed.connect(func():
+					if GameState.consume_item(id_s, qty):
+						GameState.gold += sv * qty
+						GameState.save_game()
+						GameState.state_changed.emit()
+						_play_xp_chime(true)
+						show_toast("Sold %d %s for %d G!" % [qty, m_name, sv * qty])
+						open_shop_modal(shop_title, stock_ids, "sell")
+				)
+				foot.add_child(sa)
+
+		if not any_sell:
+			var empty_card := PanelContainer.new()
+			empty_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.17, 0.13, 0.09, 0.90), Color(0.52, 0.42, 0.24), 10, 1))
+			_window_body.add_child(empty_card)
+			var none_l := Label.new()
+			none_l.text = "No goods to sell right now — shake fruit trees or fish in Sunmeadow River to earn Gold!"
+			none_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			none_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+			none_l.add_theme_color_override("font_color", Color(0.80, 0.76, 0.66))
+			empty_card.add_child(none_l)
 
 # ==============================================================================
 # OSRS SKILL LEVEL-UP CELEBRATION BANNER (Stays until clicked!)

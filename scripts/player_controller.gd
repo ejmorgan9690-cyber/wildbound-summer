@@ -50,6 +50,8 @@ const INT_ORTHO_SIZE := 11.6
 var _hero_model: Node3D = null
 var _facing_yaw: float = 0.0
 var _target_ring: MeshInstance3D = null
+var _door_ring: MeshInstance3D = null
+var _door_walk_cooldown: float = 0.0
 var _step_dust: CPUParticles3D = null
 
 # Wildkin Follower
@@ -107,6 +109,29 @@ func _ready() -> void:
 	_target_ring.visible = false
 	_target_ring.top_level = true
 	add_child(_target_ring)
+
+	# Dedicated Centered Upright Gold Door Circle (locks right in the middle of a clicked building door!)
+	_door_ring = MeshInstance3D.new()
+	_door_ring.name = "DoorClickRing"
+	var dtorus := TorusMesh.new()
+	dtorus.inner_radius = 0.34
+	dtorus.outer_radius = 0.44
+	dtorus.rings = 24
+	dtorus.ring_segments = 8
+	_door_ring.mesh = dtorus
+	var drmat := StandardMaterial3D.new()
+	drmat.albedo_color = Color(1.0, 0.90, 0.36, 0.95)
+	drmat.emission_enabled = true
+	drmat.emission = Color(1.0, 0.82, 0.24)
+	drmat.emission_energy_multiplier = 2.0
+	drmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drmat.no_depth_test = true
+	_door_ring.material_override = drmat
+	_door_ring.rotation_degrees = Vector3(72.0, 0.0, 0.0) # Upright facing camera parallel to painted door!
+	_door_ring.visible = false
+	_door_ring.top_level = true
+	add_child(_door_ring)
 
 	# Grounded Footstep Dust Puffs (triggers on boot strike frames — eliminates floating/skating feel!)
 	_step_dust = CPUParticles3D.new()
@@ -279,8 +304,11 @@ func reset_navigation() -> void:
 	velocity = Vector3.ZERO
 	is_sitting = false
 	current_bench = {}
+	_door_walk_cooldown = 1.15
 	if _target_ring != null:
 		_target_ring.visible = false
+	if _door_ring != null:
+		_door_ring.visible = false
 	if _hero_model != null:
 		_hero_model.set_locomotion(0.0, false, false)
 
@@ -460,8 +488,10 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	if is_sitting:
 		stand_up_from_bench()
 
-	# 1. Screen-Space Direct NPC Body Click Check FIRST (clicking hat, face, torso, OR boots always hits the NPC!)
+	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Portal!
 	var clicked_obj := _find_screen_clicked_npc(screen_pos)
+	if clicked_obj.is_empty():
+		clicked_obj = _find_screen_clicked_door(screen_pos)
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_portal(screen_pos)
 	var hit_pos := Vector3.ZERO
@@ -490,6 +520,26 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		var ring_y: float = float(clicked_obj.get("pos_y", maxf(hit_pos.y, 0.0)))
 		var clicked_kind := str(clicked_obj.get("kind", ""))
 
+		# For Building Doors: lock the glowing upright gold circle DEAD-CENTER on the painted door!
+		if clicked_kind == "door":
+			var d_data: Dictionary = clicked_obj.get("door_data", {})
+			var door_cy: float = float(d_data.get("door_y", 1.08))
+			if _target_ring != null:
+				_target_ring.visible = false
+			if _door_ring != null:
+				_door_ring.global_position = Vector3(ring_xz.x, ring_y + door_cy, ring_xz.y + 0.16)
+				_door_ring.visible = true
+			var p_xz_d := Vector2(global_position.x, global_position.z)
+			if p_xz_d.distance_to(walk_xz) <= 0.95 or p_xz_d.distance_to(ring_xz) <= 1.25:
+				_execute_interaction(clicked_obj)
+				return
+			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
+			_pending_interact = clicked_obj
+			return
+
+		if _door_ring != null:
+			_door_ring.visible = false
+
 		# For Interior Exit Rugs & Staircases: if already standing on/near the rug or steps, trigger immediately!
 		if clicked_kind in ["exit_door", "stairs_up", "stairs_down"]:
 			var p_xz0 := Vector2(global_position.x, global_position.z)
@@ -516,13 +566,15 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		var dest := Vector3(walk_xz.x, ring_y, walk_xz.y)
 		_set_click_destination(dest)
 		_pending_interact = clicked_obj
-		# Place glowing gold click ring directly on the NPC's feet / target doorstep!
+		# Place glowing gold click ring directly on the NPC's feet / target spot!
 		_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.06, ring_xz.y)
 		_target_ring.visible = true
 		return
 
 	# Normal ground click-to-move with road-aware A* pathfinding!
 	_pending_interact = {}
+	if _door_ring != null:
+		_door_ring.visible = false
 	_set_click_destination(hit_pos)
 	_target_ring.global_position = hit_pos + Vector3(0.0, 0.06, 0.0)
 	_target_ring.visible = true
@@ -574,6 +626,40 @@ func _find_screen_clicked_npc(screen_pos: Vector2) -> Dictionary:
 				best = item
 	return best
 
+# Strict painted-doorway hit test: ONLY clicking directly on a building's actual door enters the building!
+func _find_screen_clicked_door(screen_pos: Vector2) -> Dictionary:
+	if _camera == null or is_interior_mode:
+		return {}
+	var best: Dictionary = {}
+	var best_score := 99999.0
+	for item in interactables:
+		if str(item.get("kind", "")) != "door":
+			continue
+		var pos_xz: Vector2 = item["pos_xz"]
+		var py: float = float(item.get("pos_y", 0.0))
+		var d_data: Dictionary = item.get("door_data", {})
+		var dw: float = float(d_data.get("door_w", 1.20))
+		var dh: float = float(d_data.get("door_h", 1.95))
+		var bot_w := Vector3(pos_xz.x, py, pos_xz.y)
+		var top_w := Vector3(pos_xz.x, py + dh, pos_xz.y)
+		var right_w := Vector3(pos_xz.x + dw * 0.5, py + dh * 0.5, pos_xz.y)
+		if _camera.is_position_behind(bot_w):
+			continue
+		var bot_s := _camera.unproject_position(bot_w)
+		var top_s := _camera.unproject_position(top_w)
+		var right_s := _camera.unproject_position(right_w)
+		var cx := (bot_s.x + top_s.x) * 0.5
+		var half_w := clampf(absf(right_s.x - cx), 14.0, 56.0)
+		var min_y := minf(top_s.y, bot_s.y) - 4.0
+		var max_y := maxf(top_s.y, bot_s.y) + 6.0
+		if absf(screen_pos.x - cx) <= half_w and screen_pos.y >= min_y and screen_pos.y <= max_y:
+			var center_s := Vector2(cx, (min_y + max_y) * 0.5)
+			var score := screen_pos.distance_to(center_s)
+			if score < best_score:
+				best_score = score
+				best = item
+	return best
+
 func _find_screen_clicked_portal(screen_pos: Vector2) -> Dictionary:
 	if _camera == null or not is_interior_mode:
 		return {}
@@ -610,6 +696,9 @@ func _find_clicked_interactable(hit_pos: Vector3) -> Dictionary:
 	var best_d := 999.0
 	var hp_xz := Vector2(hit_pos.x, hit_pos.z)
 	for item in interactables:
+		# Building doors require clicking directly on the painted door (never accidental clicks on the front yard!)
+		if str(item.get("kind", "")) == "door":
+			continue
 		var pos_xz: Vector2 = item["pos_xz"]
 		var click_r: float = float(item.get("click_radius", 2.0))
 		var d := hp_xz.distance_to(pos_xz)
@@ -668,6 +757,8 @@ func _execute_interaction(target: Dictionary) -> void:
 	_has_click_target = false
 	_pending_interact = {}
 	_target_ring.visible = false
+	if _door_ring != null:
+		_door_ring.visible = false
 	if str(target.get("kind", "")) == "bench":
 		sit_on_bench(target["bench_data"])
 		return
@@ -677,23 +768,32 @@ func _execute_interaction(target: Dictionary) -> void:
 
 func _physics_process(delta: float) -> void:
 	var move_dir := Vector2.ZERO
+	var manual_move := false
+	if _door_walk_cooldown > 0.0:
+		_door_walk_cooldown = maxf(0.0, _door_walk_cooldown - delta)
 
 	if not input_locked:
 		var kb := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		if kb.length() > 0.08:
 			move_dir = kb
+			manual_move = true
 			_has_click_target = false
 			_path_waypoints.clear()
 			_pending_interact = {}
 			_target_ring.visible = false
+			if _door_ring != null:
+				_door_ring.visible = false
 			if is_sitting:
 				stand_up_from_bench()
 		elif mobile_move_vec.length() > 0.08:
 			move_dir = mobile_move_vec
+			manual_move = true
 			_has_click_target = false
 			_path_waypoints.clear()
 			_pending_interact = {}
 			_target_ring.visible = false
+			if _door_ring != null:
+				_door_ring.visible = false
 			if is_sitting:
 				stand_up_from_bench()
 		elif _has_click_target and not is_sitting:
@@ -745,6 +845,21 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -0.25
 
 	move_and_slide()
+
+	# Keyboard / Arrow / Touch D-Pad walk-straight-into-door entry (strictly right up against the painted door!)
+	if manual_move and not is_interior_mode and not input_locked and _door_walk_cooldown <= 0.0 and move_dir.length() > 0.25:
+		var p_xz_k := Vector2(global_position.x, global_position.z)
+		var m_n := move_dir.normalized()
+		for item in interactables:
+			if str(item.get("kind", "")) != "door":
+				continue
+			var d_xz: Vector2 = item["pos_xz"]
+			var to_door := d_xz - p_xz_k
+			var dist := to_door.length()
+			if dist <= 1.45 and dist > 0.01 and m_n.dot(to_door / dist) > 0.52:
+				_door_walk_cooldown = 1.25
+				_execute_interaction(item)
+				return
 
 	# World boundary & Riverbank Water Safety Guard (bridges sit at y >= 0.05 so crossing bridges works seamlessly!)
 	if not is_interior_mode:

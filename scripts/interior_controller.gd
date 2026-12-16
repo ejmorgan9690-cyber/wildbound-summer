@@ -9,6 +9,7 @@ extends Node3D
 const PlayerScript := preload("res://scripts/player_controller.gd")
 const HudScript := preload("res://scripts/hud_controller.gd")
 const InteriorPathfinderScript := preload("res://scripts/interior_pathfinder.gd")
+const CrispCharShader := preload("res://shaders/crisp_character_3d.gdshader")
 
 const INT_ORTHO_SIZE := 11.6
 const INT_ASPECT := 16.0 / 9.0
@@ -66,6 +67,17 @@ func _ready() -> void:
 	player.interactable_clicked.connect(_on_interactable_clicked)
 
 	_load_floor(1, Vector2(-1.0, -1.0))
+
+	# Trigger Chapter 1 Guildhall Bonding Rite Cutscene (Solara Heartshard + Commander Vex Holo-Transmission!) on first visit!
+	if _int_id == "wayfarer_lab" and not bool(GameState.flags.get("seen_guildhall_cutscene", false)):
+		call_deferred("_trigger_guildhall_cutscene")
+
+func _trigger_guildhall_cutscene() -> void:
+	hud.play_cutscene("chapter1_lab_bonding", func():
+		GameState.flags["seen_guildhall_cutscene"] = true
+		GameState.save_game()
+		hud.show_toast("Step up to a Starter Pedestal or speak with Guildmaster Aldric to bond with your first Wildkin!")
+	)
 
 func _uv_to_world(u: float, v: float) -> Vector3:
 	var world_w := INT_ORTHO_SIZE * INT_ASPECT
@@ -384,6 +396,11 @@ func _place_npc_uv(npc_key: String, sprite_path: String, u: float, v: float, hei
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	sp.modulate = Color(1.0, 0.96, 0.90, 1.0)
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cmat := ShaderMaterial.new()
+	cmat.shader = CrispCharShader
+	cmat.set_shader_parameter("sprite_tex", tex)
+	cmat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.90))
+	sp.material_override = cmat
 	holder.add_child(sp)
 
 	var ao := MeshInstance3D.new()
@@ -1007,7 +1024,14 @@ func _complete_bonding(sp_id: String) -> void:
 		if str(it.get("kind", "")) != "starter_pedestal":
 			kept.append(it)
 	player.interactables = kept
-	hud.show_toast("Bonded with %s! %s is now following behind you!" % [GameState.SPECIES_DB[sp_id]["name"], GameState.SPECIES_DB[sp_id]["name"]])
+	if not bool(GameState.flags.get("seen_bond_cutscene", false)):
+		GameState.flags["seen_bond_cutscene"] = true
+		GameState.save_game()
+		hud.play_cutscene("chapter1_after_starter", func():
+			hud.show_toast("Bonded with %s! %s is now walking right beside you!" % [GameState.SPECIES_DB[sp_id]["name"], GameState.SPECIES_DB[sp_id]["name"]])
+		)
+	else:
+		hud.show_toast("Bonded with %s! %s is now following behind you!" % [GameState.SPECIES_DB[sp_id]["name"], GameState.SPECIES_DB[sp_id]["name"]])
 
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
@@ -1046,9 +1070,15 @@ func _process(delta: float) -> void:
 		var sp := nnode.get_node_or_null("Sprite") as Sprite3D if nnode else null
 		if rem <= 0.0:
 			_npc_flash_timers.erase(nkey)
-			if sp: sp.modulate = base_mod
+			if sp:
+				sp.modulate = base_mod
+				var cm0 := sp.material_override as ShaderMaterial
+				if cm0 != null: cm0.set_shader_parameter("sprite_tint", base_mod)
 		else:
 			_npc_flash_timers[nkey] = rem
 			if sp:
 				var k := sin(clampf(rem / 0.50, 0.0, 1.0) * PI)
-				sp.modulate = base_mod.lerp(flash_mod, k)
+				var tint := base_mod.lerp(flash_mod, k)
+				sp.modulate = tint
+				var cm1 := sp.material_override as ShaderMaterial
+				if cm1 != null: cm1.set_shader_parameter("sprite_tint", tint)
