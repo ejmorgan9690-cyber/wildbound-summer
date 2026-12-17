@@ -178,7 +178,7 @@ const FISHING_BAIT_DEFS: Dictionary = {
 	"none": {
 		"id": "none", "name": "Bare Hook", "short": "Bare", "fish_chance": 0.75, "bite_bonus": 0.00,
 		"high_tier_boost": 0.00, "trophy_bonus": 0.000, "habitats": [],
-		"tagline": "No Bait • Very low snag odds — add bait for real bites!", "accent": Color(0.64, 0.68, 0.74),
+		"tagline": "No Bait • 5% Snag (25% w/ Solara Apex) — Add bait!", "accent": Color(0.64, 0.68, 0.74),
 	},
 	"bread_crumb": {
 		"id": "bread_crumb", "name": "Bread Crumbs", "short": "Bread", "fish_chance": 1.00, "bite_bonus": 0.08,
@@ -268,7 +268,7 @@ const ITEMS_DB: Dictionary = {
 	"grandmaster_rod": {"name": "Grandmaster Aether Rod", "desc": "Tier 17 Rod (Lv. 80) — Violet-gold Aether aura, 1.70x pace, +555% higher-tier, +17.2% Trophy.", "price": 30000, "sell": 0, "kind": "tool", "min_fishing_level": 80, "unique_tool": true},
 	"leviathan_rod": {"name": "Leviathan Spine Rod", "desc": "Tier 18 Rod (Lv. 85) — Bioluminescent ocean aura, 1.74x pace, +595% higher-tier, +18.4% Trophy.", "price": 39000, "sell": 0, "kind": "tool", "min_fishing_level": 85, "unique_tool": true},
 	"celestial_rod": {"name": "Celestial Current Rod", "desc": "Tier 19 Rod (Lv. 90) — Orbiting starlight aura, 1.78x pace, +635% higher-tier, +19.6% Trophy.", "price": 50000, "sell": 0, "kind": "tool", "min_fishing_level": 90, "unique_tool": true},
-	"solara_apex_rod": {"name": "Solara Apex Rod", "desc": "Tier 20 Rod (Lv. 95) — Legendary gold-cyan Waystone aura, 1.82x pace, +680% higher-tier, +21.0% Trophy!", "price": 64000, "sell": 0, "kind": "tool", "min_fishing_level": 95, "unique_tool": true},
+	"solara_apex_rod": {"name": "Solara Apex Rod", "desc": "Tier 20 Rod (Lv. 95) — APEX PASSIVE: 25% Bare Hook Snag (5x normal!) • 1.82x pace, +680% higher-tier, +21% Trophy!", "price": 64000, "sell": 0, "kind": "tool", "min_fishing_level": 95, "unique_tool": true},
 	# 9 Purchasable Baits with Habitat Synergy, Fish/Wildkin Mix & High-Tier Boosts
 	"bread_crumb": {"name": "Bread Crumbs", "desc": "100% Fish (River/Pond) — Affordable rookie bait with +12% higher-tier lift.", "price": 2, "sell": 1, "kind": "bait"},
 	"river_worm": {"name": "River Worms", "desc": "100% Fish (River/Lake) — Classic live worms with +35% higher-tier & +1.2% Trophy odds.", "price": 5, "sell": 2, "kind": "bait"},

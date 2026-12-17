@@ -22,14 +22,12 @@ const TEX_HELD_ROD := "res://assets/sprites/prop-held-fishing-rod.png"
 const TOOL_SHEETS := {
 	"hero-male-1": {
 		"fishing_rod": {
-			"idle_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_idle_8dir.png",
+			"idle_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_idle_8dir.png",
 			"idle_cell": Vector2i(760, 600),
-			"walk_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down.png",
+			"walk_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down.png",
 			"walk_cell": Vector2i(760, 600),
-			"cast_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_cast.png",
+			"cast_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_cast.png",
 			"cast_cell": Vector2i(620, 440),
-			# Calibrated exact pixel (dx_from_center, dy_from_bottom) for each of the 4 cast poses:
-			# 0=Down, 1=Down-Right, 2=Right, 3=Up
 			"cast_tips": [Vector2(124.0, 318.0), Vector2(161.0, 319.0), Vector2(188.0, 334.0), Vector2(94.0, 340.0)],
 		},
 	},
@@ -103,14 +101,14 @@ const ROD_VISUAL_STYLES := {
 	"solara_apex_rod":  {"shaft": Color(1.00, 0.90, 0.56), "reel": Color(0.34, 0.94, 1.00), "glow": Color(1.00, 0.86, 0.34), "metal": 0.82, "gstr": 1.10, "fx": 5.0, "tip_s": 0.48, "reel_s": 0.34, "motes": 18, "orbit": 2, "light": 0.86},
 }
 const ROD_WALK_SHEETS := {
-	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down.png", "frames": 6, "flip": false},
-	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down_right.png", "frames": 4, "flip": false},
-	"right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_right.png", "frames": 6, "flip": false},
-	"up_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_up_right.png", "frames": 4, "flip": false},
-	"up": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_up.png", "frames": 6, "flip": false},
-	"up_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_up_left.png", "frames": 4, "flip": false},
-	"left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_left.png", "frames": 6, "flip": false},
-	"down_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down_left.png", "frames": 4, "flip": false},
+	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down.png", "frames": 6, "flip": false},
+	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down_right.png", "frames": 4, "flip": false},
+	"right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_right.png", "frames": 6, "flip": false},
+	"up_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_up_right.png", "frames": 4, "flip": false},
+	"up": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_up.png", "frames": 6, "flip": false},
+	"up_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_up_left.png", "frames": 4, "flip": false},
+	"left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_left.png", "frames": 6, "flip": false},
+	"down_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down_left.png", "frames": 4, "flip": false},
 }
 const WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_down.png", "frames": 6, "flip": false},
@@ -146,9 +144,11 @@ const SIT_CELL := {
 }
 
 const OutfitShader3D := preload("res://shaders/outfit_recolor_3d.gdshader")
+const PaintedRodShader3D := preload("res://shaders/painted_rod_3d.gdshader")
 
 var _sprite: Sprite3D
 var _tool_sprite: Sprite3D
+var _rod_mat: ShaderMaterial
 var _outfit_mat: ShaderMaterial
 var _shadow_disc: MeshInstance3D
 var _tex_cache: Dictionary = {}
@@ -204,21 +204,24 @@ func _ready() -> void:
 	_sprite.material_override = _outfit_mat
 	add_child(_sprite)
 
-	# Modular Hand-Held Tool Sprite (Fishing Rod / future Woodcutting Axes!)
-	# Child of _sprite so it inherits exact -18 deg tilt, stride bounce, momentum lean, and breathing —
-	# keeping the hero's 8-directional 6-frame walking animation 100% identical whether holding a tool or not!
+	# High-Res Hand-Painted 20-Tier Concept Rod Sprite!
+	# Renders the ACTUAL custom painted concept art (bone, coral, wings, lightning, serpent fins, celestial rings, Solara sun-crest)
+	# directly in the hero's raised right hand — inheriting exact -18 deg tilt, walk bounce, lean, and breathing!
 	_tool_sprite = Sprite3D.new()
 	_tool_sprite.name = "HeldToolSprite"
 	_tool_sprite.centered = false
-	_tool_sprite.offset = Vector2(-86.0, -104.0)
-	_tool_sprite.pixel_size = 0.0033
+	_tool_sprite.offset = Vector2(-56.0, -56.0)
+	_tool_sprite.pixel_size = 0.0063
 	_tool_sprite.shaded = true
 	_tool_sprite.double_sided = true
-	_tool_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_tool_sprite.alpha_scissor_threshold = 0.40
+	_tool_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	_tool_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_tool_sprite.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	_tool_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_tool_sprite.visible = false
+	_rod_mat = ShaderMaterial.new()
+	_rod_mat.shader = PaintedRodShader3D
+	_rod_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	_tool_sprite.material_override = _rod_mat
 	_sprite.add_child(_tool_sprite)
 
 	# Grounded soft Contact AO oval right under his boots so he NEVER looks floating!
@@ -375,36 +378,36 @@ func _get_rod_style() -> Dictionary:
 func _apply_rod_style_uniforms() -> void:
 	var st: Dictionary = _get_rod_style()
 	if _outfit_mat != null:
-		_outfit_mat.set_shader_parameter("rod_shaft_col", st["shaft"])
-		_outfit_mat.set_shader_parameter("rod_reel_col", st["reel"])
-		_outfit_mat.set_shader_parameter("rod_glow_col", st["glow"])
-		_outfit_mat.set_shader_parameter("rod_metallic", float(st["metal"]))
-		_outfit_mat.set_shader_parameter("rod_glow_strength", float(st["gstr"]))
-		_outfit_mat.set_shader_parameter("rod_fx_style", float(st["fx"]))
+		_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+	if _tool_sprite != null:
+		var rod_tex := _get_tex("res://assets/sprites/rods_hi/rod_hi-%s.png" % _active_rod_id)
+		if rod_tex == null:
+			rod_tex = _get_tex(TEX_HELD_ROD)
+		_tool_sprite.texture = rod_tex
+		if _rod_mat != null and rod_tex != null:
+			_rod_mat.set_shader_parameter("sprite_tex", rod_tex)
+			_rod_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+			_rod_mat.set_shader_parameter("metallic_sheen", float(st["metal"]))
+			_rod_mat.set_shader_parameter("glow_strength", float(st["gstr"]))
+			_rod_mat.set_shader_parameter("fx_style", float(st["fx"]))
+			_rod_mat.set_shader_parameter("glow_tint", st["glow"])
 	if _rod_vfx_root == null:
 		return
 	var gstr := float(st["gstr"])
 	var glow_c: Color = st["glow"]
-	var reel_c: Color = st["reel"]
 	var has_fx := gstr > 0.01
-	var tip_s := float(st["tip_s"])
-	var reel_s := float(st["reel_s"])
-	_rod_tip_halo.scale = Vector3.ONE * maxf(0.01, tip_s * 1.45)
-	_rod_tip_core.scale = Vector3.ONE * maxf(0.01, tip_s * 1.15)
-	_rod_reel_halo.scale = Vector3.ONE * maxf(0.01, reel_s * 1.30)
-	if _rod_tip_halo.material_override is StandardMaterial3D:
-		(_rod_tip_halo.material_override as StandardMaterial3D).albedo_color = Color(glow_c.r, glow_c.g, glow_c.b, 0.88)
-	if _rod_tip_core.material_override is StandardMaterial3D:
-		(_rod_tip_core.material_override as StandardMaterial3D).albedo_color = Color(minf(1.0, glow_c.r + 0.25), minf(1.0, glow_c.g + 0.25), minf(1.0, glow_c.b + 0.25), 0.72)
-	if _rod_reel_halo.material_override is StandardMaterial3D:
-		(_rod_reel_halo.material_override as StandardMaterial3D).albedo_color = Color(reel_c.r, reel_c.g, reel_c.b, 0.74)
+	# Keep 3D prestige VFX ultra-refined (NO puffy blobs hiding the painted art!) — tiny delicate motes & subtle night light!
+	_rod_tip_halo.visible = false
+	_rod_tip_core.visible = false
+	_rod_reel_halo.visible = false
 
 	var m_cnt := int(st["motes"])
 	if m_cnt > 0:
-		_rod_motes.amount = m_cnt
-		_rod_motes.color = Color(glow_c.r, glow_c.g, glow_c.b, 0.92)
+		_rod_motes.amount = mini(14, maxi(4, m_cnt - 2))
+		_rod_motes.scale_amount_min = 0.35
+		_rod_motes.scale_amount_max = 0.65
+		_rod_motes.color = Color(glow_c.r, glow_c.g, glow_c.b, 0.90)
 		if int(st["orbit"]) == 2:
-			# Solara Apex dual-color prismatic gold-to-cyan motes!
 			var grad := Gradient.new()
 			grad.set_color(0, Color(1.0, 0.92, 0.45, 0.95))
 			grad.add_point(0.5, Color(0.36, 0.96, 1.0, 0.85))
@@ -426,7 +429,16 @@ func _apply_rod_style_uniforms() -> void:
 	var le := float(st["light"])
 	_rod_aura_light.visible = has_fx and le > 0.01
 	_rod_aura_light.light_color = glow_c
-	_rod_aura_light.light_energy = le
+	_rod_aura_light.light_energy = le * 0.72
+
+func _get_held_rod_tip_local_on_sprite() -> Vector3:
+	if _tool_sprite == null or not _tool_sprite.visible:
+		return Vector3(0.6, 1.9, 0.0)
+	var is_left := _tool_sprite.flip_h
+	# Pixel (236, 20) from top-left = (236, 236) from bottom-left on 256x256; flipped = (20, 236)
+	var tip_px := Vector2(20.0 if is_left else 236.0, 236.0)
+	var local_rod := Vector3((tip_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (tip_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
+	return _tool_sprite.transform * local_rod
 
 func _update_rod_prestige_vfx(delta: float) -> void:
 	if _rod_vfx_root == null:
@@ -439,51 +451,13 @@ func _update_rod_prestige_vfx(delta: float) -> void:
 	if not show_fx:
 		return
 	_vfx_time += delta
-	var px_size := WORLD_STAND_H / float(CELL_H)
-	var tip_px := Vector2(257.0, 492.0)
-	var reel_px := Vector2(-14.0, 326.0)
-	var flip_h := false
-	if _is_fishing or _state == "Fish":
-		var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
-		var cc: Array = CAST_CELL.get(_dir8, [0, false])
-		var idx := int(cc[0])
-		flip_h = bool(cc[1])
-		if preset_tools.has("fishing_rod"):
-			var tips: Array = preset_tools["fishing_rod"].get("cast_tips", [])
-			if idx >= 0 and idx < tips.size():
-				tip_px = tips[idx]
-		if idx >= 0 and idx < ROD_CAST_REELS.size():
-			reel_px = ROD_CAST_REELS[idx]
-	else:
-		tip_px = ROD_IDLE_TIPS.get(_dir8, Vector2(257.0, 492.0))
-		reel_px = ROD_IDLE_REELS.get(_dir8, Vector2(-14.0, 326.0))
-		flip_h = false
-
-	var tx := (-tip_px.x if flip_h else tip_px.x) * px_size
-	var ty := tip_px.y * px_size
-	var rx := (-reel_px.x if flip_h else reel_px.x) * px_size
-	var ry := reel_px.y * px_size
-	_rod_tip_anchor.position = Vector3(tx, ty, 0.045)
-	_rod_reel_anchor.position = Vector3(rx, ry, 0.045)
-
-	var tip_s := float(st["tip_s"])
-	var fx_id := float(st["fx"])
-	var pulse := 0.88 + sin(_vfx_time * 4.2) * 0.16
-	if fx_id > 1.5 and fx_id < 2.5:
-		# Stormglass crisp electric flicker!
-		pulse = 0.78 + pow(absf(sin(_vfx_time * 11.0)), 3.0) * 0.45
-	elif fx_id > 4.5:
-		# Solara Apex radiant breathing sun-crest!
-		pulse = 0.94 + sin(_vfx_time * 3.8) * 0.20
-	_rod_tip_halo.scale = Vector3.ONE * (tip_s * 0.88 * pulse)
-	_rod_tip_core.scale = Vector3.ONE * (tip_s * 0.56 * (0.92 + sin(_vfx_time * 5.6) * 0.12))
-	_rod_reel_halo.scale = Vector3.ONE * (float(st["reel_s"]) * 0.58 * (0.86 + sin(_vfx_time * 3.4 + 1.2) * 0.18))
-
+	var tip_local := _get_held_rod_tip_local_on_sprite()
+	_rod_tip_anchor.position = tip_local + Vector3(0.0, 0.0, 0.03)
 	if _rod_orbit_root.visible:
 		var ang := _vfx_time * (2.6 if int(st["orbit"]) == 2 else 2.1)
-		var rad := 0.18 if int(st["orbit"]) == 2 else 0.15
-		_rod_orbit_a.position = Vector3(cos(ang) * rad, sin(ang) * rad * 0.72, sin(ang) * 0.05)
-		_rod_orbit_b.position = Vector3(cos(ang + PI) * rad, sin(ang + PI) * rad * 0.72, sin(ang + PI) * 0.05)
+		var rad := 0.16 if int(st["orbit"]) == 2 else 0.13
+		_rod_orbit_a.position = Vector3(cos(ang) * rad, sin(ang) * rad * 0.72, sin(ang) * 0.04)
+		_rod_orbit_b.position = Vector3(cos(ang + PI) * rad, sin(ang + PI) * rad * 0.72, sin(ang + PI) * 0.04)
 
 func _get_tex(path: String) -> Texture2D:
 	if _tex_cache.has(path):
@@ -564,30 +538,18 @@ func set_fishing_pose(enabled: bool) -> void:
 		_apply_frame()
 
 func get_rod_tip_world_pos() -> Vector3:
-	# Compute exact 3D world position of the hero's fishing rod tip (matches Sprite3D tilt & flip_h!)
+	# Compute exact 3D world position of the actual mounted high-res painted rod tip!
+	if _tool_sprite != null and _tool_sprite.visible and _sprite != null:
+		return _sprite.global_transform * _get_held_rod_tip_local_on_sprite()
 	var px_size := WORLD_STAND_H / float(CELL_H)
 	var dx_px := 150.0
 	var dy_px := 315.0
 	var flip_h := false
-	var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
-	if preset_tools.has("fishing_rod"):
-		var fdata: Dictionary = preset_tools["fishing_rod"]
-		var cc: Array = CAST_CELL.get(_dir8, [0, false])
-		var idx := int(cc[0])
-		flip_h = bool(cc[1])
-		var tips: Array = fdata.get("cast_tips", [])
-		if idx >= 0 and idx < tips.size():
-			var tp: Vector2 = tips[idx]
-			dx_px = tp.x
-			dy_px = tp.y
-	else:
-		# Clean generic fallback offset for future presets before custom cast sheets are added
-		var cc2: Array = CAST_CELL.get(_dir8, [0, false])
-		flip_h = bool(cc2[1])
+	var cc2: Array = CAST_CELL.get(_dir8, [0, false])
+	flip_h = bool(cc2[1])
 	var local_x := (-dx_px if flip_h else dx_px) * px_size
 	var local_y := dy_px * px_size
 	var tilt_rad := deg_to_rad(0.0 if _preview_flat else TILT_X_DEG)
-	# Sprite3D rotates around local X by TILT_X_DEG (-18 deg tilts top slightly toward -Z)
 	var base_y := 0.0 if _preview_flat else -0.04
 	var local_pt := Vector3(local_x, base_y + local_y * cos(tilt_rad), local_y * sin(tilt_rad))
 	return global_transform * local_pt
@@ -661,60 +623,74 @@ func _dir8_to_dir4(d8: String) -> String:
 func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	if _tool_sprite == null:
 		return
-	var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
-	# Presets registered in TOOL_SHEETS use genuine hand-painted over-the-shoulder rod sheets;
-	# _tool_sprite stays hidden for them and acts as fallback only for other presets!
-	var has_custom_rod := preset_tools.has("fishing_rod")
-	var show_rod := (_active_tool_kind == "fishing_rod") and (not has_custom_rod) and (not _is_fishing) and (_state != "Fish") and (_state != "Sit") and (not _preview_flat)
+	var show_rod := (_is_fishing or _active_tool_kind == "fishing_rod") and (_state != "Sit") and (not _preview_flat)
 	_tool_sprite.visible = show_rod
 	if not show_rod:
 		return
 	if _tool_sprite.texture == null:
-		_tool_sprite.texture = _get_tex(TEX_HELD_ROD)
-	# Exact hand-grip anchor & natural carry angle across all 8 directions!
-	# (scale.x = +1 points rod RIGHT, scale.x = -1 mirrors cleanly around exact hand-grip pivot to point LEFT!)
-	var pos := Vector3(0.24, 0.96, 0.035)
-	var rot_z := 50.0
-	var sx := 1.0
-	match _dir8:
-		"down":
-			pos = Vector3(0.25, 0.95, 0.038)
-			rot_z = 54.0
-			sx = 1.0
-		"down_right":
-			pos = Vector3(0.18, 0.97, 0.038)
-			rot_z = 42.0
-			sx = 1.0
-		"right":
-			pos = Vector3(0.10, 0.97, 0.038)
-			rot_z = 35.0
-			sx = 1.0
-		"up_right":
-			pos = Vector3(0.20, 0.98, -0.032)
-			rot_z = 48.0
-			sx = 1.0
-		"up":
-			pos = Vector3(0.25, 0.97, -0.032)
-			rot_z = 56.0
-			sx = 1.0
-		"up_left":
-			pos = Vector3(-0.20, 0.98, -0.032)
-			rot_z = -48.0
-			sx = -1.0
-		"left":
-			pos = Vector3(-0.10, 0.97, 0.038)
-			rot_z = -35.0
-			sx = -1.0
-		"down_left":
-			pos = Vector3(-0.18, 0.97, 0.038)
-			rot_z = -42.0
-			sx = -1.0
+		_apply_rod_style_uniforms()
+
+	# Subtle prestigious silhouette length boost for endgame mythic rods (T18-T20)
+	var rod_scale := 1.0
+	if _active_rod_id in ["leviathan_rod", "celestial_rod"]:
+		rod_scale = 1.04
+	elif _active_rod_id == "solara_apex_rod":
+		rod_scale = 1.07
+
+	var pos := Vector3(-0.22, 1.44, -0.024)
+	var rot_z := -10.0
+	var is_left := false
+
+	if _is_fishing or _state == "Fish":
+		# Active casting stance: rod held firmly forward in front of hero pointing toward the river!
+		match _dir8:
+			"down":
+				pos = Vector3(-0.11, 1.21, 0.032); rot_z = -14.0; is_left = false
+			"down_right":
+				pos = Vector3(-0.02, 1.21, 0.032); rot_z = -14.0; is_left = false
+			"right":
+				pos = Vector3(0.14, 1.14, 0.032); rot_z = -10.0; is_left = false
+			"up_right":
+				pos = Vector3(0.12, 1.24, -0.028); rot_z = 8.0; is_left = false
+			"up":
+				pos = Vector3(0.12, 1.28, -0.028); rot_z = 16.0; is_left = false
+			"up_left":
+				pos = Vector3(-0.12, 1.24, -0.028); rot_z = -8.0; is_left = true
+			"left":
+				pos = Vector3(-0.14, 1.14, 0.032); rot_z = 10.0; is_left = true
+			"down_left":
+				pos = Vector3(0.02, 1.21, 0.032); rot_z = 14.0; is_left = true
+	else:
+		# Exact right-handed over-the-shoulder carry pose matching all 8 directions of wayfarer_m1_grip_idle_8dir.png!
+		# Base 256x256 painted rod naturally runs +45 deg (bottom-left grip -> top-right tip).
+		# rot_z = -10 tilts it to ~35 deg over the shoulder; flip_h = true mirrors cleanly for East/North directions!
+		match _dir8:
+			"down":
+				# Right hand on viewer-left shoulder; shaft rests over right shoulder angling up-right behind head!
+				pos = Vector3(-0.23, 1.40, -0.024); rot_z = -10.0; is_left = false
+			"down_right":
+				pos = Vector3(-0.22, 1.40, -0.024); rot_z = -9.0; is_left = false
+			"right":
+				# Facing East: right hand raised in front-right; rod rests over right shoulder angling up-left!
+				pos = Vector3(0.18, 1.44, 0.026); rot_z = 9.0; is_left = true
+			"up_right":
+				pos = Vector3(0.21, 1.45, 0.026); rot_z = 8.0; is_left = true
+			"up":
+				# Facing North (back view): right hand on viewer-right; rod rests over back/shoulder angling up-left!
+				pos = Vector3(0.22, 1.46, 0.028); rot_z = 11.0; is_left = true
+			"up_left":
+				pos = Vector3(0.21, 1.45, 0.026); rot_z = 11.0; is_left = true
+			"left":
+				# Facing West: right hand on viewer-left; rod rests over right shoulder angling up-right!
+				pos = Vector3(-0.21, 1.40, -0.024); rot_z = -10.0; is_left = false
+			"down_left":
+				pos = Vector3(-0.22, 1.40, -0.024); rot_z = -8.0; is_left = false
+
 	_tool_sprite.position = pos
-	_tool_sprite.scale = Vector3.ONE
-	var is_left := (sx < 0.0)
+	_tool_sprite.scale = Vector3.ONE * rod_scale
 	_tool_sprite.flip_h = is_left
-	_tool_sprite.offset = Vector2(-426.0 if is_left else -86.0, -104.0)
-	_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z + sway_deg * sx)
+	_tool_sprite.offset = Vector2(-200.0 if is_left else -56.0, -56.0)
+	_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z + sway_deg * (-0.5 if is_left else 0.5))
 
 func _apply_frame() -> void:
 	if _sprite == null:
@@ -725,7 +701,6 @@ func _apply_frame() -> void:
 	if (_is_fishing or _active_tool_kind == "fishing_rod") and _state != "Sit" and preset_tools.has("fishing_rod"):
 		var fdata: Dictionary = preset_tools["fishing_rod"]
 		var tex_t: Texture2D = null
-		var mask_t: Texture2D = null
 		var cw := 540
 		var ch := 440
 		var col_idx := 0
@@ -734,7 +709,6 @@ func _apply_frame() -> void:
 		if _is_fishing or _state == "Fish":
 			var cp := str(fdata["cast_path"])
 			tex_t = _get_tex(cp)
-			mask_t = _get_tex(cp.replace(".png", "_mask.png"))
 			var csz: Vector2i = fdata["cast_cell"]
 			cw = csz.x; ch = csz.y
 			var cc: Array = CAST_CELL.get(_dir8, [0, false])
@@ -744,7 +718,6 @@ func _apply_frame() -> void:
 			var rinfo: Dictionary = ROD_WALK_SHEETS.get(_dir8, ROD_WALK_SHEETS["down"])
 			var wp := str(rinfo["path"])
 			tex_t = _get_tex(wp)
-			mask_t = _get_tex(wp.replace(".png", "_mask.png"))
 			var wsz: Vector2i = fdata["walk_cell"]
 			cw = wsz.x; ch = wsz.y
 			var n_frames: int = int(rinfo["frames"])
@@ -753,7 +726,6 @@ func _apply_frame() -> void:
 		else:
 			var ip := str(fdata["idle_path"])
 			tex_t = _get_tex(ip)
-			mask_t = _get_tex(ip.replace(".png", "_mask.png"))
 			var isz: Vector2i = fdata["idle_cell"]
 			cw = isz.x; ch = isz.y
 			col_idx = int(ROD_IDLE_8DIR_CELL.get(_dir8, 0))
@@ -771,10 +743,8 @@ func _apply_frame() -> void:
 			if _outfit_mat != null:
 				_outfit_mat.set_shader_parameter("sprite_tex", tex_t)
 				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(col_idx * cw) / tw_t, 0.0, float(cw) / tw_t, float(ch) / th_t))
-				_outfit_mat.set_shader_parameter("rod_enabled", 1.0 if mask_t != null else 0.0)
-				if mask_t != null:
-					_outfit_mat.set_shader_parameter("rod_mask_tex", mask_t)
-				_apply_rod_style_uniforms()
+				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+			_apply_rod_style_uniforms()
 			_update_held_tool_pose(0.0)
 			_update_rod_prestige_vfx(0.0)
 			return

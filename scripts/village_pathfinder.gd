@@ -279,7 +279,7 @@ func find_nearest_bank_point(from_pos: Vector3, water_pos: Vector3) -> Vector3:
 				if rdist < 2.95:
 					continue # Never stand inside water or wet sloping bank!
 				var cand_north := wp.z < _river_z_at(wp.x)
-				var side_pen := 0.0 if (cand_north == player_north) else 12.0
+				var side_pen := 0.0 if (cand_north == player_north) else 28.0
 				var d_water := Vector2(wp.x - water_pos.x, wp.z - water_pos.z).length()
 				var d_player := Vector2(wp.x - from_pos.x, wp.z - from_pos.z).length()
 				var score := d_water * 2.2 + d_player * 0.25 + side_pen

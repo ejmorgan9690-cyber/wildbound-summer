@@ -2680,8 +2680,11 @@ func _get_fishing_bite_chance() -> float:
 		bait_id = "none"
 	var rod_bonus: float = float(_fish_rod_data.get("bite_bonus", 0.0))
 	if bait_id == "none":
-		# Bare Hook: drastically lower accidental snag odds so real bait genuinely matters!
-		return clampf(0.11 + float(maxi(0, lvl - 1)) * 0.0004 + rod_bonus * 0.12, 0.10, 0.19)
+		# Bare Hook: real hard to snag a fish without bait (5% base)!
+		# Special Legendary Passive on T20 Solara Apex Rod: raises Bare Hook snag odds to 25%!
+		if str(_fish_rod_data.get("id", "")) == "solara_apex_rod":
+			return 0.25
+		return 0.05
 	var b_def: Dictionary = GameState.FISHING_BAIT_DEFS.get(bait_id, GameState.FISHING_BAIT_DEFS["none"])
 	var bait_bonus: float = float(b_def.get("bite_bonus", 0.0))
 	var hab_bonus: float = 0.04 if (_fish_habitat in b_def.get("habitats", [])) else 0.0
@@ -2706,7 +2709,8 @@ func _refresh_fishing_header() -> void:
 	_fish_title_lbl.text = "%s (%s) • FISHING LV. %d" % [_fish_spot_label.to_upper(), _fish_habitat.to_upper(), lvl]
 	var caught_str := (" • Caught: %d" % _fish_session_caught) if _fish_session_caught > 0 else ""
 	if bait_id == "none":
-		_fish_rod_lbl.text = "%s (T%d) • Snag %d%% (No Bait!) • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, trophy_pct, caught_str]
+		var snag_tag := "Apex Snag %d%% (No Bait)" if str(_fish_rod_data.get("id", "")) == "solara_apex_rod" else "Snag %d%% (No Bait!)"
+		_fish_rod_lbl.text = "%s (T%d) • %s • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, snag_tag % bite_pct, trophy_pct, caught_str]
 	else:
 		_fish_rod_lbl.text = "%s (T%d) • Bite %d%% • Rare+ +%d%% • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, high_pct, trophy_pct, caught_str]
 	_fish_rod_lbl.add_theme_color_override("font_color", _fish_rod_data.get("accent", Color(0.50, 0.88, 1.0)))

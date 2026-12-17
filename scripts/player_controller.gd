@@ -667,13 +667,18 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 				_execute_interaction(clicked_obj)
 				return
 
-		# For Active Fishing Spots: if rod isn't equipped in hand yet, notify immediately; if already at the bank, cast right away!
+		# For Active Fishing Spots: dynamically pick the nearest bank point on the player's CURRENT side of the river!
 		if clicked_kind == "fishing":
 			if not GameState.is_fishing_rod_equipped():
 				_execute_interaction(clicked_obj)
 				return
+			if pathfinder != null and pathfinder.has_method("find_nearest_bank_point"):
+				var sp_xz: Vector2 = clicked_obj["pos_xz"]
+				var dyn_bank: Vector3 = pathfinder.find_nearest_bank_point(global_position, Vector3(sp_xz.x, -0.54, sp_xz.y))
+				walk_xz = Vector2(dyn_bank.x, dyn_bank.z)
+				clicked_obj["walk_xz"] = walk_xz
 			var p_xz_f := Vector2(global_position.x, global_position.z)
-			if p_xz_f.distance_to(walk_xz) <= 1.25:
+			if p_xz_f.distance_to(walk_xz) <= 1.45:
 				_execute_interaction(clicked_obj)
 				return
 			var dest_f := Vector3(walk_xz.x, 0.0, walk_xz.y)
