@@ -17,6 +17,7 @@ const TILT_X_DEG := -18.0
 
 const TEX_IDLE := "res://assets/sprites/hero_hd2d/wayfarer_m1_idle.png"
 const TEX_SIT := "res://assets/sprites/hero_hd2d/wayfarer_m1_sit.png"
+const TEX_HELD_ROD := "res://assets/sprites/prop-held-fishing-rod.png"
 # Preset-keyed extensible tool sprite tables (add future hero presets or axes/pickaxes here with zero code rewrites!)
 const TOOL_SHEETS := {
 	"hero-male-1": {
@@ -89,6 +90,7 @@ const SIT_CELL := {
 const OutfitShader3D := preload("res://shaders/outfit_recolor_3d.gdshader")
 
 var _sprite: Sprite3D
+var _tool_sprite: Sprite3D
 var _outfit_mat: ShaderMaterial
 var _shadow_disc: MeshInstance3D
 var _tex_cache: Dictionary = {}
@@ -126,6 +128,23 @@ func _ready() -> void:
 	_outfit_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 	_sprite.material_override = _outfit_mat
 	add_child(_sprite)
+
+	# Modular Hand-Held Tool Sprite (Fishing Rod / future Woodcutting Axes!)
+	# Child of _sprite so it inherits exact -18 deg tilt, stride bounce, momentum lean, and breathing —
+	# keeping the hero's 8-directional 6-frame walking animation 100% identical whether holding a tool or not!
+	_tool_sprite = Sprite3D.new()
+	_tool_sprite.name = "HeldToolSprite"
+	_tool_sprite.centered = false
+	_tool_sprite.offset = Vector2(-86.0, -104.0)
+	_tool_sprite.pixel_size = 0.0033
+	_tool_sprite.shaded = true
+	_tool_sprite.double_sided = true
+	_tool_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_tool_sprite.alpha_scissor_threshold = 0.40
+	_tool_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_tool_sprite.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	_tool_sprite.visible = false
+	_sprite.add_child(_tool_sprite)
 
 	# Grounded soft Contact AO oval right under his boots so he NEVER looks floating!
 	_shadow_disc = MeshInstance3D.new()
@@ -268,9 +287,7 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		# Smooth distance-synced frame rate: 1 full stride cycle every ~1.85–2.25m walked!
 		var n_frames := 4
 		var cycle_dist := 1.85
-		var pt_walk: Dictionary = TOOL_SHEETS.get(_preset_id, {})
-		var has_rod_sheet: bool = (_active_tool_kind == "fishing_rod") and pt_walk.has("fishing_rod")
-		if _preset_id == "hero-male-1" and not has_rod_sheet:
+		if _preset_id == "hero-male-1":
 			var info: Dictionary = WALK_SHEETS.get(_dir8, WALK_SHEETS["down"])
 			n_frames = int(info["frames"])
 			cycle_dist = 2.25 if n_frames == 6 else 1.85
@@ -286,11 +303,13 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, _lean_z)
 		_sprite.scale = _sprite.scale.lerp(Vector3.ONE, clampf(delta * 14.0, 0.0, 1.0))
 		_shadow_disc.visible = not _preview_flat
+		_update_held_tool_pose(sin((_walk_phase / float(n_frames)) * TAU) * 5.0)
 	elif _state == "Sit":
 		_sprite.position.y = -0.02
 		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, 0.0)
 		_sprite.scale = Vector3.ONE
 		_shadow_disc.visible = false
+		_update_held_tool_pose(0.0)
 	else:
 		# Subtle living breathing idle
 		_idle_time += delta
@@ -300,6 +319,7 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		_lean_z = lerpf(_lean_z, 0.0, clampf(delta * 12.0, 0.0, 1.0))
 		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, _lean_z)
 		_shadow_disc.visible = (not _preview_flat) and (_state != "Sit")
+		_update_held_tool_pose(sin(_idle_time * 2.4) * 1.2)
 
 func _dir8_to_dir4(d8: String) -> String:
 	match d8:
@@ -308,58 +328,93 @@ func _dir8_to_dir4(d8: String) -> String:
 		"left": return "left"
 		_: return "down"
 
+func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
+	if _tool_sprite == null:
+		return
+	var show_rod := (_active_tool_kind == "fishing_rod") and (not _is_fishing) and (_state != "Fish") and (_state != "Sit") and (not _preview_flat)
+	_tool_sprite.visible = show_rod
+	if not show_rod:
+		return
+	if _tool_sprite.texture == null:
+		_tool_sprite.texture = _get_tex(TEX_HELD_ROD)
+	# Exact hand-grip anchor & natural carry angle across all 8 directions!
+	# (scale.x = +1 points rod RIGHT, scale.x = -1 mirrors cleanly around exact hand-grip pivot to point LEFT!)
+	var pos := Vector3(0.24, 0.96, 0.035)
+	var rot_z := 50.0
+	var sx := 1.0
+	match _dir8:
+		"down":
+			pos = Vector3(0.25, 0.95, 0.038)
+			rot_z = 54.0
+			sx = 1.0
+		"down_right":
+			pos = Vector3(0.18, 0.97, 0.038)
+			rot_z = 42.0
+			sx = 1.0
+		"right":
+			pos = Vector3(0.10, 0.97, 0.038)
+			rot_z = 35.0
+			sx = 1.0
+		"up_right":
+			pos = Vector3(0.20, 0.98, -0.032)
+			rot_z = 48.0
+			sx = 1.0
+		"up":
+			pos = Vector3(0.25, 0.97, -0.032)
+			rot_z = 56.0
+			sx = 1.0
+		"up_left":
+			pos = Vector3(-0.20, 0.98, -0.032)
+			rot_z = -48.0
+			sx = -1.0
+		"left":
+			pos = Vector3(-0.10, 0.97, 0.038)
+			rot_z = -35.0
+			sx = -1.0
+		"down_left":
+			pos = Vector3(-0.18, 0.97, 0.038)
+			rot_z = -42.0
+			sx = -1.0
+	_tool_sprite.position = pos
+	_tool_sprite.scale = Vector3.ONE
+	var is_left := (sx < 0.0)
+	_tool_sprite.flip_h = is_left
+	_tool_sprite.offset = Vector2(-426.0 if is_left else -86.0, -104.0)
+	_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z + sway_deg * sx)
+
 func _apply_frame() -> void:
 	if _sprite == null:
 		return
 
-	# Preset-keyed Tool & Fishing Rod Sheets (works seamlessly for any preset registered in TOOL_SHEETS!)
+	# Dedicated Fishing Cast Pose ONLY while actively casting into a rippling river spot!
+	# Walking & Idling with a rod equipped use the exact 8-dir 6-frame base hero sheets + attached _tool_sprite!
 	var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
-	if (_is_fishing or _active_tool_kind == "fishing_rod") and _state != "Sit" and preset_tools.has("fishing_rod"):
+	if (_is_fishing or _state == "Fish") and _state != "Sit" and preset_tools.has("fishing_rod"):
 		var fdata: Dictionary = preset_tools["fishing_rod"]
-		var tex_t: Texture2D = null
-		var cw := 540
-		var ch := 440
-		var col_idx := 0
-		var row_idx := 0
-		var flip_h_t := false
-
-		if _is_fishing or _state == "Fish":
-			tex_t = _get_tex(str(fdata["cast_path"]))
-			var csz: Vector2i = fdata["cast_cell"]
-			cw = csz.x; ch = csz.y
-			var cc: Array = CAST_CELL.get(_dir8, [0, false])
-			col_idx = int(cc[0])
-			flip_h_t = bool(cc[1])
-		elif _state == "Walk" or _state == "Run":
-			tex_t = _get_tex(str(fdata["walk_path"]))
-			var wsz: Vector2i = fdata["walk_cell"]
-			cw = wsz.x; ch = wsz.y
-			var rw: Array = ROD_WALK_ROW.get(_dir8, [0, false])
-			row_idx = int(rw[0])
-			flip_h_t = bool(rw[1])
-			col_idx = int(floor(_walk_phase)) % 4
-		else:
-			tex_t = _get_tex(str(fdata["idle_path"]))
-			var isz: Vector2i = fdata["idle_cell"]
-			cw = isz.x; ch = isz.y
-			var ic_t: Array = IDLE_CELL.get(_dir8, [0, false])
-			col_idx = int(ic_t[0])
-			flip_h_t = bool(ic_t[1])
+		var tex_t: Texture2D = _get_tex(str(fdata["cast_path"]))
+		var csz: Vector2i = fdata["cast_cell"]
+		var cw := csz.x
+		var ch := csz.y
+		var cc: Array = CAST_CELL.get(_dir8, [0, false])
+		var col_idx := int(cc[0])
+		var flip_h_t := bool(cc[1])
 
 		if tex_t != null:
 			var tw_t := maxf(1.0, float(tex_t.get_width()))
 			var th_t := maxf(1.0, float(tex_t.get_height()))
 			_sprite.region_enabled = true
 			_sprite.texture = tex_t
-			_sprite.region_rect = Rect2(float(col_idx * cw), float(row_idx * ch), float(cw), float(ch))
-			# Exact same pixel_size as base idle sheet (BODY_H=385px in both -> ZERO height pop!)
+			_sprite.region_rect = Rect2(float(col_idx * cw), 0.0, float(cw), float(ch))
 			_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
 			_sprite.offset = Vector2(-float(cw) * 0.5, 0.0)
 			_sprite.flip_h = flip_h_t
 			if _outfit_mat != null:
 				_outfit_mat.set_shader_parameter("sprite_tex", tex_t)
-				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(col_idx * cw) / tw_t, float(row_idx * ch) / th_t, float(cw) / tw_t, float(ch) / th_t))
+				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(col_idx * cw) / tw_t, 0.0, float(cw) / tw_t, float(ch) / th_t))
+			_update_held_tool_pose(0.0)
 			return
+
+	_update_held_tool_pose(0.0)
 
 	# Full 8-directional HD-2D sprite sheets for Wayfarer M1
 	if _preset_id == "hero-male-1":
