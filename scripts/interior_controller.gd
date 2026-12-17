@@ -942,14 +942,13 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_place_npc_uv("corin", "res://assets/sprites/npc_hd2d/npc-merchant-corin.png", corin_uv.x, corin_uv.y, 2.12)
 			player.interactables.append({
 				"kind": "shop", "is_npc": true, "fixed_walk": true, "npc_key": "corin",
-				"label": "Trade with Merchant Corin",
+				"label": "Trade at Hook & Line Tackle (Corin)",
 				"pos_xz": _uv_to_xz(corin_uv.x, corin_uv.y),
 				"walk_xz": _uv_to_xz(0.50, 0.67),
 				"ring_xz": _uv_to_xz(0.50, 0.59),
 				"click_radius": 2.2,
-				"shop_title": "Outfitter Supply Shop",
+				"shop_title": "Hook & Line Tackle",
 				"stock": [
-					"aether_prism", "herb_tonic", "super_tonic",
 					"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
 					"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
 					"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",

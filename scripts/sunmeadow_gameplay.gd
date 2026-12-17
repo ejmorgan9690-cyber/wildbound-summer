@@ -352,7 +352,8 @@ func _attach_exterior_house_lanterns(play_cam: Camera3D) -> void:
 			continue
 		var tw := float(sp.texture.get_width())
 		var th := float(sp.texture.get_height())
-		var px_pt: Vector2 = ldef["px"]
+		var hd_scale := 2.0 if th > 360.0 else 1.0
+		var px_pt: Vector2 = (ldef["px"] as Vector2) * hd_scale
 		var x_px := (tw - px_pt.x) if sp.flip_h else px_pt.x
 		var y_px := th - px_pt.y
 		var local_on_sprite := Vector3((sp.offset.x + x_px) * sp.pixel_size, (sp.offset.y + y_px) * sp.pixel_size, 0.0)
@@ -486,12 +487,14 @@ func _attach_exterior_window_glows(play_cam: Camera3D) -> void:
 			continue
 		var tw := float(sp.texture.get_width())
 		var th := float(sp.texture.get_height())
+		var hd_scale := 2.0 if th > 360.0 else 1.0
 		var cfg: Dictionary = bldg_windows[bpath]
 		var wins: Array = cfg["wins"]
 		var meshes: Array[MeshInstance3D] = []
 		var mats: Array[StandardMaterial3D] = []
 		for wr in wins:
-			var r: Rect2 = wr
+			var r_raw: Rect2 = wr
+			var r := Rect2(r_raw.position * hd_scale, r_raw.size * hd_scale)
 			var x_px := (tw - r.position.x) if sp.flip_h else r.position.x
 			var y_px := th - r.position.y
 			var local_pt := Vector3((sp.offset.x + x_px) * sp.pixel_size, (sp.offset.y + y_px) * sp.pixel_size, 0.0)
@@ -522,7 +525,7 @@ func _attach_exterior_window_glows(play_cam: Camera3D) -> void:
 			w_idx += 1
 
 		# Soft warm cozy window spill light on exterior wall & grass below
-		var spill_px: Vector2 = cfg["spill_px"]
+		var spill_px: Vector2 = (cfg["spill_px"] as Vector2) * hd_scale
 		var sx_px := (tw - spill_px.x) if sp.flip_h else spill_px.x
 		var sy_px := th - spill_px.y
 		var sworld := sp.to_global(Vector3((sp.offset.x + sx_px) * sp.pixel_size, (sp.offset.y + sy_px) * sp.pixel_size, 0.0))
@@ -1266,9 +1269,9 @@ func _on_player_interact(target: Dictionary) -> void:
 				lines_arr.append(str(ln))
 			var shop_type: String = str(nd.get("shop", ""))
 			if shop_type == "market_grocer":
-				btns.append({"label": "Browse Market Stall", "callback": func(): hud.open_shop_modal("Grocer Claire's Stall", ["crisp_sunapple", "blossom_peach", "river_worm", "aether_prism"])})
+				btns.append({"label": "Browse Market Stall", "callback": func(): hud.open_shop_modal("Grocer Claire's Stall", ["aether_prism", "crisp_sunapple", "blossom_peach"])})
 			elif shop_type == "herb_stall":
-				btns.append({"label": "Browse Herbalist Stall", "callback": func(): hud.open_shop_modal("Herbalist Bram's Remedies", ["herb_tonic", "super_tonic", "river_worm"])})
+				btns.append({"label": "Browse Herbalist Stall", "callback": func(): hud.open_shop_modal("Herbalist Bram's Remedies", ["herb_tonic", "super_tonic"])})
 			elif shop_type == "bakery":
 				btns.append({"label": "Browse Hearth Bakery", "callback": func(): hud.open_shop_modal("Talia's Hearth Bakery", ["sunberry_tart", "crisp_sunapple"])})
 			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)

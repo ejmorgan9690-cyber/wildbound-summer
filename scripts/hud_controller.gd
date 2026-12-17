@@ -1815,8 +1815,10 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", "sub": "Hand-brewed Wildkin tonics & natural remedies"}
 	if "grocer" in low or "claire" in low or "market" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", "sub": "Sunmeadow fresh produce, supplies & fair trade"}
-	if "outfitter" in low or "corin" in low:
-		return {"portrait": "res://assets/sprites/npc_hd2d/npc-merchant-corin.png", "sub": "Aether Prisms, fishing gear & Wayfarer essentials"}
+	if "barnaby" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png", "sub": "Riverbank baits, progressive rods & fair coin for your fresh catch"}
+	if "hook & line" in low or "tackle" in low or "outfitter" in low or "corin" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-merchant-corin.png", "sub": "Daily fresh fish, river baits, progressive rods & fishmonger trade"}
 	return {"portrait": "", "sub": "Quality goods & fair coin for every Wayfarer"}
 
 func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = "") -> void:
@@ -1867,13 +1869,15 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	tab_row.add_theme_constant_override("separation", 8)
 	info_v.add_child(tab_row)
 
+	var low_title := shop_title.to_lower()
+	var is_tackle_shop := ("tackle" in low_title or "hook & line" in low_title or "barnaby" in low_title)
 	var is_buy := (_shop_active_tab != "sell")
-	var buy_tab := _make_btn("Buy Supplies", Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
-	buy_tab.custom_minimum_size = Vector2(132, 32)
+	var buy_tab := _make_btn("Buy Tackle & Fish" if is_tackle_shop else "Buy Supplies", Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
+	buy_tab.custom_minimum_size = Vector2(148 if is_tackle_shop else 132, 32)
 	buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
 	tab_row.add_child(buy_tab)
 
-	var sell_tab := _make_btn("Sell Goods", Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
+	var sell_tab := _make_btn("Sell Fish" if is_tackle_shop else "Sell Goods", Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
 	sell_tab.custom_minimum_size = Vector2(132, 32)
 	sell_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "sell"))
 	tab_row.add_child(sell_tab)
@@ -1912,6 +1916,111 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	_window_body.add_child(grid)
 
 	if is_buy:
+		# Dedicated Hook & Line Tackle Daily Fresh Fish Section (Restocks every calendar day!)
+		if is_tackle_shop and ("hook & line" in low_title or "tackle shop" in low_title or "corin" in low_title):
+			var daily_hdr := Label.new()
+			daily_hdr.text = "TODAY'S FRESH CATCH  (RANDOM DAILY STOCK)"
+			daily_hdr.add_theme_font_size_override("font_size", 13)
+			daily_hdr.add_theme_color_override("font_color", Color(0.54, 0.90, 0.98))
+			_window_body.add_child(daily_hdr)
+			_window_body.move_child(daily_hdr, grid.get_index())
+
+			var fish_grid := GridContainer.new()
+			fish_grid.columns = 2
+			fish_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			fish_grid.add_theme_constant_override("h_separation", 12)
+			fish_grid.add_theme_constant_override("v_separation", 10)
+			_window_body.add_child(fish_grid)
+			_window_body.move_child(fish_grid, grid.get_index())
+
+			for fslot in GameState.get_daily_tackle_fish_stock("sunmeadow_tackle"):
+				var fprice := int(fslot["price"])
+				var frem := int(fslot["remaining"])
+				var fmax := int(fslot["max_stock"])
+				var fw := float(fslot["weight_lb"])
+				var fw_s := ("%.2f lb" % fw) if fw < 1.0 else ("%.1f lb" % fw)
+				var fcan := (frem > 0 and GameState.gold >= fprice)
+
+				var dcard := PanelContainer.new()
+				dcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var dsb := _make_panel_style(Color(0.12, 0.19, 0.24, 0.96), Color(0.42, 0.78, 0.90), 11, 2)
+				dsb.content_margin_left = 12; dsb.content_margin_right = 12; dsb.content_margin_top = 10; dsb.content_margin_bottom = 10
+				dsb.shadow_size = 3
+				dcard.add_theme_stylebox_override("panel", dsb)
+				fish_grid.add_child(dcard)
+
+				var dcv := VBoxContainer.new()
+				dcv.add_theme_constant_override("separation", 6)
+				dcard.add_child(dcv)
+				var dtop := HBoxContainer.new()
+				dtop.add_theme_constant_override("separation", 10)
+				dcv.add_child(dtop)
+				var dib := PanelContainer.new()
+				var dib_sb := _make_panel_style(Color(0.07, 0.12, 0.16), Color(0.40, 0.74, 0.86), 8, 1)
+				dib_sb.content_margin_left = 6; dib_sb.content_margin_right = 6; dib_sb.content_margin_top = 6; dib_sb.content_margin_bottom = 6
+				dib_sb.shadow_size = 0
+				dib.add_theme_stylebox_override("panel", dib_sb)
+				dtop.add_child(dib)
+				var dic := TextureRect.new()
+				dic.custom_minimum_size = Vector2(40, 40)
+				dic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				dic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				dic.texture = GameState.get_item_icon(str(fslot["species_id"]))
+				dib.add_child(dic)
+
+				var dtv := VBoxContainer.new()
+				dtv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				dtop.add_child(dtv)
+				var dnr := HBoxContainer.new()
+				dtv.add_child(dnr)
+				var dnl := Label.new()
+				dnl.text = str(fslot["name"])
+				dnl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				dnl.add_theme_font_size_override("font_size", 15)
+				dnl.add_theme_color_override("font_color", Color(0.92, 0.98, 1.0))
+				dnr.add_child(dnl)
+				var dstk := Label.new()
+				dstk.text = ("Today: %d/%d" % [frem, fmax]) if frem > 0 else "Sold Out"
+				dstk.add_theme_font_size_override("font_size", 11)
+				dstk.add_theme_color_override("font_color", Color(0.58, 0.90, 0.72) if frem > 0 else Color(0.88, 0.46, 0.42))
+				dnr.add_child(dstk)
+				var ddl := Label.new()
+				ddl.text = "Fresh %s (%.1f\") • %s daily catch" % [fw_s, float(fslot["length_in"]), str(fslot["rarity"])]
+				ddl.add_theme_font_size_override("font_size", 12)
+				ddl.add_theme_color_override("font_color", Color(0.76, 0.86, 0.92))
+				dtv.add_child(ddl)
+
+				var dfoot := HBoxContainer.new()
+				dfoot.add_theme_constant_override("separation", 8)
+				dcv.add_child(dfoot)
+				var dpr := Label.new()
+				dpr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				dpr.text = "Price: %d G" % fprice
+				dpr.add_theme_font_size_override("font_size", 14)
+				dpr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36) if GameState.gold >= fprice else Color(0.88, 0.42, 0.38))
+				dfoot.add_child(dpr)
+				var slot_cap: Dictionary = fslot
+				var dbtn := _make_btn("Sold Out" if frem <= 0 else ("Buy" if fcan else "Need %dG" % fprice), Color(0.18, 0.46, 0.36) if fcan else Color(0.28, 0.22, 0.18))
+				dbtn.custom_minimum_size = Vector2(96, 30)
+				dbtn.disabled = not fcan
+				dbtn.pressed.connect(func():
+					var res := GameState.buy_daily_tackle_fish(slot_cap)
+					if bool(res.get("ok", false)):
+						_play_xp_chime(true)
+						show_toast("Bought fresh %s (%s) for %d G!" % [str(slot_cap["name"]), fw_s, fprice])
+						open_shop_modal(shop_title, stock_ids, "buy")
+					else:
+						show_toast(str(res.get("reason", "Cannot buy right now.")))
+				)
+				dfoot.add_child(dbtn)
+
+			var gear_hdr := Label.new()
+			gear_hdr.text = "BAIT, LURES & PROGRESSIVE FISHING RODS"
+			gear_hdr.add_theme_font_size_override("font_size", 13)
+			gear_hdr.add_theme_color_override("font_color", Color(0.98, 0.86, 0.48))
+			_window_body.add_child(gear_hdr)
+			_window_body.move_child(gear_hdr, grid.get_index())
+
 		for item_id in stock_ids:
 			if not GameState.ITEMS_DB.has(item_id): continue
 			var meta: Dictionary = GameState.ITEMS_DB[item_id]
@@ -2052,33 +2161,45 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				foot.add_child(b5)
 	else:
 		var any_sell := false
-		# 1. One-Click "Sell All Regular Fish" Banner (pays exact individual weights & NEVER sells ★ Trophies!)
-		var reg_sum := GameState.get_regular_fish_summary()
-		if int(reg_sum["count"]) > 0:
-			var bulk_bar := PanelContainer.new()
-			bulk_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.12, 0.24, 0.28, 0.96), Color(0.46, 0.84, 0.90), 10, 2))
-			_window_body.add_child(bulk_bar)
-			_window_body.move_child(bulk_bar, grid.get_index())
-			var bh := HBoxContainer.new()
-			bh.add_theme_constant_override("separation", 12)
-			bulk_bar.add_child(bh)
-			var bl := Label.new()
-			bl.text = "Quick Sell: %d Regular Fish (exact weight payout: %d G) • ★ Trophy fish stay protected!" % [int(reg_sum["count"]), int(reg_sum["gold"])]
-			bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			bl.autowrap_mode = TextServer.AUTOWRAP_WORD
-			bl.add_theme_font_size_override("font_size", 13)
-			bl.add_theme_color_override("font_color", Color(0.88, 0.98, 1.0))
-			bh.add_child(bl)
-			var bbtn := _make_btn("Sell All Regular (+%dG)" % int(reg_sum["gold"]), Color(0.18, 0.48, 0.34))
-			bbtn.custom_minimum_size = Vector2(180, 34)
-			bbtn.pressed.connect(func():
-				var res := GameState.sell_all_regular_fish()
-				if int(res["count"]) > 0:
-					_play_xp_chime(true)
-					show_toast("Sold %d regular fish for %d G! (All ★ Trophy catches kept safe)" % [int(res["count"]), int(res["gold"])])
-					open_shop_modal(shop_title, stock_ids, "sell")
-			)
-			bh.add_child(bbtn)
+		# Dedicated Fishmonger Selling: Caught Fish & ★ Trophies are sold at Hook & Line Tackle / Barnaby's Stand!
+		if is_tackle_shop:
+			var reg_sum := GameState.get_regular_fish_summary()
+			if int(reg_sum["count"]) > 0:
+				var bulk_bar := PanelContainer.new()
+				bulk_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.12, 0.24, 0.28, 0.96), Color(0.46, 0.84, 0.90), 10, 2))
+				_window_body.add_child(bulk_bar)
+				_window_body.move_child(bulk_bar, grid.get_index())
+				var bh := HBoxContainer.new()
+				bh.add_theme_constant_override("separation", 12)
+				bulk_bar.add_child(bh)
+				var bl := Label.new()
+				bl.text = "Quick Sell: %d Regular Fish (exact weight payout: %d G) • ★ Trophy fish stay protected!" % [int(reg_sum["count"]), int(reg_sum["gold"])]
+				bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				bl.autowrap_mode = TextServer.AUTOWRAP_WORD
+				bl.add_theme_font_size_override("font_size", 13)
+				bl.add_theme_color_override("font_color", Color(0.88, 0.98, 1.0))
+				bh.add_child(bl)
+				var bbtn := _make_btn("Sell All Regular (+%dG)" % int(reg_sum["gold"]), Color(0.18, 0.48, 0.34))
+				bbtn.custom_minimum_size = Vector2(180, 34)
+				bbtn.pressed.connect(func():
+					var res := GameState.sell_all_regular_fish()
+					if int(res["count"]) > 0:
+						_play_xp_chime(true)
+						show_toast("Sold %d regular fish for %d G! (All ★ Trophy catches kept safe)" % [int(res["count"]), int(res["gold"])])
+						open_shop_modal(shop_title, stock_ids, "sell")
+				)
+				bh.add_child(bbtn)
+		elif GameState.caught_fish.size() > 0:
+			var tip_bar := PanelContainer.new()
+			tip_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.16, 0.14, 0.10, 0.92), Color(0.68, 0.56, 0.30), 10, 1))
+			_window_body.add_child(tip_bar)
+			_window_body.move_child(tip_bar, grid.get_index())
+			var tl := Label.new()
+			tl.text = "Fishmonger Tip: Bring your caught fish to Hook & Line Tackle (west of Market Square) or Angler Barnaby to sell them!"
+			tl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			tl.add_theme_font_size_override("font_size", 12)
+			tl.add_theme_color_override("font_color", Color(0.90, 0.84, 0.68))
+			tip_bar.add_child(tl)
 
 		for item_id in GameState.inventory.keys():
 			var qty: int = int(GameState.inventory[item_id])
@@ -2086,7 +2207,12 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var meta: Dictionary = GameState.ITEMS_DB[item_id]
 			var sv: int = int(meta.get("sell", 0))
 			if sv <= 0: continue
-			var is_fish := (str(meta.get("kind", "")) == "fish")
+			var kind_s := str(meta.get("kind", ""))
+			var is_fish := (kind_s == "fish")
+			if is_fish and not is_tackle_shop:
+				continue
+			if is_tackle_shop and not (is_fish or kind_s == "bait"):
+				continue
 			if is_fish:
 				var regs := GameState.get_fish_by_species(item_id, false, true)
 				if regs.is_empty():
@@ -2256,8 +2382,8 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				)
 				foot.add_child(sa)
 
-		# 2. Individual Protected ★ Trophy Fish Cards (deliberate one-by-one sell only!)
-		for tf in GameState.get_all_trophy_fish():
+		# 2. Individual Protected ★ Trophy Fish Cards (deliberate one-by-one sell at Fish & Tackle shops only!)
+		for tf in (GameState.get_all_trophy_fish() if is_tackle_shop else []):
 			any_sell = true
 			var t_uid: String = str(tf["uid"])
 			var tsp_id: String = str(tf["species_id"])
@@ -2325,7 +2451,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			empty_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.17, 0.13, 0.09, 0.90), Color(0.52, 0.42, 0.24), 10, 1))
 			_window_body.add_child(empty_card)
 			var none_l := Label.new()
-			none_l.text = "No goods to sell right now — shake fruit trees or fish in Sunmeadow River to earn Gold!"
+			none_l.text = "No fish or surplus bait to sell right now — cast a line in Sunmeadow River to reel in your catch!" if is_tackle_shop else "No matching goods to sell here — shake fruit trees or visit Hook & Line Tackle to sell fish!"
 			none_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			none_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 			none_l.add_theme_color_override("font_color", Color(0.80, 0.76, 0.66))

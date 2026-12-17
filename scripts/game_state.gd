@@ -435,7 +435,7 @@ var _item_icon_cache: Dictionary = {}
 const BUILDING_DOORS: Array[Dictionary] = [
 	{"id": "wayfarer_lab", "name": "Wildbound Guildhall", "door_xz": Vector2(-9.95, -14.2), "door_y": 1.85, "door_w": 1.55, "door_h": 2.45, "exit_xz": Vector2(-10.0, -12.2)},
 	{"id": "sanctuary_lodge", "name": "Sanctuary Lodge", "door_xz": Vector2(10.10, -14.2), "door_y": 1.82, "door_w": 1.50, "door_h": 2.40, "exit_xz": Vector2(10.0, -12.2)},
-	{"id": "outfitter_shop", "name": "Outfitter Supply Shop", "door_xz": Vector2(-14.72, -1.85), "door_y": 1.65, "door_w": 1.25, "door_h": 2.15, "exit_xz": Vector2(-14.9, 0.2)},
+	{"id": "outfitter_shop", "name": "Hook & Line Tackle", "door_xz": Vector2(-14.72, -1.85), "door_y": 1.65, "door_w": 1.25, "door_h": 2.15, "exit_xz": Vector2(-14.9, 0.2)},
 	{"id": "talia_cottage", "name": "Baker Talia's Hearth Bakery", "door_xz": Vector2(16.0, -1.6), "door_y": 1.24, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(15.8, 0.3)},
 	{"id": "sunmeadow_home", "name": "Your Home Cottage", "door_xz": Vector2(-24.25, -13.25), "door_y": 1.55, "door_w": 1.25, "door_h": 2.05, "exit_xz": Vector2(-24.4, -11.2)},
 	{"id": "rowan_cottage", "name": "Carpenter Rowan's Cottage", "door_xz": Vector2(-32.75, -4.10), "door_y": 1.42, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(-32.2, -3.1)},
@@ -868,6 +868,96 @@ func roll_caught_fish(habitat: String, fishing_lvl: int, rod_data: Dictionary = 
 		"is_trophy": is_trophy,
 		"sell_gold": get_fish_sell_price(str(picked["id"]), weight_lb, is_trophy),
 	}
+
+func get_daily_tackle_fish_stock(shop_key: String = "sunmeadow_tackle") -> Array[Dictionary]:
+	# Deterministic real-world calendar-day rotating fresh catch (refreshes every day!)
+	var dt := Time.get_date_dict_from_system()
+	var day_key := "%04d-%02d-%02d" % [int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1))]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s::%s" % [shop_key, day_key])
+
+	var commons: Array[String] = ["sunmeadow_minnow", "brook_perch", "silver_trout"]
+	var mid_tier: Array[String] = ["largemouth_bass", "golden_carp", "river_pike"]
+	var specials: Array[String] = ["channel_catfish", "crimson_salmon", "tidewater_snapper", "river_pike", "golden_carp"]
+
+	var chosen: Array[String] = []
+	# 2 common/fresh daily fish + 1 mid-tier fish + 1 rotating market special
+	var c_pool := commons.duplicate()
+	for _i in range(2):
+		var ci := rng.randi_range(0, c_pool.size() - 1)
+		chosen.append(c_pool[ci])
+		c_pool.remove_at(ci)
+	var m_pick := mid_tier[rng.randi_range(0, mid_tier.size() - 1)]
+	if not (m_pick in chosen):
+		chosen.append(m_pick)
+	for _tries in range(6):
+		var s_pick := specials[rng.randi_range(0, specials.size() - 1)]
+		if not (s_pick in chosen):
+			chosen.append(s_pick)
+			break
+
+	var bought_map: Dictionary = {}
+	if typeof(flags.get("tackle_daily_bought", null)) == TYPE_DICTIONARY:
+		bought_map = flags["tackle_daily_bought"]
+
+	var out: Array[Dictionary] = []
+	for idx in range(chosen.size()):
+		var sp_id := chosen[idx]
+		var def: Dictionary = FISH_SPECIES_DB[sp_id]
+		var typ_w := float(def["typ_lb"])
+		var min_w := float(def["min_lb"])
+		var trophy_w := float(def["trophy_lb"])
+		var wt := clampf(typ_w * rng.randf_range(0.82, 1.24), min_w, trophy_w * 0.92)
+		wt = snappedf(wt, 0.01 if wt < 2.0 else 0.1)
+		var size_t := clampf((wt - min_w) / maxf(0.01, float(def["max_lb"]) - min_w), 0.15, 0.72)
+		var len_in := snappedf(lerpf(float(def["min_in"]), float(def["max_in"]), size_t), 0.1)
+		var sell_val := get_fish_sell_price(sp_id, wt, false)
+		var buy_price := maxi(sell_val + 3, int(round(float(sell_val) * 2.25)))
+		var max_stock := rng.randi_range(3, 6) if idx < 2 else rng.randi_range(2, 4)
+		var slot_id := "%s_%s_%s" % [shop_key, day_key, sp_id]
+		var bought_cnt := int(bought_map.get(slot_id, 0))
+		out.append({
+			"slot_id": slot_id,
+			"day_key": day_key,
+			"species_id": sp_id,
+			"name": str(def["name"]),
+			"rarity": str(def["rarity"]),
+			"weight_lb": wt,
+			"length_in": len_in,
+			"price": buy_price,
+			"sell_gold": sell_val,
+			"max_stock": max_stock,
+			"remaining": maxi(0, max_stock - bought_cnt),
+		})
+	return out
+
+func buy_daily_tackle_fish(slot: Dictionary) -> Dictionary:
+	var rem := int(slot.get("remaining", 0))
+	var price := int(slot.get("price", 10))
+	if rem <= 0:
+		return {"ok": false, "reason": "Sold out for today — fresh catch arrives tomorrow!"}
+	if gold < price:
+		return {"ok": false, "reason": "Not enough Gold!"}
+	gold -= price
+	if typeof(flags.get("tackle_daily_bought", null)) != TYPE_DICTIONARY:
+		flags["tackle_daily_bought"] = {}
+	var bmap: Dictionary = flags["tackle_daily_bought"]
+	var slot_id := str(slot["slot_id"])
+	bmap[slot_id] = int(bmap.get(slot_id, 0)) + 1
+	flags["tackle_daily_bought"] = bmap
+	var fish_entry := {
+		"species_id": str(slot["species_id"]),
+		"name": str(slot["name"]),
+		"rarity": str(slot["rarity"]),
+		"weight_lb": float(slot["weight_lb"]),
+		"length_in": float(slot["length_in"]),
+		"is_trophy": false,
+		"sell_gold": int(slot["sell_gold"]),
+	}
+	add_caught_fish(fish_entry)
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "fish": fish_entry, "price": price}
 
 func _sync_fish_inventory_counts() -> void:
 	var counts: Dictionary = {}
