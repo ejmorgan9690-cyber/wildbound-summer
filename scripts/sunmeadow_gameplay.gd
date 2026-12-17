@@ -36,6 +36,7 @@ var _player_line_mesh: ImmediateMesh = null
 var _player_bobber: Node3D = null
 var _player_bobber_ripple: MeshInstance3D = null
 var _player_fish_water_pos: Vector3 = Vector3.ZERO
+var _player_fish_spot_id: String = ""
 var _player_fish_active: bool = false
 var _player_fish_phase: String = "idle"
 var _player_fish_on_target: bool = false
@@ -122,7 +123,15 @@ func _ready() -> void:
 	player.interactable_clicked.connect(_on_interactable_clicked)
 	player.water_clicked.connect(_on_plain_water_clicked)
 	player.wild_grass_step.connect(_on_wild_grass_encounter)
+	player.fishing_cancelled.connect(func():
+		if _player_fish_active:
+			hud.stop_fishing()
+	)
 	hud.fishing_state_changed.connect(_on_hud_fishing_state_changed)
+	GameState.state_changed.connect(func():
+		if _player_fish_active and not GameState.is_fishing_rod_equipped():
+			hud.stop_fishing("Stowed your Fishing Rod.")
+	)
 
 	# Populate living village NPCs, interactive triggers, grazing farm animals, lamps, glowing night windows & north tall grass
 	_upgrade_river_water_texture()
@@ -1331,8 +1340,9 @@ func _on_player_interact(target: Dictionary) -> void:
 				return
 			var spot_xz: Vector2 = target["pos_xz"]
 			_player_fish_water_pos = Vector3(spot_xz.x, -0.54, spot_xz.y)
+			_player_fish_spot_id = str(target.get("id", ""))
 			player.set_fishing_stance(true, _player_fish_water_pos)
-			hud.start_fishing_minigame()
+			hud.start_fishing_minigame(_player_fish_spot_id, str(target.get("label", "Sunmeadow River")))
 
 func _on_plain_water_clicked(_hit_pos: Vector3) -> void:
 	if not GameState.has_any_fishing_rod():
@@ -1346,6 +1356,8 @@ func _on_hud_fishing_state_changed(is_active: bool, phase: String, on_target: bo
 	_player_fish_active = is_active
 	_player_fish_phase = phase
 	_player_fish_on_target = on_target
+	if not is_active:
+		_player_fish_spot_id = ""
 	if _player_fish_rig != null:
 		_player_fish_rig.visible = is_active
 	if not is_active and player != null and is_instance_valid(player):
@@ -1568,14 +1580,16 @@ func _update_dynamic_fishing_spots(delta: float, t: float) -> void:
 			active_count += 1
 			sp["time_left"] = float(sp["time_left"]) - delta
 			if float(sp["time_left"]) <= 0.0:
-				# Never despawn a spot the player is actively reeling right this second!
-				var inter: Dictionary = sp["interactable"]
-				var sxz: Vector2 = inter["pos_xz"]
-				if _player_fish_active and Vector2(_player_fish_water_pos.x, _player_fish_water_pos.z).distance_to(sxz) < 2.5:
-					sp["time_left"] = 25.0
+				var sid := str(sp["id"])
+				var is_player_here := _player_fish_active and (_player_fish_spot_id == sid)
+				# Let an active 0.75s bite reel-in finish, then despawn the school and notify the player!
+				if is_player_here and _player_fish_phase == "reeling":
+					sp["time_left"] = 1.5
 				else:
 					_set_fish_spot_active(sp, false)
 					active_count -= 1
+					if is_player_here:
+						hud.stop_fishing("The rippling fish school moved on! Look for another active spot along the river.")
 					continue
 			# Animate twin phased concentric water ripples smoothly across the river surface!
 			var off: float = float(sp["phase_offset"])

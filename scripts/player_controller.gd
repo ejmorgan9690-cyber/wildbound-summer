@@ -10,6 +10,7 @@ signal interactable_clicked(target: Dictionary)
 signal water_clicked(hit_pos: Vector3)
 signal nearest_prompt_changed(prompt_text: String)
 signal wild_grass_step
+signal fishing_cancelled
 
 const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 
@@ -586,6 +587,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_sitting:
 			stand_up_from_bench()
 			return
+		if is_fishing:
+			return
 		var near := _find_nearest_interactable(global_position, 2.85)
 		if not near.is_empty():
 			_execute_interaction(near)
@@ -595,6 +598,9 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		return
 	if is_sitting:
 		stand_up_from_bench()
+	if is_fishing:
+		set_fishing_stance(false)
+		fishing_cancelled.emit()
 
 	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Chair, then Portal!
 	var clicked_obj := _find_screen_clicked_npc(screen_pos)
@@ -977,6 +983,9 @@ func _physics_process(delta: float) -> void:
 				_door_ring.visible = false
 			if is_sitting:
 				stand_up_from_bench()
+			if is_fishing:
+				set_fishing_stance(false)
+				fishing_cancelled.emit()
 		elif mobile_move_vec.length() > 0.08:
 			move_dir = mobile_move_vec
 			manual_move = true
@@ -988,6 +997,9 @@ func _physics_process(delta: float) -> void:
 				_door_ring.visible = false
 			if is_sitting:
 				stand_up_from_bench()
+			if is_fishing:
+				set_fishing_stance(false)
+				fishing_cancelled.emit()
 		elif _has_click_target and not is_sitting:
 			while not _path_waypoints.is_empty():
 				var wp: Vector3 = _path_waypoints[0]
