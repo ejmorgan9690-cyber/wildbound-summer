@@ -268,7 +268,7 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 # ==============================================================================
 # WILDKIN CREATION, HEALING & BONDING
 # ==============================================================================
-func create_wildkin(species_id: String, level: int = 5) -> Dictionary:
+func create_wildkin(species_id: String, level: int = 1) -> Dictionary:
 	var sp: Dictionary = SPECIES_DB.get(species_id, SPECIES_DB["bramblet"])
 	var max_hp: int = int(sp["hp"]) + (level - 1) * 4
 	return {
@@ -293,7 +293,7 @@ func choose_starter(species_id: String) -> void:
 	flags["met_aldric"] = true
 	flags["bonded_starter"] = true
 	party.clear()
-	party.append(create_wildkin(species_id, 5))
+	party.append(create_wildkin(species_id, 1))
 	save_game()
 	state_changed.emit()
 	toast_requested.emit("Bonded with %s! You are now an Initiate of the Wildbound!" % SPECIES_DB[species_id]["name"])

@@ -1399,13 +1399,13 @@ func _on_wild_grass_encounter() -> void:
 			_no_starter_grass_toast_cd = 6.0
 			hud.show_toast("Wild Wildkin rustle in the tall grass! Visit Guildmaster Aldric in the NW Guildhall to bond with your first Wildkin first.")
 		return
-	# Exact 2D Sunmeadow Village weighted wild encounter table (maps.ts)!
+	# Exact 2D Sunmeadow Village weighted wild encounter table (maps.ts: ALL Lv. 1!)
 	var table: Array[Dictionary] = [
-		{"id": "pipmouse",   "w": 26, "min_l": 1, "max_l": 2},
-		{"id": "peepchick",  "w": 24, "min_l": 1, "max_l": 2},
-		{"id": "cottontuft", "w": 20, "min_l": 1, "max_l": 2},
-		{"id": "twigsprout", "w": 16, "min_l": 1, "max_l": 2},
-		{"id": "fluffseed",  "w": 14, "min_l": 1, "max_l": 2},
+		{"id": "pipmouse",   "w": 26, "min_l": 1, "max_l": 1},
+		{"id": "peepchick",  "w": 24, "min_l": 1, "max_l": 1},
+		{"id": "cottontuft", "w": 20, "min_l": 1, "max_l": 1},
+		{"id": "twigsprout", "w": 16, "min_l": 1, "max_l": 1},
+		{"id": "fluffseed",  "w": 14, "min_l": 1, "max_l": 1},
 	]
 	var total_w := 100
 	var roll := randi() % total_w

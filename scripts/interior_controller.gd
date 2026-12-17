@@ -1612,7 +1612,7 @@ func _trigger_kael_lab_challenge(stopped_at_door: bool) -> void:
 			"Don't hold back, %s — let's see how your partner handles my %s!" % [GameState.player_name, kael_sp_name],
 		]
 	var launch_duel := func():
-		hud.start_trainer_battle("Rival Kael", kael_sp_id, 4, 150, _on_kael_lab_battle_finished)
+		hud.start_trainer_battle("Rival Kael", kael_sp_id, 1, 280, _on_kael_lab_battle_finished)
 	hud.open_dialogue(
 		"Kael",
 		lines,
@@ -1622,31 +1622,57 @@ func _trigger_kael_lab_challenge(stopped_at_door: bool) -> void:
 	)
 
 func _on_kael_lab_battle_finished(won: bool) -> void:
-	if won:
-		GameState.flags["defeated_kael_lab"] = true
-		GameState.save_game()
-		GameState.state_changed.emit()
-		var p_sp_name: String = str(GameState.SPECIES_DB.get(GameState.starter_species, {}).get("name", "your Wildkin"))
-		hud.open_dialogue(
-			"Kael",
-			[
-				"Haha, alright, you got me this time, %s! Your bond with %s is already legit!" % [GameState.player_name, p_sp_name],
-				"I'm heading north to train in Sunlit Clearing — catch up if you can!",
-			],
-			"res://assets/cutscenes/portrait-kael.png",
-			[],
-			_animate_kael_exit_guildhall
-		)
-	else:
+	# Exact 2D behavior: whether you win OR lose your first Guildhall spar, Kael heads north out of the Guildhall!
+	GameState.flags["defeated_kael_lab"] = true
+	if not won:
 		GameState.heal_party_full()
-		hud.open_dialogue(
-			"Guildmaster Aldric",
-			[
-				"What a spirited first spar! I've restored your partner to full strength right here in the Guildhall.",
-				"Talk with Kael whenever you're ready for a rematch!",
-			],
-			"res://assets/sprites/portrait-aldric.png"
-		)
+	GameState.save_game()
+	GameState.state_changed.emit()
+	var p_sp_name: String = str(GameState.SPECIES_DB.get(GameState.starter_species, {}).get("name", "your Wildkin"))
+	var k_sp_name: String = str(GameState.SPECIES_DB.get(GameState.get_kael_starter_species(), {}).get("name", "Finspark"))
+	var remark_lines: Array[String] = []
+	if won:
+		remark_lines = [
+			"Haha, alright, you got me this time, %s! Your bond with %s is already legit!" % [GameState.player_name, p_sp_name],
+			"I'm heading north to train in Sunlit Clearing — catch up if you can!",
+		]
+	else:
+		remark_lines = [
+			"Hah! Looks like %s and I edged you out in our first spar, %s — don't sweat it, you're gonna catch up fast!" % [k_sp_name, GameState.player_name],
+			"Guildmaster Aldric healed your partner right back up. I'm heading north to train in Sunlit Clearing — catch up for a rematch!",
+		]
+	hud.open_dialogue(
+		"Kael",
+		remark_lines,
+		"res://assets/cutscenes/portrait-kael.png",
+		[],
+		_animate_kael_exit_guildhall
+	)
+
+func _set_npc_sheet_frame(sp: Sprite3D, wtex: Texture2D, dir4: String, frame_idx: int, world_h: float) -> void:
+	if sp == null or wtex == null:
+		return
+	var cw := float(wtex.get_width()) / 4.0
+	var ch := float(wtex.get_height()) / 3.0
+	var row := 0
+	var flip := false
+	if dir4 == "right":
+		row = 1; flip = false
+	elif dir4 == "left":
+		row = 1; flip = true
+	elif dir4 == "up":
+		row = 2; flip = false
+	else:
+		row = 0; flip = false
+	sp.texture = wtex
+	sp.region_enabled = true
+	sp.region_rect = Rect2(float(frame_idx % 4) * cw, float(row) * ch, cw, ch)
+	sp.pixel_size = world_h / maxf(1.0, ch)
+	sp.offset = Vector2(-cw * 0.5, 0.0)
+	sp.flip_h = flip
+	var cmat := sp.material_override as ShaderMaterial
+	if cmat != null:
+		cmat.set_shader_parameter("sprite_tex", wtex)
 
 func _animate_kael_exit_guildhall() -> void:
 	var kael_node: Node3D = _interior_npcs.get("kael", null)
@@ -1659,39 +1685,74 @@ func _animate_kael_exit_guildhall() -> void:
 	if kael_node == null or not is_instance_valid(kael_node):
 		return
 
-	# Lock player movement on screen until Kael finishes sprinting all the way out the Guildhall door!
+	# Lock player movement on screen until Kael finishes walking cleanly out the Guildhall doorway!
 	player.reset_navigation()
 	player.input_locked = true
 	var k_sp := kael_node.get_node_or_null("Sprite") as Sprite3D
-	var wp1 := _uv_to_world(0.50, 0.75)
-	var wp2 := _uv_to_world(0.50, 0.92)
+	var kael_walk_tex := GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-rival-kael.png")
+	var k_world_h := 2.08 * _room_char_scale
 	var start_pos := kael_node.position
-	player.face_toward_xz(Vector2(wp1.x, wp1.z))
+	var wp1 := _uv_to_world(0.69, 0.77) # Step SOUTH cleanly below the pedestals & player!
+	var wp2 := _uv_to_world(0.50, 0.77) # Walk WEST cleanly across the open stone floor to the archway carpet!
+	var wp3 := _uv_to_world(0.50, 0.91) # Turn SOUTH and walk straight out under the carved stone doorway!
+	var dist1 := maxf(0.1, start_pos.distance_to(wp1))
+	var dist2 := maxf(0.1, wp1.distance_to(wp2))
+	var dist3 := maxf(0.1, wp2.distance_to(wp3))
+	var walk_speed := 3.8 # Brisk energetic RPG walk/jog!
+	var dur1 := dist1 / walk_speed
+	var dur2 := dist2 / walk_speed
+	var dur3 := dist3 / walk_speed
+	player.face_toward_xz(Vector2(wp2.x, wp2.z))
 
-	# Smooth lively run toward center doorway -> straight out through the stone arch!
 	var tw := create_tween()
+	# Leg 1: Step SOUTH cleanly onto the open stone floor below the pedestals
 	tw.tween_method(func(u: float):
 		if not is_instance_valid(kael_node): return
 		var p := start_pos.lerp(wp1, u)
-		kael_node.position = Vector3(p.x, absf(sin(u * PI * 4.0)) * 0.12, p.z)
-		if k_sp:
-			k_sp.rotation_degrees.z = sin(u * PI * 4.0) * 3.8
-	, 0.0, 1.0, 0.72)
+		kael_node.position = Vector3(p.x, 0.0, p.z)
+		if k_sp != null:
+			k_sp.rotation_degrees.y = 0.0
+			k_sp.rotation_degrees.z = 0.0
+			var step_phase := (u * dist1) / 1.25 * 4.0
+			if kael_walk_tex != null:
+				_set_npc_sheet_frame(k_sp, kael_walk_tex, "down", int(floor(step_phase)) % 4, k_world_h)
+			k_sp.position.y = -0.02 + absf(sin(step_phase * PI * 0.5)) * 0.030
+	, 0.0, 1.0, dur1)
+	# Leg 2: Walk WEST toward the center archway carpet using real 4-frame side-profile stride!
 	tw.tween_method(func(u: float):
 		if not is_instance_valid(kael_node): return
 		var p := wp1.lerp(wp2, u)
-		kael_node.position = Vector3(p.x, absf(sin(u * PI * 4.0)) * 0.12, p.z)
-		if k_sp:
-			k_sp.rotation_degrees.z = sin(u * PI * 4.0) * 3.8
-			k_sp.modulate.a = clampf(1.0 - maxf(0.0, (u - 0.55) / 0.45), 0.0, 1.0)
-	, 0.0, 1.0, 0.62)
+		kael_node.position = Vector3(p.x, 0.0, p.z)
+		if k_sp != null:
+			k_sp.rotation_degrees.y = 0.0
+			k_sp.rotation_degrees.z = 0.0
+			var step_phase := (u * dist2) / 1.25 * 4.0
+			if kael_walk_tex != null:
+				_set_npc_sheet_frame(k_sp, kael_walk_tex, "left", int(floor(step_phase)) % 4, k_world_h)
+			k_sp.position.y = -0.02 + absf(sin(step_phase * PI * 0.5)) * 0.030
+	, 0.0, 1.0, dur2)
+	# Leg 3: Turn SOUTH and walk straight out under the carved stone Guildhall doorway!
+	tw.tween_method(func(u: float):
+		if not is_instance_valid(kael_node): return
+		var p := wp2.lerp(wp3, u)
+		kael_node.position = Vector3(p.x, 0.0, p.z)
+		if k_sp != null:
+			k_sp.rotation_degrees.y = 0.0
+			k_sp.rotation_degrees.z = 0.0
+			var step_phase := (u * dist3) / 1.25 * 4.0
+			if kael_walk_tex != null:
+				_set_npc_sheet_frame(k_sp, kael_walk_tex, "down", int(floor(step_phase)) % 4, k_world_h)
+			k_sp.position.y = -0.02 + absf(sin(step_phase * PI * 0.5)) * 0.030
+			if u > 0.68:
+				k_sp.modulate.a = clampf(1.0 - (u - 0.68) / 0.32, 0.0, 1.0)
+	, 0.0, 1.0, dur3)
 	tw.tween_callback(func():
 		AudioManager.door_creak()
 		_interior_npcs.erase("kael")
 		if is_instance_valid(kael_node):
 			kael_node.queue_free()
 		player.input_locked = false
-		hud.show_toast("Kael dashed out of the Guildhall heading north! Head outside to explore Sunmeadow Village.")
+		hud.show_toast("Kael headed out of the Guildhall toward Sunlit Clearing! Head outside to explore Sunmeadow Village.")
 	)
 
 func _process(delta: float) -> void:

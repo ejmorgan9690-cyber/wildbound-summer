@@ -1953,11 +1953,28 @@ func _resolve_fishing_catch() -> void:
 			bonus_gold = 35 + lvl * 18
 			GameState.gold += bonus_gold
 		GameState.add_skill_xp("fishing", xp_gain)
-		var aqua := ["puddletad", "dewsnail", "nibblefin"]
-		var sp_id: String = aqua[randi() % aqua.size()]
+		# Exact 2D Sunmeadow River water encounters (maps.ts: puddletad Lv.1-2, dewsnail Lv.1-2, nibblefin Lv.2-3 at Fish Lv.2+)
+		var water_pool: Array[Dictionary] = [
+			{"id": "puddletad", "w": 45, "min_l": 1, "max_l": 2},
+			{"id": "dewsnail", "w": 35, "min_l": 1, "max_l": 2},
+		]
+		if lvl >= 2:
+			water_pool.append({"id": "nibblefin", "w": 20, "min_l": 2, "max_l": 3})
+		var total_ww := 0
+		for wp in water_pool:
+			total_ww += int(wp["w"])
+		var w_roll := randi() % maxi(1, total_ww)
+		var picked_w: Dictionary = water_pool[0]
+		var w_acc := 0
+		for wp in water_pool:
+			w_acc += int(wp["w"])
+			if w_roll < w_acc:
+				picked_w = wp
+				break
+		var sp_id: String = str(picked_w["id"])
 		var extra_g := (" (+%dG sunken pouch!)" % bonus_gold) if bonus_gold > 0 else ""
 		show_toast("Hooked a wild %s%s!" % [GameState.SPECIES_DB[sp_id]["name"], extra_g])
-		start_wild_battle(sp_id, randi_range(3, maxi(4, lvl + 2)))
+		start_wild_battle(sp_id, randi_range(int(picked_w["min_l"]), int(picked_w["max_l"])))
 
 # ==============================================================================
 # TURN-BASED WILDKIN BATTLE OVERLAY (EXACT 2D BattleView.tsx PORT!)
