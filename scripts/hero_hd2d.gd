@@ -212,7 +212,7 @@ func _ready() -> void:
 	_tool_sprite.name = "HeldToolSprite"
 	_tool_sprite.centered = false
 	_tool_sprite.offset = Vector2(-56.0, -56.0)
-	_tool_sprite.pixel_size = 0.0063
+	_tool_sprite.pixel_size = 0.0058
 	_tool_sprite.shaded = true
 	_tool_sprite.double_sided = true
 	_tool_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
@@ -225,11 +225,15 @@ func _ready() -> void:
 	_tool_sprite.material_override = _rod_mat
 	_sprite.add_child(_tool_sprite)
 
-	# East-facing closed-fingers foreground overlay so his right fingers visibly wrap OVER the front of the rod handle!
+	# 8-Directional Head + Gripping Right Fingers foreground overlay (z = +0.036):
+	# Lets the painted rod sit VISIBLY ON TOP of his right shoulder (z = +0.022), while his
+	# head/hair naturally stays in front of the upper shaft and his right fingers wrap OVER the handle!
 	_east_fist_sprite = Sprite3D.new()
-	_east_fist_sprite.name = "EastFistOverlay"
-	_east_fist_sprite.centered = true
+	_east_fist_sprite.name = "HeadHandFgOverlay"
+	_east_fist_sprite.centered = false
+	_east_fist_sprite.region_enabled = true
 	_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
+	_east_fist_sprite.offset = Vector2(-380.0, 0.0)
 	_east_fist_sprite.shaded = true
 	_east_fist_sprite.double_sided = true
 	_east_fist_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -237,8 +241,8 @@ func _ready() -> void:
 	_east_fist_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_east_fist_sprite.modulate = Color(1.0, 0.96, 0.89, 1.0)
 	_east_fist_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_east_fist_sprite.texture = _get_tex("res://assets/sprites/hero_hd2d/wayfarer_m1_east_fist_fg.png")
-	_east_fist_sprite.position = Vector3(0.238, 1.427, 0.036)
+	_east_fist_sprite.texture = _get_tex("res://assets/sprites/hero_hd2d/wayfarer_m1_grip_fg_8dir.png")
+	_east_fist_sprite.position = Vector3(0.0, 0.0, 0.036)
 	_east_fist_sprite.visible = false
 	_sprite.add_child(_east_fist_sprite)
 
@@ -653,12 +657,11 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	# Subtle prestigious silhouette length boost for endgame mythic rods (T18-T20)
 	var rod_scale := 1.0
 	if _active_rod_id in ["leviathan_rod", "celestial_rod"]:
-		rod_scale = 1.04
+		rod_scale = 1.02
 	elif _active_rod_id == "solara_apex_rod":
-		rod_scale = 1.06
+		rod_scale = 1.04
 
 	# Exact measured grip pixel inside 256x256 rod_hi-*.png (y from bottom-left):
-	# T1-T10 handles sit at (58, 54); T11-T20 ornate handles sit at (52, 46)
 	var is_hi_tier := _active_rod_id in [
 		"brassweave_rod", "coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod",
 		"sunforged_rod", "grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod"
@@ -666,7 +669,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	var grip_x := 52.0 if is_hi_tier else 58.0
 	var grip_y := 46.0 if is_hi_tier else 54.0
 
-	var pos := Vector3(-0.344, 1.405, -0.024)
+	var pos := Vector3(-0.344, 1.405, 0.022)
 	var rot_z := -15.0
 	var is_left := false
 
@@ -690,32 +693,37 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			"down_left":
 				pos = Vector3(0.02, 1.21, 0.032); rot_z = 14.0; is_left = true
 	else:
-		# Exact pixel-measured right-hand grip positions & over-the-shoulder angles across all 8 directions!
-		# Base 256x256 painted rod shaft runs at +48.6 deg (flipped = +131.4 deg).
+		# 3-Layer Natural Shoulder-Rest Carry (Body z=0 -> Painted Rod ON TOP of shoulder z=+0.022 -> Head+Fingers z=+0.036)!
+		# Every single direction rests cleanly ON TOP of his right shoulder (NEVER buried behind his jacket or dropped on his backpack!)
+		var use_fg := false
+		var front_z := 0.022 if _state == "Idle" else -0.024
 		match _dir8:
 			"down":
-				# Right fist at (-0.344, 1.405), rod behind palm/shoulder angling up-right at ~33.6 deg!
-				pos = Vector3(-0.344, 1.405, -0.024); rot_z = -15.0; is_left = false
+				# Right hand grips handle -> reel & shaft rest VISIBLY on right shoulder -> tip passes BEHIND right ear/hair!
+				pos = Vector3(-0.355, 1.455, front_z); rot_z = -11.0; is_left = false; use_fg = true
 			"down_right":
-				pos = Vector3(-0.358, 1.410, -0.024); rot_z = -14.0; is_left = false
+				pos = Vector3(-0.358, 1.455, front_z); rot_z = -10.5; is_left = false; use_fg = true
 			"right":
-				# Facing East: right fist at (+0.252, 1.445) with fingers wrapping OVER handle; shaft angles up-left over shoulder!
-				pos = Vector3(0.252, 1.445, 0.024); rot_z = 9.0; is_left = true
-				if _east_fist_sprite != null and _state == "Idle":
-					_east_fist_sprite.visible = true
+				# Facing East: fingers wrap OVER handle -> shaft rests smoothly across right shoulder up-left!
+				pos = Vector3(0.252, 1.460, 0.022); rot_z = 10.5; is_left = true; use_fg = true
 			"up_right":
-				# Back-right: raised right hand at (+0.370, 1.375); shaft angles cleanly up-left over right shoulder!
-				pos = Vector3(0.370, 1.375, 0.026); rot_z = 8.5; is_left = true
+				# Back views: pole raised HIGH onto right shoulder ABOVE the green bedroll & backpack!
+				pos = Vector3(0.345, 1.585, 0.024); rot_z = 11.5; is_left = true; use_fg = false
 			"up":
-				# Facing North (back view): raised right hand at (+0.370, 1.390); shaft crosses over right shoulder up-left!
-				pos = Vector3(0.370, 1.390, 0.026); rot_z = 16.5; is_left = true
+				# Facing North: pole rests HIGH across right shoulder ABOVE bedroll & backpack (backpack 100% unobstructed)!
+				pos = Vector3(0.350, 1.600, 0.024); rot_z = 14.0; is_left = true; use_fg = false
 			"up_left":
-				pos = Vector3(0.370, 1.390, 0.026); rot_z = 16.5; is_left = true
+				pos = Vector3(0.350, 1.600, 0.024); rot_z = 14.0; is_left = true; use_fg = false
 			"left":
-				# Facing West: raised right fist at (-0.295, 1.455), rod behind palm/shoulder angling up-right at ~34.6 deg!
-				pos = Vector3(-0.295, 1.455, -0.024); rot_z = -14.0; is_left = false
+				# Facing West: fingers wrap OVER handle -> reel & shaft rest VISIBLY on shoulder -> tip passes BEHIND head!
+				pos = Vector3(-0.295, 1.465, front_z); rot_z = -13.0; is_left = false; use_fg = true
 			"down_left":
-				pos = Vector3(-0.340, 1.395, -0.024); rot_z = -8.5; is_left = false
+				pos = Vector3(-0.345, 1.445, front_z); rot_z = -9.0; is_left = false; use_fg = true
+
+		if _east_fist_sprite != null and use_fg and _state == "Idle":
+			var fg_col := int(ROD_IDLE_8DIR_CELL.get(_dir8, 0))
+			_east_fist_sprite.region_rect = Rect2(float(fg_col * 760), 0.0, 760.0, 600.0)
+			_east_fist_sprite.visible = true
 
 	_tool_sprite.position = pos
 	_tool_sprite.scale = Vector3.ONE * rod_scale
