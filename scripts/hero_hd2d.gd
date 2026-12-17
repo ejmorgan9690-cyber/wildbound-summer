@@ -17,6 +17,42 @@ const TILT_X_DEG := -18.0
 
 const TEX_IDLE := "res://assets/sprites/hero_hd2d/wayfarer_m1_idle.png"
 const TEX_SIT := "res://assets/sprites/hero_hd2d/wayfarer_m1_sit.png"
+# Preset-keyed extensible tool sprite tables (add future hero presets or axes/pickaxes here with zero code rewrites!)
+const TOOL_SHEETS := {
+	"hero-male-1": {
+		"fishing_rod": {
+			"idle_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_idle.png",
+			"idle_cell": Vector2i(540, 440),
+			"walk_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk.png",
+			"walk_cell": Vector2i(540, 440),
+			"cast_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_cast.png",
+			"cast_cell": Vector2i(620, 440),
+			# Calibrated exact pixel (dx_from_center, dy_from_bottom) for each of the 4 cast poses:
+			# 0=Down, 1=Down-Right, 2=Right, 3=Up
+			"cast_tips": [Vector2(124.0, 318.0), Vector2(161.0, 319.0), Vector2(188.0, 334.0), Vector2(94.0, 340.0)],
+		},
+	},
+}
+const CAST_CELL := {
+	"down": [0, false],
+	"down_right": [1, false],
+	"right": [2, false],
+	"up_right": [3, false],
+	"up": [3, false],
+	"up_left": [3, true],
+	"left": [2, true],
+	"down_left": [1, true],
+}
+const ROD_WALK_ROW := {
+	"down": [0, false],
+	"down_right": [1, false],
+	"right": [1, false],
+	"up_right": [2, false],
+	"up": [2, false],
+	"up_left": [2, true],
+	"left": [1, true],
+	"down_left": [1, true],
+}
 const WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_down.png", "frames": 6, "flip": false},
 	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_down_right.png", "frames": 4, "flip": false},
@@ -63,7 +99,9 @@ var _bottom_name: String = "Classic"
 var _preview_flat: bool = false
 
 var _dir8: String = "down"
-var _state: String = "Idle" # "Idle" | "Walk" | "Run" | "Sit"
+var _state: String = "Idle" # "Idle" | "Walk" | "Run" | "Sit" | "Fish"
+var _active_tool_kind: String = "" # "" | "fishing_rod" | future "axe" | "pickaxe"
+var _is_fishing: bool = false
 var _walk_phase: float = 0.0
 var _idle_time: float = 0.0
 var _lean_z: float = 0.0
@@ -165,16 +203,61 @@ func set_facing_yaw(yaw_rad: float, _delta: float, _immediate: bool = false) -> 
 		_dir8 = new_dir
 		_apply_frame()
 
+func set_active_tool_kind(tool_kind: String) -> void:
+	if tool_kind != _active_tool_kind:
+		_active_tool_kind = tool_kind
+		_apply_frame()
+
+func set_fishing_pose(enabled: bool) -> void:
+	if enabled != _is_fishing:
+		_is_fishing = enabled
+		if _is_fishing:
+			_state = "Fish"
+		elif _state == "Fish":
+			_state = "Idle"
+		_apply_frame()
+
+func get_rod_tip_world_pos() -> Vector3:
+	# Compute exact 3D world position of the hero's fishing rod tip (matches Sprite3D tilt & flip_h!)
+	var px_size := WORLD_STAND_H / float(CELL_H)
+	var dx_px := 150.0
+	var dy_px := 315.0
+	var flip_h := false
+	var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
+	if preset_tools.has("fishing_rod"):
+		var fdata: Dictionary = preset_tools["fishing_rod"]
+		var cc: Array = CAST_CELL.get(_dir8, [0, false])
+		var idx := int(cc[0])
+		flip_h = bool(cc[1])
+		var tips: Array = fdata.get("cast_tips", [])
+		if idx >= 0 and idx < tips.size():
+			var tp: Vector2 = tips[idx]
+			dx_px = tp.x
+			dy_px = tp.y
+	else:
+		# Clean generic fallback offset for future presets before custom cast sheets are added
+		var cc2: Array = CAST_CELL.get(_dir8, [0, false])
+		flip_h = bool(cc2[1])
+	var local_x := (-dx_px if flip_h else dx_px) * px_size
+	var local_y := dy_px * px_size
+	var tilt_rad := deg_to_rad(0.0 if _preview_flat else TILT_X_DEG)
+	# Sprite3D rotates around local X by TILT_X_DEG (-18 deg tilts top slightly toward -Z)
+	var base_y := 0.0 if _preview_flat else -0.04
+	var local_pt := Vector3(local_x, base_y + local_y * cos(tilt_rad), local_y * sin(tilt_rad))
+	return global_transform * local_pt
+
 func set_locomotion(speed_ratio: float, is_running: bool, is_sitting: bool) -> void:
 	var desired := "Idle"
-	if is_sitting:
+	if _is_fishing:
+		desired = "Fish"
+	elif is_sitting:
 		desired = "Sit"
 	elif speed_ratio > 0.08:
 		desired = "Run" if is_running else "Walk"
 
 	if desired != _state:
 		_state = desired
-		if _state == "Idle":
+		if _state == "Idle" or _state == "Fish":
 			_walk_phase = 0.0
 		_apply_frame()
 
@@ -182,10 +265,12 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 	var tilt_x := 0.0 if _preview_flat else TILT_X_DEG
 	var base_y := 0.0 if _preview_flat else -0.04
 	if _state == "Walk" or _state == "Run":
-		# Smooth distance-synced frame rate: 1 full 6-frame stride cycle every ~2.25m walked!
+		# Smooth distance-synced frame rate: 1 full stride cycle every ~1.85–2.25m walked!
 		var n_frames := 4
 		var cycle_dist := 1.85
-		if _preset_id == "hero-male-1":
+		var pt_walk: Dictionary = TOOL_SHEETS.get(_preset_id, {})
+		var has_rod_sheet: bool = (_active_tool_kind == "fishing_rod") and pt_walk.has("fishing_rod")
+		if _preset_id == "hero-male-1" and not has_rod_sheet:
 			var info: Dictionary = WALK_SHEETS.get(_dir8, WALK_SHEETS["down"])
 			n_frames = int(info["frames"])
 			cycle_dist = 2.25 if n_frames == 6 else 1.85
@@ -226,6 +311,55 @@ func _dir8_to_dir4(d8: String) -> String:
 func _apply_frame() -> void:
 	if _sprite == null:
 		return
+
+	# Preset-keyed Tool & Fishing Rod Sheets (works seamlessly for any preset registered in TOOL_SHEETS!)
+	var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
+	if (_is_fishing or _active_tool_kind == "fishing_rod") and _state != "Sit" and preset_tools.has("fishing_rod"):
+		var fdata: Dictionary = preset_tools["fishing_rod"]
+		var tex_t: Texture2D = null
+		var cw := 540
+		var ch := 440
+		var col_idx := 0
+		var row_idx := 0
+		var flip_h_t := false
+
+		if _is_fishing or _state == "Fish":
+			tex_t = _get_tex(str(fdata["cast_path"]))
+			var csz: Vector2i = fdata["cast_cell"]
+			cw = csz.x; ch = csz.y
+			var cc: Array = CAST_CELL.get(_dir8, [0, false])
+			col_idx = int(cc[0])
+			flip_h_t = bool(cc[1])
+		elif _state == "Walk" or _state == "Run":
+			tex_t = _get_tex(str(fdata["walk_path"]))
+			var wsz: Vector2i = fdata["walk_cell"]
+			cw = wsz.x; ch = wsz.y
+			var rw: Array = ROD_WALK_ROW.get(_dir8, [0, false])
+			row_idx = int(rw[0])
+			flip_h_t = bool(rw[1])
+			col_idx = int(floor(_walk_phase)) % 4
+		else:
+			tex_t = _get_tex(str(fdata["idle_path"]))
+			var isz: Vector2i = fdata["idle_cell"]
+			cw = isz.x; ch = isz.y
+			var ic_t: Array = IDLE_CELL.get(_dir8, [0, false])
+			col_idx = int(ic_t[0])
+			flip_h_t = bool(ic_t[1])
+
+		if tex_t != null:
+			var tw_t := maxf(1.0, float(tex_t.get_width()))
+			var th_t := maxf(1.0, float(tex_t.get_height()))
+			_sprite.region_enabled = true
+			_sprite.texture = tex_t
+			_sprite.region_rect = Rect2(float(col_idx * cw), float(row_idx * ch), float(cw), float(ch))
+			# Exact same pixel_size as base idle sheet (BODY_H=385px in both -> ZERO height pop!)
+			_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
+			_sprite.offset = Vector2(-float(cw) * 0.5, 0.0)
+			_sprite.flip_h = flip_h_t
+			if _outfit_mat != null:
+				_outfit_mat.set_shader_parameter("sprite_tex", tex_t)
+				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(col_idx * cw) / tw_t, float(row_idx * ch) / th_t, float(cw) / tw_t, float(ch) / th_t))
+			return
 
 	# Full 8-directional HD-2D sprite sheets for Wayfarer M1
 	if _preset_id == "hero-male-1":

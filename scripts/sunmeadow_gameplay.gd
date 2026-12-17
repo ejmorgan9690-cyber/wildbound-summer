@@ -31,6 +31,16 @@ var _barnaby_bobber: Node3D = null
 var _barnaby_ripple: MeshInstance3D = null
 var _barnaby_sprite: Sprite3D = null
 var _barnaby_bobber_base: Vector3 = Vector3(-17.80, -0.56, 9.25)
+var _player_fish_rig: Node3D = null
+var _player_line_mesh: ImmediateMesh = null
+var _player_bobber: Node3D = null
+var _player_bobber_ripple: MeshInstance3D = null
+var _player_fish_water_pos: Vector3 = Vector3.ZERO
+var _player_fish_active: bool = false
+var _player_fish_phase: String = "idle"
+var _player_fish_on_target: bool = false
+var _dynamic_fish_spots: Array[Dictionary] = []
+var _fish_spot_respawn_cd: float = 0.0
 var _brass_reel_node: Node3D = null
 var _tex_cow_stand: Texture2D = null
 var _tex_cow_graze: Texture2D = null
@@ -110,11 +120,14 @@ func _ready() -> void:
 	player.nearest_prompt_changed.connect(hud.set_prompt_text)
 	player.interact_triggered.connect(_on_player_interact)
 	player.interactable_clicked.connect(_on_interactable_clicked)
+	player.water_clicked.connect(_on_plain_water_clicked)
 	player.wild_grass_step.connect(_on_wild_grass_encounter)
+	hud.fishing_state_changed.connect(_on_hud_fishing_state_changed)
 
 	# Populate living village NPCs, interactive triggers, grazing farm animals, lamps, glowing night windows & north tall grass
 	_upgrade_river_water_texture()
 	_spawn_village_npcs()
+	_build_player_fishing_rig()
 	_register_world_interactables()
 	_cache_ambient_animals()
 	_cache_occluders_and_lamps()
@@ -1099,22 +1112,8 @@ func _register_world_interactables() -> void:
 			"tree_data": ft,
 		})
 
-	# 5. Riverbank Fishing Spots (strictly require owning a Fishing Rod earned via Angler Barnaby!)
-	var fish_spots: Array[Dictionary] = [
-		{"id": "fish_mooring", "label": "Sunmeadow River (West Bank)", "pos_xz": Vector2(-20.4, 8.2), "walk_xz": Vector2(-20.4, 7.2)},
-		{"id": "fish_peninsula", "label": "Sunmeadow River (Waystone Bend)", "pos_xz": Vector2(-3.2, 11.4), "walk_xz": Vector2(-3.2, 10.2)},
-		{"id": "fish_east", "label": "Sunmeadow River (East Bank)", "pos_xz": Vector2(20.5, 13.0), "walk_xz": Vector2(20.5, 14.0)},
-	]
-	for fs in fish_spots:
-		player.interactables.append({
-			"kind": "fishing",
-			"id": fs["id"],
-			"label": fs["label"],
-			"pos_xz": fs["pos_xz"],
-			"walk_xz": fs["walk_xz"],
-			"ring_xz": fs["pos_xz"],
-			"click_radius": 2.3,
-		})
+	# 5. Dynamic Rippling River Fishing Spots (3-5 active at once, each lasting 5-10 minutes!)
+	_init_dynamic_fishing_spots()
 
 	# 6. Angler Barnaby's Lost Brass Fishing Reel (appears across the bridge once Barnaby gives his Rod Quest!)
 	_sync_brass_reel_quest_prop()
@@ -1327,7 +1326,280 @@ func _on_player_interact(target: Dictionary) -> void:
 				else:
 					hud.show_toast("You don't have a Fishing Rod yet! Speak with Angler Barnaby by the West Riverbank.")
 				return
+			if not GameState.is_fishing_rod_equipped():
+				hud.show_toast("Equip your Fishing Rod in hand first! Click it in Bag -> Tools or use the top-left Rod button.")
+				return
+			var spot_xz: Vector2 = target["pos_xz"]
+			_player_fish_water_pos = Vector3(spot_xz.x, -0.54, spot_xz.y)
+			player.set_fishing_stance(true, _player_fish_water_pos)
 			hud.start_fishing_minigame()
+
+func _on_plain_water_clicked(_hit_pos: Vector3) -> void:
+	if not GameState.has_any_fishing_rod():
+		hud.show_toast("Speak with Angler Barnaby on the West Riverbank to earn your first Fishing Rod.")
+	elif not GameState.is_fishing_rod_equipped():
+		hud.show_toast("Equip your Fishing Rod in hand and click an active rippling fishing spot in the river!")
+	else:
+		hud.show_toast("No fish schooling right here — look for active rippling fishing spots in the river!")
+
+func _on_hud_fishing_state_changed(is_active: bool, phase: String, on_target: bool) -> void:
+	_player_fish_active = is_active
+	_player_fish_phase = phase
+	_player_fish_on_target = on_target
+	if _player_fish_rig != null:
+		_player_fish_rig.visible = is_active
+	if not is_active and player != null and is_instance_valid(player):
+		player.set_fishing_stance(false)
+
+func _build_player_fishing_rig() -> void:
+	_player_fish_rig = Node3D.new()
+	_player_fish_rig.name = "PlayerFishingRig"
+	_player_fish_rig.visible = false
+	add_child(_player_fish_rig)
+
+	_player_line_mesh = ImmediateMesh.new()
+	var line_mi := MeshInstance3D.new()
+	line_mi.name = "PlayerFishingLine"
+	line_mi.mesh = _player_line_mesh
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color(0.95, 0.98, 1.0, 0.90)
+	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	line_mi.material_override = lmat
+	line_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_player_fish_rig.add_child(line_mi)
+
+	_player_bobber = Node3D.new()
+	_player_bobber.name = "PlayerFishingBobber"
+	_player_fish_rig.add_child(_player_bobber)
+
+	var top_b := MeshInstance3D.new()
+	var ts := SphereMesh.new(); ts.radius = 0.085; ts.height = 0.14
+	top_b.mesh = ts
+	top_b.position = Vector3(0.0, 0.045, 0.0)
+	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.96, 0.22, 0.16); rmat.roughness = 0.32
+	top_b.material_override = rmat
+	_player_bobber.add_child(top_b)
+
+	var bot_b := MeshInstance3D.new()
+	var bs := SphereMesh.new(); bs.radius = 0.075; bs.height = 0.12
+	bot_b.mesh = bs
+	bot_b.position = Vector3(0.0, -0.025, 0.0)
+	var wmat := StandardMaterial3D.new(); wmat.albedo_color = Color(0.98, 0.98, 0.96); wmat.roughness = 0.42
+	bot_b.material_override = wmat
+	_player_bobber.add_child(bot_b)
+
+	_player_bobber_ripple = MeshInstance3D.new()
+	var rt := TorusMesh.new(); rt.inner_radius = 0.16; rt.outer_radius = 0.22; rt.rings = 24; rt.ring_segments = 8
+	_player_bobber_ripple.mesh = rt
+	var rpmat := StandardMaterial3D.new()
+	rpmat.albedo_color = Color(0.86, 0.96, 1.0, 0.58)
+	rpmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rpmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_player_bobber_ripple.material_override = rpmat
+	_player_bobber_ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_player_fish_rig.add_child(_player_bobber_ripple)
+
+func _update_player_fishing_rig(t: float) -> void:
+	if not _player_fish_active or _player_fish_rig == null or _player_line_mesh == null or player == null:
+		return
+	var tip_w: Vector3 = player.get_rod_tip_world_pos()
+	var bob_base := _player_fish_water_pos
+	var bob_offset := Vector3.ZERO
+	if _player_fish_phase == "reeling":
+		# Lively side-to-side tug & splash plunge while fighting the hooked fish!
+		var tug := 0.22 if not _player_fish_on_target else 0.12
+		bob_offset.x = sin(t * 11.5) * tug
+		bob_offset.z = cos(t * 9.2) * tug * 0.7
+		bob_offset.y = -0.055 + sin(t * 14.0) * 0.035
+	else:
+		bob_offset.y = sin(t * 2.8) * 0.028 - maxf(0.0, sin(t * 0.85) - 0.86) * 0.14
+	var bob_w := bob_base + bob_offset
+	_player_bobber.global_position = bob_w
+
+	var rip_phase := fposmod(t * (1.25 if _player_fish_phase == "reeling" else 0.60), 1.0)
+	_player_bobber_ripple.global_position = Vector3(bob_w.x, bob_base.y + 0.015, bob_w.z)
+	_player_bobber_ripple.scale = Vector3(0.55 + rip_phase * 2.4, 0.05, 0.55 + rip_phase * 2.4)
+	var rpmat := _player_bobber_ripple.material_override as StandardMaterial3D
+	if rpmat != null:
+		rpmat.albedo_color.a = (1.0 - rip_phase) * (0.68 if _player_fish_phase == "reeling" else 0.45)
+
+	# Draw crisp taut catenary fishing line from exact rod tip -> floating bobber!
+	_player_line_mesh.clear_surfaces()
+	_player_line_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 12
+	var sag := 0.04 if _player_fish_phase == "reeling" else 0.12
+	var prev_pt := tip_w
+	for i in range(1, segs + 1):
+		var u := float(i) / float(segs)
+		var pt := tip_w.lerp(bob_w + Vector3(0.0, 0.06, 0.0), u)
+		pt.y -= sin(u * PI) * sag
+		var half_w := Vector3(0.013, 0.0, 0.008)
+		_player_line_mesh.surface_add_vertex(prev_pt - half_w)
+		_player_line_mesh.surface_add_vertex(prev_pt + half_w)
+		_player_line_mesh.surface_add_vertex(pt + half_w)
+		_player_line_mesh.surface_add_vertex(prev_pt - half_w)
+		_player_line_mesh.surface_add_vertex(pt + half_w)
+		_player_line_mesh.surface_add_vertex(pt - half_w)
+		prev_pt = pt
+	_player_line_mesh.surface_end()
+
+func _init_dynamic_fishing_spots() -> void:
+	_dynamic_fish_spots.clear()
+	var spots_root := Node3D.new()
+	spots_root.name = "DynamicFishingSpots"
+	add_child(spots_root)
+
+	# 8 scenic candidate spots spanning Sunmeadow River (3-5 active at once, each stays 5-10 minutes!)
+	var candidates: Array[Dictionary] = [
+		{"id": "fish_west_bend",     "label": "Rippling Fishing Spot (West Bend)",        "x": -23.5, "side": "north"},
+		{"id": "fish_barnaby_reach", "label": "Rippling Fishing Spot (Barnaby's Bend)",   "x": -16.8, "side": "north"},
+		{"id": "fish_waystone_w",    "label": "Rippling Fishing Spot (Waystone West)",    "x": -5.6,  "side": "north"},
+		{"id": "fish_waystone_bend", "label": "Rippling Fishing Spot (Waystone Bend)",    "x": -1.0,  "side": "north"},
+		{"id": "fish_waystone_e",    "label": "Rippling Fishing Spot (Waystone East)",    "x": 5.4,   "side": "north"},
+		{"id": "fish_south_meadow",  "label": "Rippling Fishing Spot (South Farm Shore)", "x": -3.8,  "side": "south"},
+		{"id": "fish_east_creek",    "label": "Rippling Fishing Spot (East Bridge Bank)", "x": 17.5,  "side": "north"},
+		{"id": "fish_far_east",      "label": "Rippling Fishing Spot (East Shallows)",    "x": 24.5,  "side": "north"},
+	]
+
+	for i in range(candidates.size()):
+		var c: Dictionary = candidates[i]
+		var wx: float = float(c["x"])
+		var wz: float = pathfinder._river_z_at(wx)
+		var water_pt := Vector3(wx, -0.54, wz)
+		var side_hint := Vector3(wx, 0.0, wz - 6.0 if str(c["side"]) == "north" else wz + 6.0)
+		var bank_pt: Vector3 = pathfinder.find_nearest_bank_point(side_hint, water_pt)
+
+		var spot_root := Node3D.new()
+		spot_root.name = str(c["id"])
+		spot_root.position = Vector3(wx, -0.52, wz)
+		spots_root.add_child(spot_root)
+
+		# Two phased translucent expanding water ripple rings (unmistakable natural schooling fish cues!)
+		var ring1 := MeshInstance3D.new()
+		var t1 := TorusMesh.new(); t1.inner_radius = 0.28; t1.outer_radius = 0.36; t1.rings = 28; t1.ring_segments = 8
+		ring1.mesh = t1
+		var m1 := StandardMaterial3D.new()
+		m1.albedo_color = Color(0.88, 0.97, 1.0, 0.72)
+		m1.emission_enabled = true; m1.emission = Color(0.62, 0.88, 1.0); m1.emission_energy_multiplier = 0.45
+		m1.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m1.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ring1.material_override = m1
+		ring1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spot_root.add_child(ring1)
+
+		var ring2 := MeshInstance3D.new()
+		ring2.mesh = t1
+		var m2 := m1.duplicate() as StandardMaterial3D
+		ring2.material_override = m2
+		ring2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spot_root.add_child(ring2)
+
+		# Shimmering tiny water splashes / silver fish-fin glints rising gently from the ripples!
+		var splash := CPUParticles3D.new()
+		splash.amount = 6
+		splash.lifetime = 0.85
+		splash.preprocess = 0.3
+		splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		splash.emission_ring_radius = 0.42
+		splash.emission_ring_inner_radius = 0.08
+		splash.emission_ring_height = 0.04
+		splash.direction = Vector3(0.0, 1.0, 0.0)
+		splash.spread = 32.0
+		splash.initial_velocity_min = 0.65
+		splash.initial_velocity_max = 1.25
+		splash.gravity = Vector3(0.0, -3.4, 0.0)
+		var sm := SphereMesh.new(); sm.radius = 0.055; sm.height = 0.09
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(0.92, 0.98, 1.0, 0.85)
+		smat.emission_enabled = true; smat.emission = Color(0.75, 0.94, 1.0); smat.emission_energy_multiplier = 0.55
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.material = smat
+		splash.mesh = sm
+		splash.position = Vector3(0.0, 0.05, 0.0)
+		spot_root.add_child(splash)
+
+		var inter := {
+			"kind": "fishing",
+			"id": str(c["id"]),
+			"label": str(c["label"]),
+			"pos_xz": Vector2(wx, wz),
+			"walk_xz": Vector2(bank_pt.x, bank_pt.z),
+			"ring_xz": Vector2(wx, wz),
+			"click_radius": 2.35,
+			"active": false,
+		}
+		player.interactables.append(inter)
+		_dynamic_fish_spots.append({
+			"id": str(c["id"]),
+			"root": spot_root,
+			"ring1": ring1,
+			"ring2": ring2,
+			"splash": splash,
+			"interactable": inter,
+			"active": false,
+			"time_left": 0.0,
+			"phase_offset": float(i) * 0.37,
+		})
+
+	# Start with 4 active spots immediately (including Waystone Bend & Barnaby's Bend so players see them right away!)
+	var initial_ids := ["fish_barnaby_reach", "fish_waystone_bend", "fish_waystone_e", "fish_east_creek"]
+	for sp in _dynamic_fish_spots:
+		var on := str(sp["id"]) in initial_ids
+		_set_fish_spot_active(sp, on, randf_range(300.0, 600.0))
+
+func _set_fish_spot_active(sp: Dictionary, active: bool, duration_sec: float = 420.0) -> void:
+	sp["active"] = active
+	sp["time_left"] = duration_sec if active else 0.0
+	(sp["interactable"] as Dictionary)["active"] = active
+	var root: Node3D = sp["root"]
+	if root != null:
+		root.visible = active
+	var splash: CPUParticles3D = sp["splash"]
+	if splash != null:
+		splash.emitting = active
+
+func _update_dynamic_fishing_spots(delta: float, t: float) -> void:
+	var active_count := 0
+	for sp in _dynamic_fish_spots:
+		if bool(sp["active"]):
+			active_count += 1
+			sp["time_left"] = float(sp["time_left"]) - delta
+			if float(sp["time_left"]) <= 0.0:
+				# Never despawn a spot the player is actively reeling right this second!
+				var inter: Dictionary = sp["interactable"]
+				var sxz: Vector2 = inter["pos_xz"]
+				if _player_fish_active and Vector2(_player_fish_water_pos.x, _player_fish_water_pos.z).distance_to(sxz) < 2.5:
+					sp["time_left"] = 25.0
+				else:
+					_set_fish_spot_active(sp, false)
+					active_count -= 1
+					continue
+			# Animate twin phased concentric water ripples smoothly across the river surface!
+			var off: float = float(sp["phase_offset"])
+			var p1 := fposmod(t * 0.52 + off, 1.0)
+			var p2 := fposmod(t * 0.52 + off + 0.5, 1.0)
+			var r1: MeshInstance3D = sp["ring1"]
+			var r2: MeshInstance3D = sp["ring2"]
+			r1.scale = Vector3(0.45 + p1 * 2.35, 0.04, 0.45 + p1 * 2.35)
+			r2.scale = Vector3(0.45 + p2 * 2.35, 0.04, 0.45 + p2 * 2.35)
+			(r1.material_override as StandardMaterial3D).albedo_color.a = sin(p1 * PI) * 0.72
+			(r2.material_override as StandardMaterial3D).albedo_color.a = sin(p2 * PI) * 0.72
+
+	# Maintain 3-5 active rippling spots organically across the river (each lasts 5-10 minutes!)
+	if active_count < 4:
+		_fish_spot_respawn_cd -= delta
+		if _fish_spot_respawn_cd <= 0.0:
+			var inactive: Array[Dictionary] = []
+			for sp in _dynamic_fish_spots:
+				if not bool(sp["active"]):
+					inactive.append(sp)
+			if not inactive.is_empty():
+				var pick: Dictionary = inactive[randi() % inactive.size()]
+				_set_fish_spot_active(pick, true, randf_range(300.0, 600.0))
+			_fish_spot_respawn_cd = randf_range(4.0, 10.0)
 
 func _play_tree_shake_fx(tid: String, pos_xz: Vector2, leaf_col: Color) -> void:
 	# 1. Snappy decaying spring wobble on the 3D tree canopy sprite!
@@ -1546,6 +1818,8 @@ func _process(delta: float) -> void:
 	_update_farm_animals(delta, t)
 	_update_living_npcs(delta, t)
 	_update_barnaby_fishing_rig(t)
+	_update_player_fishing_rig(t)
+	_update_dynamic_fishing_spots(delta, t)
 	_update_occlusion_fade(delta)
 	_update_tall_grass_sway(delta, t)
 

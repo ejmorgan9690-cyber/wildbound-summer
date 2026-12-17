@@ -237,3 +237,57 @@ func _river_dist_at(x: float, z: float) -> float:
 	var rz := _river_z_at(x)
 	var rz_dx := (_river_z_at(x + 0.5) - _river_z_at(x - 0.5))
 	return absf(z - rz) / sqrt(1.0 + rz_dx * rz_dx)
+
+func is_river_water(x: float, z: float) -> bool:
+	# Exclude stone bridge decks cleanly so bridge clicks still walk across!
+	if _is_on_bridge_xz(x, z):
+		return false
+	return _river_dist_at(x, z) < 2.65
+
+func _is_on_bridge_xz(wx: float, wz: float) -> bool:
+	for b in [{"c": Vector2(-11.2, 10.4), "a": deg_to_rad(42.0)}, {"c": Vector2(11.2, 10.4), "a": deg_to_rad(-42.0)}]:
+		var c: Vector2 = b["c"]
+		var ang: float = float(b["a"])
+		var dx := wx - c.x
+		var dz := wz - c.y
+		var lx := dx * cos(ang) + dz * sin(ang)
+		var lz := -dx * sin(ang) + dz * cos(ang)
+		if absf(lx) <= 5.4 and absf(lz) <= 2.15:
+			return true
+	return false
+
+func find_nearest_bank_point(from_pos: Vector3, water_pos: Vector3) -> Vector3:
+	# Search outward from the clicked river point for the closest dry, walkable shoreline cell
+	# (strongly preferring the same side of the river the player is currently standing on!).
+	var c_water := world_to_cell(water_pos)
+	var player_rz := _river_z_at(from_pos.x)
+	var player_north := from_pos.z < player_rz
+	var best_pt := Vector3.ZERO
+	var best_score := 1e9
+	for radius in range(2, 18):
+		for dy in range(-radius, radius + 1):
+			for dx in range(-radius, radius + 1):
+				if abs(dx) != radius and abs(dy) != radius:
+					continue
+				var c := Vector2i(clampi(c_water.x + dx, 0, GRID_W - 1), clampi(c_water.y + dy, 0, GRID_H - 1))
+				if _astar.is_point_solid(c):
+					continue
+				var wp := cell_to_world(c)
+				if _is_on_bridge_xz(wp.x, wp.z):
+					continue
+				var rdist := _river_dist_at(wp.x, wp.z)
+				if rdist < 2.95:
+					continue # Never stand inside water or wet sloping bank!
+				var cand_north := wp.z < _river_z_at(wp.x)
+				var side_pen := 0.0 if (cand_north == player_north) else 12.0
+				var d_water := Vector2(wp.x - water_pos.x, wp.z - water_pos.z).length()
+				var d_player := Vector2(wp.x - from_pos.x, wp.z - from_pos.z).length()
+				var score := d_water * 2.2 + d_player * 0.25 + side_pen
+				if score < best_score:
+					best_score = score
+					best_pt = wp
+		if best_score < 12.0:
+			break
+	if best_score >= 1e8:
+		return cell_to_world(_nearest_walkable_cell(c_water))
+	return best_pt

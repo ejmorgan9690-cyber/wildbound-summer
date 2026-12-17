@@ -7,6 +7,7 @@ class_name PlayerController
 
 signal interact_triggered(target: Dictionary)
 signal interactable_clicked(target: Dictionary)
+signal water_clicked(hit_pos: Vector3)
 signal nearest_prompt_changed(prompt_text: String)
 signal wild_grass_step
 
@@ -31,6 +32,7 @@ var pathfinder: RefCounted = null
 
 var facing_dir: String = "down"
 var is_sitting: bool = false
+var is_fishing: bool = false
 var current_bench: Dictionary = {}
 var _dist_accum: float = 0.0
 var _walk_frame_idx: int = 0 # 0=idle/pass, 1=walk1/contact, 2=idle/pass, 3=walk2/contact
@@ -233,7 +235,35 @@ func _refresh_hero_visuals() -> void:
 	if _hero_model == null:
 		return
 	_hero_model.apply_customization(GameState.hero_preset, GameState.outfit_top_name, GameState.outfit_bottom_name)
+	if _hero_model.has_method("set_active_tool_kind"):
+		_hero_model.set_active_tool_kind(GameState.get_active_tool_kind())
+	if _hero_model.has_method("set_fishing_pose"):
+		_hero_model.set_fishing_pose(is_fishing)
 	_hero_model.set_locomotion(1.0 if _is_walking else 0.0, false, is_sitting)
+
+func set_fishing_stance(active: bool, face_water_pos: Vector3 = Vector3.ZERO) -> void:
+	is_fishing = active
+	if active:
+		_has_click_target = false
+		_pending_interact = {}
+		_target_ring.visible = false
+		velocity = Vector3.ZERO
+		var delta_xz := Vector2(face_water_pos.x - global_position.x, face_water_pos.z - global_position.z)
+		if delta_xz.length() > 0.05:
+			_facing_yaw = atan2(delta_xz.x, delta_xz.y)
+			if _hero_model != null and _hero_model.has_method("set_facing_yaw"):
+				_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
+	if _hero_model != null:
+		if _hero_model.has_method("set_active_tool_kind"):
+			_hero_model.set_active_tool_kind(GameState.get_active_tool_kind())
+		if _hero_model.has_method("set_fishing_pose"):
+			_hero_model.set_fishing_pose(is_fishing)
+		_hero_model.set_locomotion(0.0, false, false)
+
+func get_rod_tip_world_pos() -> Vector3:
+	if _hero_model != null and _hero_model.has_method("get_rod_tip_world_pos"):
+		return _hero_model.get_rod_tip_world_pos()
+	return global_position + Vector3(0.7, 1.5, 0.0)
 
 func _refresh_hero_sprite() -> void:
 	_refresh_hero_visuals()
@@ -629,6 +659,22 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 				_execute_interaction(clicked_obj)
 				return
 
+		# For Active Fishing Spots: if rod isn't equipped in hand yet, notify immediately; if already at the bank, cast right away!
+		if clicked_kind == "fishing":
+			if not GameState.is_fishing_rod_equipped():
+				_execute_interaction(clicked_obj)
+				return
+			var p_xz_f := Vector2(global_position.x, global_position.z)
+			if p_xz_f.distance_to(walk_xz) <= 1.25:
+				_execute_interaction(clicked_obj)
+				return
+			var dest_f := Vector3(walk_xz.x, 0.0, walk_xz.y)
+			_set_click_destination(dest_f)
+			_pending_interact = clicked_obj
+			_target_ring.global_position = Vector3(ring_xz.x, -0.26, ring_xz.y)
+			_target_ring.visible = true
+			return
+
 		# For Benches & Interior Chairs: if already standing right in front of the seat, sit down immediately!
 		if clicked_kind == "bench":
 			var p_xz_s := Vector2(global_position.x, global_position.z)
@@ -657,6 +703,15 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.06, ring_xz.y)
 		_target_ring.visible = true
 		return
+
+	# Check if clicking plain river water (not a bridge and not an active rippling fishing spot!)
+	if not is_interior_mode and pathfinder != null and pathfinder.has_method("is_river_water"):
+		if hit_pos.y < 0.25 and pathfinder.is_river_water(hit_pos.x, hit_pos.z):
+			_pending_interact = {}
+			if _door_ring != null:
+				_door_ring.visible = false
+			water_clicked.emit(hit_pos)
+			return
 
 	# Normal ground click-to-move with road-aware A* pathfinding!
 	_pending_interact = {}
@@ -812,6 +867,8 @@ func _find_clicked_interactable(hit_pos: Vector3) -> Dictionary:
 	var best_d := 999.0
 	var hp_xz := Vector2(hit_pos.x, hit_pos.z)
 	for item in interactables:
+		if not bool(item.get("active", true)):
+			continue
 		# Building doors require clicking directly on the painted door (never accidental clicks on the front yard!)
 		if str(item.get("kind", "")) == "door":
 			continue
@@ -828,6 +885,8 @@ func _find_nearest_interactable(world_pos: Vector3, max_dist: float) -> Dictiona
 	var best_d := max_dist
 	var p_xz := Vector2(world_pos.x, world_pos.z)
 	for item in interactables:
+		if not bool(item.get("active", true)):
+			continue
 		var pos_xz: Vector2 = item.get("walk_xz", item["pos_xz"])
 		var d := p_xz.distance_to(pos_xz)
 		if d < best_d:

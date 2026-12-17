@@ -222,6 +222,7 @@ const ITEMS_DB: Dictionary = {
 }
 
 var active_bait_id: String = "none"
+var active_tool_id: String = "" # Currently held active tool in hand (e.g. "reed_rod", future axes/pickaxes)
 
 func reset_new_game(p_name: String, preset: String, top_name: String = "Classic", bottom_name: String = "Classic") -> void:
 	player_name = p_name.strip_edges()
@@ -244,6 +245,7 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"crisp_sunapple": 2,
 	}
 	active_bait_id = "none"
+	active_tool_id = ""
 	skills = {
 		"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
 		"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
@@ -631,6 +633,41 @@ func get_best_fishing_rod() -> Dictionary:
 				best = rod
 	return best
 
+func get_equipped_fishing_rod() -> Dictionary:
+	if not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) > 0:
+		for rod in FISHING_ROD_TIERS:
+			if str(rod["id"]) == active_tool_id:
+				return rod
+	return {}
+
+func is_fishing_rod_equipped() -> bool:
+	return not get_equipped_fishing_rod().is_empty()
+
+func get_active_tool_kind() -> String:
+	if active_tool_id.is_empty() or int(inventory.get(active_tool_id, 0)) <= 0:
+		return ""
+	for rod in FISHING_ROD_TIERS:
+		if str(rod["id"]) == active_tool_id:
+			return "fishing_rod"
+	var meta: Dictionary = ITEMS_DB.get(active_tool_id, {})
+	return str(meta.get("tool_kind", ""))
+
+func toggle_active_tool(item_id: String) -> bool:
+	if item_id.is_empty() or int(inventory.get(item_id, 0)) <= 0:
+		active_tool_id = ""
+		save_game()
+		state_changed.emit()
+		return false
+	if active_tool_id == item_id:
+		active_tool_id = ""
+		save_game()
+		state_changed.emit()
+		return false
+	active_tool_id = item_id
+	save_game()
+	state_changed.emit()
+	return true
+
 func get_fish_sell_price(species_id: String, weight_lb: float, is_trophy: bool) -> int:
 	var def: Dictionary = FISH_SPECIES_DB.get(species_id, {})
 	if def.is_empty():
@@ -768,6 +805,7 @@ func save_game() -> void:
 		"party": party,
 		"inventory": inventory,
 		"active_bait_id": active_bait_id,
+		"active_tool_id": active_tool_id,
 		"skills": skills,
 		"flags": flags,
 	}
@@ -812,6 +850,9 @@ func load_game() -> bool:
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))
+	active_tool_id = str(d.get("active_tool_id", ""))
+	if not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) <= 0:
+		active_tool_id = ""
 	# Clean migration: strip legacy placeholder free wooden_rod / earthworm_bait from pre-quest saves!
 	if inventory.has("wooden_rod"):
 		inventory.erase("wooden_rod")
