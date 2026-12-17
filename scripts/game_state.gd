@@ -10,6 +10,7 @@ signal skill_unlocked(skill_id: String)
 signal toast_requested(message: String)
 
 const SAVE_PATH := "user://wildbound_save_v1.json"
+const DEV_SYNC_SAVE_PATH := "res://dev_saves/ej_account_save.json"
 const SAVE_VERSION := 1
 
 # Character Customization (from Character Creator!)
@@ -784,14 +785,46 @@ func type_multiplier(move_type: String, target_type: String) -> float:
 	return 1.0
 
 # ==============================================================================
-# VERSIONED JSON SAVE / LOAD (user://)
+# VERSIONED JSON SAVE / LOAD (user:// + GitHub Dev-Synced Account Mirror)
 # ==============================================================================
+func _get_dev_sync_abs_path() -> String:
+	if OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web"):
+		return ""
+	var abs_path := ProjectSettings.globalize_path(DEV_SYNC_SAVE_PATH)
+	if abs_path.is_empty() or abs_path.begins_with("res://"):
+		return ""
+	if not DirAccess.dir_exists_absolute(abs_path.get_base_dir()):
+		return ""
+	return abs_path
+
+func _read_save_dict(path: String) -> Dictionary:
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) == TYPE_DICTIONARY:
+		return parsed
+	return {}
+
+func _get_save_timestamp(path: String, data: Dictionary) -> float:
+	var ts := float(data.get("saved_at_unix", 0.0))
+	if ts > 0.0:
+		return ts
+	return float(FileAccess.get_modified_time(path))
+
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	if FileAccess.file_exists(SAVE_PATH):
+		return true
+	var dev_path := _get_dev_sync_abs_path()
+	return not dev_path.is_empty() and FileAccess.file_exists(dev_path)
 
 func save_game() -> void:
 	var data := {
 		"version": SAVE_VERSION,
+		"saved_at_unix": Time.get_unix_time_from_system(),
 		"player_name": player_name,
 		"hero_preset": hero_preset,
 		"outfit_tint": var_to_str(outfit_tint),
@@ -809,22 +842,35 @@ func save_game() -> void:
 		"skills": skills,
 		"flags": flags,
 	}
+	var json_str := JSON.stringify(data, "\t")
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify(data, "\t"))
+		f.store_string(json_str)
 		f.close()
+	var dev_path := _get_dev_sync_abs_path()
+	if not dev_path.is_empty():
+		var df := FileAccess.open(dev_path, FileAccess.WRITE)
+		if df != null:
+			df.store_string(json_str)
+			df.close()
 
 func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var local_d := _read_save_dict(SAVE_PATH)
+	var dev_path := _get_dev_sync_abs_path()
+	var dev_d := _read_save_dict(dev_path)
+	if local_d.is_empty() and dev_d.is_empty():
 		return false
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if f == null:
-		return false
-	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return false
-	var d: Dictionary = parsed
+	var d: Dictionary = local_d
+	var loaded_from_dev := false
+	if local_d.is_empty():
+		d = dev_d
+		loaded_from_dev = true
+	elif not dev_d.is_empty():
+		var local_ts := _get_save_timestamp(SAVE_PATH, local_d)
+		var dev_ts := _get_save_timestamp(dev_path, dev_d)
+		if dev_ts > local_ts:
+			d = dev_d
+			loaded_from_dev = true
 	player_name = str(d.get("player_name", "EJ"))
 	hero_preset = str(d.get("hero_preset", "hero-male-1"))
 	var tint_v: Variant = str_to_var(str(d.get("outfit_tint", "Color(1, 1, 1, 1)")))
@@ -863,5 +909,11 @@ func load_game() -> bool:
 		inventory.erase("river_trout")
 		if rt_q > 0:
 			inventory["silver_trout"] = int(inventory.get("silver_trout", 0)) + rt_q
+	# Mirror the newer save to the other slot so both PCs stay aligned
+	if loaded_from_dev:
+		var lf := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+		if lf != null:
+			lf.store_string(JSON.stringify(d, "\t"))
+			lf.close()
 	state_changed.emit()
 	return true

@@ -1,0 +1,59 @@
+{
+	"active_bait_id": "river_worm",
+	"active_tool_id": "reed_rod",
+	"flags": {
+		"barnaby_rod_quest_started": true,
+		"bonded_starter": false,
+		"caught_first_fish": false,
+		"defeated_kael_lab": false,
+		"earned_fishing_rod": true,
+		"found_brass_reel": true,
+		"harvested_first_fruit": true,
+		"met_aldric": false,
+		"seen_bond_cutscene": false,
+		"seen_guildhall_cutscene": true,
+		"seen_prologue_cutscene": true
+	},
+	"gold": 120,
+	"hero_preset": "hero-male-1",
+	"inventory": {
+		"aether_prism": 5,
+		"blossom_peach": 3,
+		"crisp_sunapple": 5,
+		"herb_tonic": 3,
+		"honey_grub": 3,
+		"reed_rod": 1,
+		"river_worm": 10
+	},
+	"outfit_bottom_name": "Classic",
+	"outfit_tint": "Color(1, 1, 1, 1)",
+	"outfit_top_name": "Classic",
+	"party": [],
+	"player_name": "EJ",
+	"rank": "Unbound",
+	"return_world_pos": "Vector3(-2.4, 0, 7.6)",
+	"saved_at_unix": 1797517200,
+	"skills": {
+		"fishing": {
+			"level": 1,
+			"name": "Fishing",
+			"unlocked": true,
+			"xp": 45
+		},
+		"harvesting": {
+			"level": 3,
+			"name": "Harvesting",
+			"unlocked": true,
+			"xp": 216
+		},
+		"mining": {
+			"level": 1,
+			"name": "Mining",
+			"unlocked": true,
+			"xp": 0
+		}
+	},
+	"starter_chosen": false,
+	"starter_species": "",
+	"version": 1
+}
