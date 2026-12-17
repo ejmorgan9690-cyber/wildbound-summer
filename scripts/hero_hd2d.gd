@@ -148,6 +148,7 @@ const PaintedRodShader3D := preload("res://shaders/painted_rod_3d.gdshader")
 
 var _sprite: Sprite3D
 var _tool_sprite: Sprite3D
+var _east_fist_sprite: Sprite3D
 var _rod_mat: ShaderMaterial
 var _outfit_mat: ShaderMaterial
 var _shadow_disc: MeshInstance3D
@@ -223,6 +224,23 @@ func _ready() -> void:
 	_rod_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 	_tool_sprite.material_override = _rod_mat
 	_sprite.add_child(_tool_sprite)
+
+	# East-facing closed-fingers foreground overlay so his right fingers visibly wrap OVER the front of the rod handle!
+	_east_fist_sprite = Sprite3D.new()
+	_east_fist_sprite.name = "EastFistOverlay"
+	_east_fist_sprite.centered = true
+	_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
+	_east_fist_sprite.shaded = true
+	_east_fist_sprite.double_sided = true
+	_east_fist_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_east_fist_sprite.alpha_scissor_threshold = 0.45
+	_east_fist_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_east_fist_sprite.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	_east_fist_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_east_fist_sprite.texture = _get_tex("res://assets/sprites/hero_hd2d/wayfarer_m1_east_fist_fg.png")
+	_east_fist_sprite.position = Vector3(0.238, 1.427, 0.036)
+	_east_fist_sprite.visible = false
+	_sprite.add_child(_east_fist_sprite)
 
 	# Grounded soft Contact AO oval right under his boots so he NEVER looks floating!
 	_shadow_disc = MeshInstance3D.new()
@@ -625,6 +643,8 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 		return
 	var show_rod := (_is_fishing or _active_tool_kind == "fishing_rod") and (_state != "Sit") and (not _preview_flat)
 	_tool_sprite.visible = show_rod
+	if _east_fist_sprite != null:
+		_east_fist_sprite.visible = false
 	if not show_rod:
 		return
 	if _tool_sprite.texture == null:
@@ -635,10 +655,19 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	if _active_rod_id in ["leviathan_rod", "celestial_rod"]:
 		rod_scale = 1.04
 	elif _active_rod_id == "solara_apex_rod":
-		rod_scale = 1.07
+		rod_scale = 1.06
 
-	var pos := Vector3(-0.22, 1.44, -0.024)
-	var rot_z := -10.0
+	# Exact measured grip pixel inside 256x256 rod_hi-*.png (y from bottom-left):
+	# T1-T10 handles sit at (58, 54); T11-T20 ornate handles sit at (52, 46)
+	var is_hi_tier := _active_rod_id in [
+		"brassweave_rod", "coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod",
+		"sunforged_rod", "grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod"
+	]
+	var grip_x := 52.0 if is_hi_tier else 58.0
+	var grip_y := 46.0 if is_hi_tier else 54.0
+
+	var pos := Vector3(-0.344, 1.405, -0.024)
+	var rot_z := -15.0
 	var is_left := false
 
 	if _is_fishing or _state == "Fish":
@@ -661,35 +690,37 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			"down_left":
 				pos = Vector3(0.02, 1.21, 0.032); rot_z = 14.0; is_left = true
 	else:
-		# Exact right-handed over-the-shoulder carry pose matching all 8 directions of wayfarer_m1_grip_idle_8dir.png!
-		# Base 256x256 painted rod naturally runs +45 deg (bottom-left grip -> top-right tip).
-		# rot_z = -10 tilts it to ~35 deg over the shoulder; flip_h = true mirrors cleanly for East/North directions!
+		# Exact pixel-measured right-hand grip positions & over-the-shoulder angles across all 8 directions!
+		# Base 256x256 painted rod shaft runs at +48.6 deg (flipped = +131.4 deg).
 		match _dir8:
 			"down":
-				# Right hand on viewer-left shoulder; shaft rests over right shoulder angling up-right behind head!
-				pos = Vector3(-0.23, 1.40, -0.024); rot_z = -10.0; is_left = false
+				# Right fist at (-0.344, 1.405), rod behind palm/shoulder angling up-right at ~33.6 deg!
+				pos = Vector3(-0.344, 1.405, -0.024); rot_z = -15.0; is_left = false
 			"down_right":
-				pos = Vector3(-0.22, 1.40, -0.024); rot_z = -9.0; is_left = false
+				pos = Vector3(-0.358, 1.410, -0.024); rot_z = -14.0; is_left = false
 			"right":
-				# Facing East: right hand raised in front-right; rod rests over right shoulder angling up-left!
-				pos = Vector3(0.18, 1.44, 0.026); rot_z = 9.0; is_left = true
+				# Facing East: right fist at (+0.252, 1.445) with fingers wrapping OVER handle; shaft angles up-left over shoulder!
+				pos = Vector3(0.252, 1.445, 0.024); rot_z = 9.0; is_left = true
+				if _east_fist_sprite != null and _state == "Idle":
+					_east_fist_sprite.visible = true
 			"up_right":
-				pos = Vector3(0.21, 1.45, 0.026); rot_z = 8.0; is_left = true
+				# Back-right: raised right hand at (+0.370, 1.375); shaft angles cleanly up-left over right shoulder!
+				pos = Vector3(0.370, 1.375, 0.026); rot_z = 8.5; is_left = true
 			"up":
-				# Facing North (back view): right hand on viewer-right; rod rests over back/shoulder angling up-left!
-				pos = Vector3(0.22, 1.46, 0.028); rot_z = 11.0; is_left = true
+				# Facing North (back view): raised right hand at (+0.370, 1.390); shaft crosses over right shoulder up-left!
+				pos = Vector3(0.370, 1.390, 0.026); rot_z = 16.5; is_left = true
 			"up_left":
-				pos = Vector3(0.21, 1.45, 0.026); rot_z = 11.0; is_left = true
+				pos = Vector3(0.370, 1.390, 0.026); rot_z = 16.5; is_left = true
 			"left":
-				# Facing West: right hand on viewer-left; rod rests over right shoulder angling up-right!
-				pos = Vector3(-0.21, 1.40, -0.024); rot_z = -10.0; is_left = false
+				# Facing West: raised right fist at (-0.295, 1.455), rod behind palm/shoulder angling up-right at ~34.6 deg!
+				pos = Vector3(-0.295, 1.455, -0.024); rot_z = -14.0; is_left = false
 			"down_left":
-				pos = Vector3(-0.22, 1.40, -0.024); rot_z = -8.0; is_left = false
+				pos = Vector3(-0.340, 1.395, -0.024); rot_z = -8.5; is_left = false
 
 	_tool_sprite.position = pos
 	_tool_sprite.scale = Vector3.ONE * rod_scale
 	_tool_sprite.flip_h = is_left
-	_tool_sprite.offset = Vector2(-200.0 if is_left else -56.0, -56.0)
+	_tool_sprite.offset = Vector2(-(256.0 - grip_x) if is_left else -grip_x, -grip_y)
 	_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z + sway_deg * (-0.5 if is_left else 0.5))
 
 func _apply_frame() -> void:
