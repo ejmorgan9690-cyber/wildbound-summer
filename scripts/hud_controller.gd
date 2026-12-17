@@ -73,6 +73,7 @@ var _window_title: Label
 var _window_body: VBoxContainer
 var _shop_active_tab: String = "buy"
 var _pack_active_tab: String = "all"
+var _expanded_fish_species: Dictionary = {}
 var _cutscene_overlay: CanvasLayer = null
 
 var _levelup_panel: PanelContainer
@@ -1422,6 +1423,67 @@ func open_pack_modal(tab_override: String = "") -> void:
 	var best_rod: Dictionary = GameState.get_best_fishing_rod()
 	var best_rod_id: String = str(best_rod.get("id", ""))
 
+	# 1. Protected ★ Trophy Fish Showcase (separated from regular fish so trophies are prized & never lost!)
+	if _pack_active_tab == "loot" or _pack_active_tab == "all":
+		var trophies := GameState.get_all_trophy_fish()
+		if not trophies.is_empty():
+			var t_hdr := Label.new()
+			t_hdr.text = "★ PROTECTED TROPHY CATCHES (%d) — Kept separate from regular fish!" % trophies.size()
+			t_hdr.add_theme_font_size_override("font_size", 13)
+			t_hdr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36))
+			_window_body.add_child(t_hdr)
+			for tf in trophies:
+				var tsp_id: String = str(tf["species_id"])
+				var twt := float(tf["weight_lb"])
+				var tlen := float(tf["length_in"])
+				var tgold := int(tf["sell_gold"])
+				var twt_str := ("%.2f lb" % twt) if twt < 1.0 else ("%.1f lb" % twt)
+				var tcard := PanelContainer.new()
+				tcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.24, 0.19, 0.09, 0.96), Color(1.0, 0.84, 0.28), 9, 2))
+				_window_body.add_child(tcard)
+				var trow := HBoxContainer.new()
+				trow.add_theme_constant_override("separation", 12)
+				tcard.add_child(trow)
+
+				var t_icf := PanelContainer.new()
+				t_icf.custom_minimum_size = Vector2(48, 48)
+				t_icf.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.11, 0.06), Color(1.0, 0.84, 0.30), 8, 1))
+				trow.add_child(t_icf)
+				var t_ic := TextureRect.new()
+				t_ic.custom_minimum_size = Vector2(38, 38)
+				t_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				t_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				t_ic.texture = GameState.get_item_icon(tsp_id)
+				t_icf.add_child(t_ic)
+
+				var tinfo := VBoxContainer.new()
+				tinfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				tinfo.add_theme_constant_override("separation", 3)
+				trow.add_child(tinfo)
+
+				var ttitle := Label.new()
+				ttitle.text = "★ TROPHY %s   •   %s  •  %.1f\"   (Value: %d G)" % [str(tf["name"]), twt_str, tlen, tgold]
+				ttitle.add_theme_font_size_override("font_size", 14)
+				ttitle.add_theme_color_override("font_color", Color(1.0, 0.94, 0.62))
+				tinfo.add_child(ttitle)
+
+				var tsub := Label.new()
+				tsub.text = "Prized lunker catch — protected from 'Sell All Regular Fish'. Sell individually at any merchant if desired."
+				tsub.autowrap_mode = TextServer.AUTOWRAP_WORD
+				tsub.add_theme_font_size_override("font_size", 11)
+				tsub.add_theme_color_override("font_color", Color(0.92, 0.84, 0.62))
+				tinfo.add_child(tsub)
+
+				var prot_pill := PanelContainer.new()
+				prot_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				prot_pill.add_theme_stylebox_override("panel", _make_panel_style(Color(0.36, 0.28, 0.08), Color(1.0, 0.86, 0.36), 6, 1))
+				var plbl := Label.new()
+				plbl.text = " ★ KEPT "
+				plbl.add_theme_font_size_override("font_size", 11)
+				plbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.72))
+				prot_pill.add_child(plbl)
+				trow.add_child(prot_pill)
+
 	for e in filtered:
 		var item_id: String = str(e["id"])
 		var qty: int = int(e["qty"])
@@ -1429,6 +1491,110 @@ func open_pack_modal(tab_override: String = "") -> void:
 		var cat: String = str(e["cat"])
 		var cmeta: Dictionary = _pack_category_meta(cat)
 		var kind: String = str(meta["kind"])
+
+		# Smart Species Stack for Regular Fish (grouped cleanly + expandable individual weights & Personal Best!)
+		if kind == "fish":
+			var regs := GameState.get_fish_by_species(item_id, false, true)
+			if regs.is_empty():
+				continue
+			var min_w := float(regs[regs.size() - 1]["weight_lb"])
+			var max_w := float(regs[0]["weight_lb"])
+			var total_g := 0
+			for rf in regs:
+				total_g += int(rf["sell_gold"])
+			var rec: Dictionary = GameState.fish_records.get(item_id, {})
+			var pb_lb := float(rec.get("max_lb", max_w))
+			var pb_in := float(rec.get("max_in", float(regs[0]["length_in"])))
+			var pb_str := ("%.2f lb" % pb_lb) if pb_lb < 1.0 else ("%.1f lb" % pb_lb)
+			var range_str := ""
+			if regs.size() == 1:
+				var w1 := ("%.2f lb" % max_w) if max_w < 1.0 else ("%.1f lb" % max_w)
+				range_str = "Size: %s (%.1f\")" % [w1, float(regs[0]["length_in"])]
+			else:
+				var w_lo := ("%.2f" % min_w) if min_w < 1.0 else ("%.1f" % min_w)
+				var w_hi := ("%.2f lb" % max_w) if max_w < 1.0 else ("%.1f lb" % max_w)
+				range_str = "Sizes: %s – %s" % [w_lo, w_hi]
+
+			var fcard := PanelContainer.new()
+			fcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.18, 0.22, 0.24), Color(0.46, 0.78, 0.84), 8, 1))
+			_window_body.add_child(fcard)
+			var fvbox := VBoxContainer.new()
+			fvbox.add_theme_constant_override("separation", 6)
+			fcard.add_child(fvbox)
+
+			var frow := HBoxContainer.new()
+			frow.add_theme_constant_override("separation", 12)
+			fvbox.add_child(frow)
+
+			var fic_frame := PanelContainer.new()
+			fic_frame.custom_minimum_size = Vector2(48, 48)
+			fic_frame.add_theme_stylebox_override("panel", _make_panel_style(Color(0.10, 0.14, 0.17), Color(0.48, 0.84, 0.84), 8, 1))
+			frow.add_child(fic_frame)
+			var fic := TextureRect.new()
+			fic.custom_minimum_size = Vector2(38, 38)
+			fic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			fic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			fic.texture = GameState.get_item_icon(item_id)
+			fic_frame.add_child(fic)
+
+			var finfo := VBoxContainer.new()
+			finfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			finfo.add_theme_constant_override("separation", 3)
+			frow.add_child(finfo)
+
+			var ft_row := HBoxContainer.new()
+			ft_row.add_theme_constant_override("separation", 8)
+			finfo.add_child(ft_row)
+			var fbadge := PanelContainer.new()
+			fbadge.add_theme_stylebox_override("panel", _make_panel_style(cmeta["bg"], cmeta["border"], 5, 1))
+			var fblbl := Label.new()
+			fblbl.text = " FISH "
+			fblbl.add_theme_font_size_override("font_size", 10)
+			fblbl.add_theme_color_override("font_color", cmeta["text"])
+			fbadge.add_child(fblbl)
+			ft_row.add_child(fbadge)
+
+			var fl1 := Label.new()
+			fl1.text = "%s  x%d   (Exact Value: %d G)" % [meta["name"], regs.size(), total_g]
+			fl1.add_theme_font_size_override("font_size", 15)
+			fl1.add_theme_color_override("font_color", Color(0.92, 0.98, 1.0))
+			ft_row.add_child(fl1)
+
+			var fl2 := Label.new()
+			fl2.text = "%s   •   Personal Best: %s (%.1f\")" % [range_str, pb_str, pb_in]
+			fl2.add_theme_font_size_override("font_size", 12)
+			fl2.add_theme_color_override("font_color", Color(0.76, 0.90, 0.88))
+			finfo.add_child(fl2)
+
+			var is_exp := bool(_expanded_fish_species.get(item_id, false))
+			var fish_cap: String = item_id
+			var exp_btn := _make_btn("Hide Sizes" if is_exp else "Sizes (%d)" % regs.size(), Color(0.18, 0.34, 0.44))
+			exp_btn.custom_minimum_size = Vector2(96, 30)
+			exp_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			exp_btn.pressed.connect(func():
+				_expanded_fish_species[fish_cap] = not bool(_expanded_fish_species.get(fish_cap, false))
+				open_pack_modal(_pack_active_tab)
+			)
+			frow.add_child(exp_btn)
+
+			if is_exp:
+				var list_box := PanelContainer.new()
+				list_box.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.15, 0.18, 0.95), Color(0.34, 0.56, 0.64), 6, 1))
+				fvbox.add_child(list_box)
+				var lv := VBoxContainer.new()
+				lv.add_theme_constant_override("separation", 3)
+				list_box.add_child(lv)
+				var idx_n := 0
+				for rf in regs:
+					idx_n += 1
+					var rw := float(rf["weight_lb"])
+					var rw_s := ("%.2f lb" % rw) if rw < 1.0 else ("%.1f lb" % rw)
+					var rl := Label.new()
+					rl.text = "  #%d   •   %s   •   %.1f\"   —   %d Gold" % [idx_n, rw_s, float(rf["length_in"]), int(rf["sell_gold"])]
+					rl.add_theme_font_size_override("font_size", 12)
+					rl.add_theme_color_override("font_color", Color(0.86, 0.94, 0.96))
+					lv.add_child(rl)
+			continue
 
 		var card := PanelContainer.new()
 		var card_brd: Color = Color(0.92, 0.76, 0.36) if kind == "tool" else Color(0.65, 0.52, 0.30)
@@ -1831,12 +1997,129 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			foot.add_child(btn)
 	else:
 		var any_sell := false
+		# 1. One-Click "Sell All Regular Fish" Banner (pays exact individual weights & NEVER sells ★ Trophies!)
+		var reg_sum := GameState.get_regular_fish_summary()
+		if int(reg_sum["count"]) > 0:
+			var bulk_bar := PanelContainer.new()
+			bulk_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.12, 0.24, 0.28, 0.96), Color(0.46, 0.84, 0.90), 10, 2))
+			_window_body.add_child(bulk_bar)
+			_window_body.move_child(bulk_bar, grid.get_index())
+			var bh := HBoxContainer.new()
+			bh.add_theme_constant_override("separation", 12)
+			bulk_bar.add_child(bh)
+			var bl := Label.new()
+			bl.text = "Quick Sell: %d Regular Fish (exact weight payout: %d G) • ★ Trophy fish stay protected!" % [int(reg_sum["count"]), int(reg_sum["gold"])]
+			bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			bl.add_theme_font_size_override("font_size", 13)
+			bl.add_theme_color_override("font_color", Color(0.88, 0.98, 1.0))
+			bh.add_child(bl)
+			var bbtn := _make_btn("Sell All Regular (+%dG)" % int(reg_sum["gold"]), Color(0.18, 0.48, 0.34))
+			bbtn.custom_minimum_size = Vector2(180, 34)
+			bbtn.pressed.connect(func():
+				var res := GameState.sell_all_regular_fish()
+				if int(res["count"]) > 0:
+					_play_xp_chime(true)
+					show_toast("Sold %d regular fish for %d G! (All ★ Trophy catches kept safe)" % [int(res["count"]), int(res["gold"])])
+					open_shop_modal(shop_title, stock_ids, "sell")
+			)
+			bh.add_child(bbtn)
+
 		for item_id in GameState.inventory.keys():
 			var qty: int = int(GameState.inventory[item_id])
 			if qty <= 0 or not GameState.ITEMS_DB.has(item_id): continue
 			var meta: Dictionary = GameState.ITEMS_DB[item_id]
 			var sv: int = int(meta.get("sell", 0))
 			if sv <= 0: continue
+			var is_fish := (str(meta.get("kind", "")) == "fish")
+			if is_fish:
+				var regs := GameState.get_fish_by_species(item_id, false, true)
+				if regs.is_empty():
+					continue
+				any_sell = true
+				var min_w := float(regs[regs.size() - 1]["weight_lb"])
+				var max_w := float(regs[0]["weight_lb"])
+				var lightest_g := int(regs[regs.size() - 1]["sell_gold"])
+				var total_g := 0
+				for rf in regs:
+					total_g += int(rf["sell_gold"])
+				var size_sub := ""
+				if regs.size() == 1:
+					var w1 := ("%.2f lb" % max_w) if max_w < 1.0 else ("%.1f lb" % max_w)
+					size_sub = "%s (%.1f\") • Exact Value: %d G" % [w1, float(regs[0]["length_in"]), total_g]
+				else:
+					var w_lo := ("%.2f" % min_w) if min_w < 1.0 else ("%.1f" % min_w)
+					var w_hi := ("%.2f lb" % max_w) if max_w < 1.0 else ("%.1f lb" % max_w)
+					size_sub = "Sizes: %s – %s • Exact Total: %d G" % [w_lo, w_hi, total_g]
+
+				var fcard := PanelContainer.new()
+				fcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var fcard_sb := _make_panel_style(Color(0.14, 0.20, 0.22, 0.96), Color(0.46, 0.78, 0.84), 11, 2)
+				fcard_sb.content_margin_left = 12; fcard_sb.content_margin_right = 12; fcard_sb.content_margin_top = 10; fcard_sb.content_margin_bottom = 10
+				fcard_sb.shadow_size = 3
+				fcard.add_theme_stylebox_override("panel", fcard_sb)
+				grid.add_child(fcard)
+
+				var fcv := VBoxContainer.new()
+				fcv.add_theme_constant_override("separation", 8)
+				fcard.add_child(fcv)
+				var ftop := HBoxContainer.new()
+				ftop.add_theme_constant_override("separation", 10)
+				fcv.add_child(ftop)
+				var fib := PanelContainer.new()
+				var fib_sb := _make_panel_style(Color(0.09, 0.13, 0.16), Color(0.42, 0.74, 0.82), 8, 1)
+				fib_sb.content_margin_left = 6; fib_sb.content_margin_right = 6; fib_sb.content_margin_top = 6; fib_sb.content_margin_bottom = 6
+				fib_sb.shadow_size = 0
+				fib.add_theme_stylebox_override("panel", fib_sb)
+				ftop.add_child(fib)
+				var fic := TextureRect.new()
+				fic.custom_minimum_size = Vector2(40, 40)
+				fic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				fic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				fic.texture = GameState.get_item_icon(item_id)
+				fib.add_child(fic)
+				var ftv := VBoxContainer.new()
+				ftv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				ftop.add_child(ftv)
+				var fnl := Label.new()
+				fnl.text = "%s  x%d" % [meta["name"], regs.size()]
+				fnl.add_theme_font_size_override("font_size", 15)
+				fnl.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0))
+				ftv.add_child(fnl)
+				var fvl := Label.new()
+				fvl.text = size_sub
+				fvl.add_theme_font_size_override("font_size", 12)
+				fvl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.46))
+				ftv.add_child(fvl)
+
+				var ffoot := HBoxContainer.new()
+				ffoot.alignment = BoxContainer.ALIGNMENT_END
+				ffoot.add_theme_constant_override("separation", 8)
+				fcv.add_child(ffoot)
+				var fid_s: String = item_id
+				var fm_name: String = str(meta["name"])
+				var fs1 := _make_btn("Sell 1 (+%dG)" % lightest_g, Color(0.44, 0.34, 0.14))
+				fs1.custom_minimum_size = Vector2(108, 30)
+				fs1.pressed.connect(func():
+					var sr := GameState.sell_one_regular_fish(fid_s)
+					if bool(sr["sold"]):
+						_play_xp_chime(true)
+						open_shop_modal(shop_title, stock_ids, "sell")
+				)
+				ffoot.add_child(fs1)
+				if regs.size() > 1:
+					var fsa := _make_btn("Sell All (+%dG)" % total_g, Color(0.54, 0.36, 0.12))
+					fsa.custom_minimum_size = Vector2(126, 30)
+					fsa.pressed.connect(func():
+						var sr := GameState.sell_regular_fish_species(fid_s)
+						if int(sr["count"]) > 0:
+							_play_xp_chime(true)
+							show_toast("Sold %d %s for %d G!" % [int(sr["count"]), fm_name, int(sr["gold"])])
+							open_shop_modal(shop_title, stock_ids, "sell")
+					)
+					ffoot.add_child(fsa)
+				continue
+
 			any_sell = true
 
 			var card := PanelContainer.new()
@@ -1917,6 +2200,70 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 						open_shop_modal(shop_title, stock_ids, "sell")
 				)
 				foot.add_child(sa)
+
+		# 2. Individual Protected ★ Trophy Fish Cards (deliberate one-by-one sell only!)
+		for tf in GameState.get_all_trophy_fish():
+			any_sell = true
+			var t_uid: String = str(tf["uid"])
+			var tsp_id: String = str(tf["species_id"])
+			var t_name: String = str(tf["name"])
+			var twt := float(tf["weight_lb"])
+			var twt_s := ("%.2f lb" % twt) if twt < 1.0 else ("%.1f lb" % twt)
+			var t_g := int(tf["sell_gold"])
+
+			var tcard := PanelContainer.new()
+			tcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var tsb := _make_panel_style(Color(0.24, 0.18, 0.08, 0.96), Color(1.0, 0.84, 0.28), 11, 2)
+			tsb.content_margin_left = 12; tsb.content_margin_right = 12; tsb.content_margin_top = 10; tsb.content_margin_bottom = 10
+			tsb.shadow_size = 3
+			tcard.add_theme_stylebox_override("panel", tsb)
+			grid.add_child(tcard)
+
+			var tcv := VBoxContainer.new()
+			tcv.add_theme_constant_override("separation", 8)
+			tcard.add_child(tcv)
+			var ttop := HBoxContainer.new()
+			ttop.add_theme_constant_override("separation", 10)
+			tcv.add_child(ttop)
+			var tib := PanelContainer.new()
+			var tib_sb := _make_panel_style(Color(0.14, 0.10, 0.05), Color(1.0, 0.84, 0.30), 8, 1)
+			tib_sb.content_margin_left = 6; tib_sb.content_margin_right = 6; tib_sb.content_margin_top = 6; tib_sb.content_margin_bottom = 6
+			tib_sb.shadow_size = 0
+			tib.add_theme_stylebox_override("panel", tib_sb)
+			ttop.add_child(tib)
+			var tic := TextureRect.new()
+			tic.custom_minimum_size = Vector2(40, 40)
+			tic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tic.texture = GameState.get_item_icon(tsp_id)
+			tib.add_child(tic)
+			var ttv := VBoxContainer.new()
+			ttv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ttop.add_child(ttv)
+			var tnl := Label.new()
+			tnl.text = "★ TROPHY %s" % t_name
+			tnl.add_theme_font_size_override("font_size", 15)
+			tnl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.58))
+			ttv.add_child(tnl)
+			var tvl := Label.new()
+			tvl.text = "%s • %.1f\" • Trophy Payout: %d G" % [twt_s, float(tf["length_in"]), t_g]
+			tvl.add_theme_font_size_override("font_size", 12)
+			tvl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
+			ttv.add_child(tvl)
+
+			var tfoot := HBoxContainer.new()
+			tfoot.alignment = BoxContainer.ALIGNMENT_END
+			tcv.add_child(tfoot)
+			var tbtn := _make_btn("Sell Trophy (+%dG)" % t_g, Color(0.58, 0.38, 0.10))
+			tbtn.custom_minimum_size = Vector2(142, 30)
+			tbtn.pressed.connect(func():
+				var sr := GameState.sell_fish_by_uid(t_uid)
+				if bool(sr["sold"]):
+					_play_xp_chime(true)
+					show_toast("Sold ★ Trophy %s (%s) for %d G!" % [t_name, twt_s, int(sr["gold"])])
+					open_shop_modal(shop_title, stock_ids, "sell")
+			)
+			tfoot.add_child(tbtn)
 
 		if not any_sell:
 			var empty_card := PanelContainer.new()
@@ -2284,12 +2631,14 @@ func _resolve_fishing_catch() -> void:
 		var is_trophy: bool = bool(catch_res["is_trophy"])
 		var sell_g: int = int(catch_res["sell_gold"])
 		var xp_gain: int = 22 + mini(24, lvl * 2) + ((40 + mini(30, lvl)) if is_trophy else 0)
-		GameState.add_item(sp_id, 1)
+		var fish_add := GameState.add_caught_fish(catch_res)
+		var is_new_rec := bool(fish_add.get("is_new_record", false))
 		GameState.add_skill_xp("fishing", xp_gain, sp_id)
 		GameState.save_game()
 		_fish_session_caught += 1
 		var wt_str := ("%.2f lb" % wt_lb) if wt_lb < 1.0 else ("%.1f lb" % wt_lb)
 		var trophy_tag := "  ★ TROPHY!" if is_trophy else ""
+		var rec_tag := "  •  NEW RECORD!" if is_new_rec else ""
 		AudioManager.fish_catch(is_trophy)
 		if is_trophy:
 			show_toast("★ TROPHY CATCH! Reeled in a massive %s (%.1f\") %s! (~%dG • +%d XP)" % [wt_str, len_in, str(catch_res["name"]), sell_g, xp_gain])
@@ -2299,7 +2648,7 @@ func _resolve_fishing_catch() -> void:
 		_show_fishing_catch_card(
 			GameState.get_item_icon(sp_id),
 			"%s%s" % [str(catch_res["name"]), trophy_tag],
-			"%s  •  %.1f\"  •  ~%d Gold  •  +%d Fishing XP" % [wt_str, len_in, sell_g, xp_gain],
+			"%s  •  %.1f\"  •  %d Gold  •  +%d XP%s" % [wt_str, len_in, sell_g, xp_gain, rec_tag],
 			Color(1.0, 0.84, 0.28) if is_trophy else Color(0.46, 0.88, 0.72),
 			Color(0.22, 0.18, 0.08, 0.96) if is_trophy else Color(0.09, 0.21, 0.28, 0.96)
 		)

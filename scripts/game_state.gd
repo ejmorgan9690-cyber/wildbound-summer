@@ -44,6 +44,11 @@ var inventory: Dictionary = {
 	"wooden_rod": 1,
 	"earthworm_bait": 5,
 }
+# Individual Caught Fish Tracker (preserves exact weight, length, ★ Trophy status & exact Gold per fish!)
+var caught_fish: Array[Dictionary] = []
+# Personal Best Fishing Records per species (species_id -> {max_lb, max_in, caught_count, trophy_count})
+var fish_records: Dictionary = {}
+var _fish_uid_seq: int = 1
 
 # RuneScape 1-99 Skills (OSRS XP curve!)
 var skills: Dictionary = {
@@ -247,6 +252,8 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	}
 	active_bait_id = "none"
 	active_tool_id = ""
+	caught_fish.clear()
+	fish_records.clear()
 	skills = {
 		"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
 		"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
@@ -770,6 +777,202 @@ func roll_caught_fish(zone_id: String, fishing_lvl: int, rarity_boost: float = 0
 		"sell_gold": get_fish_sell_price(str(picked["id"]), weight_lb, is_trophy),
 	}
 
+func _sync_fish_inventory_counts() -> void:
+	var counts: Dictionary = {}
+	for f in caught_fish:
+		var sid := str(f.get("species_id", ""))
+		if not sid.is_empty():
+			counts[sid] = int(counts.get(sid, 0)) + 1
+	for sp_id in FISH_SPECIES_DB.keys():
+		var c := int(counts.get(sp_id, 0))
+		if c > 0:
+			inventory[sp_id] = c
+		elif inventory.has(sp_id):
+			inventory.erase(sp_id)
+
+func add_caught_fish(catch_res: Dictionary) -> Dictionary:
+	var sp_id := str(catch_res.get("species_id", "sunmeadow_minnow"))
+	var wt_lb := float(catch_res.get("weight_lb", 0.25))
+	var len_in := float(catch_res.get("length_in", 4.0))
+	var is_trophy := bool(catch_res.get("is_trophy", false))
+	var sell_g := int(catch_res.get("sell_gold", get_fish_sell_price(sp_id, wt_lb, is_trophy)))
+	var sp_name := str(catch_res.get("name", ITEMS_DB.get(sp_id, {}).get("name", sp_id)))
+	_fish_uid_seq += 1
+	var uid := "f_%d_%d" % [int(Time.get_unix_time_from_system()), _fish_uid_seq]
+	var entry := {
+		"uid": uid,
+		"species_id": sp_id,
+		"name": sp_name,
+		"weight_lb": wt_lb,
+		"length_in": len_in,
+		"is_trophy": is_trophy,
+		"sell_gold": sell_g,
+	}
+	caught_fish.append(entry)
+	_sync_fish_inventory_counts()
+
+	var rec: Dictionary = fish_records.get(sp_id, {"max_lb": 0.0, "max_in": 0.0, "caught_count": 0, "trophy_count": 0})
+	var prev_max := float(rec.get("max_lb", 0.0))
+	var is_new_record := (prev_max > 0.0 and wt_lb > prev_max)
+	rec["max_lb"] = maxf(prev_max, wt_lb)
+	rec["max_in"] = maxf(float(rec.get("max_in", 0.0)), len_in)
+	rec["caught_count"] = int(rec.get("caught_count", 0)) + 1
+	if is_trophy:
+		rec["trophy_count"] = int(rec.get("trophy_count", 0)) + 1
+	fish_records[sp_id] = rec
+	state_changed.emit()
+	return {"entry": entry, "is_new_record": is_new_record, "record": rec}
+
+func _backfill_legacy_fish_if_needed() -> void:
+	# Convert any legacy count-only fish in inventory into realistic individual caught_fish records cleanly!
+	var existing_counts: Dictionary = {}
+	for f in caught_fish:
+		var sid := str(f.get("species_id", ""))
+		existing_counts[sid] = int(existing_counts.get(sid, 0)) + 1
+	var added_any := false
+	for sp_id in FISH_SPECIES_DB.keys():
+		var inv_q := int(inventory.get(sp_id, 0))
+		var have_q := int(existing_counts.get(sp_id, 0))
+		if inv_q > have_q:
+			var def: Dictionary = FISH_SPECIES_DB[sp_id]
+			var min_w := float(def["min_lb"])
+			var typ_w := float(def["typ_lb"])
+			var trophy_w := float(def["trophy_lb"])
+			var min_in := float(def["min_in"])
+			var max_in := float(def["max_in"])
+			for i in range(inv_q - have_q):
+				var frac := clampf(0.32 + float(i % 5) * 0.12, 0.25, 0.85)
+				var raw_w := lerpf(min_w, minf(trophy_w * 0.92, typ_w * 1.38), frac)
+				var wt_lb := snappedf(raw_w, 0.01 if raw_w < 2.0 else 0.1)
+				var len_in := snappedf(lerpf(min_in, max_in * 0.78, frac), 0.1)
+				var sell_g := get_fish_sell_price(sp_id, wt_lb, false)
+				_fish_uid_seq += 1
+				caught_fish.append({
+					"uid": "legacy_%s_%d" % [sp_id, _fish_uid_seq],
+					"species_id": sp_id,
+					"name": str(def["name"]),
+					"weight_lb": wt_lb,
+					"length_in": len_in,
+					"is_trophy": false,
+					"sell_gold": sell_g,
+				})
+				var rec: Dictionary = fish_records.get(sp_id, {"max_lb": 0.0, "max_in": 0.0, "caught_count": 0, "trophy_count": 0})
+				rec["max_lb"] = maxf(float(rec.get("max_lb", 0.0)), wt_lb)
+				rec["max_in"] = maxf(float(rec.get("max_in", 0.0)), len_in)
+				rec["caught_count"] = maxi(int(rec.get("caught_count", 0)), inv_q)
+				fish_records[sp_id] = rec
+				added_any = true
+	if added_any or not caught_fish.is_empty():
+		_sync_fish_inventory_counts()
+
+func get_fish_by_species(species_id: String, trophies_only: bool = false, regular_only: bool = false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for f in caught_fish:
+		if str(f.get("species_id", "")) != species_id:
+			continue
+		var is_t := bool(f.get("is_trophy", false))
+		if trophies_only and not is_t:
+			continue
+		if regular_only and is_t:
+			continue
+		out.append(f)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a.get("weight_lb", 0.0)) > float(b.get("weight_lb", 0.0))
+	)
+	return out
+
+func get_all_trophy_fish() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for f in caught_fish:
+		if bool(f.get("is_trophy", false)):
+			out.append(f)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("sell_gold", 0)) > int(b.get("sell_gold", 0))
+	)
+	return out
+
+func get_regular_fish_summary() -> Dictionary:
+	var count := 0
+	var total_gold := 0
+	for f in caught_fish:
+		if not bool(f.get("is_trophy", false)):
+			count += 1
+			total_gold += int(f.get("sell_gold", 0))
+	return {"count": count, "gold": total_gold}
+
+func sell_fish_by_uid(uid: String) -> Dictionary:
+	for i in range(caught_fish.size()):
+		var f: Dictionary = caught_fish[i]
+		if str(f.get("uid", "")) == uid:
+			var g := int(f.get("sell_gold", 10))
+			caught_fish.remove_at(i)
+			gold += g
+			_sync_fish_inventory_counts()
+			save_game()
+			state_changed.emit()
+			return {"sold": true, "gold": g, "fish": f}
+	return {"sold": false, "gold": 0}
+
+func sell_one_regular_fish(species_id: String) -> Dictionary:
+	# Sell the lightest regular fish of this species first (keeping your heaviest & all trophies!)
+	var best_idx := -1
+	var min_w := 999999.0
+	for i in range(caught_fish.size()):
+		var f: Dictionary = caught_fish[i]
+		if str(f.get("species_id", "")) == species_id and not bool(f.get("is_trophy", false)):
+			var w := float(f.get("weight_lb", 0.0))
+			if w < min_w:
+				min_w = w
+				best_idx = i
+	if best_idx < 0:
+		return {"sold": false, "gold": 0}
+	var sold_f: Dictionary = caught_fish[best_idx]
+	var g := int(sold_f.get("sell_gold", 10))
+	caught_fish.remove_at(best_idx)
+	gold += g
+	_sync_fish_inventory_counts()
+	save_game()
+	state_changed.emit()
+	return {"sold": true, "gold": g, "fish": sold_f}
+
+func sell_regular_fish_species(species_id: String) -> Dictionary:
+	var kept: Array[Dictionary] = []
+	var count := 0
+	var total_g := 0
+	for f in caught_fish:
+		if str(f.get("species_id", "")) == species_id and not bool(f.get("is_trophy", false)):
+			count += 1
+			total_g += int(f.get("sell_gold", 10))
+		else:
+			kept.append(f)
+	if count <= 0:
+		return {"count": 0, "gold": 0}
+	caught_fish = kept
+	gold += total_g
+	_sync_fish_inventory_counts()
+	save_game()
+	state_changed.emit()
+	return {"count": count, "gold": total_g}
+
+func sell_all_regular_fish() -> Dictionary:
+	var kept: Array[Dictionary] = []
+	var count := 0
+	var total_g := 0
+	for f in caught_fish:
+		if not bool(f.get("is_trophy", false)):
+			count += 1
+			total_g += int(f.get("sell_gold", 10))
+		else:
+			kept.append(f)
+	if count <= 0:
+		return {"count": 0, "gold": 0}
+	caught_fish = kept
+	gold += total_g
+	_sync_fish_inventory_counts()
+	save_game()
+	state_changed.emit()
+	return {"count": count, "gold": total_g}
+
 func get_kael_starter_species() -> String:
 	match starter_species:
 		"blazeling": return "finspark"
@@ -872,6 +1075,8 @@ func save_game() -> void:
 		"return_world_pos": var_to_str(return_world_pos),
 		"party": party,
 		"inventory": inventory,
+		"caught_fish": caught_fish,
+		"fish_records": fish_records,
 		"active_bait_id": active_bait_id,
 		"active_tool_id": active_tool_id,
 		"skills": skills,
@@ -926,6 +1131,13 @@ func load_game() -> bool:
 			party.append(wk)
 	if typeof(d.get("inventory", null)) == TYPE_DICTIONARY:
 		inventory = d["inventory"]
+	caught_fish.clear()
+	for cf in d.get("caught_fish", []):
+		if typeof(cf) == TYPE_DICTIONARY:
+			caught_fish.append(cf)
+	fish_records.clear()
+	if typeof(d.get("fish_records", null)) == TYPE_DICTIONARY:
+		fish_records = d["fish_records"]
 	if typeof(d.get("skills", null)) == TYPE_DICTIONARY:
 		skills = d["skills"]
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
@@ -944,6 +1156,7 @@ func load_game() -> bool:
 		inventory.erase("river_trout")
 		if rt_q > 0:
 			inventory["silver_trout"] = int(inventory.get("silver_trout", 0)) + rt_q
+	_backfill_legacy_fish_if_needed()
 	# Mirror the newer save to the other slot so both PCs stay aligned
 	if loaded_from_dev:
 		var lf := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
