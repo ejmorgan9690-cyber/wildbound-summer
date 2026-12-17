@@ -948,7 +948,15 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"ring_xz": _uv_to_xz(0.50, 0.59),
 				"click_radius": 2.2,
 				"shop_title": "Outfitter Supply Shop",
-				"stock": ["aether_prism", "herb_tonic", "super_tonic", "river_worm"],
+				"stock": [
+					"aether_prism", "herb_tonic", "super_tonic",
+					"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
+					"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
+					"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",
+					"coppertip_rod", "silverstream_rod", "ironwood_rod", "amberfin_rod", "brassweave_rod",
+					"coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod", "sunforged_rod",
+					"grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod",
+				],
 			})
 			return Vector2(0.50, 0.75)
 

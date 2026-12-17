@@ -1210,7 +1210,15 @@ func _on_player_interact(target: Dictionary) -> void:
 			var portrait_path: String = str(nd.get("portrait", nd["sprite"]))
 
 			if str(nd["id"]) == "angler_barnaby":
-				if not GameState.starter_chosen:
+				var barnaby_stock := [
+					"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
+					"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
+					"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",
+					"coppertip_rod", "silverstream_rod", "ironwood_rod", "amberfin_rod", "brassweave_rod",
+					"coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod", "sunforged_rod",
+					"grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod",
+				]
+				if not GameState.starter_chosen and not GameState.has_any_fishing_rod():
 					lines_arr = [
 						"Howdy, %s! Fine afternoon down by Sunmeadow River, isn't it?" % GameState.player_name,
 						"You'll need a proper Fishing Rod before casting out here. Head up to the Wildbound Guildhall and bond with your first Wildkin partner first — then swing back down and I'll set you on the path to earning your first Reed Fishing Rod!",
@@ -1227,14 +1235,6 @@ func _on_player_interact(target: Dictionary) -> void:
 						lines_arr = [
 							"By Solara's tide, you found my Heirloom Brass Reel! Thank you kindly, %s!" % GameState.player_name,
 							"As promised, this hand-bound Reed Fishing Rod (Tier 1) and 5 River Worms are yours! Click any riverbank spot to cast your line — and check my Tackle Shop anytime for stronger Rods & specialized Baits as your Fishing level grows!",
-						]
-						var barnaby_stock := [
-							"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
-							"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
-							"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",
-							"coppertip_rod", "silverstream_rod", "ironwood_rod", "amberfin_rod", "brassweave_rod",
-							"coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod", "sunforged_rod",
-							"grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod",
 						]
 						btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", barnaby_stock)})
 					elif bool(GameState.flags.get("barnaby_rod_quest_started", false)):
@@ -1257,14 +1257,6 @@ func _on_player_interact(target: Dictionary) -> void:
 					lines_arr = [
 						"Good to see you back at the bend, %s! You're fishing at Lv.%d with your %s." % [GameState.player_name, f_lvl, str(best_rod.get("name", "Reed Fishing Rod"))],
 						"Match your Bait to rivers, ponds, lakes, or future ocean waters for extra synergy — and upgrade your Rod as you level up for faster bites and much stronger odds of hooking higher-level fish & ★ Trophies!",
-					]
-					var barnaby_stock := [
-						"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
-						"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
-						"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",
-						"coppertip_rod", "silverstream_rod", "ironwood_rod", "amberfin_rod", "brassweave_rod",
-						"coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod", "sunforged_rod",
-						"grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod",
 					]
 					btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", barnaby_stock)})
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)

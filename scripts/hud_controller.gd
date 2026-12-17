@@ -547,16 +547,13 @@ func _build_top_bar() -> void:
 	t_row.add_child(_top_tool_lbl)
 
 	_top_tool_btn.pressed.connect(func():
-		var best := GameState.get_best_fishing_rod()
-		if best.is_empty():
+		var held_id := GameState.active_tool_id
+		if held_id.is_empty():
 			return
-		var rid := str(best["id"])
-		var equipped := GameState.toggle_active_tool(rid)
+		var tool_name := str(GameState.ITEMS_DB.get(held_id, {}).get("name", "Tool"))
+		GameState.toggle_active_tool(held_id)
 		AudioManager.confirm()
-		if equipped:
-			show_toast("%s equipped in hand! Click an active rippling fishing spot in the river." % str(best["name"]))
-		else:
-			show_toast("Stowed %s back in your pack." % str(best["name"]))
+		show_toast("Stowed %s back in your Bag." % tool_name)
 	)
 	left_stack.add_child(_top_tool_btn)
 
@@ -636,19 +633,17 @@ func _refresh_top_bar() -> void:
 		_top_portrait.texture = ptex
 	GameState.apply_outfit_dye_to_material(_top_portrait_mat, GameState.hero_preset, GameState.outfit_top_name, GameState.outfit_bottom_name, true)
 	if _top_tool_btn != null:
-		var best_rod := GameState.get_best_fishing_rod()
-		if best_rod.is_empty():
+		var held_id := GameState.active_tool_id
+		if held_id.is_empty() or int(GameState.inventory.get(held_id, 0)) <= 0:
 			_top_tool_btn.visible = false
 		else:
 			_top_tool_btn.visible = true
-			var is_held := GameState.is_fishing_rod_equipped()
-			var rod_id := str(GameState.active_tool_id if is_held else best_rod["id"])
-			var rod_name := str(GameState.ITEMS_DB.get(rod_id, best_rod).get("name", "Fishing Rod"))
-			_top_tool_icon.texture = GameState.get_item_icon(rod_id)
-			_top_tool_lbl.text = ("%s  •  In Hand" % rod_name) if is_held else ("Equip %s" % rod_name)
-			_top_tool_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.76) if is_held else Color(0.86, 0.84, 0.78))
-			var bg := Color(0.20, 0.42, 0.24, 0.95) if is_held else Color(0.16, 0.13, 0.10, 0.92)
-			var brd := Color(0.96, 0.80, 0.36) if is_held else Color(0.62, 0.50, 0.30)
+			var tool_name := str(GameState.ITEMS_DB.get(held_id, {}).get("name", "Tool"))
+			_top_tool_icon.texture = GameState.get_item_icon(held_id)
+			_top_tool_lbl.text = "%s  •  In Hand" % tool_name
+			_top_tool_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.76))
+			var bg := Color(0.20, 0.42, 0.24, 0.95)
+			var brd := Color(0.96, 0.80, 0.36)
 			_top_tool_btn.add_theme_stylebox_override("normal", _make_panel_style(bg, brd, 9, 2))
 			_top_tool_btn.add_theme_stylebox_override("hover", _make_panel_style(bg.lightened(0.12), Color(1.0, 0.88, 0.46), 9, 2))
 			_top_tool_btn.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.08), brd, 9, 2))
