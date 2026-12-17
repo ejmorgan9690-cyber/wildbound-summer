@@ -49,7 +49,7 @@ const ROD_WALK_ROW := {
 	"right": [1, false],
 	"up_right": [2, false],
 	"up": [2, false],
-	"up_left": [2, true],
+	"up_left": [2, false],
 	"left": [1, true],
 	"down_left": [1, true],
 }
