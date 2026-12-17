@@ -71,6 +71,8 @@ var _dlg_on_close: Callable = Callable()
 var _window_panel: PanelContainer
 var _window_title: Label
 var _window_body: VBoxContainer
+var _window_scroll: ScrollContainer
+var _active_window_kind: String = "" # "party" | "bag" | "skills" | "menu" | "shop" | ""
 var _shop_active_tab: String = "buy"
 var _pack_active_tab: String = "all"
 var _expanded_fish_species: Dictionary = {}
@@ -182,11 +184,11 @@ func _ready() -> void:
 	_build_top_bar()
 	_build_xp_tracker()
 	_build_prompt_and_toast()
+	_build_fishing_overlay()
 	_build_modal_backdrop()
 	_build_dialogue_box()
 	_build_generic_window()
 	_build_levelup_banner()
-	_build_fishing_overlay()
 	_build_battle_overlay()
 	_build_touch_controls()
 	_setup_sfx_synth()
@@ -211,7 +213,7 @@ func play_cutscene(cutscene_id: String, on_complete: Callable = Callable()) -> v
 		if on_complete.is_valid():
 			on_complete.call()
 		return
-	close_all_modals()
+	close_all_modals(false)
 	_set_modal_open(true)
 	_cutscene_overlay.play_cutscene(cutscene_id, on_complete)
 
@@ -574,9 +576,24 @@ func _build_top_bar() -> void:
 	tab_row.add_theme_constant_override("separation", 6)
 	dock.add_child(tab_row)
 
-	tab_row.add_child(_make_icon_tab("Wildkin", "wildkin", Color(0.18, 0.30, 0.18), Color(0.62, 0.84, 0.46), open_party_modal)["btn"])
-	tab_row.add_child(_make_icon_tab("Bag", "bag", Color(0.30, 0.20, 0.11), Color(0.88, 0.70, 0.36), open_pack_modal)["btn"])
-	tab_row.add_child(_make_icon_tab("Skills", "skills", Color(0.16, 0.24, 0.36), Color(0.54, 0.78, 0.96), open_skills_modal)["btn"])
+	tab_row.add_child(_make_icon_tab("Wildkin", "wildkin", Color(0.18, 0.30, 0.18), Color(0.62, 0.84, 0.46), func():
+		if _window_panel.visible and _active_window_kind == "party":
+			close_all_modals(true)
+		else:
+			open_party_modal()
+	)["btn"])
+	tab_row.add_child(_make_icon_tab("Bag", "bag", Color(0.30, 0.20, 0.11), Color(0.88, 0.70, 0.36), func():
+		if _window_panel.visible and _active_window_kind == "bag":
+			close_all_modals(true)
+		else:
+			open_pack_modal()
+	)["btn"])
+	tab_row.add_child(_make_icon_tab("Skills", "skills", Color(0.16, 0.24, 0.36), Color(0.54, 0.78, 0.96), func():
+		if _window_panel.visible and _active_window_kind == "skills":
+			close_all_modals(true)
+		else:
+			open_skills_modal()
+	)["btn"])
 
 	var sky_t := _make_icon_tab("Day", "day", Color(0.24, 0.20, 0.34), Color(0.76, 0.72, 0.94), func(): time_cycle_requested.emit())
 	_top_sky_btn = sky_t["btn"]
@@ -595,7 +612,12 @@ func _build_top_bar() -> void:
 		show_toast("Adventure saved to journal!")
 	)["btn"])
 
-	tab_row.add_child(_make_icon_tab("Menu", "menu", Color(0.34, 0.15, 0.13), Color(0.88, 0.54, 0.46), open_game_menu_modal)["btn"])
+	tab_row.add_child(_make_icon_tab("Menu", "menu", Color(0.34, 0.15, 0.13), Color(0.88, 0.54, 0.46), func():
+		if _window_panel.visible and _active_window_kind == "menu":
+			close_all_modals(true)
+		else:
+			open_game_menu_modal()
+	)["btn"])
 
 func _refresh_top_bar() -> void:
 	if _top_name_label == null:
@@ -967,37 +989,47 @@ func _show_mini_xp_tracker(skill_id: String) -> void:
 func _build_modal_backdrop() -> void:
 	_modal_dim = ColorRect.new()
 	_modal_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_modal_dim.color = Color(0.04, 0.03, 0.02, 0.52)
+	# Leave the top 80px HUD tab dock uncovered so players can click freely between Wildkin/Bag/Skills/Menu tabs!
+	_modal_dim.offset_top = 80
+	_modal_dim.color = Color(0.04, 0.03, 0.02, 0.44)
 	_modal_dim.visible = false
+	_modal_dim.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and _window_panel.visible and not _battle_active:
+				close_all_modals(true)
+	)
 	add_child(_modal_dim)
 
 func _set_modal_open(open: bool) -> void:
 	_any_modal_open = open
-	_modal_dim.visible = open and not _fish_active
+	_modal_dim.visible = open
 	if open:
 		_prompt_panel.visible = false
 	modal_state_changed.emit(open)
 
-func close_all_modals() -> void:
+func close_all_modals(keep_fishing: bool = true) -> void:
 	var was_battle := _battle_active
 	var was_fishing := _fish_active
 	_dialogue_box.visible = false
 	_window_panel.visible = false
+	_active_window_kind = ""
 	_levelup_panel.visible = false
-	_fish_panel.visible = false
-	_fish_active = false
-	_fish_spot_id = ""
-	_fish_pending_wildkin = {}
-	if _fish_catch_card != null:
-		_fish_catch_card.visible = false
-	if _toast_panel != null:
-		_toast_panel.offset_top = 98
-		_toast_panel.offset_bottom = 172
+	if not keep_fishing:
+		_fish_panel.visible = false
+		_fish_active = false
+		_fish_spot_id = ""
+		_fish_pending_wildkin = {}
+		if _fish_catch_card != null:
+			_fish_catch_card.visible = false
+		if _toast_panel != null:
+			_toast_panel.offset_top = 98
+			_toast_panel.offset_bottom = 172
 	_battle_panel.visible = false
 	_battle_active = false
 	if _battle_vfx_overlay != null:
 		_battle_vfx_overlay.clear_all()
-	if was_fishing:
+	if was_fishing and not keep_fishing:
 		fishing_state_changed.emit(false, "idle", false)
 	if was_battle:
 		AudioManager.resume_overworld_music()
@@ -1057,7 +1089,7 @@ func _build_dialogue_box() -> void:
 
 func open_dialogue(speaker: String, pages: Array, portrait_path: String = "", buttons: Array = [], on_close: Callable = Callable()) -> void:
 	_dlg_on_close = Callable()
-	close_all_modals()
+	close_all_modals(false)
 	_dlg_speaker.text = speaker
 	_dlg_pages.clear()
 	for pg in pages:
@@ -1137,7 +1169,7 @@ func _render_dialogue_page() -> void:
 			)
 			_dlg_actions.add_child(btn)
 		var done_btn := _make_btn("Close", Color(0.36, 0.22, 0.16))
-		done_btn.pressed.connect(close_all_modals)
+		done_btn.pressed.connect(func(): close_all_modals(true))
 		_dlg_actions.add_child(done_btn)
 
 # ==============================================================================
@@ -1168,29 +1200,31 @@ func _build_generic_window() -> void:
 	header.add_child(_window_title)
 
 	var close_b := _make_btn("X Close", Color(0.45, 0.18, 0.16))
-	close_b.pressed.connect(close_all_modals)
+	close_b.pressed.connect(func(): close_all_modals(true))
 	header.add_child(close_b)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_v.add_child(scroll)
+	_window_scroll = ScrollContainer.new()
+	_window_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_v.add_child(_window_scroll)
 
 	_window_body = VBoxContainer.new()
 	_window_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_window_body.add_theme_constant_override("separation", 8)
-	scroll.add_child(_window_body)
+	_window_scroll.add_child(_window_body)
 
-func _open_window(title: String) -> void:
-	close_all_modals()
-	AudioManager.blip()
-	_window_title.text = title
+func _open_window(title: String, kind: String = "", silent: bool = false, keep_fishing: bool = true) -> void:
+	close_all_modals(keep_fishing)
+	if not silent:
+		AudioManager.blip()
+	_active_window_kind = kind
+	_window_title.text = ("%s   •   [Fishing Active]" % title) if (_fish_active and keep_fishing) else title
 	for c in _window_body.get_children():
 		c.queue_free()
 	_window_panel.visible = true
 	_set_modal_open(true)
 
 func open_game_menu_modal() -> void:
-	_open_window("Game Menu & Audio Settings")
+	_open_window("Game Menu & Audio Settings", "menu")
 	var info := Label.new()
 	info.text = "Adjust music and sound effects, save your adventure, or return to the title screen."
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -1235,7 +1269,7 @@ func open_game_menu_modal() -> void:
 	_window_body.add_child(title_btn)
 
 func open_party_modal() -> void:
-	_open_window("Wildkin Party (%d / 6)" % GameState.party.size())
+	_open_window("Wildkin Party (%d / 6)" % GameState.party.size(), "party")
 	if GameState.party.is_empty():
 		var l := Label.new()
 		l.text = "You have not bonded with a Wildkin yet! Visit Guildmaster Aldric inside the NW Wildbound Guildhall."
@@ -1322,12 +1356,15 @@ func _pack_category_meta(cat: String) -> Dictionary:
 		_:
 			return {"label": "ITEM", "order": 5, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
 
-func open_pack_modal(tab_override: String = "") -> void:
+func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
+	var prev_scroll := _window_scroll.scroll_vertical if (_window_scroll != null and silent) else 0
 	if not tab_override.is_empty():
 		_pack_active_tab = tab_override
-	elif not _window_panel.visible:
+	elif not _window_panel.visible or _active_window_kind != "bag":
 		_pack_active_tab = "all"
-	_open_window("Explorer's Pack  —  %d Gold" % GameState.gold)
+	_open_window("Explorer's Pack  —  %d Gold" % GameState.gold, "bag", silent)
+	if silent and _window_scroll != null:
+		_window_scroll.set_deferred("scroll_vertical", prev_scroll)
 
 	# Collect & sort valid inventory entries by category priority, then display name
 	var all_entries: Array[Dictionary] = []
@@ -1717,8 +1754,11 @@ func open_pack_modal(tab_override: String = "") -> void:
 			)
 			row.add_child(eq_b)
 
-func open_skills_modal() -> void:
-	_open_window("Wildbound Skills (Lv. 1–99 Mastery)")
+func open_skills_modal(silent: bool = false) -> void:
+	var prev_scroll := _window_scroll.scroll_vertical if (_window_scroll != null and silent) else 0
+	_open_window("Wildbound Skills (Lv. 1–99 Mastery)", "skills", silent)
+	if silent and _window_scroll != null:
+		_window_scroll.set_deferred("scroll_vertical", prev_scroll)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
@@ -1787,7 +1827,7 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = "") -> void:
 	if not active_tab.is_empty():
 		_shop_active_tab = active_tab
-	_open_window(shop_title)
+	_open_window(shop_title, "shop", false, false)
 
 	var keeper := _resolve_shop_keeper_meta(shop_title)
 
@@ -2620,7 +2660,7 @@ func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeado
 		return
 	var equipped_rod := GameState.get_equipped_fishing_rod()
 	_fish_rod_data = equipped_rod if not equipped_rod.is_empty() else GameState.get_best_fishing_rod()
-	close_all_modals()
+	close_all_modals(false)
 
 	_fish_spot_id = spot_id
 	_fish_habitat = habitat.to_lower() if not habitat.is_empty() else "river"
@@ -2687,6 +2727,12 @@ func _resolve_fishing_catch() -> void:
 		fishing_catch_visual.emit(sp_id, false, is_trophy)
 		_refresh_fishing_bait_buttons()
 		_refresh_fishing_header()
+		# Live-refresh Skills or Bag window in real time while idle-fishing (RuneScape style!)
+		if _window_panel != null and _window_panel.visible:
+			if _active_window_kind == "skills":
+				open_skills_modal(true)
+			elif _active_window_kind == "bag":
+				open_pack_modal(_pack_active_tab, true)
 		_show_fishing_catch_card(
 			GameState.get_item_icon(sp_id),
 			"%s%s" % [str(catch_res["name"]), trophy_tag],
@@ -2759,6 +2805,12 @@ func _resolve_fishing_catch() -> void:
 		fishing_catch_visual.emit(sp_id, true, true)
 		_refresh_fishing_bait_buttons()
 		_refresh_fishing_header()
+		# Live-refresh Skills or Bag window in real time while idle-fishing (RuneScape style!)
+		if _window_panel != null and _window_panel.visible:
+			if _active_window_kind == "skills":
+				open_skills_modal(true)
+			elif _active_window_kind == "bag":
+				open_pack_modal(_pack_active_tab, true)
 		_show_fishing_catch_card(
 			sp_tex,
 			"HOOKED WILD %s (Lv.%d)!" % [sp_name.to_upper(), wk_lvl],
@@ -3354,7 +3406,7 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 		GameState.heal_party_full()
 		first_alive = 0
 	_dlg_on_close = Callable()
-	close_all_modals()
+	close_all_modals(false)
 	_battle_is_trainer = is_trainer
 	_battle_trainer_name = trainer_name
 	_battle_reward_gold = reward_gold
@@ -4037,9 +4089,9 @@ func _process(delta: float) -> void:
 				fishing_state_changed.emit(true, "waiting", false)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _fish_active and event.is_action_pressed("cancel"):
-		stop_fishing()
+	if _any_modal_open and not _battle_active and event.is_action_pressed("cancel"):
+		close_all_modals(true)
 		get_viewport().set_input_as_handled()
-	elif _any_modal_open and not _battle_active and event.is_action_pressed("cancel"):
-		close_all_modals()
+	elif _fish_active and event.is_action_pressed("cancel"):
+		stop_fishing()
 		get_viewport().set_input_as_handled()
