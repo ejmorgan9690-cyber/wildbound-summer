@@ -680,10 +680,25 @@ func get_fish_sell_price(species_id: String, weight_lb: float, is_trophy: bool) 
 		return 10
 	var ratio := weight_lb / maxf(0.1, float(def["typ_lb"]))
 	var scaled := float(def["base_gold"]) * pow(maxf(0.45, ratio), 0.78)
-	var trophy_mult := 1.35 if is_trophy else 1.0
+	var trophy_mult := 1.75 if is_trophy else 1.0
 	return maxi(5, int(round(scaled * trophy_mult)))
 
-func roll_caught_fish(zone_id: String, fishing_lvl: int, rarity_boost: float = 0.0) -> Dictionary:
+func get_trophy_fish_chance(fishing_lvl: int, rod_tier: int = 1, bait_rarity_boost: float = 0.0) -> float:
+	# Authentic Lv. 1-99 + Rod Tier Trophy Curve:
+	# Rare & meaningful for rookies (~1.5%-2.3% at Lv.1 Reed Rod), scaling up to ~27% for Lv.99 Grandmaster Anglers!
+	var lvl_norm := clampf(float(maxi(1, fishing_lvl) - 1) / 98.0, 0.0, 1.0)
+	var lvl_bonus := 0.095 * pow(lvl_norm, 0.85)
+	var rod_bonus := 0.0
+	match clampi(rod_tier, 1, 5):
+		1: rod_bonus = 0.0
+		2: rod_bonus = 0.025
+		3: rod_bonus = 0.055
+		4: rod_bonus = 0.090
+		5: rod_bonus = 0.130
+	var bait_bonus := maxf(0.0, bait_rarity_boost) * 0.10
+	return clampf(0.015 + lvl_bonus + rod_bonus + bait_bonus, 0.015, 0.30)
+
+func roll_caught_fish(zone_id: String, fishing_lvl: int, rarity_boost: float = 0.0, rod_tier: int = 1, bait_rarity_boost: float = 0.0) -> Dictionary:
 	var pool: Array[Dictionary] = []
 	for sp_id in FISH_SPECIES_DB.keys():
 		var def: Dictionary = FISH_SPECIES_DB[sp_id]
@@ -716,20 +731,35 @@ func roll_caught_fish(zone_id: String, fishing_lvl: int, rarity_boost: float = 0
 			picked = pool[i]
 			break
 
-	var skill_bonus := minf(0.18, float(fishing_lvl - 1) * 0.02 + rarity_boost * 0.14)
-	var is_monster := randf() < (0.06 + skill_bonus * 0.38)
-	var t := 0.0
-	if is_monster:
-		t = 0.72 + randf() * 0.28
+	var min_w := float(picked["min_lb"])
+	var max_w := float(picked["max_lb"])
+	var trophy_w := float(picked["trophy_lb"])
+	var trophy_chance := get_trophy_fish_chance(fishing_lvl, rod_tier, bait_rarity_boost)
+	var is_trophy := randf() < trophy_chance
+	var raw_w := 0.0
+	var size_t := 0.5
+	if is_trophy:
+		# True Trophy lunker: guaranteed >= trophy_lb up to record max_lb!
+		var master_bias := clampf(float(maxi(1, fishing_lvl) - 1) / 98.0 * 0.22 + float(maxi(0, rod_tier - 1)) * 0.05, 0.0, 0.35)
+		var tr := clampf(pow(randf(), 1.35 - master_bias), 0.0, 1.0)
+		raw_w = lerpf(trophy_w, max_w, tr)
+		size_t = clampf((raw_w - min_w) / maxf(0.01, max_w - min_w), 0.72, 1.0)
 	else:
+		# Normal catch bell curve strictly below trophy threshold so trophy odds stay 100% honest!
+		var norm_cap := maxf(min_w + 0.02, trophy_w * 0.96)
 		var u := (randf() + randf() + randf()) / 3.0
-		t = minf(0.95, pow(u, 1.35) + skill_bonus * 0.5)
+		var lvl_nudge := clampf(float(maxi(1, fishing_lvl) - 1) / 98.0 * 0.14 + float(maxi(0, rod_tier - 1)) * 0.03, 0.0, 0.24)
+		var nu := clampf(pow(u, 1.18) + lvl_nudge, 0.0, 0.98)
+		raw_w = lerpf(min_w, norm_cap, nu)
+		size_t = clampf((raw_w - min_w) / maxf(0.01, max_w - min_w), 0.0, 0.74)
 
-	var raw_w := lerpf(float(picked["min_lb"]), float(picked["max_lb"]), t)
 	var weight_lb := snappedf(raw_w, 0.01 if raw_w < 2.0 else 0.1)
-	var len_t := clampf(pow(t, 0.72) + randf_range(-0.04, 0.04), 0.0, 1.0)
+	if is_trophy and weight_lb < trophy_w:
+		weight_lb = trophy_w
+	elif not is_trophy and weight_lb >= trophy_w:
+		weight_lb = maxf(min_w, snappedf(trophy_w - (0.01 if trophy_w < 2.0 else 0.1), 0.01 if trophy_w < 2.0 else 0.1))
+	var len_t := clampf(pow(size_t, 0.78) + randf_range(-0.03, 0.03), 0.0, 1.0)
 	var length_in := snappedf(lerpf(float(picked["min_in"]), float(picked["max_in"]), len_t), 0.1)
-	var is_trophy := weight_lb >= float(picked["trophy_lb"])
 	return {
 		"species_id": str(picked["id"]),
 		"name": str(picked["name"]),

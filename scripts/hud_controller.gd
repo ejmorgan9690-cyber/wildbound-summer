@@ -2150,11 +2150,12 @@ func _refresh_fishing_header() -> void:
 	if bait_id != "none" and int(GameState.inventory.get(bait_id, 0)) <= 0:
 		bait_id = "none"
 	var b_def: Dictionary = GameState.FISHING_BAIT_DEFS.get(bait_id, GameState.FISHING_BAIT_DEFS["none"])
-	var total_rar := int(round((rar_b + float(b_def.get("rarity_boost", 0.0))) * 100.0))
+	var bait_rar: float = float(b_def.get("rarity_boost", 0.0))
+	var trophy_pct := GameState.get_trophy_fish_chance(lvl, tier, bait_rar) * 100.0
 	var bite_pct := int(round(_get_fishing_bite_chance() * 100.0))
 	_fish_title_lbl.text = "%s • FISHING LV. %d" % [_fish_spot_label.to_upper(), lvl]
 	var caught_str := (" • Caught: %d" % _fish_session_caught) if _fish_session_caught > 0 else ""
-	_fish_rod_lbl.text = "%s (T%d) • Bite Odds: %d%% • +%d%% Rare%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, total_rar, caught_str]
+	_fish_rod_lbl.text = "%s (T%d) • Bite: %d%% • Trophy: %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, trophy_pct, caught_str]
 	_fish_rod_lbl.add_theme_color_override("font_color", _fish_rod_data.get("accent", Color(0.50, 0.88, 1.0)))
 
 func _refresh_fishing_bait_buttons() -> void:
@@ -2274,13 +2275,15 @@ func _resolve_fishing_catch() -> void:
 		if bait_id != "none":
 			GameState.consume_item(bait_id, 1)
 		GameState.flags["caught_first_fish"] = true
-		var catch_res := GameState.roll_caught_fish("sunmeadow_village", lvl, total_rarity)
+		var rod_tier: int = int(_fish_rod_data.get("tier", 1))
+		var bait_rar: float = float(bait.get("rarity_boost", 0.0))
+		var catch_res := GameState.roll_caught_fish("sunmeadow_village", lvl, total_rarity, rod_tier, bait_rar)
 		var sp_id: String = str(catch_res["species_id"])
 		var wt_lb: float = float(catch_res["weight_lb"])
 		var len_in: float = float(catch_res["length_in"])
 		var is_trophy: bool = bool(catch_res["is_trophy"])
 		var sell_g: int = int(catch_res["sell_gold"])
-		var xp_gain: int = 22 + mini(24, lvl * 2) + (18 if is_trophy else 0)
+		var xp_gain: int = 22 + mini(24, lvl * 2) + ((40 + mini(30, lvl)) if is_trophy else 0)
 		GameState.add_item(sp_id, 1)
 		GameState.add_skill_xp("fishing", xp_gain, sp_id)
 		GameState.save_game()
@@ -2288,6 +2291,8 @@ func _resolve_fishing_catch() -> void:
 		var wt_str := ("%.2f lb" % wt_lb) if wt_lb < 1.0 else ("%.1f lb" % wt_lb)
 		var trophy_tag := "  ★ TROPHY!" if is_trophy else ""
 		AudioManager.fish_catch(is_trophy)
+		if is_trophy:
+			show_toast("★ TROPHY CATCH! Reeled in a massive %s (%.1f\") %s! (~%dG • +%d XP)" % [wt_str, len_in, str(catch_res["name"]), sell_g, xp_gain])
 		fishing_catch_visual.emit(sp_id, false, is_trophy)
 		_refresh_fishing_bait_buttons()
 		_refresh_fishing_header()
