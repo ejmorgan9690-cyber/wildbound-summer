@@ -62,6 +62,8 @@ var _follower_root: Node3D = null
 var _follower_sprite: Sprite3D = null
 var _follower_phase: float = 0.0
 var _follower_walk_phase: float = 0.0
+var _follower_tail_phase: float = 0.0
+var _follower_tail_amp: float = 0.35
 var _follower_dir: String = "down"
 var _follower_species_loaded: String = ""
 var _follower_walk_tex: Texture2D = null
@@ -261,16 +263,22 @@ func _refresh_follower_visuals() -> void:
 		_follower_walk_tex = GameState.load_crisp_tex("res://assets/sprites/%s-walk.png" % sp_id)
 	_apply_follower_sprite(facing_dir, is_sitting)
 
-func _ensure_follower_shader(tex: Texture2D) -> void:
+func _ensure_follower_shader(tex: Texture2D, is_sheet: bool = true, walk_row: int = 0) -> void:
 	var cmat := _follower_sprite.material_override as ShaderMaterial
 	if cmat == null:
 		cmat = ShaderMaterial.new()
-		cmat.shader = load("res://shaders/crisp_character_3d.gdshader")
+		cmat.shader = load("res://shaders/wildkin_walk_3d.gdshader")
 		_follower_sprite.material_override = cmat
 	cmat.set_shader_parameter("sprite_tex", tex)
 	cmat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0))
 	cmat.set_shader_parameter("mip_bias", 0.0)
 	cmat.set_shader_parameter("sharpen_strength", 0.40)
+	cmat.set_shader_parameter("is_sheet", 1 if is_sheet else 0)
+	cmat.set_shader_parameter("walk_row", walk_row)
+	cmat.set_shader_parameter("tail_phase", _follower_tail_phase)
+	cmat.set_shader_parameter("tail_amp", _follower_tail_amp)
+	var is_night_ember := (_follower_species_loaded == "blazeling" and GameState.time_of_day != "day")
+	cmat.set_shader_parameter("ember_glow", 0.85 if (is_night_ember and GameState.time_of_day == "night") else (0.45 if is_night_ember else 0.0))
 
 func _set_follower_walk_frame(dir: String, frame_idx: int) -> bool:
 	if _follower_walk_tex == null:
@@ -297,7 +305,7 @@ func _set_follower_walk_frame(dir: String, frame_idx: int) -> bool:
 	_follower_sprite.offset = Vector2(-cw * 0.5, 0.0)
 	_follower_sprite.flip_h = flip_h
 	_follower_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_ensure_follower_shader(_follower_walk_tex)
+	_ensure_follower_shader(_follower_walk_tex, true, row)
 	return true
 
 func _apply_follower_sprite(dir: String, sitting: bool) -> void:
@@ -351,7 +359,7 @@ func _apply_follower_sprite(dir: String, sitting: bool) -> void:
 		_follower_sprite.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 		_follower_sprite.flip_h = flip_h
 		_follower_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		_ensure_follower_shader(tex)
+		_ensure_follower_shader(tex, false, 0)
 
 func snap_follower_beside(offset := Vector3(0.85, 0.0, 0.15)) -> void:
 	if _follower_root != null:
@@ -1142,12 +1150,15 @@ func _update_follower_at_bench(delta: float) -> void:
 	_set_follower_walk_frame(_follower_dir, 1)
 
 	if _wk_bench_state == "tail_wag":
-		# Natural playful tail-swing & gentle happy hip-wag sway while standing still!
+		# Genuine live shader tail-wagging while feet stay firmly planted on standing frame 1!
 		_wk_wag_phase += delta
-		var sway := sin(_wk_wag_phase * 10.5)
-		_follower_sprite.rotation_degrees.z = sway * 5.2
-		_follower_sprite.scale = Vector3(1.0 + absf(sway) * 0.028, 1.0 - absf(sway) * 0.022, 1.0)
+		_follower_tail_phase += delta * 10.5
+		_follower_tail_amp = lerpf(_follower_tail_amp, 1.45, clampf(delta * 10.0, 0.0, 1.0))
+		var sway := sin(_wk_wag_phase * 9.5)
+		_follower_sprite.rotation_degrees.z = sway * 1.8
+		_follower_sprite.scale = Vector3(1.0 + absf(sway) * 0.018, 1.0 - absf(sway) * 0.015, 1.0)
 		_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+		_set_follower_walk_frame(_follower_dir, 1)
 		if _wk_bench_timer <= 0.0:
 			_wk_bench_state = "idle_look"
 			_wk_bench_timer = randf_range(2.0, 3.6)
@@ -1156,12 +1167,15 @@ func _update_follower_at_bench(delta: float) -> void:
 	if _wk_bench_state == "happy_hop":
 		# Cute occasional excited double-hop in place (feet stay in standing pose, never cycling walk legs!)
 		_wk_wag_phase += delta
+		_follower_tail_phase += delta * 11.0
+		_follower_tail_amp = lerpf(_follower_tail_amp, 1.25, clampf(delta * 10.0, 0.0, 1.0))
 		var dur := 0.72
 		var u := clampf(_wk_wag_phase / dur, 0.0, 1.0)
 		var hop := absf(sin(u * PI * 2.0))
 		_follower_sprite.position.y = hop * 0.16
-		_follower_sprite.rotation_degrees.z = sin(u * PI * 2.0) * 3.0
+		_follower_sprite.rotation_degrees.z = sin(u * PI * 2.0) * 2.4
 		_follower_sprite.scale = Vector3(1.0 - hop * 0.03, 1.0 + hop * 0.05, 1.0)
+		_set_follower_walk_frame(_follower_dir, 1)
 		if u >= 1.0:
 			_wk_bench_state = "idle_look"
 			_wk_bench_timer = randf_range(2.0, 3.8)
@@ -1170,11 +1184,14 @@ func _update_follower_at_bench(delta: float) -> void:
 			_follower_sprite.scale = Vector3.ONE
 		return
 
-	# "idle_look": calm breathing while standing beside the bench, naturally looking around, wagging tail, or hopping!
+	# "idle_look": calm breathing & gentle subtle tail sway while standing beside the bench!
+	_follower_tail_phase += delta * 2.6
+	_follower_tail_amp = lerpf(_follower_tail_amp, 0.42, clampf(delta * 6.0, 0.0, 1.0))
 	var breath := sin(Time.get_ticks_msec() * 0.0032)
 	_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
-	_follower_sprite.rotation_degrees.z = lerpf(_follower_sprite.rotation_degrees.z, breath * 0.9, clampf(delta * 6.0, 0.0, 1.0))
-	_follower_sprite.scale = _follower_sprite.scale.lerp(Vector3(1.0 - breath * 0.012, 1.0 + breath * 0.016, 1.0), clampf(delta * 8.0, 0.0, 1.0))
+	_follower_sprite.rotation_degrees.z = lerpf(_follower_sprite.rotation_degrees.z, breath * 0.6, clampf(delta * 6.0, 0.0, 1.0))
+	_follower_sprite.scale = _follower_sprite.scale.lerp(Vector3(1.0 - breath * 0.010, 1.0 + breath * 0.014, 1.0), clampf(delta * 8.0, 0.0, 1.0))
+	_set_follower_walk_frame(_follower_dir, 1)
 	if _wk_bench_timer <= 0.0:
 		var roll := randf()
 		if roll < 0.44:
@@ -1213,13 +1230,19 @@ func _update_follower(delta: float) -> void:
 		var prev_pos := _follower_root.global_position
 		_follower_root.global_position = _follower_root.global_position.lerp(desired, clampf(delta * 5.2, 0.0, 1.0))
 		var step_dist := Vector2(_follower_root.global_position.x - prev_pos.x, _follower_root.global_position.z - prev_pos.z).length()
-		_follower_walk_phase = fposmod(_follower_walk_phase + (step_dist / 1.35) * 4.0, 4.0)
 		var fdir := "down"
 		if absf(diff.x) > absf(diff.z):
 			fdir = "right" if diff.x > 0.0 else "left"
 		else:
 			fdir = "down" if diff.z > 0.0 else "up"
 		_follower_dir = fdir
+		# Slightly calmer North stride cadence so the North tail swing feels smooth and balanced (not overly whippy!)
+		var stride_len := 1.65 if fdir == "up" else 1.35
+		_follower_walk_phase = fposmod(_follower_walk_phase + (step_dist / stride_len) * 4.0, 4.0)
+		# Continuous 60 FPS natural tail sway across ALL directions (South, East, West, and gentler North!)
+		_follower_tail_phase = fposmod(_follower_tail_phase + delta * 8.4 + step_dist * 3.8, TAU * 10.0)
+		var target_amp := 1.25 if (fdir == "left" or fdir == "right") else (1.15 if fdir == "down" else 0.45)
+		_follower_tail_amp = lerpf(_follower_tail_amp, target_amp, clampf(delta * 10.0, 0.0, 1.0))
 		if _set_follower_walk_frame(fdir, int(floor(_follower_walk_phase)) % 4):
 			_follower_sprite.position.y = absf(sin(_follower_walk_phase * PI * 0.5)) * 0.028
 		else:
@@ -1228,6 +1251,9 @@ func _update_follower(delta: float) -> void:
 			_apply_follower_sprite(fdir, false)
 	else:
 		_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, delta * 12.0)
+		# Gentle living idle tail sway while standing still!
+		_follower_tail_phase = fposmod(_follower_tail_phase + delta * 2.5, TAU * 10.0)
+		_follower_tail_amp = lerpf(_follower_tail_amp, 0.36, clampf(delta * 6.0, 0.0, 1.0))
 		if not is_sitting:
 			_set_follower_walk_frame(_follower_dir, 1)
 
