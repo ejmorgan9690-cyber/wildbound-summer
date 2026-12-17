@@ -17,13 +17,15 @@
 	"gold": 120,
 	"hero_preset": "hero-male-1",
 	"inventory": {
+		"aether_bait": 20,
 		"aether_prism": 5,
 		"blossom_peach": 3,
 		"crisp_sunapple": 5,
 		"herb_tonic": 3,
-		"honey_grub": 3,
+		"honey_grub": 30,
 		"reed_rod": 1,
-		"river_worm": 10
+		"river_worm": 50,
+		"shimmer_lure": 25
 	},
 	"outfit_bottom_name": "Classic",
 	"outfit_tint": "Color(1, 1, 1, 1)",
@@ -32,7 +34,7 @@
 	"player_name": "EJ",
 	"rank": "Unbound",
 	"return_world_pos": "Vector3(-2.4, 0, 7.6)",
-	"saved_at_unix": 1797517200,
+	"saved_at_unix": 1797517950,
 	"skills": {
 		"fishing": {
 			"level": 1,
