@@ -85,7 +85,7 @@ var _levelup_desc: Label
 var _fish_panel: PanelContainer
 var _fish_title_lbl: Label
 var _fish_rod_lbl: Label
-var _fish_bait_row: HBoxContainer
+var _fish_bait_row: HFlowContainer
 var _fish_bait_tag_lbl: Label
 var _fish_progress_bar: ProgressBar
 var _fish_status: Label
@@ -96,11 +96,12 @@ var _fish_catch_meta: Label
 var _fish_active: bool = false
 var _fish_phase: String = "waiting" # "waiting" | "reeling" | "cooldown" | "wildkin_leap"
 var _fish_wait_timer: float = 0.0
-var _fish_cycle_dur: float = 3.0
+var _fish_cycle_dur: float = 4.4
 var _fish_reel_timer: float = 0.0
 var _fish_pending_wildkin: Dictionary = {}
 var _fish_spot_id: String = ""
 var _fish_spot_label: String = "Sunmeadow River"
+var _fish_habitat: String = "river"
 var _fish_session_caught: int = 0
 var _fish_rod_data: Dictionary = {}
 
@@ -1975,7 +1976,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				btn_txt = "Need %dG" % price
 				btn_col = Color(0.28, 0.22, 0.18)
 			var btn := _make_btn(btn_txt, btn_col)
-			btn.custom_minimum_size = Vector2(104, 32)
+			btn.custom_minimum_size = Vector2(96, 32)
 			btn.disabled = not can_buy
 			btn.pressed.connect(func():
 				if is_unique_owned:
@@ -1995,6 +1996,25 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				open_shop_modal(shop_title, stock_ids, "buy")
 			)
 			foot.add_child(btn)
+			if str(meta.get("kind", "")) == "bait" and not bool(meta.get("unique_tool", false)):
+				var p5 := price * 5
+				var can5 := GameState.gold >= p5
+				var b5 := _make_btn("x5 (%dG)" % p5, Color(0.18, 0.38, 0.50) if can5 else Color(0.24, 0.20, 0.18))
+				b5.custom_minimum_size = Vector2(82, 32)
+				b5.add_theme_font_size_override("font_size", 11)
+				b5.disabled = not can5
+				b5.pressed.connect(func():
+					if GameState.gold < p5:
+						show_toast("Not enough Gold for 5x %s!" % m_name)
+						return
+					GameState.gold -= p5
+					GameState.add_item(id_c, 5)
+					GameState.save_game()
+					_play_xp_chime(true)
+					show_toast("Purchased 5x %s for %d G!" % [m_name, p5])
+					open_shop_modal(shop_title, stock_ids, "buy")
+				)
+				foot.add_child(b5)
 	else:
 		var any_sell := false
 		# 1. One-Click "Sell All Regular Fish" Banner (pays exact individual weights & NEVER sells ★ Trophies!)
@@ -2352,16 +2372,16 @@ func _build_fishing_overlay() -> void:
 	_fish_panel = PanelContainer.new()
 	_fish_panel.name = "ContinuousFishingDock"
 	_fish_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_fish_panel.offset_left = -482
+	_fish_panel.offset_left = -496
 	_fish_panel.offset_right = -14
 	_fish_panel.offset_top = 78
-	_fish_panel.offset_bottom = 228
+	_fish_panel.offset_bottom = 78
 	_fish_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.13, 0.21, 0.93), Color(0.46, 0.84, 0.98), 14, 2))
 	_fish_panel.visible = false
 	add_child(_fish_panel)
 
 	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.alignment = BoxContainer.ALIGNMENT_BEGIN
 	v.add_theme_constant_override("separation", 6)
 	_fish_panel.add_child(v)
 
@@ -2407,8 +2427,9 @@ func _build_fishing_overlay() -> void:
 	_fish_bait_tag_lbl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.42))
 	bait_hdr.add_child(_fish_bait_tag_lbl)
 
-	_fish_bait_row = HBoxContainer.new()
-	_fish_bait_row.add_theme_constant_override("separation", 6)
+	_fish_bait_row = HFlowContainer.new()
+	_fish_bait_row.add_theme_constant_override("h_separation", 5)
+	_fish_bait_row.add_theme_constant_override("v_separation", 5)
 	v.add_child(_fish_bait_row)
 
 	# Smooth Live Cast/Bite Rhythm Gauge (Pure Passive MMO Feedback — No Button Mashing!)
@@ -2468,41 +2489,49 @@ func _build_fishing_overlay() -> void:
 	_fish_catch_meta.add_theme_color_override("font_color", Color(0.76, 0.94, 0.84))
 	cv.add_child(_fish_catch_meta)
 
+func _fit_fishing_dock_height() -> void:
+	if _fish_panel == null:
+		return
+	var bait_cnt := _fish_bait_row.get_child_count() if _fish_bait_row != null else 1
+	var bait_rows := maxi(1, int(ceil(float(bait_cnt) / 4.0)))
+	var h := 154 + (bait_rows - 1) * 32
+	if _fish_catch_card != null and _fish_catch_card.visible:
+		h += 76
+	_fish_panel.offset_left = -496
+	_fish_panel.offset_right = -14
+	_fish_panel.offset_top = 78
+	_fish_panel.offset_bottom = 78 + h
+
 func _get_fishing_bite_chance() -> float:
 	var lvl: int = int(GameState.skills["fishing"]["level"])
-	var tier: int = int(_fish_rod_data.get("tier", 1))
-	var bait_id: String = GameState.active_bait_id
-	if bait_id != "none" and int(GameState.inventory.get(bait_id, 0)) <= 0:
-		bait_id = "none"
-	var bait_bonus := 0.0
-	match bait_id:
-		"river_worm": bait_bonus = 0.06
-		"honey_grub": bait_bonus = 0.10
-		"shimmer_lure": bait_bonus = 0.12
-		"aether_bait": bait_bonus = 0.14
-	var chance := 0.58 + float(maxi(0, lvl - 1)) * 0.0032 + float(maxi(0, tier - 1)) * 0.065 + bait_bonus
-	return clampf(chance, 0.55, 0.96)
-
-func _get_fishing_cycle_duration() -> float:
-	var lvl: int = int(GameState.skills["fishing"]["level"])
-	var spd_mult: float = maxf(0.85, float(_fish_rod_data.get("reel_speed", 1.0)))
-	var lvl_speed := 1.0 - minf(0.32, float(maxi(0, lvl - 1)) * 0.0032)
-	return clampf((randf_range(2.6, 3.9) / spd_mult) * lvl_speed, 1.35, 4.2)
-
-func _refresh_fishing_header() -> void:
-	var lvl: int = int(GameState.skills["fishing"]["level"])
-	var tier: int = int(_fish_rod_data.get("tier", 1))
-	var rar_b: float = float(_fish_rod_data.get("rarity_boost", 0.0))
 	var bait_id: String = GameState.active_bait_id
 	if bait_id != "none" and int(GameState.inventory.get(bait_id, 0)) <= 0:
 		bait_id = "none"
 	var b_def: Dictionary = GameState.FISHING_BAIT_DEFS.get(bait_id, GameState.FISHING_BAIT_DEFS["none"])
-	var bait_rar: float = float(b_def.get("rarity_boost", 0.0))
-	var trophy_pct := GameState.get_trophy_fish_chance(lvl, tier, bait_rar) * 100.0
+	var rod_bonus: float = float(_fish_rod_data.get("bite_bonus", 0.0))
+	var bait_bonus: float = float(b_def.get("bite_bonus", 0.0))
+	var hab_bonus: float = 0.04 if (bait_id != "none" and _fish_habitat in b_def.get("habitats", [])) else 0.0
+	var chance := 0.54 + float(maxi(0, lvl - 1)) * 0.0022 + rod_bonus + bait_bonus + hab_bonus
+	return clampf(chance, 0.52, 0.97)
+
+func _get_fishing_cycle_duration() -> float:
+	var lvl: int = int(GameState.skills["fishing"]["level"])
+	var spd_mult: float = maxf(0.85, float(_fish_rod_data.get("reel_speed", 1.0)))
+	var lvl_speed := 1.0 - minf(0.26, float(maxi(0, lvl - 1)) * 0.0026)
+	return clampf((randf_range(3.8, 5.4) / spd_mult) * lvl_speed, 1.45, 5.6)
+
+func _refresh_fishing_header() -> void:
+	var lvl: int = int(GameState.skills["fishing"]["level"])
+	var tier: int = int(_fish_rod_data.get("tier", 1))
+	var bait_id: String = GameState.active_bait_id
+	if bait_id != "none" and int(GameState.inventory.get(bait_id, 0)) <= 0:
+		bait_id = "none"
+	var trophy_pct := GameState.get_trophy_fish_chance(lvl, _fish_rod_data, bait_id) * 100.0
+	var high_pct := int(round(GameState.get_high_tier_fish_boost(_fish_habitat, lvl, _fish_rod_data, bait_id) * 100.0))
 	var bite_pct := int(round(_get_fishing_bite_chance() * 100.0))
-	_fish_title_lbl.text = "%s • FISHING LV. %d" % [_fish_spot_label.to_upper(), lvl]
+	_fish_title_lbl.text = "%s (%s) • FISHING LV. %d" % [_fish_spot_label.to_upper(), _fish_habitat.to_upper(), lvl]
 	var caught_str := (" • Caught: %d" % _fish_session_caught) if _fish_session_caught > 0 else ""
-	_fish_rod_lbl.text = "%s (T%d) • Bite: %d%% • Trophy: %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, trophy_pct, caught_str]
+	_fish_rod_lbl.text = "%s (T%d) • Bite %d%% • Rare+ +%d%% • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, high_pct, trophy_pct, caught_str]
 	_fish_rod_lbl.add_theme_color_override("font_color", _fish_rod_data.get("accent", Color(0.50, 0.88, 1.0)))
 
 func _refresh_fishing_bait_buttons() -> void:
@@ -2515,20 +2544,34 @@ func _refresh_fishing_bait_buttons() -> void:
 
 	var b_def: Dictionary = GameState.FISHING_BAIT_DEFS.get(active_id, GameState.FISHING_BAIT_DEFS["none"])
 	var tag_txt := str(b_def["tagline"])
+	if active_id != "none" and _fish_habitat in b_def.get("habitats", []):
+		tag_txt += " • ★ %s Bonus" % _fish_habitat.capitalize()
 	if GameState.party.is_empty() and float(b_def.get("fish_chance", 1.0)) < 0.99:
-		tag_txt += " • Bond a Starter to battle Wildkin!"
+		tag_txt += " • Bond Starter for Wildkin"
 	_fish_bait_tag_lbl.text = tag_txt
 	_fish_bait_tag_lbl.add_theme_color_override("font_color", b_def["accent"])
 
-	for b_id in ["none", "river_worm", "honey_grub", "shimmer_lure", "aether_bait"]:
+	var ordered_baits: Array[String] = [
+		"none", "bread_crumb", "river_worm", "cricket_hopper", "honey_grub",
+		"minnow_jig", "shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait"
+	]
+	var shown_baits: Array[String] = []
+	for b_id in ordered_baits:
+		if b_id == "none" or int(GameState.inventory.get(b_id, 0)) > 0:
+			shown_baits.append(b_id)
+	if shown_baits.size() == 1:
+		shown_baits.append("river_worm")
+
+	for b_id in shown_baits:
 		var def: Dictionary = GameState.FISHING_BAIT_DEFS[b_id]
 		var qty: int = 99 if b_id == "none" else int(GameState.inventory.get(b_id, 0))
 		var is_sel: bool = (active_id == b_id)
-		var short_lbl: String = "Bare Hook" if b_id == "none" else "%s (%d)" % [str(def["name"]).split(" ")[0], qty]
-		var btn := _make_btn(short_lbl, Color(0.18, 0.44, 0.64) if is_sel else Color(0.13, 0.18, 0.25), Color(0.64, 0.92, 1.0) if is_sel else Color(0.36, 0.44, 0.54))
+		var is_hab: bool = (b_id != "none" and _fish_habitat in def.get("habitats", []))
+		var short_name: String = str(def.get("short", def["name"]))
+		var short_lbl: String = "Bare Hook" if b_id == "none" else ("%s%s (%d)" % ["★ " if is_hab else "", short_name, qty])
+		var btn := _make_btn(short_lbl, Color(0.18, 0.44, 0.64) if is_sel else Color(0.13, 0.18, 0.25), Color(0.64, 0.92, 1.0) if is_sel else (Color(0.56, 0.72, 0.56) if is_hab else Color(0.36, 0.44, 0.54)))
 		btn.add_theme_font_size_override("font_size", 11)
-		btn.custom_minimum_size = Vector2(0, 26)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(86, 25)
 		btn.disabled = (b_id != "none" and qty <= 0)
 		var captured_id: String = b_id
 		btn.pressed.connect(func():
@@ -2537,6 +2580,7 @@ func _refresh_fishing_bait_buttons() -> void:
 			_refresh_fishing_header()
 		)
 		_fish_bait_row.add_child(btn)
+	call_deferred("_fit_fishing_dock_height")
 
 func stop_fishing(toast_msg: String = "") -> void:
 	var was_active := _fish_active
@@ -2547,7 +2591,7 @@ func stop_fishing(toast_msg: String = "") -> void:
 		_fish_catch_card.visible = false
 	if _fish_panel != null:
 		_fish_panel.visible = false
-		_fish_panel.offset_bottom = 228
+		_fit_fishing_dock_height()
 	if _toast_panel != null:
 		_toast_panel.offset_top = 98
 		_toast_panel.offset_bottom = 172
@@ -2564,13 +2608,13 @@ func _show_fishing_catch_card(tex: Texture2D, title_txt: String, meta_txt: Strin
 	_fish_catch_meta.text = meta_txt
 	_fish_catch_card.add_theme_stylebox_override("panel", _make_panel_style(bg_col, border_col, 10, 2))
 	_fish_catch_card.visible = true
-	_fish_panel.offset_bottom = 308
+	call_deferred("_fit_fishing_dock_height")
 	_fish_catch_card.pivot_offset = Vector2(215, 34)
 	_fish_catch_card.scale = Vector2(0.92, 0.92)
 	var tw := create_tween()
 	tw.tween_property(_fish_catch_card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeadow River") -> void:
+func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeadow River", habitat: String = "river") -> void:
 	if not GameState.has_any_fishing_rod():
 		show_toast("You need a Fishing Rod first! Speak with Angler Barnaby at the West Riverbank.")
 		return
@@ -2579,6 +2623,7 @@ func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeado
 	close_all_modals()
 
 	_fish_spot_id = spot_id
+	_fish_habitat = habitat.to_lower() if not habitat.is_empty() else "river"
 	_fish_spot_label = spot_label.replace("Rippling Fishing Spot (", "").replace(")", "") if spot_label.find("(") != -1 else spot_label
 	_fish_session_caught = 0
 	_fish_pending_wildkin = {}
@@ -2591,12 +2636,12 @@ func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeado
 	_style_bar(_fish_progress_bar, Color(0.24, 0.72, 0.94))
 	if _fish_catch_card != null:
 		_fish_catch_card.visible = false
-	_fish_panel.offset_bottom = 228
 
 	_refresh_fishing_bait_buttons()
 	_refresh_fishing_header()
 	_fish_status.text = "Line cast into the ripples • Stay here to keep catching automatically!"
 	_fish_panel.visible = true
+	call_deferred("_fit_fishing_dock_height")
 	if _prompt_panel != null:
 		_prompt_panel.visible = false
 	if _toast_panel != null:
@@ -2613,7 +2658,6 @@ func _resolve_fishing_catch() -> void:
 	if bait_id != "none" and int(GameState.inventory.get(bait_id, 0)) <= 0:
 		bait_id = "none"
 	var bait: Dictionary = GameState.FISHING_BAIT_DEFS.get(bait_id, GameState.FISHING_BAIT_DEFS["none"])
-	var total_rarity: float = float(_fish_rod_data.get("rarity_boost", 0.0)) + float(bait.get("rarity_boost", 0.0))
 
 	# Roll Fish vs Water Wildkin strictly from the selected bait's exact odds!
 	var catch_real_fish := (randf() < float(bait["fish_chance"]))
@@ -2622,15 +2666,13 @@ func _resolve_fishing_catch() -> void:
 		if bait_id != "none":
 			GameState.consume_item(bait_id, 1)
 		GameState.flags["caught_first_fish"] = true
-		var rod_tier: int = int(_fish_rod_data.get("tier", 1))
-		var bait_rar: float = float(bait.get("rarity_boost", 0.0))
-		var catch_res := GameState.roll_caught_fish("sunmeadow_village", lvl, total_rarity, rod_tier, bait_rar)
+		var catch_res := GameState.roll_caught_fish(_fish_habitat, lvl, _fish_rod_data, bait_id)
 		var sp_id: String = str(catch_res["species_id"])
 		var wt_lb: float = float(catch_res["weight_lb"])
 		var len_in: float = float(catch_res["length_in"])
 		var is_trophy: bool = bool(catch_res["is_trophy"])
 		var sell_g: int = int(catch_res["sell_gold"])
-		var xp_gain: int = 22 + mini(24, lvl * 2) + ((40 + mini(30, lvl)) if is_trophy else 0)
+		var xp_gain: int = int(catch_res.get("xp", 10))
 		var fish_add := GameState.add_caught_fish(catch_res)
 		var is_new_rec := bool(fish_add.get("is_new_record", false))
 		GameState.add_skill_xp("fishing", xp_gain, sp_id)

@@ -1228,7 +1228,15 @@ func _on_player_interact(target: Dictionary) -> void:
 							"By Solara's tide, you found my Heirloom Brass Reel! Thank you kindly, %s!" % GameState.player_name,
 							"As promised, this hand-bound Reed Fishing Rod (Tier 1) and 5 River Worms are yours! Click any riverbank spot to cast your line — and check my Tackle Shop anytime for stronger Rods & specialized Baits as your Fishing level grows!",
 						]
-						btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", ["river_worm", "honey_grub", "shimmer_lure", "aether_bait", "willow_rod", "silverstream_rod", "tidecaller_rod", "grandmaster_rod"])})
+						var barnaby_stock := [
+							"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
+							"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
+							"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",
+							"coppertip_rod", "silverstream_rod", "ironwood_rod", "amberfin_rod", "brassweave_rod",
+							"coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod", "sunforged_rod",
+							"grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod",
+						]
+						btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", barnaby_stock)})
 					elif bool(GameState.flags.get("barnaby_rod_quest_started", false)):
 						lines_arr = [
 							"Still looking for my Heirloom Brass Reel? I dropped it near the southern riverbank grass just across the east wooden bridge!",
@@ -1248,9 +1256,17 @@ func _on_player_interact(target: Dictionary) -> void:
 					var f_lvl := int(GameState.skills["fishing"]["level"])
 					lines_arr = [
 						"Good to see you back at the bend, %s! You're fishing at Lv.%d with your %s." % [GameState.player_name, f_lvl, str(best_rod.get("name", "Reed Fishing Rod"))],
-						"Different Baits shift your Fish vs. Water Wildkin odds — and higher-tier Rods widen your catch zone, speed up reeling, and boost Rare & Trophy lunkers once you reach their Fishing Level!",
+						"Match your Bait to rivers, ponds, lakes, or future ocean waters for extra synergy — and upgrade your Rod as you level up for faster bites and much stronger odds of hooking higher-level fish & ★ Trophies!",
 					]
-					btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", ["river_worm", "honey_grub", "shimmer_lure", "aether_bait", "willow_rod", "silverstream_rod", "tidecaller_rod", "grandmaster_rod"])})
+					var barnaby_stock := [
+						"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
+						"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
+						"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",
+						"coppertip_rod", "silverstream_rod", "ironwood_rod", "amberfin_rod", "brassweave_rod",
+						"coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod", "sunforged_rod",
+						"grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod",
+					]
+					btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", barnaby_stock)})
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 				return
 
@@ -1343,7 +1359,7 @@ func _on_player_interact(target: Dictionary) -> void:
 			_player_fish_water_pos = Vector3(spot_xz.x, -0.54, spot_xz.y)
 			_player_fish_spot_id = str(target.get("id", ""))
 			player.set_fishing_stance(true, _player_fish_water_pos)
-			hud.start_fishing_minigame(_player_fish_spot_id, str(target.get("label", "Sunmeadow River")))
+			hud.start_fishing_minigame(_player_fish_spot_id, str(target.get("label", "Sunmeadow River")), str(target.get("habitat", "river")))
 
 func _on_plain_water_clicked(_hit_pos: Vector3) -> void:
 	if not GameState.has_any_fishing_rod():
@@ -1633,6 +1649,7 @@ func _init_dynamic_fishing_spots() -> void:
 			"kind": "fishing",
 			"id": str(c["id"]),
 			"label": str(c["label"]),
+			"habitat": "river",
 			"pos_xz": Vector2(wx, wz),
 			"walk_xz": Vector2(bank_pt.x, bank_pt.z),
 			"ring_xz": Vector2(wx, wz),
