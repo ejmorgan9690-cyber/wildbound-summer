@@ -670,11 +670,13 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	var grip_y := 46.0 if is_hi_tier else 54.0
 
 	var pos := Vector3(-0.344, 1.405, 0.022)
-	var rot_z := -15.0
+	var rot_z := -7.0
 	var is_left := false
+	var reel_up := false
 
 	if _is_fishing or _state == "Fish":
-		# Active casting stance: rod held firmly forward in front of hero pointing toward the river!
+		# Active casting stance (REEL-DOWN): rod held firmly forward in front of hero pointing toward the river!
+		reel_up = false
 		match _dir8:
 			"down":
 				pos = Vector3(-0.11, 1.21, 0.032); rot_z = -14.0; is_left = false
@@ -693,38 +695,48 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			"down_left":
 				pos = Vector3(0.02, 1.21, 0.032); rot_z = 14.0; is_left = true
 	else:
-		# 3-Layer Natural Shoulder-Rest Carry (Body z=0 -> Painted Rod ON TOP of shoulder z=+0.022 -> Head+Fingers z=+0.036)!
-		# Every single direction rests cleanly ON TOP of his right shoulder (NEVER buried behind his jacket or dropped on his backpack!)
+		# Over-the-shoulder carry (REEL-UP! Matches real fishing carry & approved prestige showcase!):
+		# Reflecting across the rod shaft puts the REEL UP IN OPEN AIR above his right fist / shoulder
+		# (NEVER clipping into his chest, shirt, arm, or backpack!).
+		# Note: after diagonal reflection, base shaft angle is 90 - 48.6 = 41.4 deg (flipped = 138.6 deg),
+		# and grip pixel swaps (grip_x, grip_y) -> (grip_y, grip_x)!
+		reel_up = true
+		var tmp_g := grip_x
+		grip_x = grip_y
+		grip_y = tmp_g
+
 		var use_fg := false
 		var front_z := 0.022 if _state == "Idle" else -0.024
 		match _dir8:
 			"down":
-				# Right hand grips handle -> reel & shaft rest VISIBLY on right shoulder -> tip passes BEHIND right ear/hair!
-				pos = Vector3(-0.355, 1.455, front_z); rot_z = -11.0; is_left = false; use_fg = true
+				# Right hand grips handle -> reel sits UP in open air above fist -> shaft rests on shoulder behind head!
+				pos = Vector3(-0.358, 1.435, front_z); rot_z = -6.0; is_left = false; use_fg = true
 			"down_right":
-				pos = Vector3(-0.358, 1.455, front_z); rot_z = -10.5; is_left = false; use_fg = true
+				pos = Vector3(-0.360, 1.435, front_z); rot_z = -5.5; is_left = false; use_fg = true
 			"right":
-				# Facing East: fingers wrap OVER handle -> shaft rests smoothly across right shoulder up-left!
-				pos = Vector3(0.252, 1.460, 0.022); rot_z = 10.5; is_left = true; use_fg = true
+				# Facing East: fingers wrap OVER handle -> reel sits UP in open air above hand -> shaft rests on shoulder!
+				pos = Vector3(0.250, 1.455, 0.022); rot_z = 3.5; is_left = true; use_fg = true
 			"up_right":
-				# Back views: pole raised HIGH onto right shoulder ABOVE the green bedroll & backpack!
-				pos = Vector3(0.345, 1.585, 0.024); rot_z = 11.5; is_left = true; use_fg = false
+				# Back views: pole raised onto right shoulder ABOVE bedroll with reel UP in open air!
+				pos = Vector3(0.345, 1.540, 0.024); rot_z = 5.0; is_left = true; use_fg = false
 			"up":
-				# Facing North: pole rests HIGH across right shoulder ABOVE bedroll & backpack (backpack 100% unobstructed)!
-				pos = Vector3(0.350, 1.600, 0.024); rot_z = 14.0; is_left = true; use_fg = false
+				# Facing North: pole rests cleanly on right shoulder ABOVE bedroll & backpack, reel UP in open air!
+				pos = Vector3(0.350, 1.545, 0.024); rot_z = 7.5; is_left = true; use_fg = false
 			"up_left":
-				pos = Vector3(0.350, 1.600, 0.024); rot_z = 14.0; is_left = true; use_fg = false
+				pos = Vector3(0.350, 1.545, 0.024); rot_z = 7.5; is_left = true; use_fg = false
 			"left":
-				# Facing West: fingers wrap OVER handle -> reel & shaft rest VISIBLY on shoulder -> tip passes BEHIND head!
-				pos = Vector3(-0.295, 1.465, front_z); rot_z = -13.0; is_left = false; use_fg = true
+				# Facing West: fingers wrap OVER handle -> reel sits UP in open air above fist -> shaft rests on shoulder!
+				pos = Vector3(-0.295, 1.455, front_z); rot_z = -6.0; is_left = false; use_fg = true
 			"down_left":
-				pos = Vector3(-0.345, 1.445, front_z); rot_z = -9.0; is_left = false; use_fg = true
+				pos = Vector3(-0.345, 1.430, front_z); rot_z = -2.5; is_left = false; use_fg = true
 
 		if _east_fist_sprite != null and use_fg and _state == "Idle":
 			var fg_col := int(ROD_IDLE_8DIR_CELL.get(_dir8, 0))
 			_east_fist_sprite.region_rect = Rect2(float(fg_col * 760), 0.0, 760.0, 600.0)
 			_east_fist_sprite.visible = true
 
+	if _rod_mat != null:
+		_rod_mat.set_shader_parameter("carry_reel_up", 1.0 if reel_up else 0.0)
 	_tool_sprite.position = pos
 	_tool_sprite.scale = Vector3.ONE * rod_scale
 	_tool_sprite.flip_h = is_left

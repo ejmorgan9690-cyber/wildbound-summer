@@ -14,23 +14,25 @@ uniform float metallic_sheen = 0.0;
 uniform float glow_strength = 0.0;
 uniform float fx_style = 0.0; // 0=none, 1=arcane_wave, 2=storm_crackle, 3=biolum_tide, 4=celestial_twinkle, 5=solara_apex
 uniform vec3 glow_tint : source_color = vec3(1.0, 0.85, 0.35);
+uniform float carry_reel_up = 0.0; // 1.0 = reflect across rod diagonal so reel sits UP in open air over shoulder (never into chest/arm/backpack!)
 
 vec3 srgb2lin(vec3 c) {
 	return pow(max(c, vec3(0.0)), vec3(2.2));
 }
 
 void fragment() {
-	vec4 tex = texture(sprite_tex, UV, -0.70);
+	vec2 uv = (carry_reel_up > 0.5) ? vec2(1.0 - UV.y, 1.0 - UV.x) : UV;
+	vec4 tex = texture(sprite_tex, uv, -0.70);
 	if (tex.a < 0.02) {
 		discard;
 	}
 
 	// Contrast-Adaptive Sharpening inside opaque rod detail
 	vec2 off = (1.0 / vec2(textureSize(sprite_tex, 0))) * 0.78;
-	vec4 n = texture(sprite_tex, UV + vec2(0.0, -off.y), -0.70);
-	vec4 s = texture(sprite_tex, UV + vec2(0.0,  off.y), -0.70);
-	vec4 e = texture(sprite_tex, UV + vec2( off.x, 0.0), -0.70);
-	vec4 w = texture(sprite_tex, UV + vec2(-off.x, 0.0), -0.70);
+	vec4 n = texture(sprite_tex, uv + vec2(0.0, -off.y), -0.70);
+	vec4 s = texture(sprite_tex, uv + vec2(0.0,  off.y), -0.70);
+	vec4 e = texture(sprite_tex, uv + vec2( off.x, 0.0), -0.70);
+	vec4 w = texture(sprite_tex, uv + vec2(-off.x, 0.0), -0.70);
 	float interior = step(0.82, tex.a) * step(0.82, n.a) * step(0.82, s.a) * step(0.82, e.a) * step(0.82, w.a);
 	vec3 avg4 = (n.rgb + s.rgb + e.rgb + w.rgb) * 0.25;
 	vec3 mn = min(tex.rgb, min(min(n.rgb, s.rgb), min(e.rgb, w.rgb)));
@@ -38,7 +40,7 @@ void fragment() {
 	vec3 srgb = mix(tex.rgb, clamp(tex.rgb + (tex.rgb - avg4) * 0.52, mn * 0.92, min(vec3(1.0), mx * 1.06)), interior);
 
 	// Diagonal length coordinate along the painted rod (0 = handle bottom-left -> 1 = tip top-right)
-	float rod_t = clamp((UV.x + (1.0 - UV.y)) * 0.5, 0.0, 1.0);
+	float rod_t = clamp((uv.x + (1.0 - uv.y)) * 0.5, 0.0, 1.0);
 	float maxc = max(srgb.r, max(srgb.g, srgb.b));
 	float minc = min(srgb.r, min(srgb.g, srgb.b));
 	float sat = (maxc > 0.001) ? ((maxc - minc) / maxc) : 0.0;
