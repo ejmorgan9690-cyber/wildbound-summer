@@ -849,6 +849,18 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"ring_xz": _uv_to_xz(aldric_uv.x, aldric_uv.y),
 				"click_radius": 1.6,
 			})
+			# Rival Kael waits inside the Wildbound Guildhall until you bond & defeat him in your first spar, then runs out heading north!
+			if not bool(GameState.flags.get("defeated_kael_lab", false)):
+				var kael_uv := Vector2(0.69, 0.67)
+				_place_npc_uv("kael", "res://assets/sprites/npc_hd2d/npc-rival-kael.png", kael_uv.x, kael_uv.y, 2.08)
+				player.interactables.append({
+					"kind": "rival_kael", "is_npc": true, "npc_key": "kael",
+					"label": "Challenge Rival Kael" if GameState.starter_chosen else "Talk with Kael",
+					"pos_xz": _uv_to_xz(kael_uv.x, kael_uv.y),
+					"walk_xz": _uv_to_xz(0.61, 0.67),
+					"ring_xz": _uv_to_xz(kael_uv.x, kael_uv.y),
+					"click_radius": 1.65,
+				})
 			_build_starter_pedestals_uv()
 			return Vector2(0.50, 0.74)
 
@@ -1398,7 +1410,8 @@ func _build_starter_pedestals_uv() -> void:
 				"pos_xz": xz, "walk_xz": xz + Vector2(0.0, 1.25), "ring_xz": xz, "click_radius": 1.25,
 				"starter_data": st,
 			})
-		elif GameState.starter_species == str(st["id"]):
+		else:
+			# Once you bond with your starter, ALL 3 starter Wildkin leave the pedestals cleanly (yours follows you, Kael bonds his, Aldric returns the reserve!)
 			wk_sp.visible = false
 
 func _on_interactable_clicked(target: Dictionary) -> void:
@@ -1424,6 +1437,10 @@ func _on_interact(target: Dictionary) -> void:
 
 	match kind:
 		"exit_door":
+			# Before leaving the Guildhall after bonding, Kael stops you for your classic first rival spar!
+			if _int_id == "wayfarer_lab" and GameState.starter_chosen and not bool(GameState.flags.get("defeated_kael_lab", false)):
+				_trigger_kael_lab_challenge(true)
+				return
 			AudioManager.door_creak()
 			GameState.current_interior_id = ""
 			GameState.save_game()
@@ -1450,6 +1467,19 @@ func _on_interact(target: Dictionary) -> void:
 				down_uv = Vector2(0.765, 0.635)
 			_load_floor(1, down_uv)
 			hud.show_toast("Walked back downstairs.")
+
+		"rival_kael":
+			if not GameState.starter_chosen:
+				hud.open_dialogue(
+					"Kael",
+					[
+						"Go ahead and pick your partner first, %s! You've got first dibs since your Heartshard lit up the whole hall!" % GameState.player_name,
+						"Once we both have our Wildkin, come talk to me right here for our very first real spar!",
+					],
+					"res://assets/cutscenes/portrait-kael.png"
+				)
+			elif not bool(GameState.flags.get("defeated_kael_lab", false)):
+				_trigger_kael_lab_challenge(false)
 
 		"aldric":
 			if not GameState.starter_chosen:
@@ -1544,24 +1574,125 @@ func _on_interact(target: Dictionary) -> void:
 func _complete_bonding(sp_id: String) -> void:
 	AudioManager.capture_success()
 	GameState.choose_starter(sp_id)
-	if _pedestal_nodes.has(sp_id):
-		var pn: Node3D = _pedestal_nodes[sp_id]
-		for c in pn.get_children():
-			if c is Sprite3D:
-				c.visible = false
+	# Hide ALL 3 starter Wildkin sprites from the pedestals right away so unchosen starters disappear cleanly!
+	for key_sp in _pedestal_nodes.keys():
+		var pn: Node3D = _pedestal_nodes[key_sp]
+		if pn != null and is_instance_valid(pn):
+			for c in pn.get_children():
+				if c is Sprite3D:
+					c.visible = false
 	var kept: Array[Dictionary] = []
 	for it in player.interactables:
 		if str(it.get("kind", "")) != "starter_pedestal":
+			if str(it.get("kind", "")) == "rival_kael":
+				it["label"] = "Challenge Rival Kael"
 			kept.append(it)
 	player.interactables = kept
 	if not bool(GameState.flags.get("seen_bond_cutscene", false)):
 		GameState.flags["seen_bond_cutscene"] = true
 		GameState.save_game()
 		hud.play_cutscene("chapter1_after_starter", func():
-			hud.show_toast("Bonded with %s! %s is now walking right beside you!" % [GameState.SPECIES_DB[sp_id]["name"], GameState.SPECIES_DB[sp_id]["name"]])
+			hud.show_toast("Bonded with %s! Talk with Rival Kael across the hall for your first spar!" % GameState.SPECIES_DB[sp_id]["name"])
 		)
 	else:
-		hud.show_toast("Bonded with %s! %s is now following behind you!" % [GameState.SPECIES_DB[sp_id]["name"], GameState.SPECIES_DB[sp_id]["name"]])
+		hud.show_toast("Bonded with %s! Talk with Rival Kael across the hall for your first spar!" % GameState.SPECIES_DB[sp_id]["name"])
+
+func _trigger_kael_lab_challenge(stopped_at_door: bool) -> void:
+	var kael_sp_id := GameState.get_kael_starter_species()
+	var kael_sp_name: String = str(GameState.SPECIES_DB.get(kael_sp_id, {}).get("name", "Finspark"))
+	var lines: Array[String] = []
+	if stopped_at_door:
+		lines = [
+			"Hey, hold up %s! You didn't think you were walking out of the Guildhall without our first real spar, did you?!" % GameState.player_name,
+			"We've been waiting for this day since we were kids! Let's see how your partner handles my %s — don't hold back!" % kael_sp_name,
+		]
+	else:
+		lines = [
+			"We've been waiting for this day since we were kids! Now that we both finally have our own Wildkin, let's have our first real spar!",
+			"Don't hold back, %s — let's see how your partner handles my %s!" % [GameState.player_name, kael_sp_name],
+		]
+	var launch_duel := func():
+		hud.start_trainer_battle("Rival Kael", kael_sp_id, 4, 150, _on_kael_lab_battle_finished)
+	hud.open_dialogue(
+		"Kael",
+		lines,
+		"res://assets/cutscenes/portrait-kael.png",
+		[{"label": "Battle Rival Kael!", "color": Color(0.54, 0.22, 0.16), "callback": launch_duel}],
+		launch_duel
+	)
+
+func _on_kael_lab_battle_finished(won: bool) -> void:
+	if won:
+		GameState.flags["defeated_kael_lab"] = true
+		GameState.save_game()
+		GameState.state_changed.emit()
+		var p_sp_name: String = str(GameState.SPECIES_DB.get(GameState.starter_species, {}).get("name", "your Wildkin"))
+		hud.open_dialogue(
+			"Kael",
+			[
+				"Haha, alright, you got me this time, %s! Your bond with %s is already legit!" % [GameState.player_name, p_sp_name],
+				"I'm heading north to train in Sunlit Clearing — catch up if you can!",
+			],
+			"res://assets/cutscenes/portrait-kael.png",
+			[],
+			_animate_kael_exit_guildhall
+		)
+	else:
+		GameState.heal_party_full()
+		hud.open_dialogue(
+			"Guildmaster Aldric",
+			[
+				"What a spirited first spar! I've restored your partner to full strength right here in the Guildhall.",
+				"Talk with Kael whenever you're ready for a rematch!",
+			],
+			"res://assets/sprites/portrait-aldric.png"
+		)
+
+func _animate_kael_exit_guildhall() -> void:
+	var kael_node: Node3D = _interior_npcs.get("kael", null)
+	# Remove Kael from interactables immediately so he cannot be clicked/re-battled!
+	var kept: Array[Dictionary] = []
+	for it in player.interactables:
+		if str(it.get("kind", "")) != "rival_kael":
+			kept.append(it)
+	player.interactables = kept
+	if kael_node == null or not is_instance_valid(kael_node):
+		return
+
+	# Lock player movement on screen until Kael finishes sprinting all the way out the Guildhall door!
+	player.reset_navigation()
+	player.input_locked = true
+	var k_sp := kael_node.get_node_or_null("Sprite") as Sprite3D
+	var wp1 := _uv_to_world(0.50, 0.75)
+	var wp2 := _uv_to_world(0.50, 0.92)
+	var start_pos := kael_node.position
+	player.face_toward_xz(Vector2(wp1.x, wp1.z))
+
+	# Smooth lively run toward center doorway -> straight out through the stone arch!
+	var tw := create_tween()
+	tw.tween_method(func(u: float):
+		if not is_instance_valid(kael_node): return
+		var p := start_pos.lerp(wp1, u)
+		kael_node.position = Vector3(p.x, absf(sin(u * PI * 4.0)) * 0.12, p.z)
+		if k_sp:
+			k_sp.rotation_degrees.z = sin(u * PI * 4.0) * 3.8
+	, 0.0, 1.0, 0.72)
+	tw.tween_method(func(u: float):
+		if not is_instance_valid(kael_node): return
+		var p := wp1.lerp(wp2, u)
+		kael_node.position = Vector3(p.x, absf(sin(u * PI * 4.0)) * 0.12, p.z)
+		if k_sp:
+			k_sp.rotation_degrees.z = sin(u * PI * 4.0) * 3.8
+			k_sp.modulate.a = clampf(1.0 - maxf(0.0, (u - 0.55) / 0.45), 0.0, 1.0)
+	, 0.0, 1.0, 0.62)
+	tw.tween_callback(func():
+		AudioManager.door_creak()
+		_interior_npcs.erase("kael")
+		if is_instance_valid(kael_node):
+			kael_node.queue_free()
+		player.input_locked = false
+		hud.show_toast("Kael dashed out of the Guildhall heading north! Head outside to explore Sunmeadow Village.")
+	)
 
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001

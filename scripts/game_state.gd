@@ -55,6 +55,7 @@ var skills: Dictionary = {
 var flags: Dictionary = {
 	"met_aldric": false,
 	"bonded_starter": false,
+	"defeated_kael_lab": false,
 	"caught_first_fish": false,
 	"harvested_first_fruit": false,
 	"seen_prologue_cutscene": false,
@@ -251,6 +252,7 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	flags = {
 		"met_aldric": false,
 		"bonded_starter": false,
+		"defeated_kael_lab": false,
 		"barnaby_rod_quest_started": false,
 		"found_brass_reel": false,
 		"earned_fishing_rod": false,
@@ -695,11 +697,20 @@ func roll_caught_fish(zone_id: String, fishing_lvl: int, rarity_boost: float = 0
 		"sell_gold": get_fish_sell_price(str(picked["id"]), weight_lb, is_trophy),
 	}
 
+func get_kael_starter_species() -> String:
+	match starter_species:
+		"blazeling": return "finspark"
+		"bramblet": return "blazeling"
+		"finspark": return "bramblet"
+		_: return "finspark"
+
 func get_active_quest_text() -> String:
 	if not starter_chosen:
 		if bool(flags.get("seen_guildhall_cutscene", false)):
 			return "Step up to a Resonance Pedestal in the Guildhall to bond with Bramblet, Blazeling, or Finspark!"
 		return "Visit Guildmaster Aldric inside the NW Wildbound Guildhall for your Bonding Rite"
+	if not bool(flags.get("defeated_kael_lab", false)):
+		return "Spar with Rival Kael inside the Wildbound Guildhall!"
 	if not flags.get("harvested_first_fruit", false):
 		return "Shake a fruit tree in Sunmeadow Village to practice Harvesting"
 	if not has_any_fishing_rod():

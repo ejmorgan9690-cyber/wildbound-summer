@@ -37,7 +37,7 @@ var _walk_frame_idx: int = 0 # 0=idle/pass, 1=walk1/contact, 2=idle/pass, 3=walk
 var _is_walking: bool = false
 var _stuck_timer: float = 0.0
 var _grass_step_accum: float = 0.0
-var _encounter_grace_timer: float = 4.0
+var _encounter_grace_timer: float = 2.0
 
 var _path_waypoints: Array[Vector3] = []
 var _has_click_target: bool = false
@@ -371,7 +371,7 @@ func set_interior_visual_scale(hero_scale: float, follower_scale: float) -> void
 	if _follower_root != null:
 		_follower_root.scale = Vector3.ONE * follower_scale
 
-func start_encounter_grace(seconds: float = 6.5) -> void:
+func start_encounter_grace(seconds: float = 3.2) -> void:
 	_encounter_grace_timer = maxf(_encounter_grace_timer, seconds)
 	_grass_step_accum = 0.0
 
@@ -1068,13 +1068,13 @@ func _physics_process(delta: float) -> void:
 					_step_dust.restart()
 					_step_dust.emitting = true
 
-		# Pokémon-style Tall Wild Grass Encounter check (natural RPG pacing + post-battle grace timer!)
+		# Pokémon-style Tall Wild Grass Encounter check (balanced Goldilocks RPG pacing + brief post-battle grace!)
 		if not is_interior_mode and in_tall_grass and _encounter_grace_timer <= 0.0:
 			_grass_step_accum += actual_moved
-			if _grass_step_accum >= 8.8:
+			if _grass_step_accum >= 5.6:
 				_grass_step_accum = 0.0
-				if randf() < 0.22:
-					_encounter_grace_timer = 6.5
+				if randf() < 0.34:
+					_encounter_grace_timer = 3.2
 					wild_grass_step.emit()
 	else:
 		if _is_walking:

@@ -416,6 +416,8 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 			}
 		"chapter1_after_starter":
 			var sp_name: String = str(GameState.SPECIES_DB.get(GameState.starter_species, {}).get("name", "your Wildkin"))
+			var kael_sp_id: String = GameState.get_kael_starter_species()
+			var kael_sp_name: String = str(GameState.SPECIES_DB.get(kael_sp_id, {}).get("name", "Finspark"))
 			return {
 				"chapter": "CHAPTER 1",
 				"title": "A BOND FORGED",
@@ -429,12 +431,12 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
 						"left": "aldric", "right": "hero", "active": "left",
-						"text": "I've stocked your pack with Aether Prisms and healing Herb Tonics. Practice your Harvesting and Fishing around Sunmeadow Village, and weaken wild Wildkin before binding them!",
+						"text": "I've stocked your pack with Aether Prisms and healing Herb Tonics, and returned the remaining reserve Wildkin safely to the Guild sanctuary.",
 					},
 					{
 						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
 						"left": "hero", "right": "kael", "active": "right",
-						"text": "Whoa — your shard actually lit up for %s?! I just bonded with my partner too! Train up around the village, and we'll take on the trails of Solara together!" % sp_name,
+						"text": "Whoa — your shard actually lit up for %s?! Awesome! I just bonded with %s right here too! Don't head outside yet — come talk to me for our very first real spar!" % [sp_name, kael_sp_name],
 					},
 				],
 			}

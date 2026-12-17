@@ -61,6 +61,7 @@ var _dlg_pages: Array[String] = []
 var _dlg_page_idx: int = 0
 var _dlg_buttons: Array[Dictionary] = []
 var _dlg_opened_msec: int = 0
+var _dlg_on_close: Callable = Callable()
 
 var _window_panel: PanelContainer
 var _window_title: Label
@@ -152,6 +153,10 @@ var _battle_run_btn: Button
 var _battle_lvl_popup: PanelContainer
 var _battle_lvl_body: VBoxContainer
 var _battle_active: bool = false
+var _battle_is_trainer: bool = false
+var _battle_trainer_name: String = ""
+var _battle_reward_gold: int = 0
+var _battle_on_complete: Callable = Callable()
 
 # Mobile Touch Controls (OFF by default!)
 var _touch_root: Control
@@ -924,8 +929,12 @@ func close_all_modals() -> void:
 	if was_battle:
 		AudioManager.resume_overworld_music()
 		if _local_player != null and is_instance_valid(_local_player) and _local_player.has_method("start_encounter_grace"):
-			_local_player.start_encounter_grace(6.5)
+			_local_player.start_encounter_grace(3.2)
 	_set_modal_open(false)
+	if _dlg_on_close.is_valid():
+		var cb_close := _dlg_on_close
+		_dlg_on_close = Callable()
+		cb_close.call()
 
 # ==============================================================================
 # DIALOGUE MODAL
@@ -973,7 +982,8 @@ func _build_dialogue_box() -> void:
 	_dlg_actions.add_theme_constant_override("separation", 10)
 	v.add_child(_dlg_actions)
 
-func open_dialogue(speaker: String, pages: Array, portrait_path: String = "", buttons: Array = []) -> void:
+func open_dialogue(speaker: String, pages: Array, portrait_path: String = "", buttons: Array = [], on_close: Callable = Callable()) -> void:
+	_dlg_on_close = Callable()
 	close_all_modals()
 	_dlg_speaker.text = speaker
 	_dlg_pages.clear()
@@ -984,6 +994,7 @@ func open_dialogue(speaker: String, pages: Array, portrait_path: String = "", bu
 	for b in buttons:
 		if b is Dictionary:
 			_dlg_buttons.append(b)
+	_dlg_on_close = on_close
 	_dlg_opened_msec = Time.get_ticks_msec()
 	var ptex := GameState.load_tex(portrait_path) if not portrait_path.is_empty() else null
 	_dlg_portrait.visible = (ptex != null)
@@ -1047,6 +1058,7 @@ func _render_dialogue_page() -> void:
 			var cb: Callable = bdef["callback"]
 			var btn := _make_btn(str(bdef["label"]), bdef.get("color", Color(0.24, 0.42, 0.24)))
 			btn.pressed.connect(func():
+				_dlg_on_close = Callable()
 				close_all_modals()
 				cb.call()
 			)
@@ -2510,6 +2522,12 @@ func _build_battle_overlay() -> void:
 	_battle_lvl_popup.add_child(_battle_lvl_body)
 
 func start_wild_battle(species_id: String, level: int = 2) -> void:
+	_start_battle_core(species_id, level, false, "", 0, Callable())
+
+func start_trainer_battle(trainer_name: String, species_id: String, level: int = 4, reward_gold: int = 150, on_complete: Callable = Callable()) -> void:
+	_start_battle_core(species_id, level, true, trainer_name, reward_gold, on_complete)
+
+func _start_battle_core(species_id: String, level: int, is_trainer: bool, trainer_name: String, reward_gold: int, on_complete: Callable) -> void:
 	if GameState.party.is_empty():
 		show_toast("Bond with a starter Wildkin in the NW Guildhall first!")
 		return
@@ -2521,7 +2539,12 @@ func start_wild_battle(species_id: String, level: int = 2) -> void:
 	if first_alive < 0:
 		GameState.heal_party_full()
 		first_alive = 0
+	_dlg_on_close = Callable()
 	close_all_modals()
+	_battle_is_trainer = is_trainer
+	_battle_trainer_name = trainer_name
+	_battle_reward_gold = reward_gold
+	_battle_on_complete = on_complete
 	_battle_active_party_idx = first_alive
 	_battle_enemy = GameState.create_wildkin(species_id, level)
 	_battle_menu_tab = "skills"
@@ -2546,8 +2569,11 @@ func start_wild_battle(species_id: String, level: int = 2) -> void:
 	if _battle_vfx_overlay != null:
 		_battle_vfx_overlay.clear_all()
 	AudioManager.encounter()
-	AudioManager.play_music("battle_wild")
-	_battle_log.text = "A wild %s sprang from the tall grass!" % _battle_enemy["name"]
+	AudioManager.play_music("battle_trainer" if is_trainer else "battle_wild")
+	if is_trainer:
+		_battle_log.text = "%s sent out %s! Show them your bond!" % [trainer_name, _battle_enemy["name"]]
+	else:
+		_battle_log.text = "A wild %s sprang from the tall grass!" % _battle_enemy["name"]
 	_battle_status_tag.text = ""
 	_refresh_battle_ui()
 
@@ -2611,7 +2637,10 @@ func _refresh_battle_ui() -> void:
 		_battle_party_orbs.add_child(orb)
 
 	# Center VS Ribbon
-	_battle_vs_label.text = "%s   VS   WILD %s" % [GameState.player_name.to_upper(), str(_battle_enemy["name"]).to_upper()]
+	if _battle_is_trainer:
+		_battle_vs_label.text = "%s   VS   %s" % [GameState.player_name.to_upper(), _battle_trainer_name.to_upper()]
+	else:
+		_battle_vs_label.text = "%s   VS   WILD %s" % [GameState.player_name.to_upper(), str(_battle_enemy["name"]).to_upper()]
 
 	# Top-Right Enemy Crest Plate
 	_battle_enemy_portrait.texture = e_tex
@@ -2621,7 +2650,7 @@ func _refresh_battle_ui() -> void:
 	var e_ec := _elem_colors(str(_battle_enemy["type"]))
 	_battle_enemy_elem.text = " [%s] " % str(_battle_enemy["type"]).to_upper()
 	_battle_enemy_elem.add_theme_color_override("font_color", e_ec["border"])
-	_battle_enemy_elem_sub.text = "Wild • %s Element" % str(_battle_enemy["type"])
+	_battle_enemy_elem_sub.text = ("%s's Partner • %s Element" % [_battle_trainer_name, str(_battle_enemy["type"])]) if _battle_is_trainer else ("Wild • %s Element" % str(_battle_enemy["type"]))
 	var e_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
 	_battle_enemy_hp.max_value = float(_battle_enemy["max_hp"])
 	_battle_enemy_hp.value = float(_battle_enemy["hp"])
@@ -2658,11 +2687,11 @@ func _refresh_battle_ui() -> void:
 
 	# Utility buttons
 	var prism_cnt := int(GameState.inventory.get("aether_prism", 0))
-	_battle_prism_btn.text = "◆ Cast Prism (%d)" % prism_cnt
-	_battle_prism_btn.disabled = _battle_busy or prism_cnt <= 0
+	_battle_prism_btn.text = "◆ Locked (Duel)" if _battle_is_trainer else ("◆ Cast Prism (%d)" % prism_cnt)
+	_battle_prism_btn.disabled = _battle_busy or _battle_is_trainer or prism_cnt <= 0
 	_battle_satchel_btn.disabled = _battle_busy
 	_battle_team_btn.disabled = _battle_busy
-	_battle_run_btn.disabled = _battle_busy
+	_battle_run_btn.disabled = _battle_busy or _battle_is_trainer
 	_battle_status_tag.text = "Resolving..." if _battle_busy else ""
 
 	# Rebuild Center Drawer (Skills / Satchel / Bond Team)
@@ -2798,8 +2827,8 @@ func _battle_handle_victory() -> void:
 	var old_atk := int(pwk["atk"])
 	var old_def := int(pwk["def"])
 	var old_spd := int(pwk["spd"])
-	var xp_gain := 26 + int(_battle_enemy["level"]) * 12
-	var gold_gain := 12 + int(_battle_enemy["level"]) * 5
+	var xp_gain := (42 + int(_battle_enemy["level"]) * 14) if _battle_is_trainer else (26 + int(_battle_enemy["level"]) * 12)
+	var gold_gain := _battle_reward_gold if (_battle_is_trainer and _battle_reward_gold > 0) else (12 + int(_battle_enemy["level"]) * 5)
 	GameState.gold += gold_gain
 	var lvled := GameState.gain_wildkin_xp(pwk, xp_gain)
 	GameState.save_game()
@@ -2809,11 +2838,16 @@ func _battle_handle_victory() -> void:
 		AudioManager.level_up()
 		_show_battle_levelup_card(pwk, old_lv, old_hp, old_atk, old_def, old_spd, xp_gain, gold_gain)
 	else:
-		_battle_log.text = "Victory! %s gained +%d XP and +%d Gold!" % [pwk["name"], xp_gain, gold_gain]
+		_battle_log.text = ("Victory over %s! %s gained +%d XP and +%d Gold!" % [_battle_trainer_name, pwk["name"], xp_gain, gold_gain]) if _battle_is_trainer else ("Victory! %s gained +%d XP and +%d Gold!" % [pwk["name"], xp_gain, gold_gain])
 		await get_tree().create_timer(0.95).timeout
 		if not _battle_active: return
+		var finish_cb := _battle_on_complete
+		_battle_on_complete = Callable()
 		close_all_modals()
-		show_toast("Victory! +%d XP, +%d Gold!" % [xp_gain, gold_gain])
+		if finish_cb.is_valid():
+			finish_cb.call(true)
+		else:
+			show_toast("Victory! +%d XP, +%d Gold!" % [xp_gain, gold_gain])
 
 func _show_battle_levelup_card(pwk: Dictionary, old_lv: int, old_hp: int, old_atk: int, old_def: int, old_spd: int, xp_g: int, gold_g: int) -> void:
 	for c in _battle_lvl_body.get_children():
@@ -2847,14 +2881,22 @@ func _show_battle_levelup_card(pwk: Dictionary, old_lv: int, old_hp: int, old_at
 	var ok_b := _make_btn("Continue (+%d XP, +%d Gold)" % [xp_g, gold_g], Color(0.16, 0.44, 0.26))
 	ok_b.pressed.connect(func():
 		_battle_lvl_popup.visible = false
+		var finish_cb := _battle_on_complete
+		_battle_on_complete = Callable()
 		close_all_modals()
-		show_toast("%s reached Lv.%d! (+%d XP, +%d Gold)" % [pwk["name"], int(pwk["level"]), xp_g, gold_g])
+		if finish_cb.is_valid():
+			finish_cb.call(true)
+		else:
+			show_toast("%s reached Lv.%d! (+%d XP, +%d Gold)" % [pwk["name"], int(pwk["level"]), xp_g, gold_g])
 	)
 	_battle_lvl_body.add_child(ok_b)
 	_battle_lvl_popup.visible = true
 
 func _battle_throw_prism() -> void:
 	if not _battle_active or _battle_busy:
+		return
+	if _battle_is_trainer:
+		_battle_log.text = "You can't bind another Wayfarer's Wildkin!"
 		return
 	if not GameState.consume_item("aether_prism", 1):
 		_battle_log.text = "No Aether Prisms left! Buy more at the Outfitter Shop."
@@ -2947,6 +2989,9 @@ func _battle_switch_party(new_idx: int) -> void:
 func _battle_retreat() -> void:
 	if not _battle_active or _battle_busy:
 		return
+	if _battle_is_trainer:
+		_battle_log.text = "No running from a Wayfarer duel!"
+		return
 	_battle_busy = true
 	_battle_log.text = "Got away safely!"
 	_refresh_battle_ui()
@@ -3012,8 +3057,13 @@ func _battle_enemy_turn() -> void:
 			_refresh_battle_ui()
 			return
 		GameState.heal_party_full()
+		var finish_cb := _battle_on_complete
+		_battle_on_complete = Callable()
 		close_all_modals()
-		show_toast("%s fainted! Returned safely to Sanctuary Lodge and restored to full health." % pwk["name"])
+		if finish_cb.is_valid():
+			finish_cb.call(false)
+		else:
+			show_toast("%s fainted! Returned safely to Sanctuary Lodge and restored to full health." % pwk["name"])
 		return
 
 	_battle_busy = false
