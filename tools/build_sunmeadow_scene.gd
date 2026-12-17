@@ -688,8 +688,8 @@ func _place_hd2d_sprite(parent: Node3D, sname: String, tex_path: String, pos_xz:
 	sp.flip_h = flip_h
 	sp.rotation_degrees = Vector3(tilt_x, 0.0, 0.0)
 	# Plant foundations, trunks, bushes, and bases firmly into terrain!
-	var is_boulder := ("boulder" in tex_path or "mooring" in tex_path)
-	var seat_y := -0.22 if is_building else (-0.20 if is_tree else (-0.16 if is_boulder else (-0.06 if is_horse_or_chicken else -0.10)))
+	var is_boulder := ("boulder" in tex_path or "mooring" in tex_path or "outcrop" in tex_path)
+	var seat_y := -0.22 if is_building else (-0.22 if is_tree else (-0.22 if is_boulder else (-0.06 if is_horse_or_chicken else -0.10)))
 	sp.position = Vector3(0.0, seat_y, 0.0)
 	sp.shaded = true
 	sp.double_sided = true
@@ -1249,6 +1249,7 @@ func _build_fence_run(parent: Node3D, a: Vector3, b: Vector3) -> void:
 # ==============================================================================
 func _build_trees_and_props(parent: Node3D) -> void:
 	var tree_list := [
+		# Existing Village Rim & Accent Trees (keep indices 11 & 12 as Blossom & Sunapple harvestable trees!)
 		[Vector2(-38.0, -25.0), "res://assets/sprites/prop-oak-25d.png", 10.6, false],
 		[Vector2(-30.0, -22.5), "res://assets/sprites/prop-oak-25d.png", 8.8, true],
 		[Vector2(-19.5, -19.5), "res://assets/sprites/prop-oak-25d.png", 8.0, false],
@@ -1267,10 +1268,130 @@ func _build_trees_and_props(parent: Node3D) -> void:
 		[Vector2(37.5, 19.5), "res://assets/sprites/prop-oak-25d.png", 8.8, true],
 		[Vector2(-31.5, 21.0), "res://assets/sprites/prop-oak-25d.png", 8.0, false],
 		[Vector2(38.0, 31.0), "res://assets/sprites/prop-pine-25d.png", 9.4, false],
+
+		# === NEW NORTHERN HILLS WOODLAND & BIRCH GROVES (Framing the Rolling Hills & Wild Grass!) ===
+		# Western Northern Hilltop & Slopes (Birch, Oak & Pine mix, leaving clear winding North Road!)
+		[Vector2(-8.2, -32.8), "res://assets/sprites/prop-tree-birch-25d.png", 8.6, false],
+		[Vector2(-14.6, -28.4), "res://assets/sprites/prop-tree-birch-25d.png", 7.8, true],
+		[Vector2(-22.8, -32.2), "res://assets/sprites/prop-oak-25d.png", 9.6, false],
+		[Vector2(-12.2, -39.4), "res://assets/sprites/prop-pine-25d.png", 10.8, true],
+		[Vector2(-21.4, -39.8), "res://assets/sprites/prop-tree-birch-25d.png", 9.2, false],
+		[Vector2(-31.8, -35.4), "res://assets/sprites/prop-pine-25d.png", 10.5, false],
+		[Vector2(-41.2, -34.2), "res://assets/sprites/prop-oak-25d.png", 10.2, true],
+		[Vector2(-36.2, -39.8), "res://assets/sprites/prop-tree-birch-25d.png", 9.4, false],
+		[Vector2(-5.8, -40.8), "res://assets/sprites/prop-oak-25d.png", 8.8, true],
+		# Eastern Northern Hilltop & Slopes
+		[Vector2(8.8, -31.8), "res://assets/sprites/prop-tree-birch-25d.png", 8.8, true],
+		[Vector2(15.2, -37.2), "res://assets/sprites/prop-oak-25d.png", 10.2, false],
+		[Vector2(7.2, -39.8), "res://assets/sprites/prop-pine-25d.png", 10.6, false],
+		[Vector2(24.6, -33.2), "res://assets/sprites/prop-tree-birch-25d.png", 8.9, false],
+		[Vector2(22.8, -40.2), "res://assets/sprites/prop-pine-25d.png", 10.4, true],
+		[Vector2(34.2, -35.8), "res://assets/sprites/prop-oak-25d.png", 10.0, false],
+		[Vector2(41.8, -31.2), "res://assets/sprites/prop-tree-birch-25d.png", 9.2, true],
+		[Vector2(37.4, -40.5), "res://assets/sprites/prop-pine-25d.png", 10.8, false],
+		# Outer West, East & South Woodland Perimeter Birches & Pines
+		[Vector2(-41.8, -19.2), "res://assets/sprites/prop-tree-birch-25d.png", 8.8, false],
+		[Vector2(-42.2, -3.2), "res://assets/sprites/prop-tree-birch-25d.png", 8.4, true],
+		[Vector2(-41.4, 15.8), "res://assets/sprites/prop-pine-25d.png", 10.2, false],
+		[Vector2(-32.2, 34.4), "res://assets/sprites/prop-tree-birch-25d.png", 8.6, false],
+		[Vector2(-19.2, 37.8), "res://assets/sprites/prop-oak-25d.png", 9.2, true],
+		[Vector2(42.4, -4.2), "res://assets/sprites/prop-tree-birch-25d.png", 8.6, false],
+		[Vector2(41.6, 14.5), "res://assets/sprites/prop-pine-25d.png", 9.8, true],
+		[Vector2(33.2, 36.2), "res://assets/sprites/prop-tree-birch-25d.png", 8.8, false],
+		[Vector2(10.8, 38.4), "res://assets/sprites/prop-oak-25d.png", 9.0, true],
 	]
 	for i in range(tree_list.size()):
 		var td: Array = tree_list[i]
 		_place_hd2d_sprite(parent, "Tree%d" % i, td[1], td[0], td[2], td[3], Vector3(1.4, 3.0, 1.4))
+
+	# === HIGHLAND MOSSY ROCK OUTCROPS (Anchoring the Northern Hills & Woodland Edges!) ===
+	var outcrop_list := [
+		[Vector2(-16.8, -33.2), 2.85, false],
+		[Vector2(-28.4, -29.8), 3.10, true],
+		[Vector2(-7.8, -37.2), 2.55, false],
+		[Vector2(-36.8, -31.0), 2.90, true],
+		[Vector2(11.4, -28.8), 2.75, true],
+		[Vector2(21.2, -36.4), 3.15, false],
+		[Vector2(32.2, -30.4), 2.80, true],
+		[Vector2(38.4, -26.8), 2.60, false],
+		[Vector2(-39.6, -15.4), 2.45, false],
+		[Vector2(-38.8, 9.2), 2.50, true],
+		[Vector2(40.2, 1.4), 2.40, false],
+		[Vector2(36.2, 24.8), 2.65, true],
+	]
+	for oi in range(outcrop_list.size()):
+		var od: Array = outcrop_list[oi]
+		_place_hd2d_sprite(parent, "WildOutcrop%d" % oi, "res://assets/sprites/prop-wild-outcrop-25d.png", od[0], od[1], od[2], Vector3(2.2, 1.8, 1.5), -20.0)
+
+	# === WILDERNESS FOREST FLOOR ASSETS (Hollow Logs, Toadstool Stumps, Arching Ferns & Wild Berry Bushes!) ===
+	var wild_props := [
+		# Mossy Hollow Fallen Logs with Shelf Mushrooms
+		[Vector2(-11.4, -26.8), "res://assets/sprites/prop-wild-hollow-log.png", 1.42, false, Vector3(1.5, 0.8, 0.8)],
+		[Vector2(-24.8, -26.2), "res://assets/sprites/prop-wild-hollow-log.png", 1.50, true, Vector3(1.6, 0.8, 0.8)],
+		[Vector2(-18.2, -37.6), "res://assets/sprites/prop-wild-hollow-log.png", 1.46, false, Vector3(1.5, 0.8, 0.8)],
+		[Vector2(13.6, -24.2), "res://assets/sprites/prop-wild-hollow-log.png", 1.40, true, Vector3(1.5, 0.8, 0.8)],
+		[Vector2(26.8, -29.2), "res://assets/sprites/prop-wild-hollow-log.png", 1.52, false, Vector3(1.6, 0.8, 0.8)],
+		[Vector2(10.2, -35.8), "res://assets/sprites/prop-wild-hollow-log.png", 1.38, true, Vector3(1.5, 0.8, 0.8)],
+		[Vector2(-37.8, -19.6), "res://assets/sprites/prop-wild-hollow-log.png", 1.35, false, Vector3(1.4, 0.8, 0.8)],
+		[Vector2(38.4, -18.8), "res://assets/sprites/prop-wild-hollow-log.png", 1.38, true, Vector3(1.4, 0.8, 0.8)],
+		[Vector2(-28.8, 35.6), "res://assets/sprites/prop-wild-hollow-log.png", 1.42, false, Vector3(1.5, 0.8, 0.8)],
+		[Vector2(33.2, 34.4), "res://assets/sprites/prop-wild-hollow-log.png", 1.44, true, Vector3(1.5, 0.8, 0.8)],
+		# Ancient Mossy Stumps with Red Forest Toadstools
+		[Vector2(-6.4, -22.2), "res://assets/sprites/prop-wild-stump.png", 1.15, false, Vector3(0.9, 0.9, 0.9)],
+		[Vector2(-20.6, -29.4), "res://assets/sprites/prop-wild-stump.png", 1.24, true, Vector3(1.0, 0.9, 0.9)],
+		[Vector2(-32.4, -26.6), "res://assets/sprites/prop-wild-stump.png", 1.18, false, Vector3(0.9, 0.9, 0.9)],
+		[Vector2(-10.8, -35.2), "res://assets/sprites/prop-wild-stump.png", 1.22, true, Vector3(1.0, 0.9, 0.9)],
+		[Vector2(6.8, -24.4), "res://assets/sprites/prop-wild-stump.png", 1.16, false, Vector3(0.9, 0.9, 0.9)],
+		[Vector2(18.6, -31.6), "res://assets/sprites/prop-wild-stump.png", 1.26, true, Vector3(1.0, 0.9, 0.9)],
+		[Vector2(29.4, -36.8), "res://assets/sprites/prop-wild-stump.png", 1.20, false, Vector3(0.9, 0.9, 0.9)],
+		[Vector2(-38.6, -6.4), "res://assets/sprites/prop-wild-stump.png", 1.14, true, Vector3(0.9, 0.9, 0.9)],
+		[Vector2(38.8, -9.2), "res://assets/sprites/prop-wild-stump.png", 1.16, false, Vector3(0.9, 0.9, 0.9)],
+		[Vector2(-34.6, 20.4), "res://assets/sprites/prop-wild-stump.png", 1.18, true, Vector3(0.9, 0.9, 0.9)],
+		[Vector2(35.4, 14.6), "res://assets/sprites/prop-wild-stump.png", 1.15, false, Vector3(0.9, 0.9, 0.9)],
+		# Wild Woodland Berry Bushes
+		[Vector2(-12.6, -22.8), "res://assets/sprites/prop-wild-berry-bush.png", 1.52, false, Vector3(1.1, 1.1, 0.9)],
+		[Vector2(-26.4, -22.2), "res://assets/sprites/prop-wild-berry-bush.png", 1.58, true, Vector3(1.1, 1.1, 0.9)],
+		[Vector2(-16.2, -30.8), "res://assets/sprites/prop-wild-berry-bush.png", 1.62, false, Vector3(1.1, 1.1, 0.9)],
+		[Vector2(-28.6, -37.2), "res://assets/sprites/prop-wild-berry-bush.png", 1.65, true, Vector3(1.1, 1.1, 0.9)],
+		[Vector2(-5.2, -34.2), "res://assets/sprites/prop-wild-berry-bush.png", 1.48, false, Vector3(1.0, 1.1, 0.9)],
+		[Vector2(11.6, -21.8), "res://assets/sprites/prop-wild-berry-bush.png", 1.54, true, Vector3(1.1, 1.1, 0.9)],
+		[Vector2(23.4, -25.4), "res://assets/sprites/prop-wild-berry-bush.png", 1.60, false, Vector3(1.1, 1.1, 0.9)],
+		[Vector2(14.8, -33.6), "res://assets/sprites/prop-wild-berry-bush.png", 1.64, true, Vector3(1.1, 1.1, 0.9)],
+		[Vector2(31.8, -33.2), "res://assets/sprites/prop-wild-berry-bush.png", 1.58, false, Vector3(1.1, 1.1, 0.9)],
+		[Vector2(5.4, -36.8), "res://assets/sprites/prop-wild-berry-bush.png", 1.50, true, Vector3(1.0, 1.1, 0.9)],
+		[Vector2(-37.4, -12.6), "res://assets/sprites/prop-wild-berry-bush.png", 1.48, false, Vector3(1.0, 1.1, 0.9)],
+		[Vector2(-37.8, 3.6), "res://assets/sprites/prop-wild-berry-bush.png", 1.52, true, Vector3(1.0, 1.1, 0.9)],
+		[Vector2(38.2, -14.8), "res://assets/sprites/prop-wild-berry-bush.png", 1.50, false, Vector3(1.0, 1.1, 0.9)],
+		[Vector2(38.6, 5.2), "res://assets/sprites/prop-wild-berry-bush.png", 1.48, true, Vector3(1.0, 1.1, 0.9)],
+		[Vector2(-12.4, 36.2), "res://assets/sprites/prop-wild-berry-bush.png", 1.52, false, Vector3(1.0, 1.1, 0.9)],
+		[Vector2(19.4, 36.4), "res://assets/sprites/prop-wild-berry-bush.png", 1.54, true, Vector3(1.0, 1.1, 0.9)],
+		# Lush Woodland Arching Ferns (walkable soft ground cover tucked beside trees, logs & outcrops!)
+		[Vector2(-9.6, -24.6), "res://assets/sprites/prop-wild-ferns.png", 1.05, false, Vector3.ZERO],
+		[Vector2(-18.2, -22.2), "res://assets/sprites/prop-wild-ferns.png", 1.12, true, Vector3.ZERO],
+		[Vector2(-23.4, -30.4), "res://assets/sprites/prop-wild-ferns.png", 1.15, false, Vector3.ZERO],
+		[Vector2(-14.0, -35.6), "res://assets/sprites/prop-wild-ferns.png", 1.08, true, Vector3.ZERO],
+		[Vector2(-29.8, -32.2), "res://assets/sprites/prop-wild-ferns.png", 1.18, false, Vector3.ZERO],
+		[Vector2(-7.2, -31.2), "res://assets/sprites/prop-wild-ferns.png", 1.02, true, Vector3.ZERO],
+		[Vector2(-35.4, -27.4), "res://assets/sprites/prop-wild-ferns.png", 1.10, false, Vector3.ZERO],
+		[Vector2(8.4, -22.6), "res://assets/sprites/prop-wild-ferns.png", 1.06, false, Vector3.ZERO],
+		[Vector2(16.4, -26.8), "res://assets/sprites/prop-wild-ferns.png", 1.14, true, Vector3.ZERO],
+		[Vector2(21.8, -30.8), "res://assets/sprites/prop-wild-ferns.png", 1.12, false, Vector3.ZERO],
+		[Vector2(11.8, -32.4), "res://assets/sprites/prop-wild-ferns.png", 1.08, true, Vector3.ZERO],
+		[Vector2(28.2, -26.4), "res://assets/sprites/prop-wild-ferns.png", 1.16, false, Vector3.ZERO],
+		[Vector2(35.2, -32.6), "res://assets/sprites/prop-wild-ferns.png", 1.12, true, Vector3.ZERO],
+		[Vector2(6.4, -33.6), "res://assets/sprites/prop-wild-ferns.png", 1.04, false, Vector3.ZERO],
+		[Vector2(-36.8, -22.4), "res://assets/sprites/prop-wild-ferns.png", 1.05, true, Vector3.ZERO],
+		[Vector2(-38.2, -1.8), "res://assets/sprites/prop-wild-ferns.png", 1.00, false, Vector3.ZERO],
+		[Vector2(-34.8, 17.8), "res://assets/sprites/prop-wild-ferns.png", 1.08, true, Vector3.ZERO],
+		[Vector2(37.6, -21.2), "res://assets/sprites/prop-wild-ferns.png", 1.06, false, Vector3.ZERO],
+		[Vector2(39.2, -2.4), "res://assets/sprites/prop-wild-ferns.png", 1.02, true, Vector3.ZERO],
+		[Vector2(35.8, 21.8), "res://assets/sprites/prop-wild-ferns.png", 1.10, false, Vector3.ZERO],
+		[Vector2(-22.4, 36.0), "res://assets/sprites/prop-wild-ferns.png", 1.06, true, Vector3.ZERO],
+		[Vector2(14.6, 36.2), "res://assets/sprites/prop-wild-ferns.png", 1.08, false, Vector3.ZERO],
+	]
+	for wi in range(wild_props.size()):
+		var wp: Array = wild_props[wi]
+		_place_hd2d_sprite(parent, "WildProp%d" % wi, str(wp[1]), wp[0], float(wp[2]), bool(wp[3]), wp[4], -22.0)
 
 	# Clean Village Charm Props on dry grass (human-calibrated scales, clear of front porches & hidden barn backs!)
 	_place_hd2d_sprite(parent, "ClotheslineNW", "res://assets/sprites/prop-clothesline.png", Vector2(-20.2, -10.4), 2.15, false)

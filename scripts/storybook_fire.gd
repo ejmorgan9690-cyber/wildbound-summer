@@ -47,8 +47,8 @@ static func _get_soft_glow_tex() -> ImageTexture:
 	_glow_tex_cache = ImageTexture.create_from_image(img)
 	return _glow_tex_cache
 
-static func create(preset: String = "fireplace", size_scale: float = 1.0, light_energy: float = 1.6, align_camera: Camera3D = null, light_world_pos: Vector3 = Vector3.INF) -> StorybookFire:
-	var fire := StorybookFire.new()
+static func create(preset: String = "fireplace", size_scale: float = 1.0, light_energy: float = 1.6, align_camera: Camera3D = null, light_world_pos: Vector3 = Vector3.INF) -> Node3D:
+	var fire := new()
 	fire.name = "StorybookFire_%s" % preset
 	fire._phase = randf_range(0.0, 30.0)
 	fire._base_light_energy = light_energy

@@ -517,86 +517,183 @@ func _attach_exterior_window_glows(play_cam: Camera3D) -> void:
 		})
 
 func _spawn_north_tall_grass() -> void:
-	var grass_tex := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass.png")
-	if grass_tex == null:
+	var tex_lush := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass.png")
+	var tex_gold := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass-gold.png")
+	var tex_flower := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass-wildflower.png")
+	if tex_lush == null:
 		return
+	var tex_pool: Array[Texture2D] = [
+		tex_lush,
+		tex_gold if tex_gold != null else tex_lush,
+		tex_flower if tex_flower != null else tex_lush,
+	]
+
 	var root_g := Node3D.new()
-	root_g.name = "NorthTallGrass"
+	root_g.name = "WildTallGrassMeadows"
 	add_child(root_g)
 
-	# 6 dense Pokémon-style wild grass meadow beds flanking both sides of the winding north road & northern glades!
-	var patches: Array[Rect2] = [
-		Rect2(-9.2, -24.5, 6.2, 8.8),   # West Near Roadside Meadow (between Guildhall & North Road)
-		Rect2(3.0, -24.5, 6.2, 8.8),    # East Near Roadside Meadow (between Sanctuary & North Road)
-		Rect2(-17.8, -35.8, 14.5, 11.5), # North-West Dense Wilds (behind Guildhall)
-		Rect2(3.3, -35.8, 14.0, 11.5),   # North-East Dense Wilds (behind Sanctuary)
-		Rect2(-27.2, -31.8, 8.8, 9.2),   # Far North-West Glade
-		Rect2(19.6, -31.8, 8.6, 9.2),    # Far North-East Glade
+	# 17 Organic Curving Wild-Grass Glades filling the ENTIRE rolling northern hills up to the crest
+	# AND weaving naturally around the outer west, east, and southern edges of Sunmeadow Village!
+	# Format: [center_x, center_z, radius_x, radius_z, wave_seed]
+	var glades: Array = [
+		# --- NORTHERN HILLS (Full lush hillside coverage from z=-16 all the way up to z=-42.8!) ---
+		[-7.2, -21.0, 5.2, 5.0, 1.1],     # Lower NW Roadside Glade (between Guildhall & North Road)
+		[7.4, -21.0, 5.2, 5.0, 2.3],      # Lower NE Roadside Glade (between Sanctuary & North Road)
+		[-12.8, -29.5, 10.6, 8.2, 3.7],   # Mid NW Rolling Hillside
+		[12.8, -29.5, 10.6, 8.2, 4.9],    # Mid NE Rolling Hillside
+		[-13.5, -39.0, 12.2, 6.2, 6.2],   # Upper NW Hill Crest (fills bare upper-left hills!)
+		[13.5, -39.0, 12.2, 6.2, 7.4],    # Upper NE Hill Crest (fills bare upper-right hills!)
+		[-30.5, -31.5, 12.5, 10.5, 8.8],  # Far NW Wild Woodland Slope
+		[30.5, -31.5, 12.5, 10.5, 9.6],   # Far NE Wild Woodland Slope
+		[-34.5, -40.0, 10.0, 5.2, 11.2],  # Far NW Ridge Crest
+		[34.5, -40.0, 10.0, 5.2, 12.5],   # Far NE Ridge Crest
+		# --- NATURAL VILLAGE PERIMETER GLADES (West, East & South Woodland Fringes!) ---
+		[-36.5, -15.5, 5.8, 6.8, 13.4],   # West Meadow behind Your Home & Rowan's
+		[-38.8, 5.5, 4.8, 6.5, 14.7],     # West Woodland Edge beside Kael's Cottage
+		[-34.5, 20.5, 5.5, 6.0, 15.9],    # SW Woodland Fringe west of Red Barn
+		[36.5, -16.2, 5.8, 6.8, 16.8],    # East Meadow behind Orin's & Fern's
+		[38.8, 4.8, 4.8, 6.2, 17.6],      # East Woodland Edge beside Pip's Cottage
+		[35.2, 23.8, 5.2, 7.6, 18.9],     # SE Wildflower Fringe east of Crop Plots
+		[-14.5, 35.8, 11.0, 3.0, 20.1],   # Far South Meadow behind Horse Pasture
+		[15.8, 35.6, 11.5, 3.2, 21.4],    # Far South Meadow behind Crop Plots
 	]
-	player.tall_grass_zones = patches
 
-	# Keep clear of north trees so grass tufts never clip inside trunks
+	# Automatically gather EVERY tree trunk, rock outcrop, wild log/stump/bush, and building footprint to keep clear!
 	var avoid_pts: Array[Vector3] = [
-		Vector3(-30.0, -22.5, 2.5), Vector3(-19.5, -19.5, 2.4), Vector3(17.5, -24.5, 2.5),
-		Vector3(30.5, -24.8, 2.5), Vector3(-12.6, -14.2, 5.2), Vector3(12.6, -14.2, 5.2),
-		Vector3(-26.8, -13.2, 4.4), Vector3(26.6, -15.4, 4.4),
+		# Buildings (generous yard & doorstep clearance)
+		Vector3(-12.6, -14.2, 6.2), Vector3(12.6, -14.2, 6.2),
+		Vector3(-17.4, -1.8, 5.2),  Vector3(17.4, -1.8, 5.2),
+		Vector3(-26.8, -13.2, 5.6), Vector3(-34.6, -4.2, 5.4),
+		Vector3(-31.2, 6.2, 5.4),   Vector3(26.6, -15.4, 5.6),
+		Vector3(35.0, -6.8, 5.4),   Vector3(34.0, 5.2, 5.4),
+		Vector3(-18.5, 22.8, 6.4),  Vector3(22.2, 18.2, 4.8),
 	]
+	var vp := get_node_or_null("VillageProps")
+	if vp != null:
+		for ch in vp.get_children():
+			if ch is Node3D:
+				var cn := ch.name
+				var p3 := (ch as Node3D).position
+				if cn.begins_with("Tree"):
+					avoid_pts.append(Vector3(p3.x, p3.z, 2.3))
+				elif cn.begins_with("WildOutcrop"):
+					avoid_pts.append(Vector3(p3.x, p3.z, 2.4))
+				elif cn.begins_with("WildProp"):
+					avoid_pts.append(Vector3(p3.x, p3.z, 1.35))
 
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 42088
+	rng.seed = 94821
 	var idx := 0
-	for rect in patches:
-		var step_x := 1.02
-		var step_z := 0.88
-		var gz := rect.position.y + 0.4
-		while gz <= rect.end.y - 0.25:
-			var gx := rect.position.x + 0.4
-			while gx <= rect.end.x - 0.25:
-				var jx := gx + rng.randf_range(-0.34, 0.34)
-				var jz := gz + rng.randf_range(-0.28, 0.28)
-				# Keep winding north dirt road completely clear!
-				var road_cx := sin(jz * 0.14) * 1.4
-				if absf(jx - road_cx) < 2.85:
-					gx += step_x
-					continue
-				var blocked := false
-				for ap in avoid_pts:
-					if Vector2(jx, jz).distance_to(Vector2(ap.x, ap.y)) < ap.z:
-						blocked = true
-						break
-				if blocked:
-					gx += step_x
-					continue
 
-				var sp := Sprite3D.new()
-				sp.name = "TallGrass_%d" % idx
-				sp.texture = grass_tex
-				var tuft_h := rng.randf_range(1.24, 1.56)
-				sp.pixel_size = tuft_h / maxf(1.0, float(grass_tex.get_height()))
-				sp.centered = false
-				sp.offset = Vector2(-float(grass_tex.get_width()) * 0.5, 0.0)
-				sp.flip_h = (rng.randf() < 0.5)
-				sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-				sp.shaded = true
-				sp.double_sided = true
-				sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-				sp.alpha_scissor_threshold = 0.42
-				sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-				# Rich lush emerald-meadow wild grass shading (stands out naturally against short grass without looking washed out!)
-				var shade := rng.randf_range(0.76, 0.94)
-				sp.modulate = Color(shade * 0.72, shade * 0.92, shade * 0.52, 1.0)
-				sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				sp.position = Vector3(jx, _sample_ground_y(jx, jz) - 0.06, jz)
-				root_g.add_child(sp)
-				_tall_grass_tufts.append({
-					"sprite": sp, "x": jx, "z": jz, "base_y": sp.position.y,
-					"phase": rng.randf_range(0.0, TAU), "rustle": 0.0,
-				})
-				idx += 1
+	# Staggered hexagonal-jitter sweep across the entire valley & northern hills (lush continuous meadow beds, ZERO grid lines!)
+	var step_x := 1.16
+	var step_z := 0.96
+	var row_i := 0
+	var gz := -42.6
+	while gz <= 37.2:
+		var x_offset := (step_x * 0.5) if (row_i % 2 == 1) else 0.0
+		var gx := -43.2 + x_offset
+		while gx <= 43.2:
+			var jx := gx + rng.randf_range(-0.46, 0.46)
+			var jz := gz + rng.randf_range(-0.38, 0.38)
+
+			# Evaluate organic multi-frequency glade membership (curved wavy edges — zero straight boxes!)
+			var best_norm := 999.0
+			for gl in glades:
+				var dx := (jx - float(gl[0])) / float(gl[2])
+				var dz := (jz - float(gl[1])) / float(gl[3])
+				var ang := atan2(dz, dx)
+				var sd := float(gl[4])
+				var wave := 1.0 + 0.18 * sin(ang * 3.0 + sd) + 0.11 * cos(ang * 5.0 - sd * 1.4)
+				var nd := sqrt(dx * dx + dz * dz) / wave
+				if nd < best_norm:
+					best_norm = nd
+
+			# Soft organic edge feathering so tall grass thins out naturally into meadow grass!
+			if best_norm > 1.02 or (best_norm > 0.84 and rng.randf() > (1.02 - best_norm) / 0.18):
 				gx += step_x
-			gz += step_z
+				continue
 
-	# Snap every single tuft flush onto the actual 3D terrain collider once physics is ready!
+			# Keep ALL village roads, bridges, river, farm pasture & crop plots 100% clear!
+			var north_road_cx := sin(jz * 0.14) * 1.4
+			if jz < -8.0 and absf(jx - north_road_cx) < 3.05:
+				gx += step_x; continue
+			# West & East Village Roads (z ≈ -1.5..+3.5)
+			if absf(jz - 0.8) < 3.4 and absf(jx) > 8.0:
+				gx += step_x; continue
+			# South Valley Road (x ≈ -0.4, z > 18)
+			if jz > 17.5 and absf(jx + 0.3) < 3.2:
+				gx += step_x; continue
+			# River valley band (keep clear of water & mossy banks!)
+			if jz > 6.5 and jz < 16.5:
+				gx += step_x; continue
+			# Horse & Cattle Pasture + Chicken Coop Yard
+			if jx > -27.4 and jx < -3.6 and jz > 22.0 and jz < 34.2:
+				gx += step_x; continue
+			# SE Crop Plots & Farmer Paths
+			if jx > 5.8 and jx < 32.0 and jz > 21.0 and jz < 33.4:
+				gx += step_x; continue
+			# Village center plaza & cottage yards
+			if jx > -31.5 and jx < 31.5 and jz > -17.2 and jz < 21.5:
+				gx += step_x; continue
+
+			var blocked := false
+			for ap in avoid_pts:
+				if Vector2(jx, jz).distance_to(Vector2(ap.x, ap.y)) < ap.z:
+					blocked = true
+					break
+			if blocked:
+				gx += step_x; continue
+
+			# Organic natural species blending:
+			# Lush emerald grass everywhere, sunlit golden seeded grass clustered on sunny upper slopes, wildflowers dotted naturally!
+			var roll := rng.randf()
+			var hill_bias := clampf((-jz - 26.0) / 16.0, 0.0, 1.0)
+			var chosen_tex: Texture2D = tex_pool[0]
+			var is_gold := false
+			var is_flower := false
+			if roll < 0.16 + hill_bias * 0.18:
+				chosen_tex = tex_pool[1]
+				is_gold = true
+			elif roll < 0.32 + hill_bias * 0.14:
+				chosen_tex = tex_pool[2]
+				is_flower = true
+
+			var sp := Sprite3D.new()
+			sp.name = "TallGrass_%d" % idx
+			sp.texture = chosen_tex
+			var tuft_h := rng.randf_range(1.42, 1.84) if is_gold else rng.randf_range(1.26, 1.62)
+			sp.pixel_size = tuft_h / maxf(1.0, float(chosen_tex.get_height()))
+			sp.centered = false
+			sp.offset = Vector2(-float(chosen_tex.get_width()) * 0.5, 0.0)
+			sp.flip_h = (rng.randf() < 0.5)
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.shaded = true
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.alpha_scissor_threshold = 0.44
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			# Warm natural sunlit shading preserving each grass species' authentic hand-painted colors!
+			var shade := rng.randf_range(0.86, 1.02)
+			if is_gold:
+				sp.modulate = Color(shade * 1.00, shade * 0.96, shade * 0.84, 1.0)
+			elif is_flower:
+				sp.modulate = Color(shade * 0.96, shade * 0.98, shade * 0.92, 1.0)
+			else:
+				sp.modulate = Color(shade * 0.88, shade * 0.96, shade * 0.80, 1.0)
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sp.position = Vector3(jx, _sample_ground_y(jx, jz) - 0.08, jz)
+			root_g.add_child(sp)
+			_tall_grass_tufts.append({
+				"sprite": sp, "x": jx, "z": jz, "base_y": sp.position.y,
+				"phase": rng.randf_range(0.0, TAU), "rustle": 0.0,
+			})
+			idx += 1
+			gx += step_x
+		gz += step_z
+		row_i += 1
+
+	# Snap every single tuft flush onto the actual 3D hillside terrain mesh once physics is ready!
 	call_deferred("_ground_tall_grass_to_terrain")
 
 func _ground_tall_grass_to_terrain() -> void:
@@ -1469,6 +1566,7 @@ func _update_tall_grass_sway(delta: float, t: float) -> void:
 	var px := player.global_position.x if player != null else 9999.0
 	var pz := player.global_position.z if player != null else 9999.0
 	var p_moving: bool = (player != null and bool(player.get("_is_walking")))
+	var touching_any := false
 	for g in _tall_grass_tufts:
 		var sp: Sprite3D = g["sprite"]
 		if sp == null:
@@ -1476,17 +1574,23 @@ func _update_tall_grass_sway(delta: float, t: float) -> void:
 		var dx := float(g["x"]) - px
 		var dz := float(g["z"]) - pz
 		var dist_sq := dx * dx + dz * dz
+		if dist_sq < 1.35:
+			touching_any = true
 		var r := float(g["rustle"])
-		if dist_sq < 1.35 and p_moving:
+		if dist_sq < 1.45 and p_moving:
 			r = 1.0
 		elif r > 0.0:
 			r = maxf(0.0, r - delta * 3.2)
 		g["rustle"] = r
-		var ph := float(g["phase"])
-		var wind := sin(t * 2.1 + ph) * 2.4
-		var rustle_sway := sin(t * 22.0 + ph) * 11.5 * r
-		sp.rotation_degrees.z = wind + rustle_sway
-		sp.scale.y = 1.0 - r * 0.10
+		# Only compute gentle sway for tufts within visible viewport range to keep FPS silky-smooth!
+		if dist_sq < 950.0 or r > 0.0:
+			var ph := float(g["phase"])
+			var wind := sin(t * 2.1 + ph) * 2.4
+			var rustle_sway := sin(t * 22.0 + ph) * 11.5 * r
+			sp.rotation_degrees.z = wind + rustle_sway
+			sp.scale.y = 1.0 - r * 0.10
+	if player != null:
+		player.in_tall_grass = touching_any
 
 func _set_animal_single_tex(sp: Sprite3D, tex: Texture2D, world_h: float) -> void:
 	if sp == null or tex == null:
