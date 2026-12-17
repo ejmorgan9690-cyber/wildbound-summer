@@ -2,8 +2,8 @@ extends CanvasLayer
 class_name HudController
 
 # Complete Storybook HUD & Gameplay Modals for Wildbound (Steam PC & Android Mobile)
-# Top Bar, Parchment Toasts, Dialogue, Party, Pack (with item icons & gold values),
-# OSRS 1-99 Skills + Level-Up Celebration, Shop, Fishing Reel-In Minigame,
+# Top Bar, Parchment Toasts, Dialogue, Party, Tabbed MMORPG Pack (with item icons & gold values),
+# Wildbound 1-99 Skills + Level-Up Celebration, Shop, Fishing Reel-In Minigame,
 # Turn-Based Wildkin Battle, and Optional Touch D-Pad (OFF by default).
 
 signal modal_state_changed(is_open: bool)
@@ -67,6 +67,7 @@ var _window_panel: PanelContainer
 var _window_title: Label
 var _window_body: VBoxContainer
 var _shop_active_tab: String = "buy"
+var _pack_active_tab: String = "all"
 var _cutscene_overlay: CanvasLayer = null
 
 var _levelup_panel: PanelContainer
@@ -1219,49 +1220,229 @@ func open_party_modal() -> void:
 			)
 			row.add_child(lead_btn)
 
-func open_pack_modal() -> void:
+func _pack_category_for_kind(kind: String) -> String:
+	match kind:
+		"tool":
+			return "tools"
+		"prism", "heal", "berry":
+			return "supplies"
+		"bait":
+			return "bait"
+		"fish", "log", "ore", "material":
+			return "loot"
+		"quest":
+			return "key"
+		_:
+			return "supplies"
+
+func _pack_category_meta(cat: String) -> Dictionary:
+	match cat:
+		"tools":
+			return {"label": "TOOL", "order": 0, "bg": Color(0.42, 0.30, 0.12), "border": Color(0.95, 0.78, 0.36), "text": Color(1.0, 0.94, 0.72)}
+		"supplies":
+			return {"label": "SUPPLIES", "order": 1, "bg": Color(0.16, 0.36, 0.22), "border": Color(0.44, 0.84, 0.54), "text": Color(0.86, 1.0, 0.90)}
+		"bait":
+			return {"label": "BAIT", "order": 2, "bg": Color(0.14, 0.32, 0.46), "border": Color(0.42, 0.78, 0.96), "text": Color(0.86, 0.96, 1.0)}
+		"loot":
+			return {"label": "CATCH & LOOT", "order": 3, "bg": Color(0.18, 0.34, 0.38), "border": Color(0.48, 0.84, 0.84), "text": Color(0.88, 1.0, 0.98)}
+		"key":
+			return {"label": "KEY ITEM", "order": 4, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
+		_:
+			return {"label": "ITEM", "order": 5, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
+
+func open_pack_modal(tab_override: String = "") -> void:
+	if not tab_override.is_empty():
+		_pack_active_tab = tab_override
+	elif not _window_panel.visible:
+		_pack_active_tab = "all"
 	_open_window("Explorer's Pack  —  %d Gold" % GameState.gold)
-	if GameState.inventory.is_empty():
-		var l := Label.new()
-		l.text = "Your pack is empty."
-		_window_body.add_child(l)
-		return
+
+	# Collect & sort valid inventory entries by category priority, then display name
+	var all_entries: Array[Dictionary] = []
+	var cat_counts := {"all": 0, "tools": 0, "supplies": 0, "bait": 0, "loot": 0, "key": 0}
 	for item_id in GameState.inventory.keys():
 		var qty: int = int(GameState.inventory[item_id])
 		if qty <= 0 or not GameState.ITEMS_DB.has(item_id):
 			continue
 		var meta: Dictionary = GameState.ITEMS_DB[item_id]
+		var cat := _pack_category_for_kind(str(meta.get("kind", "")))
+		all_entries.append({
+			"id": str(item_id),
+			"qty": qty,
+			"meta": meta,
+			"cat": cat,
+			"order": int(_pack_category_meta(cat)["order"]),
+		})
+		cat_counts["all"] = int(cat_counts["all"]) + 1
+		cat_counts[cat] = int(cat_counts.get(cat, 0)) + 1
+
+	all_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["order"]) != int(b["order"]):
+			return int(a["order"]) < int(b["order"])
+		return str(a["meta"]["name"]) < str(b["meta"]["name"])
+	)
+
+	# MMORPG Category Tab Bar
+	var tab_bar := HBoxContainer.new()
+	tab_bar.add_theme_constant_override("separation", 6)
+	_window_body.add_child(tab_bar)
+
+	var tabs: Array[Dictionary] = [
+		{"id": "all", "label": "All"},
+		{"id": "tools", "label": "Tools"},
+		{"id": "supplies", "label": "Supplies"},
+		{"id": "bait", "label": "Bait"},
+		{"id": "loot", "label": "Fish & Loot"},
+		{"id": "key", "label": "Key Items"},
+	]
+	for tdef in tabs:
+		var tid: String = str(tdef["id"])
+		var cnt: int = int(cat_counts.get(tid, 0))
+		var is_sel := (_pack_active_tab == tid)
+		var tbtn := Button.new()
+		tbtn.text = "%s (%d)" % [str(tdef["label"]), cnt]
+		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tbtn.custom_minimum_size = Vector2(0, 34)
+		tbtn.add_theme_font_size_override("font_size", 13)
+		var bg := Color(0.50, 0.36, 0.14) if is_sel else Color(0.19, 0.15, 0.11)
+		var brd := Color(0.98, 0.82, 0.38) if is_sel else Color(0.46, 0.38, 0.26)
+		var txt := Color(1.0, 0.96, 0.80) if is_sel else Color(0.84, 0.78, 0.68)
+		tbtn.add_theme_color_override("font_color", txt)
+		tbtn.add_theme_color_override("font_hover_color", Color(1.0, 0.97, 0.86))
+		tbtn.add_theme_stylebox_override("normal", _make_panel_style(bg, brd, 8, 2 if is_sel else 1))
+		tbtn.add_theme_stylebox_override("hover", _make_panel_style(bg.lightened(0.10), Color(0.98, 0.84, 0.44), 8, 2))
+		tbtn.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.08), brd, 8, 2))
+		tbtn.pressed.connect(func():
+			_pack_active_tab = tid
+			open_pack_modal(tid)
+		)
+		tab_bar.add_child(tbtn)
+
+	# Filter entries for active tab
+	var filtered: Array[Dictionary] = []
+	for e in all_entries:
+		if _pack_active_tab == "all" or str(e["cat"]) == _pack_active_tab:
+			filtered.append(e)
+
+	if filtered.is_empty():
+		var empty_card := PanelContainer.new()
+		empty_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.18, 0.14, 0.11), Color(0.48, 0.38, 0.24), 10, 1))
+		_window_body.add_child(empty_card)
+		var l := Label.new()
+		match _pack_active_tab:
+			"tools":
+				l.text = "No tools in your pack yet. Speak with Angler Barnaby by Sunmeadow River to earn your first Fishing Rod!"
+			"supplies":
+				l.text = "No supplies right now. Visit the Sunmeadow Outfitter or Bakery to stock up on Tonics and Prisms."
+			"bait":
+				l.text = "No fishing bait or lures in your pack. Buy River Worms, Honeyed Grubs, or Shimmer Lures at the Tackle Shop!"
+			"loot":
+				l.text = "No fish or gathered materials yet. Cast your rod along Sunmeadow River to reel in your first catch!"
+			"key":
+				l.text = "No quest or key items right now."
+			_:
+				l.text = "Your explorer's pack is empty."
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68))
+		empty_card.add_child(l)
+		return
+
+	var best_rod: Dictionary = GameState.get_best_fishing_rod()
+	var best_rod_id: String = str(best_rod.get("id", ""))
+
+	for e in filtered:
+		var item_id: String = str(e["id"])
+		var qty: int = int(e["qty"])
+		var meta: Dictionary = e["meta"]
+		var cat: String = str(e["cat"])
+		var cmeta: Dictionary = _pack_category_meta(cat)
+		var kind: String = str(meta["kind"])
+
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), Color(0.65, 0.52, 0.30), 8, 1))
+		var card_brd: Color = Color(0.92, 0.76, 0.36) if kind == "tool" else Color(0.65, 0.52, 0.30)
+		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), card_brd, 8, 2 if kind == "tool" else 1))
 		_window_body.add_child(card)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		card.add_child(row)
 
+		var icon_frame := PanelContainer.new()
+		icon_frame.custom_minimum_size = Vector2(48, 48)
+		icon_frame.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.11, 0.08), cmeta["border"], 8, 1))
+		row.add_child(icon_frame)
+
 		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(40, 40)
+		icon.custom_minimum_size = Vector2(36, 36)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture = GameState.get_item_icon(item_id)
-		row.add_child(icon)
+		icon_frame.add_child(icon)
 
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 3)
 		row.add_child(info)
 
+		var title_row := HBoxContainer.new()
+		title_row.add_theme_constant_override("separation", 8)
+		info.add_child(title_row)
+
+		var badge_panel := PanelContainer.new()
+		badge_panel.add_theme_stylebox_override("panel", _make_panel_style(cmeta["bg"], cmeta["border"], 5, 1))
+		var badge_lbl := Label.new()
+		badge_lbl.text = " %s " % str(cmeta["label"])
+		badge_lbl.add_theme_font_size_override("font_size", 10)
+		badge_lbl.add_theme_color_override("font_color", cmeta["text"])
+		badge_panel.add_child(badge_lbl)
+		title_row.add_child(badge_panel)
+
 		var l1 := Label.new()
-		l1.text = "%s  x%d   (Value: %d G)" % [meta["name"], qty, int(meta["sell"])]
+		var sell_val: int = int(meta.get("sell", 0))
+		if bool(meta.get("unique_tool", false)):
+			l1.text = "%s" % meta["name"]
+		elif sell_val > 0:
+			l1.text = "%s  x%d   (Sell: %d G)" % [meta["name"], qty, sell_val]
+		else:
+			l1.text = "%s  x%d" % [meta["name"], qty]
 		l1.add_theme_font_size_override("font_size", 15)
 		l1.add_theme_color_override("font_color", Color(1.0, 0.92, 0.64))
-		info.add_child(l1)
+		title_row.add_child(l1)
 
 		var l2 := Label.new()
 		l2.text = str(meta["desc"])
+		l2.autowrap_mode = TextServer.AUTOWRAP_WORD
 		l2.add_theme_font_size_override("font_size", 12)
 		l2.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
 		info.add_child(l2)
 
-		var kind: String = str(meta["kind"])
+		if kind == "tool":
+			var status_pill := PanelContainer.new()
+			var is_best := (item_id == best_rod_id)
+			status_pill.add_theme_stylebox_override("panel", _make_panel_style(Color(0.20, 0.40, 0.22) if is_best else Color(0.28, 0.24, 0.18), Color(0.56, 0.90, 0.56) if is_best else Color(0.68, 0.56, 0.36), 8, 1))
+			var sp_lbl := Label.new()
+			sp_lbl.text = " Active Rod " if is_best else " Equipped Tool "
+			sp_lbl.add_theme_font_size_override("font_size", 12)
+			sp_lbl.add_theme_color_override("font_color", Color(0.92, 1.0, 0.88))
+			status_pill.add_child(sp_lbl)
+			row.add_child(status_pill)
+		elif kind == "bait":
+			var bait_cap: String = item_id
+			var is_active_bait := (GameState.active_bait_id == item_id)
+			var bait_btn := _make_btn("Active Bait" if is_active_bait else "Equip Bait", Color(0.18, 0.44, 0.24) if is_active_bait else Color(0.18, 0.36, 0.54))
+			bait_btn.pressed.connect(func():
+				if GameState.active_bait_id == bait_cap:
+					GameState.active_bait_id = "none"
+					show_toast("Unequipped bait (using Bare Hook).")
+				else:
+					GameState.active_bait_id = bait_cap
+					show_toast("Equipped %s for your next cast!" % meta["name"])
+				GameState.save_game()
+				GameState.state_changed.emit()
+				open_pack_modal(_pack_active_tab)
+			)
+			row.add_child(bait_btn)
 		if (kind == "heal" or kind == "berry") and not GameState.party.is_empty():
 			var id_cap: String = item_id
 			var use_b := _make_btn("Heal Lead", Color(0.20, 0.42, 0.24))
@@ -1275,7 +1456,7 @@ func open_pack_modal() -> void:
 					GameState.save_game()
 					GameState.state_changed.emit()
 					show_toast("Healed %s with %s!" % [wk["name"], meta["name"]])
-					open_pack_modal()
+					open_pack_modal(_pack_active_tab)
 			)
 			row.add_child(use_b)
 		if kind == "berry" and not GameState.party.is_empty():
@@ -1290,12 +1471,12 @@ func open_pack_modal() -> void:
 					GameState.save_game()
 					GameState.state_changed.emit()
 					show_toast("%s is now holding %s!" % [GameState.party[0]["name"], meta["name"]])
-					open_pack_modal()
+					open_pack_modal(_pack_active_tab)
 			)
 			row.add_child(eq_b)
 
 func open_skills_modal() -> void:
-	_open_window("Wildbound Skills (RuneScape 1-99 Mastery)")
+	_open_window("Wildbound Skills (Lv. 1–99 Mastery)")
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
