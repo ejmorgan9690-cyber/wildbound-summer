@@ -14,6 +14,7 @@ signal mobile_interact_pressed
 
 const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
 const CutsceneOverlayScript := preload("res://scripts/cutscene_overlay.gd")
+const BattleVfxScript := preload("res://scripts/battle_vfx_overlay.gd")
 
 var _location_name: String = "Sunmeadow Village"
 var _top_loc_label: Label
@@ -136,6 +137,7 @@ var _battle_enemy_sprite: TextureRect
 var _battle_enemy_prism_box: Control
 var _battle_enemy_prism_icon: TextureRect
 var _battle_enemy_vfx: Label
+var _battle_vfx_overlay: Control = null
 var _battle_log: Label
 var _battle_status_tag: Label
 var _battle_aether_pct: Label
@@ -538,14 +540,11 @@ func _build_top_bar() -> void:
 
 	tab_row.add_child(_make_icon_tab("Save", "save", Color(0.14, 0.32, 0.22), Color(0.52, 0.86, 0.62), func():
 		GameState.save_game()
+		AudioManager.confirm()
 		show_toast("Adventure saved to journal!")
 	)["btn"])
 
-	tab_row.add_child(_make_icon_tab("Menu", "menu", Color(0.34, 0.15, 0.13), Color(0.88, 0.54, 0.46), func():
-		GameState.save_game()
-		GameState.clear_cached_overworld()
-		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
-	)["btn"])
+	tab_row.add_child(_make_icon_tab("Menu", "menu", Color(0.34, 0.15, 0.13), Color(0.88, 0.54, 0.46), open_game_menu_modal)["btn"])
 
 func _refresh_top_bar() -> void:
 	if _top_name_label == null:
@@ -766,14 +765,13 @@ func _play_synth_notes(notes: Array) -> void:
 			phase = fposmod(phase + freq / sr, 1.0)
 
 func _play_xp_chime(is_item_drop: bool) -> void:
-	var pitch_mul := pow(1.05946, float(mini(_xp_combo_steps, 6)))
 	if is_item_drop:
-		_play_synth_notes([[523.25 * pitch_mul, 0.065, 0.36], [659.25 * pitch_mul, 0.11, 0.40]])
+		AudioManager.pickup()
 	else:
-		_play_synth_notes([[440.0 * pitch_mul, 0.09, 0.26]])
+		AudioManager.blip()
 
 func _play_levelup_fanfare() -> void:
-	_play_synth_notes([[523.25, 0.08, 0.42], [659.25, 0.08, 0.44], [783.99, 0.09, 0.48], [1046.5, 0.18, 0.55]])
+	AudioManager.skill_level_up()
 
 func _get_local_head_screen_pos() -> Vector2:
 	var vp := get_viewport()
@@ -913,6 +911,7 @@ func _set_modal_open(open: bool) -> void:
 	modal_state_changed.emit(open)
 
 func close_all_modals() -> void:
+	var was_battle := _battle_active
 	_dialogue_box.visible = false
 	_window_panel.visible = false
 	_levelup_panel.visible = false
@@ -920,6 +919,12 @@ func close_all_modals() -> void:
 	_fish_active = false
 	_battle_panel.visible = false
 	_battle_active = false
+	if _battle_vfx_overlay != null:
+		_battle_vfx_overlay.clear_all()
+	if was_battle:
+		AudioManager.resume_overworld_music()
+		if _local_player != null and is_instance_valid(_local_player) and _local_player.has_method("start_encounter_grace"):
+			_local_player.start_encounter_grace(6.5)
 	_set_modal_open(false)
 
 # ==============================================================================
@@ -1092,11 +1097,57 @@ func _build_generic_window() -> void:
 
 func _open_window(title: String) -> void:
 	close_all_modals()
+	AudioManager.blip()
 	_window_title.text = title
 	for c in _window_body.get_children():
 		c.queue_free()
 	_window_panel.visible = true
 	_set_modal_open(true)
+
+func open_game_menu_modal() -> void:
+	_open_window("Game Menu & Audio Settings")
+	var info := Label.new()
+	info.text = "Adjust music and sound effects, save your adventure, or return to the title screen."
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD
+	info.add_theme_font_size_override("font_size", 14)
+	info.add_theme_color_override("font_color", Color(0.88, 0.84, 0.74))
+	_window_body.add_child(info)
+
+	var mus_btn := _make_btn("Music: %s" % ("ON" if AudioManager.music_enabled else "OFF"), Color(0.18, 0.36, 0.24) if AudioManager.music_enabled else Color(0.32, 0.18, 0.16))
+	mus_btn.custom_minimum_size = Vector2(0, 42)
+	mus_btn.pressed.connect(func():
+		AudioManager.toggle_music()
+		open_game_menu_modal()
+	)
+	_window_body.add_child(mus_btn)
+
+	var sfx_btn := _make_btn("Sound Effects: %s" % ("ON" if AudioManager.sfx_enabled else "OFF"), Color(0.18, 0.36, 0.24) if AudioManager.sfx_enabled else Color(0.32, 0.18, 0.16))
+	sfx_btn.custom_minimum_size = Vector2(0, 42)
+	sfx_btn.pressed.connect(func():
+		AudioManager.toggle_sfx()
+		open_game_menu_modal()
+	)
+	_window_body.add_child(sfx_btn)
+
+	var save_btn := _make_btn("Save Adventure Now", Color(0.16, 0.38, 0.26))
+	save_btn.custom_minimum_size = Vector2(0, 42)
+	save_btn.pressed.connect(func():
+		GameState.save_game()
+		AudioManager.confirm()
+		close_all_modals()
+		show_toast("Adventure saved to journal!")
+	)
+	_window_body.add_child(save_btn)
+
+	var title_btn := _make_btn("Save & Return to Title Screen", Color(0.42, 0.18, 0.16))
+	title_btn.custom_minimum_size = Vector2(0, 42)
+	title_btn.pressed.connect(func():
+		GameState.save_game()
+		AudioManager.stop_music()
+		GameState.clear_cached_overworld()
+		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
+	)
+	_window_body.add_child(title_btn)
 
 func open_party_modal() -> void:
 	_open_window("Wildkin Party (%d / 6)" % GameState.party.size())
@@ -1849,6 +1900,7 @@ func start_fishing_minigame() -> void:
 	_fish_reel_btn.disabled = true
 	_fish_panel.visible = true
 	_set_modal_open(true)
+	AudioManager.splash()
 
 func _resolve_fishing_catch() -> void:
 	_fish_active = false
@@ -1880,6 +1932,7 @@ func _resolve_fishing_catch() -> void:
 		GameState.add_skill_xp("fishing", xp_gain, sp_id)
 		var wt_str := ("%.2f lb" % wt_lb) if wt_lb < 1.0 else ("%.1f lb" % wt_lb)
 		var trophy_tag := " ★ TROPHY!" if is_trophy else ""
+		AudioManager.fish_catch(is_trophy)
 		show_toast("Reeled in a %s (%.1f\") %s%s (~%dG • +%d XP)" % [wt_str, len_in, str(catch_res["name"]), trophy_tag, sell_g, xp_gain])
 	else:
 		var xp_gain: int = 28 + mini(24, lvl * 3)
@@ -2294,6 +2347,11 @@ func _build_battle_overlay() -> void:
 	_battle_enemy_vfx.visible = false
 	_battle_enemy_stage.add_child(_battle_enemy_vfx)
 
+	# 60 FPS Full-Arena Attack Animation Overlay (ALL 16 Move VFX + Parabolic Prism Throw!)
+	_battle_vfx_overlay = BattleVfxScript.new()
+	_battle_vfx_overlay.name = "BattleVfxOverlay"
+	_battle_arena_stage.add_child(_battle_vfx_overlay)
+
 	# TRANSLUCENT BEVELED NARRATIVE STRIP (Docked right above Bottom Command Dock!)
 	var nar_panel := PanelContainer.new()
 	nar_panel.anchor_left = 0.5; nar_panel.anchor_right = 0.5; nar_panel.anchor_top = 1.0; nar_panel.anchor_bottom = 1.0
@@ -2485,18 +2543,32 @@ func start_wild_battle(species_id: String, level: int = 2) -> void:
 	_battle_active = true
 	_battle_panel.visible = true
 	_set_modal_open(true)
+	if _battle_vfx_overlay != null:
+		_battle_vfx_overlay.clear_all()
+	AudioManager.encounter()
+	AudioManager.play_music("battle_wild")
 	_battle_log.text = "A wild %s sprang from the tall grass!" % _battle_enemy["name"]
 	_battle_status_tag.text = ""
 	_refresh_battle_ui()
+
+func _battle_stage_center(is_enemy: bool) -> Vector2:
+	var st := _battle_enemy_stage if is_enemy else _battle_player_stage
+	if st != null:
+		return st.position + st.size * Vector2(0.5, 0.44)
+	var sz := _battle_arena_stage.size if _battle_arena_stage != null else Vector2(1280, 580)
+	return Vector2(sz.x * (0.80 if is_enemy else 0.20), sz.y * 0.62)
 
 func _battle_toggle_surge() -> void:
 	if _battle_busy or _battle_aether_charge < 100:
 		return
 	_battle_surge_armed = not _battle_surge_armed
-	_play_xp_chime(true)
 	if _battle_surge_armed:
+		AudioManager.move_cast("buff")
+		if _battle_vfx_overlay != null:
+			_battle_vfx_overlay.play_move("buff", "Aether", _battle_stage_center(false), _battle_stage_center(false), true, 0.48)
 		_battle_log.text = "★ Aether Surge armed! Pick a skill (1.5× DMG) or Cast Prism (+45% catch)!"
 	else:
+		AudioManager.blip()
 		_battle_log.text = "Aether Surge standing by. Choose %s's skill." % GameState.party[_battle_active_party_idx]["name"]
 	_refresh_battle_ui()
 
@@ -2679,20 +2751,25 @@ func _battle_player_attack(mv: Dictionary) -> void:
 	var dmg := maxi(3, int(round(base_dmg)))
 
 	_battle_log.text = ("★ AETHER SURGE! %s unleashed supercharged %s!" if used_surge else "%s used %s!") % [pwk["name"], mv["name"]]
+	var mv_type := str(mv["type"])
+	var vfx_type := BattleVfxScript.resolve_move_vfx(str(mv["name"]), mv_type)
 	_battle_p_lunge = 1.0
+	AudioManager.move_cast(vfx_type)
+	if _battle_vfx_overlay != null:
+		_battle_vfx_overlay.play_move(vfx_type, mv_type, _battle_stage_center(false), _battle_stage_center(true), used_surge, 0.56)
 	_refresh_battle_ui()
-	await get_tree().create_timer(0.24).timeout
+	await get_tree().create_timer(0.28).timeout
 	if not _battle_active: return
 
 	_battle_enemy["hp"] = maxi(0, int(_battle_enemy["hp"]) - dmg)
 	_battle_e_hit = 1.0
 	if used_surge or mult > 1.1 or is_crit:
-		_battle_shake_t = 0.26
+		_battle_shake_t = 0.28
 	if not used_surge:
 		_battle_aether_charge = mini(100, _battle_aether_charge + 25)
-	_play_xp_chime(mult > 1.1 or is_crit)
+	AudioManager.hit(mult > 1.1 or is_crit, vfx_type)
 	var vfx_txt := "-%d SUPER!" % dmg if mult > 1.1 else ("-%d CRIT!" % dmg if is_crit else "-%d" % dmg)
-	var ec := _elem_colors(str(mv["type"]))
+	var ec := _elem_colors(mv_type)
 	_battle_flash_vfx(true, vfx_txt, ec["border"])
 	var eff := " It's super effective!" if mult > 1.1 else (" Not very effective..." if mult < 0.9 else (" Critical strike!" if is_crit else ""))
 	_battle_log.text = "%s dealt %d damage!%s" % [mv["name"], dmg, eff]
@@ -2707,10 +2784,13 @@ func _battle_player_attack(mv: Dictionary) -> void:
 
 func _battle_handle_victory() -> void:
 	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
-	_battle_enemy_sprite.modulate = Color(0.5, 0.5, 0.5, 0.25)
+	AudioManager.faint()
+	var ftw := create_tween().set_parallel(true)
+	ftw.tween_property(_battle_enemy_sprite, "modulate", Color(0.45, 0.45, 0.50, 0.0), 0.52)
+	ftw.tween_property(_battle_enemy_sprite, "scale", _battle_enemy_sprite.scale * Vector2(0.82, 0.38), 0.52)
 	_battle_log.text = "Wild %s fainted!" % _battle_enemy["name"]
 	_battle_flash_vfx(true, "FAINTED!", Color(1.0, 0.36, 0.36))
-	await get_tree().create_timer(0.65).timeout
+	await get_tree().create_timer(0.70).timeout
 	if not _battle_active: return
 
 	var old_lv := int(pwk["level"])
@@ -2726,7 +2806,7 @@ func _battle_handle_victory() -> void:
 	_refresh_battle_ui()
 
 	if lvled:
-		_play_xp_chime(true)
+		AudioManager.level_up()
 		_show_battle_levelup_card(pwk, old_lv, old_hp, old_atk, old_def, old_spd, xp_gain, gold_gain)
 	else:
 		_battle_log.text = "Victory! %s gained +%d XP and +%d Gold!" % [pwk["name"], xp_gain, gold_gain]
@@ -2785,19 +2865,30 @@ func _battle_throw_prism() -> void:
 	if used_surge:
 		_battle_surge_armed = false
 		_battle_aether_charge = 0
+	_battle_log.text = "Cast an Aether Prism at wild %s..." % _battle_enemy["name"]
+	AudioManager.move_cast("beam")
+	if _battle_vfx_overlay != null:
+		_battle_vfx_overlay.play_prism_throw(_battle_stage_center(false), _battle_stage_center(true), 0.42)
+	_refresh_battle_ui()
+	await get_tree().create_timer(0.42).timeout
+	if not _battle_active: return
 	_battle_prism_state = "shaking"
 	_battle_enemy_sprite.visible = false
 	_battle_enemy_prism_box.visible = true
-	_battle_log.text = "Cast an Aether Prism at wild %s..." % _battle_enemy["name"]
-	_refresh_battle_ui()
-	await get_tree().create_timer(1.05).timeout
+	AudioManager.core_shake()
+	await get_tree().create_timer(0.42).timeout
+	if not _battle_active: return
+	AudioManager.core_shake()
+	await get_tree().create_timer(0.45).timeout
 	if not _battle_active: return
 
 	var hp_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
 	var chance := clampf(0.38 + (1.0 - hp_ratio) * 0.56 + (0.45 if used_surge else 0.0), 0.30, 0.96)
 	if randf() <= chance:
 		_battle_prism_state = "caught"
-		_play_xp_chime(true)
+		AudioManager.capture_success()
+		if _battle_vfx_overlay != null:
+			_battle_vfx_overlay.play_move("buff", "Aether", _battle_stage_center(true), _battle_stage_center(true), true, 0.60)
 		_battle_flash_vfx(true, "BOUND!", Color(0.32, 0.96, 0.62))
 		_battle_log.text = "★ Gotcha! Wild %s was bound to your Aether Prism!" % _battle_enemy["name"]
 		if GameState.party.size() < 6:
@@ -2831,7 +2922,9 @@ func _battle_use_heal_item(item_id: String, amt: int) -> void:
 	var before := int(pwk["hp"])
 	pwk["hp"] = mini(int(pwk["max_hp"]), before + amt)
 	var gained := int(pwk["hp"]) - before
-	_play_xp_chime(true)
+	AudioManager.heal()
+	if _battle_vfx_overlay != null:
+		_battle_vfx_overlay.play_move("buff", "Verdant", _battle_stage_center(false), _battle_stage_center(false), false, 0.50)
 	_battle_flash_vfx(false, "+%d HP" % gained, Color(0.34, 0.94, 0.56))
 	_battle_log.text = "%s recovered +%d HP!" % [pwk["name"], gained]
 	_refresh_battle_ui()
@@ -2872,15 +2965,23 @@ func _battle_enemy_turn() -> void:
 	var dmg := maxi(2, int(round((float(emv["power"]) + float(_battle_enemy["atk"]) - float(pwk["def"]) * 0.48) * mult * 0.82)))
 
 	_battle_log.text = "Wild %s used %s!" % [_battle_enemy["name"], emv["name"]]
+	var emv_type := str(emv["type"])
+	var e_vfx := BattleVfxScript.resolve_move_vfx(str(emv["name"]), emv_type)
 	_battle_e_lunge = 1.0
+	AudioManager.move_cast(e_vfx)
+	if _battle_vfx_overlay != null:
+		_battle_vfx_overlay.play_move(e_vfx, emv_type, _battle_stage_center(true), _battle_stage_center(false), false, 0.56)
 	_refresh_battle_ui()
-	await get_tree().create_timer(0.24).timeout
+	await get_tree().create_timer(0.28).timeout
 	if not _battle_active: return
 
 	pwk["hp"] = maxi(0, int(pwk["hp"]) - dmg)
 	_battle_p_hit = 1.0
+	if mult > 1.1:
+		_battle_shake_t = 0.24
 	_battle_aether_charge = mini(100, _battle_aether_charge + 15)
-	var ec := _elem_colors(str(emv["type"]))
+	AudioManager.hit(mult > 1.1, e_vfx)
+	var ec := _elem_colors(emv_type)
 	_battle_flash_vfx(false, "-%d" % dmg, ec["border"])
 	_battle_log.text = "Wild %s used %s for %d damage!" % [_battle_enemy["name"], emv["name"], dmg]
 
@@ -2897,6 +2998,7 @@ func _battle_enemy_turn() -> void:
 	if not _battle_active: return
 
 	if int(pwk["hp"]) <= 0:
+		AudioManager.faint()
 		# Check for another conscious Wildkin in party!
 		var next_alive := -1
 		for i in range(GameState.party.size()):

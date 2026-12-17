@@ -376,6 +376,7 @@ func _make_tex_mat(key: String, tex_path: String, tint := Color.WHITE, uv_scale 
 	m.roughness = rough
 	if tex_path != "":
 		m.albedo_texture = _load_tex(tex_path)
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		m.uv1_scale = uv_scale
 		m.uv1_triplanar = triplanar
 		m.uv1_world_triplanar = world_triplanar if triplanar else false
@@ -971,55 +972,16 @@ func _build_market_square(parent: Node3D) -> void:
 		sb.add_child(cs)
 		ftn.add_child(sb)
 
-		# Animated Sparkling Fountain Plume & Delicate Cascading Droplets!
-		var f_mat := StandardMaterial3D.new()
-		f_mat.albedo_color = Color(0.86, 0.97, 1.0, 0.62)
-		f_mat.emission_enabled = true
-		f_mat.emission = Color(0.62, 0.88, 1.0)
-		f_mat.emission_energy_multiplier = 0.45
-		f_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		f_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var drop_mesh := SphereMesh.new()
-		drop_mesh.radius = 0.042; drop_mesh.height = 0.085; drop_mesh.radial_segments = 6; drop_mesh.rings = 4
-		drop_mesh.material = f_mat
-
-		var spray := CPUParticles3D.new()
-		spray.name = "FountainSpray"
-		spray.position = Vector3(0.0, 3.65, -0.78)
-		spray.amount = 34
-		spray.lifetime = 0.95
-		spray.mesh = drop_mesh
-		spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-		spray.emission_ring_radius = 0.14
-		spray.emission_ring_inner_radius = 0.02
-		spray.emission_ring_height = 0.04
-		spray.direction = Vector3(0.0, 1.0, 0.0)
-		spray.spread = 38.0
-		spray.initial_velocity_min = 1.65
-		spray.initial_velocity_max = 2.45
-		spray.gravity = Vector3(0.0, -6.2, 0.0)
-		spray.scale_amount_min = 0.6
-		spray.scale_amount_max = 1.15
-		ftn.add_child(spray)
-
-		var splash := CPUParticles3D.new()
-		splash.name = "FountainBasinSplash"
-		splash.position = Vector3(0.0, 1.55, -0.32)
-		splash.amount = 24
-		splash.lifetime = 0.65
-		splash.mesh = drop_mesh
-		splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-		splash.emission_ring_radius = 1.35
-		splash.emission_ring_inner_radius = 0.72
-		splash.emission_ring_height = 0.08
-		splash.direction = Vector3(0.0, 1.0, 0.0)
-		splash.spread = 48.0
-		splash.initial_velocity_min = 0.55
-		splash.initial_velocity_max = 1.15
-		splash.gravity = Vector3(0.0, -3.8, 0.0)
-		splash.scale_amount_min = 0.45
-		splash.scale_amount_max = 0.90
-		ftn.add_child(splash)
+		# Live Animated Hand-Painted Fountain Water Shader (continuous pouring waterfalls + concentric basin ripples + caustics — ZERO hopping balls!)
+		var f_sp := ftn.get_node_or_null("Sprite") as Sprite3D
+		if f_sp != null and f_sp.texture != null:
+			var f_shader := load("res://shaders/fountain_water_25d.gdshader") as Shader
+			if f_shader != null:
+				var f_smat := ShaderMaterial.new()
+				f_smat.shader = f_shader
+				f_smat.set_shader_parameter("sprite_tex", f_sp.texture)
+				f_smat.set_shader_parameter("alpha_scissor", 0.45)
+				f_sp.material_override = f_smat
 
 	# 2. 4 Inward-Facing Hand-Painted Benches around the Fountain
 	_place_hd2d_sprite(parent, "BenchNorth", "res://assets/sprites/prop-bench.png", Vector2(0.0, -5.0), 1.85, false, Vector3(2.0, 1.0, 0.8), -20.0)
@@ -1096,8 +1058,16 @@ func _build_market_square(parent: Node3D) -> void:
 	_place_hd2d_sprite(parent, "SignpostE", "res://assets/sprites/prop-signpost.png", Vector2(10.8, 4.8), 2.1, false)
 
 # ==============================================================================
-# TWIN ANGLED 3D ARCHED STONE BRIDGES (+-42 deg landing squarely on dry banks!)
+# TWIN ANGLED 3D ARCHED STONE BRIDGES (+-42 deg, SEAMLESS SINGLE-MESH — ZERO Z-FIGHTING/BLUR!)
 # ==============================================================================
+func _add_quad_st(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, uv0: Vector2, uv1: Vector2, uv2: Vector2, uv3: Vector2) -> void:
+	st.set_uv(uv0); st.add_vertex(p0)
+	st.set_uv(uv1); st.add_vertex(p1)
+	st.set_uv(uv2); st.add_vertex(p2)
+	st.set_uv(uv0); st.add_vertex(p0)
+	st.set_uv(uv2); st.add_vertex(p2)
+	st.set_uv(uv3); st.add_vertex(p3)
+
 func _build_arched_bridge(parent: Node3D, bname: String, pos: Vector3, rot_y_deg: float) -> void:
 	var br := Node3D.new()
 	br.name = bname
@@ -1105,42 +1075,172 @@ func _build_arched_bridge(parent: Node3D, bname: String, pos: Vector3, rot_y_deg
 	br.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
 	parent.add_child(br)
 
-	var mat_stone := _make_tex_mat("bridge_stone", "res://assets/textures/tex-fieldstone.jpg", Color(0.82, 0.79, 0.72), Vector3(0.42, 0.42, 0.42), 0.92, true, true)
-	var mat_plank := _make_tex_mat("bridge_plank_storybook", "res://assets/textures/tex-bridge-planks.jpg", Color(0.96, 0.90, 0.82), Vector3(0.36, 0.36, 0.36), 0.88, true, false)
-	var mat_rail := _make_tex_mat("bridge_rail_storybook", "res://assets/textures/tex-wood-timber.jpg", Color(0.76, 0.66, 0.56), Vector3(0.55, 0.55, 0.55), 0.88, true, false)
+	# Crisp Anisotropic Non-Triplanar Materials (zero swimming/blur under orthographic camera motion or zoom!)
+	var mat_stone := _make_tex_mat("bridge_stone_crisp", "res://assets/textures/tex-fieldstone.jpg", Color(0.84, 0.80, 0.73), Vector3(1.0, 1.0, 1.0), 0.92, false, false)
+	var mat_plank := _make_tex_mat("bridge_plank_crisp", "res://assets/textures/tex-bridge-planks.jpg", Color(0.96, 0.90, 0.82), Vector3(1.0, 1.0, 1.0), 0.88, false, false)
+	var mat_rail := _make_tex_mat("bridge_rail_crisp", "res://assets/textures/tex-wood-timber.jpg", Color(0.78, 0.68, 0.56), Vector3(1.0, 1.0, 1.0), 0.88, false, false)
 
 	var span := 9.2
 	var deck_w := 2.75
+	var hw := deck_w * 0.5
 	var arch_h := 1.15
-	var segs := 14
+	var deck_thick := 0.24
+	var apron_len := 1.45
 
-	for i in range(segs):
-		var t0 := float(i) / float(segs)
-		var t1 := float(i + 1) / float(segs)
-		var tm := (t0 + t1) * 0.5
-		var x0 := (t0 - 0.5) * span
-		var x1 := (t1 - 0.5) * span
-		var xm := (tm - 0.5) * span
-		var y0 := sin(t0 * PI) * arch_h
-		var y1 := sin(t1 * PI) * arch_h
-		var ym := (y0 + y1) * 0.5
-		var slope_deg := rad_to_deg(atan2(y1 - y0, x1 - x0))
-		var seg_len := sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) + 0.10
+	# 1. CONTINUOUS SINGLE-MESH WOODEN PLANK DECK + SEAMLESS CURVED LANDING APRONS (ZERO overlapping boxes!)
+	var deck_pts: Array[Vector2] = [] # (x, y_top)
+	for r_i in range(3):
+		var rt := float(r_i) / 3.0
+		var rx := -span * 0.5 - apron_len * (1.0 - rt)
+		var ry := lerpf(-0.18, 0.14, rt)
+		deck_pts.append(Vector2(rx, ry))
+	var arch_segs := 20
+	for i in range(arch_segs + 1):
+		var t := float(i) / float(arch_segs)
+		var ax := (t - 0.5) * span
+		var ay := sin(t * PI) * arch_h + 0.14
+		deck_pts.append(Vector2(ax, ay))
+	for r_i in range(1, 4):
+		var rt := float(r_i) / 3.0
+		var rx := span * 0.5 + apron_len * rt
+		var ry := lerpf(0.14, -0.18, rt)
+		deck_pts.append(Vector2(rx, ry))
 
-		_add_box(br, "Deck%d" % i, Vector3(seg_len, 0.24, deck_w), Vector3(xm, ym + 0.04, 0.0), mat_plank, Vector3(0, 0, slope_deg), true)
-		var arch_bottom := -1.85 if (tm < 0.18 or tm > 0.82) else (sin(tm * PI) * (arch_h - 0.32) - 0.42)
-		var side_h := maxf(0.42, (ym + 0.02) - arch_bottom)
-		for sz in [-1.0, 1.0]:
-			_add_box(br, "ArchWall%d_%d" % [i, int(sz)], Vector3(seg_len, side_h, 0.38), Vector3(xm, arch_bottom + side_h * 0.5, sz * (deck_w * 0.5 + 0.08)), mat_stone)
-			_add_box(br, "Rail%d_%d" % [i, int(sz)], Vector3(seg_len, 0.14, 0.14), Vector3(xm, ym + 0.96, sz * (deck_w * 0.5 + 0.04)), mat_rail, Vector3(0, 0, slope_deg))
-			_add_box(br, "MidRail%d_%d" % [i, int(sz)], Vector3(seg_len, 0.09, 0.09), Vector3(xm, ym + 0.55, sz * (deck_w * 0.5 + 0.04)), mat_rail, Vector3(0, 0, slope_deg))
+	var st_deck := SurfaceTool.new()
+	st_deck.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var arc_s := 0.0
+	for i in range(deck_pts.size() - 1):
+		var a := deck_pts[i]
+		var b := deck_pts[i + 1]
+		var seg_d := a.distance_to(b)
+		var u0 := arc_s * 0.42
+		var u1 := (arc_s + seg_d) * 0.42
+		arc_s += seg_d
+		_add_quad_st(
+			st_deck,
+			Vector3(a.x, a.y, -hw), Vector3(b.x, b.y, -hw), Vector3(b.x, b.y, hw), Vector3(a.x, a.y, hw),
+			Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, 1.15), Vector2(u0, 1.15)
+		)
+		_add_quad_st(
+			st_deck,
+			Vector3(a.x, a.y, hw), Vector3(b.x, b.y, hw), Vector3(b.x, b.y - deck_thick, hw), Vector3(a.x, a.y - deck_thick, hw),
+			Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, 0.16), Vector2(u0, 0.16)
+		)
+		_add_quad_st(
+			st_deck,
+			Vector3(b.x, b.y, -hw), Vector3(a.x, a.y, -hw), Vector3(a.x, a.y - deck_thick, -hw), Vector3(b.x, b.y - deck_thick, -hw),
+			Vector2(u1, 0.0), Vector2(u0, 0.0), Vector2(u0, 0.16), Vector2(u1, 0.16)
+		)
+	st_deck.generate_normals()
+	var deck_mesh := st_deck.commit()
 
-	# Smooth beveled ground-hugging entrance ramps on BOTH ends of the bridge (zero vertical step lip!)
-	for sx_v in [-1.0, 1.0]:
-		var sx: float = float(sx_v)
-		var ramp_x: float = sx * (span * 0.5 + 0.72)
-		var ramp_slope: float = -sx * 14.0
-		_add_box(br, "EntryRamp_%d" % int(sx), Vector3(1.85, 0.24, deck_w), Vector3(ramp_x, -0.10, 0.0), mat_plank, Vector3(0, 0, ramp_slope), true)
+	var deck_mi := MeshInstance3D.new()
+	deck_mi.name = "BridgeDeckMesh"
+	deck_mi.mesh = deck_mesh
+	deck_mi.material_override = mat_plank
+	deck_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	br.add_child(deck_mi)
+
+	var deck_col_body := StaticBody3D.new()
+	deck_col_body.name = "BridgeDeckCollision"
+	var deck_cs := CollisionShape3D.new()
+	deck_cs.shape = deck_mesh.create_trimesh_shape()
+	deck_col_body.add_child(deck_cs)
+	br.add_child(deck_col_body)
+
+	# 2. CONTINUOUS SINGLE-MESH ARCHED STONE SIDE WALLS (ZERO overlapping stone boxes!)
+	var st_stone := SurfaceTool.new()
+	st_stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wall_t := 0.36
+	for sz_v in [-1.0, 1.0]:
+		var sz: float = float(sz_v)
+		var z_in := sz * (hw - 0.02)
+		var z_out := sz * (hw + wall_t)
+		var z0 := minf(z_in, z_out)
+		var z1 := maxf(z_in, z_out)
+		var s_arc := 0.0
+		for i in range(arch_segs):
+			var t0 := float(i) / float(arch_segs)
+			var t1 := float(i + 1) / float(arch_segs)
+			var x0 := (t0 - 0.5) * span
+			var x1 := (t1 - 0.5) * span
+			var y0_top := sin(t0 * PI) * arch_h + 0.16
+			var y1_top := sin(t1 * PI) * arch_h + 0.16
+			var y0_bot := -1.85 if (t0 < 0.16 or t0 > 0.84) else (sin(t0 * PI) * (arch_h - 0.28) - 0.38)
+			var y1_bot := -1.85 if (t1 < 0.16 or t1 > 0.84) else (sin(t1 * PI) * (arch_h - 0.28) - 0.38)
+			var seg_w := absf(x1 - x0)
+			var u0 := s_arc * 0.45
+			var u1 := (s_arc + seg_w) * 0.45
+			s_arc += seg_w
+			var v_bot0 := (y0_top - y0_bot) * 0.45
+			var v_bot1 := (y1_top - y1_bot) * 0.45
+			_add_quad_st(
+				st_stone,
+				Vector3(x0, y0_top, z0), Vector3(x1, y1_top, z0), Vector3(x1, y1_top, z1), Vector3(x0, y0_top, z1),
+				Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, 0.20), Vector2(u0, 0.20)
+			)
+			_add_quad_st(
+				st_stone,
+				Vector3(x0, y0_top, z1), Vector3(x1, y1_top, z1), Vector3(x1, y1_bot, z1), Vector3(x0, y0_bot, z1),
+				Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, v_bot1), Vector2(u0, v_bot0)
+			)
+			_add_quad_st(
+				st_stone,
+				Vector3(x1, y1_top, z0), Vector3(x0, y0_top, z0), Vector3(x0, y0_bot, z0), Vector3(x1, y1_bot, z0),
+				Vector2(u1, 0.0), Vector2(u0, 0.0), Vector2(u0, v_bot0), Vector2(u1, v_bot1)
+			)
+	st_stone.generate_normals()
+	var stone_mi := MeshInstance3D.new()
+	stone_mi.name = "BridgeStoneWalls"
+	stone_mi.mesh = st_stone.commit()
+	stone_mi.material_override = mat_stone
+	stone_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	br.add_child(stone_mi)
+
+	# 3. CONTINUOUS SINGLE-MESH CURVED TIMBER HANDRAILS (ZERO overlapping rail boxes!)
+	var st_rail := SurfaceTool.new()
+	st_rail.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rail_specs := [[0.96, 0.075], [0.55, 0.050]]
+	for rs in rail_specs:
+		var rh: float = float(rs[0])
+		var rt: float = float(rs[1])
+		for sz_v in [-1.0, 1.0]:
+			var sz: float = float(sz_v)
+			var rz := sz * (hw + 0.06)
+			var r_arc := 0.0
+			for i in range(arch_segs):
+				var t0 := float(i) / float(arch_segs)
+				var t1 := float(i + 1) / float(arch_segs)
+				var x0 := (t0 - 0.5) * span
+				var x1 := (t1 - 0.5) * span
+				var y0 := sin(t0 * PI) * arch_h + rh
+				var y1 := sin(t1 * PI) * arch_h + rh
+				var seg_d := Vector2(x1 - x0, y1 - y0).length()
+				var u0 := r_arc * 0.55
+				var u1 := (r_arc + seg_d) * 0.55
+				r_arc += seg_d
+				_add_quad_st(
+					st_rail,
+					Vector3(x0, y0 + rt, rz - rt), Vector3(x1, y1 + rt, rz - rt), Vector3(x1, y1 + rt, rz + rt), Vector3(x0, y0 + rt, rz + rt),
+					Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, 0.22), Vector2(u0, 0.22)
+				)
+				_add_quad_st(
+					st_rail,
+					Vector3(x0, y0 + rt, rz + rt), Vector3(x1, y1 + rt, rz + rt), Vector3(x1, y1 - rt, rz + rt), Vector3(x0, y0 - rt, rz + rt),
+					Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, 0.22), Vector2(u0, 0.22)
+				)
+				_add_quad_st(
+					st_rail,
+					Vector3(x1, y1 + rt, rz - rt), Vector3(x0, y0 + rt, rz - rt), Vector3(x0, y0 - rt, rz - rt), Vector3(x1, y1 - rt, rz - rt),
+					Vector2(u1, 0.0), Vector2(u0, 0.0), Vector2(u0, 0.22), Vector2(u1, 0.22)
+				)
+	st_rail.generate_normals()
+	var rail_mi := MeshInstance3D.new()
+	rail_mi.name = "BridgeTimberRails"
+	rail_mi.mesh = st_rail.commit()
+	rail_mi.material_override = mat_rail
+	rail_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	br.add_child(rail_mi)
 
 	# Continuous smooth invisible side guardrails so players stay cleanly centered on the deck and never clip sideways!
 	for sz_v in [-1.0, 1.0]:
@@ -1151,7 +1251,7 @@ func _build_arched_bridge(parent: Node3D, bname: String, pos: Vector3, rot_y_deg
 		var gbs := BoxShape3D.new()
 		gbs.size = Vector3(span + 0.4, 2.6, 0.42)
 		gcs.shape = gbs
-		gb.position = Vector3(0.0, 1.2, sz * (deck_w * 0.5 + 0.18))
+		gb.position = Vector3(0.0, 1.2, sz * (hw + 0.18))
 		gb.add_child(gcs)
 		br.add_child(gb)
 
@@ -1160,10 +1260,10 @@ func _build_arched_bridge(parent: Node3D, bname: String, pos: Vector3, rot_y_deg
 		var xp := (tp - 0.5) * span
 		var yp := sin(tp * PI) * arch_h
 		for sz in [-1.0, 1.0]:
-			_add_box(br, "Post%d_%d" % [p_idx, int(sz)], Vector3(0.18, 1.05, 0.18), Vector3(xp, yp + 0.55, sz * (deck_w * 0.5 + 0.04)), mat_rail)
+			_add_box(br, "Post%d_%d" % [p_idx, int(sz)], Vector3(0.18, 1.05, 0.18), Vector3(xp, yp + 0.56, sz * (hw + 0.06)), mat_rail)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			_add_cyl(br, "StonePier", 0.42, 0.48, 2.2, Vector3(sx * (span * 0.5 + 0.12), -0.45, sz * (deck_w * 0.5 + 0.16)), mat_stone, 8)
+			_add_cyl(br, "StonePier", 0.42, 0.48, 2.2, Vector3(sx * (span * 0.5 + 0.14), -0.45, sz * (hw + 0.20)), mat_stone, 10)
 
 # ==============================================================================
 # SOUTHERN FARMLANDS: CLEAN PASTURE FENCE, COOP OFF ROAD, HORSES, SHED & CROPS
@@ -1289,20 +1389,24 @@ func _build_trees_and_props(parent: Node3D) -> void:
 		[Vector2(34.2, -35.8), "res://assets/sprites/prop-oak-25d.png", 10.0, false],
 		[Vector2(41.8, -31.2), "res://assets/sprites/prop-tree-birch-25d.png", 9.2, true],
 		[Vector2(37.4, -40.5), "res://assets/sprites/prop-pine-25d.png", 10.8, false],
-		# Outer West, East & South Woodland Perimeter Birches & Pines
+		# Outer West, East & South Woodland Perimeter Birches & Pines (STRICTLY on dry land, clear of Sunmeadow River!)
 		[Vector2(-41.8, -19.2), "res://assets/sprites/prop-tree-birch-25d.png", 8.8, false],
 		[Vector2(-42.2, -3.2), "res://assets/sprites/prop-tree-birch-25d.png", 8.4, true],
-		[Vector2(-41.4, 15.8), "res://assets/sprites/prop-pine-25d.png", 10.2, false],
+		[Vector2(-41.6, 22.4), "res://assets/sprites/prop-pine-25d.png", 10.2, false],
 		[Vector2(-32.2, 34.4), "res://assets/sprites/prop-tree-birch-25d.png", 8.6, false],
 		[Vector2(-19.2, 37.8), "res://assets/sprites/prop-oak-25d.png", 9.2, true],
 		[Vector2(42.4, -4.2), "res://assets/sprites/prop-tree-birch-25d.png", 8.6, false],
-		[Vector2(41.6, 14.5), "res://assets/sprites/prop-pine-25d.png", 9.8, true],
+		[Vector2(41.6, 19.2), "res://assets/sprites/prop-pine-25d.png", 9.8, true],
 		[Vector2(33.2, 36.2), "res://assets/sprites/prop-tree-birch-25d.png", 8.8, false],
 		[Vector2(10.8, 38.4), "res://assets/sprites/prop-oak-25d.png", 9.0, true],
 	]
 	for i in range(tree_list.size()):
 		var td: Array = tree_list[i]
-		_place_hd2d_sprite(parent, "Tree%d" % i, td[1], td[0], td[2], td[3], Vector3(1.4, 3.0, 1.4))
+		var tpos: Vector2 = td[0]
+		if river_dist_at(tpos.x, tpos.y) < 4.6 or height_at(tpos.x, tpos.y) < -0.10:
+			push_warning("[BuildSunmeadow] Skipped river-overlapping tree at %s" % str(tpos))
+			continue
+		_place_hd2d_sprite(parent, "Tree%d" % i, td[1], tpos, td[2], td[3], Vector3(1.4, 3.0, 1.4))
 
 	# === HIGHLAND MOSSY ROCK OUTCROPS (Anchoring the Northern Hills & Woodland Edges!) ===
 	var outcrop_list := [
@@ -1321,7 +1425,10 @@ func _build_trees_and_props(parent: Node3D) -> void:
 	]
 	for oi in range(outcrop_list.size()):
 		var od: Array = outcrop_list[oi]
-		_place_hd2d_sprite(parent, "WildOutcrop%d" % oi, "res://assets/sprites/prop-wild-outcrop-25d.png", od[0], od[1], od[2], Vector3(2.2, 1.8, 1.5), -20.0)
+		var opos: Vector2 = od[0]
+		if river_dist_at(opos.x, opos.y) < 4.4 or height_at(opos.x, opos.y) < -0.10:
+			continue
+		_place_hd2d_sprite(parent, "WildOutcrop%d" % oi, "res://assets/sprites/prop-wild-outcrop-25d.png", opos, od[1], od[2], Vector3(2.2, 1.8, 1.5), -20.0)
 
 	# === WILDERNESS FOREST FLOOR ASSETS (Hollow Logs, Toadstool Stumps, Arching Ferns & Wild Berry Bushes!) ===
 	var wild_props := [
@@ -1391,7 +1498,10 @@ func _build_trees_and_props(parent: Node3D) -> void:
 	]
 	for wi in range(wild_props.size()):
 		var wp: Array = wild_props[wi]
-		_place_hd2d_sprite(parent, "WildProp%d" % wi, str(wp[1]), wp[0], float(wp[2]), bool(wp[3]), wp[4], -22.0)
+		var wpos: Vector2 = wp[0]
+		if river_dist_at(wpos.x, wpos.y) < 4.2 or height_at(wpos.x, wpos.y) < -0.10:
+			continue
+		_place_hd2d_sprite(parent, "WildProp%d" % wi, str(wp[1]), wpos, float(wp[2]), bool(wp[3]), wp[4], -22.0)
 
 	# Clean Village Charm Props on dry grass (human-calibrated scales, clear of front porches & hidden barn backs!)
 	_place_hd2d_sprite(parent, "ClotheslineNW", "res://assets/sprites/prop-clothesline.png", Vector2(-20.2, -10.4), 2.15, false)

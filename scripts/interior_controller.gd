@@ -71,6 +71,12 @@ func _ready() -> void:
 
 	_load_floor(1, Vector2(-1.0, -1.0))
 
+	# Play serene mystic chimes in Guildhall & Sanctuary, cozy village theme in cottages/shops!
+	if _int_id in ["wayfarer_lab", "sanctuary_lodge"]:
+		AudioManager.play_music("mystic")
+	else:
+		AudioManager.play_music("village")
+
 	# Trigger Chapter 1 Guildhall Bonding Rite Cutscene (Solara Heartshard + Commander Vex Holo-Transmission!) on first visit!
 	if _int_id == "wayfarer_lab" and not bool(GameState.flags.get("seen_guildhall_cutscene", false)):
 		call_deferred("_trigger_guildhall_cutscene")
@@ -1418,6 +1424,7 @@ func _on_interact(target: Dictionary) -> void:
 
 	match kind:
 		"exit_door":
+			AudioManager.door_creak()
 			GameState.current_interior_id = ""
 			GameState.save_game()
 			if is_instance_valid(GameState.cached_overworld):
@@ -1430,10 +1437,12 @@ func _on_interact(target: Dictionary) -> void:
 				get_tree().change_scene_to_file("res://scenes/sunmeadow_playable.tscn")
 
 		"stairs_up":
+			AudioManager.blip()
 			_load_floor(2, Vector2(-1.0, -1.0))
 			hud.show_toast("Climbed up to the 2nd floor!")
 
 		"stairs_down":
+			AudioManager.blip()
 			var down_uv := Vector2(0.33, 0.71)
 			if _int_id == "sunmeadow_home":
 				down_uv = Vector2(0.755, 0.805)
@@ -1500,6 +1509,7 @@ func _on_interact(target: Dictionary) -> void:
 					"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
 				)
 			else:
+				AudioManager.heal()
 				GameState.heal_party_full()
 				GameState.save_game()
 				hud.open_dialogue(
@@ -1515,10 +1525,12 @@ func _on_interact(target: Dictionary) -> void:
 			hud.open_shop_modal(str(target["shop_title"]), stock_arr)
 
 		"home_bed":
+			AudioManager.heal()
 			if GameState.party.is_empty():
 				GameState.save_game()
 				hud.show_toast("Rested warmly in your cozy bed — your adventure has been saved!")
 			else:
+				AudioManager.heal()
 				GameState.heal_party_full()
 				GameState.save_game()
 				hud.show_toast("Rested warmly in your cozy bed — your Wildkin are fully healed and your adventure is saved!")
@@ -1530,6 +1542,7 @@ func _on_interact(target: Dictionary) -> void:
 			hud.open_dialogue(str(target["speaker"]), lns, str(target.get("portrait", "")))
 
 func _complete_bonding(sp_id: String) -> void:
+	AudioManager.capture_success()
 	GameState.choose_starter(sp_id)
 	if _pedestal_nodes.has(sp_id):
 		var pn: Node3D = _pedestal_nodes[sp_id]

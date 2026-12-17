@@ -37,6 +37,7 @@ var _walk_frame_idx: int = 0 # 0=idle/pass, 1=walk1/contact, 2=idle/pass, 3=walk
 var _is_walking: bool = false
 var _stuck_timer: float = 0.0
 var _grass_step_accum: float = 0.0
+var _encounter_grace_timer: float = 4.0
 
 var _path_waypoints: Array[Vector3] = []
 var _has_click_target: bool = false
@@ -66,7 +67,7 @@ var _follower_species_loaded: String = ""
 var _follower_walk_tex: Texture2D = null
 var _wk_bench_home: Vector3 = Vector3.ZERO
 var _wk_bench_target: Vector3 = Vector3.ZERO
-var _wk_bench_state: String = "idle_look" # "idle_look" | "happy_wag" | "stroll"
+var _wk_bench_state: String = "idle_look" # "approach" | "idle_look" | "tail_wag" | "happy_hop"
 var _wk_bench_timer: float = 0.0
 var _wk_wag_phase: float = 0.0
 
@@ -362,6 +363,10 @@ func set_interior_visual_scale(hero_scale: float, follower_scale: float) -> void
 	if _follower_root != null:
 		_follower_root.scale = Vector3.ONE * follower_scale
 
+func start_encounter_grace(seconds: float = 6.5) -> void:
+	_encounter_grace_timer = maxf(_encounter_grace_timer, seconds)
+	_grass_step_accum = 0.0
+
 func reset_navigation() -> void:
 	_has_click_target = false
 	_path_waypoints.clear()
@@ -590,7 +595,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		# For Building Doors: lock the glowing upright gold circle DEAD-CENTER on the painted door!
 		if clicked_kind == "door":
 			var d_data: Dictionary = clicked_obj.get("door_data", {})
-			var door_cy: float = float(d_data.get("door_y", 1.08))
+			var door_cy: float = float(d_data.get("door_y", 1.48)) + 0.55
 			if _target_ring != null:
 				_target_ring.visible = false
 			if _door_ring != null:
@@ -700,7 +705,8 @@ func _find_screen_clicked_npc(screen_pos: Vector2) -> Dictionary:
 				best = item
 	return best
 
-# Strict painted-doorway hit test: ONLY clicking directly on a building's actual door enters the building!
+# Generous painted-doorway hit test: clicking ANY part of a building door (top, bottom, sides, or frame)
+# snaps the gold circle DEAD-CENTER on the door and smoothly walks the hero right inside!
 func _find_screen_clicked_door(screen_pos: Vector2) -> Dictionary:
 	if _camera == null or is_interior_mode:
 		return {}
@@ -712,23 +718,26 @@ func _find_screen_clicked_door(screen_pos: Vector2) -> Dictionary:
 		var pos_xz: Vector2 = item["pos_xz"]
 		var py: float = float(item.get("pos_y", 0.0))
 		var d_data: Dictionary = item.get("door_data", {})
-		var dw: float = float(d_data.get("door_w", 1.20))
-		var dh: float = float(d_data.get("door_h", 1.95))
-		var bot_w := Vector3(pos_xz.x, py, pos_xz.y)
-		var top_w := Vector3(pos_xz.x, py + dh, pos_xz.y)
-		var right_w := Vector3(pos_xz.x + dw * 0.5, py + dh * 0.5, pos_xz.y)
-		if _camera.is_position_behind(bot_w):
+		var dw: float = float(d_data.get("door_w", 1.25))
+		var dh: float = float(d_data.get("door_h", 2.05))
+		var door_cy: float = float(d_data.get("door_y", 1.48)) + 0.55
+		var top_y: float = maxf(dh + 0.65, door_cy + dh * 0.58 + 0.35)
+		var bot_w := Vector3(pos_xz.x, py - 0.18, pos_xz.y)
+		var mid_w := Vector3(pos_xz.x, py + door_cy, pos_xz.y)
+		var top_w := Vector3(pos_xz.x, py + top_y, pos_xz.y)
+		var right_w := Vector3(pos_xz.x + dw * 0.5 + 0.72, py + door_cy, pos_xz.y)
+		if _camera.is_position_behind(mid_w):
 			continue
 		var bot_s := _camera.unproject_position(bot_w)
+		var mid_s := _camera.unproject_position(mid_w)
 		var top_s := _camera.unproject_position(top_w)
 		var right_s := _camera.unproject_position(right_w)
-		var cx := (bot_s.x + top_s.x) * 0.5
-		var half_w := clampf(absf(right_s.x - cx), 14.0, 56.0)
-		var min_y := minf(top_s.y, bot_s.y) - 4.0
-		var max_y := maxf(top_s.y, bot_s.y) + 6.0
+		var cx := mid_s.x
+		var half_w := clampf(absf(right_s.x - cx) + 12.0, 32.0, 110.0)
+		var min_y := minf(top_s.y, bot_s.y) - 12.0
+		var max_y := maxf(top_s.y, bot_s.y) + 14.0
 		if absf(screen_pos.x - cx) <= half_w and screen_pos.y >= min_y and screen_pos.y <= max_y:
-			var center_s := Vector2(cx, (min_y + max_y) * 0.5)
-			var score := screen_pos.distance_to(center_s)
+			var score := screen_pos.distance_to(mid_s)
 			if score < best_score:
 				best_score = score
 				best = item
@@ -835,19 +844,21 @@ func sit_on_bench(bench_data: Dictionary) -> void:
 		_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
 		_hero_model.set_locomotion(0.0, false, true)
 
-	# Keep Wildkin standing naturally beside the bench on the cobblestones — looking around, wagging & strolling happily!
+	# Keep Wildkin standing naturally beside the bench — looking around, swinging tail, and doing occasional cute hops (NEVER walking in place!)
 	if not GameState.party.is_empty():
 		var wk_spot: Vector3 = bench_data.get("wk_stand", bench_data.get("seat_wk", seat_p + Vector3(1.6, 0.0, 0.4)))
 		_wk_bench_home = wk_spot
 		_wk_bench_target = wk_spot
-		_wk_bench_state = "stroll"
+		_wk_bench_state = "approach"
 		_wk_bench_timer = 1.8
 		_wk_wag_phase = 0.0
-		# If far away, bring nearby smoothly; if already close, it walks right over to its lounge spot!
-		if _follower_root.global_position.distance_to(wk_spot) > 4.5:
+		_follower_sprite.rotation_degrees.z = 0.0
+		_follower_sprite.scale = Vector3.ONE
+		if _follower_root.global_position.distance_to(wk_spot) > 4.5 or _follower_root.global_position.distance_to(wk_spot) < 0.25:
 			_follower_root.global_position = wk_spot
-			_wk_bench_state = "happy_wag"
-			_wk_bench_timer = 2.4
+			_wk_bench_state = "idle_look"
+			_wk_bench_timer = randf_range(1.4, 2.4)
+			_follower_dir = facing_dir
 			_set_follower_walk_frame(facing_dir, 1)
 
 func stand_up_from_bench() -> void:
@@ -857,6 +868,10 @@ func stand_up_from_bench() -> void:
 	is_sitting = false
 	current_bench = {}
 	global_position = Vector3(front_xz.x, 0.12, front_xz.y)
+	if _follower_sprite != null:
+		_follower_sprite.rotation_degrees.z = 0.0
+		_follower_sprite.scale = Vector3.ONE
+		_follower_sprite.position.y = 0.0
 	if _hero_model != null:
 		_hero_model.set_locomotion(0.0, false, false)
 	_apply_follower_sprite(facing_dir, false)
@@ -879,6 +894,8 @@ func _physics_process(delta: float) -> void:
 	var manual_move := false
 	if _door_walk_cooldown > 0.0:
 		_door_walk_cooldown = maxf(0.0, _door_walk_cooldown - delta)
+	if _encounter_grace_timer > 0.0:
+		_encounter_grace_timer = maxf(0.0, _encounter_grace_timer - delta)
 
 	if not input_locked:
 		var kb := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -912,7 +929,8 @@ func _physics_process(delta: float) -> void:
 				var pend_kind := str(_pending_interact.get("kind", ""))
 				var is_npc_pend := (not _pending_interact.is_empty() and (pend_kind == "npc" or bool(_pending_interact.get("is_npc", false))))
 				var is_portal_pend := (pend_kind in ["exit_door", "stairs_up", "stairs_down"])
-				var arrive_r := (0.45 if is_npc_pend else (1.15 if is_portal_pend else (0.88 if not _pending_interact.is_empty() else 0.36))) if is_last else 0.42
+				var is_door_pend := (pend_kind == "door")
+				var arrive_r := (0.45 if is_npc_pend else (1.18 if (is_portal_pend or is_door_pend) else (0.88 if not _pending_interact.is_empty() else 0.36))) if is_last else 0.42
 				if to_wp.length() <= arrive_r:
 					_path_waypoints.pop_front()
 				else:
@@ -993,10 +1011,22 @@ func _physics_process(delta: float) -> void:
 			_stuck_timer += delta
 			if _stuck_timer > 0.55:
 				_stuck_timer = 0.0
+				# If heading into a clicked building door and already right by the porch/steps, enter cleanly instead of cancelling!
+				if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "door":
+					var p_xz_st := Vector2(global_position.x, global_position.z)
+					var dw_xz: Vector2 = _pending_interact.get("walk_xz", _pending_interact["pos_xz"])
+					var dd_xz: Vector2 = _pending_interact["pos_xz"]
+					if p_xz_st.distance_to(dw_xz) <= 2.35 or p_xz_st.distance_to(dd_xz) <= 2.60:
+						var door_target := _pending_interact
+						_pending_interact = {}
+						_execute_interaction(door_target)
+						return
 				_has_click_target = false
 				_path_waypoints.clear()
 				_pending_interact = {}
 				_target_ring.visible = false
+				if _door_ring != null:
+					_door_ring.visible = false
 		else:
 			_stuck_timer = 0.0
 	else:
@@ -1030,12 +1060,13 @@ func _physics_process(delta: float) -> void:
 					_step_dust.restart()
 					_step_dust.emitting = true
 
-		# Pokémon-style Tall Wild Grass Encounter check (exact real-tuft detection across ALL organic hill & perimeter meadows!)
-		if not is_interior_mode and in_tall_grass:
+		# Pokémon-style Tall Wild Grass Encounter check (natural RPG pacing + post-battle grace timer!)
+		if not is_interior_mode and in_tall_grass and _encounter_grace_timer <= 0.0:
 			_grass_step_accum += actual_moved
-			if _grass_step_accum > 4.2:
+			if _grass_step_accum >= 8.8:
 				_grass_step_accum = 0.0
-				if randf() < 0.40:
+				if randf() < 0.22:
+					_encounter_grace_timer = 6.5
 					wild_grass_step.emit()
 	else:
 		if _is_walking:
@@ -1056,6 +1087,10 @@ func _physics_process(delta: float) -> void:
 		var s := 1.0 + sin(Time.get_ticks_msec() * 0.009) * 0.12
 		_target_ring.scale = Vector3(s, 1.0, s)
 
+	if _door_ring != null and _door_ring.visible:
+		var ds := 1.0 + sin(Time.get_ticks_msec() * 0.010) * 0.10
+		_door_ring.scale = Vector3(ds, ds, ds)
+
 	# Update Wildkin Follower smooth trailing (subtle natural hop, never glitching!)
 	_update_follower(delta)
 
@@ -1073,11 +1108,12 @@ func _update_follower_at_bench(delta: float) -> void:
 	if _follower_root == null or not _follower_root.visible:
 		return
 	_wk_bench_timer -= delta
-	if _wk_bench_state == "stroll":
+	# One-time gentle walk over to stand beside the bench when first sitting down (never random strolling!)
+	if _wk_bench_state == "approach":
 		var diff := _wk_bench_target - _follower_root.global_position
 		var flat := Vector2(diff.x, diff.z)
 		if flat.length() > 0.14:
-			var move_step := minf(flat.length(), 2.2 * delta)
+			var move_step := minf(flat.length(), 2.4 * delta)
 			var dir2 := flat.normalized()
 			_follower_root.global_position.x += dir2.x * move_step
 			_follower_root.global_position.z += dir2.y * move_step
@@ -1090,50 +1126,74 @@ func _update_follower_at_bench(delta: float) -> void:
 				fdir = "down" if dir2.y > 0.0 else "up"
 			_follower_dir = fdir
 			_set_follower_walk_frame(fdir, int(floor(_follower_walk_phase)) % 4)
-			_follower_sprite.position.y = absf(sin(_follower_walk_phase * PI * 0.5)) * 0.028
+			_follower_sprite.position.y = absf(sin(_follower_walk_phase * PI * 0.5)) * 0.025
 			return
-		# Arrived at lounge spot — face toward the fountain or player and wag happily!
-		_wk_bench_state = "happy_wag"
-		_wk_bench_timer = randf_range(2.2, 3.6)
+		# Arrived beside the bench — plant feet calmly on stationary frame 1!
+		_wk_bench_state = "idle_look"
+		_wk_bench_timer = randf_range(1.6, 2.8)
 		_wk_wag_phase = 0.0
 		_follower_sprite.position.y = 0.0
-
-	if _wk_bench_state == "happy_wag":
-		# Cheerful tail-wag & eager foot-shift in place using crisp HD walk-sheet frames (zero rotation blur!)
-		_wk_wag_phase = fposmod(_wk_wag_phase + delta * 5.2, 4.0)
-		var f_idx := int(floor(_wk_wag_phase)) % 4
-		_set_follower_walk_frame(_follower_dir, f_idx)
-		_follower_sprite.position.y = absf(sin(_wk_wag_phase * PI * 0.5)) * 0.035
-		if _wk_bench_timer <= 0.0:
-			_wk_bench_state = "idle_look"
-			_wk_bench_timer = randf_range(1.6, 2.8)
-			_set_follower_walk_frame(_follower_dir, 1)
-			_follower_sprite.position.y = 0.0
+		_follower_sprite.rotation_degrees.z = 0.0
+		_follower_sprite.scale = Vector3.ONE
+		_set_follower_walk_frame(_follower_dir, 1)
 		return
 
-	# "idle_look": stands naturally beside the bench, periodically glancing around, wagging, or taking a short step!
+	# Always stay firmly planted on stationary standing frame 1 while resting beside the bench (ZERO walking in place!)
+	_set_follower_walk_frame(_follower_dir, 1)
+
+	if _wk_bench_state == "tail_wag":
+		# Natural playful tail-swing & gentle happy hip-wag sway while standing still!
+		_wk_wag_phase += delta
+		var sway := sin(_wk_wag_phase * 10.5)
+		_follower_sprite.rotation_degrees.z = sway * 5.2
+		_follower_sprite.scale = Vector3(1.0 + absf(sway) * 0.028, 1.0 - absf(sway) * 0.022, 1.0)
+		_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+		if _wk_bench_timer <= 0.0:
+			_wk_bench_state = "idle_look"
+			_wk_bench_timer = randf_range(2.0, 3.6)
+		return
+
+	if _wk_bench_state == "happy_hop":
+		# Cute occasional excited double-hop in place (feet stay in standing pose, never cycling walk legs!)
+		_wk_wag_phase += delta
+		var dur := 0.72
+		var u := clampf(_wk_wag_phase / dur, 0.0, 1.0)
+		var hop := absf(sin(u * PI * 2.0))
+		_follower_sprite.position.y = hop * 0.16
+		_follower_sprite.rotation_degrees.z = sin(u * PI * 2.0) * 3.0
+		_follower_sprite.scale = Vector3(1.0 - hop * 0.03, 1.0 + hop * 0.05, 1.0)
+		if u >= 1.0:
+			_wk_bench_state = "idle_look"
+			_wk_bench_timer = randf_range(2.0, 3.8)
+			_follower_sprite.position.y = 0.0
+			_follower_sprite.rotation_degrees.z = 0.0
+			_follower_sprite.scale = Vector3.ONE
+		return
+
+	# "idle_look": calm breathing while standing beside the bench, naturally looking around, wagging tail, or hopping!
+	var breath := sin(Time.get_ticks_msec() * 0.0032)
 	_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+	_follower_sprite.rotation_degrees.z = lerpf(_follower_sprite.rotation_degrees.z, breath * 0.9, clampf(delta * 6.0, 0.0, 1.0))
+	_follower_sprite.scale = _follower_sprite.scale.lerp(Vector3(1.0 - breath * 0.012, 1.0 + breath * 0.016, 1.0), clampf(delta * 8.0, 0.0, 1.0))
 	if _wk_bench_timer <= 0.0:
 		var roll := randf()
-		if roll < 0.48:
-			# Look around in a new direction (glance at fountain, player, or plaza!)
+		if roll < 0.44:
+			# Naturally glance in a new direction (fountain, player, or market square!)
 			var dirs := ["down", "left", "right", "up"]
 			var pick: String = dirs[randi() % dirs.size()]
 			_follower_dir = pick
 			_set_follower_walk_frame(pick, 1)
-			_wk_bench_timer = randf_range(1.5, 2.8)
+			_wk_bench_timer = randf_range(1.8, 3.2)
 		elif roll < 0.78:
-			# Happy tail-wag / eager bounce!
-			_wk_bench_state = "happy_wag"
+			# Playful tail-swing / gentle body wag!
+			_wk_bench_state = "tail_wag"
 			_wk_wag_phase = 0.0
-			_wk_bench_timer = randf_range(1.6, 2.6)
+			_wk_bench_timer = randf_range(1.2, 2.1)
 		else:
-			# Take a short playful step on the cobblestones right beside the bench!
-			var ox := randf_range(-0.55, 0.55)
-			var oz := randf_range(-0.45, 0.45)
-			_wk_bench_target = _wk_bench_home + Vector3(ox, 0.0, oz)
-			_wk_bench_state = "stroll"
-			_wk_bench_timer = 3.5
+			# Cute happy little double-hop!
+			_wk_bench_state = "happy_hop"
+			_wk_wag_phase = 0.0
+			_wk_bench_timer = 0.90
 
 func _update_follower(delta: float) -> void:
 	if _follower_root == null or not _follower_root.visible:

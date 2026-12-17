@@ -1,0 +1,662 @@
+extends Node
+
+# Autoload singleton: AudioManager
+# Complete procedural RPG audio & music synthesizer faithfully ported from Wildbound's
+# 2D WebAudio sound.ts (22 SFX) & music.ts (6 full-arrangement looping RPG themes)!
+# Renders crisp 16-bit mono PCM AudioStreamWAV buffers with zero external audio files needed.
+
+const MIX_RATE := 22050
+const SFX_VOICE_COUNT := 10
+
+var sfx_enabled: bool = true
+var music_enabled: bool = true
+var master_volume_db: float = -4.0
+var music_volume_db: float = -10.5
+var sfx_volume_db: float = -5.5
+
+var _sfx_cache: Dictionary = {}
+var _bgm_cache: Dictionary = {}
+var _sfx_voices: Array[AudioStreamPlayer] = []
+var _sfx_voice_idx: int = 0
+var _bgm_player: AudioStreamPlayer = null
+var _current_track: String = ""
+var _overworld_track_memory: String = "village"
+var _noise_seed: int = 48271
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_bgm_player = AudioStreamPlayer.new()
+	_bgm_player.name = "BGMPlayer"
+	_bgm_player.volume_db = music_volume_db
+	add_child(_bgm_player)
+
+	for i in range(SFX_VOICE_COUNT):
+		var p := AudioStreamPlayer.new()
+		p.name = "SFXVoice_%d" % i
+		p.volume_db = sfx_volume_db
+		add_child(p)
+		_sfx_voices.append(p)
+
+# ==============================================================================
+# PUBLIC CONTROLS (MUTE / TRACK SWITCHING)
+# ==============================================================================
+func toggle_music() -> bool:
+	music_enabled = not music_enabled
+	if not music_enabled:
+		if _bgm_player:
+			_bgm_player.stop()
+	elif not _current_track.is_empty():
+		var t := _current_track
+		_current_track = ""
+		play_music(t)
+	return music_enabled
+
+func toggle_sfx() -> bool:
+	sfx_enabled = not sfx_enabled
+	if sfx_enabled:
+		confirm()
+	return sfx_enabled
+
+func play_music(track_name: String) -> void:
+	if track_name.is_empty():
+		stop_music()
+		return
+	if track_name in ["village", "route", "mystic"]:
+		_overworld_track_memory = track_name
+	if _current_track == track_name and _bgm_player != null and _bgm_player.playing:
+		return
+	_current_track = track_name
+	if not music_enabled or _bgm_player == null:
+		return
+	var stream := _get_or_build_bgm(track_name)
+	if stream == null:
+		return
+	_bgm_player.stream = stream
+	_bgm_player.volume_db = music_volume_db
+	_bgm_player.play()
+
+func resume_overworld_music() -> void:
+	play_music(_overworld_track_memory if not _overworld_track_memory.is_empty() else "village")
+
+func stop_music() -> void:
+	_current_track = ""
+	if _bgm_player != null:
+		_bgm_player.stop()
+
+# ==============================================================================
+# PUBLIC SFX API (ALL 22 SOUND CUES FROM Wildbound 2D sound.ts!)
+# ==============================================================================
+func blip() -> void:
+	_play_cached_sfx("blip", func():
+		return _build_tone_seq([[520.0, 520.0, 0.045, 0.0, "sine", 0.34]])
+	)
+
+func confirm() -> void:
+	_play_cached_sfx("confirm", func():
+		return _build_tone_seq([
+			[480.0, 480.0, 0.06, 0.0, "triangle", 0.38],
+			[680.0, 680.0, 0.09, 0.05, "triangle", 0.40],
+		])
+	)
+
+func encounter() -> void:
+	_play_cached_sfx("encounter", func():
+		return _build_tone_seq([
+			[330.0, 330.0, 0.09, 0.00, "saw", 0.34],
+			[392.0, 392.0, 0.09, 0.075, "saw", 0.36],
+			[494.0, 494.0, 0.10, 0.15, "saw", 0.38],
+			[660.0, 660.0, 0.16, 0.225, "saw", 0.42],
+		])
+	)
+
+func move_cast(vfx_type: String = "impact") -> void:
+	var key := "cast_%s" % vfx_type
+	_play_cached_sfx(key, func():
+		match vfx_type:
+			"burst":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 420.0, "f1": 160.0, "dur": 0.24, "delay": 0.0, "wave": "saw", "vol": 0.32},
+					{"kind": "noise", "dur": 0.26, "delay": 0.0, "vol": 0.30, "lp": 0.24},
+				])
+			"wave":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 260.0, "f1": 540.0, "dur": 0.26, "delay": 0.0, "wave": "sine", "vol": 0.34},
+					{"kind": "noise", "dur": 0.25, "delay": 0.02, "vol": 0.24, "lp": 0.20},
+				])
+			"spark":
+				return _build_tone_seq([
+					[880.0, 440.0, 0.06, 0.00, "square", 0.26],
+					[1320.0, 660.0, 0.08, 0.055, "square", 0.28],
+					[1760.0, 990.0, 0.09, 0.11, "saw", 0.24],
+				])
+			"leaf":
+				return _build_tone_seq([
+					[620.0, 840.0, 0.06, 0.00, "triangle", 0.30],
+					[740.0, 960.0, 0.06, 0.05, "triangle", 0.30],
+					[860.0, 1080.0, 0.08, 0.10, "triangle", 0.32],
+				])
+			"beam":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 320.0, "f1": 940.0, "dur": 0.30, "delay": 0.0, "wave": "sine", "vol": 0.34},
+					{"kind": "tone", "f0": 480.0, "f1": 1410.0, "dur": 0.28, "delay": 0.03, "wave": "triangle", "vol": 0.22},
+				])
+			"gust":
+				return _build_sfx_mix([
+					{"kind": "noise", "dur": 0.30, "delay": 0.0, "vol": 0.30, "lp": 0.18},
+					{"kind": "tone", "f0": 340.0, "f1": 620.0, "dur": 0.24, "delay": 0.02, "wave": "sine", "vol": 0.22},
+				])
+			"slash":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 920.0, "f1": 240.0, "dur": 0.15, "delay": 0.0, "wave": "saw", "vol": 0.30},
+					{"kind": "noise", "dur": 0.14, "delay": 0.01, "vol": 0.26, "lp": 0.45},
+				])
+			"rock":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 170.0, "f1": 68.0, "dur": 0.22, "delay": 0.0, "wave": "triangle", "vol": 0.46},
+					{"kind": "noise", "dur": 0.18, "delay": 0.02, "vol": 0.32, "lp": 0.16},
+				])
+			"shadow":
+				return _build_tone_seq([
+					[220.0, 145.0, 0.18, 0.00, "saw", 0.30],
+					[165.0, 98.0, 0.22, 0.09, "triangle", 0.34],
+				])
+			"bite":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 290.0, "f1": 110.0, "dur": 0.12, "delay": 0.0, "wave": "saw", "vol": 0.36},
+					{"kind": "noise", "dur": 0.09, "delay": 0.02, "vol": 0.34, "lp": 0.40},
+				])
+			"peck":
+				return _build_tone_seq([
+					[920.0, 480.0, 0.065, 0.00, "triangle", 0.34],
+					[1040.0, 560.0, 0.065, 0.065, "triangle", 0.36],
+				])
+			"frost":
+				return _build_tone_seq([
+					[1175.0, 1175.0, 0.09, 0.00, "sine", 0.26],
+					[1568.0, 1568.0, 0.10, 0.05, "sine", 0.28],
+					[2093.0, 1760.0, 0.14, 0.10, "triangle", 0.26],
+				])
+			"spore":
+				return _build_tone_seq([
+					[440.0, 587.0, 0.11, 0.00, "sine", 0.26],
+					[523.0, 698.0, 0.13, 0.08, "sine", 0.26],
+				])
+			"drain":
+				return _build_tone_seq([
+					[280.0, 420.0, 0.12, 0.00, "sine", 0.30],
+					[360.0, 540.0, 0.12, 0.09, "sine", 0.30],
+					[460.0, 690.0, 0.14, 0.18, "triangle", 0.32],
+				])
+			"buff":
+				return _build_tone_seq([
+					[440.0, 440.0, 0.08, 0.00, "triangle", 0.30],
+					[554.0, 554.0, 0.08, 0.07, "triangle", 0.32],
+					[659.0, 659.0, 0.12, 0.14, "triangle", 0.36],
+				])
+			_:
+				return _build_tone_seq([[280.0, 120.0, 0.13, 0.0, "triangle", 0.38]])
+	)
+
+func hit(super_effective: bool = false, vfx_type: String = "impact") -> void:
+	var key := "hit_%s_%s" % ["se" if super_effective else "n", vfx_type]
+	_play_cached_sfx(key, func():
+		var parts: Array = [
+			{"kind": "tone", "f0": 195.0 if super_effective else 160.0, "f1": 62.0, "dur": 0.16, "delay": 0.0, "wave": "triangle", "vol": 0.50},
+			{"kind": "noise", "dur": 0.12, "delay": 0.0, "vol": 0.36, "lp": 0.35},
+		]
+		if super_effective:
+			parts.append({"kind": "tone", "f0": 620.0, "f1": 880.0, "dur": 0.13, "delay": 0.04, "wave": "saw", "vol": 0.28})
+			parts.append({"kind": "tone", "f0": 880.0, "f1": 1175.0, "dur": 0.15, "delay": 0.11, "wave": "triangle", "vol": 0.30})
+		return _build_sfx_mix(parts)
+	)
+
+func core_shake() -> void:
+	_play_cached_sfx("core_shake", func():
+		return _build_tone_seq([
+			[320.0, 430.0, 0.09, 0.00, "sine", 0.34],
+			[430.0, 310.0, 0.09, 0.09, "sine", 0.30],
+		])
+	)
+
+func capture_success() -> void:
+	_play_cached_sfx("capture_success", func():
+		return _build_tone_seq([
+			[523.25, 523.25, 0.10, 0.00, "triangle", 0.40],
+			[659.25, 659.25, 0.10, 0.09, "triangle", 0.42],
+			[783.99, 783.99, 0.11, 0.18, "triangle", 0.44],
+			[1046.50, 1046.50, 0.26, 0.28, "triangle", 0.50],
+		])
+	)
+
+func heal() -> void:
+	_play_cached_sfx("heal", func():
+		return _build_tone_seq([
+			[440.0, 440.0, 0.11, 0.00, "sine", 0.34],
+			[554.37, 554.37, 0.11, 0.10, "sine", 0.36],
+			[659.25, 659.25, 0.12, 0.20, "sine", 0.38],
+			[880.0, 880.0, 0.26, 0.30, "sine", 0.44],
+		])
+	)
+
+func level_up() -> void:
+	_play_cached_sfx("level_up", func():
+		return _build_tone_seq([
+			[523.25, 523.25, 0.09, 0.00, "triangle", 0.40],
+			[659.25, 659.25, 0.09, 0.08, "triangle", 0.42],
+			[783.99, 783.99, 0.10, 0.16, "triangle", 0.44],
+			[1046.50, 1046.50, 0.24, 0.25, "triangle", 0.50],
+		])
+	)
+
+func skill_level_up() -> void:
+	_play_cached_sfx("skill_level_up", func():
+		return _build_tone_seq([
+			[392.0, 392.0, 0.09, 0.00, "triangle", 0.40],
+			[493.88, 493.88, 0.09, 0.085, "triangle", 0.42],
+			[587.33, 587.33, 0.10, 0.17, "triangle", 0.44],
+			[783.99, 783.99, 0.11, 0.26, "triangle", 0.46],
+			[987.77, 987.77, 0.11, 0.36, "triangle", 0.46],
+			[1174.66, 1174.66, 0.30, 0.46, "triangle", 0.52],
+		])
+	)
+
+func faint() -> void:
+	_play_cached_sfx("faint", func():
+		return _build_sfx_mix([
+			{"kind": "tone", "f0": 380.0, "f1": 150.0, "dur": 0.24, "delay": 0.00, "wave": "triangle", "vol": 0.42},
+			{"kind": "tone", "f0": 260.0, "f1": 92.0, "dur": 0.30, "delay": 0.16, "wave": "sine", "vol": 0.40},
+		])
+	)
+
+func pickup() -> void:
+	_play_cached_sfx("pickup", func():
+		return _build_tone_seq([
+			[660.0, 660.0, 0.06, 0.00, "sine", 0.34],
+			[990.0, 990.0, 0.10, 0.05, "sine", 0.36],
+		])
+	)
+
+func splash() -> void:
+	_play_cached_sfx("splash", func():
+		return _build_sfx_mix([
+			{"kind": "noise", "dur": 0.20, "delay": 0.0, "vol": 0.32, "lp": 0.26},
+			{"kind": "tone", "f0": 520.0, "f1": 210.0, "dur": 0.14, "delay": 0.02, "wave": "sine", "vol": 0.24},
+		])
+	)
+
+func fish_catch(is_trophy: bool = false) -> void:
+	var key := "fish_trophy" if is_trophy else "fish_catch"
+	_play_cached_sfx(key, func():
+		if is_trophy:
+			return _build_tone_seq([
+				[523.25, 523.25, 0.09, 0.00, "triangle", 0.42],
+				[659.25, 659.25, 0.09, 0.08, "triangle", 0.44],
+				[783.99, 783.99, 0.10, 0.16, "triangle", 0.46],
+				[1046.50, 1046.50, 0.12, 0.25, "triangle", 0.48],
+				[1318.51, 1318.51, 0.28, 0.36, "triangle", 0.52],
+			])
+		return _build_tone_seq([
+			[523.25, 523.25, 0.08, 0.00, "triangle", 0.38],
+			[659.25, 659.25, 0.08, 0.075, "triangle", 0.40],
+			[783.99, 783.99, 0.18, 0.15, "triangle", 0.44],
+		])
+	)
+
+func chest_open() -> void:
+	_play_cached_sfx("chest_open", func():
+		return _build_tone_seq([
+			[392.0, 392.0, 0.09, 0.00, "triangle", 0.38],
+			[523.25, 523.25, 0.09, 0.09, "triangle", 0.40],
+			[659.25, 659.25, 0.10, 0.18, "triangle", 0.42],
+			[783.99, 783.99, 0.24, 0.28, "triangle", 0.48],
+		])
+	)
+
+func door_creak() -> void:
+	_play_cached_sfx("door_creak", func():
+		return _build_sfx_mix([
+			{"kind": "tone", "f0": 185.0, "f1": 132.0, "dur": 0.12, "delay": 0.0, "wave": "triangle", "vol": 0.26},
+			{"kind": "noise", "dur": 0.09, "delay": 0.02, "vol": 0.14, "lp": 0.14},
+		])
+	)
+
+func village_bird() -> void:
+	_play_cached_sfx("village_bird", func():
+		return _build_tone_seq([
+			[1580.0, 2180.0, 0.065, 0.00, "sine", 0.14],
+			[1920.0, 1460.0, 0.075, 0.075, "sine", 0.12],
+			[1680.0, 2240.0, 0.070, 0.18, "sine", 0.13],
+		])
+	)
+
+func item_received() -> void:
+	_play_cached_sfx("item_received", func():
+		return _build_tone_seq([
+			[587.33, 587.33, 0.08, 0.00, "triangle", 0.38],
+			[739.99, 739.99, 0.08, 0.075, "triangle", 0.40],
+			[880.00, 880.00, 0.10, 0.15, "triangle", 0.44],
+			[1174.66, 1174.66, 0.22, 0.24, "triangle", 0.48],
+		])
+	)
+
+# ==============================================================================
+# INTERNAL SFX SYNTHESIS ENGINE (16-bit PCM AudioStreamWAV)
+# ==============================================================================
+func _play_cached_sfx(key: String, builder: Callable) -> void:
+	if not sfx_enabled or _sfx_voices.is_empty():
+		return
+	var stream: AudioStreamWAV = _sfx_cache.get(key, null)
+	if stream == null:
+		stream = builder.call()
+		if stream != null:
+			_sfx_cache[key] = stream
+	if stream == null:
+		return
+	var voice := _sfx_voices[_sfx_voice_idx % _sfx_voices.size()]
+	_sfx_voice_idx += 1
+	voice.stream = stream
+	voice.volume_db = sfx_volume_db
+	voice.play()
+
+func _build_tone_seq(notes: Array) -> AudioStreamWAV:
+	var parts: Array = []
+	for n in notes:
+		parts.append({
+			"kind": "tone",
+			"f0": float(n[0]),
+			"f1": float(n[1]),
+			"dur": float(n[2]),
+			"delay": float(n[3]),
+			"wave": str(n[4]),
+			"vol": float(n[5]),
+		})
+	return _build_sfx_mix(parts)
+
+func _build_sfx_mix(parts: Array) -> AudioStreamWAV:
+	var total_dur := 0.05
+	for p in parts:
+		total_dur = maxf(total_dur, float(p.get("delay", 0.0)) + float(p.get("dur", 0.1)))
+	var n_samples := maxi(64, int(ceil((total_dur + 0.03) * float(MIX_RATE))))
+	var buf := PackedFloat32Array()
+	buf.resize(n_samples)
+
+	for p in parts:
+		var delay_s: float = float(p.get("delay", 0.0))
+		var dur_s: float = float(p.get("dur", 0.1))
+		var vol: float = float(p.get("vol", 0.35))
+		var start_i := clampi(int(delay_s * float(MIX_RATE)), 0, n_samples - 1)
+		var count_i := mini(n_samples - start_i, maxi(1, int(dur_s * float(MIX_RATE))))
+		if str(p.get("kind", "tone")) == "noise":
+			var lp: float = clampf(float(p.get("lp", 0.30)), 0.04, 1.0)
+			var filt := 0.0
+			for i in range(count_i):
+				var u := float(i) / float(count_i)
+				var env := sin(minf(1.0, u * 16.0) * PI * 0.5) * pow(1.0 - u, 1.45)
+				filt = lerpf(filt, _next_noise(), lp)
+				buf[start_i + i] += filt * env * vol
+		else:
+			var f0: float = float(p.get("f0", 440.0))
+			var f1: float = float(p.get("f1", f0))
+			var wave: String = str(p.get("wave", "triangle"))
+			var phase := 0.0
+			for i in range(count_i):
+				var u := float(i) / float(count_i)
+				var env := sin(minf(1.0, u * 18.0) * PI * 0.5) * pow(1.0 - u, 1.35)
+				var freq := lerpf(f0, f1, u)
+				phase = fposmod(phase + freq / float(MIX_RATE), 1.0)
+				buf[start_i + i] += _sample_wave(wave, phase) * env * vol
+
+	return _float_buf_to_wav(buf, false)
+
+func _sample_wave(wave: String, p: float) -> float:
+	match wave:
+		"sine":
+			return sin(p * TAU)
+		"triangle":
+			return 4.0 * absf(p - 0.5) - 1.0
+		"square":
+			return (0.72 if p < 0.5 else -0.72)
+		"saw":
+			return (2.0 * p - 1.0) * 0.65
+		"flute":
+			return sin(p * TAU) * 0.78 + sin(p * TAU * 2.0) * 0.18 + sin(p * TAU * 3.0) * 0.04
+		"harp":
+			return sin(p * TAU) * 0.64 + sin(p * TAU * 2.0) * 0.24 + sin(p * TAU * 3.0) * 0.12
+		"brass":
+			return sin(p * TAU) * 0.45 + sin(p * TAU * 2.0) * 0.30 + sin(p * TAU * 3.0) * 0.17 + sin(p * TAU * 4.0) * 0.08
+		_:
+			return sin(p * TAU)
+
+func _next_noise() -> float:
+	_noise_seed = (_noise_seed * 1664525 + 1013904223) & 0x7fffffff
+	return (float(_noise_seed % 20001) / 10000.0) - 1.0
+
+func _float_buf_to_wav(buf: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
+	var n := buf.size()
+	var bytes := PackedByteArray()
+	bytes.resize(n * 2)
+	for i in range(n):
+		var s := clampf(buf[i], -0.96, 0.96)
+		var v := int(round(s * 32767.0))
+		bytes[i * 2] = v & 0xFF
+		bytes[i * 2 + 1] = (v >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.data = bytes
+	if loop:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = n
+	return wav
+
+# ==============================================================================
+# 6 LOOPING RPG SOUNDTRACK THEMES (EXACT MIDI ARRANGEMENTS FROM Wildbound music.ts!)
+# ==============================================================================
+func _midi_to_hz(midi: int) -> float:
+	return 440.0 * pow(2.0, float(midi - 69) / 12.0)
+
+func _get_or_build_bgm(track_name: String) -> AudioStreamWAV:
+	if _bgm_cache.has(track_name):
+		return _bgm_cache[track_name]
+	var cfg := _get_track_def(track_name)
+	var bpm: float = float(cfg["bpm"])
+	var step_s := 60.0 / bpm / 2.0 # Eighth-note steps matching music.ts
+	var melody: Array = cfg["melody"]
+	var bass: Array = cfg["bass"]
+	var arp: Array = cfg["arp"]
+	var perc: String = str(cfg.get("perc", ""))
+	var n_steps := melody.size()
+	var total_samples := maxi(256, int(round(float(n_steps) * step_s * float(MIX_RATE))))
+	var buf := PackedFloat32Array()
+	buf.resize(total_samples)
+
+	var lead_wave: String = str(cfg["lead_wave"])
+	var bass_wave: String = str(cfg["bass_wave"])
+	var arp_wave: String = str(cfg["arp_wave"])
+	var lead_vol: float = float(cfg["lead_vol"])
+	var bass_vol: float = float(cfg["bass_vol"])
+	var arp_vol: float = float(cfg["arp_vol"])
+
+	for s in range(n_steps):
+		var start_s := float(s) * step_s
+		var m_note: int = int(melody[s])
+		if m_note > 0:
+			# Sustain across trailing rests for lush singing phrasing!
+			var hold := 1
+			while s + hold < n_steps and int(melody[s + hold]) == 0 and hold < 3:
+				hold += 1
+			_mix_bgm_note(buf, total_samples, start_s, step_s * float(hold) * 0.94, _midi_to_hz(m_note), lead_wave, lead_vol, 0.018, 0.25)
+
+		var b_note: int = int(bass[s % bass.size()])
+		if b_note > 0:
+			_mix_bgm_note(buf, total_samples, start_s, step_s * 1.82, _midi_to_hz(b_note), bass_wave, bass_vol, 0.012, 0.32)
+
+		var a_note: int = int(arp[s % arp.size()])
+		if a_note > 0:
+			_mix_bgm_note(buf, total_samples, start_s, step_s * 1.15, _midi_to_hz(a_note), arp_wave, arp_vol, 0.008, 0.40)
+
+		if perc == "battle":
+			if s % 4 == 0:
+				_mix_bgm_kick(buf, total_samples, start_s, 0.24)
+			if s % 4 == 2:
+				_mix_bgm_snare(buf, total_samples, start_s, 0.14)
+			elif s % 2 == 1:
+				_mix_bgm_hat(buf, total_samples, start_s, 0.06)
+		elif perc == "route":
+			if s % 8 == 0 or s % 8 == 4:
+				_mix_bgm_kick(buf, total_samples, start_s, 0.12)
+			elif s % 4 == 2:
+				_mix_bgm_hat(buf, total_samples, start_s, 0.045)
+
+	# Gentle warm one-pole low-pass polish so melodies sound like cozy storybook acoustics (zero harsh digital buzz!)
+	var lp_alpha := 0.42 if track_name in ["village", "mystic"] else 0.55
+	var prev := 0.0
+	for i in range(total_samples):
+		prev = lerpf(prev, buf[i], lp_alpha)
+		buf[i] = prev * 0.88
+
+	var wav := _float_buf_to_wav(buf, true)
+	_bgm_cache[track_name] = wav
+	return wav
+
+func _mix_bgm_note(buf: PackedFloat32Array, total_n: int, start_s: float, dur_s: float, hz: float, wave: String, vol: float, atk_s: float, decay_pow: float) -> void:
+	var start_i := int(round(start_s * float(MIX_RATE)))
+	var count_i := maxi(16, int(round(dur_s * float(MIX_RATE))))
+	var atk_n := maxf(1.0, atk_s * float(MIX_RATE))
+	var phase := 0.0
+	for i in range(count_i):
+		var env := minf(1.0, float(i) / atk_n) * pow(maxf(0.0, 1.0 - float(i) / float(count_i)), 0.75 + decay_pow)
+		phase = fposmod(phase + hz / float(MIX_RATE), 1.0)
+		var idx := (start_i + i) % total_n
+		buf[idx] += _sample_wave(wave, phase) * env * vol
+
+func _mix_bgm_kick(buf: PackedFloat32Array, total_n: int, start_s: float, vol: float) -> void:
+	var start_i := int(round(start_s * float(MIX_RATE)))
+	var count_i := int(0.11 * float(MIX_RATE))
+	var phase := 0.0
+	for i in range(count_i):
+		var u := float(i) / float(count_i)
+		var hz := lerpf(135.0, 44.0, pow(u, 0.55))
+		phase = fposmod(phase + hz / float(MIX_RATE), 1.0)
+		var env := pow(1.0 - u, 1.8)
+		buf[(start_i + i) % total_n] += sin(phase * TAU) * env * vol
+
+func _mix_bgm_snare(buf: PackedFloat32Array, total_n: int, start_s: float, vol: float) -> void:
+	var start_i := int(round(start_s * float(MIX_RATE)))
+	var count_i := int(0.095 * float(MIX_RATE))
+	var f := 0.0
+	for i in range(count_i):
+		var u := float(i) / float(count_i)
+		f = lerpf(f, _next_noise(), 0.45)
+		var env := pow(1.0 - u, 2.2)
+		buf[(start_i + i) % total_n] += f * env * vol
+
+func _mix_bgm_hat(buf: PackedFloat32Array, total_n: int, start_s: float, vol: float) -> void:
+	var start_i := int(round(start_s * float(MIX_RATE)))
+	var count_i := int(0.038 * float(MIX_RATE))
+	for i in range(count_i):
+		var u := float(i) / float(count_i)
+		buf[(start_i + i) % total_n] += _next_noise() * pow(1.0 - u, 2.6) * vol
+
+func _get_track_def(track_name: String) -> Dictionary:
+	match track_name:
+		"village":
+			# Warm pastoral C-major storybook village flute & plucked harp (exact music.ts village theme!)
+			return {
+				"bpm": 96.0, "lead_wave": "flute", "bass_wave": "sine", "arp_wave": "harp",
+				"lead_vol": 0.24, "bass_vol": 0.18, "arp_vol": 0.13, "perc": "",
+				"melody": [
+					72, 0, 76, 79, 84, 0, 79, 0, 76, 74, 72, 0, 74, 0, 0, 0,
+					77, 0, 76, 74, 72, 0, 69, 0, 71, 72, 74, 0, 79, 0, 0, 0,
+					84, 0, 81, 79, 76, 0, 74, 72, 74, 76, 79, 0, 76, 0, 0, 0,
+					77, 0, 76, 74, 72, 0, 74, 71, 72, 0, 0, 0, 0, 0, 0, 0,
+				],
+				"bass": [
+					48, 0, 0, 0, 55, 0, 0, 0, 57, 0, 0, 0, 55, 0, 0, 0,
+					53, 0, 0, 0, 52, 0, 0, 0, 50, 0, 0, 0, 55, 0, 0, 0,
+					48, 0, 0, 0, 57, 0, 0, 0, 53, 0, 0, 0, 55, 0, 0, 0,
+					53, 0, 0, 0, 55, 0, 0, 0, 48, 0, 0, 0, 48, 0, 0, 0,
+				],
+				"arp": [
+					60, 64, 67, 64, 60, 64, 67, 64, 60, 64, 69, 64, 59, 62, 67, 62,
+					60, 65, 69, 65, 60, 64, 67, 64, 62, 65, 69, 65, 59, 62, 67, 62,
+				],
+			}
+		"route":
+			# Bright upbeat G-major wilderness hiking theme (exact music.ts route theme!)
+			return {
+				"bpm": 116.0, "lead_wave": "flute", "bass_wave": "triangle", "arp_wave": "harp",
+				"lead_vol": 0.23, "bass_vol": 0.18, "arp_vol": 0.12, "perc": "route",
+				"melody": [
+					71, 74, 79, 0, 78, 74, 76, 0, 74, 71, 72, 74, 71, 0, 0, 0,
+					69, 71, 72, 74, 76, 0, 79, 0, 78, 76, 74, 0, 74, 0, 0, 0,
+					79, 0, 81, 79, 76, 74, 76, 0, 74, 71, 72, 74, 79, 0, 0, 0,
+					76, 74, 72, 71, 69, 71, 74, 0, 71, 0, 0, 0, 0, 0, 0, 0,
+				],
+				"bass": [
+					55, 0, 59, 0, 62, 0, 59, 0, 52, 0, 55, 0, 59, 0, 55, 0,
+					48, 0, 52, 0, 55, 0, 52, 0, 50, 0, 54, 0, 57, 0, 54, 0,
+				],
+				"arp": [
+					62, 67, 71, 67, 62, 67, 71, 67, 60, 64, 67, 64, 62, 66, 69, 66,
+				],
+			}
+		"mystic":
+			# Ancient D-Dorian Guildhall / Sanctuary chimes & harp (exact music.ts mystic theme!)
+			return {
+				"bpm": 84.0, "lead_wave": "harp", "bass_wave": "sine", "arp_wave": "sine",
+				"lead_vol": 0.22, "bass_vol": 0.18, "arp_vol": 0.11, "perc": "",
+				"melody": [
+					74, 0, 0, 77, 81, 0, 79, 0, 76, 0, 74, 0, 72, 0, 0, 0,
+					74, 0, 77, 0, 81, 0, 84, 0, 81, 0, 79, 77, 76, 0, 0, 0,
+					81, 0, 79, 77, 74, 0, 72, 0, 69, 0, 72, 74, 76, 0, 0, 0,
+					77, 0, 76, 74, 72, 0, 74, 0, 74, 0, 0, 0, 0, 0, 0, 0,
+				],
+				"bass": [
+					50, 0, 0, 0, 0, 0, 0, 0, 48, 0, 0, 0, 0, 0, 0, 0,
+					45, 0, 0, 0, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0,
+				],
+				"arp": [
+					62, 65, 69, 72, 69, 65, 62, 65, 60, 64, 67, 72, 67, 64, 60, 64,
+				],
+			}
+		"battle_trainer":
+			# Driving C-Minor heroic trainer duel with brass & percussion!
+			return {
+				"bpm": 136.0, "lead_wave": "brass", "bass_wave": "saw", "arp_wave": "triangle",
+				"lead_vol": 0.23, "bass_vol": 0.19, "arp_vol": 0.11, "perc": "battle",
+				"melody": [
+					72, 0, 75, 79, 77, 0, 75, 74, 72, 0, 70, 72, 75, 0, 79, 0,
+					80, 0, 79, 77, 75, 0, 74, 72, 74, 0, 77, 79, 82, 0, 79, 0,
+					84, 0, 82, 80, 79, 0, 75, 77, 79, 0, 75, 74, 72, 0, 75, 0,
+					77, 75, 74, 72, 70, 72, 74, 75, 72, 0, 0, 0, 79, 0, 0, 0,
+				],
+				"bass": [
+					48, 48, 0, 48, 51, 0, 55, 0, 46, 46, 0, 46, 50, 0, 53, 0,
+					44, 44, 0, 44, 48, 0, 51, 0, 43, 43, 0, 43, 47, 0, 50, 0,
+				],
+				"arp": [
+					60, 63, 67, 72, 67, 63, 60, 63, 58, 62, 65, 70, 65, 62, 58, 62,
+				],
+			}
+		_:
+			# "battle_wild" — Energetic D-Minor Wildkin battle rhythm (exact music.ts battle_wild theme!)
+			return {
+				"bpm": 132.0, "lead_wave": "brass", "bass_wave": "triangle", "arp_wave": "harp",
+				"lead_vol": 0.22, "bass_vol": 0.20, "arp_vol": 0.11, "perc": "battle",
+				"melody": [
+					74, 0, 77, 81, 79, 0, 77, 76, 74, 0, 72, 74, 77, 0, 81, 0,
+					82, 0, 81, 79, 77, 0, 76, 74, 76, 0, 79, 81, 84, 0, 81, 0,
+					86, 0, 84, 82, 81, 0, 77, 79, 81, 0, 77, 76, 74, 0, 77, 0,
+					79, 77, 76, 74, 72, 74, 76, 77, 74, 0, 0, 0, 81, 0, 0, 0,
+				],
+				"bass": [
+					50, 50, 0, 50, 53, 0, 57, 0, 48, 48, 0, 48, 52, 0, 55, 0,
+					46, 46, 0, 46, 50, 0, 53, 0, 45, 45, 0, 45, 49, 0, 52, 0,
+				],
+				"arp": [
+					62, 65, 69, 74, 69, 65, 62, 65, 60, 64, 67, 72, 67, 64, 60, 64,
+				],
+			}

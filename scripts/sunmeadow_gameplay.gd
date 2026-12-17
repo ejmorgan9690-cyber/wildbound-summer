@@ -23,6 +23,8 @@ var _street_lamps: Array[Dictionary] = []
 var _window_glows: Array[Dictionary] = []
 var _tall_grass_tufts: Array[Dictionary] = []
 var _no_starter_grass_toast_cd: float = 0.0
+var _bird_chirp_timer: float = 9.0
+var _bgm_zone: String = ""
 var _talking_npc_id: String = ""
 var _barnaby_line_mesh: ImmediateMesh = null
 var _barnaby_bobber: Node3D = null
@@ -118,6 +120,8 @@ func _ready() -> void:
 	_cache_occluders_and_lamps()
 	_spawn_north_tall_grass()
 	_apply_time_of_day()
+	_bgm_zone = "village"
+	AudioManager.play_music("village")
 
 	if not bool(GameState.flags.get("seen_prologue_cutscene", false)):
 		player.face_toward_xz(Vector2(0.0, 4.0))
@@ -1170,6 +1174,7 @@ func _on_player_interact(target: Dictionary) -> void:
 	var kind: String = str(target.get("kind", ""))
 	match kind:
 		"door":
+			AudioManager.door_creak()
 			var d: Dictionary = target["door_data"]
 			GameState.current_interior_id = str(d["id"])
 			var ex: Vector2 = d["exit_xz"]
@@ -1252,6 +1257,7 @@ func _on_player_interact(target: Dictionary) -> void:
 			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 
 		"brass_reel_pickup":
+			AudioManager.item_received()
 			GameState.flags["found_brass_reel"] = true
 			GameState.add_item("brass_reel", 1)
 			GameState.save_game()
@@ -1266,6 +1272,7 @@ func _on_player_interact(target: Dictionary) -> void:
 			])
 
 		"waystone":
+			AudioManager.heal()
 			GameState.return_world_pos = player.global_position
 			if GameState.party.is_empty():
 				GameState.save_game()
@@ -1453,6 +1460,8 @@ func resume_from_interior() -> void:
 	if hud != null:
 		hud.visible = true
 		hud._refresh_top_bar()
+	_bgm_zone = "village"
+	AudioManager.play_music("village")
 
 # ==============================================================================
 # DAY / DUSK / NIGHT LIGHTING CYCLE & SUBTLE AMBIENT MOTION
@@ -1539,6 +1548,18 @@ func _process(delta: float) -> void:
 	_update_barnaby_fishing_rig(t)
 	_update_occlusion_fade(delta)
 	_update_tall_grass_sway(delta, t)
+
+	# Seamless Village <-> Northern Wilderness Hills BGM transition + occasional daytime village birdsong!
+	if player != null and (hud == null or not hud._battle_active):
+		var desired_zone := "route" if player.global_position.z < -23.0 else "village"
+		if desired_zone != _bgm_zone:
+			_bgm_zone = desired_zone
+			AudioManager.play_music(desired_zone)
+		if GameState.time_of_day == "day":
+			_bird_chirp_timer -= delta
+			if _bird_chirp_timer <= 0.0:
+				_bird_chirp_timer = randf_range(16.0, 28.0)
+				AudioManager.village_bird()
 
 	# Subtle living lantern flame & cozy hearth-lit window flicker at Dusk & Night
 	if GameState.time_of_day != "day":
