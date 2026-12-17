@@ -49,7 +49,7 @@ const NPC_OBSTACLES: Array[Vector3] = [
 	Vector3(-4.2, -1.2, 1.45), # BenchWest
 	Vector3(4.2, -1.2, 1.45),  # BenchEast
 	Vector3(0.0, 7.6, 1.55),   # Waystone
-	Vector3(4.6, 5.2, 1.40),   # Quest Notice Board
+	Vector3(-4.5, -13.2, 1.55), # South-Facing Quest Notice Board
 	Vector3(-5.4, 4.2, 1.75),  # Produce Cart
 	Vector3(-7.1, -2.2, 1.85), # StallBlueNW
 	Vector3(-3.3, -7.2, 1.85), # StallRedNNW
@@ -1060,10 +1060,10 @@ func _register_world_interactables() -> void:
 		"kind": "quest_board",
 		"id": "village_quest_board",
 		"label": "Read Sunmeadow Quest Board",
-		"pos_xz": Vector2(4.6, 5.2),
-		"walk_xz": Vector2(3.8, 5.9),
-		"ring_xz": Vector2(4.6, 5.2),
-		"click_radius": 1.6,
+		"pos_xz": Vector2(-4.5, -13.2),
+		"walk_xz": Vector2(-4.5, -11.4),
+		"ring_xz": Vector2(-4.5, -13.2),
+		"click_radius": 1.8,
 	})
 
 	# 4. Harvestable Fruit Trees (Sunapple & Blossom Peach — multi-shake with live canopy rustle & falling leaves!)

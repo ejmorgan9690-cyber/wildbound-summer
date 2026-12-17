@@ -166,6 +166,9 @@ func _get_road_polylines() -> Array:
 		# === ALL 11 UNOBSTRUCTED DOORSTEP FOOTPATHS (reaching DIRECTLY under every front step & porch — ZERO green gap!) ===
 		# 1. Wildbound Guildhall: directly under stone steps at (-10.2, -14.2)
 		[1.65, [Vector2(-6.4, -6.2), Vector2(-8.2, -10.4), Vector2(-9.6, -13.2), Vector2(-10.2, -14.8)]],
+		# 1b. Natural curving dirt footpaths branching from North Road & Guildhall Path to the South-Facing Quest Notice Board!
+		[0.98, [Vector2(-0.4, -10.6), Vector2(-2.3, -11.4), Vector2(-4.5, -11.8)]],
+		[0.98, [Vector2(-8.0, -10.2), Vector2(-6.2, -11.3), Vector2(-4.5, -11.8)]],
 		# 2. Sanctuary Lodge: directly under stone steps at (+10.3, -14.2)
 		[1.65, [Vector2(6.4, -6.2), Vector2(8.2, -10.4), Vector2(9.6, -13.2), Vector2(10.3, -14.8)]],
 		# 3. Outfitter Shop: straight north from West Road right under front door at (-15.5, -1.6)
@@ -228,6 +231,7 @@ func _bake_splat_texture() -> ImageTexture:
 		[Vector2(31.9, 5.5), 1.55],   # 10. Miller Pip's Cottage doorstep (neat threshold right at stone step!)
 		[Vector2(-16.6, 22.0), 3.0],  # 11. Sunmeadow Red Barn double-door threshold!
 		[Vector2(-15.2, 22.4), 2.5],  # Red Barn right-door flare
+		[Vector2(-4.5, -12.1), 1.45], # South-Facing Village Quest Notice Board viewing apron!
 	]
 
 	for py in range(res):
@@ -1053,8 +1057,8 @@ func _build_market_square(parent: Node3D) -> void:
 			halo.visible = false
 			lnode.add_child(halo)
 
-	# Centered Sunmeadow Daily Quest Notice Board right on the Market Square plaza rim!
-	_place_hd2d_sprite(parent, "NoticeBoard", "res://assets/sprites/prop-notice-board.png", Vector2(4.6, 5.2), 2.35, false, Vector3(1.4, 1.5, 0.6))
+	# South-Facing Sunmeadow Daily Quest Notice Board tucked in the open lawn north of the red market stall!
+	_place_hd2d_sprite(parent, "NoticeBoard", "res://assets/sprites/prop-notice-board-south.png", Vector2(-4.5, -13.2), 2.45, false, Vector3(1.8, 1.8, 0.7), -20.0)
 	_place_hd2d_sprite(parent, "SignpostE", "res://assets/sprites/prop-signpost.png", Vector2(10.8, 4.8), 2.1, false)
 
 # ==============================================================================
@@ -1521,7 +1525,7 @@ func _build_trees_and_props(parent: Node3D) -> void:
 	var scatter_pts: Array[Vector3] = [
 		# Meadow weeds, wildflowers & mossy stones across village greens & roadsides (x, z, type_idx)
 		Vector3(-21.2, -6.4, 0), Vector3(-19.0, -3.6, 3), Vector3(-12.2, -4.6, 0), Vector3(-11.4, -8.2, 3),
-		Vector3(-6.8, -14.8, 2), Vector3(-3.8, -12.4, 0), Vector3(3.6, -13.0, 3), Vector3(7.2, -15.6, 0),
+		Vector3(-6.8, -14.8, 2), Vector3(-2.6, -14.4, 0), Vector3(3.6, -13.0, 3), Vector3(7.2, -15.6, 0),
 		Vector3(12.2, -6.2, 3), Vector3(13.8, -4.2, 0), Vector3(20.6, -6.8, 2), Vector3(21.4, -2.4, 3),
 		Vector3(28.4, -11.2, 0), Vector3(29.8, -4.8, 3), Vector3(26.4, 3.8, 0), Vector3(24.0, 6.2, 2),
 		Vector3(-21.4, 4.4, 3), Vector3(-25.8, -3.4, 0), Vector3(-29.2, -9.8, 3), Vector3(-36.4, -9.2, 0),
