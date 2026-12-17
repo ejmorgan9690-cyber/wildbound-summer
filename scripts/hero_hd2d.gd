@@ -23,9 +23,9 @@ const TOOL_SHEETS := {
 	"hero-male-1": {
 		"fishing_rod": {
 			"idle_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_idle_8dir.png",
-			"idle_cell": Vector2i(640, 520),
+			"idle_cell": Vector2i(760, 600),
 			"walk_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down.png",
-			"walk_cell": Vector2i(640, 520),
+			"walk_cell": Vector2i(760, 600),
 			"cast_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_cast.png",
 			"cast_cell": Vector2i(620, 440),
 			# Calibrated exact pixel (dx_from_center, dy_from_bottom) for each of the 4 cast poses:
