@@ -128,6 +128,7 @@ func _ready() -> void:
 			hud.stop_fishing()
 	)
 	hud.fishing_state_changed.connect(_on_hud_fishing_state_changed)
+	hud.fishing_catch_visual.connect(_on_hud_fishing_catch_visual)
 	GameState.state_changed.connect(func():
 		if _player_fish_active and not GameState.is_fishing_rod_equipped():
 			hud.stop_fishing("Stowed your Fishing Rod.")
@@ -1362,6 +1363,101 @@ func _on_hud_fishing_state_changed(is_active: bool, phase: String, on_target: bo
 		_player_fish_rig.visible = is_active
 	if not is_active and player != null and is_instance_valid(player):
 		player.set_fishing_stance(false)
+
+func _on_hud_fishing_catch_visual(item_or_species_id: String, is_wildkin: bool, is_trophy: bool) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var start_w := _player_fish_water_pos + Vector3(0.0, 0.16, 0.0)
+	var end_w := player.global_position + Vector3(0.0, 1.15, 0.0)
+	var tex: Texture2D = null
+	if is_wildkin:
+		var sp_def: Dictionary = GameState.SPECIES_DB.get(item_or_species_id, {})
+		tex = GameState.load_tex(str(sp_def.get("sprite", "res://assets/sprites/puddletad.png")))
+	else:
+		tex = GameState.get_item_icon(item_or_species_id)
+	if tex == null:
+		return
+
+	# 1. Sparkling river splash burst right at the bobber!
+	var splash := CPUParticles3D.new()
+	splash.position = start_w
+	splash.amount = 18 if (is_trophy or is_wildkin) else 12
+	splash.lifetime = 0.72
+	splash.one_shot = true
+	splash.explosiveness = 0.88
+	splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	splash.emission_sphere_radius = 0.22
+	splash.direction = Vector3(0.0, 1.0, 0.0)
+	splash.spread = 48.0
+	splash.initial_velocity_min = 2.0
+	splash.initial_velocity_max = 3.8
+	splash.gravity = Vector3(0.0, -7.8, 0.0)
+	var drop_m := SphereMesh.new()
+	drop_m.radius = 0.075
+	drop_m.height = 0.11
+	var drop_mat := StandardMaterial3D.new()
+	drop_mat.albedo_color = Color(1.0, 0.90, 0.42, 0.94) if (is_trophy and not is_wildkin) else (Color(0.45, 0.92, 1.0, 0.95) if is_wildkin else Color(0.88, 0.97, 1.0, 0.92))
+	drop_mat.emission_enabled = true
+	drop_mat.emission = drop_mat.albedo_color
+	drop_mat.emission_energy_multiplier = 0.85
+	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drop_m.material = drop_mat
+	splash.mesh = drop_m
+	add_child(splash)
+	splash.emitting = true
+	get_tree().create_timer(1.1).timeout.connect(func():
+		if is_instance_valid(splash):
+			splash.queue_free()
+	)
+
+	# 2. Crisp 3D painted fish / Water Wildkin leaping out of the ripples!
+	var spr := Sprite3D.new()
+	spr.texture = tex
+	spr.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	spr.shaded = false
+	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	spr.render_priority = 42
+	var tex_h := maxf(32.0, float(tex.get_height()))
+	var desired_h := (1.30 if is_wildkin else (1.18 if is_trophy else 0.96))
+	spr.pixel_size = desired_h / tex_h
+	spr.flip_h = (end_w.x < start_w.x)
+	add_child(spr)
+	spr.global_position = start_w
+
+	var peek_and_dive := (is_wildkin and not is_trophy) # Surfaced without starter in party -> splash up & dive back!
+	var dur := 1.05 if peek_and_dive else (0.70 if is_wildkin else 0.96)
+	var peak_h := 1.65 if peek_and_dive else (1.85 if is_wildkin else 2.15)
+	var tw := create_tween()
+	tw.tween_method(func(u: float):
+		if not is_instance_valid(spr):
+			return
+		var arc_y := sin(u * PI) * peak_h
+		if peek_and_dive:
+			var p := start_w + Vector3(sin(u * PI) * 0.28, arc_y, 0.0)
+			spr.global_position = p
+			spr.scale = Vector3.ONE * (0.65 + sin(u * PI) * 0.45)
+			spr.modulate.a = clampf((1.0 - maxf(0.0, (u - 0.78) / 0.22)), 0.0, 1.0)
+		elif is_wildkin:
+			var p := start_w.lerp(start_w.lerp(end_w, 0.52), u)
+			p.y += arc_y
+			spr.global_position = p
+			spr.scale = Vector3.ONE * (0.70 + sin(minf(1.0, u * 1.4) * PI * 0.5) * 0.48)
+		else:
+			var p := start_w.lerp(end_w, u)
+			p.y += arc_y
+			spr.global_position = p
+			var wiggle := sin(u * 26.0) * 0.08
+			var sc := 0.78 + sin(u * PI) * 0.34
+			if u > 0.82:
+				sc *= clampf((1.0 - u) / 0.18, 0.15, 1.0)
+			spr.scale = Vector3(sc * (1.0 + wiggle), sc * (1.0 - wiggle * 0.5), 1.0)
+	, 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func():
+		if is_instance_valid(spr):
+			spr.queue_free()
+	)
 
 func _build_player_fishing_rig() -> void:
 	_player_fish_rig = Node3D.new()

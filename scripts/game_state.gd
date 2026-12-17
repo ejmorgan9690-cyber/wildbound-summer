@@ -579,6 +579,11 @@ func get_item_icon(item_id: String) -> Texture2D:
 			for y in range(17, 21):
 				for x in range(12, 20): img.set_pixel(x, y, accent)
 		"sunmeadow_minnow", "brook_perch", "silver_trout", "largemouth_bass", "golden_carp", "river_pike", "channel_catfish", "crimson_salmon", "tidewater_snapper", "solara_sturgeon":
+			var fish_art_path := "res://assets/sprites/fish-%s.png" % item_id
+			var fish_art := load_tex(fish_art_path)
+			if fish_art != null:
+				_item_icon_cache[item_id] = fish_art
+				return fish_art
 			var body := Color(0.40, 0.72, 0.84)
 			var belly := Color(0.86, 0.94, 0.96)
 			if item_id == "golden_carp": body = Color(0.96, 0.74, 0.16); belly = Color(1.0, 0.92, 0.58)

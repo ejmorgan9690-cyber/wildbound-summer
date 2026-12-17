@@ -20,13 +20,18 @@
 		"aether_bait": 20.0,
 		"aether_prism": 5.0,
 		"blossom_peach": 3.0,
-		"brook_perch": 1,
+		"brook_perch": 1.0,
 		"crisp_sunapple": 5.0,
+		"golden_carp": 2,
 		"herb_tonic": 3.0,
 		"honey_grub": 30.0,
+		"largemouth_bass": 1,
 		"reed_rod": 1.0,
-		"river_worm": 49,
-		"shimmer_lure": 25.0
+		"river_pike": 1,
+		"river_worm": 41,
+		"shimmer_lure": 25.0,
+		"silver_trout": 1,
+		"sunmeadow_minnow": 3
 	},
 	"outfit_bottom_name": "Classic",
 	"outfit_tint": "Color(1, 1, 1, 1)",
@@ -35,13 +40,13 @@
 	"player_name": "EJ",
 	"rank": "Unbound",
 	"return_world_pos": "Vector3(-2.4, 0, 7.6)",
-	"saved_at_unix": 1797518024.774,
+	"saved_at_unix": 1797520933.687,
 	"skills": {
 		"fishing": {
-			"level": 1.0,
+			"level": 4,
 			"name": "Fishing",
 			"unlocked": true,
-			"xp": 69
+			"xp": 281
 		},
 		"harvesting": {
 			"level": 3.0,

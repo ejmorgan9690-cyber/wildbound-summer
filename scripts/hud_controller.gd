@@ -8,6 +8,7 @@ class_name HudController
 
 signal modal_state_changed(is_open: bool)
 signal fishing_state_changed(is_active: bool, phase: String, on_target: bool)
+signal fishing_catch_visual(item_or_species_id: String, is_wildkin: bool, is_trophy: bool)
 signal time_cycle_requested
 signal zoom_delta_requested(delta_zoom: float)
 signal mobile_vector_changed(vec: Vector2)
@@ -87,11 +88,16 @@ var _fish_bait_row: HBoxContainer
 var _fish_bait_tag_lbl: Label
 var _fish_progress_bar: ProgressBar
 var _fish_status: Label
+var _fish_catch_card: PanelContainer
+var _fish_catch_icon: TextureRect
+var _fish_catch_name: Label
+var _fish_catch_meta: Label
 var _fish_active: bool = false
-var _fish_phase: String = "waiting" # "waiting" | "reeling" | "cooldown"
+var _fish_phase: String = "waiting" # "waiting" | "reeling" | "cooldown" | "wildkin_leap"
 var _fish_wait_timer: float = 0.0
 var _fish_cycle_dur: float = 3.0
 var _fish_reel_timer: float = 0.0
+var _fish_pending_wildkin: Dictionary = {}
 var _fish_spot_id: String = ""
 var _fish_spot_label: String = "Sunmeadow River"
 var _fish_session_caught: int = 0
@@ -979,6 +985,9 @@ func close_all_modals() -> void:
 	_fish_panel.visible = false
 	_fish_active = false
 	_fish_spot_id = ""
+	_fish_pending_wildkin = {}
+	if _fish_catch_card != null:
+		_fish_catch_card.visible = false
 	if _toast_panel != null:
 		_toast_panel.offset_top = 98
 		_toast_panel.offset_bottom = 172
@@ -1995,11 +2004,11 @@ func _on_skill_leveled_up(skill_id: String, new_level: int) -> void:
 func _build_fishing_overlay() -> void:
 	_fish_panel = PanelContainer.new()
 	_fish_panel.name = "ContinuousFishingDock"
-	_fish_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_fish_panel.offset_left = -265
-	_fish_panel.offset_right = 265
-	_fish_panel.offset_top = 106
-	_fish_panel.offset_bottom = 256
+	_fish_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_fish_panel.offset_left = -482
+	_fish_panel.offset_right = -14
+	_fish_panel.offset_top = 78
+	_fish_panel.offset_bottom = 228
 	_fish_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.13, 0.21, 0.93), Color(0.46, 0.84, 0.98), 14, 2))
 	_fish_panel.visible = false
 	add_child(_fish_panel)
@@ -2073,6 +2082,45 @@ func _build_fishing_overlay() -> void:
 	_fish_status.add_theme_color_override("font_color", Color(0.98, 0.94, 0.76))
 	v.add_child(_fish_status)
 
+	# Visual Catch Reveal Card (shows actual painted fish / Wildkin art + weight, length, Gold & XP!)
+	_fish_catch_card = PanelContainer.new()
+	_fish_catch_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.21, 0.30, 0.96), Color(0.56, 0.88, 0.98), 10, 2))
+	_fish_catch_card.visible = false
+	v.add_child(_fish_catch_card)
+
+	var ch := HBoxContainer.new()
+	ch.add_theme_constant_override("separation", 12)
+	ch.alignment = BoxContainer.ALIGNMENT_CENTER
+	_fish_catch_card.add_child(ch)
+
+	var icon_bg := PanelContainer.new()
+	icon_bg.custom_minimum_size = Vector2(54, 54)
+	icon_bg.add_theme_stylebox_override("panel", _make_panel_style(Color(0.05, 0.10, 0.16, 0.95), Color(0.44, 0.78, 0.94), 9, 1))
+	ch.add_child(icon_bg)
+
+	_fish_catch_icon = TextureRect.new()
+	_fish_catch_icon.custom_minimum_size = Vector2(46, 46)
+	_fish_catch_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fish_catch_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_bg.add_child(_fish_catch_icon)
+
+	var cv := VBoxContainer.new()
+	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cv.alignment = BoxContainer.ALIGNMENT_CENTER
+	cv.add_theme_constant_override("separation", 2)
+	ch.add_child(cv)
+
+	_fish_catch_name = Label.new()
+	_fish_catch_name.add_theme_font_size_override("font_size", 15)
+	_fish_catch_name.add_theme_color_override("font_color", Color(1.0, 0.96, 0.82))
+	cv.add_child(_fish_catch_name)
+
+	_fish_catch_meta = Label.new()
+	_fish_catch_meta.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_fish_catch_meta.add_theme_font_size_override("font_size", 12)
+	_fish_catch_meta.add_theme_color_override("font_color", Color(0.76, 0.94, 0.84))
+	cv.add_child(_fish_catch_meta)
+
 func _get_fishing_bite_chance() -> float:
 	var lvl: int = int(GameState.skills["fishing"]["level"])
 	var tier: int = int(_fish_rod_data.get("tier", 1))
@@ -2118,7 +2166,10 @@ func _refresh_fishing_bait_buttons() -> void:
 		GameState.active_bait_id = "none"
 
 	var b_def: Dictionary = GameState.FISHING_BAIT_DEFS.get(active_id, GameState.FISHING_BAIT_DEFS["none"])
-	_fish_bait_tag_lbl.text = str(b_def["tagline"])
+	var tag_txt := str(b_def["tagline"])
+	if GameState.party.is_empty() and float(b_def.get("fish_chance", 1.0)) < 0.99:
+		tag_txt += " • Bond a Starter to battle Wildkin!"
+	_fish_bait_tag_lbl.text = tag_txt
 	_fish_bait_tag_lbl.add_theme_color_override("font_color", b_def["accent"])
 
 	for b_id in ["none", "river_worm", "honey_grub", "shimmer_lure", "aether_bait"]:
@@ -2143,8 +2194,12 @@ func stop_fishing(toast_msg: String = "") -> void:
 	var was_active := _fish_active
 	_fish_active = false
 	_fish_spot_id = ""
+	_fish_pending_wildkin = {}
+	if _fish_catch_card != null:
+		_fish_catch_card.visible = false
 	if _fish_panel != null:
 		_fish_panel.visible = false
+		_fish_panel.offset_bottom = 228
 	if _toast_panel != null:
 		_toast_panel.offset_top = 98
 		_toast_panel.offset_bottom = 172
@@ -2152,6 +2207,20 @@ func stop_fishing(toast_msg: String = "") -> void:
 		fishing_state_changed.emit(false, "idle", false)
 	if not toast_msg.is_empty():
 		show_toast(toast_msg)
+
+func _show_fishing_catch_card(tex: Texture2D, title_txt: String, meta_txt: String, border_col: Color, bg_col: Color) -> void:
+	if _fish_catch_card == null:
+		return
+	_fish_catch_icon.texture = tex
+	_fish_catch_name.text = title_txt
+	_fish_catch_meta.text = meta_txt
+	_fish_catch_card.add_theme_stylebox_override("panel", _make_panel_style(bg_col, border_col, 10, 2))
+	_fish_catch_card.visible = true
+	_fish_panel.offset_bottom = 308
+	_fish_catch_card.pivot_offset = Vector2(215, 34)
+	_fish_catch_card.scale = Vector2(0.92, 0.92)
+	var tw := create_tween()
+	tw.tween_property(_fish_catch_card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeadow River") -> void:
 	if not GameState.has_any_fishing_rod():
@@ -2164,6 +2233,7 @@ func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeado
 	_fish_spot_id = spot_id
 	_fish_spot_label = spot_label.replace("Rippling Fishing Spot (", "").replace(")", "") if spot_label.find("(") != -1 else spot_label
 	_fish_session_caught = 0
+	_fish_pending_wildkin = {}
 	_fish_active = true
 	_fish_phase = "waiting"
 	_fish_cycle_dur = _get_fishing_cycle_duration()
@@ -2171,6 +2241,9 @@ func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeado
 	_fish_reel_timer = 0.0
 	_fish_progress_bar.value = 0.0
 	_style_bar(_fish_progress_bar, Color(0.24, 0.72, 0.94))
+	if _fish_catch_card != null:
+		_fish_catch_card.visible = false
+	_fish_panel.offset_bottom = 228
 
 	_refresh_fishing_bait_buttons()
 	_refresh_fishing_header()
@@ -2179,8 +2252,8 @@ func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeado
 	if _prompt_panel != null:
 		_prompt_panel.visible = false
 	if _toast_panel != null:
-		_toast_panel.offset_top = 264
-		_toast_panel.offset_bottom = 336
+		_toast_panel.offset_top = 152
+		_toast_panel.offset_bottom = 224
 	# Non-blocking MMO fishing: player can walk away or click elsewhere anytime to stop!
 	_set_modal_open(false)
 	fishing_state_changed.emit(true, "waiting", false)
@@ -2191,17 +2264,16 @@ func _resolve_fishing_catch() -> void:
 	var bait_id: String = GameState.active_bait_id
 	if bait_id != "none" and int(GameState.inventory.get(bait_id, 0)) <= 0:
 		bait_id = "none"
-	if bait_id != "none":
-		GameState.consume_item(bait_id, 1)
 	var bait: Dictionary = GameState.FISHING_BAIT_DEFS.get(bait_id, GameState.FISHING_BAIT_DEFS["none"])
 	var total_rarity: float = float(_fish_rod_data.get("rarity_boost", 0.0)) + float(bait.get("rarity_boost", 0.0))
 
-	GameState.flags["caught_first_fish"] = true
-
-	var can_hook_wildkin := GameState.starter_chosen
-	var catch_real_fish := (not can_hook_wildkin) or (randf() < float(bait["fish_chance"]))
+	# Roll Fish vs Water Wildkin strictly from the selected bait's exact odds!
+	var catch_real_fish := (randf() < float(bait["fish_chance"]))
 
 	if catch_real_fish:
+		if bait_id != "none":
+			GameState.consume_item(bait_id, 1)
+		GameState.flags["caught_first_fish"] = true
 		var catch_res := GameState.roll_caught_fish("sunmeadow_village", lvl, total_rarity)
 		var sp_id: String = str(catch_res["species_id"])
 		var wt_lb: float = float(catch_res["weight_lb"])
@@ -2214,24 +2286,25 @@ func _resolve_fishing_catch() -> void:
 		GameState.save_game()
 		_fish_session_caught += 1
 		var wt_str := ("%.2f lb" % wt_lb) if wt_lb < 1.0 else ("%.1f lb" % wt_lb)
-		var trophy_tag := " ★ TROPHY!" if is_trophy else ""
+		var trophy_tag := "  ★ TROPHY!" if is_trophy else ""
 		AudioManager.fish_catch(is_trophy)
+		fishing_catch_visual.emit(sp_id, false, is_trophy)
 		_refresh_fishing_bait_buttons()
 		_refresh_fishing_header()
-		_fish_status.text = "Caught %s (%.1f\") %s%s (~%dG • +%d XP) — Waiting for next bite..." % [wt_str, len_in, str(catch_res["name"]), trophy_tag, sell_g, xp_gain]
+		_show_fishing_catch_card(
+			GameState.get_item_icon(sp_id),
+			"%s%s" % [str(catch_res["name"]), trophy_tag],
+			"%s  •  %.1f\"  •  ~%d Gold  •  +%d Fishing XP" % [wt_str, len_in, sell_g, xp_gain],
+			Color(1.0, 0.84, 0.28) if is_trophy else Color(0.46, 0.88, 0.72),
+			Color(0.22, 0.18, 0.08, 0.96) if is_trophy else Color(0.09, 0.21, 0.28, 0.96)
+		)
+		_fish_status.text = "Reeled in! Line stays cast — waiting for your next bite..."
 		_fish_phase = "cooldown"
-		_fish_wait_timer = 1.05
+		_fish_wait_timer = 1.15
 		_fish_progress_bar.value = 100.0
 		_style_bar(_fish_progress_bar, Color(0.28, 0.86, 0.56))
 		fishing_state_changed.emit(true, "waiting", false)
 	else:
-		var xp_gain: int = 28 + mini(24, lvl * 3)
-		var bonus_gold := 0
-		if randf() < minf(0.26, 0.08 + float(lvl) * 0.025):
-			bonus_gold = 35 + lvl * 18
-			GameState.gold += bonus_gold
-		GameState.add_skill_xp("fishing", xp_gain)
-		GameState.save_game()
 		# Exact 2D Sunmeadow River water encounters (maps.ts: puddletad Lv.1-2, dewsnail Lv.1-2, nibblefin Lv.2-3 at Fish Lv.2+)
 		var water_pool: Array[Dictionary] = [
 			{"id": "puddletad", "w": 45, "min_l": 1, "max_l": 2},
@@ -2251,10 +2324,58 @@ func _resolve_fishing_catch() -> void:
 				picked_w = wp
 				break
 		var sp_id: String = str(picked_w["id"])
-		var extra_g := (" (+%dG sunken pouch!)" % bonus_gold) if bonus_gold > 0 else ""
-		stop_fishing()
-		show_toast("Hooked a wild %s%s!" % [GameState.SPECIES_DB[sp_id]["name"], extra_g])
-		start_wild_battle(sp_id, randi_range(int(picked_w["min_l"]), int(picked_w["max_l"])))
+		var sp_def: Dictionary = GameState.SPECIES_DB[sp_id]
+		var sp_name: String = str(sp_def["name"])
+		var sp_tex: Texture2D = GameState.load_tex(str(sp_def["sprite"]))
+
+		# If player hasn't bonded with a starter Wildkin yet, show the Wildkin splash & dive WITHOUT wasting bait!
+		if GameState.party.is_empty():
+			AudioManager.splash()
+			fishing_catch_visual.emit(sp_id, true, false)
+			_show_fishing_catch_card(
+				sp_tex,
+				"Wild %s Surfaced!" % sp_name,
+				"Darted back under! Bond with a starter in the NW Guildhall to battle & catch aquatic Wildkin (bait saved).",
+				Color(0.98, 0.72, 0.28),
+				Color(0.22, 0.15, 0.08, 0.96)
+			)
+			_fish_status.text = "No starter Wildkin in party yet — bond with one in the NW Guildhall to battle hooked Wildkin!"
+			_fish_phase = "cooldown"
+			_fish_wait_timer = 1.65
+			_fish_progress_bar.value = 100.0
+			_style_bar(_fish_progress_bar, Color(0.96, 0.68, 0.26))
+			fishing_state_changed.emit(true, "waiting", false)
+			return
+
+		if bait_id != "none":
+			GameState.consume_item(bait_id, 1)
+		GameState.flags["caught_first_fish"] = true
+		var xp_gain: int = 28 + mini(24, lvl * 3)
+		var bonus_gold := 0
+		if randf() < minf(0.26, 0.08 + float(lvl) * 0.025):
+			bonus_gold = 35 + lvl * 18
+			GameState.gold += bonus_gold
+		GameState.add_skill_xp("fishing", xp_gain)
+		GameState.save_game()
+		var wk_lvl := randi_range(int(picked_w["min_l"]), int(picked_w["max_l"]))
+		var extra_g := ("  •  +%dG sunken pouch!" % bonus_gold) if bonus_gold > 0 else ""
+		AudioManager.fish_catch(true)
+		fishing_catch_visual.emit(sp_id, true, true)
+		_refresh_fishing_bait_buttons()
+		_refresh_fishing_header()
+		_show_fishing_catch_card(
+			sp_tex,
+			"HOOKED WILD %s (Lv.%d)!" % [sp_name.to_upper(), wk_lvl],
+			"Water Wildkin leaping from the river! +%d Fishing XP%s" % [xp_gain, extra_g],
+			Color(0.36, 0.88, 1.0),
+			Color(0.08, 0.20, 0.34, 0.98)
+		)
+		_fish_status.text = "A wild %s burst out of the ripples! Entering battle..." % sp_name
+		_fish_pending_wildkin = {"species_id": sp_id, "level": wk_lvl, "name": sp_name, "extra_g": extra_g}
+		_fish_phase = "wildkin_leap"
+		_fish_wait_timer = 0.72
+		_fish_progress_bar.value = 100.0
+		_style_bar(_fish_progress_bar, Color(0.32, 0.86, 1.0))
 
 # ==============================================================================
 # TURN-BASED WILDKIN BATTLE OVERLAY (EXACT 2D BattleView.tsx PORT!)
@@ -3498,6 +3619,15 @@ func _process(delta: float) -> void:
 			_fish_reel_timer -= delta
 			if _fish_reel_timer <= 0.0:
 				_resolve_fishing_catch()
+				return
+		elif _fish_phase == "wildkin_leap":
+			_fish_wait_timer -= delta
+			if _fish_wait_timer <= 0.0:
+				var pw := _fish_pending_wildkin
+				stop_fishing()
+				if not pw.is_empty():
+					show_toast("Hooked a wild %s%s!" % [str(pw["name"]), str(pw.get("extra_g", ""))])
+					start_wild_battle(str(pw["species_id"]), int(pw["level"]))
 				return
 		elif _fish_phase == "cooldown":
 			_fish_wait_timer -= delta
