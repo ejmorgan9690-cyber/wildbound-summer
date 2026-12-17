@@ -54,6 +54,54 @@ const ROD_IDLE_8DIR_CELL := {
 	"left": 6,
 	"down_left": 7,
 }
+# Exact pixel-measured (dx_from_center, dy_from_bottom) of the whip tip & reel hub across all 8 over-the-shoulder directions
+const ROD_IDLE_TIPS := {
+	"down": Vector2(257.0, 492.0),
+	"down_right": Vector2(236.0, 492.0),
+	"right": Vector2(-246.0, 511.0),
+	"up_right": Vector2(-223.0, 542.0),
+	"up": Vector2(-258.0, 492.0),
+	"up_left": Vector2(-258.0, 492.0),
+	"left": Vector2(258.0, 489.0),
+	"down_left": Vector2(225.0, 540.0),
+}
+# Exact open-air mid-shaft gleam anchor (72% up the diagonal rod — safely outside hero's face/neck in ALL 8 directions!)
+const ROD_IDLE_REELS := {
+	"down": Vector2(182.0, 444.0),
+	"down_right": Vector2(165.0, 444.0),
+	"right": Vector2(-175.0, 456.0),
+	"up_right": Vector2(-156.0, 482.0),
+	"up": Vector2(-182.0, 444.0),
+	"up_left": Vector2(-182.0, 444.0),
+	"left": Vector2(182.0, 442.0),
+	"down_left": Vector2(158.0, 480.0),
+}
+const ROD_CAST_REELS := [Vector2(88.0, 294.0), Vector2(118.0, 296.0), Vector2(138.0, 304.0), Vector2(68.0, 302.0)]
+
+# All 20 Solara Fishing Rods — Hand-crafted in-hand material palette, reel accent, metallic finish & prestige VFX!
+# T1-T12: Grounded woods, bone, metals & coral (NO glow). T13-T20: Subtle -> mythic animated prestige auras & motes!
+const ROD_VISUAL_STYLES := {
+	"reed_rod":         {"shaft": Color(0.70, 0.57, 0.36), "reel": Color(0.76, 0.62, 0.34), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.00, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"bamboo_rod":       {"shaft": Color(0.68, 0.72, 0.30), "reel": Color(0.32, 0.56, 0.28), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.00, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"ashwood_rod":      {"shaft": Color(0.84, 0.74, 0.54), "reel": Color(0.42, 0.44, 0.48), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.05, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"willow_rod":       {"shaft": Color(0.42, 0.66, 0.28), "reel": Color(0.86, 0.72, 0.28), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.08, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"cedar_rod":        {"shaft": Color(0.64, 0.30, 0.16), "reel": Color(0.76, 0.48, 0.24), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.10, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"riverbone_rod":    {"shaft": Color(0.92, 0.89, 0.76), "reel": Color(0.82, 0.74, 0.52), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.12, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"coppertip_rod":    {"shaft": Color(0.46, 0.26, 0.18), "reel": Color(0.92, 0.52, 0.32), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.35, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"silverstream_rod": {"shaft": Color(0.46, 0.74, 0.96), "reel": Color(0.88, 0.93, 0.98), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.55, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"ironwood_rod":     {"shaft": Color(0.32, 0.30, 0.34), "reel": Color(0.64, 0.68, 0.74), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.48, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"amberfin_rod":     {"shaft": Color(0.88, 0.52, 0.14), "reel": Color(1.00, 0.76, 0.18), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.42, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"brassweave_rod":   {"shaft": Color(0.76, 0.58, 0.24), "reel": Color(0.94, 0.78, 0.34), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.58, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"coralspine_rod":   {"shaft": Color(0.94, 0.38, 0.38), "reel": Color(0.96, 0.88, 0.80), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.25, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"tidecaller_rod":   {"shaft": Color(0.42, 0.26, 0.78), "reel": Color(0.80, 0.44, 1.00), "glow": Color(0.68, 0.38, 1.00), "metal": 0.50, "gstr": 0.42, "fx": 1.0, "tip_s": 0.24, "reel_s": 0.18, "motes": 6,  "orbit": 0, "light": 0.00},
+	"stormglass_rod":   {"shaft": Color(0.38, 0.88, 0.94), "reel": Color(0.66, 0.96, 1.00), "glow": Color(0.28, 0.94, 1.00), "metal": 0.62, "gstr": 0.58, "fx": 2.0, "tip_s": 0.28, "reel_s": 0.20, "motes": 8,  "orbit": 0, "light": 0.00},
+	"mythril_rod":      {"shaft": Color(0.76, 0.88, 1.00), "reel": Color(0.94, 0.97, 1.00), "glow": Color(0.72, 0.88, 1.00), "metal": 0.72, "gstr": 0.52, "fx": 1.0, "tip_s": 0.26, "reel_s": 0.18, "motes": 8,  "orbit": 0, "light": 0.00},
+	"sunforged_rod":    {"shaft": Color(0.96, 0.64, 0.18), "reel": Color(1.00, 0.84, 0.26), "glow": Color(1.00, 0.76, 0.22), "metal": 0.68, "gstr": 0.68, "fx": 1.0, "tip_s": 0.32, "reel_s": 0.24, "motes": 10, "orbit": 0, "light": 0.42},
+	"grandmaster_rod":  {"shaft": Color(0.24, 0.20, 0.30), "reel": Color(0.86, 0.44, 1.00), "glow": Color(0.82, 0.46, 1.00), "metal": 0.65, "gstr": 0.78, "fx": 1.0, "tip_s": 0.34, "reel_s": 0.28, "motes": 12, "orbit": 0, "light": 0.52},
+	"leviathan_rod":    {"shaft": Color(0.14, 0.64, 0.72), "reel": Color(0.32, 0.96, 0.92), "glow": Color(0.22, 0.96, 0.90), "metal": 0.58, "gstr": 0.86, "fx": 3.0, "tip_s": 0.38, "reel_s": 0.30, "motes": 14, "orbit": 0, "light": 0.62},
+	"celestial_rod":    {"shaft": Color(0.72, 0.78, 0.94), "reel": Color(1.00, 0.86, 0.42), "glow": Color(0.82, 0.88, 1.00), "metal": 0.76, "gstr": 0.92, "fx": 4.0, "tip_s": 0.40, "reel_s": 0.30, "motes": 15, "orbit": 1, "light": 0.70},
+	"solara_apex_rod":  {"shaft": Color(1.00, 0.90, 0.56), "reel": Color(0.34, 0.94, 1.00), "glow": Color(1.00, 0.86, 0.34), "metal": 0.82, "gstr": 1.10, "fx": 5.0, "tip_s": 0.48, "reel_s": 0.34, "motes": 18, "orbit": 2, "light": 0.86},
+}
 const ROD_WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down.png", "frames": 6, "flip": false},
 	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down_right.png", "frames": 4, "flip": false},
@@ -113,10 +161,27 @@ var _preview_flat: bool = false
 var _dir8: String = "down"
 var _state: String = "Idle" # "Idle" | "Walk" | "Run" | "Sit" | "Fish"
 var _active_tool_kind: String = "" # "" | "fishing_rod" | future "axe" | "pickaxe"
+var _active_rod_id: String = "reed_rod"
 var _is_fishing: bool = false
 var _walk_phase: float = 0.0
 var _idle_time: float = 0.0
 var _lean_z: float = 0.0
+var _vfx_time: float = 0.0
+
+# 3D Prestige Rod VFX Rig (T13-T20 animated tip starburst, reel crystal glow, floating motes, orbiting celestial/Solara stars!)
+var _rod_vfx_root: Node3D
+var _rod_tip_anchor: Node3D
+var _rod_reel_anchor: Node3D
+var _rod_tip_halo: Sprite3D
+var _rod_tip_core: Sprite3D
+var _rod_reel_halo: Sprite3D
+var _rod_motes: CPUParticles3D
+var _rod_orbit_root: Node3D
+var _rod_orbit_a: Sprite3D
+var _rod_orbit_b: Sprite3D
+var _rod_aura_light: OmniLight3D
+var _star_tex: ImageTexture
+var _glow_dot_tex: ImageTexture
 
 func _ready() -> void:
 	_sprite = Sprite3D.new()
@@ -173,8 +238,252 @@ func _ready() -> void:
 	_shadow_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_shadow_disc)
 
+	_build_rod_prestige_rig()
 	_apply_dye_uniforms()
+	_apply_rod_style_uniforms()
 	_apply_frame()
+
+func _make_starburst_tex(sz: int = 64, sharp_rays: bool = true) -> ImageTexture:
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := float(sz) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var nx := (float(x) + 0.5 - half) / half
+			var ny := (float(y) + 0.5 - half) / half
+			var r := sqrt(nx * nx + ny * ny)
+			var halo := pow(clampf(1.0 - r, 0.0, 1.0), 2.3) * 0.65
+			var core := pow(clampf(1.0 - r * 2.2, 0.0, 1.0), 2.0) * 0.95
+			var rays := 0.0
+			if sharp_rays:
+				var rx := exp(-absf(ny) * 14.0) * pow(clampf(1.0 - absf(nx), 0.0, 1.0), 1.6)
+				var ry := exp(-absf(nx) * 14.0) * pow(clampf(1.0 - absf(ny), 0.0, 1.0), 1.6)
+				var d1 := exp(-absf(nx - ny) * 16.0) * pow(clampf(1.0 - r * 1.35, 0.0, 1.0), 1.8) * 0.48
+				var d2 := exp(-absf(nx + ny) * 16.0) * pow(clampf(1.0 - r * 1.35, 0.0, 1.0), 1.8) * 0.48
+				rays = clampf(rx + ry + d1 + d2, 0.0, 1.0) * 0.92
+			var a := clampf(halo + core + rays, 0.0, 1.0)
+			var w := clampf(core + rays * 0.7, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 0.98 + 0.02 * w, 0.94 + 0.06 * w, a))
+	return ImageTexture.create_from_image(img)
+
+func _build_rod_prestige_rig() -> void:
+	_star_tex = _make_starburst_tex(64, true)
+	_glow_dot_tex = _make_starburst_tex(32, false)
+
+	_rod_vfx_root = Node3D.new()
+	_rod_vfx_root.name = "RodPrestigeVFX"
+	_rod_vfx_root.visible = false
+	_sprite.add_child(_rod_vfx_root)
+
+	_rod_tip_anchor = Node3D.new()
+	_rod_tip_anchor.name = "TipAnchor"
+	_rod_vfx_root.add_child(_rod_tip_anchor)
+
+	_rod_reel_anchor = Node3D.new()
+	_rod_reel_anchor.name = "ReelAnchor"
+	_rod_vfx_root.add_child(_rod_reel_anchor)
+
+	_rod_tip_halo = Sprite3D.new()
+	_rod_tip_halo.texture = _star_tex
+	_rod_tip_halo.pixel_size = 0.011
+	_rod_tip_halo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_rod_tip_halo.shaded = false
+	_rod_tip_halo.no_depth_test = false
+	_rod_tip_halo.render_priority = 4
+	_rod_tip_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_texture = _star_tex
+	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	hmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	hmat.vertex_color_use_as_albedo = true
+	_rod_tip_halo.material_override = hmat
+	_rod_tip_anchor.add_child(_rod_tip_halo)
+
+	_rod_tip_core = Sprite3D.new()
+	_rod_tip_core.texture = _glow_dot_tex
+	_rod_tip_core.pixel_size = 0.010
+	_rod_tip_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rod_tip_core.material_override = hmat.duplicate()
+	(_rod_tip_core.material_override as StandardMaterial3D).albedo_texture = _glow_dot_tex
+	_rod_tip_anchor.add_child(_rod_tip_core)
+
+	_rod_reel_halo = Sprite3D.new()
+	_rod_reel_halo.texture = _glow_dot_tex
+	_rod_reel_halo.pixel_size = 0.010
+	_rod_reel_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rod_reel_halo.material_override = _rod_tip_core.material_override.duplicate()
+	_rod_reel_anchor.add_child(_rod_reel_halo)
+
+	# Delicate orbiting celestial / Solara Apex sparkles around the upper rod tip!
+	_rod_orbit_root = Node3D.new()
+	_rod_orbit_root.visible = false
+	_rod_tip_anchor.add_child(_rod_orbit_root)
+	_rod_orbit_a = Sprite3D.new()
+	_rod_orbit_a.texture = _star_tex
+	_rod_orbit_a.pixel_size = 0.0045
+	_rod_orbit_a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rod_orbit_a.material_override = hmat.duplicate()
+	_rod_orbit_root.add_child(_rod_orbit_a)
+	_rod_orbit_b = Sprite3D.new()
+	_rod_orbit_b.texture = _star_tex
+	_rod_orbit_b.pixel_size = 0.0040
+	_rod_orbit_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rod_orbit_b.material_override = hmat.duplicate()
+	_rod_orbit_root.add_child(_rod_orbit_b)
+
+	# Soft floating prestige motes rising gently from the rod tip!
+	_rod_motes = CPUParticles3D.new()
+	_rod_motes.emitting = false
+	_rod_motes.amount = 10
+	_rod_motes.lifetime = 0.95
+	_rod_motes.randomness = 0.45
+	_rod_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_rod_motes.emission_sphere_radius = 0.14
+	_rod_motes.direction = Vector3(0.0, 1.0, 0.0)
+	_rod_motes.spread = 55.0
+	_rod_motes.initial_velocity_min = 0.14
+	_rod_motes.initial_velocity_max = 0.38
+	_rod_motes.gravity = Vector3(0.0, 0.10, 0.0)
+	_rod_motes.scale_amount_min = 0.65
+	_rod_motes.scale_amount_max = 1.25
+	var pm := QuadMesh.new()
+	pm.size = Vector2(0.11, 0.11)
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_texture = _star_tex
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	pmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	pmat.vertex_color_use_as_albedo = true
+	pm.material = pmat
+	_rod_motes.mesh = pm
+	_rod_tip_anchor.add_child(_rod_motes)
+
+	_rod_aura_light = OmniLight3D.new()
+	_rod_aura_light.visible = false
+	_rod_aura_light.omni_range = 3.2
+	_rod_aura_light.light_energy = 0.55
+	_rod_aura_light.shadow_enabled = false
+	_rod_tip_anchor.add_child(_rod_aura_light)
+
+func _get_rod_style() -> Dictionary:
+	return ROD_VISUAL_STYLES.get(_active_rod_id, ROD_VISUAL_STYLES["reed_rod"])
+
+func _apply_rod_style_uniforms() -> void:
+	var st: Dictionary = _get_rod_style()
+	if _outfit_mat != null:
+		_outfit_mat.set_shader_parameter("rod_shaft_col", st["shaft"])
+		_outfit_mat.set_shader_parameter("rod_reel_col", st["reel"])
+		_outfit_mat.set_shader_parameter("rod_glow_col", st["glow"])
+		_outfit_mat.set_shader_parameter("rod_metallic", float(st["metal"]))
+		_outfit_mat.set_shader_parameter("rod_glow_strength", float(st["gstr"]))
+		_outfit_mat.set_shader_parameter("rod_fx_style", float(st["fx"]))
+	if _rod_vfx_root == null:
+		return
+	var gstr := float(st["gstr"])
+	var glow_c: Color = st["glow"]
+	var reel_c: Color = st["reel"]
+	var has_fx := gstr > 0.01
+	var tip_s := float(st["tip_s"])
+	var reel_s := float(st["reel_s"])
+	_rod_tip_halo.scale = Vector3.ONE * maxf(0.01, tip_s * 1.45)
+	_rod_tip_core.scale = Vector3.ONE * maxf(0.01, tip_s * 1.15)
+	_rod_reel_halo.scale = Vector3.ONE * maxf(0.01, reel_s * 1.30)
+	if _rod_tip_halo.material_override is StandardMaterial3D:
+		(_rod_tip_halo.material_override as StandardMaterial3D).albedo_color = Color(glow_c.r, glow_c.g, glow_c.b, 0.88)
+	if _rod_tip_core.material_override is StandardMaterial3D:
+		(_rod_tip_core.material_override as StandardMaterial3D).albedo_color = Color(minf(1.0, glow_c.r + 0.25), minf(1.0, glow_c.g + 0.25), minf(1.0, glow_c.b + 0.25), 0.72)
+	if _rod_reel_halo.material_override is StandardMaterial3D:
+		(_rod_reel_halo.material_override as StandardMaterial3D).albedo_color = Color(reel_c.r, reel_c.g, reel_c.b, 0.74)
+
+	var m_cnt := int(st["motes"])
+	if m_cnt > 0:
+		_rod_motes.amount = m_cnt
+		_rod_motes.color = Color(glow_c.r, glow_c.g, glow_c.b, 0.92)
+		if int(st["orbit"]) == 2:
+			# Solara Apex dual-color prismatic gold-to-cyan motes!
+			var grad := Gradient.new()
+			grad.set_color(0, Color(1.0, 0.92, 0.45, 0.95))
+			grad.add_point(0.5, Color(0.36, 0.96, 1.0, 0.85))
+			grad.set_color(1, Color(1.0, 0.96, 0.70, 0.0))
+			_rod_motes.color_ramp = grad
+		else:
+			var grad2 := Gradient.new()
+			grad2.set_color(0, Color(minf(1.0, glow_c.r + 0.2), minf(1.0, glow_c.g + 0.2), minf(1.0, glow_c.b + 0.2), 0.95))
+			grad2.set_color(1, Color(glow_c.r, glow_c.g, glow_c.b, 0.0))
+			_rod_motes.color_ramp = grad2
+	var orb := int(st["orbit"])
+	_rod_orbit_root.visible = (orb > 0)
+	if orb == 1:
+		(_rod_orbit_a.material_override as StandardMaterial3D).albedo_color = Color(0.88, 0.94, 1.0, 0.95)
+		(_rod_orbit_b.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.90, 0.48, 0.92)
+	elif orb == 2:
+		(_rod_orbit_a.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.88, 0.36, 0.98)
+		(_rod_orbit_b.material_override as StandardMaterial3D).albedo_color = Color(0.32, 0.96, 1.0, 0.98)
+	var le := float(st["light"])
+	_rod_aura_light.visible = has_fx and le > 0.01
+	_rod_aura_light.light_color = glow_c
+	_rod_aura_light.light_energy = le
+
+func _update_rod_prestige_vfx(delta: float) -> void:
+	if _rod_vfx_root == null:
+		return
+	var st: Dictionary = _get_rod_style()
+	var holding := (_is_fishing or _active_tool_kind == "fishing_rod") and _state != "Sit" and not _preview_flat
+	var show_fx := holding and float(st["gstr"]) > 0.01
+	_rod_vfx_root.visible = show_fx
+	_rod_motes.emitting = show_fx and int(st["motes"]) > 0
+	if not show_fx:
+		return
+	_vfx_time += delta
+	var px_size := WORLD_STAND_H / float(CELL_H)
+	var tip_px := Vector2(257.0, 492.0)
+	var reel_px := Vector2(-14.0, 326.0)
+	var flip_h := false
+	if _is_fishing or _state == "Fish":
+		var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
+		var cc: Array = CAST_CELL.get(_dir8, [0, false])
+		var idx := int(cc[0])
+		flip_h = bool(cc[1])
+		if preset_tools.has("fishing_rod"):
+			var tips: Array = preset_tools["fishing_rod"].get("cast_tips", [])
+			if idx >= 0 and idx < tips.size():
+				tip_px = tips[idx]
+		if idx >= 0 and idx < ROD_CAST_REELS.size():
+			reel_px = ROD_CAST_REELS[idx]
+	else:
+		tip_px = ROD_IDLE_TIPS.get(_dir8, Vector2(257.0, 492.0))
+		reel_px = ROD_IDLE_REELS.get(_dir8, Vector2(-14.0, 326.0))
+		flip_h = false
+
+	var tx := (-tip_px.x if flip_h else tip_px.x) * px_size
+	var ty := tip_px.y * px_size
+	var rx := (-reel_px.x if flip_h else reel_px.x) * px_size
+	var ry := reel_px.y * px_size
+	_rod_tip_anchor.position = Vector3(tx, ty, 0.045)
+	_rod_reel_anchor.position = Vector3(rx, ry, 0.045)
+
+	var tip_s := float(st["tip_s"])
+	var fx_id := float(st["fx"])
+	var pulse := 0.88 + sin(_vfx_time * 4.2) * 0.16
+	if fx_id > 1.5 and fx_id < 2.5:
+		# Stormglass crisp electric flicker!
+		pulse = 0.78 + pow(absf(sin(_vfx_time * 11.0)), 3.0) * 0.45
+	elif fx_id > 4.5:
+		# Solara Apex radiant breathing sun-crest!
+		pulse = 0.94 + sin(_vfx_time * 3.8) * 0.20
+	_rod_tip_halo.scale = Vector3.ONE * (tip_s * 0.88 * pulse)
+	_rod_tip_core.scale = Vector3.ONE * (tip_s * 0.56 * (0.92 + sin(_vfx_time * 5.6) * 0.12))
+	_rod_reel_halo.scale = Vector3.ONE * (float(st["reel_s"]) * 0.58 * (0.86 + sin(_vfx_time * 3.4 + 1.2) * 0.18))
+
+	if _rod_orbit_root.visible:
+		var ang := _vfx_time * (2.6 if int(st["orbit"]) == 2 else 2.1)
+		var rad := 0.18 if int(st["orbit"]) == 2 else 0.15
+		_rod_orbit_a.position = Vector3(cos(ang) * rad, sin(ang) * rad * 0.72, sin(ang) * 0.05)
+		_rod_orbit_b.position = Vector3(cos(ang + PI) * rad, sin(ang + PI) * rad * 0.72, sin(ang + PI) * 0.05)
 
 func _get_tex(path: String) -> Texture2D:
 	if _tex_cache.has(path):
@@ -236,6 +545,14 @@ func set_active_tool_kind(tool_kind: String) -> void:
 	if tool_kind != _active_tool_kind:
 		_active_tool_kind = tool_kind
 		_apply_frame()
+		_update_rod_prestige_vfx(0.0)
+
+func set_active_rod_id(rod_id: String) -> void:
+	var eff := rod_id if ROD_VISUAL_STYLES.has(rod_id) else "reed_rod"
+	if eff != _active_rod_id:
+		_active_rod_id = eff
+		_apply_rod_style_uniforms()
+		_update_rod_prestige_vfx(0.0)
 
 func set_fishing_pose(enabled: bool) -> void:
 	if enabled != _is_fishing:
@@ -314,12 +631,14 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		_sprite.scale = _sprite.scale.lerp(Vector3.ONE, clampf(delta * 14.0, 0.0, 1.0))
 		_shadow_disc.visible = not _preview_flat
 		_update_held_tool_pose(sin((_walk_phase / float(n_frames)) * TAU) * 5.0)
+		_update_rod_prestige_vfx(delta)
 	elif _state == "Sit":
 		_sprite.position.y = -0.02
 		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, 0.0)
 		_sprite.scale = Vector3.ONE
 		_shadow_disc.visible = false
 		_update_held_tool_pose(0.0)
+		_update_rod_prestige_vfx(delta)
 	else:
 		# Subtle living breathing idle
 		_idle_time += delta
@@ -330,6 +649,7 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, _lean_z)
 		_shadow_disc.visible = (not _preview_flat) and (_state != "Sit")
 		_update_held_tool_pose(sin(_idle_time * 2.4) * 1.2)
+		_update_rod_prestige_vfx(delta)
 
 func _dir8_to_dir4(d8: String) -> String:
 	match d8:
@@ -405,13 +725,16 @@ func _apply_frame() -> void:
 	if (_is_fishing or _active_tool_kind == "fishing_rod") and _state != "Sit" and preset_tools.has("fishing_rod"):
 		var fdata: Dictionary = preset_tools["fishing_rod"]
 		var tex_t: Texture2D = null
+		var mask_t: Texture2D = null
 		var cw := 540
 		var ch := 440
 		var col_idx := 0
 		var flip_h_t := false
 
 		if _is_fishing or _state == "Fish":
-			tex_t = _get_tex(str(fdata["cast_path"]))
+			var cp := str(fdata["cast_path"])
+			tex_t = _get_tex(cp)
+			mask_t = _get_tex(cp.replace(".png", "_mask.png"))
 			var csz: Vector2i = fdata["cast_cell"]
 			cw = csz.x; ch = csz.y
 			var cc: Array = CAST_CELL.get(_dir8, [0, false])
@@ -419,14 +742,18 @@ func _apply_frame() -> void:
 			flip_h_t = bool(cc[1])
 		elif _state == "Walk" or _state == "Run":
 			var rinfo: Dictionary = ROD_WALK_SHEETS.get(_dir8, ROD_WALK_SHEETS["down"])
-			tex_t = _get_tex(str(rinfo["path"]))
+			var wp := str(rinfo["path"])
+			tex_t = _get_tex(wp)
+			mask_t = _get_tex(wp.replace(".png", "_mask.png"))
 			var wsz: Vector2i = fdata["walk_cell"]
 			cw = wsz.x; ch = wsz.y
 			var n_frames: int = int(rinfo["frames"])
 			col_idx = int(floor(_walk_phase)) % n_frames
 			flip_h_t = bool(rinfo["flip"])
 		else:
-			tex_t = _get_tex(str(fdata["idle_path"]))
+			var ip := str(fdata["idle_path"])
+			tex_t = _get_tex(ip)
+			mask_t = _get_tex(ip.replace(".png", "_mask.png"))
 			var isz: Vector2i = fdata["idle_cell"]
 			cw = isz.x; ch = isz.y
 			col_idx = int(ROD_IDLE_8DIR_CELL.get(_dir8, 0))
@@ -444,10 +771,18 @@ func _apply_frame() -> void:
 			if _outfit_mat != null:
 				_outfit_mat.set_shader_parameter("sprite_tex", tex_t)
 				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(col_idx * cw) / tw_t, 0.0, float(cw) / tw_t, float(ch) / th_t))
+				_outfit_mat.set_shader_parameter("rod_enabled", 1.0 if mask_t != null else 0.0)
+				if mask_t != null:
+					_outfit_mat.set_shader_parameter("rod_mask_tex", mask_t)
+				_apply_rod_style_uniforms()
 			_update_held_tool_pose(0.0)
+			_update_rod_prestige_vfx(0.0)
 			return
 
+	if _outfit_mat != null:
+		_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 	_update_held_tool_pose(0.0)
+	_update_rod_prestige_vfx(0.0)
 
 	# Full 8-directional HD-2D sprite sheets for Wayfarer M1
 	if _preset_id == "hero-male-1":

@@ -87,7 +87,7 @@ var _levelup_desc: Label
 var _fish_panel: PanelContainer
 var _fish_title_lbl: Label
 var _fish_rod_lbl: Label
-var _fish_bait_row: HFlowContainer
+var _fish_bait_row: GridContainer
 var _fish_bait_tag_lbl: Label
 var _fish_progress_bar: ProgressBar
 var _fish_status: Label
@@ -1383,6 +1383,10 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 	all_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if int(a["order"]) != int(b["order"]):
 			return int(a["order"]) < int(b["order"])
+		var la := int(a["meta"].get("min_fishing_level", 0))
+		var lb := int(b["meta"].get("min_fishing_level", 0))
+		if la != lb:
+			return la < lb
 		return str(a["meta"]["name"]) < str(b["meta"]["name"])
 	)
 
@@ -2574,23 +2578,29 @@ func _build_fishing_overlay() -> void:
 
 	# Bait Selector Row + Exact Fish vs Wildkin Odds Readout (Swap live without stopping!)
 	var bait_hdr := HBoxContainer.new()
+	bait_hdr.add_theme_constant_override("separation", 6)
 	v.add_child(bait_hdr)
 	var b_lbl := Label.new()
-	b_lbl.text = "ACTIVE BAIT (SWAP LIVE)"
-	b_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_lbl.text = "ACTIVE BAIT"
 	b_lbl.add_theme_font_size_override("font_size", 11)
 	b_lbl.add_theme_color_override("font_color", Color(0.68, 0.80, 0.90))
 	bait_hdr.add_child(b_lbl)
 
 	_fish_bait_tag_lbl = Label.new()
-	_fish_bait_tag_lbl.text = "100% Fish Only (+8% Rare)"
+	_fish_bait_tag_lbl.text = "100% Fish • River & Lake classic"
+	_fish_bait_tag_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fish_bait_tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_fish_bait_tag_lbl.clip_text = true
+	_fish_bait_tag_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_fish_bait_tag_lbl.add_theme_font_size_override("font_size", 11)
 	_fish_bait_tag_lbl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.42))
 	bait_hdr.add_child(_fish_bait_tag_lbl)
 
-	_fish_bait_row = HFlowContainer.new()
-	_fish_bait_row.add_theme_constant_override("h_separation", 5)
-	_fish_bait_row.add_theme_constant_override("v_separation", 5)
+	_fish_bait_row = GridContainer.new()
+	_fish_bait_row.columns = 5
+	_fish_bait_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fish_bait_row.add_theme_constant_override("h_separation", 4)
+	_fish_bait_row.add_theme_constant_override("v_separation", 4)
 	v.add_child(_fish_bait_row)
 
 	# Smooth Live Cast/Bite Rhythm Gauge (Pure Passive MMO Feedback — No Button Mashing!)
@@ -2654,8 +2664,8 @@ func _fit_fishing_dock_height() -> void:
 	if _fish_panel == null:
 		return
 	var bait_cnt := _fish_bait_row.get_child_count() if _fish_bait_row != null else 1
-	var bait_rows := maxi(1, int(ceil(float(bait_cnt) / 4.0)))
-	var h := 154 + (bait_rows - 1) * 32
+	var bait_rows := maxi(1, int(ceil(float(bait_cnt) / 5.0)))
+	var h := 154 + (bait_rows - 1) * 28
 	if _fish_catch_card != null and _fish_catch_card.visible:
 		h += 76
 	_fish_panel.offset_left = -496
@@ -2668,12 +2678,15 @@ func _get_fishing_bite_chance() -> float:
 	var bait_id: String = GameState.active_bait_id
 	if bait_id != "none" and int(GameState.inventory.get(bait_id, 0)) <= 0:
 		bait_id = "none"
-	var b_def: Dictionary = GameState.FISHING_BAIT_DEFS.get(bait_id, GameState.FISHING_BAIT_DEFS["none"])
 	var rod_bonus: float = float(_fish_rod_data.get("bite_bonus", 0.0))
+	if bait_id == "none":
+		# Bare Hook: drastically lower accidental snag odds so real bait genuinely matters!
+		return clampf(0.11 + float(maxi(0, lvl - 1)) * 0.0004 + rod_bonus * 0.12, 0.10, 0.19)
+	var b_def: Dictionary = GameState.FISHING_BAIT_DEFS.get(bait_id, GameState.FISHING_BAIT_DEFS["none"])
 	var bait_bonus: float = float(b_def.get("bite_bonus", 0.0))
-	var hab_bonus: float = 0.04 if (bait_id != "none" and _fish_habitat in b_def.get("habitats", [])) else 0.0
-	var chance := 0.54 + float(maxi(0, lvl - 1)) * 0.0022 + rod_bonus + bait_bonus + hab_bonus
-	return clampf(chance, 0.52, 0.97)
+	var hab_bonus: float = 0.04 if (_fish_habitat in b_def.get("habitats", [])) else 0.0
+	var chance := 0.56 + float(maxi(0, lvl - 1)) * 0.0022 + rod_bonus + bait_bonus + hab_bonus
+	return clampf(chance, 0.56, 0.97)
 
 func _get_fishing_cycle_duration() -> float:
 	var lvl: int = int(GameState.skills["fishing"]["level"])
@@ -2692,7 +2705,10 @@ func _refresh_fishing_header() -> void:
 	var bite_pct := int(round(_get_fishing_bite_chance() * 100.0))
 	_fish_title_lbl.text = "%s (%s) • FISHING LV. %d" % [_fish_spot_label.to_upper(), _fish_habitat.to_upper(), lvl]
 	var caught_str := (" • Caught: %d" % _fish_session_caught) if _fish_session_caught > 0 else ""
-	_fish_rod_lbl.text = "%s (T%d) • Bite %d%% • Rare+ +%d%% • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, high_pct, trophy_pct, caught_str]
+	if bait_id == "none":
+		_fish_rod_lbl.text = "%s (T%d) • Snag %d%% (No Bait!) • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, trophy_pct, caught_str]
+	else:
+		_fish_rod_lbl.text = "%s (T%d) • Bite %d%% • Rare+ +%d%% • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, high_pct, trophy_pct, caught_str]
 	_fish_rod_lbl.add_theme_color_override("font_color", _fish_rod_data.get("accent", Color(0.50, 0.88, 1.0)))
 
 func _refresh_fishing_bait_buttons() -> void:
@@ -2729,10 +2745,12 @@ func _refresh_fishing_bait_buttons() -> void:
 		var is_sel: bool = (active_id == b_id)
 		var is_hab: bool = (b_id != "none" and _fish_habitat in def.get("habitats", []))
 		var short_name: String = str(def.get("short", def["name"]))
-		var short_lbl: String = "Bare Hook" if b_id == "none" else ("%s%s (%d)" % ["★ " if is_hab else "", short_name, qty])
+		var short_lbl: String = "Bare Hook" if b_id == "none" else ("%s%s (%d)" % ["★" if is_hab else "", short_name, qty])
 		var btn := _make_btn(short_lbl, Color(0.18, 0.44, 0.64) if is_sel else Color(0.13, 0.18, 0.25), Color(0.64, 0.92, 1.0) if is_sel else (Color(0.56, 0.72, 0.56) if is_hab else Color(0.36, 0.44, 0.54)))
-		btn.add_theme_font_size_override("font_size", 11)
-		btn.custom_minimum_size = Vector2(86, 25)
+		btn.add_theme_font_size_override("font_size", 10)
+		btn.custom_minimum_size = Vector2(0, 24)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.clip_text = true
 		btn.disabled = (b_id != "none" and qty <= 0)
 		var captured_id: String = b_id
 		btn.pressed.connect(func():
@@ -2854,14 +2872,16 @@ func _resolve_fishing_catch() -> void:
 				open_skills_modal(true)
 			elif _active_window_kind == "bag":
 				open_pack_modal(_pack_active_tab, true)
+		var is_snag := (bait_id == "none")
+		var catch_title := ("You snagged a %s!%s" % [str(catch_res["name"]), trophy_tag]) if is_snag else ("%s%s" % [str(catch_res["name"]), trophy_tag])
 		_show_fishing_catch_card(
 			GameState.get_item_icon(sp_id),
-			"%s%s" % [str(catch_res["name"]), trophy_tag],
+			catch_title,
 			"%s  •  %.1f\"  •  %d Gold  •  +%d XP%s" % [wt_str, len_in, sell_g, xp_gain, rec_tag],
 			Color(1.0, 0.84, 0.28) if is_trophy else Color(0.46, 0.88, 0.72),
 			Color(0.22, 0.18, 0.08, 0.96) if is_trophy else Color(0.09, 0.21, 0.28, 0.96)
 		)
-		_fish_status.text = "Reeled in! Line stays cast — waiting for your next bite..."
+		_fish_status.text = "Snagged on a bare hook! Add bait for real bites & higher-tier fish." if is_snag else "Reeled in! Line stays cast — waiting for your next bite..."
 		_fish_phase = "cooldown"
 		_fish_wait_timer = 1.15
 		_fish_progress_bar.value = 100.0
@@ -4183,7 +4203,13 @@ func _process(delta: float) -> void:
 					_fish_cycle_dur = _get_fishing_cycle_duration()
 					_fish_wait_timer = _fish_cycle_dur
 					_fish_progress_bar.value = 0.0
-					_fish_status.text = "A nibble passed the bobber... line stays cast (%d%% bite odds)" % int(round(bite_odds * 100.0))
+					var active_b := GameState.active_bait_id
+					if active_b != "none" and int(GameState.inventory.get(active_b, 0)) <= 0:
+						active_b = "none"
+					if active_b == "none":
+						_fish_status.text = "Nothing bit your bare hook... (%d%% snag odds — add bait!)" % int(round(bite_odds * 100.0))
+					else:
+						_fish_status.text = "A nibble passed the bobber... line stays cast (%d%% bite odds)" % int(round(bite_odds * 100.0))
 		elif _fish_phase == "reeling":
 			_fish_reel_timer -= delta
 			if _fish_reel_timer <= 0.0:

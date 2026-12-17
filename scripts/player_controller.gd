@@ -238,6 +238,8 @@ func _refresh_hero_visuals() -> void:
 	_hero_model.apply_customization(GameState.hero_preset, GameState.outfit_top_name, GameState.outfit_bottom_name)
 	if _hero_model.has_method("set_active_tool_kind"):
 		_hero_model.set_active_tool_kind(GameState.get_active_tool_kind())
+	if _hero_model.has_method("set_active_rod_id"):
+		_hero_model.set_active_rod_id(GameState.active_tool_id)
 	if _hero_model.has_method("set_fishing_pose"):
 		_hero_model.set_fishing_pose(is_fishing)
 	_hero_model.set_locomotion(1.0 if _is_walking else 0.0, false, is_sitting)

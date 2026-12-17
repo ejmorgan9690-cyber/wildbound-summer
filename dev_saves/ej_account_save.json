@@ -1,70 +1,647 @@
-{
-	"active_bait_id": "river_worm",
-	"active_tool_id": "reed_rod",
-	"flags": {
-		"barnaby_rod_quest_started": true,
-		"bonded_starter": false,
-		"caught_first_fish": true,
-		"defeated_kael_lab": false,
-		"earned_fishing_rod": true,
-		"found_brass_reel": true,
-		"harvested_first_fruit": true,
-		"met_aldric": false,
-		"seen_bond_cutscene": false,
-		"seen_guildhall_cutscene": true,
-		"seen_prologue_cutscene": true
-	},
-	"gold": 120,
-	"hero_preset": "hero-male-1",
-	"inventory": {
-		"aether_bait": 20.0,
-		"aether_prism": 5.0,
-		"blossom_peach": 3.0,
-		"brook_perch": 4,
-		"crimson_salmon": 1,
-		"crisp_sunapple": 5.0,
-		"golden_carp": 3,
-		"herb_tonic": 3.0,
-		"honey_grub": 30.0,
-		"largemouth_bass": 3,
-		"reed_rod": 1.0,
-		"river_pike": 2,
-		"river_worm": 28,
-		"shimmer_lure": 25.0,
-		"silver_trout": 2,
-		"solara_sturgeon": 1,
-		"sunmeadow_minnow": 5,
-		"tidewater_snapper": 1
-	},
-	"outfit_bottom_name": "Classic",
-	"outfit_tint": "Color(1, 1, 1, 1)",
-	"outfit_top_name": "Classic",
-	"party": [],
-	"player_name": "EJ",
-	"rank": "Unbound",
-	"return_world_pos": "Vector3(-1.0065049, 0.0008412301, 6.02143)",
-	"saved_at_unix": 1797522961.42,
-	"skills": {
-		"fishing": {
-			"level": 7,
-			"name": "Fishing",
-			"unlocked": true,
-			"xp": 743
-		},
-		"harvesting": {
-			"level": 3.0,
-			"name": "Harvesting",
-			"unlocked": true,
-			"xp": 216.0
-		},
-		"mining": {
-			"level": 1.0,
-			"name": "Mining",
-			"unlocked": true,
-			"xp": 0.0
-		}
-	},
-	"starter_chosen": false,
-	"starter_species": "",
-	"version": 1
+﻿{
+    "active_bait_id":  "river_worm",
+    "active_tool_id":  "solara_apex_rod",
+    "caught_fish":  [
+                        {
+                            "is_trophy":  false,
+                            "length_in":  3.7,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "legacy_sunmeadow_minnow_2",
+                            "weight_lb":  0.18
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  3.9,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "legacy_sunmeadow_minnow_3",
+                            "weight_lb":  0.21
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.2,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "legacy_sunmeadow_minnow_4",
+                            "weight_lb":  0.24
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.4,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "legacy_sunmeadow_minnow_5",
+                            "weight_lb":  0.27
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.7,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "legacy_sunmeadow_minnow_6",
+                            "weight_lb":  0.3
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  7.4,
+                            "name":  "Brook Perch",
+                            "sell_gold":  3,
+                            "species_id":  "brook_perch",
+                            "uid":  "legacy_brook_perch_7",
+                            "weight_lb":  0.71
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  8.0,
+                            "name":  "Brook Perch",
+                            "sell_gold":  3,
+                            "species_id":  "brook_perch",
+                            "uid":  "legacy_brook_perch_8",
+                            "weight_lb":  0.83
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  8.5,
+                            "name":  "Brook Perch",
+                            "sell_gold":  4,
+                            "species_id":  "brook_perch",
+                            "uid":  "legacy_brook_perch_9",
+                            "weight_lb":  0.95
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  9.1,
+                            "name":  "Brook Perch",
+                            "sell_gold":  4,
+                            "species_id":  "brook_perch",
+                            "uid":  "legacy_brook_perch_10",
+                            "weight_lb":  1.07
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  12.5,
+                            "name":  "Silver Trout",
+                            "sell_gold":  5,
+                            "species_id":  "silver_trout",
+                            "uid":  "legacy_silver_trout_11",
+                            "weight_lb":  1.67
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  13.5,
+                            "name":  "Silver Trout",
+                            "sell_gold":  6,
+                            "species_id":  "silver_trout",
+                            "uid":  "legacy_silver_trout_12",
+                            "weight_lb":  1.96
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  13.7,
+                            "name":  "Largemouth Bass",
+                            "sell_gold":  8,
+                            "species_id":  "largemouth_bass",
+                            "uid":  "legacy_largemouth_bass_13",
+                            "weight_lb":  2.4
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  14.7,
+                            "name":  "Largemouth Bass",
+                            "sell_gold":  9,
+                            "species_id":  "largemouth_bass",
+                            "uid":  "legacy_largemouth_bass_14",
+                            "weight_lb":  2.9
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  15.8,
+                            "name":  "Largemouth Bass",
+                            "sell_gold":  10,
+                            "species_id":  "largemouth_bass",
+                            "uid":  "legacy_largemouth_bass_15",
+                            "weight_lb":  3.3
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  16.1,
+                            "name":  "Golden Carp",
+                            "sell_gold":  11,
+                            "species_id":  "golden_carp",
+                            "uid":  "legacy_golden_carp_16",
+                            "weight_lb":  3.9
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  17.2,
+                            "name":  "Golden Carp",
+                            "sell_gold":  13,
+                            "species_id":  "golden_carp",
+                            "uid":  "legacy_golden_carp_17",
+                            "weight_lb":  4.6
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  18.4,
+                            "name":  "Golden Carp",
+                            "sell_gold":  15,
+                            "species_id":  "golden_carp",
+                            "uid":  "legacy_golden_carp_18",
+                            "weight_lb":  5.4
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  22.2,
+                            "name":  "River Pike",
+                            "sell_gold":  16,
+                            "species_id":  "river_pike",
+                            "uid":  "legacy_river_pike_19",
+                            "weight_lb":  5.2
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  23.8,
+                            "name":  "River Pike",
+                            "sell_gold":  19,
+                            "species_id":  "river_pike",
+                            "uid":  "legacy_river_pike_20",
+                            "weight_lb":  6.1
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  23.1,
+                            "name":  "Crimson Salmon",
+                            "sell_gold":  32,
+                            "species_id":  "crimson_salmon",
+                            "uid":  "legacy_crimson_salmon_21",
+                            "weight_lb":  7.8
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  17.5,
+                            "name":  "Tidewater Snapper",
+                            "sell_gold":  19,
+                            "species_id":  "tidewater_snapper",
+                            "uid":  "legacy_tidewater_snapper_22",
+                            "weight_lb":  4.9
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  41.1,
+                            "name":  "Solara Sturgeon",
+                            "sell_gold":  59,
+                            "species_id":  "solara_sturgeon",
+                            "uid":  "legacy_solara_sturgeon_23",
+                            "weight_lb":  22.8
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.9,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797532091_2",
+                            "weight_lb":  0.32
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  15.2,
+                            "name":  "Silver Trout",
+                            "sell_gold":  8,
+                            "species_id":  "silver_trout",
+                            "uid":  "f_1797532096_3",
+                            "weight_lb":  2.9
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  20.2,
+                            "name":  "Golden Carp",
+                            "sell_gold":  19,
+                            "species_id":  "golden_carp",
+                            "uid":  "f_1797532100_4",
+                            "weight_lb":  7.1
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.3,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797532105_5",
+                            "weight_lb":  0.25
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  26.1,
+                            "name":  "Channel Catfish",
+                            "sell_gold":  44,
+                            "species_id":  "channel_catfish",
+                            "uid":  "f_1797532111_6",
+                            "weight_lb":  13.8
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  18.1,
+                            "name":  "Largemouth Bass",
+                            "sell_gold":  16,
+                            "species_id":  "largemouth_bass",
+                            "uid":  "f_1797532119_7",
+                            "weight_lb":  5.6
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.6,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797532198_8",
+                            "weight_lb":  0.27
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  16.5,
+                            "name":  "Silver Trout",
+                            "sell_gold":  9,
+                            "species_id":  "silver_trout",
+                            "uid":  "f_1797532203_9",
+                            "weight_lb":  3.2
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  15.8,
+                            "name":  "Silver Trout",
+                            "sell_gold":  8,
+                            "species_id":  "silver_trout",
+                            "uid":  "f_1797532208_10",
+                            "weight_lb":  2.9
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.1,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797532212_11",
+                            "weight_lb":  0.21
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  16.2,
+                            "name":  "Silver Trout",
+                            "sell_gold":  9,
+                            "species_id":  "silver_trout",
+                            "uid":  "f_1797532221_12",
+                            "weight_lb":  3.2
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  16.5,
+                            "name":  "Largemouth Bass",
+                            "sell_gold":  13,
+                            "species_id":  "largemouth_bass",
+                            "uid":  "f_1797532232_13",
+                            "weight_lb":  4.2
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  3.4,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  1,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797532236_14",
+                            "weight_lb":  0.14
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  9.3,
+                            "name":  "Brook Perch",
+                            "sell_gold":  5,
+                            "species_id":  "brook_perch",
+                            "uid":  "f_1797532244_15",
+                            "weight_lb":  1.17
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  10.1,
+                            "name":  "Brook Perch",
+                            "sell_gold":  5,
+                            "species_id":  "brook_perch",
+                            "uid":  "f_1797532361_16",
+                            "weight_lb":  1.43
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  17.6,
+                            "name":  "Silver Trout",
+                            "sell_gold":  11,
+                            "species_id":  "silver_trout",
+                            "uid":  "f_1797532389_17",
+                            "weight_lb":  4.1
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  5.0,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  3,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797532393_18",
+                            "weight_lb":  0.34
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  5.0,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  3,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797532398_19",
+                            "weight_lb":  0.33
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.5,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797535510_2",
+                            "weight_lb":  0.27
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  5.2,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  3,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797536762_2",
+                            "weight_lb":  0.37
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  8.9,
+                            "name":  "Brook Perch",
+                            "sell_gold":  4,
+                            "species_id":  "brook_perch",
+                            "uid":  "f_1797536769_3",
+                            "weight_lb":  0.99
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.8,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797536776_4",
+                            "weight_lb":  0.32
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  8.8,
+                            "name":  "Brook Perch",
+                            "sell_gold":  4,
+                            "species_id":  "brook_perch",
+                            "uid":  "f_1797536792_5",
+                            "weight_lb":  1.05
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  8.4,
+                            "name":  "Brook Perch",
+                            "sell_gold":  4,
+                            "species_id":  "brook_perch",
+                            "uid":  "f_1797536797_6",
+                            "weight_lb":  0.93
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.5,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797536805_7",
+                            "weight_lb":  0.27
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  5.0,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  3,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797536811_8",
+                            "weight_lb":  0.34
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.1,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797536818_9",
+                            "weight_lb":  0.23
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.9,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797536824_10",
+                            "weight_lb":  0.32
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.5,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797536861_11",
+                            "weight_lb":  0.25
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.4,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797541008_2",
+                            "weight_lb":  0.26
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  3.8,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797542853_3",
+                            "weight_lb":  0.18
+                        },
+                        {
+                            "is_trophy":  false,
+                            "length_in":  4.4,
+                            "name":  "Sunmeadow Minnow",
+                            "sell_gold":  2,
+                            "species_id":  "sunmeadow_minnow",
+                            "uid":  "f_1797542859_4",
+                            "weight_lb":  0.25
+                        }
+                    ],
+    "fish_records":  {
+                         "brook_perch":  {
+                                             "caught_count":  9.0,
+                                             "max_in":  10.1,
+                                             "max_lb":  1.43,
+                                             "trophy_count":  0.0
+                                         },
+                         "channel_catfish":  {
+                                                 "caught_count":  1.0,
+                                                 "max_in":  26.1,
+                                                 "max_lb":  13.8,
+                                                 "trophy_count":  0.0
+                                             },
+                         "crimson_salmon":  {
+                                                "caught_count":  1.0,
+                                                "max_in":  23.1,
+                                                "max_lb":  7.8,
+                                                "trophy_count":  0.0
+                                            },
+                         "golden_carp":  {
+                                             "caught_count":  4.0,
+                                             "max_in":  20.2,
+                                             "max_lb":  7.1,
+                                             "trophy_count":  0.0
+                                         },
+                         "largemouth_bass":  {
+                                                 "caught_count":  5.0,
+                                                 "max_in":  18.1,
+                                                 "max_lb":  5.6,
+                                                 "trophy_count":  0.0
+                                             },
+                         "river_pike":  {
+                                            "caught_count":  2.0,
+                                            "max_in":  23.8,
+                                            "max_lb":  6.1,
+                                            "trophy_count":  0.0
+                                        },
+                         "silver_trout":  {
+                                              "caught_count":  7.0,
+                                              "max_in":  17.6,
+                                              "max_lb":  4.1,
+                                              "trophy_count":  0.0
+                                          },
+                         "solara_sturgeon":  {
+                                                 "caught_count":  1.0,
+                                                 "max_in":  41.1,
+                                                 "max_lb":  22.8,
+                                                 "trophy_count":  0.0
+                                             },
+                         "sunmeadow_minnow":  {
+                                                  "caught_count":  23,
+                                                  "max_in":  5.2,
+                                                  "max_lb":  0.37,
+                                                  "trophy_count":  0.0
+                                              },
+                         "tidewater_snapper":  {
+                                                   "caught_count":  1.0,
+                                                   "max_in":  17.5,
+                                                   "max_lb":  4.9,
+                                                   "trophy_count":  0.0
+                                               }
+                     },
+    "flags":  {
+                  "barnaby_rod_quest_started":  true,
+                  "bonded_starter":  false,
+                  "caught_first_fish":  true,
+                  "defeated_kael_lab":  false,
+                  "earned_fishing_rod":  true,
+                  "found_brass_reel":  true,
+                  "harvested_first_fruit":  true,
+                  "met_aldric":  false,
+                  "seen_bond_cutscene":  false,
+                  "seen_guildhall_cutscene":  true,
+                  "seen_prologue_cutscene":  true
+              },
+    "gold":  120,
+    "hero_preset":  "hero-male-1",
+    "inventory":  {
+                      "aether_prism":  5.0,
+                      "blossom_peach":  3.0,
+                      "brook_perch":  9,
+                      "channel_catfish":  1,
+                      "crimson_salmon":  1,
+                      "crisp_sunapple":  5.0,
+                      "golden_carp":  4,
+                      "herb_tonic":  3.0,
+                      "largemouth_bass":  5,
+                      "river_pike":  2,
+                      "silver_trout":  7,
+                      "solara_sturgeon":  1,
+                      "sunmeadow_minnow":  23,
+                      "tidewater_snapper":  1,
+                      "reed_rod":  1,
+                      "bamboo_rod":  1,
+                      "ashwood_rod":  1,
+                      "willow_rod":  1,
+                      "cedar_rod":  1,
+                      "riverbone_rod":  1,
+                      "coppertip_rod":  1,
+                      "silverstream_rod":  1,
+                      "ironwood_rod":  1,
+                      "amberfin_rod":  1,
+                      "brassweave_rod":  1,
+                      "coralspine_rod":  1,
+                      "tidecaller_rod":  1,
+                      "stormglass_rod":  1,
+                      "mythril_rod":  1,
+                      "sunforged_rod":  1,
+                      "grandmaster_rod":  1,
+                      "leviathan_rod":  1,
+                      "celestial_rod":  1,
+                      "solara_apex_rod":  1,
+                      "bread_crumb":  100,
+                      "river_worm":  100,
+                      "cricket_hopper":  100,
+                      "honey_grub":  100,
+                      "minnow_jig":  100,
+                      "shimmer_lure":  100,
+                      "deep_stinkbait":  100,
+                      "solara_spoon":  100,
+                      "aether_bait":  100
+                  },
+    "outfit_bottom_name":  "Classic",
+    "outfit_tint":  "Color(1, 1, 1, 1)",
+    "outfit_top_name":  "Classic",
+    "party":  [
+
+              ],
+    "player_name":  "EJ",
+    "rank":  "Unbound",
+    "return_world_pos":  "Vector3(-14.9, 0, 0.2)",
+    "saved_at_unix":  1797521292,
+    "skills":  {
+                   "fishing":  {
+                                   "level":  99,
+                                   "name":  "Fishing",
+                                   "unlocked":  true,
+                                   "xp":  12752106
+                               },
+                   "harvesting":  {
+                                      "level":  3,
+                                      "name":  "Harvesting",
+                                      "unlocked":  true,
+                                      "xp":  216.0
+                                  },
+                   "mining":  {
+                                  "level":  1,
+                                  "name":  "Mining",
+                                  "unlocked":  true,
+                                  "xp":  0.0
+                              }
+               },
+    "starter_chosen":  false,
+    "starter_species":  "",
+    "version":  1
 }

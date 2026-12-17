@@ -29,6 +29,16 @@ uniform float bot_dst_hue = 0.60;
 uniform float bot_dst_sat = 0.45;
 uniform float bot_dst_val_mult = 1.0;
 
+// 20-Tier Fishing Rod Per-Pixel Material & Animated Prestige Glow Uniforms
+uniform float rod_enabled = 0.0;
+uniform sampler2D rod_mask_tex : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec3 rod_shaft_col : source_color = vec3(0.68, 0.56, 0.34);
+uniform vec3 rod_reel_col : source_color = vec3(0.82, 0.68, 0.32);
+uniform vec3 rod_glow_col : source_color = vec3(0.0, 0.0, 0.0);
+uniform float rod_metallic = 0.0;
+uniform float rod_glow_strength = 0.0;
+uniform float rod_fx_style = 0.0;
+
 vec3 rgb2hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
 	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -118,8 +128,62 @@ void fragment() {
 		}
 	}
 
+	vec3 rod_emit = vec3(0.0);
+	float final_rough = 0.85;
+	float final_metal = 0.0;
+	if (rod_enabled > 0.5) {
+		vec4 rmask = texture(rod_mask_tex, uv, -0.5);
+		float rod_a = smoothstep(0.22, 0.72, rmask.a) * max(rmask.r, rmask.g);
+		// Keep hero's face/chin/neck center strictly clean so behind-the-neck rod segments never tint skin!
+		if (abs(cell_uv.x - 0.5) < 0.042 && cell_uv.y > 0.35 && cell_uv.y < 0.50) {
+			rod_a = 0.0;
+		}
+		if (rod_a > 0.02) {
+			float orig_luma = dot(srgb, vec3(0.299, 0.587, 0.114));
+			float ink_keep = smoothstep(0.09, 0.25, orig_luma);
+			float reel_w = smoothstep(0.35, 0.78, rmask.g);
+			vec3 target_rgb = mix(rod_shaft_col, rod_reel_col, reel_w);
+			float shade = clamp(orig_luma * 1.46, 0.26, 1.36);
+			float sheen_wave = pow(clamp(sin(rmask.b * 9.0 - TIME * 1.35 + orig_luma * 3.5) * 0.5 + 0.5, 0.0, 1.0), 5.0);
+			vec3 painted_rod = clamp(target_rgb * shade + vec3(sheen_wave * rod_metallic * 0.42), vec3(0.0), vec3(1.0));
+			vec3 outline_col = mix(srgb * 0.52, target_rgb * 0.24, 0.45);
+			srgb = mix(srgb, mix(outline_col, painted_rod, ink_keep), rod_a);
+			final_rough = mix(0.85, clamp(0.76 - rod_metallic * 0.52, 0.18, 0.82), rod_a);
+			final_metal = mix(0.0, rod_metallic * 0.55, rod_a);
+
+			if (rod_glow_strength > 0.01) {
+				float rod_t = rmask.b;
+				float tip_bias = mix(0.22, 1.05, smoothstep(0.16, 0.92, rod_t)) + reel_w * 0.72;
+				float pulse = 0.72 + 0.28 * sin(TIME * 3.4 - rod_t * 7.5);
+				vec3 g_col = rod_glow_col;
+				if (rod_fx_style > 1.5 && rod_fx_style < 2.5) {
+					// T14 Stormglass: electric cyan crackle arcs
+					float crack = pow(abs(sin(TIME * 9.5 - rod_t * 15.0)), 3.0) * 0.60 + pow(abs(sin(TIME * 14.0 + rod_t * 24.0)), 5.0) * 0.40;
+					pulse = 0.48 + crack * 0.85;
+				} else if (rod_fx_style > 2.5 && rod_fx_style < 3.5) {
+					// T18 Leviathan Spine: deep bioluminescent ocean tide wave
+					pulse = 0.62 + 0.42 * sin(TIME * 2.7 - rod_t * 6.5);
+					g_col = mix(rod_glow_col, vec3(0.55, 1.0, 0.96), smoothstep(0.65, 1.0, rod_t) * 0.45);
+				} else if (rod_fx_style > 3.5 && rod_fx_style < 4.5) {
+					// T19 Celestial Current: twinkling starlight shimmer
+					float twink = pow(abs(sin(TIME * 5.2 + rod_t * 19.0)), 4.0);
+					pulse = 0.56 + 0.58 * twink;
+					g_col = mix(rod_glow_col, vec3(1.0, 0.96, 0.74), twink * 0.55);
+				} else if (rod_fx_style > 4.5) {
+					// T20 Solara Apex: prestigious radiant white-gold + Waystone-cyan dual aura!
+					float w = sin(TIME * 3.6 - rod_t * 8.0) * 0.5 + 0.5;
+					g_col = mix(vec3(1.0, 0.86, 0.34), vec3(0.32, 0.94, 1.0), clamp(w * 0.55 + reel_w * 0.50, 0.0, 1.0));
+					pulse = 0.78 + 0.34 * sin(TIME * 4.2 - rod_t * 9.0);
+				}
+				rod_emit = srgb2lin(g_col) * rod_glow_strength * tip_bias * pulse * rod_a * (0.35 + 0.65 * ink_keep);
+			}
+		}
+	}
+
 	ALBEDO = srgb2lin(srgb) * sprite_tint;
-	ROUGHNESS = 0.85;
+	EMISSION = rod_emit;
+	ROUGHNESS = final_rough;
+	METALLIC = final_metal;
 	ALPHA = tex.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.45;
 }
