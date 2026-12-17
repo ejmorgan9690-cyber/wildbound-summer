@@ -22,10 +22,10 @@ const TEX_HELD_ROD := "res://assets/sprites/prop-held-fishing-rod.png"
 const TOOL_SHEETS := {
 	"hero-male-1": {
 		"fishing_rod": {
-			"idle_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_idle.png",
-			"idle_cell": Vector2i(540, 440),
-			"walk_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk.png",
-			"walk_cell": Vector2i(540, 440),
+			"idle_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_idle_8dir.png",
+			"idle_cell": Vector2i(640, 520),
+			"walk_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down.png",
+			"walk_cell": Vector2i(640, 520),
 			"cast_path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_cast.png",
 			"cast_cell": Vector2i(620, 440),
 			# Calibrated exact pixel (dx_from_center, dy_from_bottom) for each of the 4 cast poses:
@@ -44,15 +44,25 @@ const CAST_CELL := {
 	"left": [2, true],
 	"down_left": [1, true],
 }
+const ROD_IDLE_8DIR_CELL := {
+	"down": 0,
+	"down_right": 1,
+	"right": 2,
+	"up_right": 3,
+	"up": 4,
+	"up_left": 5,
+	"left": 6,
+	"down_left": 7,
+}
 const ROD_WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down.png", "frames": 6, "flip": false},
 	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down_right.png", "frames": 4, "flip": false},
 	"right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_right.png", "frames": 6, "flip": false},
 	"up_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_up_right.png", "frames": 4, "flip": false},
 	"up": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_up.png", "frames": 6, "flip": false},
-	"up_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_up_right.png", "frames": 4, "flip": true},
-	"left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_right.png", "frames": 6, "flip": true},
-	"down_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down_right.png", "frames": 4, "flip": true},
+	"up_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_up_left.png", "frames": 4, "flip": false},
+	"left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_left.png", "frames": 6, "flip": false},
+	"down_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down_left.png", "frames": 4, "flip": false},
 }
 const WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_down.png", "frames": 6, "flip": false},
@@ -419,9 +429,8 @@ func _apply_frame() -> void:
 			tex_t = _get_tex(str(fdata["idle_path"]))
 			var isz: Vector2i = fdata["idle_cell"]
 			cw = isz.x; ch = isz.y
-			var ic_t: Array = IDLE_CELL.get(_dir8, [0, false])
-			col_idx = int(ic_t[0])
-			flip_h_t = bool(ic_t[1])
+			col_idx = int(ROD_IDLE_8DIR_CELL.get(_dir8, 0))
+			flip_h_t = false
 
 		if tex_t != null:
 			var tw_t := maxf(1.0, float(tex_t.get_width()))
