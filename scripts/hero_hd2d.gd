@@ -44,15 +44,15 @@ const CAST_CELL := {
 	"left": [2, true],
 	"down_left": [1, true],
 }
-const ROD_WALK_ROW := {
-	"down": [0, false],
-	"down_right": [1, false],
-	"right": [1, false],
-	"up_right": [2, false],
-	"up": [2, false],
-	"up_left": [2, false],
-	"left": [1, true],
-	"down_left": [1, true],
+const ROD_WALK_SHEETS := {
+	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down.png", "frames": 6, "flip": false},
+	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down_right.png", "frames": 4, "flip": false},
+	"right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_right.png", "frames": 6, "flip": false},
+	"up_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_up_right.png", "frames": 4, "flip": false},
+	"up": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_up.png", "frames": 6, "flip": false},
+	"up_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_up_right.png", "frames": 4, "flip": true},
+	"left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_right.png", "frames": 6, "flip": true},
+	"down_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_rod_walk_down_right.png", "frames": 4, "flip": true},
 }
 const WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_down.png", "frames": 6, "flip": false},
@@ -331,7 +331,11 @@ func _dir8_to_dir4(d8: String) -> String:
 func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	if _tool_sprite == null:
 		return
-	var show_rod := (_active_tool_kind == "fishing_rod") and (not _is_fishing) and (_state != "Fish") and (_state != "Sit") and (not _preview_flat)
+	var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
+	# Presets registered in TOOL_SHEETS use genuine hand-painted over-the-shoulder rod sheets;
+	# _tool_sprite stays hidden for them and acts as fallback only for other presets!
+	var has_custom_rod := preset_tools.has("fishing_rod")
+	var show_rod := (_active_tool_kind == "fishing_rod") and (not has_custom_rod) and (not _is_fishing) and (_state != "Fish") and (_state != "Sit") and (not _preview_flat)
 	_tool_sprite.visible = show_rod
 	if not show_rod:
 		return
@@ -386,18 +390,38 @@ func _apply_frame() -> void:
 	if _sprite == null:
 		return
 
-	# Dedicated Fishing Cast Pose ONLY while actively casting into a rippling river spot!
-	# Walking & Idling with a rod equipped use the exact 8-dir 6-frame base hero sheets + attached _tool_sprite!
+	# Full 8-Directional Hand-Painted Over-The-Shoulder Fishing Rod Sheets (Idle, 6-Frame Walk/Run, Cast!)
 	var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
-	if (_is_fishing or _state == "Fish") and _state != "Sit" and preset_tools.has("fishing_rod"):
+	if (_is_fishing or _active_tool_kind == "fishing_rod") and _state != "Sit" and preset_tools.has("fishing_rod"):
 		var fdata: Dictionary = preset_tools["fishing_rod"]
-		var tex_t: Texture2D = _get_tex(str(fdata["cast_path"]))
-		var csz: Vector2i = fdata["cast_cell"]
-		var cw := csz.x
-		var ch := csz.y
-		var cc: Array = CAST_CELL.get(_dir8, [0, false])
-		var col_idx := int(cc[0])
-		var flip_h_t := bool(cc[1])
+		var tex_t: Texture2D = null
+		var cw := 540
+		var ch := 440
+		var col_idx := 0
+		var flip_h_t := false
+
+		if _is_fishing or _state == "Fish":
+			tex_t = _get_tex(str(fdata["cast_path"]))
+			var csz: Vector2i = fdata["cast_cell"]
+			cw = csz.x; ch = csz.y
+			var cc: Array = CAST_CELL.get(_dir8, [0, false])
+			col_idx = int(cc[0])
+			flip_h_t = bool(cc[1])
+		elif _state == "Walk" or _state == "Run":
+			var rinfo: Dictionary = ROD_WALK_SHEETS.get(_dir8, ROD_WALK_SHEETS["down"])
+			tex_t = _get_tex(str(rinfo["path"]))
+			var wsz: Vector2i = fdata["walk_cell"]
+			cw = wsz.x; ch = wsz.y
+			var n_frames: int = int(rinfo["frames"])
+			col_idx = int(floor(_walk_phase)) % n_frames
+			flip_h_t = bool(rinfo["flip"])
+		else:
+			tex_t = _get_tex(str(fdata["idle_path"]))
+			var isz: Vector2i = fdata["idle_cell"]
+			cw = isz.x; ch = isz.y
+			var ic_t: Array = IDLE_CELL.get(_dir8, [0, false])
+			col_idx = int(ic_t[0])
+			flip_h_t = bool(ic_t[1])
 
 		if tex_t != null:
 			var tw_t := maxf(1.0, float(tex_t.get_width()))
