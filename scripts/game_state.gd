@@ -1258,6 +1258,10 @@ func toggle_active_tool(item_id: String) -> bool:
 		toast_requested.emit("Requires %s Level %d to equip %s (currently Lv.%d)!" % [str(chk["skill"]), int(chk["req_lvl"]), m_name, int(chk["cur_lvl"])])
 		return false
 	active_tool_id = item_id
+	_sanitize_tool_belt(false)
+	var b_slot := get_tool_belt_slot_for_item(item_id)
+	if b_slot >= 0 and b_slot < tool_belt.size():
+		tool_belt[b_slot] = item_id
 	save_game()
 	state_changed.emit()
 	return true
