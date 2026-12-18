@@ -1218,7 +1218,7 @@ func _on_player_interact(target: Dictionary) -> void:
 					"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
 					"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",
 					"coppertip_rod", "silverstream_rod", "ironwood_rod", "amberfin_rod", "brassweave_rod",
-					"coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod", "sunforged_rod",
+					"coralspine_rod", "tidecaller_rod", "mythril_rod", "stormglass_rod", "sunforged_rod",
 					"grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod",
 				]
 				if not GameState.starter_chosen and not GameState.has_any_fishing_rod():

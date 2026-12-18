@@ -953,7 +953,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 					"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
 					"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",
 					"coppertip_rod", "silverstream_rod", "ironwood_rod", "amberfin_rod", "brassweave_rod",
-					"coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod", "sunforged_rod",
+					"coralspine_rod", "tidecaller_rod", "mythril_rod", "stormglass_rod", "sunforged_rod",
 					"grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod",
 				],
 			})
