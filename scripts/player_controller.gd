@@ -789,26 +789,28 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	_target_ring.visible = true
 
 func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
-	# Pick the closest walkable stand spot around the tree trunk (preferring West, East, or South-front so the hero stays clearly visible!)
+	# Pick the closest walkable stand spot right beside the trunk (strongly preferring West/East/South-front
+	# so the hero stays clearly visible in front of the canopy and the axe blade bites cleanly into the bark!)
 	var p_xz := Vector2(global_position.x, global_position.z)
-	var candidates: Array[Vector2] = [
-		tree_xz + Vector2(-1.55, 0.35),
-		tree_xz + Vector2(1.55, 0.35),
-		tree_xz + Vector2(0.0, 1.65),
-		tree_xz + Vector2(-1.45, 1.10),
-		tree_xz + Vector2(1.45, 1.10),
-		tree_xz + Vector2(0.0, -1.65),
+	var candidates: Array[Dictionary] = [
+		{"pos": tree_xz + Vector2(-1.30, 0.28), "bias": 0.0},
+		{"pos": tree_xz + Vector2(1.30, 0.28),  "bias": 0.0},
+		{"pos": tree_xz + Vector2(-1.18, 0.92), "bias": 0.15},
+		{"pos": tree_xz + Vector2(1.18, 0.92),  "bias": 0.15},
+		{"pos": tree_xz + Vector2(0.0, 1.38),   "bias": 0.25},
+		{"pos": tree_xz + Vector2(0.0, -1.55),  "bias": 2.20},
 	]
-	var best := candidates[2]
-	var best_d := 99999.0
-	for c in candidates:
+	var best: Vector2 = candidates[0]["pos"]
+	var best_score := 99999.0
+	for entry in candidates:
+		var c: Vector2 = entry["pos"]
 		var blocked := false
 		if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(c.x, c.y):
 			blocked = true
 		if not blocked:
-			var d := p_xz.distance_to(c)
-			if d < best_d:
-				best_d = d
+			var sc := p_xz.distance_to(c) + float(entry["bias"])
+			if sc < best_score:
+				best_score = sc
 				best = c
 	return best
 
@@ -1222,6 +1224,14 @@ func _physics_process(delta: float) -> void:
 						var door_target := _pending_interact
 						_pending_interact = {}
 						_execute_interaction(door_target)
+						return
+				if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "timber_tree":
+					var p_xz_tr := Vector2(global_position.x, global_position.z)
+					var tr_pos_xz: Vector2 = _pending_interact["pos_xz"]
+					if p_xz_tr.distance_to(tr_pos_xz) <= 2.45:
+						var tree_target := _pending_interact
+						_pending_interact = {}
+						_execute_interaction(tree_target)
 						return
 				_has_click_target = false
 				_path_waypoints.clear()

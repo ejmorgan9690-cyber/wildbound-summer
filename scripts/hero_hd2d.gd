@@ -830,18 +830,20 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 
 		if _is_chopping or _state == "Chop":
 			# Active Two-Handed Woodcutting Swing directly into the tree trunk!
-			axe_scale *= 1.12
-			var grip_local := Vector3(0.0, 1.07, 0.10)
+			# Calibrated to exact ~58 deg painted shaft axis of axe_hi-*.png so the cutting blade
+			# always faces DOWNWARD into the strike and clears the hero's head cleanly on wind-up!
+			axe_scale *= 1.15
+			var grip_local := Vector3(0.0, 1.07, 0.14)
 			var fallback_horiz := Vector3(1.0, 0.0, 0.0)
 			match _dir8:
-				"down":       grip_local = Vector3(-0.02, 1.07, 0.12); fallback_horiz = Vector3(0.35, 0.0, 0.94)
-				"down_right": grip_local = Vector3(0.14, 1.08, 0.10);  fallback_horiz = Vector3(0.75, 0.0, 0.66)
-				"right":      grip_local = Vector3(0.18, 1.08, 0.06);  fallback_horiz = Vector3(1.0, 0.0, 0.0)
-				"up_right":   grip_local = Vector3(0.22, 1.12, -0.04); fallback_horiz = Vector3(0.72, 0.0, -0.69)
-				"up":         grip_local = Vector3(0.24, 1.12, -0.04); fallback_horiz = Vector3(0.34, 0.0, -0.94)
-				"up_left":    grip_local = Vector3(-0.22, 1.12, -0.04); fallback_horiz = Vector3(-0.72, 0.0, -0.69)
-				"left":       grip_local = Vector3(-0.18, 1.08, 0.06); fallback_horiz = Vector3(-1.0, 0.0, 0.0)
-				"down_left":  grip_local = Vector3(-0.14, 1.08, 0.10); fallback_horiz = Vector3(-0.75, 0.0, 0.66)
+				"down":       grip_local = Vector3(0.18, 1.06, 0.16);  fallback_horiz = Vector3(0.38, 0.0, 0.92)
+				"down_right": grip_local = Vector3(0.22, 1.08, 0.14);  fallback_horiz = Vector3(0.75, 0.0, 0.66)
+				"right":      grip_local = Vector3(0.24, 1.08, 0.14);  fallback_horiz = Vector3(1.0, 0.0, 0.0)
+				"up_right":   grip_local = Vector3(0.26, 1.12, 0.06);  fallback_horiz = Vector3(0.72, 0.0, -0.69)
+				"up":         grip_local = Vector3(0.28, 1.12, 0.06);  fallback_horiz = Vector3(0.36, 0.0, -0.93)
+				"up_left":    grip_local = Vector3(-0.26, 1.12, 0.06); fallback_horiz = Vector3(-0.72, 0.0, -0.69)
+				"left":       grip_local = Vector3(-0.24, 1.08, 0.14); fallback_horiz = Vector3(-1.0, 0.0, 0.0)
+				"down_left":  grip_local = Vector3(-0.22, 1.08, 0.14); fallback_horiz = Vector3(-0.75, 0.0, 0.66)
 
 			var grip_world := _sprite.global_transform * grip_local
 			var horiz := fallback_horiz
@@ -849,30 +851,42 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var to_t := Vector3(_chop_tree_target.x - grip_world.x, 0.0, _chop_tree_target.z - grip_world.z)
 				if to_t.length() > 0.10:
 					horiz = to_t.normalized()
-			if horiz.z > 0.80 and absf(horiz.x) < 0.38:
-				horiz.x = 0.38 if horiz.x >= 0.0 else -0.38
+			if horiz.z > 0.80 and absf(horiz.x) < 0.40:
+				horiz.x = 0.40 if horiz.x >= 0.0 else -0.40
 				horiz = horiz.normalized()
-			elif horiz.z < -0.82 and absf(horiz.x) < 0.36:
-				horiz.x = 0.36 if horiz.x >= 0.0 else -0.36
+			elif horiz.z < -0.80 and absf(horiz.x) < 0.40:
+				horiz.x = 0.40 if horiz.x >= 0.0 else -0.40
 				horiz = horiz.normalized()
 
-			# Smooth chopping swing arc: wind-up cleanly overhead (+98 deg, clear of face!) -> fast crisp strike (-12 deg) -> recoil -> ready!
-			var swing_deg := 30.0
+			# Dynamic chopping swing arc + natural raised-hands wind-up -> crisp forward trunk bite!
+			var swing_deg := 22.0
+			var grip_lift := 0.0
+			var grip_reach := 0.0
 			if _chop_swing_t < 0.42:
 				var u := ease(_chop_swing_t / 0.42, 0.55)
-				swing_deg = lerpf(30.0, 98.0, u)
-			elif _chop_swing_t < 0.58:
-				var u := (_chop_swing_t - 0.42) / 0.16
-				swing_deg = lerpf(98.0, -12.0, u * u)
+				swing_deg = lerpf(22.0, 68.0, u)
+				grip_lift = lerpf(0.0, 0.19, u)
+				grip_reach = lerpf(0.0, -0.06, u)
+			elif _chop_swing_t < 0.56:
+				var u := (_chop_swing_t - 0.42) / 0.14
+				var u2 := u * u
+				swing_deg = lerpf(68.0, -14.0, u2)
+				grip_lift = lerpf(0.19, -0.03, u2)
+				grip_reach = lerpf(-0.06, 0.13, u2)
 			elif _chop_swing_t < 0.72:
-				var u := (_chop_swing_t - 0.58) / 0.14
-				swing_deg = lerpf(-12.0, 8.0, u)
+				var u := (_chop_swing_t - 0.56) / 0.16
+				swing_deg = lerpf(-14.0, 6.0, u)
+				grip_lift = lerpf(-0.03, 0.0, u)
+				grip_reach = lerpf(0.13, 0.04, u)
 			else:
 				var u := (_chop_swing_t - 0.72) / 0.28
-				swing_deg = lerpf(8.0, 30.0, u)
+				swing_deg = lerpf(6.0, 22.0, u)
+				grip_lift = 0.0
+				grip_reach = lerpf(0.04, 0.0, u)
 
 			var swing_rad := deg_to_rad(swing_deg)
 			var axe_dir := (horiz * cos(swing_rad) + Vector3.UP * sin(swing_rad)).normalized()
+			# Back-of-axe normal (so cutting blade faces -perp_up = cleanly DOWNWARD into the chop!)
 			var perp_up := (Vector3.UP * cos(swing_rad) - horiz * sin(swing_rad)).normalized()
 			var cam_view := Vector3(0.0, 0.612, 0.791).normalized()
 			var cam_perp := cam_view.cross(axe_dir)
@@ -880,22 +894,25 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				cam_perp = cam_perp.normalized()
 				if cam_perp.dot(perp_up) < 0.0:
 					cam_perp = -cam_perp
-				perp_up = perp_up.lerp(cam_perp, 0.45)
+				perp_up = perp_up.lerp(cam_perp, 0.36)
 				perp_up = (perp_up - axe_dir * perp_up.dot(axe_dir)).normalized()
 
-			const INV_SQRT2_A := 0.70710678
-			var bx := (axe_dir - perp_up) * INV_SQRT2_A
-			var by := (axe_dir + perp_up) * INV_SQRT2_A
+			# Exact orthonormal basis for axe_hi-*.png (~58 deg shaft axis: cos=0.530, sin=0.848)
+			const AXE_COS := 0.530
+			const AXE_SIN := 0.848
+			var bx := axe_dir * AXE_COS - perp_up * AXE_SIN
+			var by := axe_dir * AXE_SIN + perp_up * AXE_COS
 			var bz := bx.cross(by).normalized()
 			var world_basis := Basis(bx, by, bz)
 			var sprite_basis_inv := _sprite.global_transform.basis.orthonormalized().inverse()
 			var local_basis := sprite_basis_inv * world_basis
 
+			var animated_grip := grip_local + Vector3(horiz.x * grip_reach, grip_lift, 0.0)
 			if _rod_mat != null:
 				_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
 			_tool_sprite.flip_h = false
 			_tool_sprite.offset = Vector2(-axe_grip_x, -axe_grip_y)
-			_tool_sprite.position = grip_local
+			_tool_sprite.position = animated_grip
 			_tool_sprite.basis = local_basis
 			_tool_sprite.scale = Vector3.ONE * axe_scale
 			return
@@ -908,26 +925,30 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 		var axe_blade_out := false
 		match _dir8:
 			"up":
-				apos = Vector3(-0.11, 1.06, 0.026); arot_z = 8.0; ais_left = false
+				apos = Vector3(-0.10, 1.06, 0.026); arot_z = 8.0; ais_left = false
 			"up_right":
 				apos = Vector3(-0.14, 1.06, 0.026); arot_z = 14.0; ais_left = false
 			"right":
 				# East profile: blade reflected cleanly OUTWARD away from neck/shoulder, handle flush along pack!
-				apos = Vector3(-0.29, 1.04, 0.022); arot_z = 36.0; ais_left = false; axe_blade_out = true
+				apos = Vector3(-0.31, 1.05, 0.022); arot_z = 31.0; ais_left = false; axe_blade_out = true
 			"down_right":
-				apos = Vector3(-0.16, 1.06, -0.026); arot_z = 26.0; ais_left = false
+				# 3/4 Front-Right: strictly behind hero (z < 0), axe head peeking cleanly past rear shoulder!
+				apos = Vector3(-0.20, 1.06, -0.026); arot_z = 14.0; ais_left = false
 			"down":
 				apos = Vector3(0.11, 1.06, -0.026); arot_z = -8.0; ais_left = true
 			"down_left":
-				apos = Vector3(0.16, 1.06, -0.026); arot_z = -26.0; ais_left = true
+				# 3/4 Front-Left: exact mirror of down_right!
+				apos = Vector3(0.20, 1.06, -0.026); arot_z = -14.0; ais_left = true
 			"left":
 				# West profile: exact mirror of East profile with blade facing cleanly OUTWARD away from neck/shoulder!
-				apos = Vector3(0.29, 1.04, 0.022); arot_z = -36.0; ais_left = true; axe_blade_out = true
+				apos = Vector3(0.31, 1.05, 0.022); arot_z = -31.0; ais_left = true; axe_blade_out = true
 			"up_left":
-				apos = Vector3(0.06, 1.06, 0.026); arot_z = 12.0; ais_left = false
+				# 3/4 Back-Left: centered snugly diagonally across visible backpack!
+				apos = Vector3(-0.02, 1.06, 0.026); arot_z = 10.0; ais_left = false
 
 		if _rod_mat != null:
 			_rod_mat.set_shader_parameter("carry_reel_up", 1.0 if axe_blade_out else 0.0)
+		_tool_sprite.basis = Basis.IDENTITY
 		_tool_sprite.position = apos
 		_tool_sprite.scale = Vector3.ONE * axe_scale
 		_tool_sprite.flip_h = ais_left

@@ -655,6 +655,8 @@ func _refresh_top_bar() -> void:
 			_top_tool_btn.add_theme_stylebox_override("normal", _make_panel_style(bg, brd, 9, 2))
 			_top_tool_btn.add_theme_stylebox_override("hover", _make_panel_style(bg.lightened(0.12), Color(1.0, 0.88, 0.46), 9, 2))
 			_top_tool_btn.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.08), brd, 9, 2))
+	if _xp_tracker_panel != null:
+		_xp_tracker_panel.position.y = 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
 
 # ==============================================================================
 # BOTTOM INTERACTION PROMPT & PARCHMENT SCROLL TOAST
@@ -755,6 +757,28 @@ func _get_skill_icon(skill_id: String) -> ImageTexture:
 					if absf(float(y) - 14.0) <= float(9 - x):
 						img.set_pixel(x, y, fin)
 			img.set_pixel(20, 12, Color(0.08, 0.12, 0.18))
+		"woodcutting":
+			# Crisp oak-handled steel Woodcutting Axe icon!
+			var haft := Color(0.64, 0.40, 0.20)
+			var haft_hi := Color(0.80, 0.56, 0.30)
+			var head_dk := Color(0.46, 0.52, 0.60)
+			var head_lt := Color(0.84, 0.90, 0.96)
+			for i in range(5, 22):
+				var hx := i
+				var hy := 27 - i
+				img.set_pixel(hx, hy, haft)
+				if hx + 1 < sz:
+					img.set_pixel(hx + 1, hy, haft_hi)
+				if hy - 1 >= 0:
+					img.set_pixel(hx, hy - 1, haft)
+			# Bevelled axe head on upper-right of haft
+			for y in range(6, 17):
+				for x in range(15, 25):
+					var dx := float(x - 16)
+					var dy := float(y - 10)
+					if dx >= -1.0 and dx <= 8.0 and absf(dy - dx * 0.38) <= 2.4 + dx * 0.36:
+						var is_edge := (dx >= 5.2 or dy >= 2.2 + dx * 0.28)
+						img.set_pixel(x, y, head_lt if is_edge else head_dk)
 		_:
 			# Crisp golden-steel mining pickaxe
 			var wood := Color(0.62, 0.40, 0.20)
@@ -880,7 +904,7 @@ func _get_local_head_screen_pos() -> Vector2:
 	return Vector2(vp_sz.x * 0.5, vp_sz.y * 0.42)
 
 # Strictly CLIENT-LOCAL overhead floating XP & item pop (NEVER visible to other players in multiplayer!)
-func _on_local_skill_xp_gained(skill_id: String, amount: int, item_id: String) -> void:
+func _on_local_skill_xp_gained(skill_id: String, amount: int, item_id: String, item_qty: int = 1) -> void:
 	if amount <= 0 or _xp_float_layer == null:
 		return
 	_xp_combo_timer = 3.2
@@ -892,7 +916,7 @@ func _on_local_skill_xp_gained(skill_id: String, amount: int, item_id: String) -
 	_xp_stagger_count += 1
 
 	# 1. Floating Overhead "[Skill Icon] +28 XP" badge right over the local player's head!
-	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else Color(1.0, 0.86, 0.40))
+	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else (Color(0.72, 0.98, 0.44) if skill_id == "woodcutting" else Color(1.0, 0.86, 0.40)))
 	_spawn_local_overhead_pop(
 		head_s + Vector2(0.0, -14.0 - stagger_y),
 		_get_skill_icon(skill_id),
@@ -901,13 +925,13 @@ func _on_local_skill_xp_gained(skill_id: String, amount: int, item_id: String) -
 		19
 	)
 
-	# 2. Paired Item Loot Pop ("[Apple/Fish Icon] +1 Crisp Sunapple") slightly offset!
+	# 2. Paired Item Loot Pop ("[Apple/Fish/Log Icon] +1/+2 Item") slightly offset!
 	if not item_id.is_empty() and GameState.ITEMS_DB.has(item_id):
 		var item_name: String = str(GameState.ITEMS_DB[item_id]["name"])
 		_spawn_local_overhead_pop(
 			head_s + Vector2(18.0, 14.0 - stagger_y),
 			GameState.get_item_icon(item_id),
-			"+1 %s" % item_name,
+			"+%d %s" % [maxi(1, item_qty), item_name],
 			Color(1.0, 0.94, 0.62),
 			15
 		)
@@ -967,7 +991,8 @@ func _show_mini_xp_tracker(skill_id: String) -> void:
 	var pct := clampf(float(xp - cur_base) / span * 100.0, 0.0, 100.0)
 	var rem := maxi(0, next_req - xp)
 
-	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else Color(0.94, 0.72, 0.28))
+	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else Color(0.94, 0.72, 0.28)))
+	_xp_tracker_panel.position.y = 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
 	_style_bar(_xp_tracker_bar, bar_col)
 	_xp_tracker_icon.texture = _get_skill_icon(skill_id)
 	_xp_tracker_title.text = "%s  Lv. %d" % [sk["name"], lvl]
@@ -2645,6 +2670,14 @@ func set_woodcutting_dock(active: bool, tree_name: String = "", axe_name: String
 	_wc_axe_lbl.text = "Active Tool: %s" % axe_name
 	_wc_progress_bar.value = clampf(progress, 0.0, 1.0)
 	_wc_status_lbl.text = "Timber remaining: ~%d  •  Session: %d logs chopped" % [maxi(1, logs_left), session_logs]
+
+func refresh_open_idle_modal() -> void:
+	# Live-refresh Skills or Bag window in real time while idle-woodcutting (matches RuneScape-style idle fishing!)
+	if _window_panel != null and _window_panel.visible:
+		if _active_window_kind == "skills":
+			open_skills_modal(true)
+		elif _active_window_kind == "bag":
+			open_pack_modal(_pack_active_tab, true)
 
 func _build_fishing_overlay() -> void:
 	_fish_panel = PanelContainer.new()

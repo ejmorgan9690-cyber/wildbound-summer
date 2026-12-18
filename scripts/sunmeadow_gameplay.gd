@@ -2459,14 +2459,14 @@ func _init_woodcutting_trees() -> void:
 	# 2. Spawn lush high-tier & starter-accessible groves of our 4 brand-new tree species + 3 easy village-edge Birches!
 	#    Every spot verified strictly on dry land (clear of river water, roads, bridges, Red Barn & NPCs)!
 	var new_groves := [
-		# Accessible Meadow Birches (Lv. 1) on open grassy verges right near village roads!
+		# Accessible Meadow Birches (Lv. 1) on open grassy verges right near village roads (clear of bridges!)
 		["meadow_birch",       Vector2(-6.8, 19.6),  7.4, false],
-		["meadow_birch",       Vector2(11.4, 18.8),  7.8, true],
+		["meadow_birch",       Vector2(10.0, 20.8),  7.6, true],
 		["meadow_birch",       Vector2(23.5, 5.2),   7.6, false],
 		# Silver Willows (Lv. 45) strictly on DRY grassy East & West riverbanks (clear of water, barn & every cottage door!)
 		["silver_willow",      Vector2(-37.8, 10.6), 8.0, false],
 		["silver_willow",      Vector2(-28.2, 18.2), 7.8, true],
-		["silver_willow",      Vector2(14.8, 18.2),  7.8, false],
+		["silver_willow",      Vector2(15.6, 19.6),  7.8, false],
 		["silver_willow",      Vector2(27.4, 7.6),   8.2, true],
 		# Ironbark Cedars (Lv. 60) along the elevated Northern Timber Ridge!
 		["ironbark_cedar",     Vector2(-26.8, -30.5), 9.6, false],
@@ -2749,8 +2749,10 @@ func _process_woodcutting(delta: float) -> void:
 		if randf() < float(axe.get("double_log", 0.0)):
 			qty = 2
 		GameState.add_item(log_id, qty)
-		GameState.add_skill_xp("woodcutting", xp_gain * qty, log_id)
+		GameState.add_skill_xp("woodcutting", xp_gain * qty, log_id, qty)
 		_chop_session_logs += qty
+		if hud != null and hud.has_method("refresh_open_idle_modal"):
+			hud.refresh_open_idle_modal()
 
 		if qty == 2:
 			hud.show_toast("Crisp Split! Chopped 2x %s (+%d Woodcutting XP)!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty])

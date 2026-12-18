@@ -4,7 +4,7 @@ extends Node
 # Holds player character customization, party, RuneScape 1-99 skills, inventory, quests, interiors, and JSON save/load.
 
 signal state_changed
-signal skill_xp_gained(skill_id: String, amount: int, item_id: String)
+signal skill_xp_gained(skill_id: String, amount: int, item_id: String, item_qty: int)
 signal skill_leveled_up(skill_id: String, new_level: int)
 signal skill_unlocked(skill_id: String)
 signal toast_requested(message: String)
@@ -512,7 +512,7 @@ func level_for_xp(xp_val: int) -> int:
 		lvl += 1
 	return lvl
 
-func add_skill_xp(skill_id: String, amount: int, item_id: String = "") -> void:
+func add_skill_xp(skill_id: String, amount: int, item_id: String = "", item_qty: int = 1) -> void:
 	if not skills.has(skill_id):
 		return
 	var sk: Dictionary = skills[skill_id]
@@ -525,7 +525,7 @@ func add_skill_xp(skill_id: String, amount: int, item_id: String = "") -> void:
 		leveled_to = cur_lvl
 	save_game()
 	# Strictly client-local XP drop signal (only the earning player's HUD listens!)
-	skill_xp_gained.emit(skill_id, amount, item_id)
+	skill_xp_gained.emit(skill_id, amount, item_id, maxi(1, item_qty))
 	if leveled_to > 0:
 		skill_leveled_up.emit(skill_id, leveled_to)
 	state_changed.emit()
