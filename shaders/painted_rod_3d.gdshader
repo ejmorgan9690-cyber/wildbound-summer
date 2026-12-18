@@ -95,12 +95,18 @@ void fragment() {
 			float twink = pow(0.5 + 0.5 * sin(TIME * 6.8 + rod_t * 18.0 + uv.y * 12.0), 3.0);
 			pulse = 0.50 + 0.45 * breathe + twink * 0.95;
 			emit_col = mix(srgb, mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.88, 0.42), twink * 0.45), 0.50);
-		} else if (fx_style > 6.5) {
+		} else if (fx_style > 6.5 && fx_style < 7.5) {
 			// T20 Solara Apex (Lv. 95): radiant pulsing gold & Waystone-cyan solar-aether surge across sun-crest & shaft!
 			float wave = 0.5 + 0.5 * sin(TIME * 4.2 - rod_t * 9.0);
 			float flare = pow(0.5 + 0.5 * sin(TIME * 8.6 + rod_t * 14.0), 3.0);
 			pulse = 0.58 + wave * 0.65 + flare * 0.85;
 			emit_col = mix(srgb, mix(vec3(1.0, 0.88, 0.36), vec3(0.28, 0.96, 1.0), wave * 0.52), 0.52);
+		} else if (fx_style > 7.5) {
+			// T18 Elderwood Titan Axe (Lv. 85): living emerald-jade Worldtree heart-crystal & forest rune surge!
+			float heart = 0.5 + 0.5 * sin(TIME * 3.8 - rod_t * 8.5);
+			float leaf_spark = pow(0.5 + 0.5 * sin(TIME * 7.6 + uv.x * 14.0 - uv.y * 10.0), 3.0);
+			pulse = 0.48 + heart * 0.72 + leaf_spark * 0.78;
+			emit_col = mix(srgb, mix(vec3(0.20, 0.96, 0.52), vec3(0.84, 0.98, 0.44), leaf_spark * 0.35), 0.54);
 		}
 		// Boost linear emission cleanly so every Lv.70-95 prestige rod visibly glows & breathes even in bright daylight!
 		emit = srgb2lin(emit_col) * glow_strength * 2.15 * energy_mask * pulse;

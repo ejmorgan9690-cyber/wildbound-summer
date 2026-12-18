@@ -276,6 +276,41 @@ func pickup() -> void:
 		])
 	)
 
+func wood_chop(variant: int = 0) -> void:
+	var key := "wood_chop_%d" % (variant % 3)
+	var pitch_mul := 1.0 + float((variant % 3) - 1) * 0.07
+	_play_cached_sfx(key, func():
+		return _build_sfx_mix([
+			# Punchy hollow timber body thwack
+			{"kind": "tone", "f0": 185.0 * pitch_mul, "f1": 74.0 * pitch_mul, "dur": 0.11, "delay": 0.0, "wave": "triangle", "vol": 0.52},
+			# Crisp bark-bite crack snap
+			{"kind": "tone", "f0": 520.0 * pitch_mul, "f1": 210.0 * pitch_mul, "dur": 0.055, "delay": 0.006, "wave": "saw", "vol": 0.22},
+			{"kind": "noise", "dur": 0.075, "delay": 0.004, "vol": 0.34, "lp": 0.32},
+		])
+	)
+
+func tree_fall() -> void:
+	_play_cached_sfx("tree_fall", func():
+		return _build_sfx_mix([
+			# Timber creak & snap
+			{"kind": "tone", "f0": 240.0, "f1": 130.0, "dur": 0.22, "delay": 0.0, "wave": "saw", "vol": 0.24},
+			# Rustling canopy fall
+			{"kind": "noise", "dur": 0.36, "delay": 0.08, "vol": 0.28, "lp": 0.22},
+			# Grounded woodland thump
+			{"kind": "tone", "f0": 115.0, "f1": 44.0, "dur": 0.24, "delay": 0.26, "wave": "triangle", "vol": 0.56},
+			{"kind": "noise", "dur": 0.14, "delay": 0.27, "vol": 0.30, "lp": 0.14},
+		])
+	)
+
+func tree_sprout() -> void:
+	_play_cached_sfx("tree_sprout", func():
+		return _build_tone_seq([
+			[440.0, 554.37, 0.07, 0.00, "sine", 0.26],
+			[554.37, 659.25, 0.08, 0.06, "sine", 0.28],
+			[659.25, 880.0, 0.12, 0.12, "triangle", 0.30],
+		])
+	)
+
 func splash() -> void:
 	_play_cached_sfx("splash", func():
 		return _build_sfx_mix([

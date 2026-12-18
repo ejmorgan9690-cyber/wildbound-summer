@@ -100,6 +100,30 @@ const ROD_VISUAL_STYLES := {
 	"celestial_rod":    {"shaft": Color(0.72, 0.78, 0.94), "reel": Color(1.00, 0.86, 0.42), "glow": Color(0.86, 0.92, 1.00), "metal": 0.76, "gstr": 1.08, "fx": 6.0, "tip_s": 0.40, "reel_s": 0.30, "motes": 15, "orbit": 1, "light": 0.72},
 	"solara_apex_rod":  {"shaft": Color(1.00, 0.90, 0.56), "reel": Color(0.34, 0.94, 1.00), "glow": Color(1.00, 0.86, 0.34), "metal": 0.84, "gstr": 1.22, "fx": 7.0, "tip_s": 0.48, "reel_s": 0.34, "motes": 18, "orbit": 2, "light": 0.90},
 }
+
+# All 20 Solara Woodcutting Axes — Grounded stone/wood/metal (T1-T14, ZERO glow) -> Elite animated prestige auras (T15-T20 Lv. 70-95)!
+const AXE_VISUAL_STYLES := {
+	"flintstone_axe":    {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.00, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"copperwood_axe":    {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.24, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"tinbronze_axe":     {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.30, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"forgediron_axe":    {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.36, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"temperedsteel_axe": {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.45, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"timberwright_axe":  {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.40, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"deepiron_axe":      {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.46, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"silveredge_axe":    {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.56, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"gildedbrass_axe":   {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.60, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"ambersteel_axe":    {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.54, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"cobaltforge_axe":   {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.58, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"crimsonite_axe":    {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.56, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"heartwood_axe":     {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.34, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"starforged_axe":    {"glow": Color(0.0, 0.0, 0.0),   "metal": 0.72, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"stormglass_axe":    {"glow": Color(0.28, 0.94, 1.00), "metal": 0.66, "gstr": 0.84, "fx": 2.0, "motes": 11, "orbit": 0, "light": 0.40},
+	"sunforged_axe":     {"glow": Color(1.00, 0.64, 0.16), "metal": 0.70, "gstr": 0.92, "fx": 3.0, "motes": 12, "orbit": 0, "light": 0.50},
+	"grandmaster_axe":   {"glow": Color(0.84, 0.44, 1.00), "metal": 0.68, "gstr": 0.98, "fx": 4.0, "motes": 13, "orbit": 0, "light": 0.58},
+	"elderwood_axe":     {"glow": Color(0.22, 0.96, 0.52), "metal": 0.62, "gstr": 1.05, "fx": 8.0, "motes": 15, "orbit": 0, "light": 0.66},
+	"celestial_axe":     {"glow": Color(0.92, 0.94, 1.00), "metal": 0.78, "gstr": 1.12, "fx": 6.0, "motes": 15, "orbit": 1, "light": 0.74},
+	"solara_apex_axe":   {"glow": Color(1.00, 0.86, 0.32), "metal": 0.86, "gstr": 1.24, "fx": 7.0, "motes": 18, "orbit": 2, "light": 0.92},
+}
 const ROD_WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down.png", "frames": 6, "flip": false},
 	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down_right.png", "frames": 4, "flip": false},
@@ -160,11 +184,15 @@ var _bottom_name: String = "Classic"
 var _preview_flat: bool = false
 
 var _dir8: String = "down"
-var _state: String = "Idle" # "Idle" | "Walk" | "Run" | "Sit" | "Fish"
-var _active_tool_kind: String = "" # "" | "fishing_rod" | future "axe" | "pickaxe"
+var _state: String = "Idle" # "Idle" | "Walk" | "Run" | "Sit" | "Fish" | "Chop"
+var _active_tool_kind: String = "" # "" | "fishing_rod" | "woodcutting_axe"
 var _active_rod_id: String = "reed_rod"
+var _active_axe_id: String = "flintstone_axe"
 var _is_fishing: bool = false
 var _fish_water_target: Vector3 = Vector3.ZERO
+var _is_chopping: bool = false
+var _chop_tree_target: Vector3 = Vector3.ZERO
+var _chop_swing_t: float = 0.0 # 0.0..1.0 normalized rhythmic swing progress!
 var _walk_phase: float = 0.0
 var _idle_time: float = 0.0
 var _lean_z: float = 0.0
@@ -424,6 +452,8 @@ func _build_rod_prestige_rig() -> void:
 	_rod_tip_anchor.add_child(_rod_aura_light)
 
 func _get_rod_style() -> Dictionary:
+	if _is_chopping or _active_tool_kind == "woodcutting_axe":
+		return AXE_VISUAL_STYLES.get(_active_axe_id, AXE_VISUAL_STYLES["flintstone_axe"])
 	return ROD_VISUAL_STYLES.get(_active_rod_id, ROD_VISUAL_STYLES["reed_rod"])
 
 func _apply_rod_style_uniforms() -> void:
@@ -431,14 +461,20 @@ func _apply_rod_style_uniforms() -> void:
 	if _outfit_mat != null:
 		_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 	if _tool_sprite != null:
-		var rod_tex := _get_tex("res://assets/sprites/rods_long/rod_long-%s.png" % _active_rod_id)
-		if rod_tex == null:
-			rod_tex = _get_tex("res://assets/sprites/rods_hi/rod_hi-%s.png" % _active_rod_id)
-		if rod_tex == null:
-			rod_tex = _get_tex(TEX_HELD_ROD)
-		_tool_sprite.texture = rod_tex
-		if _rod_mat != null and rod_tex != null:
-			_rod_mat.set_shader_parameter("sprite_tex", rod_tex)
+		var tool_tex: Texture2D = null
+		if _is_chopping or _active_tool_kind == "woodcutting_axe":
+			tool_tex = _get_tex("res://assets/sprites/axes_hi/axe_hi-%s.png" % _active_axe_id)
+			if tool_tex == null:
+				tool_tex = _get_tex("res://assets/sprites/axe-%s.png" % _active_axe_id)
+		else:
+			tool_tex = _get_tex("res://assets/sprites/rods_long/rod_long-%s.png" % _active_rod_id)
+			if tool_tex == null:
+				tool_tex = _get_tex("res://assets/sprites/rods_hi/rod_hi-%s.png" % _active_rod_id)
+			if tool_tex == null:
+				tool_tex = _get_tex(TEX_HELD_ROD)
+		_tool_sprite.texture = tool_tex
+		if _rod_mat != null and tool_tex != null:
+			_rod_mat.set_shader_parameter("sprite_tex", tool_tex)
 			_rod_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 			_rod_mat.set_shader_parameter("metallic_sheen", float(st["metal"]))
 			_rod_mat.set_shader_parameter("glow_strength", float(st["gstr"]))
@@ -493,7 +529,10 @@ func _get_held_rod_tip_local_on_sprite() -> Vector3:
 	if _tool_sprite == null or not _tool_sprite.visible:
 		return Vector3(0.6, 1.9, 0.0)
 	var is_left := _tool_sprite.flip_h
-	# Exact calibrated tip pixel on 512x512 rod_long-*.png: (412, 412) from bottom-left (flipped = (100, 412))
+	if _is_chopping or _active_tool_kind == "woodcutting_axe":
+		var head_px := Vector2(140.0 if is_left else 372.0, 365.0)
+		var local_axe := Vector3((head_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (head_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
+		return _tool_sprite.transform * local_axe
 	var tip_px := Vector2(100.0 if is_left else 412.0, 412.0)
 	var local_rod := Vector3((tip_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (tip_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
 	return _tool_sprite.transform * local_rod
@@ -502,7 +541,10 @@ func _get_held_rod_mid_local_on_sprite() -> Vector3:
 	if _tool_sprite == null or not _tool_sprite.visible:
 		return Vector3(0.3, 1.4, 0.0)
 	var is_left := _tool_sprite.flip_h
-	# 58% along the rod shaft on 512x512 rod_long-*.png -> (275, 275) from bottom-left
+	if _is_chopping or _active_tool_kind == "woodcutting_axe":
+		var mid_axe_px := Vector2(215.0 if is_left else 297.0, 297.0)
+		var local_ma := Vector3((mid_axe_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (mid_axe_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
+		return _tool_sprite.transform * local_ma
 	var mid_px := Vector2(237.0 if is_left else 275.0, 275.0)
 	var local_rod := Vector3((mid_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (mid_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
 	return _tool_sprite.transform * local_rod
@@ -511,7 +553,7 @@ func _update_rod_prestige_vfx(delta: float) -> void:
 	if _rod_vfx_root == null:
 		return
 	var st: Dictionary = _get_rod_style()
-	var holding := (_is_fishing or _active_tool_kind == "fishing_rod") and _state != "Sit" and not _preview_flat
+	var holding := (_is_fishing or _is_chopping or _active_tool_kind in ["fishing_rod", "woodcutting_axe"]) and _state != "Sit" and not _preview_flat
 	var show_fx := holding and float(st["gstr"]) > 0.01
 	_rod_vfx_root.visible = show_fx
 	var emit_motes := show_fx and int(st["motes"]) > 0
@@ -590,6 +632,7 @@ func set_facing_yaw(yaw_rad: float, _delta: float, _immediate: bool = false) -> 
 func set_active_tool_kind(tool_kind: String) -> void:
 	if tool_kind != _active_tool_kind:
 		_active_tool_kind = tool_kind
+		_apply_rod_style_uniforms()
 		_apply_frame()
 		_update_rod_prestige_vfx(0.0)
 
@@ -597,6 +640,13 @@ func set_active_rod_id(rod_id: String) -> void:
 	var eff := rod_id if ROD_VISUAL_STYLES.has(rod_id) else "reed_rod"
 	if eff != _active_rod_id:
 		_active_rod_id = eff
+		_apply_rod_style_uniforms()
+		_update_rod_prestige_vfx(0.0)
+
+func set_active_axe_id(axe_id: String) -> void:
+	var eff := axe_id if AXE_VISUAL_STYLES.has(axe_id) else "flintstone_axe"
+	if eff != _active_axe_id:
+		_active_axe_id = eff
 		_apply_rod_style_uniforms()
 		_update_rod_prestige_vfx(0.0)
 
@@ -608,10 +658,38 @@ func set_fishing_pose(enabled: bool, water_target: Vector3 = Vector3.ZERO) -> vo
 	if enabled != _is_fishing:
 		_is_fishing = enabled
 		if _is_fishing:
+			_is_chopping = false
 			_state = "Fish"
 		elif _state == "Fish":
 			_state = "Idle"
 	_apply_frame()
+
+func set_chopping_pose(enabled: bool, tree_target: Vector3 = Vector3.ZERO, swing_t: float = 0.0) -> void:
+	if not enabled:
+		_chop_tree_target = Vector3.ZERO
+		_chop_swing_t = 0.0
+	else:
+		if tree_target != Vector3.ZERO:
+			_chop_tree_target = tree_target
+		_chop_swing_t = clampf(swing_t, 0.0, 1.0)
+	if enabled != _is_chopping:
+		_is_chopping = enabled
+		if _is_chopping:
+			_is_fishing = false
+			_state = "Chop"
+		elif _state == "Chop":
+			_state = "Idle"
+		_apply_rod_style_uniforms()
+		_apply_frame()
+	elif _is_chopping:
+		_update_held_tool_pose(0.0)
+		_update_rod_prestige_vfx(0.0)
+
+func set_chop_swing_phase(swing_t: float) -> void:
+	_chop_swing_t = clampf(swing_t, 0.0, 1.0)
+	if _is_chopping:
+		_update_held_tool_pose(0.0)
+		_update_rod_prestige_vfx(0.0)
 
 func get_rod_tip_world_pos() -> Vector3:
 	# Compute exact 3D world position of the actual mounted high-res painted rod tip!
@@ -634,6 +712,8 @@ func set_locomotion(speed_ratio: float, is_running: bool, is_sitting: bool) -> v
 	var desired := "Idle"
 	if _is_fishing:
 		desired = "Fish"
+	elif _is_chopping:
+		desired = "Chop"
 	elif is_sitting:
 		desired = "Sit"
 	elif speed_ratio > 0.08:
@@ -641,7 +721,7 @@ func set_locomotion(speed_ratio: float, is_running: bool, is_sitting: bool) -> v
 
 	if desired != _state:
 		_state = desired
-		if _state == "Idle" or _state == "Fish":
+		if _state in ["Idle", "Fish", "Chop"]:
 			_walk_phase = 0.0
 		_apply_frame()
 
@@ -677,6 +757,33 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		_shadow_disc.visible = false
 		_update_held_tool_pose(0.0)
 		_update_rod_prestige_vfx(delta)
+	elif _state == "Chop":
+		# Dynamic woodcutting torso wind-up -> crisp forward lunge strike into the tree trunk!
+		var side_s := 1.0 if (_dir8 in ["right", "down_right", "up_right", "down"]) else -1.0
+		var chop_lean := 0.0
+		var chop_bob := 0.0
+		if _chop_swing_t < 0.42:
+			var u := ease(_chop_swing_t / 0.42, 0.55)
+			chop_lean = side_s * 6.5 * u
+			chop_bob = 0.03 * u
+		elif _chop_swing_t < 0.58:
+			var u := (_chop_swing_t - 0.42) / 0.16
+			chop_lean = lerpf(side_s * 6.5, -side_s * 9.5, u * u)
+			chop_bob = lerpf(0.03, -0.025, u)
+		elif _chop_swing_t < 0.72:
+			var u := (_chop_swing_t - 0.58) / 0.14
+			chop_lean = lerpf(-side_s * 9.5, -side_s * 4.5, u)
+			chop_bob = lerpf(-0.025, -0.01, u)
+		else:
+			var u := (_chop_swing_t - 0.72) / 0.28
+			chop_lean = lerpf(-side_s * 4.5, 0.0, u)
+			chop_bob = lerpf(-0.01, 0.0, u)
+		_sprite.position.y = base_y + chop_bob
+		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, chop_lean)
+		_sprite.scale = Vector3.ONE
+		_shadow_disc.visible = not _preview_flat
+		_update_held_tool_pose(0.0)
+		_update_rod_prestige_vfx(delta)
 	else:
 		# Subtle living breathing idle
 		_idle_time += delta
@@ -699,14 +806,134 @@ func _dir8_to_dir4(d8: String) -> String:
 func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	if _tool_sprite == null:
 		return
-	var show_rod := (_is_fishing or _active_tool_kind == "fishing_rod") and (_state != "Sit") and (not _preview_flat)
-	_tool_sprite.visible = show_rod
+	var is_axe_mode := _is_chopping or _state == "Chop" or (_active_tool_kind == "woodcutting_axe" and not _is_fishing)
+	var show_tool := (_is_fishing or _is_chopping or _active_tool_kind in ["fishing_rod", "woodcutting_axe"]) and (_state != "Sit") and (not _preview_flat)
+	_tool_sprite.visible = show_tool
 	if _east_fist_sprite != null:
 		_east_fist_sprite.visible = false
-	if not show_rod:
+	if not show_tool:
 		return
 	if _tool_sprite.texture == null:
 		_apply_rod_style_uniforms()
+
+	# ==========================================================================
+	# WOODCUTTING AXE MODE: Active 3D Two-Handed Chop Swing OR 8-Dir Backpack Carry
+	# ==========================================================================
+	if is_axe_mode:
+		var axe_grip_x := 148.0
+		var axe_grip_y := 148.0
+		var axe_scale := 0.39
+		if _active_axe_id in ["elderwood_axe", "celestial_axe"]:
+			axe_scale = 0.42
+		elif _active_axe_id == "solara_apex_axe":
+			axe_scale = 0.44
+
+		if _is_chopping or _state == "Chop":
+			# Active Two-Handed Woodcutting Swing directly into the tree trunk!
+			axe_scale *= 1.12
+			var grip_local := Vector3(0.0, 1.07, 0.10)
+			var fallback_horiz := Vector3(1.0, 0.0, 0.0)
+			match _dir8:
+				"down":       grip_local = Vector3(-0.02, 1.07, 0.12); fallback_horiz = Vector3(0.35, 0.0, 0.94)
+				"down_right": grip_local = Vector3(0.14, 1.08, 0.10);  fallback_horiz = Vector3(0.75, 0.0, 0.66)
+				"right":      grip_local = Vector3(0.18, 1.08, 0.06);  fallback_horiz = Vector3(1.0, 0.0, 0.0)
+				"up_right":   grip_local = Vector3(0.22, 1.12, -0.04); fallback_horiz = Vector3(0.72, 0.0, -0.69)
+				"up":         grip_local = Vector3(0.24, 1.12, -0.04); fallback_horiz = Vector3(0.34, 0.0, -0.94)
+				"up_left":    grip_local = Vector3(-0.22, 1.12, -0.04); fallback_horiz = Vector3(-0.72, 0.0, -0.69)
+				"left":       grip_local = Vector3(-0.18, 1.08, 0.06); fallback_horiz = Vector3(-1.0, 0.0, 0.0)
+				"down_left":  grip_local = Vector3(-0.14, 1.08, 0.10); fallback_horiz = Vector3(-0.75, 0.0, 0.66)
+
+			var grip_world := _sprite.global_transform * grip_local
+			var horiz := fallback_horiz
+			if _chop_tree_target != Vector3.ZERO:
+				var to_t := Vector3(_chop_tree_target.x - grip_world.x, 0.0, _chop_tree_target.z - grip_world.z)
+				if to_t.length() > 0.10:
+					horiz = to_t.normalized()
+			if horiz.z > 0.80 and absf(horiz.x) < 0.38:
+				horiz.x = 0.38 if horiz.x >= 0.0 else -0.38
+				horiz = horiz.normalized()
+			elif horiz.z < -0.82 and absf(horiz.x) < 0.36:
+				horiz.x = 0.36 if horiz.x >= 0.0 else -0.36
+				horiz = horiz.normalized()
+
+			# Smooth chopping swing arc: wind-up cleanly overhead (+98 deg, clear of face!) -> fast crisp strike (-12 deg) -> recoil -> ready!
+			var swing_deg := 30.0
+			if _chop_swing_t < 0.42:
+				var u := ease(_chop_swing_t / 0.42, 0.55)
+				swing_deg = lerpf(30.0, 98.0, u)
+			elif _chop_swing_t < 0.58:
+				var u := (_chop_swing_t - 0.42) / 0.16
+				swing_deg = lerpf(98.0, -12.0, u * u)
+			elif _chop_swing_t < 0.72:
+				var u := (_chop_swing_t - 0.58) / 0.14
+				swing_deg = lerpf(-12.0, 8.0, u)
+			else:
+				var u := (_chop_swing_t - 0.72) / 0.28
+				swing_deg = lerpf(8.0, 30.0, u)
+
+			var swing_rad := deg_to_rad(swing_deg)
+			var axe_dir := (horiz * cos(swing_rad) + Vector3.UP * sin(swing_rad)).normalized()
+			var perp_up := (Vector3.UP * cos(swing_rad) - horiz * sin(swing_rad)).normalized()
+			var cam_view := Vector3(0.0, 0.612, 0.791).normalized()
+			var cam_perp := cam_view.cross(axe_dir)
+			if cam_perp.length_squared() > 0.001:
+				cam_perp = cam_perp.normalized()
+				if cam_perp.dot(perp_up) < 0.0:
+					cam_perp = -cam_perp
+				perp_up = perp_up.lerp(cam_perp, 0.45)
+				perp_up = (perp_up - axe_dir * perp_up.dot(axe_dir)).normalized()
+
+			const INV_SQRT2_A := 0.70710678
+			var bx := (axe_dir - perp_up) * INV_SQRT2_A
+			var by := (axe_dir + perp_up) * INV_SQRT2_A
+			var bz := bx.cross(by).normalized()
+			var world_basis := Basis(bx, by, bz)
+			var sprite_basis_inv := _sprite.global_transform.basis.orthonormalized().inverse()
+			var local_basis := sprite_basis_inv * world_basis
+
+			if _rod_mat != null:
+				_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
+			_tool_sprite.flip_h = false
+			_tool_sprite.offset = Vector2(-axe_grip_x, -axe_grip_y)
+			_tool_sprite.position = grip_local
+			_tool_sprite.basis = local_basis
+			_tool_sprite.scale = Vector3.ONE * axe_scale
+			return
+
+		# 8-Direction Snug Backpack-Mounted Axe Carry (exact proven backpack architecture as Fishing Rods!):
+		var apos := Vector3(0.11, 1.06, -0.026)
+		var arot_z := -8.0
+		var ais_left := true
+		var asway_mult := 0.14
+		var axe_blade_out := false
+		match _dir8:
+			"up":
+				apos = Vector3(-0.11, 1.06, 0.026); arot_z = 8.0; ais_left = false
+			"up_right":
+				apos = Vector3(-0.14, 1.06, 0.026); arot_z = 14.0; ais_left = false
+			"right":
+				# East profile: blade reflected cleanly OUTWARD away from neck/shoulder, handle flush along pack!
+				apos = Vector3(-0.29, 1.04, 0.022); arot_z = 36.0; ais_left = false; axe_blade_out = true
+			"down_right":
+				apos = Vector3(-0.16, 1.06, -0.026); arot_z = 26.0; ais_left = false
+			"down":
+				apos = Vector3(0.11, 1.06, -0.026); arot_z = -8.0; ais_left = true
+			"down_left":
+				apos = Vector3(0.16, 1.06, -0.026); arot_z = -26.0; ais_left = true
+			"left":
+				# West profile: exact mirror of East profile with blade facing cleanly OUTWARD away from neck/shoulder!
+				apos = Vector3(0.29, 1.04, 0.022); arot_z = -36.0; ais_left = true; axe_blade_out = true
+			"up_left":
+				apos = Vector3(0.06, 1.06, 0.026); arot_z = 12.0; ais_left = false
+
+		if _rod_mat != null:
+			_rod_mat.set_shader_parameter("carry_reel_up", 1.0 if axe_blade_out else 0.0)
+		_tool_sprite.position = apos
+		_tool_sprite.scale = Vector3.ONE * axe_scale
+		_tool_sprite.flip_h = ais_left
+		_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if ais_left else -axe_grip_x, -axe_grip_y)
+		_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, arot_z + sway_deg * (-asway_mult if ais_left else asway_mult))
+		return
 
 	# Subtle prestigious silhouette length boost for endgame mythic rods (T18-T20)
 	var rod_scale := 1.0
@@ -862,10 +1089,10 @@ func _apply_frame() -> void:
 	if _sprite == null:
 		return
 
-	# Dedicated Two-Handed Casting Stance ONLY when actively fishing at the river!
+	# Dedicated Two-Handed Action Stance ONLY when actively fishing OR actively woodcutting!
 	# Walking & Idle ALWAYS use the clean base 6-frame/4-frame sheets so hands NEVER disappear and all 6 heroes work cleanly!
 	var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
-	if (_is_fishing or _state == "Fish") and _state != "Sit" and preset_tools.has("fishing_rod"):
+	if (_is_fishing or _state == "Fish" or _is_chopping or _state == "Chop") and _state != "Sit" and preset_tools.has("fishing_rod"):
 		var fdata: Dictionary = preset_tools["fishing_rod"]
 		var cp := str(fdata["cast_path"])
 		var tex_t := _get_tex(cp)

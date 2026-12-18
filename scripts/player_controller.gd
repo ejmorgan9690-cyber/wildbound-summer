@@ -11,6 +11,7 @@ signal water_clicked(hit_pos: Vector3)
 signal nearest_prompt_changed(prompt_text: String)
 signal wild_grass_step
 signal fishing_cancelled
+signal chopping_cancelled
 
 const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 
@@ -34,6 +35,7 @@ var pathfinder: RefCounted = null
 var facing_dir: String = "down"
 var is_sitting: bool = false
 var is_fishing: bool = false
+var is_chopping: bool = false
 var current_bench: Dictionary = {}
 var _dist_accum: float = 0.0
 var _walk_frame_idx: int = 0 # 0=idle/pass, 1=walk1/contact, 2=idle/pass, 3=walk2/contact
@@ -240,9 +242,39 @@ func _refresh_hero_visuals() -> void:
 		_hero_model.set_active_tool_kind(GameState.get_active_tool_kind())
 	if _hero_model.has_method("set_active_rod_id"):
 		_hero_model.set_active_rod_id(GameState.active_tool_id)
+	if _hero_model.has_method("set_active_axe_id"):
+		_hero_model.set_active_axe_id(GameState.active_tool_id)
 	if _hero_model.has_method("set_fishing_pose"):
 		_hero_model.set_fishing_pose(is_fishing)
+	if _hero_model.has_method("set_chopping_pose"):
+		_hero_model.set_chopping_pose(is_chopping)
 	_hero_model.set_locomotion(1.0 if _is_walking else 0.0, false, is_sitting)
+
+func set_chopping_stance(active: bool, face_tree_pos: Vector3 = Vector3.ZERO) -> void:
+	is_chopping = active
+	if active:
+		is_fishing = false
+		_has_click_target = false
+		_pending_interact = {}
+		_target_ring.visible = false
+		velocity = Vector3.ZERO
+		var delta_xz := Vector2(face_tree_pos.x - global_position.x, face_tree_pos.z - global_position.z)
+		if delta_xz.length() > 0.05:
+			_facing_yaw = atan2(delta_xz.x, delta_xz.y)
+			if _hero_model != null and _hero_model.has_method("set_facing_yaw"):
+				_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
+	if _hero_model != null:
+		if _hero_model.has_method("set_active_tool_kind"):
+			_hero_model.set_active_tool_kind(GameState.get_active_tool_kind())
+		if _hero_model.has_method("set_active_axe_id"):
+			_hero_model.set_active_axe_id(GameState.active_tool_id)
+		if _hero_model.has_method("set_chopping_pose"):
+			_hero_model.set_chopping_pose(is_chopping, face_tree_pos, 0.0)
+		_hero_model.set_locomotion(0.0, false, false)
+
+func set_chop_swing_phase(swing_t: float) -> void:
+	if _hero_model != null and _hero_model.has_method("set_chop_swing_phase"):
+		_hero_model.set_chop_swing_phase(swing_t)
 
 func set_fishing_stance(active: bool, face_water_pos: Vector3 = Vector3.ZERO) -> void:
 	is_fishing = active
@@ -589,7 +621,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_sitting:
 			stand_up_from_bench()
 			return
-		if is_fishing:
+		if is_fishing or is_chopping:
 			return
 		var near := _find_nearest_interactable(global_position, 2.85)
 		if not near.is_empty():
@@ -603,8 +635,11 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	if is_fishing:
 		set_fishing_stance(false)
 		fishing_cancelled.emit()
+	if is_chopping:
+		set_chopping_stance(false)
+		chopping_cancelled.emit()
 
-	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Chair, then Portal!
+	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Chair, then Portal, then Timber Tree!
 	var clicked_obj := _find_screen_clicked_npc(screen_pos)
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_door(screen_pos)
@@ -612,6 +647,8 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		clicked_obj = _find_screen_clicked_chair(screen_pos)
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_portal(screen_pos)
+	if clicked_obj.is_empty() and not is_interior_mode:
+		clicked_obj = _find_screen_clicked_timber_tree(screen_pos)
 	var hit_pos := Vector3.ZERO
 	if not clicked_obj.is_empty():
 		var live_xz: Vector2 = clicked_obj["pos_xz"]
@@ -688,6 +725,23 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			_target_ring.visible = true
 			return
 
+		# For Choppable Timber Trees: dynamically pick the closest clear standing spot right beside the trunk!
+		if clicked_kind == "timber_tree":
+			var tr_xz: Vector2 = clicked_obj["pos_xz"]
+			var p_xz_t := Vector2(global_position.x, global_position.z)
+			walk_xz = _compute_tree_chop_spot(tr_xz)
+			clicked_obj["walk_xz"] = walk_xz
+			if p_xz_t.distance_to(tr_xz) <= 2.45 or p_xz_t.distance_to(walk_xz) <= 1.25:
+				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
+				_target_ring.visible = true
+				_execute_interaction(clicked_obj)
+				return
+			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
+			_pending_interact = clicked_obj
+			_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
+			_target_ring.visible = true
+			return
+
 		# For Benches & Interior Chairs: if already standing right in front of the seat, sit down immediately!
 		if clicked_kind == "bench":
 			var p_xz_s := Vector2(global_position.x, global_position.z)
@@ -733,6 +787,62 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	_set_click_destination(hit_pos)
 	_target_ring.global_position = hit_pos + Vector3(0.0, 0.06, 0.0)
 	_target_ring.visible = true
+
+func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
+	# Pick the closest walkable stand spot around the tree trunk (preferring West, East, or South-front so the hero stays clearly visible!)
+	var p_xz := Vector2(global_position.x, global_position.z)
+	var candidates: Array[Vector2] = [
+		tree_xz + Vector2(-1.55, 0.35),
+		tree_xz + Vector2(1.55, 0.35),
+		tree_xz + Vector2(0.0, 1.65),
+		tree_xz + Vector2(-1.45, 1.10),
+		tree_xz + Vector2(1.45, 1.10),
+		tree_xz + Vector2(0.0, -1.65),
+	]
+	var best := candidates[2]
+	var best_d := 99999.0
+	for c in candidates:
+		var blocked := false
+		if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(c.x, c.y):
+			blocked = true
+		if not blocked:
+			var d := p_xz.distance_to(c)
+			if d < best_d:
+				best_d = d
+				best = c
+	return best
+
+func _find_screen_clicked_timber_tree(screen_pos: Vector2) -> Dictionary:
+	if _camera == null:
+		return {}
+	var best: Dictionary = {}
+	var best_score := 99999.0
+	for item in interactables:
+		if str(item.get("kind", "")) != "timber_tree":
+			continue
+		var pos_xz: Vector2 = item["pos_xz"]
+		var py: float = float(item.get("pos_y", 0.0))
+		var is_felled := bool(item.get("is_felled", false))
+		var hit_h := 1.25 if is_felled else 4.2
+		var base_w := Vector3(pos_xz.x, py, pos_xz.y)
+		var top_w := Vector3(pos_xz.x, py + hit_h, pos_xz.y)
+		if _camera.is_position_behind(base_w):
+			continue
+		var base_s := _camera.unproject_position(base_w)
+		var top_s := _camera.unproject_position(top_w)
+		var span_h := maxf(46.0, absf(base_s.y - top_s.y))
+		var half_w := clampf(span_h * (0.48 if is_felled else 0.36), 28.0, 78.0)
+		var min_x := minf(base_s.x, top_s.x) - half_w
+		var max_x := maxf(base_s.x, top_s.x) + half_w
+		var min_y := minf(top_s.y, base_s.y) - 10.0
+		var max_y := maxf(top_s.y, base_s.y) + 18.0
+		if screen_pos.x >= min_x and screen_pos.x <= max_x and screen_pos.y >= min_y and screen_pos.y <= max_y:
+			var center := Vector2((min_x + max_x) * 0.5, (min_y + max_y) * 0.5)
+			var score := screen_pos.distance_to(center)
+			if score < best_score:
+				best_score = score
+				best = item
+	return best
 
 func _compute_npc_face_to_face_spot(npc_item: Dictionary, live_pos: Vector2) -> Vector2:
 	# Angler Barnaby holds a long fishing rod extending east over the river -> stand cleanly to his NW/left side!
@@ -993,6 +1103,9 @@ func _physics_process(delta: float) -> void:
 			if is_fishing:
 				set_fishing_stance(false)
 				fishing_cancelled.emit()
+			if is_chopping:
+				set_chopping_stance(false)
+				chopping_cancelled.emit()
 		elif mobile_move_vec.length() > 0.08:
 			move_dir = mobile_move_vec
 			manual_move = true
@@ -1007,6 +1120,9 @@ func _physics_process(delta: float) -> void:
 			if is_fishing:
 				set_fishing_stance(false)
 				fishing_cancelled.emit()
+			if is_chopping:
+				set_chopping_stance(false)
+				chopping_cancelled.emit()
 		elif _has_click_target and not is_sitting:
 			while not _path_waypoints.is_empty():
 				var wp: Vector3 = _path_waypoints[0]

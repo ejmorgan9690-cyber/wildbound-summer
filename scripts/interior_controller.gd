@@ -1078,17 +1078,19 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 
 			var rowan_uv := Vector2(0.44, 0.56)
 			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", rowan_uv.x, rowan_uv.y, 2.02)
+			var rowan_axe_stock: Array[String] = []
+			for ax in GameState.WOODCUTTING_AXE_TIERS:
+				if int(ax["price"]) > 0:
+					rowan_axe_stock.append(str(ax["id"]))
 			player.interactables.append({
-				"kind": "resident", "is_npc": true, "npc_key": "host",
-				"label": "Talk with Carpenter Rowan",
+				"kind": "shop", "is_npc": true, "npc_key": "host",
+				"label": "Trade at Rowan's Timber & Axe Workshop",
 				"pos_xz": _uv_to_xz(rowan_uv.x, rowan_uv.y),
 				"walk_xz": _uv_to_xz(0.44, 0.65),
 				"ring_xz": _uv_to_xz(rowan_uv.x, rowan_uv.y),
-				"click_radius": 1.6,
-				"speaker": "Carpenter Rowan", "portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png",
-				"lines": [
-					"Make yourself right at home, %s! Pull up a chair by the fire or head up those oak stairs I carved myself!" % GameState.player_name,
-				],
+				"click_radius": 1.8,
+				"shop_title": "Rowan's Timber & Axe Workshop",
+				"stock": rowan_axe_stock,
 			})
 			return Vector2(0.50, 0.67)
 

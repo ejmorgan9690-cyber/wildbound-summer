@@ -107,6 +107,13 @@ var _fish_habitat: String = "river"
 var _fish_session_caught: int = 0
 var _fish_rod_data: Dictionary = {}
 
+# Continuous MMO Woodcutting Dock (Upper-Right — Matches Fishing Dock!)
+var _wc_panel: PanelContainer
+var _wc_title_lbl: Label
+var _wc_axe_lbl: Label
+var _wc_progress_bar: ProgressBar
+var _wc_status_lbl: Label
+
 # Turn-Based Wildkin Battle (Faithful 2D BattleView.tsx Port!)
 var _battle_panel: Control
 var _battle_enemy: Dictionary = {}
@@ -185,6 +192,7 @@ func _ready() -> void:
 	_build_xp_tracker()
 	_build_prompt_and_toast()
 	_build_fishing_overlay()
+	_build_woodcutting_overlay()
 	_build_modal_backdrop()
 	_build_dialogue_box()
 	_build_generic_window()
@@ -525,7 +533,7 @@ func _build_top_bar() -> void:
 	_top_tool_btn = Button.new()
 	_top_tool_btn.custom_minimum_size = Vector2(215, 34)
 	_top_tool_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_top_tool_btn.tooltip_text = "Click to equip or stow your Fishing Rod in hand"
+	_top_tool_btn.tooltip_text = "Click to stow your active Fishing Rod or Woodcutting Axe back in your Bag"
 	_top_tool_btn.visible = false
 	var t_row := HBoxContainer.new()
 	t_row.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -640,7 +648,7 @@ func _refresh_top_bar() -> void:
 			_top_tool_btn.visible = true
 			var tool_name := str(GameState.ITEMS_DB.get(held_id, {}).get("name", "Tool"))
 			_top_tool_icon.texture = GameState.get_item_icon(held_id)
-			_top_tool_lbl.text = "%s  •  In Hand" % tool_name
+			_top_tool_lbl.text = "%s  •  Equipped" % tool_name
 			_top_tool_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.76))
 			var bg := Color(0.20, 0.42, 0.24, 0.95)
 			var brd := Color(0.96, 0.80, 0.36)
@@ -1392,8 +1400,12 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 	all_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if int(a["order"]) != int(b["order"]):
 			return int(a["order"]) < int(b["order"])
-		var la := int(a["meta"].get("min_fishing_level", 0))
-		var lb := int(b["meta"].get("min_fishing_level", 0))
+		var tk_a := str(a["meta"].get("tool_kind", "fishing_rod" if int(a["meta"].get("min_fishing_level", 0)) > 0 else ""))
+		var tk_b := str(b["meta"].get("tool_kind", "fishing_rod" if int(b["meta"].get("min_fishing_level", 0)) > 0 else ""))
+		if tk_a != tk_b:
+			return tk_a < tk_b
+		var la := maxi(int(a["meta"].get("min_fishing_level", 0)), int(a["meta"].get("min_woodcutting_level", 0)))
+		var lb := maxi(int(b["meta"].get("min_fishing_level", 0)), int(b["meta"].get("min_woodcutting_level", 0)))
 		if la != lb:
 			return la < lb
 		return str(a["meta"]["name"]) < str(b["meta"]["name"])
@@ -1702,13 +1714,17 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 		if kind == "tool":
 			var tool_cap: String = item_id
 			var tool_name: String = str(meta["name"])
+			var tool_is_axe := (str(meta.get("tool_kind", "")) == "woodcutting_axe")
 			var is_equipped_tool := (GameState.active_tool_id == item_id)
-			var tool_btn := _make_btn("In Hand (Stow)" if is_equipped_tool else "Equip in Hand", Color(0.20, 0.44, 0.24) if is_equipped_tool else Color(0.46, 0.34, 0.14))
+			var tool_btn := _make_btn("Equipped (Stow)" if is_equipped_tool else "Equip Tool", Color(0.20, 0.44, 0.24) if is_equipped_tool else Color(0.46, 0.34, 0.14))
 			tool_btn.pressed.connect(func():
 				var now_on := GameState.toggle_active_tool(tool_cap)
 				AudioManager.confirm()
 				if now_on:
-					show_toast("%s equipped in hand! Click an active rippling fishing spot in the river." % tool_name)
+					if tool_is_axe:
+						show_toast("%s equipped! Click any timber tree (Birch, Oak, Pine, Willow, Ironbark, Yew, Aetherwood) to chop." % tool_name)
+					else:
+						show_toast("%s equipped! Click an active rippling fishing spot in the river." % tool_name)
 				else:
 					show_toast("Stowed %s back in your pack." % tool_name)
 				open_pack_modal(_pack_active_tab)
@@ -1773,8 +1789,10 @@ func open_skills_modal(silent: bool = false) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	_window_body.add_child(grid)
 
-	var skill_order := ["harvesting", "fishing", "mining"]
+	var skill_order := ["harvesting", "fishing", "woodcutting", "mining"]
 	for sk_id in skill_order:
+		if not GameState.skills.has(sk_id):
+			continue
 		var sk: Dictionary = GameState.skills[sk_id]
 		var lvl: int = int(sk["level"])
 		var xp: int = int(sk["xp"])
@@ -1807,8 +1825,8 @@ func open_skills_modal(silent: bool = false) -> void:
 		l2.add_theme_font_size_override("font_size", 12)
 		v.add_child(l2)
 
-	# Show upcoming locked skills (7 remaining out of the 10-skill launch roadmap)
-	var upcoming := ["Foraging", "Cooking", "Crafting", "Alchemy", "Taming", "Woodcutting", "Exploration"]
+	# Show upcoming locked skills (6 remaining out of the 10-skill launch roadmap)
+	var upcoming := ["Foraging", "Cooking", "Crafting", "Alchemy", "Taming", "Exploration"]
 	for uname in upcoming:
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1832,6 +1850,8 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png", "sub": "Riverbank baits, progressive rods & fair coin for your fresh catch"}
 	if "hook & line" in low or "tackle" in low or "outfitter" in low or "corin" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-merchant-corin.png", "sub": "Daily fresh fish, river baits, progressive rods & fishmonger trade"}
+	if "rowan" in low or "timber" in low or "axe" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", "sub": "Progressive Woodcutting Axes (Lv.1–95) & fair gold for cut Solara timber"}
 	return {"portrait": "", "sub": "Quality goods & fair coin for every Wayfarer"}
 
 func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = "") -> void:
@@ -1884,13 +1904,16 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 
 	var low_title := shop_title.to_lower()
 	var is_tackle_shop := ("tackle" in low_title or "hook & line" in low_title or "barnaby" in low_title)
+	var is_timber_shop := ("rowan" in low_title or "timber" in low_title or "axe" in low_title)
 	var is_buy := (_shop_active_tab != "sell")
-	var buy_tab := _make_btn("Buy Tackle & Fish" if is_tackle_shop else "Buy Supplies", Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
+	var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Axes" if is_timber_shop else "Buy Supplies")
+	var buy_tab := _make_btn(buy_lbl, Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
 	buy_tab.custom_minimum_size = Vector2(148 if is_tackle_shop else 132, 32)
 	buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
 	tab_row.add_child(buy_tab)
 
-	var sell_tab := _make_btn("Sell Fish" if is_tackle_shop else "Sell Goods", Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
+	var sell_lbl := "Sell Fish" if is_tackle_shop else ("Sell Timber" if is_timber_shop else "Sell Goods")
+	var sell_tab := _make_btn(sell_lbl, Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
 	sell_tab.custom_minimum_size = Vector2(132, 32)
 	sell_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "sell"))
 	tab_row.add_child(sell_tab)
@@ -2117,9 +2140,11 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var id_c: String = item_id
 			var m_name: String = str(meta["name"])
 			var req_fish_lvl: int = int(meta.get("min_fishing_level", 0))
+			var req_wc_lvl: int = int(meta.get("min_woodcutting_level", 0))
 			var cur_fish_lvl: int = int(GameState.skills.get("fishing", {}).get("level", 1))
+			var cur_wc_lvl: int = int(GameState.skills.get("woodcutting", {}).get("level", 1))
 			var is_unique_owned: bool = bool(meta.get("unique_tool", false)) and owned > 0
-			var level_locked: bool = req_fish_lvl > 0 and cur_fish_lvl < req_fish_lvl
+			var level_locked: bool = (req_fish_lvl > 0 and cur_fish_lvl < req_fish_lvl) or (req_wc_lvl > 0 and cur_wc_lvl < req_wc_lvl)
 			var can_buy: bool = can_afford and not is_unique_owned and not level_locked
 			var btn_txt := "Buy"
 			var btn_col := Color(0.20, 0.48, 0.25)
@@ -2127,7 +2152,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				btn_txt = "Owned"
 				btn_col = Color(0.24, 0.36, 0.26)
 			elif level_locked:
-				btn_txt = "Fish Lv.%d" % req_fish_lvl
+				btn_txt = ("WC Lv.%d" % req_wc_lvl) if req_wc_lvl > 0 else ("Fish Lv.%d" % req_fish_lvl)
 				btn_col = Color(0.32, 0.22, 0.20)
 			elif not can_afford:
 				btn_txt = "Need %dG" % price
@@ -2140,7 +2165,10 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 					show_toast("You already own the %s!" % m_name)
 					return
 				if level_locked:
-					show_toast("Requires Fishing Level %d to wield %s!" % [req_fish_lvl, m_name])
+					if req_wc_lvl > 0:
+						show_toast("Requires Woodcutting Level %d to wield %s!" % [req_wc_lvl, m_name])
+					else:
+						show_toast("Requires Fishing Level %d to wield %s!" % [req_fish_lvl, m_name])
 					return
 				if GameState.gold < price:
 					show_toast("Not enough Gold!")
@@ -2225,6 +2253,8 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			if is_fish and not is_tackle_shop:
 				continue
 			if is_tackle_shop and not (is_fish or kind_s == "bait"):
+				continue
+			if is_timber_shop and kind_s != "log":
 				continue
 			if is_fish:
 				var regs := GameState.get_fish_by_species(item_id, false, true)
@@ -2542,6 +2572,80 @@ func _on_skill_leveled_up(skill_id: String, new_level: int) -> void:
 # ==============================================================================
 # CONTINUOUS MMO FISHING DOCK (Upper-Center — Cast Once, Percentage-Based Bites!)
 # ==============================================================================
+func _build_woodcutting_overlay() -> void:
+	_wc_panel = PanelContainer.new()
+	_wc_panel.name = "ContinuousWoodcuttingDock"
+	_wc_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_wc_panel.offset_left = -436
+	_wc_panel.offset_right = -14
+	_wc_panel.offset_top = 84
+	_wc_panel.offset_bottom = 84
+	_wc_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.09, 0.17, 0.11, 0.94), Color(0.56, 0.88, 0.46), 14, 2))
+	_wc_panel.visible = false
+	add_child(_wc_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	_wc_panel.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	v.add_child(hdr)
+	var hdr_l := VBoxContainer.new()
+	hdr_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_l.add_theme_constant_override("separation", 1)
+	hdr.add_child(hdr_l)
+
+	_wc_title_lbl = Label.new()
+	_wc_title_lbl.text = "CHOPPING MEADOW BIRCH • WOODCUTTING LV. 1"
+	_wc_title_lbl.add_theme_font_size_override("font_size", 14)
+	_wc_title_lbl.add_theme_color_override("font_color", Color(0.92, 0.98, 0.86))
+	hdr_l.add_child(_wc_title_lbl)
+
+	_wc_axe_lbl = Label.new()
+	_wc_axe_lbl.text = "Flintstone Hatchet"
+	_wc_axe_lbl.add_theme_font_size_override("font_size", 12)
+	_wc_axe_lbl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.42))
+	hdr_l.add_child(_wc_axe_lbl)
+
+	var stop_b := _make_btn("Stop", Color(0.38, 0.18, 0.18))
+	stop_b.custom_minimum_size = Vector2(72, 28)
+	stop_b.pressed.connect(func():
+		if _local_player != null and is_instance_valid(_local_player):
+			if _local_player.has_method("set_chopping_stance"):
+				_local_player.set_chopping_stance(false)
+			if _local_player.has_signal("chopping_cancelled"):
+				_local_player.chopping_cancelled.emit()
+		set_woodcutting_dock(false)
+	)
+	hdr.add_child(stop_b)
+
+	_wc_progress_bar = ProgressBar.new()
+	_wc_progress_bar.min_value = 0.0
+	_wc_progress_bar.max_value = 1.0
+	_wc_progress_bar.value = 0.0
+	_wc_progress_bar.show_percentage = false
+	_wc_progress_bar.custom_minimum_size = Vector2(0, 14)
+	_style_bar(_wc_progress_bar, Color(0.36, 0.84, 0.42))
+	v.add_child(_wc_progress_bar)
+
+	_wc_status_lbl = Label.new()
+	_wc_status_lbl.text = "Swinging axe... • Chopped: 0 logs"
+	_wc_status_lbl.add_theme_font_size_override("font_size", 12)
+	_wc_status_lbl.add_theme_color_override("font_color", Color(0.84, 0.92, 0.82))
+	v.add_child(_wc_status_lbl)
+
+func set_woodcutting_dock(active: bool, tree_name: String = "", axe_name: String = "", progress: float = 0.0, logs_left: int = 0, session_logs: int = 0) -> void:
+	if _wc_panel == null:
+		return
+	_wc_panel.visible = active
+	if not active:
+		return
+	var wc_lvl := int(GameState.skills.get("woodcutting", {}).get("level", 1))
+	_wc_title_lbl.text = "CHOPPING %s • WOODCUTTING LV. %d" % [tree_name.to_upper(), wc_lvl]
+	_wc_axe_lbl.text = "Active Tool: %s" % axe_name
+	_wc_progress_bar.value = clampf(progress, 0.0, 1.0)
+	_wc_status_lbl.text = "Timber remaining: ~%d  •  Session: %d logs chopped" % [maxi(1, logs_left), session_logs]
+
 func _build_fishing_overlay() -> void:
 	_fish_panel = PanelContainer.new()
 	_fish_panel.name = "ContinuousFishingDock"

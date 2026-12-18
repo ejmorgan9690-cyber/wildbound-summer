@@ -43,6 +43,14 @@ var _player_fish_on_target: bool = false
 var _dynamic_fish_spots: Array[Dictionary] = []
 var _fish_spot_respawn_cd: float = 0.0
 var _brass_reel_node: Node3D = null
+# Live Woodcutting Trees (all non-harvestable village timber trees + new Willow/Ironbark/Yew/Aetherwood groves!)
+var _timber_trees: Dictionary = {} # tree_id -> live state Dictionary
+var _active_chop_tree_id: String = ""
+var _chop_swing_accum: float = 0.0
+var _chop_swing_hit_done: bool = false
+var _chop_swing_count: int = 0
+var _chop_log_progress: float = 0.0
+var _chop_session_logs: int = 0
 var _tex_cow_stand: Texture2D = null
 var _tex_cow_graze: Texture2D = null
 var _tex_cow_walk: Texture2D = null
@@ -127,11 +135,17 @@ func _ready() -> void:
 		if _player_fish_active:
 			hud.stop_fishing()
 	)
+	player.chopping_cancelled.connect(func():
+		if not _active_chop_tree_id.is_empty():
+			_stop_woodcutting()
+	)
 	hud.fishing_state_changed.connect(_on_hud_fishing_state_changed)
 	hud.fishing_catch_visual.connect(_on_hud_fishing_catch_visual)
 	GameState.state_changed.connect(func():
 		if _player_fish_active and not GameState.is_fishing_rod_equipped():
 			hud.stop_fishing("Stowed your Fishing Rod.")
+		if not _active_chop_tree_id.is_empty() and not GameState.is_woodcutting_axe_equipped():
+			_stop_woodcutting("Stowed your Woodcutting Axe.")
 	)
 
 	# Populate living village NPCs, interactive triggers, grazing farm animals, lamps, glowing night windows & north tall grass
@@ -812,9 +826,10 @@ func _spawn_village_npcs() -> void:
 		},
 		{
 			"id": "carpenter_rowan", "name": "Carpenter Rowan", "sprite": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png",
-			"pos_xz": Vector2(18.8, 19.4), "height": 2.28,
+			"pos_xz": Vector2(18.8, 19.4), "height": 2.28, "shop": "timber_axes",
 			"lines": [
 				"Both stone-and-timber bridges were rebuilt to curve right over Sunmeadow River. Solid oak beams — not a squeak when you cross!",
+				"Looking to train Woodcutting? Equip your Hatchet from Bag -> Tools and click any Birch, Oak, Pine, Willow, Ironbark, Yew, or Aetherwood tree! Bring your cut timber back to me for fair gold and masterwork Axe upgrades.",
 			],
 		},
 		{
@@ -1128,6 +1143,9 @@ func _register_world_interactables() -> void:
 	# 5. Dynamic Rippling River Fishing Spots (3-5 active at once, each lasting 5-10 minutes!)
 	_init_dynamic_fishing_spots()
 
+	# 5B. Choppable Woodcutting Timber Trees (converts all non-harvestable village trees + spawns Willow/Ironbark/Yew/Aetherwood groves!)
+	_init_woodcutting_trees()
+
 	# 6. Angler Barnaby's Lost Brass Fishing Reel (appears across the bridge once Barnaby gives his Rod Quest!)
 	_sync_brass_reel_quest_prop()
 
@@ -1274,6 +1292,13 @@ func _on_player_interact(target: Dictionary) -> void:
 				btns.append({"label": "Browse Herbalist Stall", "callback": func(): hud.open_shop_modal("Herbalist Bram's Remedies", ["herb_tonic", "super_tonic"])})
 			elif shop_type == "bakery":
 				btns.append({"label": "Browse Hearth Bakery", "callback": func(): hud.open_shop_modal("Talia's Hearth Bakery", ["sunberry_tart", "crisp_sunapple"])})
+			elif shop_type == "timber_axes":
+				var axe_stock: Array[String] = []
+				for ax in GameState.WOODCUTTING_AXE_TIERS:
+					var aid: String = str(ax["id"])
+					if int(ax["price"]) > 0:
+						axe_stock.append(aid)
+				btns.append({"label": "Browse Rowan's Axes & Timber", "callback": func(): hud.open_shop_modal("Rowan's Timber & Axe Workshop", axe_stock)})
 			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 
 		"brass_reel_pickup":
@@ -1335,6 +1360,9 @@ func _on_player_interact(target: Dictionary) -> void:
 			if rem_shakes <= 0:
 				_tree_cooldowns[tid] = now_s + 45.0
 				hud.show_toast("The %s has no ripe fruit left for now — let it rest a moment!" % str(td["name"]))
+
+		"timber_tree":
+			_start_woodcutting_tree(str(target.get("id", "")))
 
 		"fishing":
 			if not GameState.has_any_fishing_rod():
@@ -1938,6 +1966,7 @@ func _process(delta: float) -> void:
 	if _no_starter_grass_toast_cd > 0.0:
 		_no_starter_grass_toast_cd = maxf(0.0, _no_starter_grass_toast_cd - delta)
 	_update_farm_animals(delta, t)
+	_process_woodcutting(delta)
 	_update_living_npcs(delta, t)
 	_update_barnaby_fishing_rig(t)
 	_update_player_fishing_rig(t)
@@ -2369,7 +2398,7 @@ func _update_occlusion_fade(delta: float) -> void:
 	for occ in _occluders:
 		var node: Node3D = occ["node"]
 		var sp: Sprite3D = occ["sprite"]
-		if node == null or sp == null:
+		if node == null or sp == null or not sp.visible:
 			continue
 		var bx := node.global_position.x
 		var bz := node.global_position.z
@@ -2385,3 +2414,477 @@ func _update_occlusion_fade(delta: float) -> void:
 			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 			sp.modulate.a = 1.0
 		sp.transparency = 0.0
+
+# ==============================================================================
+# WOODCUTTING SYSTEM: CHOPPABLE TREES, NEW GROVES, STUMPS & REGROWTH TIMERS
+# ==============================================================================
+func _init_woodcutting_trees() -> void:
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	var stump_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-stump.png")
+	var fruit_positions: Array[Vector2] = [Vector2(20.6, -13.0), Vector2(-20.4, -12.6)]
+
+	# 1. Convert ALL existing non-harvestable village trees (Birch Lv.1, Oak Lv.15, Pine Lv.30) into choppable trees!
+	#    Strictly skip Sunapple & Blossom Peach trees — those remain Harvesting-only!
+	var idx := 0
+	for child in props_root.get_children():
+		if not (child is Node3D) or not child.name.begins_with("Tree"):
+			continue
+		var sp := child.get_node_or_null("Sprite") as Sprite3D
+		if sp == null or sp.texture == null:
+			continue
+		var tpath := str(sp.texture.resource_path).to_lower()
+		if "sunapple" in tpath or "blossom" in tpath:
+			continue
+		var cxz := Vector2((child as Node3D).position.x, (child as Node3D).position.z)
+		var is_fruit := false
+		for fp in fruit_positions:
+			if cxz.distance_to(fp) < 2.2:
+				is_fruit = true
+				break
+		if is_fruit:
+			continue
+		var species_id := "sunmeadow_oak"
+		if "birch" in tpath:
+			species_id = "meadow_birch"
+		elif "pine" in tpath:
+			species_id = "highland_pine"
+		elif "oak" in tpath:
+			species_id = "sunmeadow_oak"
+		_register_timber_tree_node("timber_%03d" % idx, child as Node3D, sp, species_id, stump_tex)
+		idx += 1
+
+	# 2. Spawn lush high-tier & starter-accessible groves of our 4 brand-new tree species + 3 easy village-edge Birches!
+	#    Every spot verified strictly on dry land (clear of river water, roads, bridges, Red Barn & NPCs)!
+	var new_groves := [
+		# Accessible Meadow Birches (Lv. 1) on open grassy verges right near village roads!
+		["meadow_birch",       Vector2(-6.8, 19.6),  7.4, false],
+		["meadow_birch",       Vector2(11.4, 18.8),  7.8, true],
+		["meadow_birch",       Vector2(23.5, 5.2),   7.6, false],
+		# Silver Willows (Lv. 45) strictly on DRY grassy East & West riverbanks (clear of water, barn & every cottage door!)
+		["silver_willow",      Vector2(-37.8, 10.6), 8.0, false],
+		["silver_willow",      Vector2(-28.2, 18.2), 7.8, true],
+		["silver_willow",      Vector2(14.8, 18.2),  7.8, false],
+		["silver_willow",      Vector2(27.4, 7.6),   8.2, true],
+		# Ironbark Cedars (Lv. 60) along the elevated Northern Timber Ridge!
+		["ironbark_cedar",     Vector2(-26.8, -30.5), 9.6, false],
+		["ironbark_cedar",     Vector2(-6.4, -36.8),  9.8, true],
+		["ironbark_cedar",     Vector2(13.8, -35.4),  9.6, false],
+		["ironbark_cedar",     Vector2(28.0, -30.8),  9.4, true],
+		# Golden Yews (Lv. 75) in Sunmeadow's tranquil outer groves!
+		["golden_yew",         Vector2(-35.2, -16.8), 8.6, false],
+		["golden_yew",         Vector2(36.2, -16.4),  8.8, true],
+		["golden_yew",         Vector2(34.0, 24.8),   8.5, false],
+		# Ancient Aetherwoods (Lv. 85) crowned on the scenic far-northern sanctuary overlook!
+		["ancient_aetherwood", Vector2(-16.2, -40.6), 9.8, false],
+		["ancient_aetherwood", Vector2(16.6, -40.4),  9.8, true],
+	]
+	for g in new_groves:
+		var sp_id: String = str(g[0])
+		var pos_xz: Vector2 = g[1]
+		var world_h: float = float(g[2])
+		var flip_h: bool = bool(g[3])
+		if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(pos_xz.x, pos_xz.y):
+			continue
+		# Prefix "Tree" ensures tall grass generator automatically keeps a clean 2.3m root clearing around every trunk!
+		var holder := _spawn_extra_timber_tree(props_root, "TreeTimber_%03d" % idx, sp_id, pos_xz, world_h, flip_h)
+		if holder != null:
+			var sp := holder.get_node_or_null("Sprite") as Sprite3D
+			_register_timber_tree_node("timber_%03d" % idx, holder, sp, sp_id, stump_tex)
+			idx += 1
+
+func _spawn_extra_timber_tree(parent: Node3D, node_name: String, species_id: String, pos_xz: Vector2, world_h: float, flip_h: bool) -> Node3D:
+	var def: Dictionary = GameState.TIMBER_TREE_DB.get(species_id, {})
+	if def.is_empty():
+		return null
+	var tex := GameState.load_crisp_tex(str(def["sprite"]))
+	if tex == null:
+		return null
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = tex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
+	sp.position = Vector3(0.0, -0.22, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.42
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	# Grounded trunk collider so player walks cleanly around the trunk!
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.68
+	cyl.height = 3.0
+	cs.shape = cyl
+	cs.position = Vector3(0.0, 1.4, 0.0)
+	sb.add_child(cs)
+	holder.add_child(sb)
+
+	# Soft feathered radial-oval canopy shade pool (ZERO square rectangle edges!)
+	var sh_img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for sy in range(64):
+		for sx in range(64):
+			var nx := (float(sx) - 31.5) / 30.0
+			var ny := (float(sy) - 31.5) / 30.0
+			var d := sqrt(nx * nx + ny * ny)
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			a = a * a * 0.44
+			sh_img.set_pixel(sx, sy, Color(0.06, 0.12, 0.05, a))
+	var sh_tex := ImageTexture.create_from_image(sh_img)
+	var sh := MeshInstance3D.new()
+	sh.name = "TreeCanopyShadow"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(world_h * 0.66, world_h * 0.42)
+	sh.mesh = quad
+	sh.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	sh.position = Vector3(0.0, 0.04, 0.12)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_texture = sh_tex
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	sh.material_override = smat
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(sh)
+
+	# Subtle mystical cyan glow on Ancient Aetherwood trees!
+	if species_id == "ancient_aetherwood":
+		var gl := OmniLight3D.new()
+		gl.light_color = Color(0.32, 0.94, 0.98)
+		gl.light_energy = 1.15
+		gl.omni_range = 5.5
+		gl.position = Vector3(0.0, 2.6, 0.45)
+		gl.shadow_enabled = false
+		holder.add_child(gl)
+
+	# Register for see-through occlusion when walking behind canopy
+	var w_world := float(tex.get_width()) * sp.pixel_size
+	var h_world := float(tex.get_height()) * sp.pixel_size
+	_occluders.append({
+		"node": holder, "sprite": sp,
+		"half_w": w_world * 0.34, "depth_z": h_world * 0.72, "cur_tr": 0.0,
+	})
+	return holder
+
+func _register_timber_tree_node(tree_id: String, holder: Node3D, sp: Sprite3D, species_id: String, stump_tex: Texture2D) -> void:
+	var def: Dictionary = GameState.TIMBER_TREE_DB.get(species_id, GameState.TIMBER_TREE_DB["meadow_birch"])
+	var pos_xz := Vector2(holder.position.x, holder.position.z)
+
+	# Attach grounded mossy stump sprite (hidden until the tree is felled!)
+	var stump_sp := Sprite3D.new()
+	stump_sp.name = "FelledStump"
+	stump_sp.texture = stump_tex
+	stump_sp.centered = false
+	if stump_tex != null:
+		stump_sp.pixel_size = 1.18 / maxf(1.0, float(stump_tex.get_height()))
+		stump_sp.offset = Vector2(-float(stump_tex.get_width()) * 0.5, 0.0)
+	stump_sp.position = Vector3(0.0, -0.06, 0.02)
+	stump_sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	stump_sp.shaded = true
+	stump_sp.double_sided = true
+	stump_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	stump_sp.alpha_scissor_threshold = 0.42
+	stump_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	stump_sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	stump_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	stump_sp.visible = false
+	holder.add_child(stump_sp)
+
+	var shadow_node := holder.get_node_or_null("TreeCanopyShadow") as Node3D
+	var inter_dict: Dictionary = {
+		"kind": "timber_tree",
+		"id": tree_id,
+		"species_id": species_id,
+		"is_felled": false,
+		"label": "Chop %s (Lv.%d)" % [str(def["name"]), int(def["min_level"])],
+		"pos_xz": pos_xz,
+		"pos_y": holder.position.y,
+		"walk_xz": pos_xz + Vector2(0.0, 1.65),
+		"ring_xz": pos_xz,
+		"click_radius": 2.35,
+	}
+	player.interactables.append(inter_dict)
+
+	_timber_trees[tree_id] = {
+		"id": tree_id,
+		"species_id": species_id,
+		"def": def,
+		"holder": holder,
+		"sprite": sp,
+		"base_scale": sp.scale,
+		"base_rot": sp.rotation_degrees,
+		"stump": stump_sp,
+		"shadow": shadow_node,
+		"pos_xz": pos_xz,
+		"logs_left": randi_range(int(def["min_logs"]), int(def["max_logs"])),
+		"felled": false,
+		"respawn_at": 0.0,
+		"interactable": inter_dict,
+	}
+
+func _start_woodcutting_tree(tree_id: String) -> void:
+	if not _timber_trees.has(tree_id):
+		return
+	var tr: Dictionary = _timber_trees[tree_id]
+	var def: Dictionary = tr["def"]
+	var now_s := Time.get_ticks_msec() / 1000.0
+
+	if bool(tr["felled"]):
+		var rem := maxi(1, int(ceil(float(tr["respawn_at"]) - now_s)))
+		hud.show_toast("This %s stump is regrowing (%ds remaining) — try another tree nearby!" % [str(def["name"]), rem])
+		return
+
+	if not GameState.has_any_woodcutting_axe():
+		hud.show_toast("You need a Woodcutting Axe! Visit Carpenter Rowan by the timber shed.")
+		return
+
+	if not GameState.is_woodcutting_axe_equipped():
+		hud.show_toast("Equip a Woodcutting Axe first! Click one in Bag -> Tools or use the top-left Tool button.")
+		return
+
+	var wc_lvl := int(GameState.skills["woodcutting"]["level"])
+	var req_lvl := int(def["min_level"])
+	if wc_lvl < req_lvl:
+		hud.show_toast("%s requires Woodcutting Lv.%d (currently Lv.%d) — chop lower-tier trees first!" % [str(def["name"]), req_lvl, wc_lvl])
+		return
+
+	if _player_fish_active:
+		hud.stop_fishing()
+
+	_active_chop_tree_id = tree_id
+	_chop_swing_accum = 0.0
+	_chop_swing_hit_done = false
+	_chop_swing_count = 0
+	_chop_log_progress = 0.0
+	_chop_session_logs = 0
+
+	var pos_xz: Vector2 = tr["pos_xz"]
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	player.set_chopping_stance(true, Vector3(pos_xz.x, gy + 1.05, pos_xz.y))
+
+	var axe := GameState.get_equipped_woodcutting_axe()
+	if hud.has_method("set_woodcutting_dock"):
+		hud.set_woodcutting_dock(true, str(def["name"]), str(axe.get("name", "Woodcutting Axe")), 0.0, int(tr["logs_left"]), _chop_session_logs)
+
+func _stop_woodcutting(toast_msg: String = "") -> void:
+	_active_chop_tree_id = ""
+	_chop_swing_accum = 0.0
+	_chop_swing_hit_done = false
+	_chop_log_progress = 0.0
+	if player != null and is_instance_valid(player) and player.is_chopping:
+		player.set_chopping_stance(false)
+	if hud != null and hud.has_method("set_woodcutting_dock"):
+		hud.set_woodcutting_dock(false)
+	if not toast_msg.is_empty() and hud != null:
+		hud.show_toast(toast_msg)
+
+func _process_woodcutting(delta: float) -> void:
+	var now_s := Time.get_ticks_msec() / 1000.0
+
+	# 1. Global Regrowth Check for all felled stumps
+	for tid in _timber_trees.keys():
+		var tr: Dictionary = _timber_trees[tid]
+		if bool(tr["felled"]) and now_s >= float(tr["respawn_at"]):
+			_regrow_timber_tree(tr)
+
+	# 2. Active Continuous Chopping Cycle
+	if _active_chop_tree_id.is_empty():
+		return
+	if not _timber_trees.has(_active_chop_tree_id):
+		_stop_woodcutting()
+		return
+	var tr: Dictionary = _timber_trees[_active_chop_tree_id]
+	if bool(tr["felled"]) or not player.is_chopping or not GameState.is_woodcutting_axe_equipped():
+		_stop_woodcutting()
+		return
+
+	var def: Dictionary = tr["def"]
+	var axe := GameState.get_equipped_woodcutting_axe()
+	var chop_speed := maxf(1.0, float(axe.get("chop_speed", 1.0)))
+	var wc_lvl := int(GameState.skills["woodcutting"]["level"])
+	var lvl_bonus := 1.0 + float(maxi(0, wc_lvl - int(def["min_level"]))) * 0.008
+
+	# Rhythmic axe swing cadence (0.62s .. 1.05s per swing!)
+	var swing_dur := clampf(1.04 / sqrt(chop_speed), 0.62, 1.05)
+	_chop_swing_accum += delta
+	var swing_t := clampf(_chop_swing_accum / swing_dur, 0.0, 1.0)
+	player.set_chop_swing_phase(swing_t)
+
+	# Fire crisp impact right as the axe head bites into the trunk (t >= 0.56)!
+	if not _chop_swing_hit_done and swing_t >= 0.56:
+		_chop_swing_hit_done = true
+		_chop_swing_count += 1
+		AudioManager.wood_chop(_chop_swing_count)
+		_play_wood_chop_fx(tr)
+
+	if _chop_swing_accum >= swing_dur:
+		_chop_swing_accum -= swing_dur
+		_chop_swing_hit_done = false
+
+	# Smooth log yield progress (scales cleanly with tree tier, axe speed & Woodcutting level!)
+	var log_time := maxf(0.85, float(def["chop_time"]) / (chop_speed * lvl_bonus))
+	_chop_log_progress += delta / log_time
+	if _chop_log_progress >= 1.0:
+		_chop_log_progress -= 1.0
+		var log_id: String = str(def["log_id"])
+		var xp_gain: int = int(def["xp"])
+		var qty := 1
+		if randf() < float(axe.get("double_log", 0.0)):
+			qty = 2
+		GameState.add_item(log_id, qty)
+		GameState.add_skill_xp("woodcutting", xp_gain * qty, log_id)
+		_chop_session_logs += qty
+
+		if qty == 2:
+			hud.show_toast("Crisp Split! Chopped 2x %s (+%d Woodcutting XP)!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty])
+
+		# Wildbound-unique Forest Cache drop chance (scales with axe tier!)
+		var cache_odds := 0.035 + float(axe.get("cache_bonus", 0.0)) * 0.25
+		if randf() < cache_odds:
+			var roll_c := randf()
+			var bonus_id := "crisp_sunapple" if roll_c < 0.50 else ("blossom_peach" if roll_c < 0.80 else "aether_prism")
+			GameState.add_item(bonus_id, 1)
+			AudioManager.pickup()
+			hud.show_toast("Forest Cache! A %s tumbled from the %s branches!" % [str(GameState.ITEMS_DB[bonus_id]["name"]), str(def["name"])])
+
+		var rem_logs := int(tr["logs_left"]) - 1
+		tr["logs_left"] = rem_logs
+		if rem_logs <= 0:
+			_fell_timber_tree(tr)
+			return
+
+	if hud.has_method("set_woodcutting_dock"):
+		hud.set_woodcutting_dock(true, str(def["name"]), str(axe.get("name", "Woodcutting Axe")), clampf(_chop_log_progress, 0.0, 1.0), int(tr["logs_left"]), _chop_session_logs)
+
+func _play_wood_chop_fx(tr: Dictionary) -> void:
+	var sp: Sprite3D = tr["sprite"]
+	var def: Dictionary = tr["def"]
+	var pos_xz: Vector2 = tr["pos_xz"]
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+
+	# 1. Tactile tree trunk impact shudder!
+	if sp != null and is_instance_valid(sp) and sp.visible:
+		var brot: Vector3 = tr["base_rot"]
+		var hit_dir := 1.0 if (player.global_position.x < pos_xz.x) else -1.0
+		var tw := create_tween()
+		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, hit_dir * 3.4), 0.05).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, -hit_dir * 2.1), 0.06).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "rotation_degrees", brot, 0.07).set_trans(Tween.TRANS_SINE)
+
+	# 2. Slim tumbling 3D Wood Splinters right at axe impact height!
+	var chip_col: Color = def.get("chip_col", Color(0.76, 0.56, 0.32)).darkened(0.10)
+	var chips := CPUParticles3D.new()
+	var dir_to_p := (Vector3(player.global_position.x - pos_xz.x, 0.0, player.global_position.z - pos_xz.y)).normalized()
+	chips.position = Vector3(pos_xz.x, gy + 1.05, pos_xz.y) + dir_to_p * 0.42
+	chips.amount = 8
+	chips.lifetime = 0.52
+	chips.one_shot = true
+	chips.explosiveness = 0.94
+	chips.direction = Vector3(dir_to_p.x * 0.65, 0.90, dir_to_p.z * 0.65).normalized()
+	chips.spread = 54.0
+	chips.initial_velocity_min = 1.4
+	chips.initial_velocity_max = 2.8
+	chips.gravity = Vector3(0.0, -9.2, 0.0)
+	chips.angle_min = -180.0
+	chips.angle_max = 180.0
+	chips.angular_velocity_min = -260.0
+	chips.angular_velocity_max = 260.0
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.16, 0.042, 0.036)
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = chip_col
+	cmat.roughness = 0.85
+	if str(def["id"]) == "ancient_aetherwood":
+		cmat.emission_enabled = true
+		cmat.emission = chip_col
+		cmat.emission_energy_multiplier = 1.2
+	bm.material = cmat
+	chips.mesh = bm
+	add_child(chips)
+	chips.emitting = true
+	get_tree().create_timer(0.85).timeout.connect(func():
+		if is_instance_valid(chips):
+			chips.queue_free()
+	)
+
+func _fell_timber_tree(tr: Dictionary) -> void:
+	var def: Dictionary = tr["def"]
+	var sp: Sprite3D = tr["sprite"]
+	var stump_sp: Sprite3D = tr["stump"]
+	var shadow_node: Node3D = tr["shadow"]
+	var pos_xz: Vector2 = tr["pos_xz"]
+	var inter: Dictionary = tr["interactable"]
+
+	tr["felled"] = true
+	tr["respawn_at"] = (Time.get_ticks_msec() / 1000.0) + float(def["respawn_s"])
+	inter["is_felled"] = true
+	inter["label"] = "%s Stump (Regrowing...)" % str(def["name"])
+
+	AudioManager.tree_fall()
+	_play_tree_shake_fx(str(tr["id"]), pos_xz, def.get("leaf_col", Color(0.38, 0.76, 0.26)))
+	_stop_woodcutting("Felled the %s! It will regrow in %ds." % [str(def["name"]), int(def["respawn_s"])])
+
+	if stump_sp != null and is_instance_valid(stump_sp):
+		stump_sp.visible = true
+	if shadow_node != null and is_instance_valid(shadow_node):
+		shadow_node.visible = false
+
+	if sp != null and is_instance_valid(sp):
+		var brot: Vector3 = tr["base_rot"]
+		var fall_dir := 1.0 if (player.global_position.x < pos_xz.x) else -1.0
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, fall_dir * 72.0), 0.46).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(sp, "modulate:a", 0.0, 0.46).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(func():
+			if is_instance_valid(sp):
+				sp.visible = false
+				sp.rotation_degrees = brot
+				sp.modulate.a = 1.0
+				sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		)
+
+func _regrow_timber_tree(tr: Dictionary) -> void:
+	var def: Dictionary = tr["def"]
+	var sp: Sprite3D = tr["sprite"]
+	var stump_sp: Sprite3D = tr["stump"]
+	var shadow_node: Node3D = tr["shadow"]
+	var inter: Dictionary = tr["interactable"]
+
+	tr["felled"] = false
+	tr["logs_left"] = randi_range(int(def["min_logs"]), int(def["max_logs"]))
+	inter["is_felled"] = false
+	inter["label"] = "Chop %s (Lv.%d)" % [str(def["name"]), int(def["min_level"])]
+
+	if stump_sp != null and is_instance_valid(stump_sp):
+		stump_sp.visible = false
+	if shadow_node != null and is_instance_valid(shadow_node):
+		shadow_node.visible = true
+	if sp != null and is_instance_valid(sp):
+		var bscale: Vector3 = tr["base_scale"]
+		sp.visible = true
+		sp.modulate.a = 1.0
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.scale = bscale * Vector3(0.25, 0.12, 1.0)
+		var tw := create_tween()
+		tw.tween_property(sp, "scale", bscale * Vector3(1.06, 1.08, 1.0), 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(sp, "scale", bscale, 0.16).set_trans(Tween.TRANS_SINE)
+	if player != null and player.global_position.distance_to(Vector3(tr["pos_xz"].x, player.global_position.y, tr["pos_xz"].y)) < 18.0:
+		AudioManager.tree_sprout()

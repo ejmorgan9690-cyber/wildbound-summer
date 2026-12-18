@@ -54,6 +54,7 @@ var _fish_uid_seq: int = 1
 var skills: Dictionary = {
 	"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
 	"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
+	"woodcutting": {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": true},
 	"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": true},
 }
 
@@ -240,6 +241,77 @@ const FISH_SPECIES_DB: Dictionary = {
 	"solara_sturgeon": {"id": "solara_sturgeon", "name": "Solara Sturgeon", "rarity": "Trophy Rare", "min_level": 85, "xp": 240, "min_lb": 14.00, "typ_lb": 30.00, "max_lb": 68.00, "trophy_lb": 48.00, "min_in": 34.0, "max_in": 72.0, "base_gold": 75, "weight": 3.2, "habitats": ["river", "lake"]},
 }
 
+# ==============================================================================
+# WOODCUTTING: 20 PROGRESSIVE AXES (Lv. 1 -> Lv. 95) & 7 TIMBER TREE SPECIES
+# ==============================================================================
+const WOODCUTTING_AXE_TIERS: Array[Dictionary] = [
+	{"id": "flintstone_axe",    "name": "Flintstone Hatchet",      "tier": 1,  "min_level": 1,  "price": 0,     "chop_speed": 1.00, "double_log": 0.00, "cache_bonus": 0.00, "accent": Color(0.68, 0.64, 0.56)},
+	{"id": "copperwood_axe",    "name": "Copperwood Hatchet",      "tier": 2,  "min_level": 5,  "price": 130,   "chop_speed": 1.06, "double_log": 0.02, "cache_bonus": 0.01, "accent": Color(0.86, 0.50, 0.30)},
+	{"id": "tinbronze_axe",     "name": "Tin-Bronze Hatchet",      "tier": 3,  "min_level": 10, "price": 280,   "chop_speed": 1.12, "double_log": 0.04, "cache_bonus": 0.02, "accent": Color(0.82, 0.68, 0.34)},
+	{"id": "forgediron_axe",    "name": "Forged Iron Axe",         "tier": 4,  "min_level": 15, "price": 520,   "chop_speed": 1.18, "double_log": 0.06, "cache_bonus": 0.03, "accent": Color(0.56, 0.58, 0.62)},
+	{"id": "temperedsteel_axe", "name": "Tempered Steel Axe",      "tier": 5,  "min_level": 20, "price": 840,   "chop_speed": 1.24, "double_log": 0.08, "cache_bonus": 0.04, "accent": Color(0.76, 0.80, 0.86)},
+	{"id": "timberwright_axe",  "name": "Timberwright Axe",        "tier": 6,  "min_level": 25, "price": 1300,  "chop_speed": 1.30, "double_log": 0.10, "cache_bonus": 0.05, "accent": Color(0.70, 0.56, 0.38)},
+	{"id": "deepiron_axe",      "name": "Deepiron Cleaver",        "tier": 7,  "min_level": 30, "price": 1900,  "chop_speed": 1.36, "double_log": 0.12, "cache_bonus": 0.06, "accent": Color(0.46, 0.50, 0.56)},
+	{"id": "silveredge_axe",    "name": "Silveredge Axe",          "tier": 8,  "min_level": 35, "price": 2700,  "chop_speed": 1.42, "double_log": 0.14, "cache_bonus": 0.07, "accent": Color(0.80, 0.86, 0.94)},
+	{"id": "gildedbrass_axe",   "name": "Gilded Brass Axe",        "tier": 9,  "min_level": 40, "price": 3700,  "chop_speed": 1.48, "double_log": 0.16, "cache_bonus": 0.08, "accent": Color(0.92, 0.78, 0.32)},
+	{"id": "ambersteel_axe",    "name": "Ambersteel Axe",          "tier": 10, "min_level": 45, "price": 5000,  "chop_speed": 1.54, "double_log": 0.18, "cache_bonus": 0.09, "accent": Color(0.94, 0.62, 0.22)},
+	{"id": "cobaltforge_axe",   "name": "Cobalt Forge Axe",        "tier": 11, "min_level": 50, "price": 6600,  "chop_speed": 1.60, "double_log": 0.20, "cache_bonus": 0.10, "accent": Color(0.36, 0.54, 0.88)},
+	{"id": "crimsonite_axe",    "name": "Crimsonite Axe",          "tier": 12, "min_level": 55, "price": 8600,  "chop_speed": 1.66, "double_log": 0.22, "cache_bonus": 0.11, "accent": Color(0.86, 0.28, 0.32)},
+	{"id": "heartwood_axe",     "name": "Heartwood Sylvan Axe",    "tier": 13, "min_level": 60, "price": 11200, "chop_speed": 1.72, "double_log": 0.24, "cache_bonus": 0.12, "accent": Color(0.46, 0.74, 0.42)},
+	{"id": "starforged_axe",    "name": "Starforged Silver Axe",   "tier": 14, "min_level": 65, "price": 14400, "chop_speed": 1.78, "double_log": 0.26, "cache_bonus": 0.13, "accent": Color(0.84, 0.90, 0.98)},
+	{"id": "stormglass_axe",    "name": "Stormglass Axe",          "tier": 15, "min_level": 70, "price": 18400, "chop_speed": 1.85, "double_log": 0.28, "cache_bonus": 0.15, "accent": Color(0.32, 0.88, 0.98)},
+	{"id": "sunforged_axe",     "name": "Sunforged Ember Axe",     "tier": 16, "min_level": 75, "price": 23600, "chop_speed": 1.92, "double_log": 0.30, "cache_bonus": 0.16, "accent": Color(1.00, 0.62, 0.16)},
+	{"id": "grandmaster_axe",   "name": "Grandmaster Aether Axe",  "tier": 17, "min_level": 80, "price": 30000, "chop_speed": 2.00, "double_log": 0.32, "cache_bonus": 0.18, "accent": Color(0.82, 0.44, 1.00)},
+	{"id": "elderwood_axe",     "name": "Elderwood Titan Axe",     "tier": 18, "min_level": 85, "price": 39000, "chop_speed": 2.08, "double_log": 0.35, "cache_bonus": 0.20, "accent": Color(0.24, 0.94, 0.56)},
+	{"id": "celestial_axe",     "name": "Celestial Star Axe",      "tier": 19, "min_level": 90, "price": 50000, "chop_speed": 2.16, "double_log": 0.38, "cache_bonus": 0.22, "accent": Color(0.96, 0.90, 0.58)},
+	{"id": "solara_apex_axe",   "name": "Solara Apex Axe",         "tier": 20, "min_level": 95, "price": 64000, "chop_speed": 2.25, "double_log": 0.42, "cache_bonus": 0.25, "accent": Color(1.00, 0.84, 0.28)},
+]
+
+const TIMBER_TREE_DB: Dictionary = {
+	"meadow_birch": {
+		"id": "meadow_birch", "name": "Meadow Birch", "min_level": 1, "log_id": "birch_logs",
+		"xp": 25, "chop_time": 2.35, "min_logs": 2, "max_logs": 4, "respawn_s": 16.0,
+		"sprite": "res://assets/sprites/prop-tree-birch-25d.png",
+		"chip_col": Color(0.90, 0.84, 0.72), "leaf_col": Color(0.46, 0.78, 0.28),
+	},
+	"sunmeadow_oak": {
+		"id": "sunmeadow_oak", "name": "Sunmeadow Oak", "min_level": 15, "log_id": "oak_logs",
+		"xp": 42, "chop_time": 2.85, "min_logs": 3, "max_logs": 6, "respawn_s": 26.0,
+		"sprite": "res://assets/sprites/prop-oak-25d.png",
+		"chip_col": Color(0.76, 0.56, 0.34), "leaf_col": Color(0.32, 0.68, 0.24),
+	},
+	"highland_pine": {
+		"id": "highland_pine", "name": "Highland Pine", "min_level": 30, "log_id": "pine_logs",
+		"xp": 68, "chop_time": 3.35, "min_logs": 4, "max_logs": 7, "respawn_s": 38.0,
+		"sprite": "res://assets/sprites/prop-pine-25d.png",
+		"chip_col": Color(0.78, 0.46, 0.28), "leaf_col": Color(0.18, 0.52, 0.28),
+	},
+	"silver_willow": {
+		"id": "silver_willow", "name": "Silver Willow", "min_level": 45, "log_id": "willow_logs",
+		"xp": 98, "chop_time": 3.80, "min_logs": 5, "max_logs": 9, "respawn_s": 52.0,
+		"sprite": "res://assets/sprites/prop-tree-willow-25d.png",
+		"chip_col": Color(0.78, 0.78, 0.72), "leaf_col": Color(0.54, 0.76, 0.52),
+	},
+	"ironbark_cedar": {
+		"id": "ironbark_cedar", "name": "Ironbark Cedar", "min_level": 60, "log_id": "ironbark_logs",
+		"xp": 145, "chop_time": 4.35, "min_logs": 5, "max_logs": 9, "respawn_s": 72.0,
+		"sprite": "res://assets/sprites/prop-tree-ironbark-25d.png",
+		"chip_col": Color(0.66, 0.32, 0.20), "leaf_col": Color(0.24, 0.54, 0.28),
+	},
+	"golden_yew": {
+		"id": "golden_yew", "name": "Golden Yew", "min_level": 75, "log_id": "yew_logs",
+		"xp": 210, "chop_time": 4.95, "min_logs": 6, "max_logs": 10, "respawn_s": 95.0,
+		"sprite": "res://assets/sprites/prop-tree-yew-25d.png",
+		"chip_col": Color(0.78, 0.58, 0.22), "leaf_col": Color(0.88, 0.76, 0.26),
+	},
+	"ancient_aetherwood": {
+		"id": "ancient_aetherwood", "name": "Ancient Aetherwood", "min_level": 85, "log_id": "aetherwood_logs",
+		"xp": 310, "chop_time": 5.60, "min_logs": 6, "max_logs": 12, "respawn_s": 130.0,
+		"sprite": "res://assets/sprites/prop-tree-aetherwood-25d.png",
+		"chip_col": Color(0.42, 0.94, 0.96), "leaf_col": Color(0.56, 0.90, 0.88),
+	},
+}
+
 const ITEMS_DB: Dictionary = {
 	"aether_prism": {"name": "Aether Prism", "desc": "Binds wild Wildkin in battle.", "price": 25, "sell": 10, "kind": "prism"},
 	"herb_tonic": {"name": "Herb Tonic", "desc": "Restores 35 HP to a Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
@@ -290,6 +362,35 @@ const ITEMS_DB: Dictionary = {
 	"crimson_salmon": {"name": "Crimson Salmon", "desc": "Vibrant migrating salmon prized for restorative feasts.", "price": 88, "sell": 44, "kind": "fish"},
 	"tidewater_snapper": {"name": "Tidewater Snapper", "desc": "Saltwater ocean snapper sought after by coastal chefs.", "price": 52, "sell": 26, "kind": "fish"},
 	"solara_sturgeon": {"name": "Solara Sturgeon", "desc": "Armored ancient river & lake giant — a legendary Trophy catch!", "price": 150, "sell": 75, "kind": "fish"},
+	# 20 Progressive Woodcutting Axes (Lv. 1 -> Lv. 95)
+	"flintstone_axe":    {"name": "Flintstone Hatchet",     "desc": "Tier 1 Axe (Lv. 1) — Hand-lashed starter hatchet. Unlocks Woodcutting across Solara.", "price": 0, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 1, "unique_tool": true},
+	"copperwood_axe":    {"name": "Copperwood Hatchet",     "desc": "Tier 2 Axe (Lv. 5) — 1.06x chop speed, +2% bonus double-log odds.", "price": 130, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 5, "unique_tool": true},
+	"tinbronze_axe":     {"name": "Tin-Bronze Hatchet",     "desc": "Tier 3 Axe (Lv. 10) — 1.12x chop speed, +4% bonus double-log odds.", "price": 280, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 10, "unique_tool": true},
+	"forgediron_axe":    {"name": "Forged Iron Axe",        "desc": "Tier 4 Axe (Lv. 15) — 1.18x chop speed, +6% bonus double-log odds.", "price": 520, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 15, "unique_tool": true},
+	"temperedsteel_axe": {"name": "Tempered Steel Axe",     "desc": "Tier 5 Axe (Lv. 20) — 1.24x chop speed, +8% bonus double-log odds.", "price": 840, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 20, "unique_tool": true},
+	"timberwright_axe":  {"name": "Timberwright Axe",       "desc": "Tier 6 Axe (Lv. 25) — 1.30x chop speed, +10% bonus double-log odds.", "price": 1300, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 25, "unique_tool": true},
+	"deepiron_axe":      {"name": "Deepiron Cleaver",       "desc": "Tier 7 Axe (Lv. 30) — 1.36x chop speed, +12% bonus double-log odds.", "price": 1900, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 30, "unique_tool": true},
+	"silveredge_axe":    {"name": "Silveredge Axe",         "desc": "Tier 8 Axe (Lv. 35) — 1.42x chop speed, +14% bonus double-log odds.", "price": 2700, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 35, "unique_tool": true},
+	"gildedbrass_axe":   {"name": "Gilded Brass Axe",       "desc": "Tier 9 Axe (Lv. 40) — 1.48x chop speed, +16% bonus double-log odds.", "price": 3700, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 40, "unique_tool": true},
+	"ambersteel_axe":    {"name": "Ambersteel Axe",         "desc": "Tier 10 Axe (Lv. 45) — 1.54x chop speed, +18% bonus double-log odds.", "price": 5000, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 45, "unique_tool": true},
+	"cobaltforge_axe":   {"name": "Cobalt Forge Axe",       "desc": "Tier 11 Axe (Lv. 50) — 1.60x chop speed, +20% bonus double-log odds.", "price": 6600, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 50, "unique_tool": true},
+	"crimsonite_axe":    {"name": "Crimsonite Axe",         "desc": "Tier 12 Axe (Lv. 55) — 1.66x chop speed, +22% bonus double-log odds.", "price": 8600, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 55, "unique_tool": true},
+	"heartwood_axe":     {"name": "Heartwood Sylvan Axe",   "desc": "Tier 13 Axe (Lv. 60) — 1.72x chop speed, +24% bonus double-log odds.", "price": 11200, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 60, "unique_tool": true},
+	"starforged_axe":    {"name": "Starforged Silver Axe",  "desc": "Tier 14 Axe (Lv. 65) — 1.78x chop speed, +26% bonus double-log odds.", "price": 14400, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 65, "unique_tool": true},
+	"stormglass_axe":    {"name": "Stormglass Axe",         "desc": "Tier 15 Axe (Lv. 70) — Electric cyan storm aura • 1.85x chop speed, +28% double logs.", "price": 18400, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 70, "unique_tool": true},
+	"sunforged_axe":     {"name": "Sunforged Ember Axe",    "desc": "Tier 16 Axe (Lv. 75) — Molten golden ember aura • 1.92x chop speed, +30% double logs.", "price": 23600, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 75, "unique_tool": true},
+	"grandmaster_axe":   {"name": "Grandmaster Aether Axe", "desc": "Tier 17 Axe (Lv. 80) — Violet-gold Aether aura • 2.00x chop speed, +32% double logs.", "price": 30000, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 80, "unique_tool": true},
+	"elderwood_axe":     {"name": "Elderwood Titan Axe",    "desc": "Tier 18 Axe (Lv. 85) — Worldtree emerald rune aura • 2.08x chop speed, +35% double logs.", "price": 39000, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 85, "unique_tool": true},
+	"celestial_axe":     {"name": "Celestial Star Axe",     "desc": "Tier 19 Axe (Lv. 90) — Orbiting starlight aura • 2.16x chop speed, +38% double logs.", "price": 50000, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 90, "unique_tool": true},
+	"solara_apex_axe":   {"name": "Solara Apex Axe",        "desc": "Tier 20 Axe (Lv. 95) — APEX PASSIVE: 2.25x chop speed, +42% double logs & +25% Forest Cache odds!", "price": 64000, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 95, "unique_tool": true},
+	# 7 Timber Logs (Sorted cleanly in Explorer's Pack -> Fish & Loot, sellable to Carpenter Rowan!)
+	"birch_logs":      {"name": "Birch Logs",              "desc": "Pale meadow birch timber — burns cleanly for campfires or sells to Carpenter Rowan.", "price": 12, "sell": 6, "kind": "log"},
+	"oak_logs":        {"name": "Sunmeadow Oak Logs",      "desc": "Sturdy golden-grained oak timber prized by village carpenters.", "price": 28, "sell": 14, "kind": "log"},
+	"pine_logs":       {"name": "Highland Pine Logs",      "desc": "Aromatic resin-rich pine logs felled from Sunmeadow's northern slopes.", "price": 48, "sell": 24, "kind": "log"},
+	"willow_logs":     {"name": "Silver Willow Logs",      "desc": "Supple silver-barked riverside willow timber — valued by artisans.", "price": 76, "sell": 38, "kind": "log"},
+	"ironbark_logs":   {"name": "Ironbark Cedar Logs",     "desc": "Dense mahogany-red highland cedar hard as forged iron.", "price": 120, "sell": 60, "kind": "log"},
+	"yew_logs":        {"name": "Golden Yew Logs",         "desc": "Sacred gnarled yew wood laced with warm golden grain.", "price": 180, "sell": 90, "kind": "log"},
+	"aetherwood_logs": {"name": "Ancient Aetherwood Logs", "desc": "Luminous Waystone-veined sanctuary timber — rare masterwork material!", "price": 290, "sell": 145, "kind": "log"},
 }
 
 var active_bait_id: String = "none"
@@ -314,6 +415,7 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"aether_prism": 5,
 		"herb_tonic": 3,
 		"crisp_sunapple": 2,
+		"flintstone_axe": 1,
 	}
 	active_bait_id = "none"
 	active_tool_id = ""
@@ -322,6 +424,7 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	skills = {
 		"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
 		"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
+		"woodcutting": {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": true},
 		"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": true},
 	}
 	flags = {
@@ -675,6 +778,20 @@ func get_item_icon(item_id: String) -> Texture2D:
 					for x in range(24, 28): img.set_pixel(x, 23, Color(1.0, 1.0, 1.0))
 					drawn_dynamic = true
 					break
+			if not drawn_dynamic:
+				for axe in WOODCUTTING_AXE_TIERS:
+					if str(axe["id"]) == item_id:
+						var axe_art := load_tex("res://assets/sprites/axe-%s.png" % item_id)
+						if axe_art != null:
+							_item_icon_cache[item_id] = axe_art
+							return axe_art
+						drawn_dynamic = true
+						break
+			if not drawn_dynamic and item_id.ends_with("_logs"):
+				var log_art := load_tex("res://assets/sprites/log-%s.png" % item_id)
+				if log_art != null:
+					_item_icon_cache[item_id] = log_art
+					return log_art
 			if not drawn_dynamic and FISHING_BAIT_DEFS.has(item_id):
 				var b_accent: Color = FISHING_BAIT_DEFS[item_id].get("accent", Color(0.92, 0.56, 0.56))
 				var jar := Color(0.76, 0.58, 0.38)
@@ -733,12 +850,39 @@ func get_equipped_fishing_rod() -> Dictionary:
 func is_fishing_rod_equipped() -> bool:
 	return not get_equipped_fishing_rod().is_empty()
 
+func has_any_woodcutting_axe() -> bool:
+	for axe in WOODCUTTING_AXE_TIERS:
+		if int(inventory.get(str(axe["id"]), 0)) > 0:
+			return true
+	return false
+
+func get_best_woodcutting_axe() -> Dictionary:
+	var best: Dictionary = {}
+	for axe in WOODCUTTING_AXE_TIERS:
+		if int(inventory.get(str(axe["id"]), 0)) > 0:
+			if best.is_empty() or int(axe["tier"]) > int(best["tier"]):
+				best = axe
+	return best
+
+func get_equipped_woodcutting_axe() -> Dictionary:
+	if not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) > 0:
+		for axe in WOODCUTTING_AXE_TIERS:
+			if str(axe["id"]) == active_tool_id:
+				return axe
+	return {}
+
+func is_woodcutting_axe_equipped() -> bool:
+	return not get_equipped_woodcutting_axe().is_empty()
+
 func get_active_tool_kind() -> String:
 	if active_tool_id.is_empty() or int(inventory.get(active_tool_id, 0)) <= 0:
 		return ""
 	for rod in FISHING_ROD_TIERS:
 		if str(rod["id"]) == active_tool_id:
 			return "fishing_rod"
+	for axe in WOODCUTTING_AXE_TIERS:
+		if str(axe["id"]) == active_tool_id:
+			return "woodcutting_axe"
 	var meta: Dictionary = ITEMS_DB.get(active_tool_id, {})
 	return str(meta.get("tool_kind", ""))
 
@@ -1330,6 +1474,10 @@ func load_game() -> bool:
 		fish_records = d["fish_records"]
 	if typeof(d.get("skills", null)) == TYPE_DICTIONARY:
 		skills = d["skills"]
+	if not skills.has("woodcutting"):
+		skills["woodcutting"] = {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": true}
+	if not has_any_woodcutting_axe():
+		inventory["flintstone_axe"] = 1
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))
