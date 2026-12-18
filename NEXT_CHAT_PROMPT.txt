@@ -1,0 +1,6 @@
+We're continuing development on my Summer Engine game **Wildbound: Chronicles of Solara** (`wildbound-summer`).
+
+Before doing anything else:
+1. Pull the latest from GitHub `origin/main` in my local `wildbound-summer` workspace (`git pull origin main`).
+2. Read `HANDOFF.md` in the repo root thoroughly — it has all my project paths, strict visual/QA rules, current systems, and what's currently in test mode.
+3. Let me know once you're synced and caught up, and wait for my next instruction before changing anything.
