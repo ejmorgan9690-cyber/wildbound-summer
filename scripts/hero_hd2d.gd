@@ -212,7 +212,7 @@ func _ready() -> void:
 	_tool_sprite.name = "HeldToolSprite"
 	_tool_sprite.centered = false
 	_tool_sprite.offset = Vector2(-56.0, -56.0)
-	_tool_sprite.pixel_size = 0.0058
+	_tool_sprite.pixel_size = 0.0055
 	_tool_sprite.shaded = true
 	_tool_sprite.double_sided = true
 	_tool_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
@@ -714,19 +714,19 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			"down_right":
 				pos = Vector3(-0.360, 1.435, front_z); rot_z = -5.5; is_left = false; use_fg = true
 			"right":
-				# Facing East: fingers wrap OVER handle -> reel sits UP in open air above hand -> shaft rests on shoulder!
-				pos = Vector3(0.250, 1.455, 0.022); rot_z = 3.5; is_left = true; use_fg = true
+				# Facing East: ~27 deg flatter shoulder rest with hand gripping handle cleanly forward so even T11-T20 reels sit in open air CLEAR of his eye/nose/mouth!
+				pos = Vector3(0.310, 1.405, 0.024); rot_z = 14.5; is_left = true; use_fg = true
 			"up_right":
-				# Back views: pole raised onto right shoulder ABOVE bedroll with reel UP in open air!
-				pos = Vector3(0.345, 1.540, 0.024); rot_z = 5.0; is_left = true; use_fg = false
+				# Back-right: handle locked directly on his raised right hand (+0.365, 1.415), shaft angles up-left over right shoulder!
+				pos = Vector3(0.365, 1.415, 0.024); rot_z = 1.5; is_left = true; use_fg = false
 			"up":
-				# Facing North: pole rests cleanly on right shoulder ABOVE bedroll & backpack, reel UP in open air!
-				pos = Vector3(0.350, 1.545, 0.024); rot_z = 7.5; is_left = true; use_fg = false
+				# Facing North: handle locked directly on his raised right hand (+0.365, 1.420), reel UP in open air above shoulder, backpack clear!
+				pos = Vector3(0.365, 1.420, 0.024); rot_z = 2.5; is_left = true; use_fg = false
 			"up_left":
-				pos = Vector3(0.350, 1.545, 0.024); rot_z = 7.5; is_left = true; use_fg = false
+				pos = Vector3(0.365, 1.420, 0.024); rot_z = 2.5; is_left = true; use_fg = false
 			"left":
-				# Facing West: fingers wrap OVER handle -> reel sits UP in open air above fist -> shaft rests on shoulder!
-				pos = Vector3(-0.295, 1.455, front_z); rot_z = -6.0; is_left = false; use_fg = true
+				# Facing West: flatter ~30 deg shoulder angle keeps reel cleanly in open air in front of throat (clear of face)!
+				pos = Vector3(-0.305, 1.445, front_z); rot_z = -11.5; is_left = false; use_fg = true
 			"down_left":
 				pos = Vector3(-0.345, 1.430, front_z); rot_z = -2.5; is_left = false; use_fg = true
 
