@@ -667,13 +667,15 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	var grip_x := 94.0
 	var grip_y := 94.0
 
-	var pos := Vector3(-0.285, 0.94, 0.022)
-	var rot_z := -12.0
+	var pos := Vector3(0.10, 1.12, -0.024)
+	var rot_z := -19.0
 	var is_left := true
 	var reel_up := false
+	var sway_mult := 0.14 # Firmly strapped to backpack while walking (subtle torso bob only, zero arm-swing drift!)
 
 	if _is_fishing or _state == "Fish":
-		# Active two-handed river casting stance: full-length 8-9ft prestige rod held forward toward the water!
+		# Active two-handed river casting stance: drawn off backpack at FULL ~8-9ft length pointing toward the water!
+		sway_mult = 0.25
 		match _dir8:
 			"down":
 				pos = Vector3(-0.14, 1.14, 0.032); rot_z = -18.0; is_left = false
@@ -692,26 +694,34 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			"down_left":
 				pos = Vector3(0.02, 1.19, 0.032); rot_z = 18.0; is_left = true
 	else:
-		# Option 1A: Clean Right-Hand Hip Carry across ALL 8 directions!
-		# Uses the exact clean 6-frame base walk & idle sheets (ZERO disappearing hands, ZERO face/neck/hair clipping!).
-		# Near-side right-hand angles render cleanly in front (z = +0.022); far-side right-hand angles render cleanly BEHIND body (z = -0.024).
+		# Backpack-Mounted Carry across ALL 8 directions (compact ~0.74-0.78x stowed length, snug inward lean on E/W!):
+		# Uses the exact clean 6-frame base walk & idle sheets (both hands 100% free & natural, zero drift, zero clipping!).
+		rod_scale *= 0.74
 		match _dir8:
-			"down":
-				pos = Vector3(-0.285, 0.94, 0.022); rot_z = -12.0; is_left = true
-			"down_right":
-				pos = Vector3(-0.245, 0.94, 0.022); rot_z = -14.0; is_left = true
-			"right":
-				pos = Vector3(0.060, 0.92, 0.024); rot_z = -14.0; is_left = false
-			"up_right":
-				pos = Vector3(0.235, 0.94, 0.022); rot_z = 10.0; is_left = false
 			"up":
-				pos = Vector3(0.285, 0.94, 0.022); rot_z = 12.0; is_left = false
-			"up_left":
-				pos = Vector3(0.225, 0.94, -0.024); rot_z = 14.0; is_left = false
-			"left":
-				pos = Vector3(-0.060, 0.92, -0.024); rot_z = 14.0; is_left = true
+				# Back view: strapped snugly diagonally across center of brown backpack & bedroll, rising clear of head!
+				pos = Vector3(-0.10, 1.12, 0.024); rot_z = 19.0; is_left = false
+			"up_right":
+				# 3/4 Back-Right: strapped snugly diagonally across visible backpack!
+				pos = Vector3(-0.14, 1.11, 0.024); rot_z = 23.0; is_left = false
+			"right":
+				# East profile (facing right, pack on left): butt at rear-bottom of pack, leaning gently INWARD (~82 deg) flush along pack!
+				pos = Vector3(-0.275, 1.07, 0.020); rot_z = 36.0; is_left = false
+			"down_right":
+				# 3/4 Front-Right: strictly behind hero (z < 0), tucked snugly behind pack/shoulder!
+				pos = Vector3(-0.18, 1.10, -0.024); rot_z = 34.0; is_left = false
+			"down":
+				# Front view: strictly behind hero (z < 0), exact 180-deg match to Back view rising cleanly behind right shoulder!
+				pos = Vector3(0.10, 1.12, -0.024); rot_z = -19.0; is_left = true
 			"down_left":
-				pos = Vector3(-0.250, 0.94, 0.022); rot_z = -10.0; is_left = true
+				# 3/4 Front-Left: strictly behind hero (z < 0), exact mirror of down_right!
+				pos = Vector3(0.18, 1.10, -0.024); rot_z = -34.0; is_left = true
+			"left":
+				# West profile (facing left, pack on right): butt at rear-bottom of pack, leaning gently INWARD (~98 deg) flush along pack!
+				pos = Vector3(0.275, 1.07, 0.020); rot_z = -36.0; is_left = true
+			"up_left":
+				# 3/4 Back-Left: strapped snugly diagonally across visible backpack!
+				pos = Vector3(0.04, 1.11, 0.024); rot_z = 22.0; is_left = false
 
 	if _rod_mat != null:
 		_rod_mat.set_shader_parameter("carry_reel_up", 1.0 if reel_up else 0.0)
@@ -719,7 +729,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	_tool_sprite.scale = Vector3.ONE * rod_scale
 	_tool_sprite.flip_h = is_left
 	_tool_sprite.offset = Vector2(-(512.0 - grip_x) if is_left else -grip_x, -grip_y)
-	_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z + sway_deg * (-0.45 if is_left else 0.45))
+	_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z + sway_deg * (-sway_mult if is_left else sway_mult))
 
 func _apply_frame() -> void:
 	if _sprite == null:

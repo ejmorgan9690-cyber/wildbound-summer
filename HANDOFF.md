@@ -31,8 +31,8 @@
 - **Core Singletons (Autoloads):**
   - `scripts/game_state.gd` — Player stats, Lv. 1–99 exponential Solara XP curve (RuneScape-inspired), Bag/Inventory, 20 Fishing Rods, 10 Baits, Fish species (habitat-specific + weight/size/trophy tiers), Wildkin roster, daily rotating shop stock, save/load & cross-PC dev save sync.
   - `scripts/audio_manager.gd` — Music & SFX.
-- **Hero & 20-Rod In-Hand System (Option 1A Right-Hand Hip Carry):**
-  - `scripts/hero_hd2d.gd` — 8-directional HD-2D Wayfarer M1 hero (`Idle`, clean 6/4-frame base `Walk`/`Run` so hands never vanish, `Sit`, `Fish`/Cast), outfit dye shader, **Option 1A Right-Hand Hip Carry** mounting all 20 full-length (~8–9 ft) concept-art rods directly at the hero's right hip (in front on near-hand directions, behind body on far-hand West/NW — zero face/neck/hair clipping, zero face-cutout masks), and animated prestige VFX (`T13–T20`) anchored at the real long rod tip.
+- **Hero & 20-Rod Equipped System (Backpack-Mounted Carry + Two-Handed Casting):**
+  - `scripts/hero_hd2d.gd` — 8-directional HD-2D Wayfarer M1 hero (`Idle`, clean 6/4-frame base `Walk`/`Run` so both hands stay natural and never vanish, `Sit`, `Fish`/Cast), outfit dye shader, **Backpack-Mounted Carry** (`~0.74–0.78×` stowed length strapped snugly across the backpack on N/NE/NW, leaning slightly inward flush along the pack on E/W, and strictly behind torso on S/SE/SW — zero clipping, zero swinging-arm drift), drawing to full `1.0–1.06×` length in both hands when actively fishing at the river with animated `T13–T20` prestige VFX on the rod tip.
   - `assets/sprites/rods_long/rod_long-<id>.png` — All 20 elongated `512×512` straight-axis prestige rods (undistorted hand-sized handles/reels + ~2.05× elongated tapered shafts + undistorted tip crests, uniform `grip=(94,94)` and `tip=(412,412)`).
   - `assets/sprites/rods_hi/rod_hi-<id>.png` — Original square `256×256` concept-art rods (kept as source reference).
   - `assets/sprites/rod-<id>.png` — All 20 custom Bag/Shop icons.
