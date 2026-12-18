@@ -49,6 +49,9 @@ var caught_fish: Array[Dictionary] = []
 # Personal Best Fishing Records per species (species_id -> {max_lb, max_in, caught_count, trophy_count})
 var fish_records: Dictionary = {}
 var _fish_uid_seq: int = 1
+# Acquisition recency tracker so Bag -> All always puts the newest acquired items right at the top!
+var item_recent_seq: Dictionary = {}
+var _item_recent_counter: int = 1
 
 # RuneScape 1-99 Skills (OSRS XP curve!)
 var skills: Dictionary = {
@@ -421,6 +424,8 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	active_tool_id = ""
 	caught_fish.clear()
 	fish_records.clear()
+	item_recent_seq.clear()
+	_item_recent_counter = 1
 	skills = {
 		"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
 		"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
@@ -481,8 +486,16 @@ func heal_party_full() -> void:
 		wk["hp"] = wk["max_hp"]
 	state_changed.emit()
 
+func mark_item_recent(item_id: String) -> void:
+	if item_id.is_empty():
+		return
+	_item_recent_counter += 1
+	item_recent_seq[item_id] = _item_recent_counter
+
 func add_item(item_id: String, qty: int = 1) -> void:
 	inventory[item_id] = int(inventory.get(item_id, 0)) + qty
+	if qty > 0:
+		mark_item_recent(item_id)
 	state_changed.emit()
 
 func consume_item(item_id: String, qty: int = 1) -> bool:
@@ -1144,6 +1157,7 @@ func add_caught_fish(catch_res: Dictionary) -> Dictionary:
 	}
 	caught_fish.append(entry)
 	_sync_fish_inventory_counts()
+	mark_item_recent(sp_id)
 
 	var rec: Dictionary = fish_records.get(sp_id, {"max_lb": 0.0, "max_in": 0.0, "caught_count": 0, "trophy_count": 0})
 	var prev_max := float(rec.get("max_lb", 0.0))
@@ -1409,6 +1423,8 @@ func save_game() -> void:
 		"return_world_pos": var_to_str(return_world_pos),
 		"party": party,
 		"inventory": inventory,
+		"item_recent_seq": item_recent_seq,
+		"item_recent_counter": _item_recent_counter,
 		"caught_fish": caught_fish,
 		"fish_records": fish_records,
 		"active_bait_id": active_bait_id,
@@ -1465,6 +1481,12 @@ func load_game() -> bool:
 			party.append(wk)
 	if typeof(d.get("inventory", null)) == TYPE_DICTIONARY:
 		inventory = d["inventory"]
+	item_recent_seq.clear()
+	if typeof(d.get("item_recent_seq", null)) == TYPE_DICTIONARY:
+		item_recent_seq = d["item_recent_seq"]
+	_item_recent_counter = int(d.get("item_recent_counter", 1))
+	for r_val in item_recent_seq.values():
+		_item_recent_counter = maxi(_item_recent_counter, int(r_val))
 	caught_fish.clear()
 	for cf in d.get("caught_fish", []):
 		if typeof(cf) == TYPE_DICTIONARY:

@@ -2593,7 +2593,7 @@ func _register_timber_tree_node(tree_id: String, holder: Node3D, sp: Sprite3D, s
 	stump_sp.texture = stump_tex
 	stump_sp.centered = false
 	if stump_tex != null:
-		stump_sp.pixel_size = 1.18 / maxf(1.0, float(stump_tex.get_height()))
+		stump_sp.pixel_size = 1.48 / maxf(1.0, float(stump_tex.get_height()))
 		stump_sp.offset = Vector2(-float(stump_tex.get_width()) * 0.5, 0.0)
 	stump_sp.position = Vector3(0.0, -0.06, 0.02)
 	stump_sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
@@ -2727,8 +2727,8 @@ func _process_woodcutting(delta: float) -> void:
 	var swing_t := clampf(_chop_swing_accum / swing_dur, 0.0, 1.0)
 	player.set_chop_swing_phase(swing_t)
 
-	# Fire crisp impact right as the axe head bites into the trunk (t >= 0.56)!
-	if not _chop_swing_hit_done and swing_t >= 0.56:
+	# Fire crisp impact right as Frame 2 snaps in and the sideways axe blade bites into the trunk bark (t >= 0.46)!
+	if not _chop_swing_hit_done and swing_t >= 0.46:
 		_chop_swing_hit_done = true
 		_chop_swing_count += 1
 		AudioManager.wood_chop(_chop_swing_count)
@@ -2841,7 +2841,9 @@ func _fell_timber_tree(tr: Dictionary) -> void:
 
 	AudioManager.tree_fall()
 	_play_tree_shake_fx(str(tr["id"]), pos_xz, def.get("leaf_col", Color(0.38, 0.76, 0.26)))
-	_stop_woodcutting("Felled the %s! It will regrow in %ds." % [str(def["name"]), int(def["respawn_s"])])
+	var log_name := str(GameState.ITEMS_DB.get(str(def["log_id"]), {}).get("name", "Logs"))
+	var felled_msg := "Felled %s — chopped %d× %s! Regrows in %ds." % [str(def["name"]), maxi(1, _chop_session_logs), log_name, int(def["respawn_s"])]
+	_stop_woodcutting(felled_msg)
 
 	if stump_sp != null and is_instance_valid(stump_sp):
 		stump_sp.visible = true

@@ -1367,11 +1367,13 @@ func _pack_category_for_kind(kind: String) -> String:
 	match kind:
 		"tool":
 			return "tools"
+		"log":
+			return "timber"
 		"prism", "heal", "berry":
 			return "supplies"
 		"bait":
 			return "bait"
-		"fish", "log", "ore", "material":
+		"fish", "ore", "material":
 			return "loot"
 		"quest":
 			return "key"
@@ -1382,16 +1384,18 @@ func _pack_category_meta(cat: String) -> Dictionary:
 	match cat:
 		"tools":
 			return {"label": "TOOL", "order": 0, "bg": Color(0.42, 0.30, 0.12), "border": Color(0.95, 0.78, 0.36), "text": Color(1.0, 0.94, 0.72)}
+		"timber":
+			return {"label": "TIMBER", "order": 1, "bg": Color(0.24, 0.36, 0.16), "border": Color(0.62, 0.88, 0.42), "text": Color(0.92, 1.0, 0.84)}
 		"supplies":
-			return {"label": "SUPPLIES", "order": 1, "bg": Color(0.16, 0.36, 0.22), "border": Color(0.44, 0.84, 0.54), "text": Color(0.86, 1.0, 0.90)}
+			return {"label": "SUPPLIES", "order": 2, "bg": Color(0.16, 0.36, 0.22), "border": Color(0.44, 0.84, 0.54), "text": Color(0.86, 1.0, 0.90)}
 		"bait":
-			return {"label": "BAIT", "order": 2, "bg": Color(0.14, 0.32, 0.46), "border": Color(0.42, 0.78, 0.96), "text": Color(0.86, 0.96, 1.0)}
+			return {"label": "BAIT", "order": 3, "bg": Color(0.14, 0.32, 0.46), "border": Color(0.42, 0.78, 0.96), "text": Color(0.86, 0.96, 1.0)}
 		"loot":
-			return {"label": "CATCH & LOOT", "order": 3, "bg": Color(0.18, 0.34, 0.38), "border": Color(0.48, 0.84, 0.84), "text": Color(0.88, 1.0, 0.98)}
+			return {"label": "FISH & LOOT", "order": 4, "bg": Color(0.18, 0.34, 0.38), "border": Color(0.48, 0.84, 0.84), "text": Color(0.88, 1.0, 0.98)}
 		"key":
-			return {"label": "KEY ITEM", "order": 4, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
+			return {"label": "KEY ITEM", "order": 5, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
 		_:
-			return {"label": "ITEM", "order": 5, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
+			return {"label": "ITEM", "order": 6, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
 
 func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 	var prev_scroll := _window_scroll.scroll_vertical if (_window_scroll != null and silent) else 0
@@ -1403,9 +1407,9 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 	if silent and _window_scroll != null:
 		_window_scroll.set_deferred("scroll_vertical", prev_scroll)
 
-	# Collect & sort valid inventory entries by category priority, then display name
+	# Collect & sort valid inventory entries (All tab puts newest obtained items right at the top!)
 	var all_entries: Array[Dictionary] = []
-	var cat_counts := {"all": 0, "tools": 0, "supplies": 0, "bait": 0, "loot": 0, "key": 0}
+	var cat_counts := {"all": 0, "tools": 0, "timber": 0, "supplies": 0, "bait": 0, "loot": 0, "key": 0}
 	for item_id in GameState.inventory.keys():
 		var qty: int = int(GameState.inventory[item_id])
 		if qty <= 0 or not GameState.ITEMS_DB.has(item_id):
@@ -1418,11 +1422,18 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 			"meta": meta,
 			"cat": cat,
 			"order": int(_pack_category_meta(cat)["order"]),
+			"recent": int(GameState.item_recent_seq.get(str(item_id), 0)),
 		})
 		cat_counts["all"] = int(cat_counts["all"]) + 1
 		cat_counts[cat] = int(cat_counts.get(cat, 0)) + 1
 
+	var sort_by_recent := (_pack_active_tab == "all")
 	all_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if sort_by_recent:
+			var ra := int(a["recent"])
+			var rb := int(b["recent"])
+			if ra != rb:
+				return ra > rb
 		if int(a["order"]) != int(b["order"]):
 			return int(a["order"]) < int(b["order"])
 		var tk_a := str(a["meta"].get("tool_kind", "fishing_rod" if int(a["meta"].get("min_fishing_level", 0)) > 0 else ""))
@@ -1438,16 +1449,17 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 
 	# MMORPG Category Tab Bar
 	var tab_bar := HBoxContainer.new()
-	tab_bar.add_theme_constant_override("separation", 6)
+	tab_bar.add_theme_constant_override("separation", 5)
 	_window_body.add_child(tab_bar)
 
 	var tabs: Array[Dictionary] = [
 		{"id": "all", "label": "All"},
 		{"id": "tools", "label": "Tools"},
+		{"id": "timber", "label": "Timber"},
 		{"id": "supplies", "label": "Supplies"},
 		{"id": "bait", "label": "Bait"},
 		{"id": "loot", "label": "Fish & Loot"},
-		{"id": "key", "label": "Key Items"},
+		{"id": "key", "label": "Key"},
 	]
 	for tdef in tabs:
 		var tid: String = str(tdef["id"])
@@ -1486,6 +1498,8 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 		match _pack_active_tab:
 			"tools":
 				l.text = "No tools in your pack yet. Speak with Angler Barnaby by Sunmeadow River to earn your first Fishing Rod!"
+			"timber":
+				l.text = "No cut timber in your pack yet. Equip a Woodcutting Axe from Tools and click any tree to chop!"
 			"supplies":
 				l.text = "No supplies right now. Visit the Sunmeadow Outfitter or Bakery to stock up on Tonics and Prisms."
 			"bait":
@@ -1506,8 +1520,8 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 	var best_rod: Dictionary = GameState.get_best_fishing_rod()
 	var best_rod_id: String = str(best_rod.get("id", ""))
 
-	# 1. Protected ★ Trophy Fish Showcase (separated from regular fish so trophies are prized & never lost!)
-	if _pack_active_tab == "loot" or _pack_active_tab == "all":
+	# 1. Protected ★ Trophy Fish Showcase (in Fish & Loot tab — keeps All tab strictly newest-first!)
+	if _pack_active_tab == "loot":
 		var trophies := GameState.get_all_trophy_fish()
 		if not trophies.is_empty():
 			var t_hdr := Label.new()

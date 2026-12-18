@@ -731,7 +731,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			var p_xz_t := Vector2(global_position.x, global_position.z)
 			walk_xz = _compute_tree_chop_spot(tr_xz)
 			clicked_obj["walk_xz"] = walk_xz
-			if p_xz_t.distance_to(tr_xz) <= 2.45 or p_xz_t.distance_to(walk_xz) <= 1.25:
+			if p_xz_t.distance_to(walk_xz) <= 0.72:
 				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
 				_target_ring.visible = true
 				_execute_interaction(clicked_obj)
@@ -789,16 +789,16 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	_target_ring.visible = true
 
 func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
-	# Pick the closest walkable stand spot right beside the trunk (strongly preferring West/East/South-front
-	# so the hero stays clearly visible in front of the canopy and the axe blade bites cleanly into the bark!)
+	# Pick the closest walkable SIDE stand spot beside the trunk (West or East preferred so the hero performs
+	# the crisp 4-frame right-hand sideways NE->SW chop cleanly into the trunk bark, never hidden behind canopy!)
 	var p_xz := Vector2(global_position.x, global_position.z)
 	var candidates: Array[Dictionary] = [
-		{"pos": tree_xz + Vector2(-1.30, 0.28), "bias": 0.0},
-		{"pos": tree_xz + Vector2(1.30, 0.28),  "bias": 0.0},
-		{"pos": tree_xz + Vector2(-1.18, 0.92), "bias": 0.15},
-		{"pos": tree_xz + Vector2(1.18, 0.92),  "bias": 0.15},
-		{"pos": tree_xz + Vector2(0.0, 1.38),   "bias": 0.25},
-		{"pos": tree_xz + Vector2(0.0, -1.55),  "bias": 2.20},
+		{"pos": tree_xz + Vector2(-1.38, 0.24), "bias": 0.0},
+		{"pos": tree_xz + Vector2(1.38, 0.24),  "bias": 0.0},
+		{"pos": tree_xz + Vector2(-1.28, 0.68), "bias": 0.35},
+		{"pos": tree_xz + Vector2(1.28, 0.68),  "bias": 0.35},
+		{"pos": tree_xz + Vector2(-1.26, -0.42), "bias": 0.90},
+		{"pos": tree_xz + Vector2(1.26, -0.42),  "bias": 0.90},
 	]
 	var best: Vector2 = candidates[0]["pos"]
 	var best_score := 99999.0

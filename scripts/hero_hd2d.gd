@@ -18,6 +18,17 @@ const TILT_X_DEG := -18.0
 const TEX_IDLE := "res://assets/sprites/hero_hd2d/wayfarer_m1_idle.png"
 const TEX_SIT := "res://assets/sprites/hero_hd2d/wayfarer_m1_sit.png"
 const TEX_HELD_ROD := "res://assets/sprites/prop-held-fishing-rod.png"
+const TEX_CHOP_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_right.png"
+const TEX_CHOP_RIGHT_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_right_fg.png"
+const CHOP_CELL_W := 620
+const CHOP_CELL_H := 440
+# Exact pixel-measured right-fist grip centers (dx from cell center, dy from cell bottom) for the 4 chop frames!
+const CHOP_FIST_PX := [
+	Vector2(-20.0, 228.0), # Frame 0: Ready stance
+	Vector2(-62.0, 350.0), # Frame 1: High-back NE wind-up
+	Vector2(112.0, 290.0), # Frame 2: Sideways NE->SW impact strike
+	Vector2(70.0, 210.0),  # Frame 3: Low-SW follow-through
+]
 # Preset-keyed extensible tool sprite tables (add future hero presets or axes/pickaxes here with zero code rewrites!)
 const TOOL_SHEETS := {
 	"hero-male-1": {
@@ -193,6 +204,8 @@ var _fish_water_target: Vector3 = Vector3.ZERO
 var _is_chopping: bool = false
 var _chop_tree_target: Vector3 = Vector3.ZERO
 var _chop_swing_t: float = 0.0 # 0.0..1.0 normalized rhythmic swing progress!
+var _chop_frame_idx: int = 0 # 0=Ready, 1=Wind-Up, 2=Impact Strike, 3=Follow-Through
+var _chop_first_swing: bool = true
 var _walk_phase: float = 0.0
 var _idle_time: float = 0.0
 var _lean_z: float = 0.0
@@ -664,10 +677,28 @@ func set_fishing_pose(enabled: bool, water_target: Vector3 = Vector3.ZERO) -> vo
 			_state = "Idle"
 	_apply_frame()
 
+func _get_chop_frame_for_phase(t: float) -> int:
+	if _chop_first_swing and t < 0.14:
+		return 0 # Crisp brief Ready Stance on start of chopping
+	if t < 0.45:
+		return 1 # High-back NE wind-up
+	if t < 0.70:
+		return 2 # Dynamic sideways NE->SW strike into trunk!
+	return 3 # Low-SW follow-through
+
+func _is_chop_facing_left() -> bool:
+	if _chop_tree_target != Vector3.ZERO:
+		var dx := _chop_tree_target.x - global_position.x
+		if absf(dx) > 0.12:
+			return dx < 0.0
+	return _dir8 in ["left", "up_left", "down_left"]
+
 func set_chopping_pose(enabled: bool, tree_target: Vector3 = Vector3.ZERO, swing_t: float = 0.0) -> void:
 	if not enabled:
 		_chop_tree_target = Vector3.ZERO
 		_chop_swing_t = 0.0
+		_chop_frame_idx = 0
+		_chop_first_swing = true
 	else:
 		if tree_target != Vector3.ZERO:
 			_chop_tree_target = tree_target
@@ -677,19 +708,34 @@ func set_chopping_pose(enabled: bool, tree_target: Vector3 = Vector3.ZERO, swing
 		if _is_chopping:
 			_is_fishing = false
 			_state = "Chop"
+			_chop_first_swing = true
+			_chop_frame_idx = _get_chop_frame_for_phase(_chop_swing_t)
 		elif _state == "Chop":
 			_state = "Idle"
 		_apply_rod_style_uniforms()
 		_apply_frame()
 	elif _is_chopping:
-		_update_held_tool_pose(0.0)
-		_update_rod_prestige_vfx(0.0)
+		var new_f := _get_chop_frame_for_phase(_chop_swing_t)
+		if new_f != _chop_frame_idx:
+			_chop_frame_idx = new_f
+			_apply_frame()
+		else:
+			_update_held_tool_pose(0.0)
+			_update_rod_prestige_vfx(0.0)
 
 func set_chop_swing_phase(swing_t: float) -> void:
+	var prev_t := _chop_swing_t
 	_chop_swing_t = clampf(swing_t, 0.0, 1.0)
+	if _chop_swing_t < prev_t - 0.35:
+		_chop_first_swing = false
 	if _is_chopping:
-		_update_held_tool_pose(0.0)
-		_update_rod_prestige_vfx(0.0)
+		var new_f := _get_chop_frame_for_phase(_chop_swing_t)
+		if new_f != _chop_frame_idx:
+			_chop_frame_idx = new_f
+			_apply_frame()
+		else:
+			_update_held_tool_pose(0.0)
+			_update_rod_prestige_vfx(0.0)
 
 func get_rod_tip_world_pos() -> Vector3:
 	# Compute exact 3D world position of the actual mounted high-res painted rod tip!
@@ -758,26 +804,14 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		_update_held_tool_pose(0.0)
 		_update_rod_prestige_vfx(delta)
 	elif _state == "Chop":
-		# Dynamic woodcutting torso wind-up -> crisp forward lunge strike into the tree trunk!
-		var side_s := 1.0 if (_dir8 in ["right", "down_right", "up_right", "down"]) else -1.0
-		var chop_lean := 0.0
+		# Dedicated 4-frame full-body anime chop sprite sheet carries the torso twist & lunge;
+		# add just a subtle crisp tactile impact micro-pop when the axe bites the bark!
 		var chop_bob := 0.0
-		if _chop_swing_t < 0.42:
-			var u := ease(_chop_swing_t / 0.42, 0.55)
-			chop_lean = side_s * 6.5 * u
-			chop_bob = 0.03 * u
-		elif _chop_swing_t < 0.58:
-			var u := (_chop_swing_t - 0.42) / 0.16
-			chop_lean = lerpf(side_s * 6.5, -side_s * 9.5, u * u)
-			chop_bob = lerpf(0.03, -0.025, u)
-		elif _chop_swing_t < 0.72:
-			var u := (_chop_swing_t - 0.58) / 0.14
-			chop_lean = lerpf(-side_s * 9.5, -side_s * 4.5, u)
-			chop_bob = lerpf(-0.025, -0.01, u)
-		else:
-			var u := (_chop_swing_t - 0.72) / 0.28
-			chop_lean = lerpf(-side_s * 4.5, 0.0, u)
-			chop_bob = lerpf(-0.01, 0.0, u)
+		var chop_lean := 0.0
+		if _chop_frame_idx == 2:
+			var imp_u := clampf((_chop_swing_t - 0.45) / 0.14, 0.0, 1.0)
+			chop_bob = -0.022 * sin(imp_u * PI)
+			chop_lean = (-2.2 if not _is_chop_facing_left() else 2.2) * (1.0 - imp_u)
 		_sprite.position.y = base_y + chop_bob
 		_sprite.rotation_degrees = Vector3(tilt_x, 0.0, chop_lean)
 		_sprite.scale = Vector3.ONE
@@ -829,92 +863,71 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			axe_scale = 0.44
 
 		if _is_chopping or _state == "Chop":
-			# Active Two-Handed Woodcutting Swing directly into the tree trunk!
-			# Calibrated to exact ~58 deg painted shaft axis of axe_hi-*.png so the cutting blade
-			# always faces DOWNWARD into the strike and clears the hero's head cleanly on wind-up!
-			axe_scale *= 1.15
-			var grip_local := Vector3(0.0, 1.07, 0.14)
-			var fallback_horiz := Vector3(1.0, 0.0, 0.0)
-			match _dir8:
-				"down":       grip_local = Vector3(0.18, 1.06, 0.16);  fallback_horiz = Vector3(0.38, 0.0, 0.92)
-				"down_right": grip_local = Vector3(0.22, 1.08, 0.14);  fallback_horiz = Vector3(0.75, 0.0, 0.66)
-				"right":      grip_local = Vector3(0.24, 1.08, 0.14);  fallback_horiz = Vector3(1.0, 0.0, 0.0)
-				"up_right":   grip_local = Vector3(0.26, 1.12, 0.06);  fallback_horiz = Vector3(0.72, 0.0, -0.69)
-				"up":         grip_local = Vector3(0.28, 1.12, 0.06);  fallback_horiz = Vector3(0.36, 0.0, -0.93)
-				"up_left":    grip_local = Vector3(-0.26, 1.12, 0.06); fallback_horiz = Vector3(-0.72, 0.0, -0.69)
-				"left":       grip_local = Vector3(-0.24, 1.08, 0.14); fallback_horiz = Vector3(-1.0, 0.0, 0.0)
-				"down_left":  grip_local = Vector3(-0.22, 1.08, 0.14); fallback_horiz = Vector3(-0.75, 0.0, 0.66)
+			# Active Right-Hand Sideways (NE -> SW) Woodcutting Chop locked pixel-accurately into the 4-frame hero's right fist!
+			# Foreground fingers overlay wraps right OVER the axe handle so the hero is genuinely gripping & swinging all 20 axes!
+			axe_scale *= 1.18
+			var chop_left := _is_chop_facing_left()
+			var f_idx := clampi(_chop_frame_idx, 0, 3)
+			var fpx: Vector2 = CHOP_FIST_PX[f_idx]
+			var px_m := WORLD_STAND_H / float(CELL_H)
+			var fist_x := (-fpx.x if chop_left else fpx.x) * px_m
+			var fist_y := fpx.y * px_m
 
-			var grip_world := _sprite.global_transform * grip_local
-			var horiz := fallback_horiz
-			if _chop_tree_target != Vector3.ZERO:
-				var to_t := Vector3(_chop_tree_target.x - grip_world.x, 0.0, _chop_tree_target.z - grip_world.z)
-				if to_t.length() > 0.10:
-					horiz = to_t.normalized()
-			if horiz.z > 0.80 and absf(horiz.x) < 0.40:
-				horiz.x = 0.40 if horiz.x >= 0.0 else -0.40
-				horiz = horiz.normalized()
-			elif horiz.z < -0.80 and absf(horiz.x) < 0.40:
-				horiz.x = 0.40 if horiz.x >= 0.0 else -0.40
-				horiz = horiz.normalized()
-
-			# Dynamic chopping swing arc + natural raised-hands wind-up -> crisp forward trunk bite!
-			var swing_deg := 22.0
-			var grip_lift := 0.0
-			var grip_reach := 0.0
-			if _chop_swing_t < 0.42:
-				var u := ease(_chop_swing_t / 0.42, 0.55)
-				swing_deg = lerpf(22.0, 68.0, u)
-				grip_lift = lerpf(0.0, 0.19, u)
-				grip_reach = lerpf(0.0, -0.06, u)
-			elif _chop_swing_t < 0.56:
-				var u := (_chop_swing_t - 0.42) / 0.14
-				var u2 := u * u
-				swing_deg = lerpf(68.0, -14.0, u2)
-				grip_lift = lerpf(0.19, -0.03, u2)
-				grip_reach = lerpf(-0.06, 0.13, u2)
-			elif _chop_swing_t < 0.72:
-				var u := (_chop_swing_t - 0.56) / 0.16
-				swing_deg = lerpf(-14.0, 6.0, u)
-				grip_lift = lerpf(-0.03, 0.0, u)
-				grip_reach = lerpf(0.13, 0.04, u)
+			# Sideways OSRS-style NE -> SW chopping arc (in axe_hi-*.png, shaft is at +58 deg and cutting edge faces lower-right!)
+			# - Frame 0 (Ready): angled up-forward toward trunk
+			# - Frame 1 (Wind-Up): cocked back & wide in 3D (rot_y sweeps outward for horizontal backswing!)
+			# - Frame 2 (Impact Strike): snaps horizontally/diagonally NE->SW right into the side of the trunk bark!
+			# - Frame 3 (Follow-Through): diagonal SW slash finish across low waist
+			var rot_x := 0.0
+			var rot_y := 0.0
+			var rot_z := -14.0
+			if f_idx == 0:
+				var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
+				rot_z = lerpf(-12.0, 8.0, u0)
+				rot_y = lerpf(-12.0, 10.0, u0)
+			elif f_idx == 1:
+				var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
+				var eu1 := ease(u1, 0.60)
+				rot_z = lerpf(32.0, 62.0, eu1)
+				rot_y = lerpf(16.0, 36.0, eu1)
+				rot_x = lerpf(4.0, 14.0, eu1)
+			elif f_idx == 2:
+				var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
+				var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
+				rot_z = lerpf(-44.0, -64.0, snap)
+				rot_y = lerpf(-14.0, -32.0, snap)
+				rot_x = lerpf(-6.0, -14.0, snap)
 			else:
-				var u := (_chop_swing_t - 0.72) / 0.28
-				swing_deg = lerpf(6.0, 22.0, u)
-				grip_lift = 0.0
-				grip_reach = lerpf(0.04, 0.0, u)
+				var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
+				rot_z = lerpf(-76.0, -90.0, u3)
+				rot_y = lerpf(-22.0, -8.0, u3)
+				rot_x = lerpf(-10.0, -2.0, u3)
 
-			var swing_rad := deg_to_rad(swing_deg)
-			var axe_dir := (horiz * cos(swing_rad) + Vector3.UP * sin(swing_rad)).normalized()
-			# Back-of-axe normal (so cutting blade faces -perp_up = cleanly DOWNWARD into the chop!)
-			var perp_up := (Vector3.UP * cos(swing_rad) - horiz * sin(swing_rad)).normalized()
-			var cam_view := Vector3(0.0, 0.612, 0.791).normalized()
-			var cam_perp := cam_view.cross(axe_dir)
-			if cam_perp.length_squared() > 0.001:
-				cam_perp = cam_perp.normalized()
-				if cam_perp.dot(perp_up) < 0.0:
-					cam_perp = -cam_perp
-				perp_up = perp_up.lerp(cam_perp, 0.36)
-				perp_up = (perp_up - axe_dir * perp_up.dot(axe_dir)).normalized()
+			if chop_left:
+				rot_z = -rot_z
+				rot_y = -rot_y
 
-			# Exact orthonormal basis for axe_hi-*.png (~58 deg shaft axis: cos=0.530, sin=0.848)
-			const AXE_COS := 0.530
-			const AXE_SIN := 0.848
-			var bx := axe_dir * AXE_COS - perp_up * AXE_SIN
-			var by := axe_dir * AXE_SIN + perp_up * AXE_COS
-			var bz := bx.cross(by).normalized()
-			var world_basis := Basis(bx, by, bz)
-			var sprite_basis_inv := _sprite.global_transform.basis.orthonormalized().inverse()
-			var local_basis := sprite_basis_inv * world_basis
-
-			var animated_grip := grip_local + Vector3(horiz.x * grip_reach, grip_lift, 0.0)
 			if _rod_mat != null:
 				_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
-			_tool_sprite.flip_h = false
-			_tool_sprite.offset = Vector2(-axe_grip_x, -axe_grip_y)
-			_tool_sprite.position = animated_grip
-			_tool_sprite.basis = local_basis
+			_tool_sprite.basis = Basis.IDENTITY
+			_tool_sprite.flip_h = chop_left
+			_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if chop_left else -axe_grip_x, -axe_grip_y)
+			_tool_sprite.position = Vector3(fist_x, fist_y, 0.024)
+			_tool_sprite.rotation_degrees = Vector3(rot_x, rot_y, rot_z)
 			_tool_sprite.scale = Vector3.ONE * axe_scale
+
+			# Wrap the hero's curled right fingers cleanly OVER the axe handle!
+			if _east_fist_sprite != null and _preset_id == "hero-male-1":
+				var fg_tex := _get_tex(TEX_CHOP_RIGHT_FG)
+				if fg_tex != null:
+					_east_fist_sprite.texture = fg_tex
+					_east_fist_sprite.region_enabled = true
+					_east_fist_sprite.region_rect = Rect2(float(f_idx * CHOP_CELL_W), 0.0, float(CHOP_CELL_W), float(CHOP_CELL_H))
+					_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
+					_east_fist_sprite.offset = Vector2(-float(CHOP_CELL_W) * 0.5, 0.0)
+					_east_fist_sprite.flip_h = chop_left
+					_east_fist_sprite.position = Vector3(0.0, 0.0, 0.048)
+					_east_fist_sprite.visible = true
 			return
 
 		# 8-Direction True-3D Backpack-Mounted Axe Carry:
@@ -1126,10 +1139,33 @@ func _apply_frame() -> void:
 	if _sprite == null:
 		return
 
-	# Dedicated Two-Handed Action Stance ONLY when actively fishing OR actively woodcutting!
+	# Dedicated 4-Frame Full-Body Sideways Woodcutting Chop Sheet (Wayfarer M1!)
+	if (_is_chopping or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
+		var chop_tex := _get_tex(TEX_CHOP_RIGHT)
+		if chop_tex != null:
+			var f_idx := clampi(_chop_frame_idx, 0, 3)
+			var flip_c := _is_chop_facing_left()
+			var tw_c := maxf(1.0, float(chop_tex.get_width()))
+			var th_c := maxf(1.0, float(chop_tex.get_height()))
+			_sprite.region_enabled = true
+			_sprite.texture = chop_tex
+			_sprite.region_rect = Rect2(float(f_idx * CHOP_CELL_W), 0.0, float(CHOP_CELL_W), float(CHOP_CELL_H))
+			_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
+			_sprite.offset = Vector2(-float(CHOP_CELL_W) * 0.5, 0.0)
+			_sprite.flip_h = flip_c
+			if _outfit_mat != null:
+				_outfit_mat.set_shader_parameter("sprite_tex", chop_tex)
+				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(f_idx * CHOP_CELL_W) / tw_c, 0.0, float(CHOP_CELL_W) / tw_c, float(CHOP_CELL_H) / th_c))
+				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+			_apply_rod_style_uniforms()
+			_update_held_tool_pose(0.0)
+			_update_rod_prestige_vfx(0.0)
+			return
+
+	# Dedicated Two-Handed Casting Stance ONLY when actively fishing at the river!
 	# Walking & Idle ALWAYS use the clean base 6-frame/4-frame sheets so hands NEVER disappear and all 6 heroes work cleanly!
 	var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
-	if (_is_fishing or _state == "Fish" or _is_chopping or _state == "Chop") and _state != "Sit" and preset_tools.has("fishing_rod"):
+	if (_is_fishing or _state == "Fish") and _state != "Sit" and preset_tools.has("fishing_rod"):
 		var fdata: Dictionary = preset_tools["fishing_rod"]
 		var cp := str(fdata["cast_path"])
 		var tex_t := _get_tex(cp)
