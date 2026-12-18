@@ -51,6 +51,11 @@ var _chop_swing_hit_done: bool = false
 var _chop_swing_count: int = 0
 var _chop_log_progress: float = 0.0
 var _chop_session_logs: int = 0
+# Hand-painted Village Yard Scenery (flowers & mossy town stones) + Ambient Wildlife (butterflies & tree-roosting songbirds!)
+var _village_flower_spots: Array[Vector3] = []
+var _yard_flower_sprites: Array[Dictionary] = []
+var _ambient_butterflies: Array[Dictionary] = []
+var _ambient_songbirds: Array[Dictionary] = []
 var _tex_cow_stand: Texture2D = null
 var _tex_cow_graze: Texture2D = null
 var _tex_cow_walk: Texture2D = null
@@ -156,6 +161,8 @@ func _ready() -> void:
 	_cache_ambient_animals()
 	_cache_occluders_and_lamps()
 	_spawn_north_tall_grass()
+	_populate_town_yard_scenery()
+	_init_ambient_wildlife()
 	_apply_time_of_day()
 	_bgm_zone = "village"
 	AudioManager.play_music("village")
@@ -1973,6 +1980,7 @@ func _process(delta: float) -> void:
 	_update_dynamic_fishing_spots(delta, t)
 	_update_occlusion_fade(delta)
 	_update_tall_grass_sway(delta, t)
+	_update_ambient_wildlife(delta, t)
 
 	# Seamless Village <-> Northern Wilderness Hills BGM transition + occasional daytime village birdsong!
 	if player != null and (hud == null or not hud._battle_active):
@@ -2677,6 +2685,7 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 
 	var pos_xz: Vector2 = tr["pos_xz"]
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	_startle_birds_in_tree(tree_id)
 	player.set_chopping_stance(true, Vector3(pos_xz.x, gy + 1.05, pos_xz.y))
 
 	var axe := GameState.get_equipped_woodcutting_axe()
@@ -2892,3 +2901,496 @@ func _regrow_timber_tree(tr: Dictionary) -> void:
 		tw.tween_property(sp, "scale", bscale, 0.16).set_trans(Tween.TRANS_SINE)
 	if player != null and player.global_position.distance_to(Vector3(tr["pos_xz"].x, player.global_position.y, tr["pos_xz"].y)) < 18.0:
 		AudioManager.tree_sprout()
+
+# ==============================================================================
+# VILLAGE YARD SCENERY (HAND-PAINTED FLOWERS & MOSSY IN-TOWN ROCKS)
+# + AMBIENT WILDLIFE (BUTTERFLIES LANDING ON FLOWERS & TREE-ROOSTING SONGBIRDS!)
+# ==============================================================================
+func _populate_town_yard_scenery() -> void:
+	var flower_texs: Array[Texture2D] = []
+	for fp in [
+		"res://assets/sprites/prop-flower-buttercup.png",
+		"res://assets/sprites/prop-flower-forgetmenot.png",
+		"res://assets/sprites/prop-flower-clover.png",
+		"res://assets/sprites/prop-wildflowers.png",
+	]:
+		var tx := GameState.load_crisp_tex(fp)
+		if tx != null:
+			flower_texs.append(tx)
+
+	var rock_texs: Array[Texture2D] = []
+	for rp in [
+		"res://assets/sprites/prop-town-rock-a.png",
+		"res://assets/sprites/prop-town-rock-b.png",
+		"res://assets/sprites/prop-town-rock-c.png",
+	]:
+		var rtx := GameState.load_crisp_tex(rp)
+		if rtx != null:
+			rock_texs.append(rtx)
+
+	if flower_texs.is_empty() and rock_texs.is_empty():
+		return
+
+	# Load splat map so every single village flower & garden stone lands strictly on pure green meadow grass!
+	var splat_path := ProjectSettings.globalize_path("res://assets/textures/sunmeadow_splat.png")
+	var splat_img: Image = Image.load_from_file(splat_path) if FileAccess.file_exists(splat_path) else null
+	var sw := splat_img.get_width() if splat_img != null else 1
+	var sh := splat_img.get_height() if splat_img != null else 1
+
+	# Collect strict keep-clear anchors (doors, exits, NPCs, obstacles, trees & existing props)
+	var keep_clear: Array[Vector3] = []
+	for d in GameState.BUILDING_DOORS:
+		var dxz: Vector2 = d["door_xz"]
+		var exz: Vector2 = d["exit_xz"]
+		keep_clear.append(Vector3(dxz.x, dxz.y, 2.7))
+		keep_clear.append(Vector3(exz.x, exz.y, 2.3))
+	for obs in NPC_OBSTACLES:
+		keep_clear.append(Vector3(obs.x, obs.y, obs.z + 1.0))
+	for npc in _npc_agents:
+		var np_v: Variant = npc.get("home_xz", npc.get("pos_xz", Vector2.ZERO))
+		if np_v is Vector2:
+			keep_clear.append(Vector3(np_v.x, np_v.y, 2.1))
+	var vp := get_node_or_null("VillageProps")
+	if vp != null:
+		for ch in vp.get_children():
+			if ch is Node3D:
+				var p3 := (ch as Node3D).position
+				var rad := 2.0 if ch.name.begins_with("Tree") else 1.45
+				keep_clear.append(Vector3(p3.x, p3.z, rad))
+
+	# Helper closure to validate pure town lawn grass (never dirt road, cobble, water, building, or cluttered prop!)
+	var placed_pts: Array[Vector2] = []
+	var is_valid_lawn := func(wx: float, wz: float, min_spacing: float) -> bool:
+		if wx < -39.0 or wx > 39.0 or wz < -23.0 or wz > 25.0:
+			return false
+		if pathfinder != null:
+			if pathfinder.is_river_water(wx, wz):
+				return false
+			if pathfinder.has_method("_river_dist_at") and float(pathfinder._river_dist_at(wx, wz)) < 3.45:
+				return false
+			var cell := Vector2i(
+				clampi(int(floor((wx - pathfinder.WORLD_MIN_X) / pathfinder.CELL_SIZE)), 0, pathfinder.GRID_W - 1),
+				clampi(int(floor((wz - pathfinder.WORLD_MIN_Z) / pathfinder.CELL_SIZE)), 0, pathfinder.GRID_H - 1)
+			)
+			if pathfinder._astar.is_point_solid(cell):
+				return false
+			# Check immediate 0.65m neighborhood against solid buildings/fences
+			for off_c in [Vector2(-0.65, 0.0), Vector2(0.65, 0.0), Vector2(0.0, -0.65), Vector2(0.0, 0.65)]:
+				var cc := Vector2i(
+					clampi(int(floor((wx + off_c.x - pathfinder.WORLD_MIN_X) / pathfinder.CELL_SIZE)), 0, pathfinder.GRID_W - 1),
+					clampi(int(floor((wz + off_c.y - pathfinder.WORLD_MIN_Z) / pathfinder.CELL_SIZE)), 0, pathfinder.GRID_H - 1)
+				)
+				if pathfinder._astar.is_point_solid(cc):
+					return false
+		if splat_img != null:
+			for sp_off in [Vector2.ZERO, Vector2(0.65, 0.0), Vector2(-0.65, 0.0), Vector2(0.0, 0.65), Vector2(0.0, -0.65)]:
+				var sx := clampi(int((wx + sp_off.x + 48.0) / 96.0 * float(sw)), 0, sw - 1)
+				var sy := clampi(int((wz + sp_off.y + 42.0) / 80.0 * float(sh)), 0, sh - 1)
+				var px := splat_img.get_pixel(sx, sy)
+				if px.r > 0.06 or px.g > 0.06:
+					return false
+		var p2 := Vector2(wx, wz)
+		for kc in keep_clear:
+			if p2.distance_to(Vector2(kc.x, kc.y)) < kc.z:
+				return false
+		for pp in placed_pts:
+			if p2.distance_to(pp) < min_spacing:
+				return false
+		return true
+
+	var yard_root := Node3D.new()
+	yard_root.name = "VillageYardScenery"
+	add_child(yard_root)
+
+	# Curated house yards & cozy in-town grassy zones around ALL 10 cottages/halls + riverbank verges!
+	var house_yards: Array[Dictionary] = [
+		{"name": "HookLineTackle", "center": Vector2(-17.4, -1.8), "r_min": 4.2, "r_max": 9.8,  "flowers": 4, "rocks": 2},
+		{"name": "TaliaBakery",    "center": Vector2(17.4, -1.8),  "r_min": 4.2, "r_max": 9.8,  "flowers": 4, "rocks": 2},
+		{"name": "Guildhall",      "center": Vector2(-12.6, -14.2),"r_min": 5.0, "r_max": 10.6, "flowers": 4, "rocks": 2},
+		{"name": "SanctuaryLodge", "center": Vector2(12.6, -14.2), "r_min": 5.0, "r_max": 10.6, "flowers": 4, "rocks": 2},
+		{"name": "YourHome",       "center": Vector2(-26.8, -13.2),"r_min": 4.2, "r_max": 9.5,  "flowers": 3, "rocks": 1},
+		{"name": "RowanCottage",   "center": Vector2(-34.6, -4.2), "r_min": 4.2, "r_max": 9.2,  "flowers": 3, "rocks": 1},
+		{"name": "KaelCottage",    "center": Vector2(-31.2, 6.2),  "r_min": 4.0, "r_max": 9.5,  "flowers": 3, "rocks": 2},
+		{"name": "OrinCottage",    "center": Vector2(26.6, -15.4), "r_min": 4.2, "r_max": 9.5,  "flowers": 3, "rocks": 1},
+		{"name": "FernCottage",    "center": Vector2(35.0, -6.8),  "r_min": 4.2, "r_max": 9.2,  "flowers": 3, "rocks": 1},
+		{"name": "PipCottage",     "center": Vector2(34.0, 5.2),   "r_min": 4.0, "r_max": 9.2,  "flowers": 3, "rocks": 1},
+		{"name": "RiverVerges",    "center": Vector2(0.0, 5.8),    "r_min": 4.5, "r_max": 16.5, "flowers": 4, "rocks": 2},
+	]
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42719
+	var f_idx := 0
+	var r_idx := 0
+
+	for yd in house_yards:
+		var ctr: Vector2 = yd["center"]
+		var rmin: float = float(yd["r_min"])
+		var rmax: float = float(yd["r_max"])
+		var want_f: int = int(yd["flowers"])
+		var want_r: int = int(yd["rocks"])
+
+		# 1. Place tasteful hand-drawn mossy village rocks around the yard
+		var got_r := 0
+		for attempt in range(42):
+			if got_r >= want_r or rock_texs.is_empty():
+				break
+			var ang := rng.randf() * TAU
+			var dist := rng.randf_range(rmin, rmax)
+			var wx := ctr.x + cos(ang) * dist
+			var wz := ctr.y + sin(ang) * dist
+			if not is_valid_lawn.call(wx, wz, 3.2):
+				continue
+			var rtex: Texture2D = rock_texs[r_idx % rock_texs.size()]
+			var gy := _sample_ground_y(wx, wz)
+			var sp := Sprite3D.new()
+			sp.name = "TownYardRock_%02d" % r_idx
+			sp.texture = rtex
+			var rock_h := rng.randf_range(0.56, 0.80)
+			sp.pixel_size = rock_h / maxf(1.0, float(rtex.get_height()))
+			sp.centered = false
+			sp.offset = Vector2(-float(rtex.get_width()) * 0.5, 0.0)
+			sp.flip_h = (rng.randf() < 0.5)
+			sp.position = Vector3(wx, gy - 0.03, wz)
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.shaded = true
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.alpha_scissor_threshold = 0.42
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			sp.modulate = Color(1.0, 0.96, 0.90, 1.0)
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			yard_root.add_child(sp)
+			placed_pts.append(Vector2(wx, wz))
+			r_idx += 1
+			got_r += 1
+
+		# 2. Place delicate hand-painted wildflower clusters around the yard (butterflies can land right on these!)
+		var got_f := 0
+		for attempt in range(56):
+			if got_f >= want_f or flower_texs.is_empty():
+				break
+			var ang := rng.randf() * TAU
+			var dist := rng.randf_range(rmin * 0.92, rmax)
+			var wx := ctr.x + cos(ang) * dist
+			var wz := ctr.y + sin(ang) * dist
+			if not is_valid_lawn.call(wx, wz, 2.45):
+				continue
+			var ftex: Texture2D = flower_texs[f_idx % flower_texs.size()]
+			var gy := _sample_ground_y(wx, wz)
+			var sp := Sprite3D.new()
+			sp.name = "TownYardFlower_%02d" % f_idx
+			sp.texture = ftex
+			var fl_h := rng.randf_range(0.54, 0.76)
+			sp.pixel_size = fl_h / maxf(1.0, float(ftex.get_height()))
+			sp.centered = false
+			sp.offset = Vector2(-float(ftex.get_width()) * 0.5, 0.0)
+			sp.flip_h = (rng.randf() < 0.5)
+			sp.position = Vector3(wx, gy - 0.02, wz)
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.shaded = true
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.alpha_scissor_threshold = 0.40
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			sp.modulate = Color(1.0, 0.98, 0.92, 1.0)
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			yard_root.add_child(sp)
+			placed_pts.append(Vector2(wx, wz))
+			_village_flower_spots.append(Vector3(wx, gy + fl_h * 0.68, wz))
+			_yard_flower_sprites.append({"sprite": sp, "phase": rng.randf() * TAU})
+			f_idx += 1
+			got_f += 1
+
+func _init_ambient_wildlife() -> void:
+	var wildlife_root := Node3D.new()
+	wildlife_root.name = "AmbientWildlife"
+	add_child(wildlife_root)
+
+	var bfly_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-butterfly-gold-sheet.png")
+	var bird_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-songbird-robin-sheet.png")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 81307
+
+	# 1. Subtle Village Butterflies (only 5 spread across the whole town so it feels peaceful & natural!)
+	if bfly_tex != null:
+		var bfly_homes: Array[Vector2] = [
+			Vector2(-15.5, 1.5),  # Hook & Line Tackle / West cottage lawn
+			Vector2(-8.0, -9.5),  # Wildbound Guildhall / North plaza lawn
+			Vector2(14.5, 1.5),   # Baker Talia's Hearth Bakery lawn
+			Vector2(8.5, 20.5),   # South meadow & Rowan's timber verge
+			Vector2(-24.0, 6.5),  # Kael's cottage & riverside garden
+		]
+		var bfly_tints: Array[Color] = [
+			Color(1.0, 0.98, 0.92, 1.0),  # Golden Sunmeadow Swallowtail
+			Color(1.06, 0.94, 0.84, 1.0), # Warm Honey Monarch
+			Color(0.96, 1.02, 0.98, 1.0), # Soft Sunlit Cream-Gold
+			Color(1.0, 0.96, 0.88, 1.0),
+			Color(1.04, 0.98, 0.90, 1.0),
+		]
+		for i in range(bfly_homes.size()):
+			var home: Vector2 = bfly_homes[i]
+			var gy := _sample_ground_y(home.x, home.y)
+			var sp := Sprite3D.new()
+			sp.name = "VillageButterfly_%d" % i
+			sp.texture = bfly_tex
+			sp.region_enabled = true
+			sp.region_rect = Rect2(0.0, 0.0, 128.0, 128.0)
+			sp.pixel_size = rng.randf_range(0.44, 0.52) / 128.0
+			sp.centered = true
+			sp.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.shaded = false
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			sp.modulate = bfly_tints[i % bfly_tints.size()]
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sp.position = Vector3(home.x, gy + 0.95, home.y)
+			wildlife_root.add_child(sp)
+
+			var tgt := home + Vector2(rng.randf_range(-4.5, 4.5), rng.randf_range(-3.5, 3.5))
+			_ambient_butterflies.append({
+				"sprite": sp,
+				"home": home,
+				"pos": Vector3(home.x, gy + 0.95, home.y),
+				"target": Vector3(tgt.x, _sample_ground_y(tgt.x, tgt.y) + 0.95, tgt.y),
+				"state": "flutter", # "flutter" | "approach" | "perched"
+				"timer": rng.randf_range(3.5, 9.0),
+				"flap_phase": rng.randf() * 10.0,
+				"wobble_seed": rng.randf() * TAU,
+				"base_tint": bfly_tints[i % bfly_tints.size()],
+			})
+
+	# 2. Subtle Tree-Roosting Meadow Songbirds (4 birds total; most stay hidden inside tree canopies so you spot 1-2 flying occasionally!)
+	if bird_tex != null and not _timber_trees.is_empty():
+		var tree_ids: Array = _timber_trees.keys()
+		for i in range(4):
+			var sp := Sprite3D.new()
+			sp.name = "VillageSongbird_%d" % i
+			sp.texture = bird_tex
+			sp.region_enabled = true
+			sp.region_rect = Rect2(0.0, 0.0, 128.0, 128.0)
+			sp.pixel_size = rng.randf_range(0.56, 0.64) / 128.0
+			sp.centered = true
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.shaded = false
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			sp.modulate = Color(1.0, 0.98, 0.94, 0.0)
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sp.visible = false
+			wildlife_root.add_child(sp)
+
+			var roost_tid: String = str(tree_ids[(i * 11 + 3) % tree_ids.size()])
+			var bdata: Dictionary = {
+				"sprite": sp,
+				"state": "hidden_in_tree", # "hidden_in_tree" | "flying"
+				"roost_tree_id": roost_tid,
+				"target_tree_id": "",
+				"timer": 2.5 if i == 0 else rng.randf_range(9.0 + float(i) * 5.0, 16.0 + float(i) * 6.0),
+				"start_pos": Vector3.ZERO,
+				"end_pos": Vector3.ZERO,
+				"flight_t": 0.0,
+				"flight_dur": 6.0,
+				"arc_h": 2.4,
+				"flap_phase": rng.randf() * 10.0,
+			}
+			_ambient_songbirds.append(bdata)
+
+func _get_tree_canopy_pos(tree_id: String) -> Vector3:
+	if not _timber_trees.has(tree_id):
+		return Vector3(0.0, 3.8, 0.0)
+	var tr: Dictionary = _timber_trees[tree_id]
+	var pxz: Vector2 = tr["pos_xz"]
+	var gy := _sample_ground_y(pxz.x, pxz.y)
+	var canopy_h := 3.6
+	var sp: Sprite3D = tr.get("sprite", null)
+	if sp != null and sp.texture != null:
+		canopy_h = clampf(float(sp.texture.get_height()) * sp.pixel_size * 0.62, 2.6, 5.4)
+	return Vector3(pxz.x, gy + canopy_h, pxz.y)
+
+func _launch_songbird_flight(b: Dictionary) -> void:
+	var origin_id: String = str(b["roost_tree_id"])
+	var origin_pos := _get_tree_canopy_pos(origin_id)
+	var candidates: Array[String] = []
+	for tid in _timber_trees.keys():
+		var t_str := str(tid)
+		if t_str == origin_id or bool(_timber_trees[tid]["felled"]):
+			continue
+		var dist := (_timber_trees[tid]["pos_xz"] as Vector2).distance_to(Vector2(origin_pos.x, origin_pos.z))
+		if dist >= 12.0 and dist <= 38.0:
+			candidates.append(t_str)
+	if candidates.is_empty():
+		b["timer"] = randf_range(8.0, 14.0)
+		return
+	var dest_id: String = candidates[randi() % candidates.size()]
+	var dest_pos := _get_tree_canopy_pos(dest_id)
+	var dist_m := origin_pos.distance_to(dest_pos)
+	b["state"] = "flying"
+	b["target_tree_id"] = dest_id
+	b["start_pos"] = origin_pos
+	b["end_pos"] = dest_pos
+	b["flight_t"] = 0.0
+	b["flight_dur"] = clampf(dist_m / randf_range(4.2, 5.4), 3.2, 9.5)
+	b["arc_h"] = randf_range(1.6, 3.1)
+	var sp: Sprite3D = b["sprite"]
+	sp.position = origin_pos
+	sp.flip_h = (dest_pos.x < origin_pos.x)
+	sp.modulate.a = 0.0
+	sp.visible = true
+
+func _startle_birds_in_tree(tree_id: String) -> void:
+	if GameState.time_of_day == "night":
+		return
+	for b in _ambient_songbirds:
+		if str(b["state"]) == "hidden_in_tree" and str(b["roost_tree_id"]) == tree_id:
+			_launch_songbird_flight(b)
+
+func _update_ambient_wildlife(delta: float, t: float) -> void:
+	var is_night := (GameState.time_of_day == "night")
+	var dusk_dim := 0.86 if GameState.time_of_day == "dusk" else 1.0
+
+	# 1. Gentle breeze sway on newly placed house-yard flowers
+	for yf in _yard_flower_sprites:
+		var fsp: Sprite3D = yf["sprite"]
+		if fsp != null and is_instance_valid(fsp):
+			var ph: float = float(yf["phase"])
+			fsp.rotation_degrees.z = sin(t * 1.85 + ph) * 2.2
+
+	# 2. Animated Butterflies (fluttering smoothly over village yards & landing gently on flowers!)
+	const BFLY_FLAP_SEQ := [0, 1, 2, 1]
+	for bf in _ambient_butterflies:
+		var sp: Sprite3D = bf["sprite"]
+		if sp == null or not is_instance_valid(sp):
+			continue
+		if is_night:
+			sp.visible = false
+			continue
+		sp.visible = true
+		var bt: Color = bf["base_tint"]
+		sp.modulate = Color(bt.r * dusk_dim, bt.g * dusk_dim, bt.b * dusk_dim, 1.0)
+
+		var st: String = str(bf["state"])
+		var pos: Vector3 = bf["pos"]
+		var tgt: Vector3 = bf["target"]
+		var wseed: float = float(bf["wobble_seed"])
+		bf["timer"] = float(bf["timer"]) - delta
+
+		if st == "perched":
+			# Resting delicately on a flower blossom with wings folded upright (Frame 3) + occasional gentle wing breath!
+			var breath := sin(t * 1.4 + wseed)
+			var f_idx := 0 if breath > 0.92 else 3
+			sp.region_rect = Rect2(float(f_idx) * 128.0, 0.0, 128.0, 128.0)
+			sp.position = pos + Vector3(0.0, sin(t * 2.1 + wseed) * 0.012, 0.0)
+			if float(bf["timer"]) <= 0.0:
+				var hm: Vector2 = bf["home"]
+				var nx := hm.x + randf_range(-6.5, 6.5)
+				var nz := hm.y + randf_range(-5.5, 5.5)
+				bf["target"] = Vector3(nx, _sample_ground_y(nx, nz) + randf_range(0.78, 1.35), nz)
+				bf["state"] = "flutter"
+				bf["timer"] = randf_range(5.5, 11.5)
+		else:
+			var to_t := tgt - pos
+			var dist := to_t.length()
+			var spd := 1.15 if st == "approach" else 1.45
+			if dist > 0.06:
+				var dir := to_t / dist
+				var drift := Vector3(
+					sin(t * 2.4 + wseed) * (0.14 if st == "approach" else 0.42),
+					sin(t * 3.8 + wseed * 1.7) * (0.08 if st == "approach" else 0.24),
+					cos(t * 2.1 + wseed * 1.3) * (0.12 if st == "approach" else 0.36)
+				)
+				pos += (dir * spd + drift) * delta
+				# Keep butterfly gracefully above ground
+				var min_y := _sample_ground_y(pos.x, pos.z) + (0.18 if st == "approach" else 0.55)
+				pos.y = maxf(pos.y, min_y)
+				if absf(dir.x) > 0.08:
+					sp.flip_h = (dir.x < 0.0)
+			bf["pos"] = pos
+			sp.position = pos
+			bf["flap_phase"] = float(bf["flap_phase"]) + delta * (11.5 if st == "flutter" else 9.0)
+			var f_idx: int = BFLY_FLAP_SEQ[int(floor(float(bf["flap_phase"]))) % 4]
+			sp.region_rect = Rect2(float(f_idx) * 128.0, 0.0, 128.0, 128.0)
+
+			if st == "approach" and dist <= 0.22:
+				bf["pos"] = tgt
+				sp.position = tgt
+				bf["state"] = "perched"
+				bf["timer"] = randf_range(4.5, 9.5)
+			elif st == "flutter" and (dist <= 0.65 or float(bf["timer"]) <= 0.0):
+				# ~55% chance to pick a nearby town flower and land on it; otherwise drift to another sunlit yard spot!
+				var picked_flower := Vector3.ZERO
+				if not _village_flower_spots.is_empty() and randf() < 0.58:
+					var hm2: Vector2 = bf["home"]
+					var near_fl: Array[Vector3] = []
+					for flp in _village_flower_spots:
+						if Vector2(flp.x, flp.z).distance_to(hm2) <= 13.5:
+							near_fl.append(flp)
+					if not near_fl.is_empty():
+						picked_flower = near_fl[randi() % near_fl.size()]
+				if picked_flower != Vector3.ZERO:
+					bf["target"] = picked_flower + Vector3(0.0, 0.14, 0.06)
+					bf["state"] = "approach"
+					bf["timer"] = 10.0
+				else:
+					var hm3: Vector2 = bf["home"]
+					var nx2 := hm3.x + randf_range(-6.8, 6.8)
+					var nz2 := hm3.y + randf_range(-5.8, 5.8)
+					bf["target"] = Vector3(nx2, _sample_ground_y(nx2, nz2) + randf_range(0.75, 1.38), nz2)
+					bf["timer"] = randf_range(5.0, 10.5)
+
+	# 3. Animated Tree-Roosting Songbirds (emerge from canopy -> glide & flap across village -> vanish cleanly into destination tree!)
+	const BIRD_FLAP_SEQ := [0, 1, 2, 1]
+	for b in _ambient_songbirds:
+		var sp: Sprite3D = b["sprite"]
+		if sp == null or not is_instance_valid(sp):
+			continue
+		if is_night:
+			sp.visible = false
+			b["state"] = "hidden_in_tree"
+			b["timer"] = randf_range(6.0, 16.0)
+			continue
+		var st: String = str(b["state"])
+		if st == "hidden_in_tree":
+			sp.visible = false
+			b["timer"] = float(b["timer"]) - delta
+			if float(b["timer"]) <= 0.0:
+				_launch_songbird_flight(b)
+		else:
+			var fdur: float = maxf(1.0, float(b["flight_dur"]))
+			var ft: float = float(b["flight_t"]) + delta / fdur
+			b["flight_t"] = ft
+			if ft >= 1.0:
+				# Landed cleanly inside destination tree canopy — disappear into the leaves!
+				sp.visible = false
+				b["state"] = "hidden_in_tree"
+				b["roost_tree_id"] = str(b["target_tree_id"])
+				b["timer"] = randf_range(12.0, 26.0)
+				continue
+
+			var p0: Vector3 = b["start_pos"]
+			var p1: Vector3 = b["end_pos"]
+			var pos := p0.lerp(p1, ft)
+			var arc := sin(ft * PI) * float(b["arc_h"])
+			var lateral := sin(ft * PI * 2.0) * 0.65
+			var fwd := (p1 - p0).normalized()
+			var side := Vector3(-fwd.z, 0.0, fwd.x)
+			pos += Vector3(0.0, arc, 0.0) + side * lateral
+			sp.position = pos
+			sp.flip_h = (p1.x < p0.x)
+
+			# Smoothly emerge out of the origin canopy and fade back into the destination tree leaves!
+			var alpha := 1.0
+			if ft < 0.09:
+				alpha = clampf(ft / 0.09, 0.0, 1.0)
+			elif ft > 0.90:
+				alpha = clampf((1.0 - ft) / 0.10, 0.0, 1.0)
+			sp.modulate = Color(1.0 * dusk_dim, 0.98 * dusk_dim, 0.94 * dusk_dim, alpha)
+			sp.visible = true
+
+			# Natural songbird wingbeat: brisk 3-flap bursts alternating with sleek tucked glides (Frame 3)!
+			b["flap_phase"] = float(b["flap_phase"]) + delta * 13.5
+			var cycle_pos := fmod(float(b["flap_phase"]), 14.0)
+			var f_idx: int = 3 if (cycle_pos >= 9.5 and ft > 0.15 and ft < 0.85) else int(BIRD_FLAP_SEQ[int(floor(cycle_pos)) % 4])
+			sp.region_rect = Rect2(float(f_idx) * 128.0, 0.0, 128.0, 128.0)

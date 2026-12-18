@@ -68,7 +68,7 @@
 ## 4. IMPORTANT — Current Temporary Test-Mode State
 
 EJ's synced account (`dev_saves/ej_account_save.json`) is **currently stocked for Fishing + Woodcutting testing**:
-- **Fishing Level 99** (`12,753,625 XP`) | **Woodcutting Level 1** (`0 XP`) | **Harvesting Level 3** | **Mining Level 1**
+- **Fishing Level 99** (`12,753,625 XP`) | **Woodcutting Level 99** (`12,753,625 XP`) | **Harvesting Level 3** | **Mining Level 1**
 - **All 20 Fishing Rods** + **All 20 Woodcutting Axes** in `Bag → Tools`
 - **100× of all 9 Baits** in `Bag`
 - **Unbound** (before picking a starter Wildkin)
