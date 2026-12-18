@@ -75,8 +75,13 @@ var _window_scroll: ScrollContainer
 var _active_window_kind: String = "" # "party" | "bag" | "skills" | "menu" | "shop" | ""
 var _shop_active_tab: String = "buy"
 var _pack_active_tab: String = "all"
+var _pack_tool_subtab: String = "all_tools"
 var _expanded_fish_species: Dictionary = {}
 var _cutscene_overlay: CanvasLayer = null
+
+# Main-Screen 4-Slot Quick Tool Belt (Bottom-Right Corner — 1-Click / [1]-[4] Equip!)
+var _tool_belt_panel: PanelContainer = null
+var _tool_belt_slots: Array[Dictionary] = []
 
 var _levelup_panel: PanelContainer
 var _levelup_icon: TextureRect
@@ -198,6 +203,7 @@ func _ready() -> void:
 	add_child(_xp_float_layer)
 
 	_build_top_bar()
+	_build_tool_belt()
 	_build_xp_tracker()
 	_build_prompt_and_toast()
 	_build_fishing_overlay()
@@ -667,6 +673,7 @@ func _refresh_top_bar() -> void:
 			_top_tool_btn.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.08), brd, 9, 2))
 	if _xp_tracker_panel != null:
 		_xp_tracker_panel.position.y = 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
+	_refresh_tool_belt()
 	# Live-sync Fishing Rod & Bait stats if the player swaps rods/baits in Bag while idle-fishing!
 	if _fish_active:
 		var eq_rod := GameState.get_equipped_fishing_rod()
@@ -674,6 +681,238 @@ func _refresh_top_bar() -> void:
 			_fish_rod_data = eq_rod
 		_refresh_fishing_bait_buttons()
 		_refresh_fishing_header()
+
+# ==============================================================================
+# MAIN-SCREEN 4-SLOT QUICK TOOL BELT (BOTTOM-RIGHT CORNER — CLICK OR [1]-[4])
+# ==============================================================================
+const _BELT_SLOT_META: Array[Dictionary] = [
+	{"idx": 0, "tag": "ROD",    "subtab": "fishing_rod",       "skill": "fishing",     "empty_hint": "Fishing Rod Slot"},
+	{"idx": 1, "tag": "AXE",    "subtab": "woodcutting_axe",   "skill": "woodcutting", "empty_hint": "Woodcutting Axe Slot"},
+	{"idx": 2, "tag": "SICKLE", "subtab": "harvesting_sickle", "skill": "harvesting",  "empty_hint": "Harvesting Sickle Slot"},
+	{"idx": 3, "tag": "OPEN",   "subtab": "all_tools",         "skill": "mining",      "empty_hint": "Slot 4 — Open for Future Skill Tools"},
+]
+
+func _build_tool_belt() -> void:
+	_tool_belt_panel = PanelContainer.new()
+	_tool_belt_panel.name = "QuickToolBelt"
+	_tool_belt_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_tool_belt_panel.offset_left = -286
+	_tool_belt_panel.offset_right = -14
+	_tool_belt_panel.offset_top = -104
+	_tool_belt_panel.offset_bottom = -14
+	var bp_st := _make_panel_style(Color(0.12, 0.09, 0.06, 0.92), Color(0.86, 0.68, 0.34), 13, 2)
+	bp_st.content_margin_left = 10; bp_st.content_margin_right = 10; bp_st.content_margin_top = 6; bp_st.content_margin_bottom = 7
+	_tool_belt_panel.add_theme_stylebox_override("panel", bp_st)
+	add_child(_tool_belt_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	_tool_belt_panel.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 6)
+	v.add_child(hdr)
+
+	var ttl := Label.new()
+	ttl.text = "TOOL BELT"
+	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ttl.add_theme_font_size_override("font_size", 11)
+	ttl.add_theme_color_override("font_color", Color(0.98, 0.85, 0.44))
+	hdr.add_child(ttl)
+
+	var hint := Label.new()
+	hint.text = "[1–4] Equip • R-Click Swap"
+	hint.add_theme_font_size_override("font_size", 10)
+	hint.add_theme_color_override("font_color", Color(0.80, 0.74, 0.62))
+	hdr.add_child(hint)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+
+	_tool_belt_slots.clear()
+	for i in range(GameState.TOOL_BELT_SIZE):
+		var meta: Dictionary = _BELT_SLOT_META[i]
+		var slot_btn := Button.new()
+		slot_btn.custom_minimum_size = Vector2(58, 56)
+		slot_btn.focus_mode = Control.FOCUS_NONE
+		slot_btn.clip_contents = true
+		var idx_cap := i
+		slot_btn.pressed.connect(func(): _on_tool_belt_slot_activated(idx_cap))
+		slot_btn.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton:
+				var mb := ev as InputEventMouseButton
+				if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+					get_viewport().set_input_as_handled()
+					_on_tool_belt_slot_right_clicked(idx_cap)
+		)
+		row.add_child(slot_btn)
+
+		var ov := Control.new()
+		ov.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_btn.add_child(ov)
+
+		var ic := TextureRect.new()
+		ic.set_anchors_preset(Control.PRESET_CENTER)
+		ic.offset_left = -20; ic.offset_right = 20
+		ic.offset_top = -23; ic.offset_bottom = 13
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ov.add_child(ic)
+
+		var plus_lbl := Label.new()
+		plus_lbl.text = "+"
+		plus_lbl.set_anchors_preset(Control.PRESET_CENTER)
+		plus_lbl.offset_left = -14; plus_lbl.offset_right = 14
+		plus_lbl.offset_top = -20; plus_lbl.offset_bottom = 8
+		plus_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		plus_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		plus_lbl.add_theme_font_size_override("font_size", 20)
+		plus_lbl.add_theme_color_override("font_color", Color(0.68, 0.62, 0.50, 0.72))
+		plus_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ov.add_child(plus_lbl)
+
+		var key_lbl := Label.new()
+		key_lbl.text = str(i + 1)
+		key_lbl.position = Vector2(5, 2)
+		key_lbl.add_theme_font_size_override("font_size", 10)
+		key_lbl.add_theme_color_override("font_color", Color(0.92, 0.84, 0.60))
+		key_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.03, 0.92))
+		key_lbl.add_theme_constant_override("outline_size", 2)
+		key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ov.add_child(key_lbl)
+
+		var on_lbl := Label.new()
+		on_lbl.text = "ON"
+		on_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		on_lbl.offset_left = -26; on_lbl.offset_right = -4
+		on_lbl.offset_top = 2; on_lbl.offset_bottom = 15
+		on_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		on_lbl.add_theme_font_size_override("font_size", 9)
+		on_lbl.add_theme_color_override("font_color", Color(0.56, 1.0, 0.64))
+		on_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.14, 0.06, 0.96))
+		on_lbl.add_theme_constant_override("outline_size", 2)
+		on_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		on_lbl.visible = false
+		ov.add_child(on_lbl)
+
+		var tag_lbl := Label.new()
+		tag_lbl.text = str(meta["tag"])
+		tag_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		tag_lbl.offset_top = -15; tag_lbl.offset_bottom = -2
+		tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag_lbl.add_theme_font_size_override("font_size", 9)
+		tag_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.66))
+		tag_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.03, 0.92))
+		tag_lbl.add_theme_constant_override("outline_size", 2)
+		tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ov.add_child(tag_lbl)
+
+		_tool_belt_slots.append({
+			"btn": slot_btn,
+			"icon": ic,
+			"plus": plus_lbl,
+			"on": on_lbl,
+			"tag": tag_lbl,
+			"meta": meta,
+		})
+	_refresh_tool_belt()
+
+func _refresh_tool_belt() -> void:
+	if _tool_belt_panel == null or _tool_belt_slots.is_empty():
+		return
+	_tool_belt_panel.visible = not _battle_active
+	if GameState.show_touch_pad:
+		_tool_belt_panel.offset_top = -224
+		_tool_belt_panel.offset_bottom = -134
+	else:
+		_tool_belt_panel.offset_top = -104
+		_tool_belt_panel.offset_bottom = -14
+	GameState._sanitize_tool_belt(false)
+	for i in range(mini(GameState.TOOL_BELT_SIZE, _tool_belt_slots.size())):
+		var sd: Dictionary = _tool_belt_slots[i]
+		var btn: Button = sd["btn"]
+		var ic: TextureRect = sd["icon"]
+		var plus: Label = sd["plus"]
+		var on_lbl: Label = sd["on"]
+		var tag_lbl: Label = sd["tag"]
+		var meta: Dictionary = sd["meta"]
+		var item_id := str(GameState.tool_belt[i]) if i < GameState.tool_belt.size() else ""
+		var has_tool := (not item_id.is_empty()) and int(GameState.inventory.get(item_id, 0)) > 0
+		var is_active := has_tool and (GameState.active_tool_id == item_id)
+
+		if has_tool:
+			ic.texture = GameState.get_item_icon(item_id)
+			ic.visible = true
+			plus.visible = false
+			on_lbl.visible = is_active
+			var imeta: Dictionary = GameState.ITEMS_DB.get(item_id, {})
+			var tname := str(imeta.get("name", item_id))
+			tag_lbl.text = str(meta["tag"])
+			tag_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.72) if is_active else Color(0.88, 0.84, 0.72))
+			btn.tooltip_text = "%s\nLeft-Click [%d]: %s\nRight-Click: Swap Tool in Bag" % [tname, i + 1, "Stow Tool" if is_active else "Equip Tool"]
+			var bg := Color(0.20, 0.42, 0.24, 0.96) if is_active else Color(0.20, 0.16, 0.12, 0.94)
+			var brd := Color(1.0, 0.86, 0.36) if is_active else Color(0.66, 0.54, 0.32)
+			var st_n := _make_panel_style(bg, brd, 9, 2 if is_active else 1)
+			st_n.content_margin_left = 0; st_n.content_margin_right = 0; st_n.content_margin_top = 0; st_n.content_margin_bottom = 0
+			var st_h := _make_panel_style(bg.lightened(0.12), Color(1.0, 0.90, 0.48), 9, 2)
+			st_h.content_margin_left = 0; st_h.content_margin_right = 0; st_h.content_margin_top = 0; st_h.content_margin_bottom = 0
+			btn.add_theme_stylebox_override("normal", st_n)
+			btn.add_theme_stylebox_override("hover", st_h)
+			btn.add_theme_stylebox_override("pressed", st_h)
+		else:
+			ic.texture = null
+			ic.visible = false
+			plus.visible = true
+			on_lbl.visible = false
+			tag_lbl.text = str(meta["tag"])
+			tag_lbl.add_theme_color_override("font_color", Color(0.62, 0.56, 0.46))
+			if i == 3:
+				btn.tooltip_text = "Slot 4 — Open for upcoming Skill Tools!"
+			else:
+				btn.tooltip_text = "%s (Empty)\nClick to open Bag -> Tools and assign one!" % str(meta["empty_hint"])
+			var st_e := _make_panel_style(Color(0.13, 0.10, 0.08, 0.85), Color(0.42, 0.34, 0.24, 0.80), 9, 1)
+			st_e.content_margin_left = 0; st_e.content_margin_right = 0; st_e.content_margin_top = 0; st_e.content_margin_bottom = 0
+			var st_eh := _make_panel_style(Color(0.20, 0.16, 0.11, 0.92), Color(0.84, 0.68, 0.34), 9, 1)
+			st_eh.content_margin_left = 0; st_eh.content_margin_right = 0; st_eh.content_margin_top = 0; st_eh.content_margin_bottom = 0
+			btn.add_theme_stylebox_override("normal", st_e)
+			btn.add_theme_stylebox_override("hover", st_eh)
+			btn.add_theme_stylebox_override("pressed", st_eh)
+
+func _on_tool_belt_slot_activated(slot_idx: int) -> void:
+	if _battle_active:
+		return
+	var meta: Dictionary = _BELT_SLOT_META[clampi(slot_idx, 0, _BELT_SLOT_META.size() - 1)]
+	var cur_id := str(GameState.tool_belt[slot_idx]) if slot_idx < GameState.tool_belt.size() else ""
+	if cur_id.is_empty() or int(GameState.inventory.get(cur_id, 0)) <= 0:
+		AudioManager.confirm()
+		if slot_idx == 3:
+			show_toast("Tool Belt Slot 4 is ready and open for future Skill Tools!")
+		else:
+			open_pack_modal("tools", false, str(meta["subtab"]))
+			show_toast("Pick a tool from your Bag and click '+ Belt' to pin it to Slot %d!" % (slot_idx + 1))
+		return
+	# Cleanly stop any active skill if swapping away from its tool
+	if _fish_active and GameState.get_tool_kind_for_item(cur_id) != "fishing_rod":
+		stop_fishing()
+	var res := GameState.activate_tool_belt_slot(slot_idx)
+	AudioManager.confirm()
+	if bool(res.get("ok", false)):
+		var tname := str(GameState.ITEMS_DB.get(cur_id, {}).get("name", cur_id))
+		if bool(res.get("equipped", false)):
+			show_toast("Equipped %s from Tool Belt [%d]!" % [tname, slot_idx + 1])
+		else:
+			show_toast("Stowed %s." % tname)
+
+func _on_tool_belt_slot_right_clicked(slot_idx: int) -> void:
+	if _battle_active:
+		return
+	var meta: Dictionary = _BELT_SLOT_META[clampi(slot_idx, 0, _BELT_SLOT_META.size() - 1)]
+	AudioManager.confirm()
+	open_pack_modal("tools", false, str(meta["subtab"]))
 
 # ==============================================================================
 # BOTTOM INTERACTION PROMPT & PARCHMENT SCROLL TOAST
@@ -705,6 +944,7 @@ func _build_prompt_and_toast() -> void:
 	_toast_panel.offset_bottom = 172
 	_toast_panel.pivot_offset = Vector2(265, 37)
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.z_index = 20
 	_toast_panel.visible = false
 	add_child(_toast_panel)
 
@@ -1424,12 +1664,14 @@ func _pack_category_meta(cat: String) -> Dictionary:
 		_:
 			return {"label": "ITEM", "order": 7, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
 
-func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
+func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subtab_override: String = "") -> void:
 	var prev_scroll := _window_scroll.scroll_vertical if (_window_scroll != null and silent) else 0
 	if not tab_override.is_empty():
 		_pack_active_tab = tab_override
 	elif not _window_panel.visible or _active_window_kind != "bag":
 		_pack_active_tab = "all"
+	if not tool_subtab_override.is_empty():
+		_pack_tool_subtab = tool_subtab_override
 	_open_window("Explorer's Pack  —  %d Gold" % GameState.gold, "bag", silent)
 	if silent and _window_scroll != null:
 		_window_scroll.set_deferred("scroll_vertical", prev_scroll)
@@ -1512,11 +1754,61 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 		)
 		tab_bar.add_child(tbtn)
 
-	# Filter entries for active tab
+	# Per-Skill Tool Sub-Tabs right inside Tools (All Tools + Fishing Rods + Axes + Sickles!)
+	var tool_sub_counts := {"all_tools": 0, "fishing_rod": 0, "woodcutting_axe": 0, "harvesting_sickle": 0}
+	for e in all_entries:
+		if str(e["cat"]) == "tools":
+			tool_sub_counts["all_tools"] = int(tool_sub_counts["all_tools"]) + 1
+			var tk := GameState.get_tool_kind_for_item(str(e["id"]))
+			if tool_sub_counts.has(tk):
+				tool_sub_counts[tk] = int(tool_sub_counts[tk]) + 1
+
+	if _pack_active_tab == "tools":
+		var sub_bar := HBoxContainer.new()
+		sub_bar.add_theme_constant_override("separation", 5)
+		_window_body.add_child(sub_bar)
+
+		var sub_tabs: Array[Dictionary] = [
+			{"id": "all_tools",         "label": "All Tools",           "bg": Color(0.42, 0.32, 0.14), "brd": Color(0.96, 0.80, 0.38)},
+			{"id": "fishing_rod",       "label": "Fishing Rods",        "bg": Color(0.14, 0.34, 0.50), "brd": Color(0.46, 0.84, 0.98)},
+			{"id": "woodcutting_axe",   "label": "Woodcutting Axes",    "bg": Color(0.38, 0.24, 0.12), "brd": Color(0.92, 0.66, 0.34)},
+			{"id": "harvesting_sickle", "label": "Harvesting Sickles",  "bg": Color(0.14, 0.36, 0.24), "brd": Color(0.46, 0.90, 0.56)},
+		]
+		for stdef in sub_tabs:
+			var stid: String = str(stdef["id"])
+			var scnt: int = int(tool_sub_counts.get(stid, 0))
+			var s_sel := (_pack_tool_subtab == stid)
+			var sbtn := Button.new()
+			sbtn.text = "%s (%d)" % [str(stdef["label"]), scnt]
+			sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sbtn.custom_minimum_size = Vector2(0, 30)
+			sbtn.add_theme_font_size_override("font_size", 12)
+			var sbg: Color = stdef["bg"] if s_sel else Color(0.16, 0.13, 0.10)
+			var sbrd: Color = stdef["brd"] if s_sel else Color(0.40, 0.34, 0.25)
+			var stxt: Color = Color(1.0, 0.97, 0.86) if s_sel else Color(0.80, 0.76, 0.68)
+			sbtn.add_theme_color_override("font_color", stxt)
+			sbtn.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.88))
+			sbtn.add_theme_stylebox_override("normal", _make_panel_style(sbg, sbrd, 7, 2 if s_sel else 1))
+			sbtn.add_theme_stylebox_override("hover", _make_panel_style(sbg.lightened(0.12), sbrd, 7, 2))
+			sbtn.add_theme_stylebox_override("pressed", _make_panel_style(sbg.darkened(0.08), sbrd, 7, 2))
+			var stid_cap := stid
+			sbtn.pressed.connect(func():
+				_pack_tool_subtab = stid_cap
+				open_pack_modal("tools", false, stid_cap)
+			)
+			sub_bar.add_child(sbtn)
+
+	# Filter entries for active tab (and active Tool skill sub-tab!)
 	var filtered: Array[Dictionary] = []
 	for e in all_entries:
-		if _pack_active_tab == "all" or str(e["cat"]) == _pack_active_tab:
+		if _pack_active_tab == "all":
 			filtered.append(e)
+		elif str(e["cat"]) == _pack_active_tab:
+			if _pack_active_tab == "tools" and _pack_tool_subtab != "all_tools":
+				if GameState.get_tool_kind_for_item(str(e["id"])) == _pack_tool_subtab:
+					filtered.append(e)
+			else:
+				filtered.append(e)
 
 	if filtered.is_empty():
 		var empty_card := PanelContainer.new()
@@ -1820,15 +2112,23 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 		if kind == "tool":
 			var tool_cap: String = item_id
 			var tool_name: String = str(meta["name"])
-			var tool_kind_s := str(meta.get("tool_kind", ""))
+			var tool_kind_s := GameState.get_tool_kind_for_item(item_id)
 			var tool_is_axe := (tool_kind_s == "woodcutting_axe")
 			var tool_is_sickle := (tool_kind_s == "harvesting_sickle")
 			var is_equipped_tool := (GameState.active_tool_id == item_id)
+			var is_on_belt := GameState.is_tool_on_belt(item_id)
 			var tool_chk := GameState.can_use_tool(item_id)
 			var tool_locked := not bool(tool_chk.get("ok", true))
+			var btn_col := VBoxContainer.new()
+			btn_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			btn_col.add_theme_constant_override("separation", 4)
+			row.add_child(btn_col)
+
 			var btn_label := "Equipped (Stow)" if is_equipped_tool else (("%s Lv.%d" % [str(tool_chk["skill"]), int(tool_chk["req_lvl"])]) if tool_locked else "Equip Tool")
 			var btn_bg := Color(0.20, 0.44, 0.24) if is_equipped_tool else (Color(0.32, 0.22, 0.20) if tool_locked else Color(0.46, 0.34, 0.14))
 			var tool_btn := _make_btn(btn_label, btn_bg)
+			tool_btn.custom_minimum_size = Vector2(126, 28)
+			tool_btn.add_theme_font_size_override("font_size", 12)
 			tool_btn.disabled = tool_locked
 			tool_btn.pressed.connect(func():
 				var now_on := GameState.toggle_active_tool(tool_cap)
@@ -1842,9 +2142,29 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 						show_toast("%s equipped! Click an active rippling fishing spot in the river." % tool_name)
 				elif not tool_locked:
 					show_toast("Stowed %s back in your pack." % tool_name)
-				open_pack_modal(_pack_active_tab)
+				open_pack_modal(_pack_active_tab, true)
 			)
-			row.add_child(tool_btn)
+			btn_col.add_child(tool_btn)
+
+			var belt_lbl := "★ On Belt" if is_on_belt else "+ Tool Belt"
+			var belt_bg := Color(0.18, 0.38, 0.30) if is_on_belt else (Color(0.26, 0.20, 0.18) if tool_locked else Color(0.22, 0.26, 0.36))
+			var belt_brd := Color(0.98, 0.84, 0.38) if is_on_belt else Color(0.56, 0.68, 0.84)
+			var belt_btn := _make_btn(belt_lbl, belt_bg, belt_brd)
+			belt_btn.custom_minimum_size = Vector2(126, 26)
+			belt_btn.add_theme_font_size_override("font_size", 11)
+			belt_btn.disabled = tool_locked
+			belt_btn.pressed.connect(func():
+				AudioManager.confirm()
+				if GameState.is_tool_on_belt(tool_cap):
+					GameState.unassign_tool_from_belt(tool_cap)
+					show_toast("Removed %s from your Quick Tool Belt." % tool_name)
+				else:
+					var assigned_slot := GameState.assign_tool_to_belt(tool_cap)
+					if assigned_slot >= 0:
+						show_toast("Pinned %s to Tool Belt Slot [%d]!" % [tool_name, assigned_slot + 1])
+				open_pack_modal(_pack_active_tab, true)
+			)
+			btn_col.add_child(belt_btn)
 		elif kind == "bait":
 			var bait_cap: String = item_id
 			var is_active_bait := (GameState.active_bait_id == item_id)
@@ -2827,7 +3147,7 @@ func _build_woodcutting_overlay() -> void:
 	_wc_status_lbl.add_theme_color_override("font_color", Color(0.84, 0.92, 0.82))
 	v.add_child(_wc_status_lbl)
 
-func set_woodcutting_dock(active: bool, tree_name: String = "", axe_name: String = "", progress: float = 0.0, logs_left: int = 0, session_logs: int = 0) -> void:
+func set_woodcutting_dock(active: bool, tree_name: String = "", axe_name: String = "", progress: float = 0.0, logs_left: int = 0, session_logs: int = 0, tree_species_id: String = "") -> void:
 	if _wc_panel == null:
 		return
 	_wc_panel.visible = active
@@ -2837,10 +3157,11 @@ func set_woodcutting_dock(active: bool, tree_name: String = "", axe_name: String
 	var axe := GameState.get_equipped_woodcutting_axe()
 	_wc_title_lbl.text = "%s • WOODCUTTING LV. %d" % [tree_name.to_upper(), wc_lvl]
 	if not axe.is_empty():
-		var spd := float(axe.get("chop_speed", 1.0))
-		var dbl := int(round(float(axe.get("double_log", 0.0)) * 100.0))
-		var cache_pct := (0.035 + float(axe.get("cache_bonus", 0.0))) * 100.0
-		_wc_axe_lbl.text = "%s (T%d) • %.2fx Speed • %d%% Double • %.1f%% Cache" % [str(axe.get("name", axe_name)), int(axe.get("tier", 1)), spd, dbl, cache_pct]
+		var tdef: Dictionary = GameState.TIMBER_TREE_DB.get(tree_species_id, {})
+		var succ_pct := int(round(GameState.get_woodcutting_success_chance(wc_lvl, axe, tdef) * 100.0))
+		var dbl_pct := int(round(GameState.get_woodcutting_double_chance(wc_lvl, axe) * 100.0))
+		var cache_pct := GameState.get_woodcutting_cache_chance(wc_lvl, axe) * 100.0
+		_wc_axe_lbl.text = "%s (T%d) • %d%% Chop • %d%% 2x • %.1f%% Cache" % [str(axe.get("name", axe_name)), int(axe.get("tier", 1)), succ_pct, dbl_pct, cache_pct]
 	else:
 		_wc_axe_lbl.text = "Active Tool: %s" % axe_name
 	_wc_progress_bar.value = clampf(progress, 0.0, 1.0)
@@ -2914,7 +3235,7 @@ func _build_harvesting_overlay() -> void:
 	_harv_status_lbl.add_theme_color_override("font_color", Color(0.84, 0.94, 0.86))
 	v.add_child(_harv_status_lbl)
 
-func set_harvesting_dock(active: bool, node_name: String = "", sickle_name: String = "", progress: float = 0.0, yields_left: int = 0, session_items: int = 0) -> void:
+func set_harvesting_dock(active: bool, node_name: String = "", sickle_name: String = "", progress: float = 0.0, yields_left: int = 0, session_items: int = 0, node_species_id: String = "") -> void:
 	if _harv_panel == null:
 		return
 	_harv_panel.visible = active
@@ -2924,10 +3245,11 @@ func set_harvesting_dock(active: bool, node_name: String = "", sickle_name: Stri
 	var sickle := GameState.get_equipped_harvesting_sickle()
 	_harv_title_lbl.text = "%s • HARVESTING LV. %d" % [node_name.to_upper(), h_lvl]
 	if not sickle.is_empty():
-		var spd := float(sickle.get("harvest_speed", 1.0))
-		var dbl := int(round(float(sickle.get("double_yield", 0.0)) * 100.0))
-		var rare_pct := (0.035 + float(sickle.get("rare_bonus", 0.0))) * 100.0
-		_harv_sickle_lbl.text = "%s (T%d) • %.2fx Speed • %d%% Double • %.1f%% Rare" % [str(sickle.get("name", sickle_name)), int(sickle.get("tier", 1)), spd, dbl, rare_pct]
+		var ndef: Dictionary = GameState.HARVEST_NODE_DB.get(node_species_id, {})
+		var succ_pct := int(round(GameState.get_harvesting_success_chance(h_lvl, sickle, ndef) * 100.0))
+		var dbl_pct := int(round(GameState.get_harvesting_double_chance(h_lvl, sickle) * 100.0))
+		var rare_pct := GameState.get_harvesting_rare_chance(h_lvl, sickle) * 100.0
+		_harv_sickle_lbl.text = "%s (T%d) • %d%% Gather • %d%% 2x • %.1f%% Rare" % [str(sickle.get("name", sickle_name)), int(sickle.get("tier", 1)), succ_pct, dbl_pct, rare_pct]
 	else:
 		_harv_sickle_lbl.text = "Active Tool: %s" % sickle_name
 	_harv_progress_bar.value = clampf(progress, 0.0, 1.0)
@@ -4582,6 +4904,7 @@ func _build_touch_controls() -> void:
 func _toggle_touch_pad() -> void:
 	GameState.show_touch_pad = not GameState.show_touch_pad
 	_touch_root.visible = GameState.show_touch_pad
+	_refresh_tool_belt()
 
 # ==============================================================================
 # FRAME UPDATE (TOAST TIMER + FISHING BOBBER MOTION)
@@ -4711,6 +5034,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_fullscreen_mode()
 			get_viewport().set_input_as_handled()
 			return
+		if ke.pressed and not ke.echo and not _any_modal_open and not _battle_active and (_dialogue_box == null or not _dialogue_box.visible):
+			match ke.keycode:
+				KEY_1:
+					_on_tool_belt_slot_activated(0)
+					get_viewport().set_input_as_handled()
+					return
+				KEY_2:
+					_on_tool_belt_slot_activated(1)
+					get_viewport().set_input_as_handled()
+					return
+				KEY_3:
+					_on_tool_belt_slot_activated(2)
+					get_viewport().set_input_as_handled()
+					return
+				KEY_4:
+					_on_tool_belt_slot_activated(3)
+					get_viewport().set_input_as_handled()
+					return
 	if _any_modal_open and not _battle_active and event.is_action_pressed("cancel"):
 		close_all_modals(true)
 		get_viewport().set_input_as_handled()

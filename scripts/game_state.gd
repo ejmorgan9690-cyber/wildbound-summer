@@ -279,43 +279,43 @@ const WOODCUTTING_AXE_TIERS: Array[Dictionary] = [
 const TIMBER_TREE_DB: Dictionary = {
 	"meadow_birch": {
 		"id": "meadow_birch", "name": "Meadow Birch", "min_level": 1, "log_id": "birch_logs",
-		"xp": 25, "chop_time": 2.35, "min_logs": 2, "max_logs": 4, "respawn_s": 16.0,
+		"xp": 25, "chop_time": 2.35, "low_chance": 0.36, "high_chance": 0.80, "min_logs": 2, "max_logs": 4, "respawn_s": 16.0,
 		"sprite": "res://assets/sprites/prop-tree-birch-25d.png",
 		"chip_col": Color(0.90, 0.84, 0.72), "leaf_col": Color(0.46, 0.78, 0.28),
 	},
 	"sunmeadow_oak": {
 		"id": "sunmeadow_oak", "name": "Sunmeadow Oak", "min_level": 15, "log_id": "oak_logs",
-		"xp": 42, "chop_time": 2.85, "min_logs": 3, "max_logs": 6, "respawn_s": 26.0,
+		"xp": 42, "chop_time": 2.85, "low_chance": 0.26, "high_chance": 0.72, "min_logs": 3, "max_logs": 6, "respawn_s": 26.0,
 		"sprite": "res://assets/sprites/prop-oak-25d.png",
 		"chip_col": Color(0.76, 0.56, 0.34), "leaf_col": Color(0.32, 0.68, 0.24),
 	},
 	"highland_pine": {
 		"id": "highland_pine", "name": "Highland Pine", "min_level": 30, "log_id": "pine_logs",
-		"xp": 68, "chop_time": 3.35, "min_logs": 4, "max_logs": 7, "respawn_s": 38.0,
+		"xp": 68, "chop_time": 3.35, "low_chance": 0.18, "high_chance": 0.64, "min_logs": 4, "max_logs": 7, "respawn_s": 38.0,
 		"sprite": "res://assets/sprites/prop-pine-25d.png",
 		"chip_col": Color(0.78, 0.46, 0.28), "leaf_col": Color(0.18, 0.52, 0.28),
 	},
 	"silver_willow": {
 		"id": "silver_willow", "name": "Silver Willow", "min_level": 45, "log_id": "willow_logs",
-		"xp": 98, "chop_time": 3.80, "min_logs": 5, "max_logs": 9, "respawn_s": 52.0,
+		"xp": 98, "chop_time": 3.80, "low_chance": 0.12, "high_chance": 0.56, "min_logs": 5, "max_logs": 9, "respawn_s": 52.0,
 		"sprite": "res://assets/sprites/prop-tree-willow-25d.png",
 		"chip_col": Color(0.78, 0.78, 0.72), "leaf_col": Color(0.54, 0.76, 0.52),
 	},
 	"ironbark_cedar": {
 		"id": "ironbark_cedar", "name": "Ironbark Cedar", "min_level": 60, "log_id": "ironbark_logs",
-		"xp": 145, "chop_time": 4.35, "min_logs": 5, "max_logs": 9, "respawn_s": 72.0,
+		"xp": 145, "chop_time": 4.35, "low_chance": 0.08, "high_chance": 0.48, "min_logs": 5, "max_logs": 9, "respawn_s": 72.0,
 		"sprite": "res://assets/sprites/prop-tree-ironbark-25d.png",
 		"chip_col": Color(0.66, 0.32, 0.20), "leaf_col": Color(0.24, 0.54, 0.28),
 	},
 	"golden_yew": {
 		"id": "golden_yew", "name": "Golden Yew", "min_level": 75, "log_id": "yew_logs",
-		"xp": 210, "chop_time": 4.95, "min_logs": 6, "max_logs": 10, "respawn_s": 95.0,
+		"xp": 210, "chop_time": 4.95, "low_chance": 0.05, "high_chance": 0.42, "min_logs": 6, "max_logs": 10, "respawn_s": 95.0,
 		"sprite": "res://assets/sprites/prop-tree-yew-25d.png",
 		"chip_col": Color(0.78, 0.58, 0.22), "leaf_col": Color(0.88, 0.76, 0.26),
 	},
 	"ancient_aetherwood": {
 		"id": "ancient_aetherwood", "name": "Ancient Aetherwood", "min_level": 85, "log_id": "aetherwood_logs",
-		"xp": 310, "chop_time": 5.60, "min_logs": 6, "max_logs": 12, "respawn_s": 130.0,
+		"xp": 310, "chop_time": 5.60, "low_chance": 0.03, "high_chance": 0.36, "min_logs": 6, "max_logs": 12, "respawn_s": 130.0,
 		"sprite": "res://assets/sprites/prop-tree-aetherwood-25d.png",
 		"chip_col": Color(0.42, 0.94, 0.96), "leaf_col": Color(0.56, 0.90, 0.88),
 	},
@@ -350,63 +350,63 @@ const HARVESTING_SICKLE_TIERS: Array[Dictionary] = [
 const HARVEST_NODE_DB: Dictionary = {
 	"wild_berry_bush": {
 		"id": "wild_berry_bush", "name": "Wild Berry Bush", "min_level": 1, "item_id": "sunberries",
-		"xp": 22, "harvest_time": 2.15, "min_yield": 3, "max_yield": 5, "respawn_s": 18.0,
+		"xp": 22, "harvest_time": 2.15, "low_chance": 0.38, "high_chance": 0.82, "min_yield": 3, "max_yield": 5, "respawn_s": 18.0,
 		"sprite": "res://assets/sprites/prop-harvest-berry-bush.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted-bush.png",
 		"world_h": 1.38, "is_tree": false, "particle_col": Color(0.92, 0.24, 0.22),
 	},
 	"sunapple_tree": {
 		"id": "sunapple_tree", "name": "Crisp Sunapple Tree", "min_level": 1, "item_id": "crisp_sunapple",
-		"xp": 28, "harvest_time": 2.35, "min_yield": 3, "max_yield": 6, "respawn_s": 24.0,
+		"xp": 28, "harvest_time": 2.35, "low_chance": 0.35, "high_chance": 0.78, "min_yield": 3, "max_yield": 6, "respawn_s": 24.0,
 		"sprite": "res://assets/sprites/prop-tree-sunapple.png",
 		"depleted_sprite": "",
 		"world_h": 6.4, "is_tree": true, "particle_col": Color(0.94, 0.30, 0.20),
 	},
 	"meadow_mushroom": {
 		"id": "meadow_mushroom", "name": "Meadow Mushroom Patch", "min_level": 12, "item_id": "woodland_chanterelle",
-		"xp": 40, "harvest_time": 2.65, "min_yield": 3, "max_yield": 6, "respawn_s": 28.0,
+		"xp": 40, "harvest_time": 2.65, "low_chance": 0.27, "high_chance": 0.72, "min_yield": 3, "max_yield": 6, "respawn_s": 28.0,
 		"sprite": "res://assets/sprites/prop-harvest-mushroom-meadow.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
 		"world_h": 0.96, "is_tree": false, "particle_col": Color(0.95, 0.72, 0.22),
 	},
 	"blossom_peach_tree": {
 		"id": "blossom_peach_tree", "name": "Blossom Peach Tree", "min_level": 25, "item_id": "blossom_peach",
-		"xp": 62, "harvest_time": 3.05, "min_yield": 4, "max_yield": 7, "respawn_s": 36.0,
+		"xp": 62, "harvest_time": 3.05, "low_chance": 0.19, "high_chance": 0.64, "min_yield": 4, "max_yield": 7, "respawn_s": 36.0,
 		"sprite": "res://assets/sprites/prop-tree-blossom.png",
 		"depleted_sprite": "",
 		"world_h": 6.4, "is_tree": true, "particle_col": Color(0.98, 0.68, 0.78),
 	},
 	"silvermint_herb": {
 		"id": "silvermint_herb", "name": "Silvermint Herb Patch", "min_level": 25, "item_id": "silvermint_leaf",
-		"xp": 60, "harvest_time": 3.00, "min_yield": 4, "max_yield": 7, "respawn_s": 34.0,
+		"xp": 60, "harvest_time": 3.00, "low_chance": 0.20, "high_chance": 0.65, "min_yield": 4, "max_yield": 7, "respawn_s": 34.0,
 		"sprite": "res://assets/sprites/prop-harvest-silvermint.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
 		"world_h": 1.05, "is_tree": false, "particle_col": Color(0.68, 0.88, 0.78),
 	},
 	"golden_lavender": {
 		"id": "golden_lavender", "name": "Golden Lavender Bush", "min_level": 40, "item_id": "golden_lavender",
-		"xp": 92, "harvest_time": 3.55, "min_yield": 4, "max_yield": 8, "respawn_s": 46.0,
+		"xp": 92, "harvest_time": 3.55, "low_chance": 0.14, "high_chance": 0.57, "min_yield": 4, "max_yield": 8, "respawn_s": 46.0,
 		"sprite": "res://assets/sprites/prop-harvest-lavender.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
 		"world_h": 1.28, "is_tree": false, "particle_col": Color(0.66, 0.56, 0.98),
 	},
 	"glowcap_mushroom": {
 		"id": "glowcap_mushroom", "name": "Twilight Glowcap Mushrooms", "min_level": 55, "item_id": "twilight_glowcap",
-		"xp": 135, "harvest_time": 4.10, "min_yield": 5, "max_yield": 8, "respawn_s": 62.0,
+		"xp": 135, "harvest_time": 4.10, "low_chance": 0.09, "high_chance": 0.50, "min_yield": 5, "max_yield": 8, "respawn_s": 62.0,
 		"sprite": "res://assets/sprites/prop-harvest-glowcap.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
 		"world_h": 1.08, "is_tree": false, "particle_col": Color(0.32, 0.78, 1.00), "glow_col": Color(0.28, 0.68, 1.00),
 	},
 	"starberry_briar": {
 		"id": "starberry_briar", "name": "Starberry Briar", "min_level": 70, "item_id": "starberry",
-		"xp": 195, "harvest_time": 4.65, "min_yield": 5, "max_yield": 9, "respawn_s": 82.0,
+		"xp": 195, "harvest_time": 4.65, "low_chance": 0.06, "high_chance": 0.43, "min_yield": 5, "max_yield": 9, "respawn_s": 82.0,
 		"sprite": "res://assets/sprites/prop-harvest-starberry.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted-bush.png",
 		"world_h": 1.48, "is_tree": false, "particle_col": Color(1.00, 0.84, 0.28), "glow_col": Color(1.00, 0.82, 0.28),
 	},
 	"ancient_aetherbloom": {
 		"id": "ancient_aetherbloom", "name": "Ancient Aetherbloom", "min_level": 85, "item_id": "aetherbloom_petal",
-		"xp": 295, "harvest_time": 5.30, "min_yield": 5, "max_yield": 10, "respawn_s": 115.0,
+		"xp": 295, "harvest_time": 5.30, "low_chance": 0.035, "high_chance": 0.36, "min_yield": 5, "max_yield": 10, "respawn_s": 115.0,
 		"sprite": "res://assets/sprites/prop-harvest-aetherbloom.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
 		"world_h": 1.42, "is_tree": false, "particle_col": Color(0.38, 0.96, 0.96), "glow_col": Color(0.34, 0.95, 0.98),
@@ -524,7 +524,10 @@ const ITEMS_DB: Dictionary = {
 }
 
 var active_bait_id: String = "none"
-var active_tool_id: String = "" # Currently held active tool in hand (e.g. "reed_rod", future axes/pickaxes)
+var active_tool_id: String = "" # Currently held active tool in hand (e.g. "reed_rod", axes, sickles, future pickaxes)
+const TOOL_BELT_SIZE: int = 4
+# 4-Slot Quick Tool Belt: [0]=Fishing Rod, [1]=Woodcutting Axe, [2]=Harvesting Sickle, [3]=Future Skill Tool
+var tool_belt: Array[String] = ["", "flintstone_axe", "flint_sickle", ""]
 
 func reset_new_game(p_name: String, preset: String, top_name: String = "Classic", bottom_name: String = "Classic") -> void:
 	player_name = p_name.strip_edges()
@@ -550,6 +553,7 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	}
 	active_bait_id = "none"
 	active_tool_id = ""
+	tool_belt = ["", "flintstone_axe", "flint_sickle", ""]
 	caught_fish.clear()
 	fish_records.clear()
 	item_recent_seq.clear()
@@ -624,6 +628,10 @@ func add_item(item_id: String, qty: int = 1) -> void:
 	inventory[item_id] = int(inventory.get(item_id, 0)) + qty
 	if qty > 0:
 		mark_item_recent(item_id)
+		# Gently auto-fill an EMPTY matching Tool Belt slot when gaining your first tool of a skill!
+		var b_slot := get_tool_belt_slot_for_item(item_id)
+		if b_slot >= 0 and b_slot < tool_belt.size() and tool_belt[b_slot].is_empty() and bool(can_use_tool(item_id).get("ok", false)):
+			tool_belt[b_slot] = item_id
 	state_changed.emit()
 
 func consume_item(item_id: String, qty: int = 1) -> bool:
@@ -1089,22 +1097,149 @@ func get_equipped_harvesting_sickle() -> Dictionary:
 func is_harvesting_sickle_equipped() -> bool:
 	return not get_equipped_harvesting_sickle().is_empty()
 
+func get_tool_kind_for_item(item_id: String) -> String:
+	if item_id.is_empty():
+		return ""
+	for rod in FISHING_ROD_TIERS:
+		if str(rod["id"]) == item_id:
+			return "fishing_rod"
+	for axe in WOODCUTTING_AXE_TIERS:
+		if str(axe["id"]) == item_id:
+			return "woodcutting_axe"
+	for s in HARVESTING_SICKLE_TIERS:
+		if str(s["id"]) == item_id:
+			return "harvesting_sickle"
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	if str(meta.get("kind", "")) == "tool":
+		return str(meta.get("tool_kind", "other_tool"))
+	return ""
+
+func get_tool_belt_slot_for_item(item_id: String) -> int:
+	match get_tool_kind_for_item(item_id):
+		"fishing_rod": return 0
+		"woodcutting_axe": return 1
+		"harvesting_sickle": return 2
+		"other_tool", "mining_pickaxe": return 3
+		_: return -1
+
+func is_tool_on_belt(item_id: String) -> bool:
+	if item_id.is_empty():
+		return false
+	for sid in tool_belt:
+		if sid == item_id:
+			return true
+	return false
+
+func _sanitize_tool_belt(auto_fill_defaults: bool = false) -> void:
+	while tool_belt.size() < TOOL_BELT_SIZE:
+		tool_belt.append("")
+	if tool_belt.size() > TOOL_BELT_SIZE:
+		tool_belt.resize(TOOL_BELT_SIZE)
+	for i in range(TOOL_BELT_SIZE):
+		var sid := str(tool_belt[i])
+		if not sid.is_empty() and (int(inventory.get(sid, 0)) <= 0 or not bool(can_use_tool(sid).get("ok", false))):
+			tool_belt[i] = ""
+	if auto_fill_defaults:
+		if tool_belt[0].is_empty():
+			var br := get_best_fishing_rod()
+			if not br.is_empty():
+				tool_belt[0] = str(br["id"])
+		if tool_belt[1].is_empty():
+			var ba := get_best_woodcutting_axe()
+			if not ba.is_empty():
+				tool_belt[1] = str(ba["id"])
+		if tool_belt[2].is_empty():
+			var bs := get_best_harvesting_sickle()
+			if not bs.is_empty():
+				tool_belt[2] = str(bs["id"])
+
+func assign_tool_to_belt(item_id: String, explicit_slot: int = -1) -> int:
+	var chk := can_use_tool(item_id)
+	if not bool(chk.get("ok", false)):
+		var m_name := str(ITEMS_DB.get(item_id, {}).get("name", item_id))
+		toast_requested.emit("Requires %s Level %d to slot %s (currently Lv.%d)!" % [str(chk["skill"]), int(chk["req_lvl"]), m_name, int(chk["cur_lvl"])])
+		return -1
+	_sanitize_tool_belt(false)
+	var slot := explicit_slot if (explicit_slot >= 0 and explicit_slot < TOOL_BELT_SIZE) else get_tool_belt_slot_for_item(item_id)
+	if slot < 0 or slot >= TOOL_BELT_SIZE:
+		return -1
+	for i in range(TOOL_BELT_SIZE):
+		if tool_belt[i] == item_id:
+			tool_belt[i] = ""
+	tool_belt[slot] = item_id
+	save_game()
+	state_changed.emit()
+	return slot
+
+func unassign_tool_from_belt(item_id: String) -> void:
+	_sanitize_tool_belt(false)
+	for i in range(TOOL_BELT_SIZE):
+		if tool_belt[i] == item_id:
+			tool_belt[i] = ""
+	save_game()
+	state_changed.emit()
+
+func activate_tool_belt_slot(slot_idx: int) -> Dictionary:
+	_sanitize_tool_belt(false)
+	if slot_idx < 0 or slot_idx >= TOOL_BELT_SIZE:
+		return {"ok": false, "empty": true, "equipped": false, "item_id": ""}
+	var sid := str(tool_belt[slot_idx])
+	if sid.is_empty():
+		return {"ok": false, "empty": true, "equipped": false, "item_id": ""}
+	var now_on := toggle_active_tool(sid)
+	return {"ok": true, "empty": false, "equipped": now_on, "item_id": sid}
+
+# ==============================================================================
+# RUNESCAPE-STYLE GATHERING ROLL FORMULAS (Level 1-99 x Node Tier x Tool Tier)
+# ==============================================================================
+func get_woodcutting_swing_duration(axe: Dictionary) -> float:
+	var spd := maxf(1.0, float(axe.get("chop_speed", 1.0)))
+	return clampf(1.56 / sqrt(spd), 1.04, 1.56)
+
+func get_woodcutting_success_chance(wc_lvl: int, axe: Dictionary, tree_def: Dictionary) -> float:
+	var lvl_t := clampf(float(clampi(wc_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
+	var low_c := float(tree_def.get("low_chance", 0.34))
+	var high_c := float(tree_def.get("high_chance", 0.78))
+	var base := lerpf(low_c, high_c, lvl_t)
+	var tier := clampi(int(axe.get("tier", 1)), 1, 20)
+	var tool_mult := 1.0 + float(tier - 1) / 19.0 * 0.65
+	return clampf(base * tool_mult, 0.08, 0.96)
+
+func get_woodcutting_double_chance(wc_lvl: int, axe: Dictionary) -> float:
+	var lvl_t := clampf(float(clampi(wc_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
+	return clampf(float(axe.get("double_log", 0.0)) + lvl_t * 0.08, 0.0, 0.55)
+
+func get_woodcutting_cache_chance(wc_lvl: int, axe: Dictionary) -> float:
+	var lvl_t := clampf(float(clampi(wc_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
+	return clampf(0.035 + float(axe.get("cache_bonus", 0.0)) + lvl_t * 0.030, 0.035, 0.22)
+
+func get_harvesting_swing_duration(sickle: Dictionary) -> float:
+	var spd := maxf(1.0, float(sickle.get("harvest_speed", 1.0)))
+	return clampf(1.52 / sqrt(spd), 1.00, 1.52)
+
+func get_harvesting_success_chance(h_lvl: int, sickle: Dictionary, node_def: Dictionary) -> float:
+	var lvl_t := clampf(float(clampi(h_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
+	var low_c := float(node_def.get("low_chance", 0.36))
+	var high_c := float(node_def.get("high_chance", 0.80))
+	var base := lerpf(low_c, high_c, lvl_t)
+	var tier := clampi(int(sickle.get("tier", 1)), 1, 20)
+	var tool_mult := 1.0 + float(tier - 1) / 19.0 * 0.65
+	return clampf(base * tool_mult, 0.08, 0.96)
+
+func get_harvesting_double_chance(h_lvl: int, sickle: Dictionary) -> float:
+	var lvl_t := clampf(float(clampi(h_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
+	return clampf(float(sickle.get("double_yield", 0.0)) + lvl_t * 0.08, 0.0, 0.55)
+
+func get_harvesting_rare_chance(h_lvl: int, sickle: Dictionary) -> float:
+	var lvl_t := clampf(float(clampi(h_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
+	return clampf(0.035 + float(sickle.get("rare_bonus", 0.0)) + lvl_t * 0.030, 0.035, 0.22)
+
 func get_active_tool_kind() -> String:
 	if active_tool_id.is_empty() or int(inventory.get(active_tool_id, 0)) <= 0:
 		return ""
 	if not bool(can_use_tool(active_tool_id).get("ok", false)):
 		return ""
-	for rod in FISHING_ROD_TIERS:
-		if str(rod["id"]) == active_tool_id:
-			return "fishing_rod"
-	for axe in WOODCUTTING_AXE_TIERS:
-		if str(axe["id"]) == active_tool_id:
-			return "woodcutting_axe"
-	for s in HARVESTING_SICKLE_TIERS:
-		if str(s["id"]) == active_tool_id:
-			return "harvesting_sickle"
-	var meta: Dictionary = ITEMS_DB.get(active_tool_id, {})
-	return str(meta.get("tool_kind", ""))
+	return get_tool_kind_for_item(active_tool_id)
 
 func toggle_active_tool(item_id: String) -> bool:
 	if item_id.is_empty() or int(inventory.get(item_id, 0)) <= 0:
@@ -1726,6 +1861,7 @@ func save_game() -> void:
 		"fish_records": fish_records,
 		"active_bait_id": active_bait_id,
 		"active_tool_id": active_tool_id,
+		"tool_belt": tool_belt,
 		"skills": skills,
 		"flags": flags,
 	}
@@ -1823,6 +1959,14 @@ func load_game() -> bool:
 			skills[sk_key]["level"] = level_for_xp(sk_xp)
 	if not active_tool_id.is_empty() and not bool(can_use_tool(active_tool_id).get("ok", false)):
 		active_tool_id = ""
+	var has_saved_belt := d.has("tool_belt") and typeof(d.get("tool_belt", null)) == TYPE_ARRAY
+	if has_saved_belt:
+		tool_belt.clear()
+		for tb_item in d["tool_belt"]:
+			tool_belt.append(str(tb_item))
+	else:
+		tool_belt = ["", "", "", ""]
+	_sanitize_tool_belt(not has_saved_belt)
 	for cf_entry in caught_fish:
 		var sid := str(cf_entry.get("species_id", ""))
 		if FISH_SPECIES_DB.has(sid):

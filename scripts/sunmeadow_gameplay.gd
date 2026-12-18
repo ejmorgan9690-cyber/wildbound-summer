@@ -51,6 +51,7 @@ var _chop_swing_hit_done: bool = false
 var _chop_swing_count: int = 0
 var _chop_log_progress: float = 0.0
 var _chop_session_logs: int = 0
+var _chop_dry_swings: int = 0
 # Live Harvesting Nodes (Sunapple/Peach trees + 7 progressive flora/fungi tiers across Sunmeadow!)
 var _harvest_nodes: Dictionary = {} # node_id -> live state Dictionary
 var _active_harvest_node_id: String = ""
@@ -59,6 +60,7 @@ var _harvest_swing_hit_done: bool = false
 var _harvest_swing_count: int = 0
 var _harvest_progress: float = 0.0
 var _harvest_session_items: int = 0
+var _harvest_dry_swings: int = 0
 # Hand-painted Village Yard Scenery (flowers & mossy town stones) + Ambient Wildlife (butterflies & tree-roosting songbirds!)
 var _village_flower_spots: Array[Vector3] = []
 var _yard_flower_sprites: Array[Dictionary] = []
@@ -2630,7 +2632,7 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 		return
 
 	if not GameState.is_woodcutting_axe_equipped():
-		hud.show_toast("Equip a Woodcutting Axe first! Click one in Bag -> Tools or use the top-left Tool button.")
+		hud.show_toast("Equip a Woodcutting Axe first! Click your Tool Belt [2] or Bag -> Tools.")
 		return
 
 	var wc_lvl := int(GameState.skills["woodcutting"]["level"])
@@ -2650,6 +2652,7 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 	_chop_swing_count = 0
 	_chop_log_progress = 0.0
 	_chop_session_logs = 0
+	_chop_dry_swings = 0
 
 	var pos_xz: Vector2 = tr["pos_xz"]
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
@@ -2658,13 +2661,14 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 
 	var axe := GameState.get_equipped_woodcutting_axe()
 	if hud.has_method("set_woodcutting_dock"):
-		hud.set_woodcutting_dock(true, str(def["name"]), str(axe.get("name", "Woodcutting Axe")), 0.0, int(tr["logs_left"]), _chop_session_logs)
+		hud.set_woodcutting_dock(true, str(def["name"]), str(axe.get("name", "Woodcutting Axe")), 0.0, int(tr["logs_left"]), _chop_session_logs, str(def["id"]))
 
 func _stop_woodcutting(toast_msg: String = "") -> void:
 	_active_chop_tree_id = ""
 	_chop_swing_accum = 0.0
 	_chop_swing_hit_done = false
 	_chop_log_progress = 0.0
+	_chop_dry_swings = 0
 	if player != null and is_instance_valid(player) and player.is_chopping:
 		player.set_chopping_stance(false)
 	if hud != null and hud.has_method("set_woodcutting_dock"):
@@ -2681,7 +2685,7 @@ func _process_woodcutting(delta: float) -> void:
 		if bool(tr["felled"]) and now_s >= float(tr["respawn_at"]):
 			_regrow_timber_tree(tr)
 
-	# 2. Active Continuous Chopping Cycle
+	# 2. Active Continuous Chopping Cycle (RuneScape-style per-swing success roll!)
 	if _active_chop_tree_id.is_empty():
 		return
 	if not _timber_trees.has(_active_chop_tree_id):
@@ -2694,14 +2698,13 @@ func _process_woodcutting(delta: float) -> void:
 
 	var def: Dictionary = tr["def"]
 	var axe := GameState.get_equipped_woodcutting_axe()
-	var chop_speed := maxf(1.0, float(axe.get("chop_speed", 1.0)))
 	var wc_lvl := int(GameState.skills["woodcutting"]["level"])
-	var lvl_bonus := 1.0 + float(maxi(0, wc_lvl - int(def["min_level"]))) * 0.008
 
-	# Rhythmic axe swing cadence (0.62s .. 1.05s per swing!)
-	var swing_dur := clampf(1.04 / sqrt(chop_speed), 0.62, 1.05)
+	# Rhythmic OSRS-style swing roll cadence (1.04s .. 1.56s per swing roll, 1:1 synced with axe swing!)
+	var swing_dur := GameState.get_woodcutting_swing_duration(axe)
 	_chop_swing_accum += delta
 	var swing_t := clampf(_chop_swing_accum / swing_dur, 0.0, 1.0)
+	_chop_log_progress = swing_t
 	player.set_chop_swing_phase(swing_t)
 
 	# Fire crisp impact right as Frame 2 snaps in and the sideways axe blade bites into the trunk bark (t >= 0.46)!
@@ -2714,48 +2717,49 @@ func _process_woodcutting(delta: float) -> void:
 	if _chop_swing_accum >= swing_dur:
 		_chop_swing_accum -= swing_dur
 		_chop_swing_hit_done = false
+		var success_chance := GameState.get_woodcutting_success_chance(wc_lvl, axe, def)
+		var landed := (randf() < success_chance) or (_chop_dry_swings >= 6)
+		if landed:
+			_chop_dry_swings = 0
+			var log_id: String = str(def["log_id"])
+			var xp_gain: int = int(def["xp"])
+			var qty := 1
+			if randf() < GameState.get_woodcutting_double_chance(wc_lvl, axe):
+				qty = 2
+			GameState.add_item(log_id, qty)
+			GameState.add_skill_xp("woodcutting", xp_gain * qty, log_id, qty)
+			_chop_session_logs += qty
+			if hud != null and hud.has_method("refresh_open_idle_modal"):
+				hud.refresh_open_idle_modal()
 
-	# Smooth log yield progress (scales cleanly with tree tier, axe speed & Woodcutting level — T1..T20 all stay distinct!)
-	var log_time := maxf(0.55, float(def["chop_time"]) / (chop_speed * lvl_bonus))
-	_chop_log_progress += delta / log_time
-	if _chop_log_progress >= 1.0:
-		_chop_log_progress -= 1.0
-		var log_id: String = str(def["log_id"])
-		var xp_gain: int = int(def["xp"])
-		var qty := 1
-		if randf() < float(axe.get("double_log", 0.0)):
-			qty = 2
-		GameState.add_item(log_id, qty)
-		GameState.add_skill_xp("woodcutting", xp_gain * qty, log_id, qty)
-		_chop_session_logs += qty
-		if hud != null and hud.has_method("refresh_open_idle_modal"):
-			hud.refresh_open_idle_modal()
+			# Forest Cache drop chance (Base 3.5% + Axe Bonus + Level Mastery, up to 18.0% at Lv.99 T20!)
+			var cache_odds := GameState.get_woodcutting_cache_chance(wc_lvl, axe)
+			var cache_item_name := ""
+			if randf() < cache_odds:
+				var roll_c := randf()
+				var bonus_id := "crisp_sunapple" if roll_c < 0.50 else ("blossom_peach" if roll_c < 0.80 else "aether_prism")
+				GameState.add_item(bonus_id, 1)
+				AudioManager.pickup()
+				cache_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
 
-		# Wildbound-unique Forest Cache drop chance (3.5% base + exact honest axe cache_bonus, up to 15.0% on T20 Apex!)
-		var cache_odds := 0.035 + float(axe.get("cache_bonus", 0.0))
-		var cache_item_name := ""
-		if randf() < cache_odds:
-			var roll_c := randf()
-			var bonus_id := "crisp_sunapple" if roll_c < 0.50 else ("blossom_peach" if roll_c < 0.80 else "aether_prism")
-			GameState.add_item(bonus_id, 1)
-			AudioManager.pickup()
-			cache_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
+			var rem_logs := int(tr["logs_left"]) - 1
+			tr["logs_left"] = rem_logs
+			if rem_logs <= 0:
+				_fell_timber_tree(tr, cache_item_name)
+				return
 
-		var rem_logs := int(tr["logs_left"]) - 1
-		tr["logs_left"] = rem_logs
-		if rem_logs <= 0:
-			_fell_timber_tree(tr, cache_item_name)
-			return
-
-		if qty == 2 and not cache_item_name.is_empty():
-			hud.show_toast("Crisp Split (2x %s, +%d XP) & Forest Cache: %s!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty, cache_item_name])
-		elif not cache_item_name.is_empty():
-			hud.show_toast("Forest Cache! A %s tumbled from the %s branches!" % [cache_item_name, str(def["name"])])
-		elif qty == 2:
-			hud.show_toast("Crisp Split! Chopped 2x %s (+%d Woodcutting XP)!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty])
+			if qty == 2 and not cache_item_name.is_empty():
+				hud.show_toast("Crisp Split (2x %s, +%d XP) & Forest Cache: %s!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty, cache_item_name])
+			elif not cache_item_name.is_empty():
+				hud.show_toast("Forest Cache! A %s tumbled from the %s branches!" % [cache_item_name, str(def["name"])])
+			elif qty == 2:
+				hud.show_toast("Crisp Split! Chopped 2x %s (+%d Woodcutting XP)!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty])
+		else:
+			# Authentic OSRS rhythm: swing keeps going smoothly with zero nagging miss-toast!
+			_chop_dry_swings += 1
 
 	if hud.has_method("set_woodcutting_dock"):
-		hud.set_woodcutting_dock(true, str(def["name"]), str(axe.get("name", "Woodcutting Axe")), clampf(_chop_log_progress, 0.0, 1.0), int(tr["logs_left"]), _chop_session_logs)
+		hud.set_woodcutting_dock(true, str(def["name"]), str(axe.get("name", "Woodcutting Axe")), clampf(_chop_log_progress, 0.0, 1.0), int(tr["logs_left"]), _chop_session_logs, str(def["id"]))
 
 func _play_wood_chop_fx(tr: Dictionary) -> void:
 	var sp: Sprite3D = tr["sprite"]
@@ -3113,7 +3117,7 @@ func _start_harvesting_node(node_id: String) -> void:
 		return
 
 	if not GameState.is_harvesting_sickle_equipped():
-		hud.show_toast("Equip a Forager's Sickle first! Click one in Bag -> Tools or visit Herbalist Bram.")
+		hud.show_toast("Equip a Forager's Sickle first! Click your Tool Belt [3] or Bag -> Tools.")
 		return
 
 	var h_lvl := int(GameState.skills["harvesting"]["level"])
@@ -3133,6 +3137,7 @@ func _start_harvesting_node(node_id: String) -> void:
 	_harvest_swing_count = 0
 	_harvest_progress = 0.0
 	_harvest_session_items = 0
+	_harvest_dry_swings = 0
 
 	var pos_xz: Vector2 = hn["pos_xz"]
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
@@ -3140,13 +3145,14 @@ func _start_harvesting_node(node_id: String) -> void:
 
 	var sickle := GameState.get_equipped_harvesting_sickle()
 	if hud.has_method("set_harvesting_dock"):
-		hud.set_harvesting_dock(true, str(def["name"]), str(sickle.get("name", "Forager's Sickle")), 0.0, int(hn["yields_left"]), _harvest_session_items)
+		hud.set_harvesting_dock(true, str(def["name"]), str(sickle.get("name", "Forager's Sickle")), 0.0, int(hn["yields_left"]), _harvest_session_items, str(def["id"]))
 
 func _stop_harvesting(toast_msg: String = "") -> void:
 	_active_harvest_node_id = ""
 	_harvest_swing_accum = 0.0
 	_harvest_swing_hit_done = false
 	_harvest_progress = 0.0
+	_harvest_dry_swings = 0
 	if player != null and is_instance_valid(player) and player.is_harvesting:
 		player.set_harvesting_stance(false)
 	if hud != null and hud.has_method("set_harvesting_dock"):
@@ -3163,7 +3169,7 @@ func _process_harvesting(delta: float) -> void:
 		if bool(hn["depleted"]) and now_s >= float(hn["respawn_at"]):
 			_regrow_harvest_node(hn)
 
-	# 2. Active Continuous Harvesting Cycle
+	# 2. Active Continuous Harvesting Cycle (RuneScape-style per-sweep success roll!)
 	if _active_harvest_node_id.is_empty():
 		return
 	if not _harvest_nodes.has(_active_harvest_node_id):
@@ -3176,14 +3182,13 @@ func _process_harvesting(delta: float) -> void:
 
 	var def: Dictionary = hn["def"]
 	var sickle := GameState.get_equipped_harvesting_sickle()
-	var h_speed := maxf(1.0, float(sickle.get("harvest_speed", 1.0)))
 	var h_lvl := int(GameState.skills["harvesting"]["level"])
-	var lvl_bonus := 1.0 + float(maxi(0, h_lvl - int(def["min_level"]))) * 0.008
 
-	# Rhythmic sickle harvest sweep cadence (0.58s .. 0.98s per sweep!)
-	var swing_dur := clampf(0.98 / sqrt(h_speed), 0.58, 0.98)
+	# Rhythmic OSRS-style sickle sweep roll cadence (1.00s .. 1.52s per sweep roll, 1:1 synced!)
+	var swing_dur := GameState.get_harvesting_swing_duration(sickle)
 	_harvest_swing_accum += delta
 	var swing_t := clampf(_harvest_swing_accum / swing_dur, 0.0, 1.0)
+	_harvest_progress = swing_t
 	player.set_harvest_swing_phase(swing_t)
 
 	if not _harvest_swing_hit_done and swing_t >= 0.46:
@@ -3195,49 +3200,50 @@ func _process_harvesting(delta: float) -> void:
 	if _harvest_swing_accum >= swing_dur:
 		_harvest_swing_accum -= swing_dur
 		_harvest_swing_hit_done = false
+		var success_chance := GameState.get_harvesting_success_chance(h_lvl, sickle, def)
+		var landed := (randf() < success_chance) or (_harvest_dry_swings >= 6)
+		if landed:
+			_harvest_dry_swings = 0
+			var item_id: String = str(def["item_id"])
+			var xp_gain: int = int(def["xp"])
+			var qty := 1
+			if randf() < GameState.get_harvesting_double_chance(h_lvl, sickle):
+				qty = 2
+			GameState.add_item(item_id, qty)
+			GameState.flags["harvested_first_fruit"] = true
+			GameState.add_skill_xp("harvesting", xp_gain * qty, item_id, qty)
+			_harvest_session_items += qty
+			if hud != null and hud.has_method("refresh_open_idle_modal"):
+				hud.refresh_open_idle_modal()
 
-	# Smooth harvest progress (scales cleanly with node tier, sickle speed & Harvesting level — T1..T20 all stay distinct!)
-	var harvest_time := maxf(0.55, float(def["harvest_time"]) / (h_speed * lvl_bonus))
-	_harvest_progress += delta / harvest_time
-	if _harvest_progress >= 1.0:
-		_harvest_progress -= 1.0
-		var item_id: String = str(def["item_id"])
-		var xp_gain: int = int(def["xp"])
-		var qty := 1
-		if randf() < float(sickle.get("double_yield", 0.0)):
-			qty = 2
-		GameState.add_item(item_id, qty)
-		GameState.flags["harvested_first_fruit"] = true
-		GameState.add_skill_xp("harvesting", xp_gain * qty, item_id, qty)
-		_harvest_session_items += qty
-		if hud != null and hud.has_method("refresh_open_idle_modal"):
-			hud.refresh_open_idle_modal()
+			# Rare Find bonus (Base 3.5% + Sickle Bonus + Level Mastery, up to 18.0% at Lv.99 T20!)
+			var rare_odds := GameState.get_harvesting_rare_chance(h_lvl, sickle)
+			var rare_item_name := ""
+			if randf() < rare_odds:
+				var r_roll := randf()
+				var bonus_id := "herb_tonic" if r_roll < 0.45 else ("blossom_peach" if r_roll < 0.80 else "aether_prism")
+				GameState.add_item(bonus_id, 1)
+				AudioManager.pickup()
+				rare_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
 
-		# Honest Rare Find bonus (3.5% base + exact sickle rare_bonus, up to 15.0% on T20 Apex!)
-		var rare_odds := 0.035 + float(sickle.get("rare_bonus", 0.0))
-		var rare_item_name := ""
-		if randf() < rare_odds:
-			var r_roll := randf()
-			var bonus_id := "herb_tonic" if r_roll < 0.45 else ("blossom_peach" if r_roll < 0.80 else "aether_prism")
-			GameState.add_item(bonus_id, 1)
-			AudioManager.pickup()
-			rare_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
+			var rem_y := int(hn["yields_left"]) - 1
+			hn["yields_left"] = rem_y
+			if rem_y <= 0:
+				_deplete_harvest_node(hn, rare_item_name)
+				return
 
-		var rem_y := int(hn["yields_left"]) - 1
-		hn["yields_left"] = rem_y
-		if rem_y <= 0:
-			_deplete_harvest_node(hn, rare_item_name)
-			return
-
-		if qty == 2 and not rare_item_name.is_empty():
-			hud.show_toast("Bountiful Harvest (2x %s, +%d XP) & Rare Find: %s!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty, rare_item_name])
-		elif not rare_item_name.is_empty():
-			hud.show_toast("Rare Find! Uncovered a %s while harvesting %s!" % [rare_item_name, str(def["name"])])
-		elif qty == 2:
-			hud.show_toast("Bountiful Harvest! Gathered 2x %s (+%d Harvesting XP)!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty])
+			if qty == 2 and not rare_item_name.is_empty():
+				hud.show_toast("Bountiful Harvest (2x %s, +%d XP) & Rare Find: %s!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty, rare_item_name])
+			elif not rare_item_name.is_empty():
+				hud.show_toast("Rare Find! Uncovered a %s while harvesting %s!" % [rare_item_name, str(def["name"])])
+			elif qty == 2:
+				hud.show_toast("Bountiful Harvest! Gathered 2x %s (+%d Harvesting XP)!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty])
+		else:
+			# Authentic OSRS rhythm: keep foraging smoothly with zero nagging miss-toast!
+			_harvest_dry_swings += 1
 
 	if hud.has_method("set_harvesting_dock"):
-		hud.set_harvesting_dock(true, str(def["name"]), str(sickle.get("name", "Forager's Sickle")), clampf(_harvest_progress, 0.0, 1.0), int(hn["yields_left"]), _harvest_session_items)
+		hud.set_harvesting_dock(true, str(def["name"]), str(sickle.get("name", "Forager's Sickle")), clampf(_harvest_progress, 0.0, 1.0), int(hn["yields_left"]), _harvest_session_items, str(def["id"]))
 
 func _play_harvest_fx(hn: Dictionary) -> void:
 	var sp: Sprite3D = hn["sprite"]
