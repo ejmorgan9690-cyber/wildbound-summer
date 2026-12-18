@@ -91,14 +91,14 @@ const ROD_VISUAL_STYLES := {
 	"amberfin_rod":     {"shaft": Color(0.88, 0.52, 0.14), "reel": Color(1.00, 0.76, 0.18), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.42, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
 	"brassweave_rod":   {"shaft": Color(0.76, 0.58, 0.24), "reel": Color(0.94, 0.78, 0.34), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.58, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
 	"coralspine_rod":   {"shaft": Color(0.94, 0.38, 0.38), "reel": Color(0.96, 0.88, 0.80), "glow": Color(0.0, 0.0, 0.0),  "metal": 0.25, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
-	"tidecaller_rod":   {"shaft": Color(0.42, 0.26, 0.78), "reel": Color(0.80, 0.44, 1.00), "glow": Color(0.68, 0.38, 1.00), "metal": 0.50, "gstr": 0.42, "fx": 1.0, "tip_s": 0.24, "reel_s": 0.18, "motes": 6,  "orbit": 0, "light": 0.00},
-	"stormglass_rod":   {"shaft": Color(0.38, 0.88, 0.94), "reel": Color(0.66, 0.96, 1.00), "glow": Color(0.28, 0.94, 1.00), "metal": 0.62, "gstr": 0.58, "fx": 2.0, "tip_s": 0.28, "reel_s": 0.20, "motes": 8,  "orbit": 0, "light": 0.00},
-	"mythril_rod":      {"shaft": Color(0.76, 0.88, 1.00), "reel": Color(0.94, 0.97, 1.00), "glow": Color(0.72, 0.88, 1.00), "metal": 0.72, "gstr": 0.52, "fx": 1.0, "tip_s": 0.26, "reel_s": 0.18, "motes": 8,  "orbit": 0, "light": 0.00},
-	"sunforged_rod":    {"shaft": Color(0.96, 0.64, 0.18), "reel": Color(1.00, 0.84, 0.26), "glow": Color(1.00, 0.76, 0.22), "metal": 0.68, "gstr": 0.68, "fx": 1.0, "tip_s": 0.32, "reel_s": 0.24, "motes": 10, "orbit": 0, "light": 0.42},
-	"grandmaster_rod":  {"shaft": Color(0.24, 0.20, 0.30), "reel": Color(0.86, 0.44, 1.00), "glow": Color(0.82, 0.46, 1.00), "metal": 0.65, "gstr": 0.78, "fx": 1.0, "tip_s": 0.34, "reel_s": 0.28, "motes": 12, "orbit": 0, "light": 0.52},
-	"leviathan_rod":    {"shaft": Color(0.14, 0.64, 0.72), "reel": Color(0.32, 0.96, 0.92), "glow": Color(0.22, 0.96, 0.90), "metal": 0.58, "gstr": 0.86, "fx": 3.0, "tip_s": 0.38, "reel_s": 0.30, "motes": 14, "orbit": 0, "light": 0.62},
-	"celestial_rod":    {"shaft": Color(0.72, 0.78, 0.94), "reel": Color(1.00, 0.86, 0.42), "glow": Color(0.82, 0.88, 1.00), "metal": 0.76, "gstr": 0.92, "fx": 4.0, "tip_s": 0.40, "reel_s": 0.30, "motes": 15, "orbit": 1, "light": 0.70},
-	"solara_apex_rod":  {"shaft": Color(1.00, 0.90, 0.56), "reel": Color(0.34, 0.94, 1.00), "glow": Color(1.00, 0.86, 0.34), "metal": 0.82, "gstr": 1.10, "fx": 5.0, "tip_s": 0.48, "reel_s": 0.34, "motes": 18, "orbit": 2, "light": 0.86},
+	"tidecaller_rod":   {"shaft": Color(0.42, 0.26, 0.78), "reel": Color(0.80, 0.44, 1.00), "glow": Color(0.0, 0.0, 0.0),   "metal": 0.50, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"mythril_rod":      {"shaft": Color(0.76, 0.88, 1.00), "reel": Color(0.94, 0.97, 1.00), "glow": Color(0.0, 0.0, 0.0),   "metal": 0.74, "gstr": 0.00, "fx": 0.0, "tip_s": 0.00, "reel_s": 0.00, "motes": 0,  "orbit": 0, "light": 0.00},
+	"stormglass_rod":   {"shaft": Color(0.38, 0.88, 0.94), "reel": Color(0.66, 0.96, 1.00), "glow": Color(0.26, 0.95, 1.00), "metal": 0.64, "gstr": 0.78, "fx": 2.0, "tip_s": 0.28, "reel_s": 0.20, "motes": 11, "orbit": 0, "light": 0.36},
+	"sunforged_rod":    {"shaft": Color(0.96, 0.64, 0.18), "reel": Color(1.00, 0.84, 0.26), "glow": Color(1.00, 0.74, 0.20), "metal": 0.68, "gstr": 0.86, "fx": 3.0, "tip_s": 0.32, "reel_s": 0.24, "motes": 12, "orbit": 0, "light": 0.48},
+	"grandmaster_rod":  {"shaft": Color(0.24, 0.20, 0.30), "reel": Color(0.86, 0.44, 1.00), "glow": Color(0.82, 0.44, 1.00), "metal": 0.66, "gstr": 0.94, "fx": 4.0, "tip_s": 0.34, "reel_s": 0.28, "motes": 13, "orbit": 0, "light": 0.56},
+	"leviathan_rod":    {"shaft": Color(0.14, 0.64, 0.72), "reel": Color(0.32, 0.96, 0.92), "glow": Color(0.20, 0.98, 0.92), "metal": 0.60, "gstr": 1.02, "fx": 5.0, "tip_s": 0.38, "reel_s": 0.30, "motes": 15, "orbit": 0, "light": 0.65},
+	"celestial_rod":    {"shaft": Color(0.72, 0.78, 0.94), "reel": Color(1.00, 0.86, 0.42), "glow": Color(0.86, 0.92, 1.00), "metal": 0.76, "gstr": 1.08, "fx": 6.0, "tip_s": 0.40, "reel_s": 0.30, "motes": 15, "orbit": 1, "light": 0.72},
+	"solara_apex_rod":  {"shaft": Color(1.00, 0.90, 0.56), "reel": Color(0.34, 0.94, 1.00), "glow": Color(1.00, 0.86, 0.34), "metal": 0.84, "gstr": 1.22, "fx": 7.0, "tip_s": 0.48, "reel_s": 0.34, "motes": 18, "orbit": 2, "light": 0.90},
 }
 const ROD_WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down.png", "frames": 6, "flip": false},
@@ -177,6 +177,7 @@ var _rod_tip_halo: Sprite3D
 var _rod_tip_core: Sprite3D
 var _rod_reel_halo: Sprite3D
 var _rod_motes: CPUParticles3D
+var _rod_shaft_motes: CPUParticles3D
 var _rod_orbit_root: Node3D
 var _rod_orbit_a: Sprite3D
 var _rod_orbit_b: Sprite3D
@@ -358,23 +359,31 @@ func _build_rod_prestige_rig() -> void:
 	_rod_orbit_b.material_override = hmat.duplicate()
 	_rod_orbit_root.add_child(_rod_orbit_b)
 
-	# Soft floating prestige motes rising gently from the rod tip!
+	# Crisp living breathing-in-and-out energy sparks along the tip & mid-shaft (Lv. 70–95: T15–T20 only!)
+	var pulse_curve := Curve.new()
+	pulse_curve.add_point(Vector2(0.0, 0.0))
+	pulse_curve.add_point(Vector2(0.28, 1.0))
+	pulse_curve.add_point(Vector2(0.55, 0.55))
+	pulse_curve.add_point(Vector2(0.78, 0.95))
+	pulse_curve.add_point(Vector2(1.0, 0.0))
+
 	_rod_motes = CPUParticles3D.new()
 	_rod_motes.emitting = false
 	_rod_motes.amount = 10
-	_rod_motes.lifetime = 0.95
+	_rod_motes.lifetime = 0.75
 	_rod_motes.randomness = 0.45
 	_rod_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_rod_motes.emission_sphere_radius = 0.14
+	_rod_motes.emission_sphere_radius = 0.16
 	_rod_motes.direction = Vector3(0.0, 1.0, 0.0)
-	_rod_motes.spread = 55.0
-	_rod_motes.initial_velocity_min = 0.14
-	_rod_motes.initial_velocity_max = 0.38
-	_rod_motes.gravity = Vector3(0.0, 0.10, 0.0)
-	_rod_motes.scale_amount_min = 0.65
-	_rod_motes.scale_amount_max = 1.25
+	_rod_motes.spread = 110.0
+	_rod_motes.initial_velocity_min = 0.08
+	_rod_motes.initial_velocity_max = 0.28
+	_rod_motes.gravity = Vector3(0.0, 0.08, 0.0)
+	_rod_motes.scale_amount_min = 0.55
+	_rod_motes.scale_amount_max = 1.05
+	_rod_motes.scale_amount_curve = pulse_curve
 	var pm := QuadMesh.new()
-	pm.size = Vector2(0.11, 0.11)
+	pm.size = Vector2(0.095, 0.095)
 	var pmat := StandardMaterial3D.new()
 	pmat.albedo_texture = _star_tex
 	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -386,6 +395,25 @@ func _build_rod_prestige_rig() -> void:
 	pm.material = pmat
 	_rod_motes.mesh = pm
 	_rod_tip_anchor.add_child(_rod_motes)
+
+	# Mid-shaft crackling / breathing energy sparks along the length of the pole (gives T15-T20 full-pole life!)
+	_rod_shaft_motes = CPUParticles3D.new()
+	_rod_shaft_motes.emitting = false
+	_rod_shaft_motes.amount = 10
+	_rod_shaft_motes.lifetime = 0.68
+	_rod_shaft_motes.randomness = 0.55
+	_rod_shaft_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_rod_shaft_motes.emission_sphere_radius = 0.28
+	_rod_shaft_motes.direction = Vector3(0.0, 0.6, 0.0)
+	_rod_shaft_motes.spread = 160.0
+	_rod_shaft_motes.initial_velocity_min = 0.05
+	_rod_shaft_motes.initial_velocity_max = 0.22
+	_rod_shaft_motes.gravity = Vector3(0.0, 0.04, 0.0)
+	_rod_shaft_motes.scale_amount_min = 0.45
+	_rod_shaft_motes.scale_amount_max = 0.90
+	_rod_shaft_motes.scale_amount_curve = pulse_curve
+	_rod_shaft_motes.mesh = pm
+	_rod_reel_anchor.add_child(_rod_shaft_motes)
 
 	_rod_aura_light = OmniLight3D.new()
 	_rod_aura_light.visible = false
@@ -427,21 +455,26 @@ func _apply_rod_style_uniforms() -> void:
 
 	var m_cnt := int(st["motes"])
 	if m_cnt > 0:
-		_rod_motes.amount = mini(14, maxi(4, m_cnt - 2))
-		_rod_motes.scale_amount_min = 0.35
-		_rod_motes.scale_amount_max = 0.65
-		_rod_motes.color = Color(glow_c.r, glow_c.g, glow_c.b, 0.90)
+		_rod_motes.amount = mini(14, maxi(6, m_cnt - 2))
+		_rod_motes.scale_amount_min = 0.45
+		_rod_motes.scale_amount_max = 0.88
+		_rod_motes.color = Color(glow_c.r, glow_c.g, glow_c.b, 0.95)
+		var ramp := Gradient.new()
 		if int(st["orbit"]) == 2:
-			var grad := Gradient.new()
-			grad.set_color(0, Color(1.0, 0.92, 0.45, 0.95))
-			grad.add_point(0.5, Color(0.36, 0.96, 1.0, 0.85))
-			grad.set_color(1, Color(1.0, 0.96, 0.70, 0.0))
-			_rod_motes.color_ramp = grad
+			ramp.set_color(0, Color(1.0, 0.92, 0.45, 0.0))
+			ramp.add_point(0.22, Color(1.0, 0.92, 0.45, 0.98))
+			ramp.add_point(0.58, Color(0.32, 0.96, 1.0, 0.92))
+			ramp.set_color(1, Color(1.0, 0.96, 0.70, 0.0))
 		else:
-			var grad2 := Gradient.new()
-			grad2.set_color(0, Color(minf(1.0, glow_c.r + 0.2), minf(1.0, glow_c.g + 0.2), minf(1.0, glow_c.b + 0.2), 0.95))
-			grad2.set_color(1, Color(glow_c.r, glow_c.g, glow_c.b, 0.0))
-			_rod_motes.color_ramp = grad2
+			ramp.set_color(0, Color(glow_c.r, glow_c.g, glow_c.b, 0.0))
+			ramp.add_point(0.25, Color(minf(1.0, glow_c.r + 0.22), minf(1.0, glow_c.g + 0.22), minf(1.0, glow_c.b + 0.22), 0.98))
+			ramp.add_point(0.70, Color(glow_c.r, glow_c.g, glow_c.b, 0.75))
+			ramp.set_color(1, Color(glow_c.r, glow_c.g, glow_c.b, 0.0))
+		_rod_motes.color_ramp = ramp
+		if _rod_shaft_motes != null:
+			_rod_shaft_motes.amount = mini(14, maxi(6, m_cnt - 3))
+			_rod_shaft_motes.color = Color(glow_c.r, glow_c.g, glow_c.b, 0.92)
+			_rod_shaft_motes.color_ramp = ramp
 	var orb := int(st["orbit"])
 	_rod_orbit_root.visible = (orb > 0)
 	if orb == 1:
@@ -464,6 +497,15 @@ func _get_held_rod_tip_local_on_sprite() -> Vector3:
 	var local_rod := Vector3((tip_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (tip_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
 	return _tool_sprite.transform * local_rod
 
+func _get_held_rod_mid_local_on_sprite() -> Vector3:
+	if _tool_sprite == null or not _tool_sprite.visible:
+		return Vector3(0.3, 1.4, 0.0)
+	var is_left := _tool_sprite.flip_h
+	# 58% along the rod shaft on 512x512 rod_long-*.png -> (275, 275) from bottom-left
+	var mid_px := Vector2(237.0 if is_left else 275.0, 275.0)
+	var local_rod := Vector3((mid_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (mid_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
+	return _tool_sprite.transform * local_rod
+
 func _update_rod_prestige_vfx(delta: float) -> void:
 	if _rod_vfx_root == null:
 		return
@@ -471,12 +513,17 @@ func _update_rod_prestige_vfx(delta: float) -> void:
 	var holding := (_is_fishing or _active_tool_kind == "fishing_rod") and _state != "Sit" and not _preview_flat
 	var show_fx := holding and float(st["gstr"]) > 0.01
 	_rod_vfx_root.visible = show_fx
-	_rod_motes.emitting = show_fx and int(st["motes"]) > 0
+	var emit_motes := show_fx and int(st["motes"]) > 0
+	_rod_motes.emitting = emit_motes
+	if _rod_shaft_motes != null:
+		_rod_shaft_motes.emitting = emit_motes
 	if not show_fx:
 		return
 	_vfx_time += delta
 	var tip_local := _get_held_rod_tip_local_on_sprite()
+	var mid_local := _get_held_rod_mid_local_on_sprite()
 	_rod_tip_anchor.position = tip_local + Vector3(0.0, 0.0, 0.03)
+	_rod_reel_anchor.position = mid_local + Vector3(0.0, 0.0, 0.03)
 	if _rod_orbit_root.visible:
 		var ang := _vfx_time * (2.6 if int(st["orbit"]) == 2 else 2.1)
 		var rad := 0.16 if int(st["orbit"]) == 2 else 0.13

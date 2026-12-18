@@ -53,35 +53,57 @@ void fragment() {
 		srgb = clamp(srgb + vec3(sheen * hi * metallic_sheen * 0.30), vec3(0.0), vec3(1.0));
 	}
 
-	// Animated prestige emission strictly on the rod's OWN painted bright energy / crystal / lightning / star pixels!
+	// Animated prestige emission strictly on the rod's OWN painted bright energy / crystal / lightning / star pixels (Lv. 70–95: T15–T20)!
 	vec3 emit = vec3(0.0);
 	if (glow_strength > 0.01) {
-		// Detect bright painted energy highlights (vivid saturated glow OR luminous crystal/star cores)
-		float bright_energy = smoothstep(0.50, 0.84, maxc) * smoothstep(0.20, 0.54, sat) + smoothstep(0.80, 0.96, luma) * 0.95;
-		// Pure un-premultiplied glowing sparkles/wisps (soft alpha pixels) glow cleanly without dark edges!
-		float wisp_aura = (1.0 - smoothstep(0.55, 0.96, tex.a)) * smoothstep(0.06, 0.45, tex.a) * 1.15;
+		// Detect bright painted energy highlights, saturated energy edges, and luminous crystal/spark pixels
+		float bright_energy = smoothstep(0.42, 0.80, maxc) * smoothstep(0.16, 0.48, sat) + smoothstep(0.74, 0.94, luma) * 0.90;
+		// Crisp glowing spark/lightning/wisp pixels around the shaft pulse visibly in and out!
+		float wisp_aura = (1.0 - smoothstep(0.48, 0.96, tex.a)) * smoothstep(0.05, 0.45, tex.a) * 1.35;
 		float energy_mask = clamp(bright_energy + wisp_aura, 0.0, 1.0);
 
-		float pulse = 0.72 + 0.28 * sin(TIME * 3.4 - rod_t * 7.5);
-		vec3 emit_col = mix(srgb, glow_tint, 0.28);
+		// Living breathing in-and-out pulse + traveling energy surge along the rod shaft!
+		float breathe = 0.40 + 0.60 * (0.5 + 0.5 * sin(TIME * 3.2 - rod_t * 6.5));
+		float pulse = breathe;
+		vec3 emit_col = mix(srgb, glow_tint, 0.42);
+
 		if (fx_style > 1.5 && fx_style < 2.5) {
-			// T14 Stormglass: crackling electric lightning surge inside the painted cyan lightning arcs!
-			float bolt = pow(abs(sin(TIME * 10.5 - rod_t * 16.0)), 3.0) * 0.65 + pow(abs(sin(TIME * 16.0 + UV.x * 22.0)), 5.0) * 0.35;
-			pulse = 0.58 + bolt * 1.05;
+			// T15 Stormglass (Lv. 70): electric cyan arcs & sparks crackling/breathing in and out along the shaft!
+			float spark = pow(0.5 + 0.5 * sin(TIME * 9.5 - rod_t * 15.0 + uv.x * 14.0), 3.0);
+			float surge = 0.35 + 0.65 * (0.5 + 0.5 * sin(TIME * 4.4 - rod_t * 8.0));
+			pulse = surge * 0.75 + spark * 1.25;
+			emit_col = mix(srgb, vec3(0.26, 0.96, 1.0), 0.52);
 		} else if (fx_style > 2.5 && fx_style < 3.5) {
-			// T18 Leviathan Spine: smooth ocean bioluminescent pulse along painted turquoise fin-gems & reel!
-			pulse = 0.68 + 0.44 * sin(TIME * 2.8 - rod_t * 6.5);
+			// T16 Sunforged (Lv. 75): warm molten golden-amber embers breathing in & out along the forged shaft!
+			float ember = pow(0.5 + 0.5 * sin(TIME * 5.2 - rod_t * 10.5 + uv.y * 9.0), 2.2);
+			pulse = 0.42 + ember * 1.15;
+			emit_col = mix(srgb, vec3(1.0, 0.72, 0.18), 0.50);
 		} else if (fx_style > 3.5 && fx_style < 4.5) {
-			// T19 Celestial Current: twinkling starlight pulse inside the painted stars, orbiting rings & crescent moon!
-			float twink = pow(abs(sin(TIME * 5.8 + rod_t * 18.0 + UV.y * 11.0)), 4.0);
-			pulse = 0.65 + twink * 0.78;
-		} else if (fx_style > 4.5) {
-			// T20 Solara Apex: radiant pulsing gold & Waystone-cyan shimmer across the sun-crest & crystal reel!
-			float wave = sin(TIME * 3.8 - rod_t * 8.5) * 0.5 + 0.5;
-			pulse = 0.80 + 0.42 * wave;
-			emit_col = mix(srgb, mix(vec3(1.0, 0.88, 0.38), vec3(0.32, 0.95, 1.0), wave * 0.45), 0.30);
+			// T17 Grandmaster Aether (Lv. 80): arcane violet-gold rune surge breathing cleanly along the shaft!
+			float rune_wave = 0.5 + 0.5 * sin(TIME * 4.2 - rod_t * 9.5);
+			float crackle = pow(0.5 + 0.5 * sin(TIME * 8.4 + rod_t * 16.0), 3.0);
+			pulse = 0.45 + rune_wave * 0.65 + crackle * 0.75;
+			emit_col = mix(srgb, mix(vec3(0.82, 0.42, 1.0), vec3(1.0, 0.84, 0.36), rune_wave * 0.40), 0.52);
+		} else if (fx_style > 4.5 && fx_style < 5.5) {
+			// T18 Leviathan Spine (Lv. 85): deep ocean bioluminescent turquoise tide pulsing in & out!
+			float tide = 0.5 + 0.5 * sin(TIME * 3.6 - rod_t * 8.0);
+			float glint = pow(0.5 + 0.5 * sin(TIME * 7.8 + uv.x * 15.0), 3.0);
+			pulse = 0.45 + tide * 0.75 + glint * 0.70;
+			emit_col = mix(srgb, vec3(0.18, 0.98, 0.92), 0.54);
+		} else if (fx_style > 5.5 && fx_style < 6.5) {
+			// T19 Celestial Current (Lv. 90): twinkling silver-gold starlight & orbiting moon shimmer!
+			float twink = pow(0.5 + 0.5 * sin(TIME * 6.8 + rod_t * 18.0 + uv.y * 12.0), 3.0);
+			pulse = 0.50 + 0.45 * breathe + twink * 0.95;
+			emit_col = mix(srgb, mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.88, 0.42), twink * 0.45), 0.50);
+		} else if (fx_style > 6.5) {
+			// T20 Solara Apex (Lv. 95): radiant pulsing gold & Waystone-cyan solar-aether surge across sun-crest & shaft!
+			float wave = 0.5 + 0.5 * sin(TIME * 4.2 - rod_t * 9.0);
+			float flare = pow(0.5 + 0.5 * sin(TIME * 8.6 + rod_t * 14.0), 3.0);
+			pulse = 0.58 + wave * 0.65 + flare * 0.85;
+			emit_col = mix(srgb, mix(vec3(1.0, 0.88, 0.36), vec3(0.28, 0.96, 1.0), wave * 0.52), 0.52);
 		}
-		emit = srgb2lin(emit_col) * glow_strength * energy_mask * pulse;
+		// Boost linear emission cleanly so every Lv.70-95 prestige rod visibly glows & breathes even in bright daylight!
+		emit = srgb2lin(emit_col) * glow_strength * 2.15 * energy_mask * pulse;
 	}
 
 	ALBEDO = srgb2lin(srgb) * sprite_tint;
