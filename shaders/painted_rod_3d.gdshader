@@ -113,6 +113,7 @@ void fragment() {
 	}
 
 	ALBEDO = srgb2lin(srgb) * sprite_tint;
+	BACKLIGHT = vec3(0.55);
 	EMISSION = emit;
 	ROUGHNESS = clamp(0.80 - metallic_sheen * 0.48, 0.22, 0.84);
 	METALLIC = metallic_sheen * 0.45;

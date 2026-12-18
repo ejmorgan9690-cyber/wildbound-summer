@@ -917,43 +917,59 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			_tool_sprite.scale = Vector3.ONE * axe_scale
 			return
 
-		# 8-Direction Snug Backpack-Mounted Axe Carry (exact proven backpack architecture as Fishing Rods!):
+		# 8-Direction True-3D Backpack-Mounted Axe Carry:
+		# Axe is strapped FLAT across the hero's backpack (handle butt lower-left hip -> axe head upper-right shoulder,
+		# cutting edge pointing hero-right, back/poll pointing hero-left) and rotates consistently in true 3D around Y
+		# as the hero turns 360 deg:
+		#   - North & South: exact approved flat back/front silhouettes (head at hero's right shoulder)
+		#   - East (facing right): plane turns Y=-70 deg so FRONT/BLADE faces toward the player along the back of the pack
+		#   - West (facing left):  plane turns Y=+70 deg so BACK of the axe & handle face toward the player along the back of the pack
+		#   - Diagonals (NE/NW/SE/SW): true 3D intermediate Y-rotations keeping the axe locked to the SAME right-shoulder diagonal!
 		var apos := Vector3(0.11, 1.06, -0.026)
+		var arot_y := 0.0
 		var arot_z := -8.0
 		var ais_left := true
 		var asway_mult := 0.14
-		var axe_blade_out := false
+		var use_mid_pivot := false
 		match _dir8:
 			"up":
-				apos = Vector3(-0.10, 1.06, 0.026); arot_z = 8.0; ais_left = false
+				# North (back view — EJ-approved): flat across backpack, head over right shoulder, blade right
+				apos = Vector3(-0.10, 1.06, 0.026); arot_y = 0.0; arot_z = 8.0; ais_left = false
 			"up_right":
-				apos = Vector3(-0.14, 1.06, 0.026); arot_z = 14.0; ais_left = false
+				# NE (3/4 back-right): ENTIRE axe cleanly in front of hero's back sprite (z > 0.18 prevents Z-plane slicing!)
+				apos = Vector3(-0.07, 1.33, 0.19); arot_y = -36.0; arot_z = 8.0; ais_left = false; use_mid_pivot = true
 			"right":
-				# East profile: blade reflected cleanly OUTWARD away from neck/shoulder, handle flush along pack!
-				apos = Vector3(-0.31, 1.05, 0.022); arot_z = 31.0; ais_left = false; axe_blade_out = true
+				# East (facing right): flush vertically on rear face of backpack, FRONT/BLADE facing toward player (clear of sleeve!)
+				apos = Vector3(-0.240, 1.32, 0.026); arot_y = -66.0; arot_z = 18.0; ais_left = false; use_mid_pivot = true
 			"down_right":
-				# 3/4 Front-Right: strictly behind hero (z < 0), axe head peeking cleanly past rear shoulder!
-				apos = Vector3(-0.20, 1.06, -0.026); arot_z = 14.0; ais_left = false
+				# SE (3/4 front-right): ENTIRE axe strictly behind hero torso/arms (z = -0.23 prevents arm clipping!), head peeks left
+				apos = Vector3(-0.12, 1.32, -0.23); arot_y = 36.0; arot_z = -8.0; ais_left = true; use_mid_pivot = true
 			"down":
-				apos = Vector3(0.11, 1.06, -0.026); arot_z = -8.0; ais_left = true
+				# South (front view — EJ-approved): strictly behind hero, head peeking cleanly behind right shoulder (screen-left)
+				apos = Vector3(0.11, 1.06, -0.026); arot_y = 0.0; arot_z = -8.0; ais_left = true
 			"down_left":
-				# 3/4 Front-Left: exact mirror of down_right!
-				apos = Vector3(0.20, 1.06, -0.026); arot_z = -14.0; ais_left = true
+				# SW (3/4 front-left): ENTIRE axe strictly behind hero torso/arms (z = -0.23 prevents arm clipping!), head stays at right shoulder
+				apos = Vector3(0.02, 1.32, -0.23); arot_y = -40.0; arot_z = -8.0; ais_left = true; use_mid_pivot = true
 			"left":
-				# West profile: exact mirror of East profile with blade facing cleanly OUTWARD away from neck/shoulder!
-				apos = Vector3(0.31, 1.05, 0.022); arot_z = -31.0; ais_left = true; axe_blade_out = true
+				# West (facing left): flush vertically on rear face of backpack, BACK of axe & handle facing toward player!
+				apos = Vector3(0.245, 1.32, 0.014); arot_y = 66.0; arot_z = 16.0; ais_left = false; use_mid_pivot = true
 			"up_left":
-				# 3/4 Back-Left: centered snugly diagonally across visible backpack!
-				apos = Vector3(-0.02, 1.06, 0.026); arot_z = 10.0; ais_left = false
+				# NW (3/4 back-left): ENTIRE axe cleanly in front of hero's back sprite (z > 0.18 prevents Z-plane slicing!)
+				apos = Vector3(0.06, 1.33, 0.19); arot_y = 36.0; arot_z = 8.0; ais_left = false; use_mid_pivot = true
 
 		if _rod_mat != null:
-			_rod_mat.set_shader_parameter("carry_reel_up", 1.0 if axe_blade_out else 0.0)
+			_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
 		_tool_sprite.basis = Basis.IDENTITY
 		_tool_sprite.position = apos
 		_tool_sprite.scale = Vector3.ONE * axe_scale
 		_tool_sprite.flip_h = ais_left
-		_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if ais_left else -axe_grip_x, -axe_grip_y)
-		_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, arot_z + sway_deg * (-asway_mult if ais_left else asway_mult))
+		if use_mid_pivot:
+			var px := 240.0
+			var py := 240.0
+			_tool_sprite.offset = Vector2(-(512.0 - px) if ais_left else -px, -py)
+		else:
+			_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if ais_left else -axe_grip_x, -axe_grip_y)
+		_tool_sprite.rotation_degrees = Vector3(0.0, arot_y, arot_z + sway_deg * (-asway_mult if ais_left else asway_mult))
 		return
 
 	# Subtle prestigious silhouette length boost for endgame mythic rods (T18-T20)
