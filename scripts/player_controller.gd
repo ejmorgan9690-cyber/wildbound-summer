@@ -260,7 +260,7 @@ func set_fishing_stance(active: bool, face_water_pos: Vector3 = Vector3.ZERO) ->
 		if _hero_model.has_method("set_active_tool_kind"):
 			_hero_model.set_active_tool_kind(GameState.get_active_tool_kind())
 		if _hero_model.has_method("set_fishing_pose"):
-			_hero_model.set_fishing_pose(is_fishing)
+			_hero_model.set_fishing_pose(is_fishing, face_water_pos)
 		_hero_model.set_locomotion(0.0, false, false)
 
 func get_rod_tip_world_pos() -> Vector3:

@@ -164,6 +164,7 @@ var _state: String = "Idle" # "Idle" | "Walk" | "Run" | "Sit" | "Fish"
 var _active_tool_kind: String = "" # "" | "fishing_rod" | future "axe" | "pickaxe"
 var _active_rod_id: String = "reed_rod"
 var _is_fishing: bool = false
+var _fish_water_target: Vector3 = Vector3.ZERO
 var _walk_phase: float = 0.0
 var _idle_time: float = 0.0
 var _lean_z: float = 0.0
@@ -599,14 +600,18 @@ func set_active_rod_id(rod_id: String) -> void:
 		_apply_rod_style_uniforms()
 		_update_rod_prestige_vfx(0.0)
 
-func set_fishing_pose(enabled: bool) -> void:
+func set_fishing_pose(enabled: bool, water_target: Vector3 = Vector3.ZERO) -> void:
+	if not enabled:
+		_fish_water_target = Vector3.ZERO
+	elif water_target != Vector3.ZERO:
+		_fish_water_target = water_target
 	if enabled != _is_fishing:
 		_is_fishing = enabled
 		if _is_fishing:
 			_state = "Fish"
 		elif _state == "Fish":
 			_state = "Idle"
-		_apply_frame()
+	_apply_frame()
 
 func get_rod_tip_world_pos() -> Vector3:
 	# Compute exact 3D world position of the actual mounted high-res painted rod tip!
@@ -715,31 +720,106 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	var grip_y := 94.0
 
 	var pos := Vector3(0.10, 1.12, -0.024)
+	var rot_x := 0.0
 	var rot_z := -19.0
 	var is_left := true
 	var reel_up := false
 	var sway_mult := 0.14 # Firmly strapped to backpack while walking (subtle torso bob only, zero arm-swing drift!)
 
 	if _is_fishing or _state == "Fish":
-		# Active two-handed river casting stance: drawn off backpack at FULL ~8-9ft length pointing toward the water!
-		sway_mult = 0.25
+		# Active two-handed river casting stance:
+		# Aim the FULL-LENGTH prestige rod in true 3D directly OUT OVER THE WATER toward the bobber,
+		# using a cylindrical camera-facing Basis around the 3D shaft so the painted rod & reel are
+		# ALWAYS crisp, full-width, reel-down, above the ground, and NEVER foreshortened or sideways!
+		var grip_local := Vector3(0.0, 1.07, 0.10)
+		var fallback_horiz := Vector3(0.28, 0.0, 0.96)
 		match _dir8:
 			"down":
-				pos = Vector3(-0.14, 1.14, 0.032); rot_z = -18.0; is_left = false
+				grip_local = Vector3(-0.02, 1.07, 0.10)
+				fallback_horiz = Vector3(0.32, 0.0, 0.95)
 			"down_right":
-				pos = Vector3(-0.04, 1.15, 0.032); rot_z = -18.0; is_left = false
+				grip_local = Vector3(0.10, 1.08, 0.08)
+				fallback_horiz = Vector3(0.72, 0.0, 0.69)
 			"right":
-				pos = Vector3(0.14, 1.14, 0.032); rot_z = -14.0; is_left = false
+				grip_local = Vector3(0.12, 1.08, 0.05)
+				fallback_horiz = Vector3(1.0, 0.0, 0.0)
 			"up_right":
-				pos = Vector3(0.12, 1.24, -0.028); rot_z = 6.0; is_left = false
+				grip_local = Vector3(0.14, 1.14, -0.05)
+				fallback_horiz = Vector3(0.70, 0.0, -0.71)
 			"up":
-				pos = Vector3(0.12, 1.28, -0.028); rot_z = 14.0; is_left = false
+				grip_local = Vector3(0.08, 1.14, -0.05)
+				fallback_horiz = Vector3(0.26, 0.0, -0.96)
 			"up_left":
-				pos = Vector3(-0.12, 1.24, -0.028); rot_z = -6.0; is_left = true
+				grip_local = Vector3(-0.14, 1.14, -0.05)
+				fallback_horiz = Vector3(-0.70, 0.0, -0.71)
 			"left":
-				pos = Vector3(-0.14, 1.14, 0.032); rot_z = 14.0; is_left = true
+				grip_local = Vector3(-0.12, 1.08, 0.05)
+				fallback_horiz = Vector3(-1.0, 0.0, 0.0)
 			"down_left":
-				pos = Vector3(0.02, 1.19, 0.032); rot_z = 18.0; is_left = true
+				grip_local = Vector3(-0.10, 1.08, 0.08)
+				fallback_horiz = Vector3(-0.72, 0.0, 0.69)
+
+		var grip_world := _sprite.global_transform * grip_local
+		var horiz := fallback_horiz
+		if _fish_water_target != Vector3.ZERO:
+			var to_w := Vector3(_fish_water_target.x - grip_world.x, 0.0, _fish_water_target.z - grip_world.z)
+			if to_w.length() > 0.12:
+				horiz = to_w.normalized()
+		# Prevent dead-on orthographic lens foreshortening when casting straight South/North:
+		# nudge gently (~18 deg) toward the bobber's side so the full rod silhouette reads proudly over the water!
+		if horiz.z > 0.80 and absf(horiz.x) < 0.34:
+			horiz.x = 0.34 if horiz.x >= 0.0 else -0.34
+			horiz = horiz.normalized()
+		elif horiz.z < -0.84 and absf(horiz.x) < 0.22:
+			horiz.x = 0.22 if horiz.x >= 0.0 else -0.22
+			horiz = horiz.normalized()
+
+		# Natural angler rod elevation smoothly blended by riverbank angle:
+		# - Facing South (+Z): gentle downward slope (-0.22) so tip sits ~0.55m cleanly OVER the river (zero ground clip, zero lens foreshortening!)
+		# - Facing East/West (z ~ 0): proud slightly arched cast (+0.16) out over the water like Barnaby!
+		# - Facing North (-Z): clean forward-out cast (+0.12) extending over the river ahead!
+		var dir_y := 0.16
+		if horiz.z >= 0.0:
+			dir_y = lerpf(0.16, -0.22, clampf(horiz.z, 0.0, 1.0))
+		else:
+			dir_y = lerpf(0.16, 0.12, clampf(-horiz.z, 0.0, 1.0))
+		# Subtle living fishing tip bob
+		dir_y += sway_deg * 0.004
+
+		var rod_dir := Vector3(horiz.x, dir_y, horiz.z).normalized()
+		# Orthographic camera view axis (from world toward camera) & screen-up axis
+		var cam_view := Vector3(0.0, 0.612, 0.791).normalized()
+		var cam_up := Vector3(0.0, 0.791, -0.612).normalized()
+		var perp_up := cam_view.cross(rod_dir)
+		if perp_up.length_squared() < 0.0001:
+			perp_up = Vector3.RIGHT
+		else:
+			perp_up = perp_up.normalized()
+		# Keep the fishing reel hanging naturally BELOW the shaft (never upside-down on top!)
+		if absf(perp_up.dot(cam_up)) >= 0.15:
+			if perp_up.dot(cam_up) < 0.0:
+				perp_up = -perp_up
+		else:
+			if perp_up.x > 0.0:
+				perp_up = -perp_up
+
+		# Exact orthonormal 3D Basis mapping rod_long-*.png's +45 deg shaft -> rod_dir and perpendicular -> perp_up!
+		const INV_SQRT2 := 0.70710678
+		var bx := (rod_dir - perp_up) * INV_SQRT2
+		var by := (rod_dir + perp_up) * INV_SQRT2
+		var bz := bx.cross(by).normalized()
+		var world_basis := Basis(bx, by, bz)
+		var sprite_basis_inv := _sprite.global_transform.basis.orthonormalized().inverse()
+		var local_basis := sprite_basis_inv * world_basis
+
+		if _rod_mat != null:
+			_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
+		_tool_sprite.flip_h = false
+		_tool_sprite.offset = Vector2(-grip_x, -grip_y)
+		_tool_sprite.position = grip_local
+		_tool_sprite.basis = local_basis
+		_tool_sprite.scale = Vector3.ONE * rod_scale
+		return
 	else:
 		# Backpack-Mounted Carry across ALL 8 directions (compact ~0.74-0.78x stowed length, snug inward lean on E/W!):
 		# Uses the exact clean 6-frame base walk & idle sheets (both hands 100% free & natural, zero drift, zero clipping!).
@@ -776,7 +856,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	_tool_sprite.scale = Vector3.ONE * rod_scale
 	_tool_sprite.flip_h = is_left
 	_tool_sprite.offset = Vector2(-(512.0 - grip_x) if is_left else -grip_x, -grip_y)
-	_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z + sway_deg * (-sway_mult if is_left else sway_mult))
+	_tool_sprite.rotation_degrees = Vector3(rot_x, 0.0, rot_z + sway_deg * (-sway_mult if is_left else sway_mult))
 
 func _apply_frame() -> void:
 	if _sprite == null:
