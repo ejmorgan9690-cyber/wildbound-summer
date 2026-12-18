@@ -211,8 +211,8 @@ func _ready() -> void:
 	_tool_sprite = Sprite3D.new()
 	_tool_sprite.name = "HeldToolSprite"
 	_tool_sprite.centered = false
-	_tool_sprite.offset = Vector2(-56.0, -56.0)
-	_tool_sprite.pixel_size = 0.0055
+	_tool_sprite.offset = Vector2(-94.0, -94.0)
+	_tool_sprite.pixel_size = 0.0056
 	_tool_sprite.shaded = true
 	_tool_sprite.double_sided = true
 	_tool_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
@@ -402,7 +402,9 @@ func _apply_rod_style_uniforms() -> void:
 	if _outfit_mat != null:
 		_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 	if _tool_sprite != null:
-		var rod_tex := _get_tex("res://assets/sprites/rods_hi/rod_hi-%s.png" % _active_rod_id)
+		var rod_tex := _get_tex("res://assets/sprites/rods_long/rod_long-%s.png" % _active_rod_id)
+		if rod_tex == null:
+			rod_tex = _get_tex("res://assets/sprites/rods_hi/rod_hi-%s.png" % _active_rod_id)
 		if rod_tex == null:
 			rod_tex = _get_tex(TEX_HELD_ROD)
 		_tool_sprite.texture = rod_tex
@@ -457,8 +459,8 @@ func _get_held_rod_tip_local_on_sprite() -> Vector3:
 	if _tool_sprite == null or not _tool_sprite.visible:
 		return Vector3(0.6, 1.9, 0.0)
 	var is_left := _tool_sprite.flip_h
-	# Pixel (236, 20) from top-left = (236, 236) from bottom-left on 256x256; flipped = (20, 236)
-	var tip_px := Vector2(20.0 if is_left else 236.0, 236.0)
+	# Exact calibrated tip pixel on 512x512 rod_long-*.png: (412, 412) from bottom-left (flipped = (100, 412))
+	var tip_px := Vector2(100.0 if is_left else 412.0, 412.0)
 	var local_rod := Vector3((tip_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (tip_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
 	return _tool_sprite.transform * local_rod
 
@@ -657,132 +659,85 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	# Subtle prestigious silhouette length boost for endgame mythic rods (T18-T20)
 	var rod_scale := 1.0
 	if _active_rod_id in ["leviathan_rod", "celestial_rod"]:
-		rod_scale = 1.02
+		rod_scale = 1.03
 	elif _active_rod_id == "solara_apex_rod":
-		rod_scale = 1.04
+		rod_scale = 1.06
 
-	# Exact measured grip pixel inside 256x256 rod_hi-*.png (y from bottom-left):
-	var is_hi_tier := _active_rod_id in [
-		"brassweave_rod", "coralspine_rod", "tidecaller_rod", "stormglass_rod", "mythril_rod",
-		"sunforged_rod", "grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod"
-	]
-	var grip_x := 52.0 if is_hi_tier else 58.0
-	var grip_y := 46.0 if is_hi_tier else 54.0
+	# Exact uniform calibrated grip pixel inside 512x512 rod_long-*.png (identical across all 20 rods!)
+	var grip_x := 94.0
+	var grip_y := 94.0
 
-	var pos := Vector3(-0.344, 1.405, 0.022)
-	var rot_z := -7.0
-	var is_left := false
+	var pos := Vector3(-0.285, 0.94, 0.022)
+	var rot_z := -12.0
+	var is_left := true
 	var reel_up := false
 
 	if _is_fishing or _state == "Fish":
-		# Active casting stance (REEL-DOWN): rod held firmly forward in front of hero pointing toward the river!
-		reel_up = false
+		# Active two-handed river casting stance: full-length 8-9ft prestige rod held forward toward the water!
 		match _dir8:
 			"down":
-				pos = Vector3(-0.11, 1.21, 0.032); rot_z = -14.0; is_left = false
+				pos = Vector3(-0.14, 1.14, 0.032); rot_z = -18.0; is_left = false
 			"down_right":
-				pos = Vector3(-0.02, 1.21, 0.032); rot_z = -14.0; is_left = false
+				pos = Vector3(-0.04, 1.15, 0.032); rot_z = -18.0; is_left = false
 			"right":
-				pos = Vector3(0.14, 1.14, 0.032); rot_z = -10.0; is_left = false
+				pos = Vector3(0.14, 1.14, 0.032); rot_z = -14.0; is_left = false
 			"up_right":
-				pos = Vector3(0.12, 1.24, -0.028); rot_z = 8.0; is_left = false
+				pos = Vector3(0.12, 1.24, -0.028); rot_z = 6.0; is_left = false
 			"up":
-				pos = Vector3(0.12, 1.28, -0.028); rot_z = 16.0; is_left = false
+				pos = Vector3(0.12, 1.28, -0.028); rot_z = 14.0; is_left = false
 			"up_left":
-				pos = Vector3(-0.12, 1.24, -0.028); rot_z = -8.0; is_left = true
+				pos = Vector3(-0.12, 1.24, -0.028); rot_z = -6.0; is_left = true
 			"left":
-				pos = Vector3(-0.14, 1.14, 0.032); rot_z = 10.0; is_left = true
+				pos = Vector3(-0.14, 1.14, 0.032); rot_z = 14.0; is_left = true
 			"down_left":
-				pos = Vector3(0.02, 1.21, 0.032); rot_z = 14.0; is_left = true
+				pos = Vector3(0.02, 1.19, 0.032); rot_z = 18.0; is_left = true
 	else:
-		# Over-the-shoulder carry (REEL-UP! Matches real fishing carry & approved prestige showcase!):
-		# Reflecting across the rod shaft puts the REEL UP IN OPEN AIR above his right fist / shoulder
-		# (NEVER clipping into his chest, shirt, arm, or backpack!).
-		# Note: after diagonal reflection, base shaft angle is 90 - 48.6 = 41.4 deg (flipped = 138.6 deg),
-		# and grip pixel swaps (grip_x, grip_y) -> (grip_y, grip_x)!
-		reel_up = true
-		var tmp_g := grip_x
-		grip_x = grip_y
-		grip_y = tmp_g
-
-		var use_fg := false
-		var front_z := 0.022 if _state == "Idle" else -0.024
+		# Option 1A: Clean Right-Hand Hip Carry across ALL 8 directions!
+		# Uses the exact clean 6-frame base walk & idle sheets (ZERO disappearing hands, ZERO face/neck/hair clipping!).
+		# Near-side right-hand angles render cleanly in front (z = +0.022); far-side right-hand angles render cleanly BEHIND body (z = -0.024).
 		match _dir8:
 			"down":
-				# Right hand grips handle -> reel sits UP in open air above fist -> shaft rests on shoulder behind head!
-				pos = Vector3(-0.358, 1.435, front_z); rot_z = -6.0; is_left = false; use_fg = true
+				pos = Vector3(-0.285, 0.94, 0.022); rot_z = -12.0; is_left = true
 			"down_right":
-				pos = Vector3(-0.360, 1.435, front_z); rot_z = -5.5; is_left = false; use_fg = true
+				pos = Vector3(-0.245, 0.94, 0.022); rot_z = -14.0; is_left = true
 			"right":
-				# Facing East: ~27 deg flatter shoulder rest with hand gripping handle cleanly forward so even T11-T20 reels sit in open air CLEAR of his eye/nose/mouth!
-				pos = Vector3(0.310, 1.405, 0.024); rot_z = 14.5; is_left = true; use_fg = true
+				pos = Vector3(0.060, 0.92, 0.024); rot_z = -14.0; is_left = false
 			"up_right":
-				# Back-right: handle locked directly on his raised right hand (+0.365, 1.415), shaft angles up-left over right shoulder!
-				pos = Vector3(0.365, 1.415, 0.024); rot_z = 1.5; is_left = true; use_fg = false
+				pos = Vector3(0.235, 0.94, 0.022); rot_z = 10.0; is_left = false
 			"up":
-				# Facing North: handle locked directly on his raised right hand (+0.365, 1.420), reel UP in open air above shoulder, backpack clear!
-				pos = Vector3(0.365, 1.420, 0.024); rot_z = 2.5; is_left = true; use_fg = false
+				pos = Vector3(0.285, 0.94, 0.022); rot_z = 12.0; is_left = false
 			"up_left":
-				pos = Vector3(0.365, 1.420, 0.024); rot_z = 2.5; is_left = true; use_fg = false
+				pos = Vector3(0.225, 0.94, -0.024); rot_z = 14.0; is_left = false
 			"left":
-				# Facing West: flatter ~30 deg shoulder angle keeps reel cleanly in open air in front of throat (clear of face)!
-				pos = Vector3(-0.305, 1.445, front_z); rot_z = -11.5; is_left = false; use_fg = true
+				pos = Vector3(-0.060, 0.92, -0.024); rot_z = 14.0; is_left = true
 			"down_left":
-				pos = Vector3(-0.345, 1.430, front_z); rot_z = -2.5; is_left = false; use_fg = true
-
-		if _east_fist_sprite != null and use_fg and _state == "Idle":
-			var fg_col := int(ROD_IDLE_8DIR_CELL.get(_dir8, 0))
-			_east_fist_sprite.region_rect = Rect2(float(fg_col * 760), 0.0, 760.0, 600.0)
-			_east_fist_sprite.visible = true
+				pos = Vector3(-0.250, 0.94, 0.022); rot_z = -10.0; is_left = true
 
 	if _rod_mat != null:
 		_rod_mat.set_shader_parameter("carry_reel_up", 1.0 if reel_up else 0.0)
 	_tool_sprite.position = pos
 	_tool_sprite.scale = Vector3.ONE * rod_scale
 	_tool_sprite.flip_h = is_left
-	_tool_sprite.offset = Vector2(-(256.0 - grip_x) if is_left else -grip_x, -grip_y)
-	_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z + sway_deg * (-0.5 if is_left else 0.5))
+	_tool_sprite.offset = Vector2(-(512.0 - grip_x) if is_left else -grip_x, -grip_y)
+	_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z + sway_deg * (-0.45 if is_left else 0.45))
 
 func _apply_frame() -> void:
 	if _sprite == null:
 		return
 
-	# Full 8-Directional Hand-Painted Over-The-Shoulder Fishing Rod Sheets (Idle, 6-Frame Walk/Run, Cast!)
+	# Dedicated Two-Handed Casting Stance ONLY when actively fishing at the river!
+	# Walking & Idle ALWAYS use the clean base 6-frame/4-frame sheets so hands NEVER disappear and all 6 heroes work cleanly!
 	var preset_tools: Dictionary = TOOL_SHEETS.get(_preset_id, {})
-	if (_is_fishing or _active_tool_kind == "fishing_rod") and _state != "Sit" and preset_tools.has("fishing_rod"):
+	if (_is_fishing or _state == "Fish") and _state != "Sit" and preset_tools.has("fishing_rod"):
 		var fdata: Dictionary = preset_tools["fishing_rod"]
-		var tex_t: Texture2D = null
-		var cw := 540
-		var ch := 440
-		var col_idx := 0
-		var flip_h_t := false
-
-		if _is_fishing or _state == "Fish":
-			var cp := str(fdata["cast_path"])
-			tex_t = _get_tex(cp)
-			var csz: Vector2i = fdata["cast_cell"]
-			cw = csz.x; ch = csz.y
-			var cc: Array = CAST_CELL.get(_dir8, [0, false])
-			col_idx = int(cc[0])
-			flip_h_t = bool(cc[1])
-		elif _state == "Walk" or _state == "Run":
-			var rinfo: Dictionary = ROD_WALK_SHEETS.get(_dir8, ROD_WALK_SHEETS["down"])
-			var wp := str(rinfo["path"])
-			tex_t = _get_tex(wp)
-			var wsz: Vector2i = fdata["walk_cell"]
-			cw = wsz.x; ch = wsz.y
-			var n_frames: int = int(rinfo["frames"])
-			col_idx = int(floor(_walk_phase)) % n_frames
-			flip_h_t = bool(rinfo["flip"])
-		else:
-			var ip := str(fdata["idle_path"])
-			tex_t = _get_tex(ip)
-			var isz: Vector2i = fdata["idle_cell"]
-			cw = isz.x; ch = isz.y
-			col_idx = int(ROD_IDLE_8DIR_CELL.get(_dir8, 0))
-			flip_h_t = false
-
+		var cp := str(fdata["cast_path"])
+		var tex_t := _get_tex(cp)
 		if tex_t != null:
+			var csz: Vector2i = fdata["cast_cell"]
+			var cw := csz.x; var ch := csz.y
+			var cc: Array = CAST_CELL.get(_dir8, [0, false])
+			var col_idx := int(cc[0])
+			var flip_h_t := bool(cc[1])
 			var tw_t := maxf(1.0, float(tex_t.get_width()))
 			var th_t := maxf(1.0, float(tex_t.get_height()))
 			_sprite.region_enabled = true

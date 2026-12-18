@@ -1243,6 +1243,15 @@ func open_game_menu_modal() -> void:
 	)
 	_window_body.add_child(sfx_btn)
 
+	var is_fs := (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	var disp_btn := _make_btn("Display: %s  (F11 / Alt+Enter)" % ("Fullscreen" if is_fs else "Windowed"), Color(0.18, 0.30, 0.44))
+	disp_btn.custom_minimum_size = Vector2(0, 42)
+	disp_btn.pressed.connect(func():
+		_toggle_fullscreen_mode()
+		open_game_menu_modal()
+	)
+	_window_body.add_child(disp_btn)
+
 	var save_btn := _make_btn("Save Adventure Now", Color(0.16, 0.38, 0.26))
 	save_btn.custom_minimum_size = Vector2(0, 42)
 	save_btn.pressed.connect(func():
@@ -4239,7 +4248,20 @@ func _process(delta: float) -> void:
 				_fish_status.text = "Line cast in the ripples • Waiting for your next bite..."
 				fishing_state_changed.emit(true, "waiting", false)
 
+func _toggle_fullscreen_mode() -> void:
+	var mode := DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and (ke.keycode == KEY_F11 or (ke.alt_pressed and (ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER))):
+			_toggle_fullscreen_mode()
+			get_viewport().set_input_as_handled()
+			return
 	if _any_modal_open and not _battle_active and event.is_action_pressed("cancel"):
 		close_all_modals(true)
 		get_viewport().set_input_as_handled()

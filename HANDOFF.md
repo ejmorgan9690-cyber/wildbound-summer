@@ -15,8 +15,8 @@
    - Never claim a visual change is fixed based on code alone. Always render live GPU screenshots via `summerengine.exe`, inspect **every angle, direction, and contact point** closely with `read_file` (hand-to-handle contact, depth layering, face/shoulder/backpack clearance, transparency edges against bright grass/dirt, UI bounds), and fix any flaw before showing EJ.
 3. **Always Push to GitHub `origin/main` After Every Update:**
    - EJ switches between two computers regularly. Commit and push clean scripts, shaders, scenes, and art PNGs after every update (never commit `.import` / `.uid` churn).
-4. **Always Launch Live Game Properly in `--fullscreen`:**
-   - On Windows, launching a GUI process from a non-daemon shell kills it on exit. Always launch the live game via `Start-Process ... --fullscreen -Wait` in a background daemon (`IsDaemon: true`), then bring the window to the foreground with Win32 `SetWindowPos` + `SetForegroundWindow`.
+4. **Always Launch Live Game Properly in `--maximized` (Windowed — Never Trap Fullscreen):**
+   - On Windows, launching a GUI process from a non-daemon shell kills it on exit. Always launch the live game via `Start-Process ... --maximized -Wait` in a background daemon (`IsDaemon: true`), then bring the window to the foreground with Win32 `SetWindowPos` + `SetForegroundWindow`. Players can toggle Fullscreen/Windowed anytime with `F11`, `Alt+Enter`, or inside the in-game Menu.
    - When running headless/scripted verification (`summerengine.exe --script ...`), ALWAYS pipe `2>&1 | ForEach-Object { "$_" }` so PowerShell waits for exit before cleaning up the temp script, and **NEVER overwrite EJ's live save** during tests.
 5. **Read-Only Original 2D Backup:**
    - If the original 2D reference project exists on the machine (`wildbound`), treat it as **strictly read-only** — use it only as lore/mechanic/Wildkin reference.
@@ -31,13 +31,11 @@
 - **Core Singletons (Autoloads):**
   - `scripts/game_state.gd` — Player stats, Lv. 1–99 exponential Solara XP curve (RuneScape-inspired), Bag/Inventory, 20 Fishing Rods, 10 Baits, Fish species (habitat-specific + weight/size/trophy tiers), Wildkin roster, daily rotating shop stock, save/load & cross-PC dev save sync.
   - `scripts/audio_manager.gd` — Music & SFX.
-- **Hero & 20-Rod In-Hand System:**
-  - `scripts/hero_hd2d.gd` — 8-directional HD-2D Wayfarer M1 hero (`Idle`, 6/4-frame `Walk`/`Run`, `Sit`, `Fish`/Cast), outfit dye shader, 3-layer over-the-shoulder carry rig (`HeroSpriteHD2D` `z=0` → `HeldToolSprite` `z=+0.022..0.024` → `HeadHandFgOverlay` `z=+0.036`), and animated prestige VFX (`T13–T20`).
-  - `shaders/painted_rod_3d.gdshader` — Contrast-Adaptive Sharpening, `depth_prepass_alpha` smooth alpha blending, `carry_reel_up` diagonal reflection (`1.0` over-the-shoulder so the reel sits cleanly up in open air above the right fist; `0.0` reel-down when casting), metallic sheen (`T7+`), and animated prestige emission pulsing directly inside each rod's painted runes/crystals/lightning/rings/sun-crest (`T13–T20`).
-  - `assets/sprites/rods_hi/rod_hi-<id>.png` — All 20 full-res `256×256` cleanly extracted hand-painted concept-art rods.
+- **Hero & 20-Rod In-Hand System (Option 1A Right-Hand Hip Carry):**
+  - `scripts/hero_hd2d.gd` — 8-directional HD-2D Wayfarer M1 hero (`Idle`, clean 6/4-frame base `Walk`/`Run` so hands never vanish, `Sit`, `Fish`/Cast), outfit dye shader, **Option 1A Right-Hand Hip Carry** mounting all 20 full-length (~8–9 ft) concept-art rods directly at the hero's right hip (in front on near-hand directions, behind body on far-hand West/NW — zero face/neck/hair clipping, zero face-cutout masks), and animated prestige VFX (`T13–T20`) anchored at the real long rod tip.
+  - `assets/sprites/rods_long/rod_long-<id>.png` — All 20 elongated `512×512` straight-axis prestige rods (undistorted hand-sized handles/reels + ~2.05× elongated tapered shafts + undistorted tip crests, uniform `grip=(94,94)` and `tip=(412,412)`).
+  - `assets/sprites/rods_hi/rod_hi-<id>.png` — Original square `256×256` concept-art rods (kept as source reference).
   - `assets/sprites/rod-<id>.png` — All 20 custom Bag/Shop icons.
-  - `assets/sprites/hero_hd2d/wayfarer_m1_grip_idle_8dir.png`, `wayfarer_m1_grip_walk_<dir>.png`, `wayfarer_m1_grip_cast.png` — Pole-free hero grip sheets.
-  - `assets/sprites/hero_hd2d/wayfarer_m1_grip_fg_8dir.png` — 8-direction foreground mask (head/chin + gripping right fingers on front/west; right fingers only on East so the rod sits physically in front on his near right shoulder).
 - **World, Navigation & Gameplay:**
   - `scripts/player_controller.gd` — Click-to-move + WASD/Arrows, exact door click entry, same-side riverbank fishing routing (`pathfinder.find_nearest_bank_point` keeps player on current side of river), bench sitting, tall grass encounters.
   - `scripts/village_pathfinder.gd` — Walkable grid, bridges, riverbanks (`side_pen = 28.0` to prevent unnecessary bridge crossings).
