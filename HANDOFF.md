@@ -1,6 +1,7 @@
 # Wildbound: Chronicles of Solara — Cross-PC Project Handoff
 
-**Last Updated:** 2026-12-17  
+**Last Updated:** 2026-12-18  
+**Latest Synced Commit:** `962f059` (Fishing finalized + Woodcutting system added)  
 **Repository:** `https://github.com/ejmorgan9690-cyber/wildbound-summer` (branch `main`)  
 **Engine:** Summer Engine `1.0.6` (Godot 4.7-based, Forward+ renderer)  
 **Target Platforms:** Steam PC + Android (keep all shaders/UI/inputs compatible with both; \$0 Summer Engine cloud credits)
@@ -31,11 +32,10 @@
 - **Core Singletons (Autoloads):**
   - `scripts/game_state.gd` — Player stats, Lv. 1–99 exponential Solara XP curve (RuneScape-inspired), Bag/Inventory, 20 Fishing Rods, 10 Baits, Fish species (habitat-specific + weight/size/trophy tiers), Wildkin roster, daily rotating shop stock, save/load & cross-PC dev save sync.
   - `scripts/audio_manager.gd` — Music & SFX.
-- **Hero & 20-Rod Equipped System (Backpack-Mounted Carry + Two-Handed Casting):**
-  - `scripts/hero_hd2d.gd` — 8-directional HD-2D Wayfarer M1 hero (`Idle`, clean 6/4-frame base `Walk`/`Run` so both hands stay natural and never vanish, `Sit`, `Fish`/Cast), outfit dye shader, **Backpack-Mounted Carry** (`~0.74–0.78×` stowed length strapped snugly across the backpack on N/NE/NW, leaning slightly inward flush along the pack on E/W, and strictly behind torso on S/SE/SW — zero clipping, zero swinging-arm drift), drawing to full `1.0–1.06×` length in both hands when actively fishing at the river with animated `T13–T20` prestige VFX on the rod tip.
-  - `assets/sprites/rods_long/rod_long-<id>.png` — All 20 elongated `512×512` straight-axis prestige rods (undistorted hand-sized handles/reels + ~2.05× elongated tapered shafts + undistorted tip crests, uniform `grip=(94,94)` and `tip=(412,412)`).
-  - `assets/sprites/rods_hi/rod_hi-<id>.png` — Original square `256×256` concept-art rods (kept as source reference).
-  - `assets/sprites/rod-<id>.png` — All 20 custom Bag/Shop icons.
+- **Hero & Equipped Tool System (20 Fishing Rods + 20 Woodcutting Axes — Backpack Carry + Active 3D Cast/Chop):**
+  - `scripts/hero_hd2d.gd` — 8-directional HD-2D Wayfarer M1 hero (`Idle`, clean 6/4-frame base `Walk`/`Run`, `Sit`, `Fish`/Cast, `Chop`/Woodcutting), outfit dye shader, **Backpack-Mounted Carry** (`~0.74–0.78×` stowed length strapped snugly across the backpack on N/NE/NW, leaning inward flush along the pack on E/W, behind torso on S/SE/SW).
+  - **Fishing Rods (APPROVED & FINALIZED):** Full-length 100% pole-free hands & 3D water-aimed two-handed casting (`875deb6`); `assets/sprites/rods_long/rod_long-<id>.png` (`512×512` elongated straight-axis rods); Tier 14 (Lv. 65) **Mythril-Spun** & Tier 15 (Lv. 70) **Stormglass** swapped (`19a1980`); breathing glow & living energy sparks strictly on **Lv. 70–95 (T15–T20)** rods while T1–T14 stay clean (`05b6e4f`).
+  - **Woodcutting Axes (NEW — ACTIVE FOCUS `962f059`):** 20 hand-painted axes (`flintstone_axe` → `solara_apex_axe`), Bag icons (`assets/sprites/axe-*.png`), full-res world sprites (`assets/sprites/axes_hi/axe_hi-*.png`), backpack carry & 3D chop swing animation, 7 choppable tree tiers & log items (`oak`, `birch`, `pine`, `willow`, `yew`, `ironbark`, `aetherwood` — `assets/sprites/log-*.png` & `prop-tree-{willow,yew,ironbark,aetherwood}-25d.png`), wired across `game_state.gd`, `hero_hd2d.gd`, `hud_controller.gd`, `player_controller.gd`, `sunmeadow_gameplay.gd`, `interior_controller.gd`, and `audio_manager.gd`.
 - **World, Navigation & Gameplay:**
   - `scripts/player_controller.gd` — Click-to-move + WASD/Arrows, exact door click entry, same-side riverbank fishing routing (`pathfinder.find_nearest_bank_point` keeps player on current side of river), bench sitting, tall grass encounters.
   - `scripts/village_pathfinder.gd` — Walkable grid, bridges, riverbanks (`side_pen = 28.0` to prevent unnecessary bridge crossings).
@@ -52,22 +52,24 @@
   - **Healer's Sanctuary** (Healer Mira — checks whether player owns a Wildkin before healing)
   - **Hook & Line Tackle** (dedicated Fishing Rods, Baits, **Daily Rotating Fresh Fish Stock**, and Fish selling; Barnaby also buys/sells fish)
   - **Baker Talia's Hearth Bakery** (specialized shop; Grocer Claire sells prisms/berries, Herbalist Bram sells tonics)
-- **Full Fishing System (Lv. 1–99):**
-  - **20 Fishing Rods (`T1 Reed` Lv.1 → `T20 Solara Apex` Lv.95)** with doubled gold prices (`130 G` T2 Bamboo → `64,000 G` T20 Solara Apex), real concept-art silhouettes in hand across all 8 directions & casting, and animated T13–T20 prestige VFX.
+- **Full Fishing System (Lv. 1–99 — APPROVED & COMPLETE):**
+  - **20 Fishing Rods (`T1 Reed` Lv.1 → `T20 Solara Apex` Lv.95)** with doubled gold prices (`130 G` T2 Bamboo → `64,000 G` T20 Solara Apex), elongated backpack carry + 3D water-aimed casting, Mythril (T14 Lv.65) / Stormglass (T15 Lv.70) order, and breathing glow + energy sparks on **T15–T20 (Lv.70–95)**.
   - **10 Baits** (`Bare Hook` + 9 specialized baits) with habitat synergy across River / Pond / Lake / Ocean fish pools.
   - **Bare Hook Snag:** **5%** snag chance on T1–T19 (`"You snagged a [Fish Name]!"`) and **25%** as the **T20 Solara Apex Rod's** special passive.
   - **Idle Background Fishing:** Open Skills, Bag, Wildkin, Day, Save, or Menu while fishing keeps running and refreshes live.
   - **Same-Side Riverbank Routing:** Clicking active river spots always routes to the nearest walkable bank on your current side of the river.
   - **Fish Weight/Size/Trophy Stacking & Economy:** Lowered balanced fish sell values scaling by weight & trophy rarity.
+- **Woodcutting System (`962f059` — JUST ADDED, ACTIVE DEVELOPMENT FOCUS):**
+  - **20 Axes** (`flintstone_axe` → `solara_apex_axe`), **7 Choppable Tree Tiers & Logs** (`oak`, `birch`, `pine`, `willow`, `yew`, `ironbark`, `aetherwood`), backpack carry, 3D chop swing animation, woodcutting SFX & HUD/world mechanics.
 - **All Skills Curve:** Steep RuneScape-inspired Lv. 1–99 exponential XP progression.
 
 ---
 
 ## 4. IMPORTANT — Current Temporary Test-Mode State
 
-EJ's synced account (`dev_saves/ej_account_save.json`) is **currently stocked strictly for fishing testing**:
-- **Fishing Level 99** (`12,752,106 XP`)
-- **All 20 Fishing Rods** in `Bag → Tools`
+EJ's synced account (`dev_saves/ej_account_save.json`) is **currently stocked for Fishing + Woodcutting testing**:
+- **Fishing Level 99** (`12,753,625 XP`) | **Woodcutting Level 1** (`0 XP`) | **Harvesting Level 3** | **Mining Level 1**
+- **All 20 Fishing Rods** + **All 20 Woodcutting Axes** in `Bag → Tools`
 - **100× of all 9 Baits** in `Bag`
 - **Unbound** (before picking a starter Wildkin)
 
