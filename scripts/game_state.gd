@@ -41,8 +41,7 @@ var inventory: Dictionary = {
 	"aether_prism": 5,
 	"herb_tonic": 3,
 	"crisp_sunapple": 2,
-	"wooden_rod": 1,
-	"earthworm_bait": 5,
+	"flintstone_axe": 1,
 }
 # Individual Caught Fish Tracker (preserves exact weight, length, ★ Trophy status & exact Gold per fish!)
 var caught_fish: Array[Dictionary] = []
@@ -156,118 +155,124 @@ const SPECIES_DB: Dictionary = {
 }
 
 const FISHING_ROD_TIERS: Array[Dictionary] = [
-	{"id": "reed_rod", "name": "Reed Fishing Rod", "tier": 1, "min_level": 1, "price": 0, "bite_bonus": 0.00, "reel_speed": 1.00, "high_tier_boost": 0.00, "trophy_bonus": 0.000, "accent": Color(0.68, 0.56, 0.34)},
-	{"id": "bamboo_rod", "name": "Bamboo River Rod", "tier": 2, "min_level": 5, "price": 130, "bite_bonus": 0.03, "reel_speed": 1.05, "high_tier_boost": 0.22, "trophy_bonus": 0.008, "accent": Color(0.55, 0.78, 0.36)},
-	{"id": "ashwood_rod", "name": "Ashwood Creek Rod", "tier": 3, "min_level": 10, "price": 280, "bite_bonus": 0.05, "reel_speed": 1.10, "high_tier_boost": 0.45, "trophy_bonus": 0.016, "accent": Color(0.76, 0.62, 0.44)},
-	{"id": "willow_rod", "name": "Willow Angler Rod", "tier": 4, "min_level": 15, "price": 520, "bite_bonus": 0.07, "reel_speed": 1.15, "high_tier_boost": 0.72, "trophy_bonus": 0.025, "accent": Color(0.24, 0.80, 0.54)},
-	{"id": "cedar_rod", "name": "Cedar Cast Rod", "tier": 5, "min_level": 20, "price": 840, "bite_bonus": 0.09, "reel_speed": 1.20, "high_tier_boost": 1.00, "trophy_bonus": 0.034, "accent": Color(0.80, 0.46, 0.26)},
-	{"id": "riverbone_rod", "name": "Riverbone Rod", "tier": 6, "min_level": 25, "price": 1300, "bite_bonus": 0.11, "reel_speed": 1.25, "high_tier_boost": 1.32, "trophy_bonus": 0.044, "accent": Color(0.86, 0.84, 0.74)},
-	{"id": "coppertip_rod", "name": "Copper-Tipped Rod", "tier": 7, "min_level": 30, "price": 1900, "bite_bonus": 0.13, "reel_speed": 1.30, "high_tier_boost": 1.65, "trophy_bonus": 0.054, "accent": Color(0.88, 0.54, 0.30)},
-	{"id": "silverstream_rod", "name": "Silverstream Rod", "tier": 8, "min_level": 35, "price": 2700, "bite_bonus": 0.15, "reel_speed": 1.34, "high_tier_boost": 2.00, "trophy_bonus": 0.065, "accent": Color(0.42, 0.72, 0.98)},
-	{"id": "ironwood_rod", "name": "Ironwood Caster", "tier": 9, "min_level": 40, "price": 3700, "bite_bonus": 0.17, "reel_speed": 1.38, "high_tier_boost": 2.38, "trophy_bonus": 0.076, "accent": Color(0.54, 0.56, 0.62)},
-	{"id": "amberfin_rod", "name": "Amberfin Rod", "tier": 10, "min_level": 45, "price": 5000, "bite_bonus": 0.19, "reel_speed": 1.42, "high_tier_boost": 2.75, "trophy_bonus": 0.088, "accent": Color(0.95, 0.64, 0.18)},
-	{"id": "brassweave_rod", "name": "Brassweave Spinner", "tier": 11, "min_level": 50, "price": 6600, "bite_bonus": 0.21, "reel_speed": 1.46, "high_tier_boost": 3.15, "trophy_bonus": 0.100, "accent": Color(0.88, 0.76, 0.34)},
-	{"id": "coralspine_rod", "name": "Coralspine Rod", "tier": 12, "min_level": 55, "price": 8600, "bite_bonus": 0.23, "reel_speed": 1.50, "high_tier_boost": 3.55, "trophy_bonus": 0.112, "accent": Color(0.96, 0.44, 0.46)},
-	{"id": "tidecaller_rod", "name": "Sovereign Tidecaller Rod", "tier": 13, "min_level": 60, "price": 11200, "bite_bonus": 0.25, "reel_speed": 1.54, "high_tier_boost": 3.95, "trophy_bonus": 0.124, "accent": Color(0.66, 0.38, 0.96)},
-	{"id": "mythril_rod", "name": "Mythril-Spun Rod", "tier": 14, "min_level": 65, "price": 14400, "bite_bonus": 0.27, "reel_speed": 1.58, "high_tier_boost": 4.35, "trophy_bonus": 0.136, "accent": Color(0.74, 0.84, 0.98)},
-	{"id": "stormglass_rod", "name": "Stormglass Rod", "tier": 15, "min_level": 70, "price": 18400, "bite_bonus": 0.29, "reel_speed": 1.62, "high_tier_boost": 4.75, "trophy_bonus": 0.148, "accent": Color(0.32, 0.86, 0.92)},
-	{"id": "sunforged_rod", "name": "Sunforged Caster", "tier": 16, "min_level": 75, "price": 23600, "bite_bonus": 0.31, "reel_speed": 1.66, "high_tier_boost": 5.15, "trophy_bonus": 0.160, "accent": Color(0.99, 0.76, 0.20)},
-	{"id": "grandmaster_rod", "name": "Grandmaster Aether Rod", "tier": 17, "min_level": 80, "price": 30000, "bite_bonus": 0.33, "reel_speed": 1.70, "high_tier_boost": 5.55, "trophy_bonus": 0.172, "accent": Color(0.84, 0.48, 0.99)},
-	{"id": "leviathan_rod", "name": "Leviathan Spine Rod", "tier": 18, "min_level": 85, "price": 39000, "bite_bonus": 0.35, "reel_speed": 1.74, "high_tier_boost": 5.95, "trophy_bonus": 0.184, "accent": Color(0.18, 0.68, 0.88)},
-	{"id": "celestial_rod", "name": "Celestial Current Rod", "tier": 19, "min_level": 90, "price": 50000, "bite_bonus": 0.37, "reel_speed": 1.78, "high_tier_boost": 6.35, "trophy_bonus": 0.196, "accent": Color(0.94, 0.90, 0.56)},
-	{"id": "solara_apex_rod", "name": "Solara Apex Rod", "tier": 20, "min_level": 95, "price": 64000, "bite_bonus": 0.40, "reel_speed": 1.82, "high_tier_boost": 6.80, "trophy_bonus": 0.210, "accent": Color(1.00, 0.84, 0.28)},
+	{"id": "reed_rod", "name": "Reed Fishing Rod", "tier": 1, "min_level": 1, "price": 0, "bite_bonus": 0.000, "reel_speed": 1.00, "high_tier_boost": 0.00, "trophy_bonus": 0.000, "accent": Color(0.68, 0.56, 0.34)},
+	{"id": "bamboo_rod", "name": "Bamboo River Rod", "tier": 2, "min_level": 5, "price": 130, "bite_bonus": 0.009, "reel_speed": 1.05, "high_tier_boost": 0.22, "trophy_bonus": 0.008, "accent": Color(0.55, 0.78, 0.36)},
+	{"id": "ashwood_rod", "name": "Ashwood Creek Rod", "tier": 3, "min_level": 10, "price": 280, "bite_bonus": 0.018, "reel_speed": 1.10, "high_tier_boost": 0.45, "trophy_bonus": 0.016, "accent": Color(0.76, 0.62, 0.44)},
+	{"id": "willow_rod", "name": "Willow Angler Rod", "tier": 4, "min_level": 15, "price": 520, "bite_bonus": 0.027, "reel_speed": 1.15, "high_tier_boost": 0.72, "trophy_bonus": 0.025, "accent": Color(0.24, 0.80, 0.54)},
+	{"id": "cedar_rod", "name": "Cedar Cast Rod", "tier": 5, "min_level": 20, "price": 840, "bite_bonus": 0.036, "reel_speed": 1.20, "high_tier_boost": 1.00, "trophy_bonus": 0.034, "accent": Color(0.80, 0.46, 0.26)},
+	{"id": "riverbone_rod", "name": "Riverbone Rod", "tier": 6, "min_level": 25, "price": 1300, "bite_bonus": 0.045, "reel_speed": 1.25, "high_tier_boost": 1.32, "trophy_bonus": 0.044, "accent": Color(0.86, 0.84, 0.74)},
+	{"id": "coppertip_rod", "name": "Copper-Tipped Rod", "tier": 7, "min_level": 30, "price": 1900, "bite_bonus": 0.055, "reel_speed": 1.30, "high_tier_boost": 1.65, "trophy_bonus": 0.054, "accent": Color(0.88, 0.54, 0.30)},
+	{"id": "silverstream_rod", "name": "Silverstream Rod", "tier": 8, "min_level": 35, "price": 2700, "bite_bonus": 0.065, "reel_speed": 1.34, "high_tier_boost": 2.00, "trophy_bonus": 0.065, "accent": Color(0.42, 0.72, 0.98)},
+	{"id": "ironwood_rod", "name": "Ironwood Caster", "tier": 9, "min_level": 40, "price": 3700, "bite_bonus": 0.075, "reel_speed": 1.38, "high_tier_boost": 2.38, "trophy_bonus": 0.076, "accent": Color(0.54, 0.56, 0.62)},
+	{"id": "amberfin_rod", "name": "Amberfin Rod", "tier": 10, "min_level": 45, "price": 5000, "bite_bonus": 0.085, "reel_speed": 1.42, "high_tier_boost": 2.75, "trophy_bonus": 0.088, "accent": Color(0.95, 0.64, 0.18)},
+	{"id": "brassweave_rod", "name": "Brassweave Spinner", "tier": 11, "min_level": 50, "price": 6600, "bite_bonus": 0.095, "reel_speed": 1.46, "high_tier_boost": 3.15, "trophy_bonus": 0.100, "accent": Color(0.88, 0.76, 0.34)},
+	{"id": "coralspine_rod", "name": "Coralspine Rod", "tier": 12, "min_level": 55, "price": 8600, "bite_bonus": 0.105, "reel_speed": 1.50, "high_tier_boost": 3.55, "trophy_bonus": 0.112, "accent": Color(0.96, 0.44, 0.46)},
+	{"id": "tidecaller_rod", "name": "Sovereign Tidecaller Rod", "tier": 13, "min_level": 60, "price": 11200, "bite_bonus": 0.115, "reel_speed": 1.54, "high_tier_boost": 3.95, "trophy_bonus": 0.124, "accent": Color(0.66, 0.38, 0.96)},
+	{"id": "mythril_rod", "name": "Mythril-Spun Rod", "tier": 14, "min_level": 65, "price": 14400, "bite_bonus": 0.125, "reel_speed": 1.58, "high_tier_boost": 4.35, "trophy_bonus": 0.136, "accent": Color(0.74, 0.84, 0.98)},
+	{"id": "stormglass_rod", "name": "Stormglass Rod", "tier": 15, "min_level": 70, "price": 18400, "bite_bonus": 0.135, "reel_speed": 1.62, "high_tier_boost": 4.75, "trophy_bonus": 0.148, "accent": Color(0.32, 0.86, 0.92)},
+	{"id": "sunforged_rod", "name": "Sunforged Caster", "tier": 16, "min_level": 75, "price": 23600, "bite_bonus": 0.145, "reel_speed": 1.66, "high_tier_boost": 5.15, "trophy_bonus": 0.160, "accent": Color(0.99, 0.76, 0.20)},
+	{"id": "grandmaster_rod", "name": "Grandmaster Aether Rod", "tier": 17, "min_level": 80, "price": 30000, "bite_bonus": 0.154, "reel_speed": 1.70, "high_tier_boost": 5.55, "trophy_bonus": 0.172, "accent": Color(0.84, 0.48, 0.99)},
+	{"id": "leviathan_rod", "name": "Leviathan Spine Rod", "tier": 18, "min_level": 85, "price": 39000, "bite_bonus": 0.162, "reel_speed": 1.74, "high_tier_boost": 5.95, "trophy_bonus": 0.184, "accent": Color(0.18, 0.68, 0.88)},
+	{"id": "celestial_rod", "name": "Celestial Current Rod", "tier": 19, "min_level": 90, "price": 50000, "bite_bonus": 0.171, "reel_speed": 1.78, "high_tier_boost": 6.35, "trophy_bonus": 0.196, "accent": Color(0.94, 0.90, 0.56)},
+	{"id": "solara_apex_rod", "name": "Solara Apex Rod", "tier": 20, "min_level": 95, "price": 64000, "bite_bonus": 0.180, "reel_speed": 1.82, "high_tier_boost": 6.80, "trophy_bonus": 0.210, "accent": Color(1.00, 0.84, 0.28)},
 ]
 
 const FISHING_BAIT_DEFS: Dictionary = {
 	"none": {
-		"id": "none", "name": "Bare Hook", "short": "Bare", "fish_chance": 0.75, "bite_bonus": 0.00,
-		"high_tier_boost": 0.00, "trophy_bonus": 0.000, "habitats": [],
+		"id": "none", "name": "Bare Hook", "short": "Bare", "fish_chance": 1.00, "bite_bonus": 0.000,
+		"high_tier_boost": 0.00, "trophy_bonus": 0.000, "habitats": [], "fav_species": [], "fav_mult": 1.0,
 		"tagline": "No Bait • 5% Snag (25% w/ Solara Apex) — Add bait!", "accent": Color(0.64, 0.68, 0.74),
 	},
 	"bread_crumb": {
-		"id": "bread_crumb", "name": "Bread Crumbs", "short": "Bread", "fish_chance": 1.00, "bite_bonus": 0.08,
-		"high_tier_boost": 0.12, "trophy_bonus": 0.005, "habitats": ["river", "pond"],
+		"id": "bread_crumb", "name": "Bread Crumbs", "short": "Bread", "fish_chance": 1.00, "bite_bonus": 0.040,
+		"high_tier_boost": 0.12, "trophy_bonus": 0.005, "habitats": ["river", "pond"], "fav_species": [], "fav_mult": 1.0,
 		"tagline": "100% Fish • Cheap River/Pond bait", "accent": Color(0.92, 0.78, 0.52),
 	},
 	"river_worm": {
-		"id": "river_worm", "name": "River Worms", "short": "Worms", "fish_chance": 1.00, "bite_bonus": 0.12,
-		"high_tier_boost": 0.35, "trophy_bonus": 0.012, "habitats": ["river", "lake"],
+		"id": "river_worm", "name": "River Worms", "short": "Worms", "fish_chance": 1.00, "bite_bonus": 0.060,
+		"high_tier_boost": 0.35, "trophy_bonus": 0.012, "habitats": ["river", "lake"], "fav_species": [], "fav_mult": 1.0,
 		"tagline": "100% Fish • River & Lake classic", "accent": Color(0.96, 0.48, 0.22),
 	},
 	"cricket_hopper": {
-		"id": "cricket_hopper", "name": "Meadow Crickets", "short": "Cricket", "fish_chance": 0.90, "bite_bonus": 0.14,
+		"id": "cricket_hopper", "name": "Meadow Crickets", "short": "Cricket", "fish_chance": 0.90, "bite_bonus": 0.075,
 		"high_tier_boost": 0.55, "trophy_bonus": 0.018, "habitats": ["pond", "river"],
+		"fav_species": ["brook_perch", "silver_trout", "largemouth_bass"], "fav_mult": 1.55,
 		"tagline": "90% Fish • Bass, Perch & Trout favorite", "accent": Color(0.54, 0.80, 0.30),
 	},
 	"honey_grub": {
-		"id": "honey_grub", "name": "Honeyed Grubs", "short": "Grubs", "fish_chance": 0.80, "bite_bonus": 0.16,
+		"id": "honey_grub", "name": "Honeyed Grubs", "short": "Grubs", "fish_chance": 0.80, "bite_bonus": 0.085,
 		"high_tier_boost": 0.75, "trophy_bonus": 0.025, "habitats": ["river", "pond", "lake"],
+		"fav_species": ["golden_carp", "largemouth_bass"], "fav_mult": 1.65,
 		"tagline": "80% Fish • Strong Carp & mid-tier lure", "accent": Color(0.98, 0.75, 0.14),
 	},
 	"minnow_jig": {
-		"id": "minnow_jig", "name": "Silver Minnow Jig", "short": "Jig", "fish_chance": 0.95, "bite_bonus": 0.18,
+		"id": "minnow_jig", "name": "Silver Minnow Jig", "short": "Jig", "fish_chance": 0.95, "bite_bonus": 0.100,
 		"high_tier_boost": 1.00, "trophy_bonus": 0.032, "habitats": ["river", "lake", "ocean"],
+		"fav_species": ["largemouth_bass", "river_pike", "crimson_salmon"], "fav_mult": 1.65,
 		"tagline": "95% Fish • Draws Pike, Bass & Salmon", "accent": Color(0.68, 0.82, 0.96),
 	},
 	"shimmer_lure": {
-		"id": "shimmer_lure", "name": "Shimmer Lure", "short": "Shimmer", "fish_chance": 0.55, "bite_bonus": 0.20,
+		"id": "shimmer_lure", "name": "Shimmer Lure", "short": "Shimmer", "fish_chance": 0.55, "bite_bonus": 0.110,
 		"high_tier_boost": 1.15, "trophy_bonus": 0.038, "habitats": ["river", "lake", "ocean"],
+		"fav_species": ["golden_carp", "crimson_salmon", "tidewater_snapper"], "fav_mult": 1.55,
 		"tagline": "55% Fish • 45% Wildkin • Rare bite boost", "accent": Color(0.22, 0.74, 0.97),
 	},
 	"deep_stinkbait": {
-		"id": "deep_stinkbait", "name": "Catfish Dough", "short": "Dough", "fish_chance": 1.00, "bite_bonus": 0.20,
+		"id": "deep_stinkbait", "name": "Catfish Dough", "short": "Dough", "fish_chance": 1.00, "bite_bonus": 0.115,
 		"high_tier_boost": 1.35, "trophy_bonus": 0.045, "habitats": ["river", "pond", "lake"],
+		"fav_species": ["channel_catfish", "solara_sturgeon"], "fav_mult": 1.75,
 		"tagline": "100% Fish • Heavy Catfish & bottom lunkers", "accent": Color(0.76, 0.54, 0.30),
 	},
 	"solara_spoon": {
-		"id": "solara_spoon", "name": "Gilded Solara Spoon", "short": "Spoon", "fish_chance": 1.00, "bite_bonus": 0.24,
+		"id": "solara_spoon", "name": "Gilded Solara Spoon", "short": "Spoon", "fish_chance": 1.00, "bite_bonus": 0.140,
 		"high_tier_boost": 1.85, "trophy_bonus": 0.060, "habitats": ["river", "pond", "lake", "ocean"],
+		"fav_species": ["channel_catfish", "crimson_salmon", "tidewater_snapper", "solara_sturgeon"], "fav_mult": 2.05,
 		"tagline": "100% Fish • Master High-Tier & Trophy lure", "accent": Color(1.00, 0.82, 0.24),
 	},
 	"aether_bait": {
-		"id": "aether_bait", "name": "Aether Essence Bait", "short": "Aether", "fish_chance": 0.00, "bite_bonus": 0.22,
-		"high_tier_boost": 1.20, "trophy_bonus": 0.030, "habitats": ["river", "pond", "lake", "ocean"],
+		"id": "aether_bait", "name": "Aether Essence Bait", "short": "Aether", "fish_chance": 0.00, "bite_bonus": 0.125,
+		"high_tier_boost": 0.00, "trophy_bonus": 0.000, "habitats": ["river", "pond", "lake", "ocean"], "fav_species": [], "fav_mult": 1.0,
 		"tagline": "100% Water Wildkin • Aquatic encounters", "accent": Color(0.75, 0.52, 0.99),
 	},
 }
 
 const FISH_SPECIES_DB: Dictionary = {
-	"sunmeadow_minnow": {"id": "sunmeadow_minnow", "name": "Sunmeadow Minnow", "rarity": "Common", "min_level": 1, "xp": 10, "min_lb": 0.10, "typ_lb": 0.25, "max_lb": 0.60, "trophy_lb": 0.48, "min_in": 3.0, "max_in": 6.5, "base_gold": 2, "weight": 38, "habitats": ["river", "pond", "lake"]},
-	"brook_perch": {"id": "brook_perch", "name": "Brook Perch", "rarity": "Common", "min_level": 5, "xp": 18, "min_lb": 0.40, "typ_lb": 1.00, "max_lb": 2.60, "trophy_lb": 2.00, "min_in": 6.0, "max_in": 13.5, "base_gold": 4, "weight": 30, "habitats": ["river", "pond", "lake"]},
-	"silver_trout": {"id": "silver_trout", "name": "Silver Trout", "rarity": "Common", "min_level": 12, "xp": 28, "min_lb": 0.90, "typ_lb": 2.40, "max_lb": 6.80, "trophy_lb": 5.00, "min_in": 10.0, "max_in": 23.0, "base_gold": 7, "weight": 24, "habitats": ["river", "lake"]},
-	"largemouth_bass": {"id": "largemouth_bass", "name": "Largemouth Bass", "rarity": "Uncommon", "min_level": 20, "xp": 42, "min_lb": 1.20, "typ_lb": 3.60, "max_lb": 11.40, "trophy_lb": 8.50, "min_in": 11.0, "max_in": 25.0, "base_gold": 11, "weight": 19, "habitats": ["river", "pond", "lake"]},
-	"golden_carp": {"id": "golden_carp", "name": "Golden Carp", "rarity": "Uncommon", "min_level": 30, "xp": 60, "min_lb": 2.00, "typ_lb": 5.80, "max_lb": 16.50, "trophy_lb": 12.50, "min_in": 13.0, "max_in": 29.0, "base_gold": 16, "weight": 15, "habitats": ["river", "pond", "lake"]},
-	"tidewater_snapper": {"id": "tidewater_snapper", "name": "Tidewater Snapper", "rarity": "Rare", "min_level": 35, "xp": 78, "min_lb": 2.50, "typ_lb": 7.20, "max_lb": 19.50, "trophy_lb": 14.50, "min_in": 14.0, "max_in": 32.0, "base_gold": 26, "weight": 13, "habitats": ["ocean"]},
-	"river_pike": {"id": "river_pike", "name": "River Pike", "rarity": "Uncommon", "min_level": 42, "xp": 85, "min_lb": 2.80, "typ_lb": 7.40, "max_lb": 21.50, "trophy_lb": 16.00, "min_in": 18.0, "max_in": 40.0, "base_gold": 22, "weight": 11, "habitats": ["river", "lake"]},
-	"channel_catfish": {"id": "channel_catfish", "name": "Channel Catfish", "rarity": "Rare", "min_level": 55, "xp": 115, "min_lb": 3.40, "typ_lb": 9.50, "max_lb": 32.00, "trophy_lb": 23.00, "min_in": 16.0, "max_in": 39.0, "base_gold": 32, "weight": 8, "habitats": ["river", "pond", "lake"]},
-	"crimson_salmon": {"id": "crimson_salmon", "name": "Crimson Salmon", "rarity": "Rare", "min_level": 68, "xp": 155, "min_lb": 4.20, "typ_lb": 11.20, "max_lb": 28.50, "trophy_lb": 21.00, "min_in": 20.0, "max_in": 38.0, "base_gold": 44, "weight": 5.5, "habitats": ["river", "ocean"]},
-	"solara_sturgeon": {"id": "solara_sturgeon", "name": "Solara Sturgeon", "rarity": "Trophy Rare", "min_level": 85, "xp": 240, "min_lb": 14.00, "typ_lb": 30.00, "max_lb": 68.00, "trophy_lb": 48.00, "min_in": 34.0, "max_in": 72.0, "base_gold": 75, "weight": 3.2, "habitats": ["river", "lake"]},
+	"sunmeadow_minnow": {"id": "sunmeadow_minnow", "name": "Sunmeadow Minnow", "rarity": "Common", "min_level": 1, "xp": 10, "min_lb": 0.10, "typ_lb": 0.25, "max_lb": 0.60, "trophy_lb": 0.48, "min_in": 3.0, "max_in": 6.5, "base_gold": 3, "weight": 38, "habitats": ["river", "pond", "lake"]},
+	"brook_perch": {"id": "brook_perch", "name": "Brook Perch", "rarity": "Common", "min_level": 5, "xp": 18, "min_lb": 0.40, "typ_lb": 1.00, "max_lb": 2.60, "trophy_lb": 2.00, "min_in": 6.0, "max_in": 13.5, "base_gold": 6, "weight": 30, "habitats": ["river", "pond", "lake"]},
+	"silver_trout": {"id": "silver_trout", "name": "Silver Trout", "rarity": "Common", "min_level": 12, "xp": 28, "min_lb": 0.90, "typ_lb": 2.40, "max_lb": 6.80, "trophy_lb": 5.00, "min_in": 10.0, "max_in": 23.0, "base_gold": 10, "weight": 24, "habitats": ["river", "lake"]},
+	"largemouth_bass": {"id": "largemouth_bass", "name": "Largemouth Bass", "rarity": "Uncommon", "min_level": 20, "xp": 42, "min_lb": 1.20, "typ_lb": 3.60, "max_lb": 11.40, "trophy_lb": 8.50, "min_in": 11.0, "max_in": 25.0, "base_gold": 16, "weight": 19, "habitats": ["river", "pond", "lake"]},
+	"golden_carp": {"id": "golden_carp", "name": "Golden Carp", "rarity": "Uncommon", "min_level": 30, "xp": 60, "min_lb": 2.00, "typ_lb": 5.80, "max_lb": 16.50, "trophy_lb": 12.50, "min_in": 13.0, "max_in": 29.0, "base_gold": 24, "weight": 15, "habitats": ["river", "pond", "lake"]},
+	"tidewater_snapper": {"id": "tidewater_snapper", "name": "Tidewater Snapper", "rarity": "Rare", "min_level": 35, "xp": 78, "min_lb": 2.50, "typ_lb": 7.20, "max_lb": 19.50, "trophy_lb": 14.50, "min_in": 14.0, "max_in": 32.0, "base_gold": 36, "weight": 13, "habitats": ["ocean"]},
+	"river_pike": {"id": "river_pike", "name": "River Pike", "rarity": "Uncommon", "min_level": 42, "xp": 85, "min_lb": 2.80, "typ_lb": 7.40, "max_lb": 21.50, "trophy_lb": 16.00, "min_in": 18.0, "max_in": 40.0, "base_gold": 32, "weight": 11, "habitats": ["river", "lake"]},
+	"channel_catfish": {"id": "channel_catfish", "name": "Channel Catfish", "rarity": "Rare", "min_level": 55, "xp": 115, "min_lb": 3.40, "typ_lb": 9.50, "max_lb": 32.00, "trophy_lb": 23.00, "min_in": 16.0, "max_in": 39.0, "base_gold": 46, "weight": 8, "habitats": ["river", "pond", "lake"]},
+	"crimson_salmon": {"id": "crimson_salmon", "name": "Crimson Salmon", "rarity": "Rare", "min_level": 68, "xp": 155, "min_lb": 4.20, "typ_lb": 11.20, "max_lb": 28.50, "trophy_lb": 21.00, "min_in": 20.0, "max_in": 38.0, "base_gold": 62, "weight": 5.5, "habitats": ["river", "ocean"]},
+	"solara_sturgeon": {"id": "solara_sturgeon", "name": "Solara Sturgeon", "rarity": "Trophy Rare", "min_level": 85, "xp": 240, "min_lb": 14.00, "typ_lb": 30.00, "max_lb": 68.00, "trophy_lb": 48.00, "min_in": 34.0, "max_in": 72.0, "base_gold": 110, "weight": 3.2, "habitats": ["river", "lake"]},
 }
 
 # ==============================================================================
 # WOODCUTTING: 20 PROGRESSIVE AXES (Lv. 1 -> Lv. 95) & 7 TIMBER TREE SPECIES
 # ==============================================================================
 const WOODCUTTING_AXE_TIERS: Array[Dictionary] = [
-	{"id": "flintstone_axe",    "name": "Flintstone Hatchet",      "tier": 1,  "min_level": 1,  "price": 0,     "chop_speed": 1.00, "double_log": 0.00, "cache_bonus": 0.00, "accent": Color(0.68, 0.64, 0.56)},
-	{"id": "copperwood_axe",    "name": "Copperwood Hatchet",      "tier": 2,  "min_level": 5,  "price": 130,   "chop_speed": 1.06, "double_log": 0.02, "cache_bonus": 0.01, "accent": Color(0.86, 0.50, 0.30)},
-	{"id": "tinbronze_axe",     "name": "Tin-Bronze Hatchet",      "tier": 3,  "min_level": 10, "price": 280,   "chop_speed": 1.12, "double_log": 0.04, "cache_bonus": 0.02, "accent": Color(0.82, 0.68, 0.34)},
-	{"id": "forgediron_axe",    "name": "Forged Iron Axe",         "tier": 4,  "min_level": 15, "price": 520,   "chop_speed": 1.18, "double_log": 0.06, "cache_bonus": 0.03, "accent": Color(0.56, 0.58, 0.62)},
-	{"id": "temperedsteel_axe", "name": "Tempered Steel Axe",      "tier": 5,  "min_level": 20, "price": 840,   "chop_speed": 1.24, "double_log": 0.08, "cache_bonus": 0.04, "accent": Color(0.76, 0.80, 0.86)},
-	{"id": "timberwright_axe",  "name": "Timberwright Axe",        "tier": 6,  "min_level": 25, "price": 1300,  "chop_speed": 1.30, "double_log": 0.10, "cache_bonus": 0.05, "accent": Color(0.70, 0.56, 0.38)},
-	{"id": "deepiron_axe",      "name": "Deepiron Cleaver",        "tier": 7,  "min_level": 30, "price": 1900,  "chop_speed": 1.36, "double_log": 0.12, "cache_bonus": 0.06, "accent": Color(0.46, 0.50, 0.56)},
-	{"id": "silveredge_axe",    "name": "Silveredge Axe",          "tier": 8,  "min_level": 35, "price": 2700,  "chop_speed": 1.42, "double_log": 0.14, "cache_bonus": 0.07, "accent": Color(0.80, 0.86, 0.94)},
-	{"id": "gildedbrass_axe",   "name": "Gilded Brass Axe",        "tier": 9,  "min_level": 40, "price": 3700,  "chop_speed": 1.48, "double_log": 0.16, "cache_bonus": 0.08, "accent": Color(0.92, 0.78, 0.32)},
-	{"id": "ambersteel_axe",    "name": "Ambersteel Axe",          "tier": 10, "min_level": 45, "price": 5000,  "chop_speed": 1.54, "double_log": 0.18, "cache_bonus": 0.09, "accent": Color(0.94, 0.62, 0.22)},
-	{"id": "cobaltforge_axe",   "name": "Cobalt Forge Axe",        "tier": 11, "min_level": 50, "price": 6600,  "chop_speed": 1.60, "double_log": 0.20, "cache_bonus": 0.10, "accent": Color(0.36, 0.54, 0.88)},
-	{"id": "crimsonite_axe",    "name": "Crimsonite Axe",          "tier": 12, "min_level": 55, "price": 8600,  "chop_speed": 1.66, "double_log": 0.22, "cache_bonus": 0.11, "accent": Color(0.86, 0.28, 0.32)},
-	{"id": "heartwood_axe",     "name": "Heartwood Sylvan Axe",    "tier": 13, "min_level": 60, "price": 11200, "chop_speed": 1.72, "double_log": 0.24, "cache_bonus": 0.12, "accent": Color(0.46, 0.74, 0.42)},
-	{"id": "starforged_axe",    "name": "Starforged Silver Axe",   "tier": 14, "min_level": 65, "price": 14400, "chop_speed": 1.78, "double_log": 0.26, "cache_bonus": 0.13, "accent": Color(0.84, 0.90, 0.98)},
-	{"id": "stormglass_axe",    "name": "Stormglass Axe",          "tier": 15, "min_level": 70, "price": 18400, "chop_speed": 1.85, "double_log": 0.28, "cache_bonus": 0.15, "accent": Color(0.32, 0.88, 0.98)},
-	{"id": "sunforged_axe",     "name": "Sunforged Ember Axe",     "tier": 16, "min_level": 75, "price": 23600, "chop_speed": 1.92, "double_log": 0.30, "cache_bonus": 0.16, "accent": Color(1.00, 0.62, 0.16)},
-	{"id": "grandmaster_axe",   "name": "Grandmaster Aether Axe",  "tier": 17, "min_level": 80, "price": 30000, "chop_speed": 2.00, "double_log": 0.32, "cache_bonus": 0.18, "accent": Color(0.82, 0.44, 1.00)},
-	{"id": "elderwood_axe",     "name": "Elderwood Titan Axe",     "tier": 18, "min_level": 85, "price": 39000, "chop_speed": 2.08, "double_log": 0.35, "cache_bonus": 0.20, "accent": Color(0.24, 0.94, 0.56)},
-	{"id": "celestial_axe",     "name": "Celestial Star Axe",      "tier": 19, "min_level": 90, "price": 50000, "chop_speed": 2.16, "double_log": 0.38, "cache_bonus": 0.22, "accent": Color(0.96, 0.90, 0.58)},
-	{"id": "solara_apex_axe",   "name": "Solara Apex Axe",         "tier": 20, "min_level": 95, "price": 64000, "chop_speed": 2.25, "double_log": 0.42, "cache_bonus": 0.25, "accent": Color(1.00, 0.84, 0.28)},
+	{"id": "flintstone_axe",    "name": "Flintstone Hatchet",      "tier": 1,  "min_level": 1,  "price": 0,     "chop_speed": 1.00, "double_log": 0.00, "cache_bonus": 0.000, "accent": Color(0.68, 0.64, 0.56)},
+	{"id": "copperwood_axe",    "name": "Copperwood Hatchet",      "tier": 2,  "min_level": 5,  "price": 130,   "chop_speed": 1.06, "double_log": 0.02, "cache_bonus": 0.005, "accent": Color(0.86, 0.50, 0.30)},
+	{"id": "tinbronze_axe",     "name": "Tin-Bronze Hatchet",      "tier": 3,  "min_level": 10, "price": 280,   "chop_speed": 1.12, "double_log": 0.04, "cache_bonus": 0.010, "accent": Color(0.82, 0.68, 0.34)},
+	{"id": "forgediron_axe",    "name": "Forged Iron Axe",         "tier": 4,  "min_level": 15, "price": 520,   "chop_speed": 1.18, "double_log": 0.06, "cache_bonus": 0.015, "accent": Color(0.56, 0.58, 0.62)},
+	{"id": "temperedsteel_axe", "name": "Tempered Steel Axe",      "tier": 5,  "min_level": 20, "price": 840,   "chop_speed": 1.24, "double_log": 0.08, "cache_bonus": 0.020, "accent": Color(0.76, 0.80, 0.86)},
+	{"id": "timberwright_axe",  "name": "Timberwright Axe",        "tier": 6,  "min_level": 25, "price": 1300,  "chop_speed": 1.30, "double_log": 0.10, "cache_bonus": 0.025, "accent": Color(0.70, 0.56, 0.38)},
+	{"id": "deepiron_axe",      "name": "Deepiron Cleaver",        "tier": 7,  "min_level": 30, "price": 1900,  "chop_speed": 1.36, "double_log": 0.12, "cache_bonus": 0.030, "accent": Color(0.46, 0.50, 0.56)},
+	{"id": "silveredge_axe",    "name": "Silveredge Axe",          "tier": 8,  "min_level": 35, "price": 2700,  "chop_speed": 1.42, "double_log": 0.14, "cache_bonus": 0.036, "accent": Color(0.80, 0.86, 0.94)},
+	{"id": "gildedbrass_axe",   "name": "Gilded Brass Axe",        "tier": 9,  "min_level": 40, "price": 3700,  "chop_speed": 1.48, "double_log": 0.16, "cache_bonus": 0.042, "accent": Color(0.92, 0.78, 0.32)},
+	{"id": "ambersteel_axe",    "name": "Ambersteel Axe",          "tier": 10, "min_level": 45, "price": 5000,  "chop_speed": 1.54, "double_log": 0.18, "cache_bonus": 0.048, "accent": Color(0.94, 0.62, 0.22)},
+	{"id": "cobaltforge_axe",   "name": "Cobalt Forge Axe",        "tier": 11, "min_level": 50, "price": 6600,  "chop_speed": 1.60, "double_log": 0.20, "cache_bonus": 0.054, "accent": Color(0.36, 0.54, 0.88)},
+	{"id": "crimsonite_axe",    "name": "Crimsonite Axe",          "tier": 12, "min_level": 55, "price": 8600,  "chop_speed": 1.66, "double_log": 0.22, "cache_bonus": 0.060, "accent": Color(0.86, 0.28, 0.32)},
+	{"id": "heartwood_axe",     "name": "Heartwood Sylvan Axe",    "tier": 13, "min_level": 60, "price": 11200, "chop_speed": 1.72, "double_log": 0.24, "cache_bonus": 0.066, "accent": Color(0.46, 0.74, 0.42)},
+	{"id": "starforged_axe",    "name": "Starforged Silver Axe",   "tier": 14, "min_level": 65, "price": 14400, "chop_speed": 1.78, "double_log": 0.26, "cache_bonus": 0.072, "accent": Color(0.84, 0.90, 0.98)},
+	{"id": "stormglass_axe",    "name": "Stormglass Axe",          "tier": 15, "min_level": 70, "price": 18400, "chop_speed": 1.85, "double_log": 0.28, "cache_bonus": 0.078, "accent": Color(0.32, 0.88, 0.98)},
+	{"id": "sunforged_axe",     "name": "Sunforged Ember Axe",     "tier": 16, "min_level": 75, "price": 23600, "chop_speed": 1.92, "double_log": 0.30, "cache_bonus": 0.085, "accent": Color(1.00, 0.62, 0.16)},
+	{"id": "grandmaster_axe",   "name": "Grandmaster Aether Axe",  "tier": 17, "min_level": 80, "price": 30000, "chop_speed": 2.00, "double_log": 0.32, "cache_bonus": 0.092, "accent": Color(0.82, 0.44, 1.00)},
+	{"id": "elderwood_axe",     "name": "Elderwood Titan Axe",     "tier": 18, "min_level": 85, "price": 39000, "chop_speed": 2.08, "double_log": 0.35, "cache_bonus": 0.100, "accent": Color(0.24, 0.94, 0.56)},
+	{"id": "celestial_axe",     "name": "Celestial Star Axe",      "tier": 19, "min_level": 90, "price": 50000, "chop_speed": 2.16, "double_log": 0.38, "cache_bonus": 0.107, "accent": Color(0.96, 0.90, 0.58)},
+	{"id": "solara_apex_axe",   "name": "Solara Apex Axe",         "tier": 20, "min_level": 95, "price": 64000, "chop_speed": 2.25, "double_log": 0.42, "cache_bonus": 0.115, "accent": Color(1.00, 0.84, 0.28)},
 ]
 
 const TIMBER_TREE_DB: Dictionary = {
@@ -355,16 +360,16 @@ const ITEMS_DB: Dictionary = {
 	"solara_spoon": {"name": "Gilded Solara Spoon", "desc": "100% Fish (All Waters) — Master lure with +185% higher-tier & +6.0% Trophy odds!", "price": 65, "sell": 30, "kind": "bait"},
 	"aether_bait": {"name": "Aether Essence Bait", "desc": "100% Water Wildkin (All Waters) — Attracts aquatic Wildkin every cast!", "price": 50, "sell": 24, "kind": "bait"},
 	# Real Fish Species (Balanced Economy — weight & Trophy records scale exact payout!)
-	"sunmeadow_minnow": {"name": "Sunmeadow Minnow", "desc": "Small freshwater minnow found in rivers, ponds & lakes.", "price": 4, "sell": 2, "kind": "fish"},
-	"brook_perch": {"name": "Brook Perch", "desc": "Sweet flaky perch found in rivers, ponds & lakes.", "price": 8, "sell": 4, "kind": "fish"},
-	"silver_trout": {"name": "Silver Trout", "desc": "Delicate river & lake trout with shimmering silver scales.", "price": 14, "sell": 7, "kind": "fish"},
-	"largemouth_bass": {"name": "Largemouth Bass", "desc": "Hearty green-backed bass that puts up a spirited fight.", "price": 22, "sell": 11, "kind": "fish"},
-	"golden_carp": {"name": "Golden Carp", "desc": "Prized glittering golden carp from calm freshwater bends.", "price": 32, "sell": 16, "kind": "fish"},
-	"river_pike": {"name": "River Pike", "desc": "Long predatory freshwater pike prized by trail cooks.", "price": 44, "sell": 22, "kind": "fish"},
-	"channel_catfish": {"name": "Channel Catfish", "desc": "Heavy bottom-dwelling freshwater catfish — true lunkers!", "price": 64, "sell": 32, "kind": "fish"},
-	"crimson_salmon": {"name": "Crimson Salmon", "desc": "Vibrant migrating salmon prized for restorative feasts.", "price": 88, "sell": 44, "kind": "fish"},
-	"tidewater_snapper": {"name": "Tidewater Snapper", "desc": "Saltwater ocean snapper sought after by coastal chefs.", "price": 52, "sell": 26, "kind": "fish"},
-	"solara_sturgeon": {"name": "Solara Sturgeon", "desc": "Armored ancient river & lake giant — a legendary Trophy catch!", "price": 150, "sell": 75, "kind": "fish"},
+	"sunmeadow_minnow": {"name": "Sunmeadow Minnow", "desc": "Small freshwater minnow found in rivers, ponds & lakes.", "price": 6, "sell": 3, "kind": "fish"},
+	"brook_perch": {"name": "Brook Perch", "desc": "Sweet flaky perch found in rivers, ponds & lakes.", "price": 12, "sell": 6, "kind": "fish"},
+	"silver_trout": {"name": "Silver Trout", "desc": "Delicate river & lake trout with shimmering silver scales.", "price": 20, "sell": 10, "kind": "fish"},
+	"largemouth_bass": {"name": "Largemouth Bass", "desc": "Hearty green-backed bass that puts up a spirited fight.", "price": 32, "sell": 16, "kind": "fish"},
+	"golden_carp": {"name": "Golden Carp", "desc": "Prized glittering golden carp from calm freshwater bends.", "price": 48, "sell": 24, "kind": "fish"},
+	"river_pike": {"name": "River Pike", "desc": "Long predatory freshwater pike prized by trail cooks.", "price": 64, "sell": 32, "kind": "fish"},
+	"channel_catfish": {"name": "Channel Catfish", "desc": "Heavy bottom-dwelling freshwater catfish — true lunkers!", "price": 92, "sell": 46, "kind": "fish"},
+	"crimson_salmon": {"name": "Crimson Salmon", "desc": "Vibrant migrating salmon prized for restorative feasts.", "price": 124, "sell": 62, "kind": "fish"},
+	"tidewater_snapper": {"name": "Tidewater Snapper", "desc": "Saltwater ocean snapper sought after by coastal chefs.", "price": 72, "sell": 36, "kind": "fish"},
+	"solara_sturgeon": {"name": "Solara Sturgeon", "desc": "Armored ancient river & lake giant — a legendary Trophy catch!", "price": 220, "sell": 110, "kind": "fish"},
 	# 20 Progressive Woodcutting Axes (Lv. 1 -> Lv. 95)
 	"flintstone_axe":    {"name": "Flintstone Hatchet",     "desc": "Tier 1 Axe (Lv. 1) — Hand-lashed starter hatchet. Unlocks Woodcutting across Solara.", "price": 0, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 1, "unique_tool": true},
 	"copperwood_axe":    {"name": "Copperwood Hatchet",     "desc": "Tier 2 Axe (Lv. 5) — 1.06x chop speed, +2% bonus double-log odds.", "price": 130, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 5, "unique_tool": true},
@@ -385,7 +390,7 @@ const ITEMS_DB: Dictionary = {
 	"grandmaster_axe":   {"name": "Grandmaster Aether Axe", "desc": "Tier 17 Axe (Lv. 80) — Violet-gold Aether aura • 2.00x chop speed, +32% double logs.", "price": 30000, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 80, "unique_tool": true},
 	"elderwood_axe":     {"name": "Elderwood Titan Axe",    "desc": "Tier 18 Axe (Lv. 85) — Worldtree emerald rune aura • 2.08x chop speed, +35% double logs.", "price": 39000, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 85, "unique_tool": true},
 	"celestial_axe":     {"name": "Celestial Star Axe",     "desc": "Tier 19 Axe (Lv. 90) — Orbiting starlight aura • 2.16x chop speed, +38% double logs.", "price": 50000, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 90, "unique_tool": true},
-	"solara_apex_axe":   {"name": "Solara Apex Axe",        "desc": "Tier 20 Axe (Lv. 95) — APEX PASSIVE: 2.25x chop speed, +42% double logs & +25% Forest Cache odds!", "price": 64000, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 95, "unique_tool": true},
+	"solara_apex_axe":   {"name": "Solara Apex Axe",        "desc": "Tier 20 Axe (Lv. 95) — APEX PASSIVE: 2.25x chop speed, +42% double logs & +11.5% Forest Cache odds (15% total)!", "price": 64000, "sell": 0, "kind": "tool", "tool_kind": "woodcutting_axe", "min_woodcutting_level": 95, "unique_tool": true},
 	# 7 Timber Logs (Sorted cleanly in Explorer's Pack -> Fish & Loot, sellable to Carpenter Rowan!)
 	"birch_logs":      {"name": "Birch Logs",              "desc": "Pale meadow birch timber — burns cleanly for campfires or sells to Carpenter Rowan.", "price": 12, "sell": 6, "kind": "log"},
 	"oak_logs":        {"name": "Sunmeadow Oak Logs",      "desc": "Sturdy golden-grained oak timber prized by village carpenters.", "price": 28, "sell": 14, "kind": "log"},
@@ -511,17 +516,29 @@ func consume_item(item_id: String, qty: int = 1) -> bool:
 # ==============================================================================
 # SOLARA 1-99 EXPONENTIAL SKILL XP CURVE (Fast Lv. 1-6, doubling every ~7.05 lvls)
 # ==============================================================================
+var _xp_table_cache: PackedInt64Array = PackedInt64Array()
+
+func _ensure_xp_table() -> void:
+	if _xp_table_cache.size() >= 100:
+		return
+	_xp_table_cache.resize(100)
+	_xp_table_cache[0] = 0
+	_xp_table_cache[1] = 0
+	var total: float = 0.0
+	for i in range(1, 99):
+		total += floor(86.0 * pow(2.0, float(i - 1) / 7.05) + float(i) * 4.5)
+		_xp_table_cache[i + 1] = int(total)
+
 func xp_for_level(lvl: int) -> int:
 	if lvl <= 1:
 		return 0
-	var total: float = 0.0
-	for i in range(1, mini(99, lvl)):
-		total += floor(86.0 * pow(2.0, float(i - 1) / 7.05) + float(i) * 4.5)
-	return int(total)
+	_ensure_xp_table()
+	return int(_xp_table_cache[clampi(lvl, 1, 99)])
 
 func level_for_xp(xp_val: int) -> int:
+	_ensure_xp_table()
 	var lvl := 1
-	while lvl < 99 and xp_val >= xp_for_level(lvl + 1):
+	while lvl < 99 and xp_val >= int(_xp_table_cache[lvl + 1]):
 		lvl += 1
 	return lvl
 
@@ -839,6 +856,20 @@ func gain_wildkin_xp(wk: Dictionary, amount: int) -> bool:
 	state_changed.emit()
 	return leveled
 
+func can_use_tool(item_id: String) -> Dictionary:
+	if item_id.is_empty() or int(inventory.get(item_id, 0)) <= 0:
+		return {"ok": false, "skill": "", "req_lvl": 0, "cur_lvl": 0}
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	var req_fish := int(meta.get("min_fishing_level", 0))
+	if req_fish > 0:
+		var cur_f := int(skills.get("fishing", {}).get("level", 1))
+		return {"ok": cur_f >= req_fish, "skill": "Fishing", "req_lvl": req_fish, "cur_lvl": cur_f}
+	var req_wc := int(meta.get("min_woodcutting_level", 0))
+	if req_wc > 0:
+		var cur_w := int(skills.get("woodcutting", {}).get("level", 1))
+		return {"ok": cur_w >= req_wc, "skill": "Woodcutting", "req_lvl": req_wc, "cur_lvl": cur_w}
+	return {"ok": true, "skill": "", "req_lvl": 0, "cur_lvl": 0}
+
 func has_any_fishing_rod() -> bool:
 	for rod in FISHING_ROD_TIERS:
 		if int(inventory.get(str(rod["id"]), 0)) > 0:
@@ -847,16 +878,18 @@ func has_any_fishing_rod() -> bool:
 
 func get_best_fishing_rod() -> Dictionary:
 	var best: Dictionary = {}
+	var f_lvl := int(skills.get("fishing", {}).get("level", 1))
 	for rod in FISHING_ROD_TIERS:
-		if int(inventory.get(str(rod["id"]), 0)) > 0:
+		if int(inventory.get(str(rod["id"]), 0)) > 0 and f_lvl >= int(rod.get("min_level", 1)):
 			if best.is_empty() or int(rod["tier"]) > int(best["tier"]):
 				best = rod
 	return best
 
 func get_equipped_fishing_rod() -> Dictionary:
 	if not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) > 0:
+		var f_lvl := int(skills.get("fishing", {}).get("level", 1))
 		for rod in FISHING_ROD_TIERS:
-			if str(rod["id"]) == active_tool_id:
+			if str(rod["id"]) == active_tool_id and f_lvl >= int(rod.get("min_level", 1)):
 				return rod
 	return {}
 
@@ -871,16 +904,18 @@ func has_any_woodcutting_axe() -> bool:
 
 func get_best_woodcutting_axe() -> Dictionary:
 	var best: Dictionary = {}
+	var wc_lvl := int(skills.get("woodcutting", {}).get("level", 1))
 	for axe in WOODCUTTING_AXE_TIERS:
-		if int(inventory.get(str(axe["id"]), 0)) > 0:
+		if int(inventory.get(str(axe["id"]), 0)) > 0 and wc_lvl >= int(axe.get("min_level", 1)):
 			if best.is_empty() or int(axe["tier"]) > int(best["tier"]):
 				best = axe
 	return best
 
 func get_equipped_woodcutting_axe() -> Dictionary:
 	if not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) > 0:
+		var wc_lvl := int(skills.get("woodcutting", {}).get("level", 1))
 		for axe in WOODCUTTING_AXE_TIERS:
-			if str(axe["id"]) == active_tool_id:
+			if str(axe["id"]) == active_tool_id and wc_lvl >= int(axe.get("min_level", 1)):
 				return axe
 	return {}
 
@@ -889,6 +924,8 @@ func is_woodcutting_axe_equipped() -> bool:
 
 func get_active_tool_kind() -> String:
 	if active_tool_id.is_empty() or int(inventory.get(active_tool_id, 0)) <= 0:
+		return ""
+	if not bool(can_use_tool(active_tool_id).get("ok", false)):
 		return ""
 	for rod in FISHING_ROD_TIERS:
 		if str(rod["id"]) == active_tool_id:
@@ -909,6 +946,11 @@ func toggle_active_tool(item_id: String) -> bool:
 		active_tool_id = ""
 		save_game()
 		state_changed.emit()
+		return false
+	var chk := can_use_tool(item_id)
+	if not bool(chk.get("ok", false)):
+		var m_name := str(ITEMS_DB.get(item_id, {}).get("name", item_id))
+		toast_requested.emit("Requires %s Level %d to equip %s (currently Lv.%d)!" % [str(chk["skill"]), int(chk["req_lvl"]), m_name, int(chk["cur_lvl"])])
 		return false
 	active_tool_id = item_id
 	save_game()
@@ -933,13 +975,13 @@ func get_trophy_fish_chance(fishing_lvl: int, rod_data: Dictionary = {}, bait_id
 	if bait_id == "none":
 		return 0.005 # Bare hook accidental snag: virtually never yields a Trophy — use real bait!
 	# Authentic Lv. 1-99 + 20-Rod + 10-Bait Trophy Curve:
-	# Rare & meaningful for rookies (~1.4%-2.6% at Lv.1 Reed Rod), scaling cleanly up to ~32% for Lv.99 Solara Apex Anglers!
+	# Rare & meaningful for rookies (~1.9%-2.6% at Lv.1 Reed Rod), scaling cleanly up to 35.4% for Lv.99 Solara Apex + Spoon!
 	var lvl_norm := clampf(float(maxi(1, fishing_lvl) - 1) / 98.0, 0.0, 1.0)
 	var lvl_bonus := 0.070 * pow(lvl_norm, 0.88)
 	var rod_bonus := float(rod_data.get("trophy_bonus", 0.0))
 	var b_def: Dictionary = FISHING_BAIT_DEFS.get(bait_id, FISHING_BAIT_DEFS["none"])
 	var bait_bonus := float(b_def.get("trophy_bonus", 0.0))
-	return clampf(0.014 + lvl_bonus + rod_bonus + bait_bonus, 0.014, 0.34)
+	return clampf(0.014 + lvl_bonus + rod_bonus + bait_bonus, 0.014, 0.36)
 
 func get_high_tier_fish_boost(habitat: String, fishing_lvl: int, rod_data: Dictionary = {}, bait_id: String = "none") -> float:
 	if bait_id == "none":
@@ -966,17 +1008,22 @@ func roll_caught_fish(habitat: String, fishing_lvl: int, rod_data: Dictionary = 
 	if pool.is_empty():
 		pool.append(FISH_SPECIES_DB["sunmeadow_minnow"])
 
-	# Mystery Pool: Lower-level fish ALWAYS remain possible, while Fishing Rod (primary) & Bait (secondary + habitat synergy)
-	# significantly raise the odds of hooking higher-level species!
+	# Mystery Pool: Lower-level fish ALWAYS remain possible, while Fishing Rod (primary), Bait high-tier boost + habitat synergy,
+	# and Bait favorite-species affinity all stack cleanly without saturating!
 	var total_boost := get_high_tier_fish_boost(eff_hab, fishing_lvl, rod_data, bait_id)
+	var b_def: Dictionary = FISHING_BAIT_DEFS.get(bait_id, FISHING_BAIT_DEFS["none"])
+	var fav_species: Array = b_def.get("fav_species", [])
+	var fav_mult: float = float(b_def.get("fav_mult", 1.0))
+	var low_trim_floor := 1.0 / (1.0 + total_boost * 0.22)
 	var total_w := 0.0
 	var weights: Array[float] = []
 	for f in pool:
 		var min_lvl := float(int(f["min_level"]))
 		var tier_factor := clampf(min_lvl / 85.0, 0.0, 1.0)
 		var high_mult := 1.0 + total_boost * pow(tier_factor, 1.15)
-		var low_trim := lerpf(1.0, maxf(0.32, 1.0 - total_boost * 0.085), 1.0 - tier_factor)
-		var w := float(f["weight"]) * high_mult * low_trim
+		var low_trim := lerpf(1.0, low_trim_floor, 1.0 - tier_factor)
+		var sp_affinity := fav_mult if (str(f["id"]) in fav_species) else 1.0
+		var w := float(f["weight"]) * high_mult * low_trim * sp_affinity
 		weights.append(w)
 		total_w += w
 
@@ -1119,7 +1166,7 @@ func buy_daily_tackle_fish(slot: Dictionary) -> Dictionary:
 		"is_trophy": false,
 		"sell_gold": int(slot["sell_gold"]),
 	}
-	add_caught_fish(fish_entry)
+	add_caught_fish(fish_entry, false)
 	save_game()
 	state_changed.emit()
 	return {"ok": true, "fish": fish_entry, "price": price}
@@ -1137,7 +1184,7 @@ func _sync_fish_inventory_counts() -> void:
 		elif inventory.has(sp_id):
 			inventory.erase(sp_id)
 
-func add_caught_fish(catch_res: Dictionary) -> Dictionary:
+func add_caught_fish(catch_res: Dictionary, record_as_caught: bool = true) -> Dictionary:
 	var sp_id := str(catch_res.get("species_id", "sunmeadow_minnow"))
 	var wt_lb := float(catch_res.get("weight_lb", 0.25))
 	var len_in := float(catch_res.get("length_in", 4.0))
@@ -1160,14 +1207,16 @@ func add_caught_fish(catch_res: Dictionary) -> Dictionary:
 	mark_item_recent(sp_id)
 
 	var rec: Dictionary = fish_records.get(sp_id, {"max_lb": 0.0, "max_in": 0.0, "caught_count": 0, "trophy_count": 0})
-	var prev_max := float(rec.get("max_lb", 0.0))
-	var is_new_record := (prev_max > 0.0 and wt_lb > prev_max)
-	rec["max_lb"] = maxf(prev_max, wt_lb)
-	rec["max_in"] = maxf(float(rec.get("max_in", 0.0)), len_in)
-	rec["caught_count"] = int(rec.get("caught_count", 0)) + 1
-	if is_trophy:
-		rec["trophy_count"] = int(rec.get("trophy_count", 0)) + 1
-	fish_records[sp_id] = rec
+	var is_new_record := false
+	if record_as_caught:
+		var prev_max := float(rec.get("max_lb", 0.0))
+		is_new_record = (prev_max > 0.0 and wt_lb > prev_max)
+		rec["max_lb"] = maxf(prev_max, wt_lb)
+		rec["max_in"] = maxf(float(rec.get("max_in", 0.0)), len_in)
+		rec["caught_count"] = int(rec.get("caught_count", 0)) + 1
+		if is_trophy:
+			rec["trophy_count"] = int(rec.get("trophy_count", 0)) + 1
+		fish_records[sp_id] = rec
 	state_changed.emit()
 	return {"entry": entry, "is_new_record": is_new_record, "record": rec}
 
@@ -1317,6 +1366,45 @@ func sell_all_regular_fish() -> Dictionary:
 	caught_fish = kept
 	gold += total_g
 	_sync_fish_inventory_counts()
+	save_game()
+	state_changed.emit()
+	return {"count": count, "gold": total_g}
+
+func get_timber_summary() -> Dictionary:
+	var count := 0
+	var total_gold := 0
+	for item_id in inventory.keys():
+		var qty := int(inventory[item_id])
+		if qty <= 0 or not ITEMS_DB.has(item_id):
+			continue
+		var meta: Dictionary = ITEMS_DB[item_id]
+		if str(meta.get("kind", "")) == "log":
+			var sv := int(meta.get("sell", 0))
+			if sv > 0:
+				count += qty
+				total_gold += sv * qty
+	return {"count": count, "gold": total_gold}
+
+func sell_all_timber() -> Dictionary:
+	var count := 0
+	var total_g := 0
+	var to_erase: Array[String] = []
+	for item_id in inventory.keys():
+		var qty := int(inventory[item_id])
+		if qty <= 0 or not ITEMS_DB.has(item_id):
+			continue
+		var meta: Dictionary = ITEMS_DB[item_id]
+		if str(meta.get("kind", "")) == "log":
+			var sv := int(meta.get("sell", 0))
+			if sv > 0:
+				count += qty
+				total_g += sv * qty
+				to_erase.append(str(item_id))
+	if count <= 0:
+		return {"count": 0, "gold": 0}
+	for lid in to_erase:
+		inventory.erase(lid)
+	gold += total_g
 	save_game()
 	state_changed.emit()
 	return {"count": count, "gold": total_g}
@@ -1522,6 +1610,8 @@ func load_game() -> bool:
 		if typeof(skills[sk_key]) == TYPE_DICTIONARY:
 			var sk_xp := int(skills[sk_key].get("xp", 0))
 			skills[sk_key]["level"] = level_for_xp(sk_xp)
+	if not active_tool_id.is_empty() and not bool(can_use_tool(active_tool_id).get("ok", false)):
+		active_tool_id = ""
 	for cf_entry in caught_fish:
 		var sid := str(cf_entry.get("species_id", ""))
 		if FISH_SPECIES_DB.has(sid):

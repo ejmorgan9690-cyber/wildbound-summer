@@ -122,6 +122,8 @@ var _battle_menu_tab: String = "skills" # "skills" | "bag" | "party"
 var _battle_busy: bool = false
 var _battle_aether_charge: int = 25
 var _battle_surge_armed: bool = false
+var _battle_bonus_gold: int = 0
+var _battle_encounter_source: String = "grass"
 var _battle_prism_state: String = "none" # "none" | "shaking" | "caught"
 var _battle_anim_t: float = 0.0
 var _battle_p_lunge: float = 0.0
@@ -657,6 +659,13 @@ func _refresh_top_bar() -> void:
 			_top_tool_btn.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.08), brd, 9, 2))
 	if _xp_tracker_panel != null:
 		_xp_tracker_panel.position.y = 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
+	# Live-sync Fishing Rod & Bait stats if the player swaps rods/baits in Bag while idle-fishing!
+	if _fish_active:
+		var eq_rod := GameState.get_equipped_fishing_rod()
+		if not eq_rod.is_empty():
+			_fish_rod_data = eq_rod
+		_refresh_fishing_bait_buttons()
+		_refresh_fishing_header()
 
 # ==============================================================================
 # BOTTOM INTERACTION PROMPT & PARCHMENT SCROLL TOAST
@@ -988,8 +997,8 @@ func _show_mini_xp_tracker(skill_id: String) -> void:
 	var cur_base := GameState.xp_for_level(lvl)
 	var next_req := GameState.xp_for_level(mini(99, lvl + 1))
 	var span := maxf(1.0, float(next_req - cur_base))
-	var pct := clampf(float(xp - cur_base) / span * 100.0, 0.0, 100.0)
-	var rem := maxi(0, next_req - xp)
+	var pct := 100.0 if lvl >= 99 else clampf(float(xp - cur_base) / span * 100.0, 0.0, 100.0)
+	var rem := 0 if lvl >= 99 else maxi(0, next_req - xp)
 
 	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else Color(0.94, 0.72, 0.28)))
 	_xp_tracker_panel.position.y = 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
@@ -1589,8 +1598,45 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 		var cmeta: Dictionary = _pack_category_meta(cat)
 		var kind: String = str(meta["kind"])
 
-		# Smart Species Stack for Regular Fish (grouped cleanly + expandable individual weights & Personal Best!)
+		# Smart Species Stack for Fish (in All tab also show Trophy fish so nothing counted in All is hidden!)
 		if kind == "fish":
+			if _pack_active_tab == "all":
+				var sp_trophies := GameState.get_fish_by_species(item_id, true, false)
+				for tf in sp_trophies:
+					var twt := float(tf["weight_lb"])
+					var tlen := float(tf["length_in"])
+					var tgold := int(tf["sell_gold"])
+					var twt_str := ("%.2f lb" % twt) if twt < 1.0 else ("%.1f lb" % twt)
+					var tcard := PanelContainer.new()
+					tcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.24, 0.19, 0.09, 0.96), Color(1.0, 0.84, 0.28), 9, 2))
+					_window_body.add_child(tcard)
+					var trow := HBoxContainer.new()
+					trow.add_theme_constant_override("separation", 12)
+					tcard.add_child(trow)
+					var t_icf := PanelContainer.new()
+					t_icf.custom_minimum_size = Vector2(48, 48)
+					t_icf.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.11, 0.06), Color(1.0, 0.84, 0.30), 8, 1))
+					trow.add_child(t_icf)
+					var t_ic := TextureRect.new()
+					t_ic.custom_minimum_size = Vector2(38, 38)
+					t_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					t_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					t_ic.texture = GameState.get_item_icon(item_id)
+					t_icf.add_child(t_ic)
+					var tinfo := VBoxContainer.new()
+					tinfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					tinfo.add_theme_constant_override("separation", 3)
+					trow.add_child(tinfo)
+					var ttitle := Label.new()
+					ttitle.text = "★ TROPHY %s   •   %s  •  %.1f\"   (Value: %d G)" % [str(tf["name"]), twt_str, tlen, tgold]
+					ttitle.add_theme_font_size_override("font_size", 14)
+					ttitle.add_theme_color_override("font_color", Color(1.0, 0.94, 0.62))
+					tinfo.add_child(ttitle)
+					var tsub := Label.new()
+					tsub.text = "Protected Trophy catch — kept safe from 'Sell All Regular Fish'."
+					tsub.add_theme_font_size_override("font_size", 11)
+					tsub.add_theme_color_override("font_color", Color(0.92, 0.84, 0.62))
+					tinfo.add_child(tsub)
 			var regs := GameState.get_fish_by_species(item_id, false, true)
 			if regs.is_empty():
 				continue
@@ -1755,7 +1801,12 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 			var tool_name: String = str(meta["name"])
 			var tool_is_axe := (str(meta.get("tool_kind", "")) == "woodcutting_axe")
 			var is_equipped_tool := (GameState.active_tool_id == item_id)
-			var tool_btn := _make_btn("Equipped (Stow)" if is_equipped_tool else "Equip Tool", Color(0.20, 0.44, 0.24) if is_equipped_tool else Color(0.46, 0.34, 0.14))
+			var tool_chk := GameState.can_use_tool(item_id)
+			var tool_locked := not bool(tool_chk.get("ok", true))
+			var btn_label := "Equipped (Stow)" if is_equipped_tool else (("%s Lv.%d" % [str(tool_chk["skill"]), int(tool_chk["req_lvl"])]) if tool_locked else "Equip Tool")
+			var btn_bg := Color(0.20, 0.44, 0.24) if is_equipped_tool else (Color(0.32, 0.22, 0.20) if tool_locked else Color(0.46, 0.34, 0.14))
+			var tool_btn := _make_btn(btn_label, btn_bg)
+			tool_btn.disabled = tool_locked
 			tool_btn.pressed.connect(func():
 				var now_on := GameState.toggle_active_tool(tool_cap)
 				AudioManager.confirm()
@@ -1764,7 +1815,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 						show_toast("%s equipped! Click any timber tree (Birch, Oak, Pine, Willow, Ironbark, Yew, Aetherwood) to chop." % tool_name)
 					else:
 						show_toast("%s equipped! Click an active rippling fishing spot in the river." % tool_name)
-				else:
+				elif not tool_locked:
 					show_toast("Stowed %s back in your pack." % tool_name)
 				open_pack_modal(_pack_active_tab)
 			)
@@ -1853,14 +1904,18 @@ func open_skills_modal(silent: bool = false) -> void:
 
 		var bar := ProgressBar.new()
 		bar.min_value = 0.0
-		bar.max_value = maxf(1.0, float(next_xp - cur_base))
-		bar.value = float(xp - cur_base)
+		if lvl >= 99:
+			bar.max_value = 100.0
+			bar.value = 100.0
+		else:
+			bar.max_value = maxf(1.0, float(next_xp - cur_base))
+			bar.value = float(xp - cur_base)
 		bar.custom_minimum_size = Vector2(0, 16)
-		_style_bar(bar, Color(0.90, 0.68, 0.18))
+		_style_bar(bar, Color(0.96, 0.78, 0.22) if lvl >= 99 else Color(0.90, 0.68, 0.18))
 		v.add_child(bar)
 
 		var l2 := Label.new()
-		l2.text = "XP: %d  (Next Lv: %d XP)" % [xp, maxi(0, next_xp - xp)]
+		l2.text = ("XP: %d  •  ★ MAX LEVEL (99)" % xp) if lvl >= 99 else ("XP: %d  (Next Lv: %d XP)" % [xp, maxi(0, next_xp - xp)])
 		l2.add_theme_font_size_override("font_size", 12)
 		v.add_child(l2)
 
@@ -2269,6 +2324,33 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 						open_shop_modal(shop_title, stock_ids, "sell")
 				)
 				bh.add_child(bbtn)
+		elif is_timber_shop:
+			var tim_sum := GameState.get_timber_summary()
+			if int(tim_sum["count"]) > 0:
+				var tbulk_bar := PanelContainer.new()
+				tbulk_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.22, 0.12, 0.96), Color(0.56, 0.86, 0.42), 10, 2))
+				_window_body.add_child(tbulk_bar)
+				_window_body.move_child(tbulk_bar, grid.get_index())
+				var tbh := HBoxContainer.new()
+				tbh.add_theme_constant_override("separation", 12)
+				tbulk_bar.add_child(tbh)
+				var tbl := Label.new()
+				tbl.text = "Quick Sell Timber: %d Cut Logs across all wood tiers (Total payout: %d G)" % [int(tim_sum["count"]), int(tim_sum["gold"])]
+				tbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				tbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+				tbl.add_theme_font_size_override("font_size", 13)
+				tbl.add_theme_color_override("font_color", Color(0.90, 0.98, 0.86))
+				tbh.add_child(tbl)
+				var tbbtn := _make_btn("Sell All Timber (+%dG)" % int(tim_sum["gold"]), Color(0.22, 0.48, 0.24))
+				tbbtn.custom_minimum_size = Vector2(180, 34)
+				tbbtn.pressed.connect(func():
+					var res := GameState.sell_all_timber()
+					if int(res["count"]) > 0:
+						_play_xp_chime(true)
+						show_toast("Sold %d logs to Carpenter Rowan for %d G!" % [int(res["count"]), int(res["gold"])])
+						open_shop_modal(shop_title, stock_ids, "sell")
+				)
+				tbh.add_child(tbbtn)
 		elif GameState.caught_fish.size() > 0:
 			var tip_bar := PanelContainer.new()
 			tip_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.16, 0.14, 0.10, 0.92), Color(0.68, 0.56, 0.30), 10, 1))
@@ -2533,7 +2615,12 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			empty_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.17, 0.13, 0.09, 0.90), Color(0.52, 0.42, 0.24), 10, 1))
 			_window_body.add_child(empty_card)
 			var none_l := Label.new()
-			none_l.text = "No fish or surplus bait to sell right now — cast a line in Sunmeadow River to reel in your catch!" if is_tackle_shop else "No matching goods to sell here — shake fruit trees or visit Hook & Line Tackle to sell fish!"
+			if is_tackle_shop:
+				none_l.text = "No fish or surplus bait to sell right now — cast a line in Sunmeadow River to reel in your catch!"
+			elif is_timber_shop:
+				none_l.text = "No cut timber to sell right now — equip a Woodcutting Axe and chop nearby Birch, Oak, Pine, Willow, Ironbark, Yew, or Aetherwood trees!"
+			else:
+				none_l.text = "No matching goods to sell here — shake fruit trees or visit Hook & Line Tackle to sell fish!"
 			none_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			none_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 			none_l.add_theme_color_override("font_color", Color(0.80, 0.76, 0.66))
@@ -2615,7 +2702,8 @@ func _build_woodcutting_overlay() -> void:
 	_wc_panel = PanelContainer.new()
 	_wc_panel.name = "ContinuousWoodcuttingDock"
 	_wc_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_wc_panel.offset_left = -436
+	_wc_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_wc_panel.offset_left = -496
 	_wc_panel.offset_right = -14
 	_wc_panel.offset_top = 84
 	_wc_panel.offset_bottom = 84
@@ -2628,6 +2716,7 @@ func _build_woodcutting_overlay() -> void:
 	_wc_panel.add_child(v)
 
 	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
 	v.add_child(hdr)
 	var hdr_l := VBoxContainer.new()
 	hdr_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2635,13 +2724,17 @@ func _build_woodcutting_overlay() -> void:
 	hdr.add_child(hdr_l)
 
 	_wc_title_lbl = Label.new()
-	_wc_title_lbl.text = "CHOPPING MEADOW BIRCH • WOODCUTTING LV. 1"
+	_wc_title_lbl.text = "MEADOW BIRCH • WOODCUTTING LV. 1"
+	_wc_title_lbl.clip_text = true
+	_wc_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_wc_title_lbl.add_theme_font_size_override("font_size", 14)
 	_wc_title_lbl.add_theme_color_override("font_color", Color(0.92, 0.98, 0.86))
 	hdr_l.add_child(_wc_title_lbl)
 
 	_wc_axe_lbl = Label.new()
 	_wc_axe_lbl.text = "Flintstone Hatchet"
+	_wc_axe_lbl.clip_text = true
+	_wc_axe_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_wc_axe_lbl.add_theme_font_size_override("font_size", 12)
 	_wc_axe_lbl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.42))
 	hdr_l.add_child(_wc_axe_lbl)
@@ -2680,8 +2773,15 @@ func set_woodcutting_dock(active: bool, tree_name: String = "", axe_name: String
 	if not active:
 		return
 	var wc_lvl := int(GameState.skills.get("woodcutting", {}).get("level", 1))
-	_wc_title_lbl.text = "CHOPPING %s • WOODCUTTING LV. %d" % [tree_name.to_upper(), wc_lvl]
-	_wc_axe_lbl.text = "Active Tool: %s" % axe_name
+	var axe := GameState.get_equipped_woodcutting_axe()
+	_wc_title_lbl.text = "%s • WOODCUTTING LV. %d" % [tree_name.to_upper(), wc_lvl]
+	if not axe.is_empty():
+		var spd := float(axe.get("chop_speed", 1.0))
+		var dbl := int(round(float(axe.get("double_log", 0.0)) * 100.0))
+		var cache_pct := (0.035 + float(axe.get("cache_bonus", 0.0))) * 100.0
+		_wc_axe_lbl.text = "%s (T%d) • %.2fx Speed • %d%% Double • %.1f%% Cache" % [str(axe.get("name", axe_name)), int(axe.get("tier", 1)), spd, dbl, cache_pct]
+	else:
+		_wc_axe_lbl.text = "Active Tool: %s" % axe_name
 	_wc_progress_bar.value = clampf(progress, 0.0, 1.0)
 	_wc_status_lbl.text = "Timber remaining: ~%d  •  Session: %d logs chopped" % [maxi(1, logs_left), session_logs]
 
@@ -2848,8 +2948,9 @@ func _get_fishing_bite_chance() -> float:
 	var b_def: Dictionary = GameState.FISHING_BAIT_DEFS.get(bait_id, GameState.FISHING_BAIT_DEFS["none"])
 	var bait_bonus: float = float(b_def.get("bite_bonus", 0.0))
 	var hab_bonus: float = 0.04 if (_fish_habitat in b_def.get("habitats", [])) else 0.0
-	var chance := 0.56 + float(maxi(0, lvl - 1)) * 0.0022 + rod_bonus + bait_bonus + hab_bonus
-	return clampf(chance, 0.56, 0.97)
+	var lvl_bonus: float = float(maxi(0, lvl - 1)) / 98.0 * 0.12
+	var chance := 0.50 + lvl_bonus + rod_bonus + bait_bonus + hab_bonus
+	return clampf(chance, 0.50, 0.98)
 
 func _get_fishing_cycle_duration() -> float:
 	var lvl: int = int(GameState.skills["fishing"]["level"])
@@ -2871,6 +2972,8 @@ func _refresh_fishing_header() -> void:
 	if bait_id == "none":
 		var snag_tag := "Apex Snag %d%% (No Bait)" if str(_fish_rod_data.get("id", "")) == "solara_apex_rod" else "Snag %d%% (No Bait!)"
 		_fish_rod_lbl.text = "%s (T%d) • %s • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, snag_tag % bite_pct, trophy_pct, caught_str]
+	elif bait_id == "aether_bait":
+		_fish_rod_lbl.text = "%s (T%d) • Bite %d%% • 100%% Water Wildkin%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, caught_str]
 	else:
 		_fish_rod_lbl.text = "%s (T%d) • Bite %d%% • Rare+ +%d%% • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, high_pct, trophy_pct, caught_str]
 	_fish_rod_lbl.add_theme_color_override("font_color", _fish_rod_data.get("accent", Color(0.50, 0.88, 1.0)))
@@ -3099,13 +3202,13 @@ func _resolve_fishing_catch() -> void:
 		GameState.flags["caught_first_fish"] = true
 		var xp_gain: int = 28 + mini(24, lvl * 3)
 		var bonus_gold := 0
-		if randf() < minf(0.26, 0.08 + float(lvl) * 0.025):
-			bonus_gold = 35 + lvl * 18
-			GameState.gold += bonus_gold
+		var pouch_chance := 0.08 + float(maxi(0, lvl - 1)) / 98.0 * 0.18
+		if randf() < pouch_chance:
+			bonus_gold = 20 + lvl * 4
 		GameState.add_skill_xp("fishing", xp_gain)
 		GameState.save_game()
 		var wk_lvl := randi_range(int(picked_w["min_l"]), int(picked_w["max_l"]))
-		var extra_g := ("  •  +%dG sunken pouch!" % bonus_gold) if bonus_gold > 0 else ""
+		var extra_g := ("  •  Carrying %dG sunken pouch!" % bonus_gold) if bonus_gold > 0 else ""
 		AudioManager.fish_catch(true)
 		fishing_catch_visual.emit(sp_id, true, true)
 		_refresh_fishing_bait_buttons()
@@ -3124,7 +3227,7 @@ func _resolve_fishing_catch() -> void:
 			Color(0.08, 0.20, 0.34, 0.98)
 		)
 		_fish_status.text = "A wild %s burst out of the ripples! Entering battle..." % sp_name
-		_fish_pending_wildkin = {"species_id": sp_id, "level": wk_lvl, "name": sp_name, "extra_g": extra_g}
+		_fish_pending_wildkin = {"species_id": sp_id, "level": wk_lvl, "name": sp_name, "extra_g": extra_g, "bonus_gold": bonus_gold}
 		_fish_phase = "wildkin_leap"
 		_fish_wait_timer = 0.72
 		_fish_progress_bar.value = 100.0
@@ -3692,13 +3795,13 @@ func _build_battle_overlay() -> void:
 	_battle_lvl_body.add_theme_constant_override("separation", 10)
 	_battle_lvl_popup.add_child(_battle_lvl_body)
 
-func start_wild_battle(species_id: String, level: int = 2) -> void:
-	_start_battle_core(species_id, level, false, "", 0, Callable())
+func start_wild_battle(species_id: String, level: int = 2, bonus_gold: int = 0, encounter_source: String = "grass") -> void:
+	_start_battle_core(species_id, level, false, "", bonus_gold, Callable(), encounter_source)
 
 func start_trainer_battle(trainer_name: String, species_id: String, level: int = 4, reward_gold: int = 150, on_complete: Callable = Callable()) -> void:
-	_start_battle_core(species_id, level, true, trainer_name, reward_gold, on_complete)
+	_start_battle_core(species_id, level, true, trainer_name, reward_gold, on_complete, "trainer")
 
-func _start_battle_core(species_id: String, level: int, is_trainer: bool, trainer_name: String, reward_gold: int, on_complete: Callable) -> void:
+func _start_battle_core(species_id: String, level: int, is_trainer: bool, trainer_name: String, reward_gold: int, on_complete: Callable, encounter_source: String = "grass") -> void:
 	if GameState.party.is_empty():
 		show_toast("Bond with a starter Wildkin in the NW Guildhall first!")
 		return
@@ -3714,7 +3817,9 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	close_all_modals(false)
 	_battle_is_trainer = is_trainer
 	_battle_trainer_name = trainer_name
-	_battle_reward_gold = reward_gold
+	_battle_reward_gold = reward_gold if is_trainer else 0
+	_battle_bonus_gold = 0 if is_trainer else maxi(0, reward_gold)
+	_battle_encounter_source = encounter_source
 	_battle_on_complete = on_complete
 	_battle_active_party_idx = first_alive
 	_battle_enemy = GameState.create_wildkin(species_id, level)
@@ -3743,6 +3848,8 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	AudioManager.play_music("battle_trainer" if is_trainer else "battle_wild")
 	if is_trainer:
 		_battle_log.text = "%s sent out %s! Show them your bond!" % [trainer_name, _battle_enemy["name"]]
+	elif _battle_encounter_source == "water":
+		_battle_log.text = "A wild %s burst from the rippling river!" % _battle_enemy["name"]
 	else:
 		_battle_log.text = "A wild %s sprang from the tall grass!" % _battle_enemy["name"]
 	_battle_status_tag.text = ""
@@ -3942,8 +4049,11 @@ func _battle_player_attack(mv: Dictionary) -> void:
 		_battle_surge_armed = false
 		_battle_aether_charge = 0
 	var mult := GameState.type_multiplier(str(mv["type"]), str(_battle_enemy["type"]))
-	var is_crit := randf() < 0.10
-	var base_dmg := (float(mv["power"]) + float(pwk["atk"]) - float(_battle_enemy["def"]) * 0.42) * mult
+	var spd_diff := int(pwk.get("spd", 10)) - int(_battle_enemy.get("spd", 10))
+	var crit_chance := clampf(0.08 + float(spd_diff) * 0.015, 0.05, 0.25)
+	var is_crit := randf() < crit_chance
+	var spd_edge := 1.0 + clampf(float(maxi(0, spd_diff)) * 0.012, 0.0, 0.12)
+	var base_dmg := (float(mv["power"]) + float(pwk["atk"]) - float(_battle_enemy["def"]) * 0.42) * mult * spd_edge
 	if used_surge:
 		base_dmg *= 1.5
 	if is_crit:
@@ -3988,7 +4098,8 @@ func _battle_handle_victory() -> void:
 	var ftw := create_tween().set_parallel(true)
 	ftw.tween_property(_battle_enemy_sprite, "modulate", Color(0.45, 0.45, 0.50, 0.0), 0.52)
 	ftw.tween_property(_battle_enemy_sprite, "scale", _battle_enemy_sprite.scale * Vector2(0.82, 0.38), 0.52)
-	_battle_log.text = "Wild %s fainted!" % _battle_enemy["name"]
+	var enemy_title := ("%s's %s" % [_battle_trainer_name, _battle_enemy["name"]]) if _battle_is_trainer else ("Wild %s" % _battle_enemy["name"])
+	_battle_log.text = "%s fainted!" % enemy_title
 	_battle_flash_vfx(true, "FAINTED!", Color(1.0, 0.36, 0.36))
 	await get_tree().create_timer(0.70).timeout
 	if not _battle_active: return
@@ -3999,7 +4110,8 @@ func _battle_handle_victory() -> void:
 	var old_def := int(pwk["def"])
 	var old_spd := int(pwk["spd"])
 	var xp_gain := (42 + int(_battle_enemy["level"]) * 14) if _battle_is_trainer else (26 + int(_battle_enemy["level"]) * 12)
-	var gold_gain := _battle_reward_gold if (_battle_is_trainer and _battle_reward_gold > 0) else (12 + int(_battle_enemy["level"]) * 5)
+	var gold_gain := _battle_reward_gold if (_battle_is_trainer and _battle_reward_gold > 0) else (12 + int(_battle_enemy["level"]) * 5 + _battle_bonus_gold)
+	_battle_bonus_gold = 0
 	GameState.gold += gold_gain
 	var lvled := GameState.gain_wildkin_xp(pwk, xp_gain)
 	GameState.save_game()
@@ -4069,6 +4181,9 @@ func _battle_throw_prism() -> void:
 	if _battle_is_trainer:
 		_battle_log.text = "You can't bind another Wayfarer's Wildkin!"
 		return
+	if GameState.party.size() >= 6:
+		_battle_log.text = "Your Bond Team is full (6/6)! Make room before binding another Wildkin."
+		return
 	if not GameState.consume_item("aether_prism", 1):
 		_battle_log.text = "No Aether Prisms left! Buy more at the Outfitter Shop."
 		return
@@ -4106,12 +4221,17 @@ func _battle_throw_prism() -> void:
 		_battle_log.text = "★ Gotcha! Wild %s was bound to your Aether Prism!" % _battle_enemy["name"]
 		if GameState.party.size() < 6:
 			GameState.party.append(_battle_enemy.duplicate(true))
+		var pouch_g := _battle_bonus_gold
+		_battle_bonus_gold = 0
+		if pouch_g > 0:
+			GameState.gold += pouch_g
 		GameState.save_game()
 		GameState.state_changed.emit()
 		await get_tree().create_timer(1.05).timeout
 		if not _battle_active: return
 		close_all_modals()
-		show_toast("Bound wild %s in an Aether Prism! Added to your Bond Team!" % _battle_enemy["name"])
+		var pouch_txt := (" (+%dG sunken pouch!)" % pouch_g) if pouch_g > 0 else ""
+		show_toast("Bound wild %s in an Aether Prism! Added to your Bond Team!%s" % [_battle_enemy["name"], pouch_txt])
 		return
 
 	_battle_prism_state = "none"
@@ -4178,9 +4298,12 @@ func _battle_enemy_turn() -> void:
 	var emoves: Array = GameState.SPECIES_DB[_battle_enemy["species_id"]]["moves"]
 	var emv: Dictionary = emoves[randi() % emoves.size()]
 	var mult := GameState.type_multiplier(str(emv["type"]), str(pwk["type"]))
-	var dmg := maxi(2, int(round((float(emv["power"]) + float(_battle_enemy["atk"]) - float(pwk["def"]) * 0.48) * mult * 0.82)))
+	var e_spd_diff := int(_battle_enemy.get("spd", 10)) - int(pwk.get("spd", 10))
+	var e_spd_edge := 1.0 + clampf(float(maxi(0, e_spd_diff)) * 0.010, 0.0, 0.10)
+	var dmg := maxi(2, int(round((float(emv["power"]) + float(_battle_enemy["atk"]) - float(pwk["def"]) * 0.48) * mult * 0.72 * e_spd_edge)))
 
-	_battle_log.text = "Wild %s used %s!" % [_battle_enemy["name"], emv["name"]]
+	var enemy_title := ("%s's %s" % [_battle_trainer_name, _battle_enemy["name"]]) if _battle_is_trainer else ("Wild %s" % _battle_enemy["name"])
+	_battle_log.text = "%s used %s!" % [enemy_title, emv["name"]]
 	var emv_type := str(emv["type"])
 	var e_vfx := BattleVfxScript.resolve_move_vfx(str(emv["name"]), emv_type)
 	_battle_e_lunge = 1.0
@@ -4199,7 +4322,7 @@ func _battle_enemy_turn() -> void:
 	AudioManager.hit(mult > 1.1, e_vfx)
 	var ec := _elem_colors(emv_type)
 	_battle_flash_vfx(false, "-%d" % dmg, ec["border"])
-	_battle_log.text = "Wild %s used %s for %d damage!" % [_battle_enemy["name"], emv["name"], dmg]
+	_battle_log.text = "%s used %s for %d damage!" % [enemy_title, emv["name"], dmg]
 
 	# Auto-eat held berry if HP drops below 50%!
 	var held: String = str(pwk.get("held_item", ""))
@@ -4386,7 +4509,7 @@ func _process(delta: float) -> void:
 				stop_fishing()
 				if not pw.is_empty():
 					show_toast("Hooked a wild %s%s!" % [str(pw["name"]), str(pw.get("extra_g", ""))])
-					start_wild_battle(str(pw["species_id"]), int(pw["level"]))
+					start_wild_battle(str(pw["species_id"]), int(pw["level"]), int(pw.get("bonus_gold", 0)), "water")
 				return
 		elif _fish_phase == "cooldown":
 			_fish_wait_timer -= delta

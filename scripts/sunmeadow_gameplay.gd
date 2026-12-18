@@ -2747,8 +2747,8 @@ func _process_woodcutting(delta: float) -> void:
 		_chop_swing_accum -= swing_dur
 		_chop_swing_hit_done = false
 
-	# Smooth log yield progress (scales cleanly with tree tier, axe speed & Woodcutting level!)
-	var log_time := maxf(0.85, float(def["chop_time"]) / (chop_speed * lvl_bonus))
+	# Smooth log yield progress (scales cleanly with tree tier, axe speed & Woodcutting level — T1..T20 all stay distinct!)
+	var log_time := maxf(0.55, float(def["chop_time"]) / (chop_speed * lvl_bonus))
 	_chop_log_progress += delta / log_time
 	if _chop_log_progress >= 1.0:
 		_chop_log_progress -= 1.0
@@ -2763,23 +2763,28 @@ func _process_woodcutting(delta: float) -> void:
 		if hud != null and hud.has_method("refresh_open_idle_modal"):
 			hud.refresh_open_idle_modal()
 
-		if qty == 2:
-			hud.show_toast("Crisp Split! Chopped 2x %s (+%d Woodcutting XP)!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty])
-
-		# Wildbound-unique Forest Cache drop chance (scales with axe tier!)
-		var cache_odds := 0.035 + float(axe.get("cache_bonus", 0.0)) * 0.25
+		# Wildbound-unique Forest Cache drop chance (3.5% base + exact honest axe cache_bonus, up to 15.0% on T20 Apex!)
+		var cache_odds := 0.035 + float(axe.get("cache_bonus", 0.0))
+		var cache_item_name := ""
 		if randf() < cache_odds:
 			var roll_c := randf()
 			var bonus_id := "crisp_sunapple" if roll_c < 0.50 else ("blossom_peach" if roll_c < 0.80 else "aether_prism")
 			GameState.add_item(bonus_id, 1)
 			AudioManager.pickup()
-			hud.show_toast("Forest Cache! A %s tumbled from the %s branches!" % [str(GameState.ITEMS_DB[bonus_id]["name"]), str(def["name"])])
+			cache_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
 
 		var rem_logs := int(tr["logs_left"]) - 1
 		tr["logs_left"] = rem_logs
 		if rem_logs <= 0:
-			_fell_timber_tree(tr)
+			_fell_timber_tree(tr, cache_item_name)
 			return
+
+		if qty == 2 and not cache_item_name.is_empty():
+			hud.show_toast("Crisp Split (2x %s, +%d XP) & Forest Cache: %s!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty, cache_item_name])
+		elif not cache_item_name.is_empty():
+			hud.show_toast("Forest Cache! A %s tumbled from the %s branches!" % [cache_item_name, str(def["name"])])
+		elif qty == 2:
+			hud.show_toast("Crisp Split! Chopped 2x %s (+%d Woodcutting XP)!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty])
 
 	if hud.has_method("set_woodcutting_dock"):
 		hud.set_woodcutting_dock(true, str(def["name"]), str(axe.get("name", "Woodcutting Axe")), clampf(_chop_log_progress, 0.0, 1.0), int(tr["logs_left"]), _chop_session_logs)
@@ -2835,7 +2840,7 @@ func _play_wood_chop_fx(tr: Dictionary) -> void:
 			chips.queue_free()
 	)
 
-func _fell_timber_tree(tr: Dictionary) -> void:
+func _fell_timber_tree(tr: Dictionary, cache_item_name: String = "") -> void:
 	var def: Dictionary = tr["def"]
 	var sp: Sprite3D = tr["sprite"]
 	var stump_sp: Sprite3D = tr["stump"]
@@ -2851,7 +2856,8 @@ func _fell_timber_tree(tr: Dictionary) -> void:
 	AudioManager.tree_fall()
 	_play_tree_shake_fx(str(tr["id"]), pos_xz, def.get("leaf_col", Color(0.38, 0.76, 0.26)))
 	var log_name := str(GameState.ITEMS_DB.get(str(def["log_id"]), {}).get("name", "Logs"))
-	var felled_msg := "Felled %s — chopped %d× %s! Regrows in %ds." % [str(def["name"]), maxi(1, _chop_session_logs), log_name, int(def["respawn_s"])]
+	var cache_tag := (" (+ Forest Cache: %s!)" % cache_item_name) if not cache_item_name.is_empty() else ""
+	var felled_msg := "Felled %s — chopped %d× %s!%s Regrows in %ds." % [str(def["name"]), maxi(1, _chop_session_logs), log_name, cache_tag, int(def["respawn_s"])]
 	_stop_woodcutting(felled_msg)
 
 	if stump_sp != null and is_instance_valid(stump_sp):
