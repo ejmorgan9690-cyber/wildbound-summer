@@ -1,6 +1,6 @@
-﻿{
+{
     "active_bait_id":  "river_worm",
-    "active_tool_id":  "flintstone_axe",
+    "active_tool_id":  "solara_apex_sickle",
     "caught_fish":  [
                         {
                             "is_trophy":  false,
@@ -792,7 +792,27 @@
                       "tidewater_snapper":  1,
                       "timberwright_axe":  1.0,
                       "tinbronze_axe":  1.0,
-                      "willow_rod":  1.0
+                      "willow_rod":  1.0,
+                      "flint_sickle":  1,
+                      "copperwood_sickle":  1,
+                      "tinbronze_sickle":  1,
+                      "forgediron_sickle":  1,
+                      "temperedsteel_sickle":  1,
+                      "herbalist_sickle":  1,
+                      "deepiron_sickle":  1,
+                      "silverleaf_sickle":  1,
+                      "gildedbrass_sickle":  1,
+                      "amberbloom_sickle":  1,
+                      "cobalt_sickle":  1,
+                      "crimsonbriar_sickle":  1,
+                      "sylvan_sickle":  1,
+                      "starforged_sickle":  1,
+                      "stormglass_sickle":  1,
+                      "sunforged_sickle":  1,
+                      "grandmaster_sickle":  1,
+                      "elderbloom_sickle":  1,
+                      "celestial_sickle":  1,
+                      "solara_apex_sickle":  1
                   },
     "item_recent_counter":  16,
     "item_recent_seq":  {
@@ -808,7 +828,7 @@
     "player_name":  "EJ",
     "rank":  "Unbound",
     "return_world_pos":  "Vector3(-1.0681812, 0.0008392902, 5.829256)",
-    "saved_at_unix":  1797609098.65,
+    "saved_at_unix":  1797634703,
     "skills":  {
                    "fishing":  {
                                    "level":  99,
@@ -817,10 +837,10 @@
                                    "xp":  12753625.0
                                },
                    "harvesting":  {
-                                      "level":  3,
+                                      "level":  99,
                                       "name":  "Harvesting",
                                       "unlocked":  true,
-                                      "xp":  296
+                                      "xp":  12753625
                                   },
                    "mining":  {
                                   "level":  1,

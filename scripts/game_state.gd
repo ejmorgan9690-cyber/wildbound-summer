@@ -42,6 +42,7 @@ var inventory: Dictionary = {
 	"herb_tonic": 3,
 	"crisp_sunapple": 2,
 	"flintstone_axe": 1,
+	"flint_sickle": 1,
 }
 # Individual Caught Fish Tracker (preserves exact weight, length, ★ Trophy status & exact Gold per fish!)
 var caught_fish: Array[Dictionary] = []
@@ -320,12 +321,104 @@ const TIMBER_TREE_DB: Dictionary = {
 	},
 }
 
+# ==============================================================================
+# HARVESTING: 20 PROGRESSIVE FORAGER'S SICKLES (Lv. 1 -> Lv. 95) & 8 FLORA/FUNGI TIERS
+# ==============================================================================
+const HARVESTING_SICKLE_TIERS: Array[Dictionary] = [
+	{"id": "flint_sickle",         "name": "Flint Forager's Sickle",     "tier": 1,  "min_level": 1,  "price": 0,     "harvest_speed": 1.00, "double_yield": 0.00, "rare_bonus": 0.000, "accent": Color(0.72, 0.68, 0.58)},
+	{"id": "copperwood_sickle",    "name": "Copperwood Sickle",          "tier": 2,  "min_level": 5,  "price": 130,   "harvest_speed": 1.06, "double_yield": 0.02, "rare_bonus": 0.005, "accent": Color(0.86, 0.50, 0.30)},
+	{"id": "tinbronze_sickle",     "name": "Tin-Bronze Pruner",          "tier": 3,  "min_level": 10, "price": 280,   "harvest_speed": 1.12, "double_yield": 0.04, "rare_bonus": 0.010, "accent": Color(0.84, 0.68, 0.34)},
+	{"id": "forgediron_sickle",    "name": "Forged Iron Sickle",         "tier": 4,  "min_level": 15, "price": 520,   "harvest_speed": 1.18, "double_yield": 0.06, "rare_bonus": 0.015, "accent": Color(0.56, 0.60, 0.64)},
+	{"id": "temperedsteel_sickle", "name": "Tempered Steel Billhook",    "tier": 5,  "min_level": 20, "price": 840,   "harvest_speed": 1.24, "double_yield": 0.08, "rare_bonus": 0.020, "accent": Color(0.76, 0.80, 0.86)},
+	{"id": "herbalist_sickle",     "name": "Herbalist's Curved Sickle",  "tier": 6,  "min_level": 25, "price": 1300,  "harvest_speed": 1.30, "double_yield": 0.10, "rare_bonus": 0.025, "accent": Color(0.52, 0.78, 0.44)},
+	{"id": "deepiron_sickle",      "name": "Deepiron Reaper",            "tier": 7,  "min_level": 30, "price": 1900,  "harvest_speed": 1.36, "double_yield": 0.12, "rare_bonus": 0.030, "accent": Color(0.46, 0.50, 0.56)},
+	{"id": "silverleaf_sickle",    "name": "Silverleaf Sickle",          "tier": 8,  "min_level": 35, "price": 2700,  "harvest_speed": 1.42, "double_yield": 0.14, "rare_bonus": 0.036, "accent": Color(0.82, 0.88, 0.96)},
+	{"id": "gildedbrass_sickle",   "name": "Gilded Brass Billhook",      "tier": 9,  "min_level": 40, "price": 3700,  "harvest_speed": 1.48, "double_yield": 0.16, "rare_bonus": 0.042, "accent": Color(0.92, 0.78, 0.32)},
+	{"id": "amberbloom_sickle",    "name": "Amberbloom Sickle",          "tier": 10, "min_level": 45, "price": 5000,  "harvest_speed": 1.54, "double_yield": 0.18, "rare_bonus": 0.048, "accent": Color(0.95, 0.64, 0.20)},
+	{"id": "cobalt_sickle",        "name": "Cobalt Botanist's Sickle",   "tier": 11, "min_level": 50, "price": 6600,  "harvest_speed": 1.60, "double_yield": 0.20, "rare_bonus": 0.054, "accent": Color(0.36, 0.56, 0.90)},
+	{"id": "crimsonbriar_sickle",  "name": "Crimson Briar Billhook",     "tier": 12, "min_level": 55, "price": 8600,  "harvest_speed": 1.66, "double_yield": 0.22, "rare_bonus": 0.060, "accent": Color(0.88, 0.30, 0.34)},
+	{"id": "sylvan_sickle",        "name": "Sylvan Heartwood Sickle",    "tier": 13, "min_level": 60, "price": 11200, "harvest_speed": 1.72, "double_yield": 0.24, "rare_bonus": 0.066, "accent": Color(0.42, 0.80, 0.44)},
+	{"id": "starforged_sickle",    "name": "Starforged Silver Sickle",   "tier": 14, "min_level": 65, "price": 14400, "harvest_speed": 1.78, "double_yield": 0.26, "rare_bonus": 0.072, "accent": Color(0.84, 0.90, 0.98)},
+	{"id": "stormglass_sickle",    "name": "Stormglass Crescent Sickle", "tier": 15, "min_level": 70, "price": 18400, "harvest_speed": 1.85, "double_yield": 0.28, "rare_bonus": 0.078, "accent": Color(0.30, 0.90, 0.98)},
+	{"id": "sunforged_sickle",     "name": "Sunforged Harvest Sickle",   "tier": 16, "min_level": 75, "price": 23600, "harvest_speed": 1.92, "double_yield": 0.30, "rare_bonus": 0.085, "accent": Color(1.00, 0.64, 0.16)},
+	{"id": "grandmaster_sickle",   "name": "Grandmaster Aether Sickle",  "tier": 17, "min_level": 80, "price": 30000, "harvest_speed": 2.00, "double_yield": 0.32, "rare_bonus": 0.092, "accent": Color(0.82, 0.46, 1.00)},
+	{"id": "elderbloom_sickle",    "name": "Elderbloom Titan Sickle",    "tier": 18, "min_level": 85, "price": 39000, "harvest_speed": 2.08, "double_yield": 0.35, "rare_bonus": 0.100, "accent": Color(0.24, 0.96, 0.56)},
+	{"id": "celestial_sickle",     "name": "Celestial Moon Sickle",      "tier": 19, "min_level": 90, "price": 50000, "harvest_speed": 2.16, "double_yield": 0.38, "rare_bonus": 0.107, "accent": Color(0.96, 0.92, 0.62)},
+	{"id": "solara_apex_sickle",   "name": "Solara Apex Sickle",         "tier": 20, "min_level": 95, "price": 64000, "harvest_speed": 2.25, "double_yield": 0.42, "rare_bonus": 0.115, "accent": Color(1.00, 0.84, 0.28)},
+]
+
+const HARVEST_NODE_DB: Dictionary = {
+	"wild_berry_bush": {
+		"id": "wild_berry_bush", "name": "Wild Berry Bush", "min_level": 1, "item_id": "sunberries",
+		"xp": 22, "harvest_time": 2.15, "min_yield": 3, "max_yield": 5, "respawn_s": 18.0,
+		"sprite": "res://assets/sprites/prop-harvest-berry-bush.png",
+		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted-bush.png",
+		"world_h": 1.38, "is_tree": false, "particle_col": Color(0.92, 0.24, 0.22),
+	},
+	"sunapple_tree": {
+		"id": "sunapple_tree", "name": "Crisp Sunapple Tree", "min_level": 1, "item_id": "crisp_sunapple",
+		"xp": 28, "harvest_time": 2.35, "min_yield": 3, "max_yield": 6, "respawn_s": 24.0,
+		"sprite": "res://assets/sprites/prop-tree-sunapple.png",
+		"depleted_sprite": "",
+		"world_h": 6.4, "is_tree": true, "particle_col": Color(0.94, 0.30, 0.20),
+	},
+	"meadow_mushroom": {
+		"id": "meadow_mushroom", "name": "Meadow Mushroom Patch", "min_level": 12, "item_id": "woodland_chanterelle",
+		"xp": 40, "harvest_time": 2.65, "min_yield": 3, "max_yield": 6, "respawn_s": 28.0,
+		"sprite": "res://assets/sprites/prop-harvest-mushroom-meadow.png",
+		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
+		"world_h": 0.96, "is_tree": false, "particle_col": Color(0.95, 0.72, 0.22),
+	},
+	"blossom_peach_tree": {
+		"id": "blossom_peach_tree", "name": "Blossom Peach Tree", "min_level": 25, "item_id": "blossom_peach",
+		"xp": 62, "harvest_time": 3.05, "min_yield": 4, "max_yield": 7, "respawn_s": 36.0,
+		"sprite": "res://assets/sprites/prop-tree-blossom.png",
+		"depleted_sprite": "",
+		"world_h": 6.4, "is_tree": true, "particle_col": Color(0.98, 0.68, 0.78),
+	},
+	"silvermint_herb": {
+		"id": "silvermint_herb", "name": "Silvermint Herb Patch", "min_level": 25, "item_id": "silvermint_leaf",
+		"xp": 60, "harvest_time": 3.00, "min_yield": 4, "max_yield": 7, "respawn_s": 34.0,
+		"sprite": "res://assets/sprites/prop-harvest-silvermint.png",
+		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
+		"world_h": 1.05, "is_tree": false, "particle_col": Color(0.68, 0.88, 0.78),
+	},
+	"golden_lavender": {
+		"id": "golden_lavender", "name": "Golden Lavender Bush", "min_level": 40, "item_id": "golden_lavender",
+		"xp": 92, "harvest_time": 3.55, "min_yield": 4, "max_yield": 8, "respawn_s": 46.0,
+		"sprite": "res://assets/sprites/prop-harvest-lavender.png",
+		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
+		"world_h": 1.28, "is_tree": false, "particle_col": Color(0.66, 0.56, 0.98),
+	},
+	"glowcap_mushroom": {
+		"id": "glowcap_mushroom", "name": "Twilight Glowcap Mushrooms", "min_level": 55, "item_id": "twilight_glowcap",
+		"xp": 135, "harvest_time": 4.10, "min_yield": 5, "max_yield": 8, "respawn_s": 62.0,
+		"sprite": "res://assets/sprites/prop-harvest-glowcap.png",
+		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
+		"world_h": 1.08, "is_tree": false, "particle_col": Color(0.32, 0.78, 1.00), "glow_col": Color(0.28, 0.68, 1.00),
+	},
+	"starberry_briar": {
+		"id": "starberry_briar", "name": "Starberry Briar", "min_level": 70, "item_id": "starberry",
+		"xp": 195, "harvest_time": 4.65, "min_yield": 5, "max_yield": 9, "respawn_s": 82.0,
+		"sprite": "res://assets/sprites/prop-harvest-starberry.png",
+		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted-bush.png",
+		"world_h": 1.48, "is_tree": false, "particle_col": Color(1.00, 0.84, 0.28), "glow_col": Color(1.00, 0.82, 0.28),
+	},
+	"ancient_aetherbloom": {
+		"id": "ancient_aetherbloom", "name": "Ancient Aetherbloom", "min_level": 85, "item_id": "aetherbloom_petal",
+		"xp": 295, "harvest_time": 5.30, "min_yield": 5, "max_yield": 10, "respawn_s": 115.0,
+		"sprite": "res://assets/sprites/prop-harvest-aetherbloom.png",
+		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
+		"world_h": 1.42, "is_tree": false, "particle_col": Color(0.38, 0.96, 0.96), "glow_col": Color(0.34, 0.95, 0.98),
+	},
+}
+
 const ITEMS_DB: Dictionary = {
 	"aether_prism": {"name": "Aether Prism", "desc": "Binds wild Wildkin in battle.", "price": 25, "sell": 10, "kind": "prism"},
 	"herb_tonic": {"name": "Herb Tonic", "desc": "Restores 35 HP to a Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
 	"super_tonic": {"name": "Super Tonic", "desc": "Restores 90 HP to a Wildkin.", "price": 55, "sell": 22, "kind": "heal", "heal": 90},
-	"crisp_sunapple": {"name": "Crisp Sunapple", "desc": "Equip/Use: Restores 18 HP automatically below 50% HP.", "price": 18, "sell": 7, "kind": "berry", "heal": 18},
-	"blossom_peach": {"name": "Sweet Blossom Peach", "desc": "Equip/Use: Restores 40 HP automatically below 50% HP.", "price": 45, "sell": 18, "kind": "berry", "heal": 40},
+	"crisp_sunapple": {"name": "Crisp Sunapple", "desc": "Equip/Use: Restores 18 HP automatically below 50% HP.", "price": 18, "sell": 7, "kind": "berry", "heal": 18, "harvest_produce": true},
+	"blossom_peach": {"name": "Sweet Blossom Peach", "desc": "Equip/Use: Restores 40 HP automatically below 50% HP.", "price": 45, "sell": 18, "kind": "berry", "heal": 40, "harvest_produce": true},
 	"sunberry_tart": {"name": "Sunberry Tart", "desc": "Warm bakery treat restoring 50 HP.", "price": 32, "sell": 12, "kind": "heal", "heal": 50},
 	# Quest & 20 Progressive Fishing Rods (Lv. 1 -> Lv. 95, major driver of higher-level fish & Trophy odds!)
 	"brass_reel": {"name": "Heirloom Brass Reel", "desc": "Angler Barnaby's lost brass fishing reel. Return it to him by the West Riverbank!", "price": 0, "sell": 0, "kind": "quest"},
@@ -399,6 +492,35 @@ const ITEMS_DB: Dictionary = {
 	"ironbark_logs":   {"name": "Ironbark Cedar Logs",     "desc": "Dense mahogany-red highland cedar hard as forged iron.", "price": 120, "sell": 60, "kind": "log"},
 	"yew_logs":        {"name": "Golden Yew Logs",         "desc": "Sacred gnarled yew wood laced with warm golden grain.", "price": 180, "sell": 90, "kind": "log"},
 	"aetherwood_logs": {"name": "Ancient Aetherwood Logs", "desc": "Luminous Waystone-veined sanctuary timber — rare masterwork material!", "price": 290, "sell": 145, "kind": "log"},
+	# 20 Progressive Forager's Sickles / Botanical Billhooks (Lv. 1 -> Lv. 95)
+	"flint_sickle":         {"name": "Flint Forager's Sickle",     "desc": "Tier 1 Sickle (Lv. 1) — Hand-lashed flint crescent. Unlocks Harvesting across Solara.", "price": 0, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 1, "unique_tool": true},
+	"copperwood_sickle":    {"name": "Copperwood Sickle",          "desc": "Tier 2 Sickle (Lv. 5) — 1.06x harvest speed, +2% double yield.", "price": 130, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 5, "unique_tool": true},
+	"tinbronze_sickle":     {"name": "Tin-Bronze Pruner",          "desc": "Tier 3 Sickle (Lv. 10) — 1.12x harvest speed, +4% double yield.", "price": 280, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 10, "unique_tool": true},
+	"forgediron_sickle":    {"name": "Forged Iron Sickle",         "desc": "Tier 4 Sickle (Lv. 15) — 1.18x harvest speed, +6% double yield.", "price": 520, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 15, "unique_tool": true},
+	"temperedsteel_sickle": {"name": "Tempered Steel Billhook",    "desc": "Tier 5 Sickle (Lv. 20) — 1.24x harvest speed, +8% double yield.", "price": 840, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 20, "unique_tool": true},
+	"herbalist_sickle":     {"name": "Herbalist's Curved Sickle",  "desc": "Tier 6 Sickle (Lv. 25) — 1.30x harvest speed, +10% double yield.", "price": 1300, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 25, "unique_tool": true},
+	"deepiron_sickle":      {"name": "Deepiron Reaper",            "desc": "Tier 7 Sickle (Lv. 30) — 1.36x harvest speed, +12% double yield.", "price": 1900, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 30, "unique_tool": true},
+	"silverleaf_sickle":    {"name": "Silverleaf Sickle",          "desc": "Tier 8 Sickle (Lv. 35) — 1.42x harvest speed, +14% double yield.", "price": 2700, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 35, "unique_tool": true},
+	"gildedbrass_sickle":   {"name": "Gilded Brass Billhook",      "desc": "Tier 9 Sickle (Lv. 40) — 1.48x harvest speed, +16% double yield.", "price": 3700, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 40, "unique_tool": true},
+	"amberbloom_sickle":    {"name": "Amberbloom Sickle",          "desc": "Tier 10 Sickle (Lv. 45) — 1.54x harvest speed, +18% double yield.", "price": 5000, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 45, "unique_tool": true},
+	"cobalt_sickle":        {"name": "Cobalt Botanist's Sickle",   "desc": "Tier 11 Sickle (Lv. 50) — 1.60x harvest speed, +20% double yield.", "price": 6600, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 50, "unique_tool": true},
+	"crimsonbriar_sickle":  {"name": "Crimson Briar Billhook",     "desc": "Tier 12 Sickle (Lv. 55) — 1.66x harvest speed, +22% double yield.", "price": 8600, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 55, "unique_tool": true},
+	"sylvan_sickle":        {"name": "Sylvan Heartwood Sickle",    "desc": "Tier 13 Sickle (Lv. 60) — Living vine grip • 1.72x harvest speed, +24% double yield.", "price": 11200, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 60, "unique_tool": true},
+	"starforged_sickle":    {"name": "Starforged Silver Sickle",   "desc": "Tier 14 Sickle (Lv. 65) — Starlit silver edge • 1.78x harvest speed, +26% double yield.", "price": 14400, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 65, "unique_tool": true},
+	"stormglass_sickle":    {"name": "Stormglass Crescent Sickle", "desc": "Tier 15 Sickle (Lv. 70) — Electric cyan storm aura • 1.85x harvest speed, +28% double yield.", "price": 18400, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 70, "unique_tool": true},
+	"sunforged_sickle":     {"name": "Sunforged Harvest Sickle",   "desc": "Tier 16 Sickle (Lv. 75) — Molten golden ember aura • 1.92x harvest speed, +30% double yield.", "price": 23600, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 75, "unique_tool": true},
+	"grandmaster_sickle":   {"name": "Grandmaster Aether Sickle",  "desc": "Tier 17 Sickle (Lv. 80) — Violet-gold Aether aura • 2.00x harvest speed, +32% double yield.", "price": 30000, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 80, "unique_tool": true},
+	"elderbloom_sickle":    {"name": "Elderbloom Titan Sickle",    "desc": "Tier 18 Sickle (Lv. 85) — Worldtree emerald blossom aura • 2.08x harvest speed, +35% double yield.", "price": 39000, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 85, "unique_tool": true},
+	"celestial_sickle":     {"name": "Celestial Moon Sickle",      "desc": "Tier 19 Sickle (Lv. 90) — Orbiting starlight aura • 2.16x harvest speed, +38% double yield.", "price": 50000, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 90, "unique_tool": true},
+	"solara_apex_sickle":   {"name": "Solara Apex Sickle",         "desc": "Tier 20 Sickle (Lv. 95) — APEX PASSIVE: 2.25x harvest speed, +42% double yield & +11.5% Rare Find odds (15% total)!", "price": 64000, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 95, "unique_tool": true},
+	# 7 New Harvested Botanicals, Berries & Mushrooms (plus Crisp Sunapple & Blossom Peach!)
+	"sunberries":           {"name": "Sunberries",           "desc": "Sweet meadow berries — restores 12 HP to a Wildkin or sells to Herbalist Bram.", "price": 10, "sell": 5, "kind": "berry", "heal": 12, "harvest_produce": true},
+	"woodland_chanterelle": {"name": "Woodland Chanterelle", "desc": "Golden forest mushrooms prized by village cooks and Herbalist Bram.", "price": 22, "sell": 11, "kind": "harvest", "harvest_produce": true},
+	"silvermint_leaf":      {"name": "Silvermint Leaf",      "desc": "Fragrant silvery-green riverside herbs valued for soothing tonics.", "price": 36, "sell": 18, "kind": "harvest", "harvest_produce": true},
+	"golden_lavender":      {"name": "Golden Lavender",      "desc": "Sun-warmed indigo & gold meadow lavender prized by herbalists.", "price": 60, "sell": 30, "kind": "harvest", "harvest_produce": true},
+	"twilight_glowcap":     {"name": "Twilight Glowcap",     "desc": "Luminous sapphire forest mushrooms gathered beneath the northern pines.", "price": 96, "sell": 48, "kind": "harvest", "harvest_produce": true},
+	"starberry":            {"name": "Starberry",            "desc": "Equip/Use: Radiant golden star-fruit restoring 65 HP automatically below 50% HP!", "price": 144, "sell": 72, "kind": "berry", "heal": 65, "harvest_produce": true},
+	"aetherbloom_petal":    {"name": "Aetherbloom Petal",    "desc": "Crystalline turquoise-and-gold sanctuary blossom — rare masterwork botanical!", "price": 230, "sell": 115, "kind": "harvest", "harvest_produce": true},
 }
 
 var active_bait_id: String = "none"
@@ -424,6 +546,7 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"herb_tonic": 3,
 		"crisp_sunapple": 2,
 		"flintstone_axe": 1,
+		"flint_sickle": 1,
 	}
 	active_bait_id = "none"
 	active_tool_id = ""
@@ -817,11 +940,25 @@ func get_item_icon(item_id: String) -> Texture2D:
 							return axe_art
 						drawn_dynamic = true
 						break
+			if not drawn_dynamic:
+				for sickle in HARVESTING_SICKLE_TIERS:
+					if str(sickle["id"]) == item_id:
+						var sic_art := load_tex("res://assets/sprites/sickle-%s.png" % item_id)
+						if sic_art != null:
+							_item_icon_cache[item_id] = sic_art
+							return sic_art
+						drawn_dynamic = true
+						break
 			if not drawn_dynamic and item_id.ends_with("_logs"):
 				var log_art := load_tex("res://assets/sprites/log-%s.png" % item_id)
 				if log_art != null:
 					_item_icon_cache[item_id] = log_art
 					return log_art
+			if not drawn_dynamic and bool(ITEMS_DB.get(item_id, {}).get("harvest_produce", false)):
+				var harv_art := load_tex("res://assets/sprites/harvest-%s.png" % item_id)
+				if harv_art != null:
+					_item_icon_cache[item_id] = harv_art
+					return harv_art
 			if not drawn_dynamic and FISHING_BAIT_DEFS.has(item_id):
 				var b_accent: Color = FISHING_BAIT_DEFS[item_id].get("accent", Color(0.92, 0.56, 0.56))
 				var jar := Color(0.76, 0.58, 0.38)
@@ -868,6 +1005,10 @@ func can_use_tool(item_id: String) -> Dictionary:
 	if req_wc > 0:
 		var cur_w := int(skills.get("woodcutting", {}).get("level", 1))
 		return {"ok": cur_w >= req_wc, "skill": "Woodcutting", "req_lvl": req_wc, "cur_lvl": cur_w}
+	var req_harv := int(meta.get("min_harvesting_level", 0))
+	if req_harv > 0:
+		var cur_h := int(skills.get("harvesting", {}).get("level", 1))
+		return {"ok": cur_h >= req_harv, "skill": "Harvesting", "req_lvl": req_harv, "cur_lvl": cur_h}
 	return {"ok": true, "skill": "", "req_lvl": 0, "cur_lvl": 0}
 
 func has_any_fishing_rod() -> bool:
@@ -922,6 +1063,32 @@ func get_equipped_woodcutting_axe() -> Dictionary:
 func is_woodcutting_axe_equipped() -> bool:
 	return not get_equipped_woodcutting_axe().is_empty()
 
+func has_any_harvesting_sickle() -> bool:
+	for s in HARVESTING_SICKLE_TIERS:
+		if int(inventory.get(str(s["id"]), 0)) > 0:
+			return true
+	return false
+
+func get_best_harvesting_sickle() -> Dictionary:
+	var best: Dictionary = {}
+	var h_lvl := int(skills.get("harvesting", {}).get("level", 1))
+	for s in HARVESTING_SICKLE_TIERS:
+		if int(inventory.get(str(s["id"]), 0)) > 0 and h_lvl >= int(s.get("min_level", 1)):
+			if best.is_empty() or int(s["tier"]) > int(best["tier"]):
+				best = s
+	return best
+
+func get_equipped_harvesting_sickle() -> Dictionary:
+	if not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) > 0:
+		var h_lvl := int(skills.get("harvesting", {}).get("level", 1))
+		for s in HARVESTING_SICKLE_TIERS:
+			if str(s["id"]) == active_tool_id and h_lvl >= int(s.get("min_level", 1)):
+				return s
+	return {}
+
+func is_harvesting_sickle_equipped() -> bool:
+	return not get_equipped_harvesting_sickle().is_empty()
+
 func get_active_tool_kind() -> String:
 	if active_tool_id.is_empty() or int(inventory.get(active_tool_id, 0)) <= 0:
 		return ""
@@ -933,6 +1100,9 @@ func get_active_tool_kind() -> String:
 	for axe in WOODCUTTING_AXE_TIERS:
 		if str(axe["id"]) == active_tool_id:
 			return "woodcutting_axe"
+	for s in HARVESTING_SICKLE_TIERS:
+		if str(s["id"]) == active_tool_id:
+			return "harvesting_sickle"
 	var meta: Dictionary = ITEMS_DB.get(active_tool_id, {})
 	return str(meta.get("tool_kind", ""))
 
@@ -1409,6 +1579,45 @@ func sell_all_timber() -> Dictionary:
 	state_changed.emit()
 	return {"count": count, "gold": total_g}
 
+func get_harvest_summary() -> Dictionary:
+	var count := 0
+	var total_gold := 0
+	for item_id in inventory.keys():
+		var qty := int(inventory[item_id])
+		if qty <= 0 or not ITEMS_DB.has(item_id):
+			continue
+		var meta: Dictionary = ITEMS_DB[item_id]
+		if str(meta.get("kind", "")) == "harvest" or bool(meta.get("harvest_produce", false)):
+			var sv := int(meta.get("sell", 0))
+			if sv > 0:
+				count += qty
+				total_gold += sv * qty
+	return {"count": count, "gold": total_gold}
+
+func sell_all_harvest() -> Dictionary:
+	var count := 0
+	var total_g := 0
+	var to_erase: Array[String] = []
+	for item_id in inventory.keys():
+		var qty := int(inventory[item_id])
+		if qty <= 0 or not ITEMS_DB.has(item_id):
+			continue
+		var meta: Dictionary = ITEMS_DB[item_id]
+		if str(meta.get("kind", "")) == "harvest" or bool(meta.get("harvest_produce", false)):
+			var sv := int(meta.get("sell", 0))
+			if sv > 0:
+				count += qty
+				total_g += sv * qty
+				to_erase.append(str(item_id))
+	if count <= 0:
+		return {"count": 0, "gold": 0}
+	for hid in to_erase:
+		inventory.erase(hid)
+	gold += total_g
+	save_game()
+	state_changed.emit()
+	return {"count": count, "gold": total_g}
+
 func get_kael_starter_species() -> String:
 	match starter_species:
 		"blazeling": return "finspark"
@@ -1424,7 +1633,7 @@ func get_active_quest_text() -> String:
 	if not bool(flags.get("defeated_kael_lab", false)):
 		return "Spar with Rival Kael inside the Wildbound Guildhall!"
 	if not flags.get("harvested_first_fruit", false):
-		return "Shake a fruit tree in Sunmeadow Village to practice Harvesting"
+		return "Equip your Forager's Sickle and harvest a berry bush or fruit tree in Sunmeadow Village"
 	if not has_any_fishing_rod():
 		if bool(flags.get("found_brass_reel", false)):
 			return "Return the Heirloom Brass Reel to Angler Barnaby at the West Riverbank!"
@@ -1588,6 +1797,8 @@ func load_game() -> bool:
 		skills["woodcutting"] = {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": true}
 	if not has_any_woodcutting_axe():
 		inventory["flintstone_axe"] = 1
+	if not has_any_harvesting_sickle():
+		inventory["flint_sickle"] = 1
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))

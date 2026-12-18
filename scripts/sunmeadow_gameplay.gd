@@ -51,6 +51,14 @@ var _chop_swing_hit_done: bool = false
 var _chop_swing_count: int = 0
 var _chop_log_progress: float = 0.0
 var _chop_session_logs: int = 0
+# Live Harvesting Nodes (Sunapple/Peach trees + 7 progressive flora/fungi tiers across Sunmeadow!)
+var _harvest_nodes: Dictionary = {} # node_id -> live state Dictionary
+var _active_harvest_node_id: String = ""
+var _harvest_swing_accum: float = 0.0
+var _harvest_swing_hit_done: bool = false
+var _harvest_swing_count: int = 0
+var _harvest_progress: float = 0.0
+var _harvest_session_items: int = 0
 # Hand-painted Village Yard Scenery (flowers & mossy town stones) + Ambient Wildlife (butterflies & tree-roosting songbirds!)
 var _village_flower_spots: Array[Vector3] = []
 var _yard_flower_sprites: Array[Dictionary] = []
@@ -144,6 +152,10 @@ func _ready() -> void:
 		if not _active_chop_tree_id.is_empty():
 			_stop_woodcutting()
 	)
+	player.harvesting_cancelled.connect(func():
+		if not _active_harvest_node_id.is_empty():
+			_stop_harvesting()
+	)
 	hud.fishing_state_changed.connect(_on_hud_fishing_state_changed)
 	hud.fishing_catch_visual.connect(_on_hud_fishing_catch_visual)
 	GameState.state_changed.connect(func():
@@ -151,6 +163,8 @@ func _ready() -> void:
 			hud.stop_fishing("Stowed your Fishing Rod.")
 		if not _active_chop_tree_id.is_empty() and not GameState.is_woodcutting_axe_equipped():
 			_stop_woodcutting("Stowed your Woodcutting Axe.")
+		if not _active_harvest_node_id.is_empty() and not GameState.is_harvesting_sickle_equipped():
+			_stop_harvesting("Stowed your Forager's Sickle.")
 	)
 
 	# Populate living village NPCs, interactive triggers, grazing farm animals, lamps, glowing night windows & north tall grass
@@ -1114,38 +1128,8 @@ func _register_world_interactables() -> void:
 		"click_radius": 1.8,
 	})
 
-	# 4. Harvestable Fruit Trees (Sunapple & Blossom Peach — multi-shake with live canopy rustle & falling leaves!)
-	var fruit_trees: Array[Dictionary] = [
-		{"id": "tree_sunapple", "name": "Crisp Sunapple Tree", "item": "crisp_sunapple", "pos_xz": Vector2(20.6, -13.0), "walk_xz": Vector2(20.6, -11.3), "xp": 28, "leaf_col": Color(0.36, 0.78, 0.24)},
-		{"id": "tree_blossom", "name": "Blossom Peach Tree", "item": "blossom_peach", "pos_xz": Vector2(-20.4, -12.6), "walk_xz": Vector2(-20.4, -10.9), "xp": 36, "leaf_col": Color(0.98, 0.68, 0.78)},
-	]
-	var props_root := get_node_or_null("VillageProps")
-	for ft in fruit_trees:
-		var tid: String = str(ft["id"])
-		_tree_shakes_left[tid] = randi_range(3, 5)
-		if props_root != null:
-			var best_sp: Sprite3D = null
-			var best_d := 2.4
-			for child in props_root.get_children():
-				if child is Node3D:
-					var d := Vector2(child.position.x, child.position.z).distance_to(ft["pos_xz"])
-					if d < best_d:
-						var sp := child.get_node_or_null("Sprite") as Sprite3D
-						if sp != null:
-							best_d = d
-							best_sp = sp
-			if best_sp != null:
-				_tree_sprites[tid] = best_sp
-		player.interactables.append({
-			"kind": "fruit_tree",
-			"id": tid,
-			"label": "Shake %s" % ft["name"],
-			"pos_xz": ft["pos_xz"],
-			"walk_xz": ft["walk_xz"],
-			"ring_xz": ft["pos_xz"],
-			"click_radius": 2.2,
-			"tree_data": ft,
-		})
+	# 4. Harvestable Fruit Trees, Berry Bushes, Mushrooms & Rare Botanicals (8 Progressive Tiers Lv. 1 -> Lv. 85!)
+	_init_harvesting_nodes()
 
 	# 5. Dynamic Rippling River Fishing Spots (3-5 active at once, each lasting 5-10 minutes!)
 	_init_dynamic_fishing_spots()
@@ -1296,7 +1280,12 @@ func _on_player_interact(target: Dictionary) -> void:
 			if shop_type == "market_grocer":
 				btns.append({"label": "Browse Market Stall", "callback": func(): hud.open_shop_modal("Grocer Claire's Stall", ["aether_prism", "crisp_sunapple", "blossom_peach"])})
 			elif shop_type == "herb_stall":
-				btns.append({"label": "Browse Herbalist Stall", "callback": func(): hud.open_shop_modal("Herbalist Bram's Remedies", ["herb_tonic", "super_tonic"])})
+				var bram_stock: Array[String] = ["herb_tonic", "super_tonic"]
+				for sk in GameState.HARVESTING_SICKLE_TIERS:
+					var sid: String = str(sk["id"])
+					if int(sk["price"]) > 0:
+						bram_stock.append(sid)
+				btns.append({"label": "Browse Bram's Sickles & Remedies", "callback": func(): hud.open_shop_modal("Herbalist Bram's Sickles & Remedies", bram_stock)})
 			elif shop_type == "bakery":
 				btns.append({"label": "Browse Hearth Bakery", "callback": func(): hud.open_shop_modal("Talia's Hearth Bakery", ["sunberry_tart", "crisp_sunapple"])})
 			elif shop_type == "timber_axes":
@@ -1334,39 +1323,8 @@ func _on_player_interact(target: Dictionary) -> void:
 				GameState.save_game()
 				hud.show_toast("The Sunmeadow Waystone hums warmly — your Wildkin are fully restored and your adventure is saved!")
 
-		"fruit_tree":
-			var td: Dictionary = target["tree_data"]
-			var tid: String = str(td["id"])
-			var now_s := Time.get_ticks_msec() / 1000.0
-			var ready_at: float = float(_tree_cooldowns.get(tid, 0.0))
-			if now_s < ready_at:
-				hud.show_toast("This tree is resting to grow fresh fruit. Try another tree!")
-				return
-
-			var rem_shakes: int = int(_tree_shakes_left.get(tid, 0))
-			if rem_shakes <= 0:
-				rem_shakes = randi_range(3, 5)
-
-			# Tactile 3D tree canopy rustle + falling leaves/petals burst + hero shake bounce!
-			_play_tree_shake_fx(tid, td["pos_xz"], td.get("leaf_col", Color(0.38, 0.78, 0.26)))
-			if player.has_method("play_harvest_bounce"):
-				player.play_harvest_bounce()
-
-			var lvl: int = int(GameState.skills["harvesting"]["level"])
-			var chance := clampf(0.68 + float(lvl) * 0.012, 0.68, 0.96)
-			if randf() <= chance:
-				var item_id: String = str(td["item"])
-				GameState.add_item(item_id, 1)
-				GameState.flags["harvested_first_fruit"] = true
-				GameState.add_skill_xp("harvesting", int(td["xp"]), item_id)
-			else:
-				GameState.add_skill_xp("harvesting", 12, "")
-
-			rem_shakes -= 1
-			_tree_shakes_left[tid] = rem_shakes
-			if rem_shakes <= 0:
-				_tree_cooldowns[tid] = now_s + 45.0
-				hud.show_toast("The %s has no ripe fruit left for now — let it rest a moment!" % str(td["name"]))
+		"harvest_node":
+			_start_harvesting_node(str(target.get("id", "")))
 
 		"timber_tree":
 			_start_woodcutting_tree(str(target.get("id", "")))
@@ -1385,6 +1343,10 @@ func _on_player_interact(target: Dictionary) -> void:
 			if not GameState.is_fishing_rod_equipped():
 				hud.show_toast("Equip your Fishing Rod in hand first! Click it in Bag -> Tools or use the top-left Rod button.")
 				return
+			if not _active_chop_tree_id.is_empty():
+				_stop_woodcutting()
+			if not _active_harvest_node_id.is_empty():
+				_stop_harvesting()
 			var spot_xz: Vector2 = target["pos_xz"]
 			_player_fish_water_pos = Vector3(spot_xz.x, -0.54, spot_xz.y)
 			_player_fish_spot_id = str(target.get("id", ""))
@@ -1974,6 +1936,7 @@ func _process(delta: float) -> void:
 		_no_starter_grass_toast_cd = maxf(0.0, _no_starter_grass_toast_cd - delta)
 	_update_farm_animals(delta, t)
 	_process_woodcutting(delta)
+	_process_harvesting(delta)
 	_update_living_npcs(delta, t)
 	_update_barnaby_fishing_rig(t)
 	_update_player_fishing_rig(t)
@@ -2447,6 +2410,9 @@ func _init_woodcutting_trees() -> void:
 		if "sunapple" in tpath or "blossom" in tpath:
 			continue
 		var cxz := Vector2((child as Node3D).position.x, (child as Node3D).position.z)
+		# Skip decorative perimeter backdrop trees beyond the playable village boundary!
+		if cxz.x < -41.5 or cxz.x > 41.5 or cxz.y < -36.5 or cxz.y > 34.5:
+			continue
 		var is_fruit := false
 		for fp in fruit_positions:
 			if cxz.distance_to(fp) < 2.2:
@@ -2476,18 +2442,18 @@ func _init_woodcutting_trees() -> void:
 		["silver_willow",      Vector2(-28.2, 18.2), 7.8, true],
 		["silver_willow",      Vector2(15.6, 19.6),  7.8, false],
 		["silver_willow",      Vector2(27.4, 7.6),   8.2, true],
-		# Ironbark Cedars (Lv. 60) along the elevated Northern Timber Ridge!
+		# Ironbark Cedars (Lv. 60) along the elevated Northern Timber Ridge (strictly inside walkable z >= -36.5)!
 		["ironbark_cedar",     Vector2(-26.8, -30.5), 9.6, false],
-		["ironbark_cedar",     Vector2(-6.4, -36.8),  9.8, true],
-		["ironbark_cedar",     Vector2(13.8, -35.4),  9.6, false],
+		["ironbark_cedar",     Vector2(-6.2, -33.6),  9.8, true],
+		["ironbark_cedar",     Vector2(6.8, -33.4),   9.6, false],
 		["ironbark_cedar",     Vector2(28.0, -30.8),  9.4, true],
 		# Golden Yews (Lv. 75) in Sunmeadow's tranquil outer groves!
 		["golden_yew",         Vector2(-35.2, -16.8), 8.6, false],
 		["golden_yew",         Vector2(36.2, -16.4),  8.8, true],
 		["golden_yew",         Vector2(34.0, 24.8),   8.5, false],
-		# Ancient Aetherwoods (Lv. 85) crowned on the scenic far-northern sanctuary overlook!
-		["ancient_aetherwood", Vector2(-16.2, -40.6), 9.8, false],
-		["ancient_aetherwood", Vector2(16.6, -40.4),  9.8, true],
+		# Ancient Aetherwoods (Lv. 85) crowned on the scenic far-northern sanctuary overlook (100% walkable!)
+		["ancient_aetherwood", Vector2(-16.2, -34.2), 9.8, false],
+		["ancient_aetherwood", Vector2(16.6, -34.0),  9.8, true],
 	]
 	for g in new_groves:
 		var sp_id: String = str(g[0])
@@ -2675,6 +2641,8 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 
 	if _player_fish_active:
 		hud.stop_fishing()
+	if not _active_harvest_node_id.is_empty():
+		_stop_harvesting()
 
 	_active_chop_tree_id = tree_id
 	_chop_swing_accum = 0.0
@@ -2906,6 +2874,469 @@ func _regrow_timber_tree(tr: Dictionary) -> void:
 		tw.tween_property(sp, "scale", bscale * Vector3(1.06, 1.08, 1.0), 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(sp, "scale", bscale, 0.16).set_trans(Tween.TRANS_SINE)
 	if player != null and player.global_position.distance_to(Vector3(tr["pos_xz"].x, player.global_position.y, tr["pos_xz"].y)) < 18.0:
+		AudioManager.tree_sprout()
+
+# ==============================================================================
+# HARVESTING SYSTEM: 8 PROGRESSIVE FLORA/FUNGI TIERS, CONTINUOUS IDLE & REGROWTH
+# ==============================================================================
+func _init_harvesting_nodes() -> void:
+	_harvest_nodes.clear()
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	# 1. Upgrade the 2 existing village Fruit Trees (Crisp Sunapple Lv.1 & Blossom Peach Lv.25) into continuous harvest nodes!
+	var existing_trees: Array[Dictionary] = [
+		{"id": "harvest_sunapple_0", "species": "sunapple_tree", "pos_xz": Vector2(20.6, -13.0)},
+		{"id": "harvest_peach_0",    "species": "blossom_peach_tree", "pos_xz": Vector2(-20.4, -12.6)},
+	]
+	for et in existing_trees:
+		var hid: String = str(et["id"])
+		var sp_id: String = str(et["species"])
+		var def: Dictionary = GameState.HARVEST_NODE_DB[sp_id]
+		var target_xz: Vector2 = et["pos_xz"]
+		var best_holder: Node3D = null
+		var best_sp: Sprite3D = null
+		var best_d := 2.6
+		for child in props_root.get_children():
+			if child is Node3D:
+				var d := Vector2(child.position.x, child.position.z).distance_to(target_xz)
+				if d < best_d:
+					var sp := child.get_node_or_null("Sprite") as Sprite3D
+					if sp != null:
+						best_d = d
+						best_holder = child as Node3D
+						best_sp = sp
+		if best_holder != null and best_sp != null:
+			_tree_sprites[hid] = best_sp
+			_register_harvest_node(hid, best_holder, best_sp, null, sp_id, null)
+
+	# 2. Spawn 21 hand-painted harvestable flora & fungi patches across all 7 remaining tiers (100% walkable grass, clear of roads/water/doors!)
+	var patch_specs := [
+		# Lv.1 Wild Berry Bushes (accessible village yards & meadow borders)
+		["wild_berry_bush",     Vector2(-10.8, 3.2),   false],
+		["wild_berry_bush",     Vector2(10.8, 3.6),    true],
+		["wild_berry_bush",     Vector2(-21.2, 4.4),   false],
+		["wild_berry_bush",     Vector2(21.4, -4.6),   true],
+		# Lv.12 Meadow Mushroom Patches (shady tree edges & meadow verges)
+		["meadow_mushroom",     Vector2(-15.4, -17.2), false],
+		["meadow_mushroom",     Vector2(14.8, -18.4),  true],
+		["meadow_mushroom",     Vector2(-9.6, 22.8),   false],
+		["meadow_mushroom",     Vector2(19.2, 16.4),   true],
+		# Lv.25 Silvermint Herb Patches (fresh riverside verges & garden edges — strictly on dry walkable grass!)
+		["silvermint_herb",     Vector2(-24.6, 7.6),   false],
+		["silvermint_herb",     Vector2(22.8, 7.2),    true],
+		["silvermint_herb",     Vector2(26.6, -5.2),   false],
+		# Lv.40 Golden Lavender Bushes (sunny outer village meadows)
+		["golden_lavender",     Vector2(-31.0, -10.8), false],
+		["golden_lavender",     Vector2(29.8, -11.4),  true],
+		["golden_lavender",     Vector2(6.8, 22.6),    false],
+		# Lv.55 Twilight Glowcap Mushrooms (northern pine & ironbark woods!)
+		["glowcap_mushroom",    Vector2(-22.2, -26.4), false],
+		["glowcap_mushroom",    Vector2(1.8, -28.6),   true],
+		["glowcap_mushroom",    Vector2(22.4, -26.2),  false],
+		# Lv.70 Starberry Briars (tranquil outer Yew groves!)
+		["starberry_briar",     Vector2(-33.4, -20.2), false],
+		["starberry_briar",     Vector2(33.2, -20.4),  true],
+		# Lv.85 Ancient Aetherblooms (far-northern sanctuary right beside the Ancient Aetherwoods!)
+		["ancient_aetherbloom", Vector2(-11.4, -33.2), false],
+		["ancient_aetherbloom", Vector2(11.8, -33.0),  true],
+	]
+
+	var splat_path := ProjectSettings.globalize_path("res://assets/textures/sunmeadow_splat.png")
+	var splat_img: Image = Image.load_from_file(splat_path) if FileAccess.file_exists(splat_path) else null
+	var sw := splat_img.get_width() if splat_img != null else 1
+	var sh := splat_img.get_height() if splat_img != null else 1
+
+	var h_idx := 0
+	for ps in patch_specs:
+		var sp_id: String = str(ps[0])
+		var pos_xz: Vector2 = ps[1]
+		var flip_h: bool = bool(ps[2])
+		# Validate walkability & avoid river/roads (nudge up to 1.8m if a nearby prop overlaps!)
+		var chosen_xz := pos_xz
+		if pathfinder != null and pathfinder.has_method("is_walkable_xz"):
+			var ok_here: bool = bool(pathfinder.is_walkable_xz(chosen_xz.x, chosen_xz.y))
+			if ok_here and splat_img != null:
+				var sx := clampi(int((chosen_xz.x + 48.0) / 96.0 * float(sw)), 0, sw - 1)
+				var sy := clampi(int((chosen_xz.y + 42.0) / 80.0 * float(sh)), 0, sh - 1)
+				var px := splat_img.get_pixel(sx, sy)
+				if px.r > 0.14 or px.g > 0.14:
+					ok_here = false
+			if not ok_here:
+				var radii: Array[float] = [0.9, 1.5, 2.2]
+				var angles: Array[float] = [0.0, 45.0, 90.0, 135.0, 180.0, -135.0, -90.0, -45.0]
+				for r_step in radii:
+					var found := false
+					for deg in angles:
+						var cand: Vector2 = pos_xz + Vector2(cos(deg_to_rad(deg)), sin(deg_to_rad(deg))) * r_step
+						if cand.x < -40.5 or cand.x > 40.5 or cand.y < -35.5 or cand.y > 33.5:
+							continue
+						if not pathfinder.is_walkable_xz(cand.x, cand.y):
+							continue
+						if splat_img != null:
+							var sx2 := clampi(int((cand.x + 48.0) / 96.0 * float(sw)), 0, sw - 1)
+							var sy2 := clampi(int((cand.y + 42.0) / 80.0 * float(sh)), 0, sh - 1)
+							var px2 := splat_img.get_pixel(sx2, sy2)
+							if px2.r > 0.14 or px2.g > 0.14:
+								continue
+						chosen_xz = cand
+						found = true
+						break
+					if found:
+						break
+		var spawned := _spawn_harvest_patch(props_root, "HarvestNode_%02d" % h_idx, sp_id, chosen_xz, flip_h)
+		if not spawned.is_empty():
+			_register_harvest_node("harvest_%02d" % h_idx, spawned["holder"], spawned["sprite"], spawned["depleted"], sp_id, spawned["glow"])
+			h_idx += 1
+
+func _spawn_harvest_patch(parent: Node3D, node_name: String, species_id: String, pos_xz: Vector2, flip_h: bool) -> Dictionary:
+	var def: Dictionary = GameState.HARVEST_NODE_DB.get(species_id, {})
+	if def.is_empty():
+		return {}
+	var tex := GameState.load_crisp_tex(str(def["sprite"]))
+	if tex == null:
+		return {}
+	var world_h: float = float(def.get("world_h", 1.2))
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = tex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
+	sp.position = Vector3(0.0, -0.05, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.38
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	var dep_sp: Sprite3D = null
+	var dep_path: String = str(def.get("depleted_sprite", ""))
+	if not dep_path.is_empty():
+		var dtex := GameState.load_crisp_tex(dep_path)
+		if dtex != null:
+			dep_sp = Sprite3D.new()
+			dep_sp.name = "DepletedSprite"
+			dep_sp.texture = dtex
+			dep_sp.centered = false
+			var dep_h := world_h * (0.86 if "bush" in dep_path else 0.52)
+			dep_sp.pixel_size = dep_h / maxf(1.0, float(dtex.get_height()))
+			dep_sp.offset = Vector2(-float(dtex.get_width()) * 0.5, 0.0)
+			dep_sp.flip_h = flip_h
+			dep_sp.position = Vector3(0.0, -0.04, 0.0)
+			dep_sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			dep_sp.shaded = true
+			dep_sp.double_sided = true
+			dep_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			dep_sp.alpha_scissor_threshold = 0.38
+			dep_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			dep_sp.modulate = Color(0.95, 0.92, 0.85, 1.0)
+			dep_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			dep_sp.visible = false
+			holder.add_child(dep_sp)
+
+	var glow_light: OmniLight3D = null
+	if def.has("glow_col"):
+		glow_light = OmniLight3D.new()
+		glow_light.light_color = def["glow_col"]
+		glow_light.light_energy = 0.85
+		glow_light.omni_range = 3.6
+		glow_light.position = Vector3(0.0, world_h * 0.65, 0.25)
+		glow_light.shadow_enabled = false
+		holder.add_child(glow_light)
+
+	return {"holder": holder, "sprite": sp, "depleted": dep_sp, "glow": glow_light}
+
+func _register_harvest_node(node_id: String, holder: Node3D, sp: Sprite3D, dep_sp: Sprite3D, species_id: String, glow_light: OmniLight3D) -> void:
+	var def: Dictionary = GameState.HARVEST_NODE_DB[species_id]
+	var pos_xz := Vector2(holder.position.x, holder.position.z)
+	var is_tree := bool(def.get("is_tree", false))
+	var inter_dict: Dictionary = {
+		"kind": "harvest_node",
+		"id": node_id,
+		"species_id": species_id,
+		"is_tree": is_tree,
+		"world_h": float(def.get("world_h", 1.25)),
+		"is_depleted": false,
+		"label": "Harvest %s (Lv.%d)" % [str(def["name"]), int(def["min_level"])],
+		"pos_xz": pos_xz,
+		"pos_y": holder.position.y,
+		"walk_xz": pos_xz + Vector2(0.0, 1.45 if is_tree else 1.15),
+		"ring_xz": pos_xz,
+		"click_radius": 2.20 if is_tree else 1.55,
+	}
+	player.interactables.append(inter_dict)
+	_harvest_nodes[node_id] = {
+		"id": node_id,
+		"species_id": species_id,
+		"def": def,
+		"holder": holder,
+		"sprite": sp,
+		"base_scale": sp.scale,
+		"base_rot": sp.rotation_degrees,
+		"base_mod": sp.modulate,
+		"depleted_sp": dep_sp,
+		"glow": glow_light,
+		"pos_xz": pos_xz,
+		"yields_left": randi_range(int(def["min_yield"]), int(def["max_yield"])),
+		"depleted": false,
+		"respawn_at": 0.0,
+		"interactable": inter_dict,
+	}
+
+func _start_harvesting_node(node_id: String) -> void:
+	if not _harvest_nodes.has(node_id):
+		return
+	var hn: Dictionary = _harvest_nodes[node_id]
+	var def: Dictionary = hn["def"]
+	var now_s := Time.get_ticks_msec() / 1000.0
+
+	if bool(hn["depleted"]):
+		var rem := maxi(1, int(ceil(float(hn["respawn_at"]) - now_s)))
+		hud.show_toast("This %s is regrowing (%ds remaining) — try another patch nearby!" % [str(def["name"]), rem])
+		return
+
+	if not GameState.has_any_harvesting_sickle():
+		hud.show_toast("You need a Forager's Sickle! Visit Herbalist Bram at the Market Herb Stall.")
+		return
+
+	if not GameState.is_harvesting_sickle_equipped():
+		hud.show_toast("Equip a Forager's Sickle first! Click one in Bag -> Tools or visit Herbalist Bram.")
+		return
+
+	var h_lvl := int(GameState.skills["harvesting"]["level"])
+	var req_lvl := int(def["min_level"])
+	if h_lvl < req_lvl:
+		hud.show_toast("%s requires Harvesting Lv.%d (currently Lv.%d) — gather lower-tier plants first!" % [str(def["name"]), req_lvl, h_lvl])
+		return
+
+	if _player_fish_active:
+		hud.stop_fishing()
+	if not _active_chop_tree_id.is_empty():
+		_stop_woodcutting()
+
+	_active_harvest_node_id = node_id
+	_harvest_swing_accum = 0.0
+	_harvest_swing_hit_done = false
+	_harvest_swing_count = 0
+	_harvest_progress = 0.0
+	_harvest_session_items = 0
+
+	var pos_xz: Vector2 = hn["pos_xz"]
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	player.set_harvesting_stance(true, Vector3(pos_xz.x, gy + 0.85, pos_xz.y))
+
+	var sickle := GameState.get_equipped_harvesting_sickle()
+	if hud.has_method("set_harvesting_dock"):
+		hud.set_harvesting_dock(true, str(def["name"]), str(sickle.get("name", "Forager's Sickle")), 0.0, int(hn["yields_left"]), _harvest_session_items)
+
+func _stop_harvesting(toast_msg: String = "") -> void:
+	_active_harvest_node_id = ""
+	_harvest_swing_accum = 0.0
+	_harvest_swing_hit_done = false
+	_harvest_progress = 0.0
+	if player != null and is_instance_valid(player) and player.is_harvesting:
+		player.set_harvesting_stance(false)
+	if hud != null and hud.has_method("set_harvesting_dock"):
+		hud.set_harvesting_dock(false)
+	if not toast_msg.is_empty() and hud != null:
+		hud.show_toast(toast_msg)
+
+func _process_harvesting(delta: float) -> void:
+	var now_s := Time.get_ticks_msec() / 1000.0
+
+	# 1. Global Regrowth Check for all depleted harvest nodes
+	for nid in _harvest_nodes.keys():
+		var hn: Dictionary = _harvest_nodes[nid]
+		if bool(hn["depleted"]) and now_s >= float(hn["respawn_at"]):
+			_regrow_harvest_node(hn)
+
+	# 2. Active Continuous Harvesting Cycle
+	if _active_harvest_node_id.is_empty():
+		return
+	if not _harvest_nodes.has(_active_harvest_node_id):
+		_stop_harvesting()
+		return
+	var hn: Dictionary = _harvest_nodes[_active_harvest_node_id]
+	if bool(hn["depleted"]) or not player.is_harvesting or not GameState.is_harvesting_sickle_equipped():
+		_stop_harvesting()
+		return
+
+	var def: Dictionary = hn["def"]
+	var sickle := GameState.get_equipped_harvesting_sickle()
+	var h_speed := maxf(1.0, float(sickle.get("harvest_speed", 1.0)))
+	var h_lvl := int(GameState.skills["harvesting"]["level"])
+	var lvl_bonus := 1.0 + float(maxi(0, h_lvl - int(def["min_level"]))) * 0.008
+
+	# Rhythmic sickle harvest sweep cadence (0.58s .. 0.98s per sweep!)
+	var swing_dur := clampf(0.98 / sqrt(h_speed), 0.58, 0.98)
+	_harvest_swing_accum += delta
+	var swing_t := clampf(_harvest_swing_accum / swing_dur, 0.0, 1.0)
+	player.set_harvest_swing_phase(swing_t)
+
+	if not _harvest_swing_hit_done and swing_t >= 0.46:
+		_harvest_swing_hit_done = true
+		_harvest_swing_count += 1
+		AudioManager.pickup()
+		_play_harvest_fx(hn)
+
+	if _harvest_swing_accum >= swing_dur:
+		_harvest_swing_accum -= swing_dur
+		_harvest_swing_hit_done = false
+
+	# Smooth harvest progress (scales cleanly with node tier, sickle speed & Harvesting level — T1..T20 all stay distinct!)
+	var harvest_time := maxf(0.55, float(def["harvest_time"]) / (h_speed * lvl_bonus))
+	_harvest_progress += delta / harvest_time
+	if _harvest_progress >= 1.0:
+		_harvest_progress -= 1.0
+		var item_id: String = str(def["item_id"])
+		var xp_gain: int = int(def["xp"])
+		var qty := 1
+		if randf() < float(sickle.get("double_yield", 0.0)):
+			qty = 2
+		GameState.add_item(item_id, qty)
+		GameState.flags["harvested_first_fruit"] = true
+		GameState.add_skill_xp("harvesting", xp_gain * qty, item_id, qty)
+		_harvest_session_items += qty
+		if hud != null and hud.has_method("refresh_open_idle_modal"):
+			hud.refresh_open_idle_modal()
+
+		# Honest Rare Find bonus (3.5% base + exact sickle rare_bonus, up to 15.0% on T20 Apex!)
+		var rare_odds := 0.035 + float(sickle.get("rare_bonus", 0.0))
+		var rare_item_name := ""
+		if randf() < rare_odds:
+			var r_roll := randf()
+			var bonus_id := "herb_tonic" if r_roll < 0.45 else ("blossom_peach" if r_roll < 0.80 else "aether_prism")
+			GameState.add_item(bonus_id, 1)
+			AudioManager.pickup()
+			rare_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
+
+		var rem_y := int(hn["yields_left"]) - 1
+		hn["yields_left"] = rem_y
+		if rem_y <= 0:
+			_deplete_harvest_node(hn, rare_item_name)
+			return
+
+		if qty == 2 and not rare_item_name.is_empty():
+			hud.show_toast("Bountiful Harvest (2x %s, +%d XP) & Rare Find: %s!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty, rare_item_name])
+		elif not rare_item_name.is_empty():
+			hud.show_toast("Rare Find! Uncovered a %s while harvesting %s!" % [rare_item_name, str(def["name"])])
+		elif qty == 2:
+			hud.show_toast("Bountiful Harvest! Gathered 2x %s (+%d Harvesting XP)!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty])
+
+	if hud.has_method("set_harvesting_dock"):
+		hud.set_harvesting_dock(true, str(def["name"]), str(sickle.get("name", "Forager's Sickle")), clampf(_harvest_progress, 0.0, 1.0), int(hn["yields_left"]), _harvest_session_items)
+
+func _play_harvest_fx(hn: Dictionary) -> void:
+	var sp: Sprite3D = hn["sprite"]
+	var def: Dictionary = hn["def"]
+	var pos_xz: Vector2 = hn["pos_xz"]
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+
+	if sp != null and is_instance_valid(sp) and sp.visible:
+		var brot: Vector3 = hn["base_rot"]
+		var dir_s := 1.0 if (player.global_position.x < pos_xz.x) else -1.0
+		var tw := create_tween()
+		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, dir_s * 5.2), 0.06).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, -dir_s * 3.2), 0.07).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "rotation_degrees", brot, 0.08).set_trans(Tween.TRANS_SINE)
+
+	# Burst of petals / spores / berry leaves matching the plant tier!
+	var p_col: Color = def.get("particle_col", Color(0.42, 0.86, 0.36))
+	var burst := CPUParticles3D.new()
+	var is_tree := bool(def.get("is_tree", false))
+	burst.position = Vector3(pos_xz.x, gy + (2.6 if is_tree else 0.72), pos_xz.y + 0.15)
+	burst.amount = 10
+	burst.lifetime = 0.68
+	burst.one_shot = true
+	burst.explosiveness = 0.86
+	burst.direction = Vector3(0.0, 0.9, 0.15).normalized()
+	burst.spread = 68.0
+	burst.initial_velocity_min = 0.9
+	burst.initial_velocity_max = 2.1
+	burst.gravity = Vector3(0.0, -4.4, 0.0)
+	var sm := SphereMesh.new()
+	sm.radius = 0.055; sm.height = 0.09
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = p_col
+	if def.has("glow_col"):
+		smat.emission_enabled = true
+		smat.emission = def["glow_col"]
+		smat.emission_energy_multiplier = 1.4
+	sm.material = smat
+	burst.mesh = sm
+	add_child(burst)
+	burst.emitting = true
+	get_tree().create_timer(0.95).timeout.connect(func():
+		if is_instance_valid(burst):
+			burst.queue_free()
+	)
+
+func _deplete_harvest_node(hn: Dictionary, rare_item_name: String = "") -> void:
+	var def: Dictionary = hn["def"]
+	var sp: Sprite3D = hn["sprite"]
+	var dep_sp: Sprite3D = hn["depleted_sp"]
+	var glow_l: OmniLight3D = hn["glow"]
+	var inter: Dictionary = hn["interactable"]
+
+	hn["depleted"] = true
+	hn["respawn_at"] = (Time.get_ticks_msec() / 1000.0) + float(def["respawn_s"])
+	inter["is_depleted"] = true
+	inter["label"] = "%s (Regrowing...)" % str(def["name"])
+
+	var item_name := str(GameState.ITEMS_DB.get(str(def["item_id"]), {}).get("name", "Produce"))
+	var rare_tag := (" (+ Rare Find: %s!)" % rare_item_name) if not rare_item_name.is_empty() else ""
+	var done_msg := "Picked %s clean — gathered %d× %s!%s Regrows in %ds." % [str(def["name"]), maxi(1, _harvest_session_items), item_name, rare_tag, int(def["respawn_s"])]
+	_stop_harvesting(done_msg)
+
+	if glow_l != null and is_instance_valid(glow_l):
+		glow_l.visible = false
+	if dep_sp != null and is_instance_valid(dep_sp):
+		if sp != null and is_instance_valid(sp):
+			sp.visible = false
+		dep_sp.visible = true
+	elif sp != null and is_instance_valid(sp):
+		# Fruit trees stay standing cleanly while resting (dimmed slightly until ripe fruit regrows!)
+		sp.modulate = Color(0.76, 0.78, 0.72, 1.0)
+
+func _regrow_harvest_node(hn: Dictionary) -> void:
+	var def: Dictionary = hn["def"]
+	var sp: Sprite3D = hn["sprite"]
+	var dep_sp: Sprite3D = hn["depleted_sp"]
+	var glow_l: OmniLight3D = hn["glow"]
+	var inter: Dictionary = hn["interactable"]
+
+	hn["depleted"] = false
+	hn["yields_left"] = randi_range(int(def["min_yield"]), int(def["max_yield"]))
+	inter["is_depleted"] = false
+	inter["label"] = "Harvest %s (Lv.%d)" % [str(def["name"]), int(def["min_level"])]
+
+	if dep_sp != null and is_instance_valid(dep_sp):
+		dep_sp.visible = false
+	if glow_l != null and is_instance_valid(glow_l):
+		glow_l.visible = true
+	if sp != null and is_instance_valid(sp):
+		var bscale: Vector3 = hn["base_scale"]
+		sp.visible = true
+		sp.modulate = hn["base_mod"]
+		if dep_sp != null:
+			sp.scale = bscale * Vector3(0.35, 0.25, 1.0)
+			var tw := create_tween()
+			tw.tween_property(sp, "scale", bscale * Vector3(1.08, 1.10, 1.0), 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(sp, "scale", bscale, 0.14).set_trans(Tween.TRANS_SINE)
+	if player != null and player.global_position.distance_to(Vector3(hn["pos_xz"].x, player.global_position.y, hn["pos_xz"].y)) < 16.0:
 		AudioManager.tree_sprout()
 
 # ==============================================================================

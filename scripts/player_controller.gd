@@ -12,6 +12,7 @@ signal nearest_prompt_changed(prompt_text: String)
 signal wild_grass_step
 signal fishing_cancelled
 signal chopping_cancelled
+signal harvesting_cancelled
 
 const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 
@@ -36,6 +37,7 @@ var facing_dir: String = "down"
 var is_sitting: bool = false
 var is_fishing: bool = false
 var is_chopping: bool = false
+var is_harvesting: bool = false
 var current_bench: Dictionary = {}
 var _dist_accum: float = 0.0
 var _walk_frame_idx: int = 0 # 0=idle/pass, 1=walk1/contact, 2=idle/pass, 3=walk2/contact
@@ -244,16 +246,21 @@ func _refresh_hero_visuals() -> void:
 		_hero_model.set_active_rod_id(GameState.active_tool_id)
 	if _hero_model.has_method("set_active_axe_id"):
 		_hero_model.set_active_axe_id(GameState.active_tool_id)
+	if _hero_model.has_method("set_active_sickle_id"):
+		_hero_model.set_active_sickle_id(GameState.active_tool_id)
 	if _hero_model.has_method("set_fishing_pose"):
 		_hero_model.set_fishing_pose(is_fishing)
 	if _hero_model.has_method("set_chopping_pose"):
 		_hero_model.set_chopping_pose(is_chopping)
+	if _hero_model.has_method("set_harvesting_pose"):
+		_hero_model.set_harvesting_pose(is_harvesting)
 	_hero_model.set_locomotion(1.0 if _is_walking else 0.0, false, is_sitting)
 
 func set_chopping_stance(active: bool, face_tree_pos: Vector3 = Vector3.ZERO) -> void:
 	is_chopping = active
 	if active:
 		is_fishing = false
+		is_harvesting = false
 		_has_click_target = false
 		_pending_interact = {}
 		_target_ring.visible = false
@@ -276,9 +283,38 @@ func set_chop_swing_phase(swing_t: float) -> void:
 	if _hero_model != null and _hero_model.has_method("set_chop_swing_phase"):
 		_hero_model.set_chop_swing_phase(swing_t)
 
+func set_harvesting_stance(active: bool, face_node_pos: Vector3 = Vector3.ZERO) -> void:
+	is_harvesting = active
+	if active:
+		is_fishing = false
+		is_chopping = false
+		_has_click_target = false
+		_pending_interact = {}
+		_target_ring.visible = false
+		velocity = Vector3.ZERO
+		var delta_xz := Vector2(face_node_pos.x - global_position.x, face_node_pos.z - global_position.z)
+		if delta_xz.length() > 0.05:
+			_facing_yaw = atan2(delta_xz.x, delta_xz.y)
+			if _hero_model != null and _hero_model.has_method("set_facing_yaw"):
+				_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
+	if _hero_model != null:
+		if _hero_model.has_method("set_active_tool_kind"):
+			_hero_model.set_active_tool_kind(GameState.get_active_tool_kind())
+		if _hero_model.has_method("set_active_sickle_id"):
+			_hero_model.set_active_sickle_id(GameState.active_tool_id)
+		if _hero_model.has_method("set_harvesting_pose"):
+			_hero_model.set_harvesting_pose(is_harvesting, face_node_pos, 0.0)
+		_hero_model.set_locomotion(0.0, false, false)
+
+func set_harvest_swing_phase(swing_t: float) -> void:
+	if _hero_model != null and _hero_model.has_method("set_harvest_swing_phase"):
+		_hero_model.set_harvest_swing_phase(swing_t)
+
 func set_fishing_stance(active: bool, face_water_pos: Vector3 = Vector3.ZERO) -> void:
 	is_fishing = active
 	if active:
+		is_chopping = false
+		is_harvesting = false
 		_has_click_target = false
 		_pending_interact = {}
 		_target_ring.visible = false
@@ -446,6 +482,9 @@ func reset_navigation() -> void:
 	_pending_interact = {}
 	velocity = Vector3.ZERO
 	is_sitting = false
+	is_fishing = false
+	is_chopping = false
+	is_harvesting = false
 	current_bench = {}
 	_door_walk_cooldown = 1.15
 	if _target_ring != null:
@@ -621,7 +660,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_sitting:
 			stand_up_from_bench()
 			return
-		if is_fishing or is_chopping:
+		if is_fishing or is_chopping or is_harvesting:
 			return
 		var near := _find_nearest_interactable(global_position, 2.85)
 		if not near.is_empty():
@@ -638,8 +677,11 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	if is_chopping:
 		set_chopping_stance(false)
 		chopping_cancelled.emit()
+	if is_harvesting:
+		set_harvesting_stance(false)
+		harvesting_cancelled.emit()
 
-	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Chair, then Portal, then Timber Tree!
+	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Chair, then Portal, then Harvest Node, then Timber Tree!
 	var clicked_obj := _find_screen_clicked_npc(screen_pos)
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_door(screen_pos)
@@ -647,6 +689,8 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		clicked_obj = _find_screen_clicked_chair(screen_pos)
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_portal(screen_pos)
+	if clicked_obj.is_empty() and not is_interior_mode:
+		clicked_obj = _find_screen_clicked_harvest_node(screen_pos)
 	if clicked_obj.is_empty() and not is_interior_mode:
 		clicked_obj = _find_screen_clicked_timber_tree(screen_pos)
 	var hit_pos := Vector3.ZERO
@@ -725,8 +769,31 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			_target_ring.visible = true
 			return
 
+		# For Harvestable Fruit Trees, Berry Bushes, Mushrooms & Herbs: stand cleanly beside the node!
+		if clicked_kind == "harvest_node":
+			if not bool(clicked_obj.get("is_depleted", false)) and not GameState.is_harvesting_sickle_equipped():
+				_execute_interaction(clicked_obj)
+				return
+			var hn_xz: Vector2 = clicked_obj["pos_xz"]
+			var p_xz_h := Vector2(global_position.x, global_position.z)
+			walk_xz = _compute_harvest_stand_spot(hn_xz, bool(clicked_obj.get("is_tree", false)))
+			clicked_obj["walk_xz"] = walk_xz
+			if p_xz_h.distance_to(walk_xz) <= 0.78:
+				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
+				_target_ring.visible = true
+				_execute_interaction(clicked_obj)
+				return
+			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
+			_pending_interact = clicked_obj
+			_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
+			_target_ring.visible = true
+			return
+
 		# For Choppable Timber Trees: dynamically pick the closest clear standing spot right beside the trunk!
 		if clicked_kind == "timber_tree":
+			if not bool(clicked_obj.get("is_felled", false)) and not GameState.is_woodcutting_axe_equipped():
+				_execute_interaction(clicked_obj)
+				return
 			var tr_xz: Vector2 = clicked_obj["pos_xz"]
 			var p_xz_t := Vector2(global_position.x, global_position.z)
 			walk_xz = _compute_tree_chop_spot(tr_xz)
@@ -805,13 +872,96 @@ func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
 	for entry in candidates:
 		var c: Vector2 = entry["pos"]
 		var blocked := false
-		if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(c.x, c.y):
+		if pathfinder != null and pathfinder.has_method("is_walkable_xz"):
+			if not pathfinder.is_walkable_xz(c.x, c.y):
+				blocked = true
+		elif pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(c.x, c.y):
 			blocked = true
 		if not blocked:
 			var sc := p_xz.distance_to(c) + float(entry["bias"])
 			if sc < best_score:
 				best_score = sc
 				best = c
+	if best_score >= 99998.0:
+		# Secondary fallback ring (1.75m out) if immediate 1.38m spots are tight beside another prop
+		for ang_deg in [0.0, 180.0, 45.0, 135.0, -45.0, -135.0, 90.0, -90.0]:
+			var rad := deg_to_rad(ang_deg)
+			var c2 := tree_xz + Vector2(cos(rad) * 1.78, sin(rad) * 1.78)
+			if pathfinder == null or not pathfinder.has_method("is_walkable_xz") or pathfinder.is_walkable_xz(c2.x, c2.y):
+				var sc2 := p_xz.distance_to(c2)
+				if sc2 < best_score:
+					best_score = sc2
+					best = c2
+	return best
+
+func _compute_harvest_stand_spot(node_xz: Vector2, is_tree: bool) -> Vector2:
+	if is_tree:
+		return _compute_tree_chop_spot(node_xz)
+	var p_xz := Vector2(global_position.x, global_position.z)
+	var candidates: Array[Dictionary] = [
+		{"pos": node_xz + Vector2(-1.12, 0.18), "bias": 0.0},
+		{"pos": node_xz + Vector2(1.12, 0.18),  "bias": 0.0},
+		{"pos": node_xz + Vector2(-1.02, 0.56), "bias": 0.25},
+		{"pos": node_xz + Vector2(1.02, 0.56),  "bias": 0.25},
+		{"pos": node_xz + Vector2(0.0, 1.12),   "bias": 0.40},
+		{"pos": node_xz + Vector2(-1.05, -0.40),"bias": 0.65},
+		{"pos": node_xz + Vector2(1.05, -0.40), "bias": 0.65},
+	]
+	var best: Vector2 = candidates[0]["pos"]
+	var best_score := 99999.0
+	for entry in candidates:
+		var c: Vector2 = entry["pos"]
+		var ok := true
+		if pathfinder != null and pathfinder.has_method("is_walkable_xz"):
+			ok = pathfinder.is_walkable_xz(c.x, c.y)
+		elif pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(c.x, c.y):
+			ok = false
+		if ok:
+			var sc := p_xz.distance_to(c) + float(entry["bias"])
+			if sc < best_score:
+				best_score = sc
+				best = c
+	if best_score >= 99998.0:
+		for ang_deg in [0.0, 180.0, 45.0, 135.0, -45.0, -135.0, 90.0, -90.0]:
+			var rad := deg_to_rad(ang_deg)
+			var c2 := node_xz + Vector2(cos(rad) * 1.48, sin(rad) * 1.48)
+			if pathfinder == null or not pathfinder.has_method("is_walkable_xz") or pathfinder.is_walkable_xz(c2.x, c2.y):
+				var sc2 := p_xz.distance_to(c2)
+				if sc2 < best_score:
+					best_score = sc2
+					best = c2
+	return best
+
+func _find_screen_clicked_harvest_node(screen_pos: Vector2) -> Dictionary:
+	if _camera == null:
+		return {}
+	var best: Dictionary = {}
+	var best_score := 99999.0
+	for item in interactables:
+		if str(item.get("kind", "")) != "harvest_node":
+			continue
+		var pos_xz: Vector2 = item["pos_xz"]
+		var py: float = float(item.get("pos_y", 0.0))
+		var is_tree := bool(item.get("is_tree", false))
+		var hit_h := 4.0 if is_tree else float(item.get("world_h", 1.25))
+		var base_w := Vector3(pos_xz.x, py, pos_xz.y)
+		var top_w := Vector3(pos_xz.x, py + hit_h, pos_xz.y)
+		if _camera.is_position_behind(base_w):
+			continue
+		var base_s := _camera.unproject_position(base_w)
+		var top_s := _camera.unproject_position(top_w)
+		var span_h := maxf(38.0, absf(base_s.y - top_s.y))
+		var half_w := clampf(span_h * (0.38 if is_tree else 0.56), 24.0, 74.0)
+		var min_x := minf(base_s.x, top_s.x) - half_w
+		var max_x := maxf(base_s.x, top_s.x) + half_w
+		var min_y := minf(top_s.y, base_s.y) - 10.0
+		var max_y := maxf(top_s.y, base_s.y) + 16.0
+		if screen_pos.x >= min_x and screen_pos.x <= max_x and screen_pos.y >= min_y and screen_pos.y <= max_y:
+			var center := Vector2((min_x + max_x) * 0.5, (min_y + max_y) * 0.5)
+			var score := screen_pos.distance_to(center)
+			if score < best_score:
+				best_score = score
+				best = item
 	return best
 
 func _find_screen_clicked_timber_tree(screen_pos: Vector2) -> Dictionary:
@@ -1108,6 +1258,9 @@ func _physics_process(delta: float) -> void:
 			if is_chopping:
 				set_chopping_stance(false)
 				chopping_cancelled.emit()
+			if is_harvesting:
+				set_harvesting_stance(false)
+				harvesting_cancelled.emit()
 		elif mobile_move_vec.length() > 0.08:
 			move_dir = mobile_move_vec
 			manual_move = true
@@ -1125,6 +1278,9 @@ func _physics_process(delta: float) -> void:
 			if is_chopping:
 				set_chopping_stance(false)
 				chopping_cancelled.emit()
+			if is_harvesting:
+				set_harvesting_stance(false)
+				harvesting_cancelled.emit()
 		elif _has_click_target and not is_sitting:
 			while not _path_waypoints.is_empty():
 				var wp: Vector3 = _path_waypoints[0]
@@ -1225,7 +1381,7 @@ func _physics_process(delta: float) -> void:
 						_pending_interact = {}
 						_execute_interaction(door_target)
 						return
-				if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "timber_tree":
+				if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) in ["timber_tree", "harvest_node"]:
 					var p_xz_tr := Vector2(global_position.x, global_position.z)
 					var tr_pos_xz: Vector2 = _pending_interact["pos_xz"]
 					if p_xz_tr.distance_to(tr_pos_xz) <= 2.45:

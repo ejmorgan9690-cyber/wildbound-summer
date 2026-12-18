@@ -59,17 +59,20 @@
   - **Idle Background Fishing:** Open Skills, Bag, Wildkin, Day, Save, or Menu while fishing keeps running and refreshes live.
   - **Same-Side Riverbank Routing:** Clicking active river spots always routes to the nearest walkable bank on your current side of the river.
   - **Fish Weight/Size/Trophy Stacking & Economy:** Lowered balanced fish sell values scaling by weight & trophy rarity.
-- **Woodcutting System (`962f059` — JUST ADDED, ACTIVE DEVELOPMENT FOCUS):**
-  - **20 Axes** (`flintstone_axe` → `solara_apex_axe`), **7 Choppable Tree Tiers & Logs** (`oak`, `birch`, `pine`, `willow`, `yew`, `ironbark`, `aetherwood`), backpack carry, 3D chop swing animation, woodcutting SFX & HUD/world mechanics.
-- **All Skills Curve:** Steep RuneScape-inspired Lv. 1–99 exponential XP progression.
+- **Woodcutting System (Verified & Complete):**
+  - **20 Axes** (`flintstone_axe` → `solara_apex_axe`), **7 Choppable Tree Tiers & Logs** (`birch`, `oak`, `pine`, `willow`, `ironbark`, `yew`, `aetherwood`), true 3D 8-direction backpack carry, 4-frame full-body right-hand sideways chop animation with curled-fingers grip overlay, honest Forest Cache odds (`3.5%–15.0%`), `0.55s` speed floor, Rowan's Workshop bulk Sell All Timber, and 37 verified walkable timber trees.
+- **Harvesting System (NEW — Verified & Complete):**
+  - **20 Progressive Forager's Sickles / Botanical Billhooks** (`flint_sickle` → `solara_apex_sickle`, Lv. 1 → Lv. 95) with true 3D 8-direction backpack carry, right-hand harvesting sweep animation, and T15–T20 prestige auras.
+  - **8 Progressive Flora & Fungi Tiers (23 Walkable Nodes across 9 Species):** Lv.1 Wild Berry Bush & Crisp Sunapple Tree, Lv.12 Meadow Mushroom Patch, Lv.25 Blossom Peach Tree & Silvermint Herb, Lv.40 Golden Lavender Bush, Lv.55 Twilight Glowcap Mushrooms, Lv.70 Starberry Briar, and Lv.85 Ancient Aetherbloom — with visual depletion/regrowth, live Harvesting Dock, `Bag → Harvest` tab, and Herbalist Bram's Sickles & Remedies Shop (+ Sell All Harvest).
+- **All Skills Curve:** Steep RuneScape-inspired Lv. 1–99 exponential XP progression (cached O(1) lookup, 100% golden Lv.99 bars).
 
 ---
 
 ## 4. IMPORTANT — Current Temporary Test-Mode State
 
-EJ's synced account (`dev_saves/ej_account_save.json`) is **currently stocked for Fishing + Woodcutting testing**:
-- **Fishing Level 99** (`12,753,625 XP`) | **Woodcutting Level 99** (`12,753,625 XP`) | **Harvesting Level 3** | **Mining Level 1**
-- **All 20 Fishing Rods** + **All 20 Woodcutting Axes** in `Bag → Tools`
+EJ's synced account (`dev_saves/ej_account_save.json`) is **currently stocked for Fishing + Woodcutting + Harvesting testing**:
+- **Fishing Level 99** (`12,753,625 XP`) | **Woodcutting Level 99** (`12,753,625 XP`) | **Harvesting Level 99** (`12,753,625 XP`) | **Mining Level 1**
+- **All 20 Fishing Rods** + **All 20 Woodcutting Axes** + **All 20 Forager's Sickles** in `Bag → Tools`
 - **100× of all 9 Baits** in `Bag`
 - **Unbound** (before picking a starter Wildkin)
 

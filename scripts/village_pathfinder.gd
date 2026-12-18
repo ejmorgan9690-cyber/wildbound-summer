@@ -177,6 +177,14 @@ func cell_to_world(cell: Vector2i) -> Vector3:
 		WORLD_MIN_Z + (float(cell.y) + 0.5) * CELL_SIZE
 	)
 
+func is_walkable_xz(wx: float, wz: float) -> bool:
+	if not _ready_flag:
+		return not is_river_water(wx, wz)
+	if is_river_water(wx, wz):
+		return false
+	var c := world_to_cell(Vector3(wx, 0.0, wz))
+	return not _astar.is_point_solid(c)
+
 func _nearest_walkable_cell(cell: Vector2i) -> Vector2i:
 	if not _astar.is_point_solid(cell):
 		return cell

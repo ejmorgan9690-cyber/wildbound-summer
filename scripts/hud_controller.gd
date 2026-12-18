@@ -114,6 +114,13 @@ var _wc_axe_lbl: Label
 var _wc_progress_bar: ProgressBar
 var _wc_status_lbl: Label
 
+# Continuous MMO Harvesting Dock (Upper-Right — Matches Woodcutting & Fishing Docks!)
+var _harv_panel: PanelContainer
+var _harv_title_lbl: Label
+var _harv_sickle_lbl: Label
+var _harv_progress_bar: ProgressBar
+var _harv_status_lbl: Label
+
 # Turn-Based Wildkin Battle (Faithful 2D BattleView.tsx Port!)
 var _battle_panel: Control
 var _battle_enemy: Dictionary = {}
@@ -195,6 +202,7 @@ func _ready() -> void:
 	_build_prompt_and_toast()
 	_build_fishing_overlay()
 	_build_woodcutting_overlay()
+	_build_harvesting_overlay()
 	_build_modal_backdrop()
 	_build_dialogue_box()
 	_build_generic_window()
@@ -535,7 +543,7 @@ func _build_top_bar() -> void:
 	_top_tool_btn = Button.new()
 	_top_tool_btn.custom_minimum_size = Vector2(215, 34)
 	_top_tool_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_top_tool_btn.tooltip_text = "Click to stow your active Fishing Rod or Woodcutting Axe back in your Bag"
+	_top_tool_btn.tooltip_text = "Click to stow your active Fishing Rod, Woodcutting Axe, or Forager's Sickle back in your Bag"
 	_top_tool_btn.visible = false
 	var t_row := HBoxContainer.new()
 	t_row.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1372,10 +1380,18 @@ func open_party_modal() -> void:
 			)
 			row.add_child(lead_btn)
 
+func _pack_category_for_item(meta: Dictionary) -> String:
+	var kind := str(meta.get("kind", ""))
+	if kind == "harvest" or bool(meta.get("harvest_produce", false)):
+		return "harvest"
+	return _pack_category_for_kind(kind)
+
 func _pack_category_for_kind(kind: String) -> String:
 	match kind:
 		"tool":
 			return "tools"
+		"harvest":
+			return "harvest"
 		"log":
 			return "timber"
 		"prism", "heal", "berry":
@@ -1393,18 +1409,20 @@ func _pack_category_meta(cat: String) -> Dictionary:
 	match cat:
 		"tools":
 			return {"label": "TOOL", "order": 0, "bg": Color(0.42, 0.30, 0.12), "border": Color(0.95, 0.78, 0.36), "text": Color(1.0, 0.94, 0.72)}
+		"harvest":
+			return {"label": "HARVEST", "order": 1, "bg": Color(0.16, 0.38, 0.24), "border": Color(0.46, 0.90, 0.56), "text": Color(0.88, 1.0, 0.90)}
 		"timber":
-			return {"label": "TIMBER", "order": 1, "bg": Color(0.24, 0.36, 0.16), "border": Color(0.62, 0.88, 0.42), "text": Color(0.92, 1.0, 0.84)}
+			return {"label": "TIMBER", "order": 2, "bg": Color(0.24, 0.36, 0.16), "border": Color(0.62, 0.88, 0.42), "text": Color(0.92, 1.0, 0.84)}
 		"supplies":
-			return {"label": "SUPPLIES", "order": 2, "bg": Color(0.16, 0.36, 0.22), "border": Color(0.44, 0.84, 0.54), "text": Color(0.86, 1.0, 0.90)}
+			return {"label": "SUPPLIES", "order": 3, "bg": Color(0.16, 0.36, 0.22), "border": Color(0.44, 0.84, 0.54), "text": Color(0.86, 1.0, 0.90)}
 		"bait":
-			return {"label": "BAIT", "order": 3, "bg": Color(0.14, 0.32, 0.46), "border": Color(0.42, 0.78, 0.96), "text": Color(0.86, 0.96, 1.0)}
+			return {"label": "BAIT", "order": 4, "bg": Color(0.14, 0.32, 0.46), "border": Color(0.42, 0.78, 0.96), "text": Color(0.86, 0.96, 1.0)}
 		"loot":
-			return {"label": "FISH & LOOT", "order": 4, "bg": Color(0.18, 0.34, 0.38), "border": Color(0.48, 0.84, 0.84), "text": Color(0.88, 1.0, 0.98)}
+			return {"label": "FISH & LOOT", "order": 5, "bg": Color(0.18, 0.34, 0.38), "border": Color(0.48, 0.84, 0.84), "text": Color(0.88, 1.0, 0.98)}
 		"key":
-			return {"label": "KEY ITEM", "order": 5, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
+			return {"label": "KEY ITEM", "order": 6, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
 		_:
-			return {"label": "ITEM", "order": 6, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
+			return {"label": "ITEM", "order": 7, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
 
 func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 	var prev_scroll := _window_scroll.scroll_vertical if (_window_scroll != null and silent) else 0
@@ -1418,13 +1436,13 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 
 	# Collect & sort valid inventory entries (All tab puts newest obtained items right at the top!)
 	var all_entries: Array[Dictionary] = []
-	var cat_counts := {"all": 0, "tools": 0, "timber": 0, "supplies": 0, "bait": 0, "loot": 0, "key": 0}
+	var cat_counts := {"all": 0, "tools": 0, "harvest": 0, "timber": 0, "supplies": 0, "bait": 0, "loot": 0, "key": 0}
 	for item_id in GameState.inventory.keys():
 		var qty: int = int(GameState.inventory[item_id])
 		if qty <= 0 or not GameState.ITEMS_DB.has(item_id):
 			continue
 		var meta: Dictionary = GameState.ITEMS_DB[item_id]
-		var cat := _pack_category_for_kind(str(meta.get("kind", "")))
+		var cat := _pack_category_for_item(meta)
 		all_entries.append({
 			"id": str(item_id),
 			"qty": qty,
@@ -1449,8 +1467,8 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 		var tk_b := str(b["meta"].get("tool_kind", "fishing_rod" if int(b["meta"].get("min_fishing_level", 0)) > 0 else ""))
 		if tk_a != tk_b:
 			return tk_a < tk_b
-		var la := maxi(int(a["meta"].get("min_fishing_level", 0)), int(a["meta"].get("min_woodcutting_level", 0)))
-		var lb := maxi(int(b["meta"].get("min_fishing_level", 0)), int(b["meta"].get("min_woodcutting_level", 0)))
+		var la := maxi(maxi(int(a["meta"].get("min_fishing_level", 0)), int(a["meta"].get("min_woodcutting_level", 0))), int(a["meta"].get("min_harvesting_level", 0)))
+		var lb := maxi(maxi(int(b["meta"].get("min_fishing_level", 0)), int(b["meta"].get("min_woodcutting_level", 0))), int(b["meta"].get("min_harvesting_level", 0)))
 		if la != lb:
 			return la < lb
 		return str(a["meta"]["name"]) < str(b["meta"]["name"])
@@ -1458,16 +1476,17 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 
 	# MMORPG Category Tab Bar
 	var tab_bar := HBoxContainer.new()
-	tab_bar.add_theme_constant_override("separation", 5)
+	tab_bar.add_theme_constant_override("separation", 4)
 	_window_body.add_child(tab_bar)
 
 	var tabs: Array[Dictionary] = [
 		{"id": "all", "label": "All"},
 		{"id": "tools", "label": "Tools"},
+		{"id": "harvest", "label": "Harvest"},
 		{"id": "timber", "label": "Timber"},
 		{"id": "supplies", "label": "Supplies"},
 		{"id": "bait", "label": "Bait"},
-		{"id": "loot", "label": "Fish & Loot"},
+		{"id": "loot", "label": "Fish"},
 		{"id": "key", "label": "Key"},
 	]
 	for tdef in tabs:
@@ -1506,7 +1525,9 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 		var l := Label.new()
 		match _pack_active_tab:
 			"tools":
-				l.text = "No tools in your pack yet. Speak with Angler Barnaby by Sunmeadow River to earn your first Fishing Rod!"
+				l.text = "No tools in your pack yet. Speak with Angler Barnaby, Carpenter Rowan, or Herbalist Bram!"
+			"harvest":
+				l.text = "No harvested produce in your pack yet. Equip a Forager's Sickle from Tools and click any fruit tree, berry bush, mushroom patch, or herb cluster!"
 			"timber":
 				l.text = "No cut timber in your pack yet. Equip a Woodcutting Axe from Tools and click any tree to chop!"
 			"supplies":
@@ -1799,7 +1820,9 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 		if kind == "tool":
 			var tool_cap: String = item_id
 			var tool_name: String = str(meta["name"])
-			var tool_is_axe := (str(meta.get("tool_kind", "")) == "woodcutting_axe")
+			var tool_kind_s := str(meta.get("tool_kind", ""))
+			var tool_is_axe := (tool_kind_s == "woodcutting_axe")
+			var tool_is_sickle := (tool_kind_s == "harvesting_sickle")
 			var is_equipped_tool := (GameState.active_tool_id == item_id)
 			var tool_chk := GameState.can_use_tool(item_id)
 			var tool_locked := not bool(tool_chk.get("ok", true))
@@ -1811,7 +1834,9 @@ func open_pack_modal(tab_override: String = "", silent: bool = false) -> void:
 				var now_on := GameState.toggle_active_tool(tool_cap)
 				AudioManager.confirm()
 				if now_on:
-					if tool_is_axe:
+					if tool_is_sickle:
+						show_toast("%s equipped! Click any fruit tree, berry bush, mushroom patch, or herb cluster to harvest." % tool_name)
+					elif tool_is_axe:
 						show_toast("%s equipped! Click any timber tree (Birch, Oak, Pine, Willow, Ironbark, Yew, Aetherwood) to chop." % tool_name)
 					else:
 						show_toast("%s equipped! Click an active rippling fishing spot in the river." % tool_name)
@@ -1936,8 +1961,8 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 	var low := shop_title.to_lower()
 	if "bakery" in low or "talia" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-baker-talia.png", "sub": "Freshly baked hearth pastries & travel treats"}
-	if "herb" in low or "bram" in low:
-		return {"portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", "sub": "Hand-brewed Wildkin tonics & natural remedies"}
+	if "herb" in low or "bram" in low or "sickle" in low or "harvest" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", "sub": "Progressive Forager's Sickles (Lv.1–95), Wildkin tonics & fair gold for harvested flora"}
 	if "grocer" in low or "claire" in low or "market" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", "sub": "Sunmeadow fresh produce, supplies & fair trade"}
 	if "barnaby" in low:
@@ -1999,14 +2024,15 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	var low_title := shop_title.to_lower()
 	var is_tackle_shop := ("tackle" in low_title or "hook & line" in low_title or "barnaby" in low_title)
 	var is_timber_shop := ("rowan" in low_title or "timber" in low_title or "axe" in low_title)
+	var is_harvest_shop := ("herb" in low_title or "bram" in low_title or "sickle" in low_title or "harvest" in low_title)
 	var is_buy := (_shop_active_tab != "sell")
-	var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Axes" if is_timber_shop else "Buy Supplies")
+	var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Axes" if is_timber_shop else ("Buy Sickles & Tonics" if is_harvest_shop else "Buy Supplies"))
 	var buy_tab := _make_btn(buy_lbl, Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
-	buy_tab.custom_minimum_size = Vector2(148 if is_tackle_shop else 132, 32)
+	buy_tab.custom_minimum_size = Vector2(158 if (is_tackle_shop or is_harvest_shop) else 132, 32)
 	buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
 	tab_row.add_child(buy_tab)
 
-	var sell_lbl := "Sell Fish" if is_tackle_shop else ("Sell Timber" if is_timber_shop else "Sell Goods")
+	var sell_lbl := "Sell Fish" if is_tackle_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else "Sell Goods"))
 	var sell_tab := _make_btn(sell_lbl, Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
 	sell_tab.custom_minimum_size = Vector2(132, 32)
 	sell_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "sell"))
@@ -2235,10 +2261,12 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var m_name: String = str(meta["name"])
 			var req_fish_lvl: int = int(meta.get("min_fishing_level", 0))
 			var req_wc_lvl: int = int(meta.get("min_woodcutting_level", 0))
+			var req_harv_lvl: int = int(meta.get("min_harvesting_level", 0))
 			var cur_fish_lvl: int = int(GameState.skills.get("fishing", {}).get("level", 1))
 			var cur_wc_lvl: int = int(GameState.skills.get("woodcutting", {}).get("level", 1))
+			var cur_harv_lvl: int = int(GameState.skills.get("harvesting", {}).get("level", 1))
 			var is_unique_owned: bool = bool(meta.get("unique_tool", false)) and owned > 0
-			var level_locked: bool = (req_fish_lvl > 0 and cur_fish_lvl < req_fish_lvl) or (req_wc_lvl > 0 and cur_wc_lvl < req_wc_lvl)
+			var level_locked: bool = (req_fish_lvl > 0 and cur_fish_lvl < req_fish_lvl) or (req_wc_lvl > 0 and cur_wc_lvl < req_wc_lvl) or (req_harv_lvl > 0 and cur_harv_lvl < req_harv_lvl)
 			var can_buy: bool = can_afford and not is_unique_owned and not level_locked
 			var btn_txt := "Buy"
 			var btn_col := Color(0.20, 0.48, 0.25)
@@ -2246,7 +2274,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				btn_txt = "Owned"
 				btn_col = Color(0.24, 0.36, 0.26)
 			elif level_locked:
-				btn_txt = ("WC Lv.%d" % req_wc_lvl) if req_wc_lvl > 0 else ("Fish Lv.%d" % req_fish_lvl)
+				btn_txt = ("Harv Lv.%d" % req_harv_lvl) if req_harv_lvl > 0 else (("WC Lv.%d" % req_wc_lvl) if req_wc_lvl > 0 else ("Fish Lv.%d" % req_fish_lvl))
 				btn_col = Color(0.32, 0.22, 0.20)
 			elif not can_afford:
 				btn_txt = "Need %dG" % price
@@ -2259,7 +2287,9 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 					show_toast("You already own the %s!" % m_name)
 					return
 				if level_locked:
-					if req_wc_lvl > 0:
+					if req_harv_lvl > 0:
+						show_toast("Requires Harvesting Level %d to wield %s!" % [req_harv_lvl, m_name])
+					elif req_wc_lvl > 0:
 						show_toast("Requires Woodcutting Level %d to wield %s!" % [req_wc_lvl, m_name])
 					else:
 						show_toast("Requires Fishing Level %d to wield %s!" % [req_fish_lvl, m_name])
@@ -2351,6 +2381,33 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 						open_shop_modal(shop_title, stock_ids, "sell")
 				)
 				tbh.add_child(tbbtn)
+		elif is_harvest_shop:
+			var harv_sum := GameState.get_harvest_summary()
+			if int(harv_sum["count"]) > 0:
+				var hbulk_bar := PanelContainer.new()
+				hbulk_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.23, 0.16, 0.96), Color(0.46, 0.90, 0.58), 10, 2))
+				_window_body.add_child(hbulk_bar)
+				_window_body.move_child(hbulk_bar, grid.get_index())
+				var hbh := HBoxContainer.new()
+				hbh.add_theme_constant_override("separation", 12)
+				hbulk_bar.add_child(hbh)
+				var hbl := Label.new()
+				hbl.text = "Quick Sell Harvest: %d Fruits, Mushrooms & Botanicals (Total payout: %d G)" % [int(harv_sum["count"]), int(harv_sum["gold"])]
+				hbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				hbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+				hbl.add_theme_font_size_override("font_size", 13)
+				hbl.add_theme_color_override("font_color", Color(0.88, 0.98, 0.90))
+				hbh.add_child(hbl)
+				var hbbtn := _make_btn("Sell All Harvest (+%dG)" % int(harv_sum["gold"]), Color(0.18, 0.48, 0.28))
+				hbbtn.custom_minimum_size = Vector2(180, 34)
+				hbbtn.pressed.connect(func():
+					var res := GameState.sell_all_harvest()
+					if int(res["count"]) > 0:
+						_play_xp_chime(true)
+						show_toast("Sold %d harvested items to Herbalist Bram for %d G!" % [int(res["count"]), int(res["gold"])])
+						open_shop_modal(shop_title, stock_ids, "sell")
+				)
+				hbh.add_child(hbbtn)
 		elif GameState.caught_fish.size() > 0:
 			var tip_bar := PanelContainer.new()
 			tip_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.16, 0.14, 0.10, 0.92), Color(0.68, 0.56, 0.30), 10, 1))
@@ -2376,6 +2433,8 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			if is_tackle_shop and not (is_fish or kind_s == "bait"):
 				continue
 			if is_timber_shop and kind_s != "log":
+				continue
+			if is_harvest_shop and not (kind_s == "harvest" or bool(meta.get("harvest_produce", false))):
 				continue
 			if is_fish:
 				var regs := GameState.get_fish_by_species(item_id, false, true)
@@ -2619,6 +2678,8 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				none_l.text = "No fish or surplus bait to sell right now — cast a line in Sunmeadow River to reel in your catch!"
 			elif is_timber_shop:
 				none_l.text = "No cut timber to sell right now — equip a Woodcutting Axe and chop nearby Birch, Oak, Pine, Willow, Ironbark, Yew, or Aetherwood trees!"
+			elif is_harvest_shop:
+				none_l.text = "No harvested produce to sell right now — equip a Forager's Sickle and harvest nearby berry bushes, fruit trees, mushrooms, or herbs!"
 			else:
 				none_l.text = "No matching goods to sell here — shake fruit trees or visit Hook & Line Tackle to sell fish!"
 			none_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2784,6 +2845,93 @@ func set_woodcutting_dock(active: bool, tree_name: String = "", axe_name: String
 		_wc_axe_lbl.text = "Active Tool: %s" % axe_name
 	_wc_progress_bar.value = clampf(progress, 0.0, 1.0)
 	_wc_status_lbl.text = "Timber remaining: ~%d  •  Session: %d logs chopped" % [maxi(1, logs_left), session_logs]
+
+func _build_harvesting_overlay() -> void:
+	_harv_panel = PanelContainer.new()
+	_harv_panel.name = "ContinuousHarvestingDock"
+	_harv_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_harv_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_harv_panel.offset_left = -496
+	_harv_panel.offset_right = -14
+	_harv_panel.offset_top = 84
+	_harv_panel.offset_bottom = 84
+	_harv_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.18, 0.14, 0.94), Color(0.46, 0.92, 0.58), 14, 2))
+	_harv_panel.visible = false
+	add_child(_harv_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	_harv_panel.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
+	v.add_child(hdr)
+	var hdr_l := VBoxContainer.new()
+	hdr_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_l.add_theme_constant_override("separation", 1)
+	hdr.add_child(hdr_l)
+
+	_harv_title_lbl = Label.new()
+	_harv_title_lbl.text = "WILD BERRY BUSH • HARVESTING LV. 1"
+	_harv_title_lbl.clip_text = true
+	_harv_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_harv_title_lbl.add_theme_font_size_override("font_size", 14)
+	_harv_title_lbl.add_theme_color_override("font_color", Color(0.90, 0.99, 0.92))
+	hdr_l.add_child(_harv_title_lbl)
+
+	_harv_sickle_lbl = Label.new()
+	_harv_sickle_lbl.text = "Flint Forager's Sickle"
+	_harv_sickle_lbl.clip_text = true
+	_harv_sickle_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_harv_sickle_lbl.add_theme_font_size_override("font_size", 12)
+	_harv_sickle_lbl.add_theme_color_override("font_color", Color(0.98, 0.86, 0.44))
+	hdr_l.add_child(_harv_sickle_lbl)
+
+	var stop_b := _make_btn("Stop", Color(0.38, 0.18, 0.18))
+	stop_b.custom_minimum_size = Vector2(72, 28)
+	stop_b.pressed.connect(func():
+		if _local_player != null and is_instance_valid(_local_player):
+			if _local_player.has_method("set_harvesting_stance"):
+				_local_player.set_harvesting_stance(false)
+			if _local_player.has_signal("harvesting_cancelled"):
+				_local_player.harvesting_cancelled.emit()
+		set_harvesting_dock(false)
+	)
+	hdr.add_child(stop_b)
+
+	_harv_progress_bar = ProgressBar.new()
+	_harv_progress_bar.min_value = 0.0
+	_harv_progress_bar.max_value = 1.0
+	_harv_progress_bar.value = 0.0
+	_harv_progress_bar.show_percentage = false
+	_harv_progress_bar.custom_minimum_size = Vector2(0, 14)
+	_style_bar(_harv_progress_bar, Color(0.32, 0.88, 0.56))
+	v.add_child(_harv_progress_bar)
+
+	_harv_status_lbl = Label.new()
+	_harv_status_lbl.text = "Harvesting... • Gathered: 0 items"
+	_harv_status_lbl.add_theme_font_size_override("font_size", 12)
+	_harv_status_lbl.add_theme_color_override("font_color", Color(0.84, 0.94, 0.86))
+	v.add_child(_harv_status_lbl)
+
+func set_harvesting_dock(active: bool, node_name: String = "", sickle_name: String = "", progress: float = 0.0, yields_left: int = 0, session_items: int = 0) -> void:
+	if _harv_panel == null:
+		return
+	_harv_panel.visible = active
+	if not active:
+		return
+	var h_lvl := int(GameState.skills.get("harvesting", {}).get("level", 1))
+	var sickle := GameState.get_equipped_harvesting_sickle()
+	_harv_title_lbl.text = "%s • HARVESTING LV. %d" % [node_name.to_upper(), h_lvl]
+	if not sickle.is_empty():
+		var spd := float(sickle.get("harvest_speed", 1.0))
+		var dbl := int(round(float(sickle.get("double_yield", 0.0)) * 100.0))
+		var rare_pct := (0.035 + float(sickle.get("rare_bonus", 0.0))) * 100.0
+		_harv_sickle_lbl.text = "%s (T%d) • %.2fx Speed • %d%% Double • %.1f%% Rare" % [str(sickle.get("name", sickle_name)), int(sickle.get("tier", 1)), spd, dbl, rare_pct]
+	else:
+		_harv_sickle_lbl.text = "Active Tool: %s" % sickle_name
+	_harv_progress_bar.value = clampf(progress, 0.0, 1.0)
+	_harv_status_lbl.text = "Harvests remaining: ~%d  •  Session: %d gathered" % [maxi(1, yields_left), session_items]
 
 func refresh_open_idle_modal() -> void:
 	# Live-refresh Skills or Bag window in real time while idle-woodcutting (matches RuneScape-style idle fishing!)
@@ -3109,8 +3257,11 @@ func _resolve_fishing_catch() -> void:
 	var catch_real_fish := (randf() < float(bait["fish_chance"]))
 
 	if catch_real_fish:
+		var ran_out_bait_name := ""
 		if bait_id != "none":
 			GameState.consume_item(bait_id, 1)
+			if int(GameState.inventory.get(bait_id, 0)) <= 0:
+				ran_out_bait_name = str(bait.get("name", bait_id))
 		GameState.flags["caught_first_fish"] = true
 		var catch_res := GameState.roll_caught_fish(_fish_habitat, lvl, _fish_rod_data, bait_id)
 		var sp_id: String = str(catch_res["species_id"])
@@ -3130,6 +3281,8 @@ func _resolve_fishing_catch() -> void:
 		AudioManager.fish_catch(is_trophy)
 		if is_trophy:
 			show_toast("★ TROPHY CATCH! Reeled in a massive %s (%.1f\") %s! (~%dG • +%d XP)" % [wt_str, len_in, str(catch_res["name"]), sell_g, xp_gain])
+		elif not ran_out_bait_name.is_empty():
+			show_toast("Used your last %s — switched to Bare Hook! Pick another bait or visit Hook & Line Tackle." % ran_out_bait_name)
 		fishing_catch_visual.emit(sp_id, false, is_trophy)
 		_refresh_fishing_bait_buttons()
 		_refresh_fishing_header()
@@ -3197,8 +3350,11 @@ func _resolve_fishing_catch() -> void:
 			fishing_state_changed.emit(true, "waiting", false)
 			return
 
+		var ran_out_wk_bait := ""
 		if bait_id != "none":
 			GameState.consume_item(bait_id, 1)
+			if int(GameState.inventory.get(bait_id, 0)) <= 0:
+				ran_out_wk_bait = str(bait.get("name", bait_id))
 		GameState.flags["caught_first_fish"] = true
 		var xp_gain: int = 28 + mini(24, lvl * 3)
 		var bonus_gold := 0
@@ -3209,6 +3365,8 @@ func _resolve_fishing_catch() -> void:
 		GameState.save_game()
 		var wk_lvl := randi_range(int(picked_w["min_l"]), int(picked_w["max_l"]))
 		var extra_g := ("  •  Carrying %dG sunken pouch!" % bonus_gold) if bonus_gold > 0 else ""
+		if not ran_out_wk_bait.is_empty():
+			extra_g += " (Used last %s)" % ran_out_wk_bait
 		AudioManager.fish_catch(true)
 		fishing_catch_visual.emit(sp_id, true, true)
 		_refresh_fishing_bait_buttons()
@@ -3997,11 +4155,28 @@ func _refresh_battle_ui() -> void:
 			btn.pressed.connect(func(): _battle_player_attack(m_dict))
 			_battle_moves_box.add_child(btn)
 	elif _battle_menu_tab == "bag":
-		var bag_items := [
+		var bag_items: Array[Dictionary] = [
 			{"id": "aether_prism", "label": "Aether Prism", "sub": "Capture Wildkin", "col": Color(0.10, 0.28, 0.46), "cb": _battle_throw_prism},
-			{"id": "herb_tonic", "label": "Herb Tonic", "sub": "+35 HP", "col": Color(0.12, 0.36, 0.22), "cb": func(): _battle_use_heal_item("herb_tonic", 35)},
-			{"id": "crisp_sunapple", "label": "Crisp Sunapple", "sub": "+22 HP", "col": Color(0.36, 0.24, 0.12), "cb": func(): _battle_use_heal_item("crisp_sunapple", 22)},
 		]
+		var heal_candidates: Array[String] = ["super_tonic", "herb_tonic", "starberry", "blossom_peach", "sunberry_tart", "crisp_sunapple", "sunberries"]
+		var added_heals := 0
+		for hid in heal_candidates:
+			var hq := int(GameState.inventory.get(hid, 0))
+			if hq > 0 or (hid in ["herb_tonic", "crisp_sunapple"] and added_heals < 2):
+				var hmeta: Dictionary = GameState.ITEMS_DB.get(hid, {})
+				var hamt := int(hmeta.get("heal", 20))
+				var cap_id := hid
+				var cap_amt := hamt
+				bag_items.append({
+					"id": hid,
+					"label": str(hmeta.get("name", hid)),
+					"sub": "+%d HP" % hamt,
+					"col": Color(0.12, 0.36, 0.22) if str(hmeta.get("kind", "")) == "heal" else Color(0.36, 0.24, 0.12),
+					"cb": func(): _battle_use_heal_item(cap_id, cap_amt),
+				})
+				added_heals += 1
+				if added_heals >= 3:
+					break
 		for bi in bag_items:
 			var qty := int(GameState.inventory.get(str(bi["id"]), 0))
 			var b := _make_btn("%s (×%d)\n%s" % [bi["label"], qty, bi["sub"]], bi["col"])
@@ -4212,7 +4387,7 @@ func _battle_throw_prism() -> void:
 
 	var hp_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
 	var chance := clampf(0.38 + (1.0 - hp_ratio) * 0.56 + (0.45 if used_surge else 0.0), 0.30, 0.96)
-	if randf() <= chance:
+	if randf() < chance:
 		_battle_prism_state = "caught"
 		AudioManager.capture_success()
 		if _battle_vfx_overlay != null:
@@ -4476,7 +4651,7 @@ func _process(delta: float) -> void:
 			_fish_progress_bar.value = pct
 			if _fish_wait_timer <= 0.0:
 				var bite_odds := _get_fishing_bite_chance()
-				if randf() <= bite_odds:
+				if randf() < bite_odds:
 					_fish_phase = "reeling"
 					_fish_reel_timer = 0.78
 					_fish_progress_bar.value = 100.0
@@ -4541,4 +4716,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif _fish_active and event.is_action_pressed("cancel"):
 		stop_fishing()
+		get_viewport().set_input_as_handled()
+	elif _wc_panel != null and _wc_panel.visible and event.is_action_pressed("cancel"):
+		if _local_player != null and is_instance_valid(_local_player):
+			if _local_player.has_method("set_chopping_stance"):
+				_local_player.set_chopping_stance(false)
+			if _local_player.has_signal("chopping_cancelled"):
+				_local_player.chopping_cancelled.emit()
+		set_woodcutting_dock(false)
+		get_viewport().set_input_as_handled()
+	elif _harv_panel != null and _harv_panel.visible and event.is_action_pressed("cancel"):
+		if _local_player != null and is_instance_valid(_local_player):
+			if _local_player.has_method("set_harvesting_stance"):
+				_local_player.set_harvesting_stance(false)
+			if _local_player.has_signal("harvesting_cancelled"):
+				_local_player.harvesting_cancelled.emit()
+		set_harvesting_dock(false)
 		get_viewport().set_input_as_handled()
