@@ -162,6 +162,7 @@ func _build_zone_pathfinder() -> void:
 	pathfinder.build_from_scene(self)
 
 func _populate_zone_content() -> void:
+	_upgrade_world_prop_grounding_and_cleanup()
 	_upgrade_river_water_texture()
 	_spawn_village_npcs()
 	_register_world_interactables()
@@ -171,6 +172,127 @@ func _populate_zone_content() -> void:
 	_spawn_north_tall_grass()
 	_populate_town_yard_scenery()
 	_init_ambient_wildlife()
+
+func _upgrade_world_prop_grounding_and_cleanup() -> void:
+	# 1. Strip ALL legacy low-poly 3D triangular grass cone meshes ("RootedGrassTufts") across the entire scene!
+	_hide_legacy_triangle_grass_recursive(self)
+
+	# 2. Upgrade legacy low-res scene sprites (Oak, Pine, Sunapple, Boulder) to crisp HD while preserving exact world meters!
+	var legacy_heights := {
+		"prop-oak-25d.png": 205.0,
+		"prop-pine-25d.png": 340.0,
+		"prop-tree-sunapple.png": 174.0,
+		"prop-boulder.png": 112.0,
+	}
+	var props_root := get_node_or_null("VillageProps")
+	if props_root != null:
+		for ch in props_root.get_children():
+			if not (ch is Node3D):
+				continue
+			var n3 := ch as Node3D
+			var sp := n3.get_node_or_null("Sprite") as Sprite3D
+			if _is_sunmeadow_village() and sp != null and sp.texture != null:
+				var rp := sp.texture.resource_path
+				for fname in legacy_heights.keys():
+					if rp.ends_with(fname) and not sp.has_meta("_hd_rescaled"):
+						var crisp := GameState.load_crisp_tex(rp)
+						if crisp != null and crisp.get_height() > int(legacy_heights[fname]):
+							sp.pixel_size = sp.pixel_size * (float(legacy_heights[fname]) / float(crisp.get_height()))
+							sp.offset = Vector2(-float(crisp.get_width()) * 0.5, 0.0)
+							sp.texture = crisp
+							sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+							sp.alpha_scissor_threshold = 0.40
+							sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+							sp.set_meta("_hd_rescaled", true)
+						break
+
+			# 3. Fix hillside rocks, outcrops & wilderness props so sloped ground NEVER slices their bottoms flat
+			#    and flat PropContactAO discs NEVER float out below them!
+			var cname := n3.name
+			if cname.begins_with("WildOutcrop") or cname.begins_with("WildProp") or cname.begins_with("R1_QuarryRock") or cname.begins_with("R1_Landmark"):
+				_ground_hillside_prop_node(n3, cname.begins_with("WildOutcrop") or cname.begins_with("R1_QuarryRock"))
+
+func _hide_legacy_triangle_grass_recursive(node: Node) -> void:
+	for ch in node.get_children():
+		if ch.name == "RootedGrassTufts":
+			if ch is Node3D:
+				(ch as Node3D).visible = false
+			ch.queue_free()
+		else:
+			_hide_legacy_triangle_grass_recursive(ch)
+
+func _ground_hillside_prop_node(holder: Node3D, add_base_foliage: bool) -> void:
+	var sp := holder.get_node_or_null("Sprite") as Sprite3D
+	if sp == null or sp.texture == null:
+		return
+	var px := holder.position.x
+	var pz := holder.position.z
+	var gy_c := _sample_ground_y(px, pz)
+	holder.position.y = gy_c
+
+	# Measure local terrain slope across the prop's exact width & front edge so terrain triangles NEVER slice its bottom flat!
+	var half_w := clampf(float(sp.texture.get_width()) * sp.pixel_size * 0.34, 0.45, 2.2)
+	var gy_l := _sample_ground_y(px - half_w, pz)
+	var gy_r := _sample_ground_y(px + half_w, pz)
+	var gy_f := _sample_ground_y(px, pz + 0.42)
+	var gy_b := _sample_ground_y(px, pz - 0.35)
+	var max_rim_gy := maxf(maxf(gy_c, gy_f), maxf(gy_l, gy_r))
+	var slope_lift := maxf(0.0, max_rim_gy - gy_c)
+	# Also account for forward-sloping hills (where terrain rises toward +Z or -Z)
+	var slope_z := absf(gy_b - gy_f)
+	sp.position.y = slope_lift + clampf(slope_z * 0.18, 0.0, 0.14) + 0.02
+	sp.offset.y = 0.0
+	sp.alpha_scissor_threshold = 0.38
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+	# Gently tilt the rock with the hill's lateral slope so it looks naturally bedded into the earth!
+	var tilt_z := clampf(rad_to_deg(atan2(gy_r - gy_l, maxf(0.4, half_w * 2.0))) * 0.55, -8.5, 8.5)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, tilt_z)
+
+	# Hide legacy flat horizontal contact shadow circles (they float/clip on slopes — real sun shadow handles grounding cleanly!)
+	var old_ao := holder.get_node_or_null("PropContactAO") as Node3D
+	if old_ao != null:
+		old_ao.visible = false
+	var old_sh := holder.get_node_or_null("PropSunShadow") as Node3D
+	if old_sh != null:
+		old_sh.visible = false
+
+	# Tuck 2-3 hand-painted fern/grass accents along the front-bottom seam of big rock outcrops so they blend organically into the grass!
+	if add_base_foliage and holder.get_node_or_null("BaseBlendTufts") == null:
+		var fern_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-ferns.png")
+		var tuft_tex := GameState.load_crisp_tex("res://assets/sprites/prop-weed-tuft.png")
+		if fern_tex != null or tuft_tex != null:
+			var bgrp := Node3D.new()
+			bgrp.name = "BaseBlendTufts"
+			holder.add_child(bgrp)
+			var offsets: Array = [
+				[-half_w * 0.62, 0.28, 0.82, false, tuft_tex],
+				[half_w * 0.58,  0.26, 0.86, true,  fern_tex],
+				[-half_w * 0.08, 0.36, 0.72, false, tuft_tex],
+			]
+			for k in range(offsets.size()):
+				var o: Array = offsets[k]
+				var ttex: Texture2D = o[4] if o[4] != null else (fern_tex if fern_tex != null else tuft_tex)
+				var ox := float(o[0])
+				var oz := float(o[1])
+				var ogy := _sample_ground_y(px + ox, pz + oz) - gy_c
+				var bsp := Sprite3D.new()
+				bsp.texture = ttex
+				bsp.centered = false
+				bsp.pixel_size = float(o[2]) / maxf(1.0, float(ttex.get_height()))
+				bsp.offset = Vector2(-float(ttex.get_width()) * 0.5, 0.0)
+				bsp.flip_h = bool(o[3])
+				bsp.position = Vector3(ox, ogy - 0.04, oz)
+				bsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+				bsp.shaded = true
+				bsp.double_sided = true
+				bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				bsp.alpha_scissor_threshold = 0.38
+				bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				bsp.modulate = Color(0.95, 0.94, 0.86, 1.0)
+				bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				bgrp.add_child(bsp)
 
 func _get_wild_encounter_table() -> Array[Dictionary]:
 	# Exact 2D Sunmeadow Village weighted wild encounter table (ALL Lv. 1!)

@@ -360,6 +360,7 @@ func _populate_zone_content() -> void:
 	_spawn_r1_pond_fishing_spots()
 	_spawn_r1_tall_grass_glades()
 	_spawn_r1_forest_floor_details()
+	_upgrade_world_prop_grounding_and_cleanup()
 	_init_r1_ambient_wildlife()
 	# Rebuild pathfinder AFTER all trees, boulders, bench, ore veins & lanterns have StaticBody3D colliders!
 	_build_zone_pathfinder()
