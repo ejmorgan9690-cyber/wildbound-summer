@@ -22,6 +22,7 @@ const TEX_CHOP_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_right.p
 const TEX_CHOP_RIGHT_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_right_fg.png"
 const TEX_HARVEST_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_right.png"
 const TEX_HARVEST_RIGHT_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_right_fg.png"
+const TEX_CAST_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_cast_fg.png"
 const CHOP_CELL_W := 620
 const CHOP_CELL_H := 440
 # Exact pixel-measured right-fist grip centers (dx from cell center, dy from cell bottom) for the 4 chop frames!
@@ -998,6 +999,14 @@ func _dir8_to_dir4(d8: String) -> String:
 		"left": return "left"
 		_: return "down"
 
+func _get_fishing_cast_cell() -> Array:
+	# For South-bank casting ("down"), use the natural 3/4 two-handed angler stance (Cell 1, mirrored if water is left)
+	# so BOTH hands sit directly along the lifted rod handle & foregrip instead of flat belly-clasped hands!
+	if _dir8 == "down":
+		var water_left := (_fish_water_target != Vector3.ZERO) and (_fish_water_target.x < global_position.x - 0.18)
+		return [1, water_left]
+	return CAST_CELL.get(_dir8, [1, false])
+
 func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	if _tool_sprite == null:
 		return
@@ -1241,37 +1250,28 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	var sway_mult := 0.14 # Firmly strapped to backpack while walking (subtle torso bob only, zero arm-swing drift!)
 
 	if _is_fishing or _state == "Fish":
-		# Active two-handed river casting stance:
-		# Aim the FULL-LENGTH prestige rod in true 3D directly OUT OVER THE WATER toward the bobber,
-		# using a cylindrical camera-facing Basis around the 3D shaft so the painted rod & reel are
-		# ALWAYS crisp, full-width, reel-down, above the ground, and NEVER foreshortened or sideways!
-		var grip_local := Vector3(0.0, 1.07, 0.10)
-		var fallback_horiz := Vector3(0.28, 0.0, 0.96)
-		match _dir8:
-			"down":
-				grip_local = Vector3(-0.02, 1.07, 0.10)
-				fallback_horiz = Vector3(0.32, 0.0, 0.95)
-			"down_right":
-				grip_local = Vector3(0.10, 1.08, 0.08)
-				fallback_horiz = Vector3(0.72, 0.0, 0.69)
-			"right":
-				grip_local = Vector3(0.12, 1.08, 0.05)
-				fallback_horiz = Vector3(1.0, 0.0, 0.0)
-			"up_right":
-				grip_local = Vector3(0.14, 1.14, -0.05)
-				fallback_horiz = Vector3(0.70, 0.0, -0.71)
-			"up":
-				grip_local = Vector3(0.08, 1.14, -0.05)
-				fallback_horiz = Vector3(0.26, 0.0, -0.96)
-			"up_left":
-				grip_local = Vector3(-0.14, 1.14, -0.05)
-				fallback_horiz = Vector3(-0.70, 0.0, -0.71)
-			"left":
-				grip_local = Vector3(-0.12, 1.08, 0.05)
-				fallback_horiz = Vector3(-1.0, 0.0, 0.0)
-			"down_left":
-				grip_local = Vector3(-0.10, 1.08, 0.08)
-				fallback_horiz = Vector3(-0.72, 0.0, 0.69)
+		# Active two-handed elevated river casting stance:
+		# Aim the FULL-LENGTH prestige rod in true 3D PROUDLY UP & OUT over the water, aligned straight through
+		# BOTH of the hero's gripped hands (rear butt hand + extended front hand) with curled fingers layered in front!
+		var cast_cc := _get_fishing_cast_cell()
+		var cast_col := int(cast_cc[0])
+		var cast_flip := bool(cast_cc[1])
+
+		# Exact pixel-measured rear-hand grip centers in wayfarer_m1_grip_cast.png (620x440 cells):
+		#   Cell 1 (down_right / down_left 3/4): rear fist (dx=+2, dy=202 -> 1.07m), front fist (dx=+72, dy=216 -> 1.14m)
+		#   Cell 2 (right / left profile):       rear fist (dx=+12, dy=200 -> 1.06m), front fist (dx=+72, dy=215 -> 1.14m)
+		#   Cell 3 (up / up_right / up_left):    back view, rod grip tucked cleanly behind back sprite (z = -0.05)
+		var grip_local := Vector3(0.01, 1.07, 0.03)
+		var fallback_horiz := Vector3(0.78, 0.0, 0.625)
+		if cast_col == 1:
+			grip_local = Vector3(-0.01 if cast_flip else 0.01, 1.07, 0.03)
+			fallback_horiz = Vector3(-0.78 if cast_flip else 0.78, 0.0, 0.625)
+		elif cast_col == 2:
+			grip_local = Vector3(-0.06 if cast_flip else 0.06, 1.06, 0.03)
+			fallback_horiz = Vector3(-1.0 if cast_flip else 1.0, 0.0, 0.0)
+		elif cast_col == 3:
+			grip_local = Vector3(-0.10 if cast_flip else 0.10, 1.15, -0.05)
+			fallback_horiz = Vector3(-0.55 if cast_flip else 0.55, 0.0, -0.84)
 
 		var grip_world := _sprite.global_transform * grip_local
 		var horiz := fallback_horiz
@@ -1279,24 +1279,35 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			var to_w := Vector3(_fish_water_target.x - grip_world.x, 0.0, _fish_water_target.z - grip_world.z)
 			if to_w.length() > 0.12:
 				horiz = to_w.normalized()
-		# Prevent dead-on orthographic lens foreshortening when casting straight South/North:
-		# nudge gently (~18 deg) toward the bobber's side so the full rod silhouette reads proudly over the water!
-		if horiz.z > 0.80 and absf(horiz.x) < 0.34:
-			horiz.x = 0.34 if horiz.x >= 0.0 else -0.34
+
+		# Keep a proud, natural, un-foreshortened angler horizontal angle that matches the 3/4 two-handed grip!
+		if cast_col == 1:
+			# South / SE / SW casting: keep clear 3/4 diagonal angle toward water on the hero's facing side
+			var sx := -1.0 if cast_flip else 1.0
+			horiz.x = sx * clampf(absf(horiz.x), 0.74, 0.86)
+			horiz.z = clampf(maxf(horiz.z, 0.50), 0.50, 0.68)
 			horiz = horiz.normalized()
-		elif horiz.z < -0.84 and absf(horiz.x) < 0.22:
-			horiz.x = 0.22 if horiz.x >= 0.0 else -0.22
+		elif cast_col == 2:
+			var sx2 := -1.0 if cast_flip else 1.0
+			horiz.x = sx2 * maxf(absf(horiz.x), 0.88)
+			horiz.z = clampf(horiz.z, -0.35, 0.35)
+			horiz = horiz.normalized()
+		elif cast_col == 3:
+			if absf(horiz.x) < 0.46:
+				horiz.x = (-0.46 if cast_flip else 0.46)
+			horiz.z = minf(horiz.z, -0.55)
 			horiz = horiz.normalized()
 
-		# Natural angler rod elevation smoothly blended by riverbank angle:
-		# - Facing South (+Z): gentle downward slope (-0.22) so tip sits ~0.55m cleanly OVER the river (zero ground clip, zero lens foreshortening!)
-		# - Facing East/West (z ~ 0): proud slightly arched cast (+0.16) out over the water like Barnaby!
-		# - Facing North (-Z): clean forward-out cast (+0.12) extending over the river ahead!
-		var dir_y := 0.16
-		if horiz.z >= 0.0:
-			dir_y = lerpf(0.16, -0.22, clampf(horiz.z, 0.0, 1.0))
+		# ALWAYS lift the fishing rod UPWARD above horizontal (natural angler hold — NEVER pointed down at the water!):
+		# Solved so the rod shaft runs dead-center through BOTH hands (+12..+14 deg screen lift) with fishing line
+		# dropping gracefully down from the elevated tip into the bobber!
+		var dir_y := 0.32
+		if cast_col == 1:
+			dir_y = lerpf(0.58, 0.72, clampf((horiz.z - 0.50) / 0.18, 0.0, 1.0))
+		elif cast_col == 2:
+			dir_y = lerpf(0.32, 0.48, clampf(maxf(horiz.z, 0.0) / 0.35, 0.0, 1.0))
 		else:
-			dir_y = lerpf(0.16, 0.12, clampf(-horiz.z, 0.0, 1.0))
+			dir_y = 0.24
 		# Subtle living fishing tip bob
 		dir_y += sway_deg * 0.004
 
@@ -1333,6 +1344,20 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 		_tool_sprite.position = grip_local
 		_tool_sprite.basis = local_basis
 		_tool_sprite.scale = Vector3.ONE * rod_scale
+
+		# Wrap BOTH curled foreground hands cleanly OVER the rod handle & foregrip (zero orthographic parallax shift!)
+		if _east_fist_sprite != null and _preset_id == "hero-male-1" and cast_col != 3:
+			var cfg_tex := _get_tex(TEX_CAST_FG)
+			if cfg_tex != null:
+				_east_fist_sprite.texture = cfg_tex
+				_east_fist_sprite.region_enabled = true
+				_east_fist_sprite.region_rect = Rect2(float(cast_col * CHOP_CELL_W), 0.0, float(CHOP_CELL_W), float(CHOP_CELL_H))
+				_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
+				_east_fist_sprite.offset = Vector2(-float(CHOP_CELL_W) * 0.5, 0.0)
+				_east_fist_sprite.flip_h = cast_flip
+				# Offset strictly along orthographic cam_view so screen alignment is 0.000px exact while sitting in front of BOTH gripped sections of the 3D-tilted rod!
+				_east_fist_sprite.position = sprite_basis_inv * (cam_view * 0.34)
+				_east_fist_sprite.visible = true
 		return
 	else:
 		# Backpack-Mounted Carry across ALL 8 directions (compact ~0.74-0.78x stowed length, snug inward lean on E/W!):
@@ -1409,7 +1434,7 @@ func _apply_frame() -> void:
 		if tex_t != null:
 			var csz: Vector2i = fdata["cast_cell"]
 			var cw := csz.x; var ch := csz.y
-			var cc: Array = CAST_CELL.get(_dir8, [0, false])
+			var cc: Array = _get_fishing_cast_cell()
 			var col_idx := int(cc[0])
 			var flip_h_t := bool(cc[1])
 			var tw_t := maxf(1.0, float(tex_t.get_width()))
