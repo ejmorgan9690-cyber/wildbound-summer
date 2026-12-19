@@ -154,6 +154,10 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 	var has_fountain := bool(map_cfg.get("has_fountain", water_kind == "river"))
 	var has_doors := bool(map_cfg.get("has_doors", water_kind == "river"))
 	var pier_rect: Rect2 = map_cfg.get("pier_rect", Rect2())
+	var pier_center: Vector2 = map_cfg.get("pier_center", Vector2.ZERO)
+	var pier_rot_rad: float = float(map_cfg.get("pier_rot_rad", 0.0))
+	var pier_half_len: float = float(map_cfg.get("pier_half_len", 0.0))
+	var pier_half_w: float = float(map_cfg.get("pier_half_w", 0.0))
 	var is_forest := bool(map_cfg.get("is_forest", false))
 
 	# Collect tall grass zones from player if available
@@ -224,8 +228,17 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 						var shore_t := clampf((1.18 - pd) / 0.16, 0.0, 1.0)
 						col = col.lerp(Color(0.62, 0.57, 0.41, 1.0), shore_t * 0.58)
 
-			# Wooden Fishing Pier over pond water!
-			if pier_rect.size.x > 0.1 and pier_rect.has_point(Vector2(wx, wz)):
+			# Wooden Fishing Pier over pond water (supports angled OR axis-aligned pier)!
+			if pier_half_len > 0.1 and pier_half_w > 0.1:
+				var pdir_x := Vector2(cos(pier_rot_rad), -sin(pier_rot_rad))
+				var pdir_z := Vector2(sin(pier_rot_rad), cos(pier_rot_rad))
+				var prel := Vector2(wx, wz) - pier_center
+				var plx := prel.dot(pdir_x)
+				var plz := prel.dot(pdir_z)
+				if absf(plx) <= pier_half_len and absf(plz) <= pier_half_w:
+					var edge_p := (pier_half_len - absf(plx) < 0.28) or (pier_half_w - absf(plz) < 0.25)
+					col = Color(0.44, 0.29, 0.16, 1.0) if edge_p else Color(0.68, 0.49, 0.30, 1.0)
+			elif pier_rect.size.x > 0.1 and pier_rect.has_point(Vector2(wx, wz)):
 				var edge_p := (wx - pier_rect.position.x < 0.25) or (pier_rect.end.x - wx < 0.25) or (wz - pier_rect.position.y < 0.25) or (pier_rect.end.y - wz < 0.25)
 				col = Color(0.44, 0.29, 0.16, 1.0) if edge_p else Color(0.68, 0.49, 0.30, 1.0)
 

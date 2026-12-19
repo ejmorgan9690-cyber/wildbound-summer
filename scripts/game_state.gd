@@ -40,9 +40,18 @@ func get_zone_scene_path(zone_id: String = "") -> String:
 	var zid := zone_id if not zone_id.is_empty() else current_zone_id
 	return str(ZONE_SCENES.get(zid, ZONE_SCENES["sunmeadow_village"]))
 var show_touch_pad: bool = false
+var saved_cam_zoom: float = 1.72 # Preserved seamlessly across all outdoor zone transitions & indoor/outdoor returns!
 var cached_overworld: Node3D = null
 var _fade_layer: CanvasLayer = null
 var _fade_rect: ColorRect = null
+var _zone_load_layer: CanvasLayer = null
+var _zone_load_root: Control = null
+var _zone_load_bar: ProgressBar = null
+var _zone_load_status: Label = null
+var _zone_load_active: bool = false
+var _zone_load_scene_path: String = ""
+var _zone_load_target_id: String = ""
+var _zone_load_elapsed: float = 0.0
 
 # Party (array of Wildkin instance dictionaries)
 var party: Array[Dictionary] = []
@@ -927,6 +936,151 @@ func play_quick_door_fade(duration: float = 0.22) -> void:
 	_fade_rect.color = Color(0.08, 0.06, 0.04, 0.88)
 	var tw := create_tween()
 	tw.tween_property(_fade_rect, "color:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+func _ensure_zone_loading_screen() -> void:
+	if _zone_load_layer != null and is_instance_valid(_zone_load_layer):
+		return
+	_zone_load_layer = CanvasLayer.new()
+	_zone_load_layer.name = "ZoneLoadingLayer"
+	_zone_load_layer.layer = 130
+	add_child(_zone_load_layer)
+
+	_zone_load_root = Control.new()
+	_zone_load_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_zone_load_root.visible = false
+	_zone_load_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_zone_load_layer.add_child(_zone_load_root)
+
+	var key_art := TextureRect.new()
+	key_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	key_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	key_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	key_art.texture = load_tex("res://assets/textures/title-keyart.jpg")
+	_zone_load_root.add_child(key_art)
+
+	var load_logo := TextureRect.new()
+	load_logo.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	load_logo.offset_left = -192
+	load_logo.offset_right = 218
+	load_logo.offset_top = 6
+	load_logo.offset_bottom = 184
+	load_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	load_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	load_logo.texture = load_crisp_tex("res://assets/ui/wildbound_logo.png")
+	_zone_load_root.add_child(load_logo)
+
+	var banner := PanelContainer.new()
+	banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	banner.offset_left = 190
+	banner.offset_right = -190
+	banner.offset_top = -78
+	banner.offset_bottom = -22
+	var b_sb := StyleBoxFlat.new()
+	b_sb.bg_color = Color(0.06, 0.06, 0.09, 0.56)
+	b_sb.border_color = Color(0.92, 0.78, 0.42, 0.80)
+	b_sb.border_width_left = 1
+	b_sb.border_width_right = 1
+	b_sb.border_width_top = 2
+	b_sb.border_width_bottom = 2
+	b_sb.set_corner_radius_all(16)
+	b_sb.content_margin_left = 20
+	b_sb.content_margin_right = 20
+	b_sb.content_margin_top = 8
+	b_sb.content_margin_bottom = 8
+	banner.add_theme_stylebox_override("panel", b_sb)
+	_zone_load_root.add_child(banner)
+
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 6)
+	banner.add_child(bv)
+
+	_zone_load_status = Label.new()
+	_zone_load_status.text = "Traveling across Solara..."
+	_zone_load_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_zone_load_status.add_theme_font_size_override("font_size", 13)
+	_zone_load_status.add_theme_color_override("font_color", Color(1.0, 0.95, 0.80))
+	_zone_load_status.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.92))
+	_zone_load_status.add_theme_constant_override("outline_size", 2)
+	bv.add_child(_zone_load_status)
+
+	_zone_load_bar = ProgressBar.new()
+	_zone_load_bar.min_value = 0.0
+	_zone_load_bar.max_value = 100.0
+	_zone_load_bar.value = 10.0
+	_zone_load_bar.show_percentage = false
+	_zone_load_bar.custom_minimum_size = Vector2(0, 8)
+	var bg_sb := StyleBoxFlat.new()
+	bg_sb.bg_color = Color(0.10, 0.09, 0.12, 0.65)
+	bg_sb.border_color = Color(0.76, 0.60, 0.30, 0.88)
+	bg_sb.set_border_width_all(2)
+	bg_sb.set_corner_radius_all(7)
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = Color(0.95, 0.78, 0.30, 1.0)
+	fill_sb.set_corner_radius_all(6)
+	_zone_load_bar.add_theme_stylebox_override("background", bg_sb)
+	_zone_load_bar.add_theme_stylebox_override("fill", fill_sb)
+	bv.add_child(_zone_load_bar)
+
+func transition_to_zone_with_loading(target_zone_id: String, spawn_pos: Vector3, facing: String = "north") -> void:
+	if _zone_load_active:
+		return
+	_ensure_zone_loading_screen()
+	_zone_load_active = true
+	_zone_load_target_id = target_zone_id
+	_zone_load_elapsed = 0.0
+	_zone_load_scene_path = get_zone_scene_path(target_zone_id)
+
+	clear_cached_overworld()
+	current_zone_id = target_zone_id
+	return_world_pos = spawn_pos
+	pending_spawn_facing = facing
+	save_game()
+
+	_zone_load_root.modulate.a = 1.0
+	_zone_load_root.visible = true
+	_zone_load_bar.value = 10.0
+	_zone_load_status.text = "Entering Whispering Timberland..." if target_zone_id == "route1_timberland" else "Returning to Sunmeadow Village..."
+	ResourceLoader.load_threaded_request(_zone_load_scene_path)
+
+func _process(delta: float) -> void:
+	if not _zone_load_active:
+		return
+	_zone_load_elapsed += delta
+	var progress_arr: Array = []
+	var st := ResourceLoader.load_threaded_get_status(_zone_load_scene_path, progress_arr)
+	var raw_p := float(progress_arr[0]) if not progress_arr.is_empty() else 0.0
+	var min_dur := 0.78
+	var time_p := clampf(_zone_load_elapsed / min_dur, 0.0, 1.0)
+	var shown_p := minf(raw_p, time_p) if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS else time_p
+	if _zone_load_bar != null:
+		_zone_load_bar.value = lerpf(_zone_load_bar.value, maxf(10.0, shown_p * 100.0), clampf(delta * 14.0, 0.0, 1.0))
+	if _zone_load_status != null:
+		var is_r1 := (_zone_load_target_id == "route1_timberland")
+		if shown_p < 0.55:
+			_zone_load_status.text = "Entering Whispering Timberland..." if is_r1 else "Returning to Sunmeadow Village..."
+		else:
+			_zone_load_status.text = "Preparing forest trails, woodland pond & Wildkin glades..." if is_r1 else "Preparing cottages, river & Market Square..."
+	if st == ResourceLoader.THREAD_LOAD_LOADED and _zone_load_elapsed >= min_dur:
+		_zone_load_active = false
+		var packed := ResourceLoader.load_threaded_get(_zone_load_scene_path) as PackedScene
+		if packed != null:
+			get_tree().change_scene_to_packed(packed)
+		else:
+			get_tree().change_scene_to_file(_zone_load_scene_path)
+		if _zone_load_root != null and is_instance_valid(_zone_load_root):
+			var tw := create_tween()
+			tw.tween_interval(0.10)
+			tw.tween_property(_zone_load_root, "modulate:a", 0.0, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_callback(func():
+				if _zone_load_root != null and is_instance_valid(_zone_load_root):
+					_zone_load_root.visible = false
+					_zone_load_root.modulate.a = 1.0
+			)
+	elif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		_zone_load_active = false
+		get_tree().change_scene_to_file(_zone_load_scene_path)
+		if _zone_load_root != null and is_instance_valid(_zone_load_root):
+			_zone_load_root.visible = false
 
 # Per-preset garment UV & HSV mask keys (guarantees ZERO bleed between Top, Bottom, skin, hair, and boots!)
 const HERO_GARMENT_KEYS: Dictionary = {

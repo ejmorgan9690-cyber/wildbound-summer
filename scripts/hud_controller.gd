@@ -3252,27 +3252,11 @@ func _build_woodcutting_overlay() -> void:
 	_wc_status_lbl.add_theme_color_override("font_color", Color(0.84, 0.92, 0.82))
 	v.add_child(_wc_status_lbl)
 
-func set_woodcutting_dock(active: bool, tree_name: String = "", axe_name: String = "", progress: float = 0.0, logs_left: int = 0, session_logs: int = 0, tree_species_id: String = "") -> void:
-	if _wc_panel == null:
-		return
-	_wc_panel.visible = active
-	if not active:
-		return
-	var wc_lvl := int(GameState.skills.get("woodcutting", {}).get("level", 1))
-	var axe := GameState.get_equipped_woodcutting_axe()
-	_wc_title_lbl.text = "%s • WOODCUTTING LV. %d" % [tree_name.to_upper(), wc_lvl]
-	if not axe.is_empty():
-		var tdef: Dictionary = GameState.TIMBER_TREE_DB.get(tree_species_id, {})
-		var wc_fb := GameState.get_food_buff_bonus("woodcutting")
-		var succ_pct := int(round(clampf(GameState.get_woodcutting_success_chance(wc_lvl, axe, tdef) + wc_fb * 0.5, 0.05, 0.99) * 100.0))
-		var dbl_pct := int(round(clampf(GameState.get_woodcutting_double_chance(wc_lvl, axe) + wc_fb * 0.6, 0.0, 0.65) * 100.0))
-		var cache_pct := GameState.get_woodcutting_cache_chance(wc_lvl, axe) * 100.0
-		var btag := " ★Buff" if wc_fb > 0.0 else ""
-		_wc_axe_lbl.text = "%s (T%d) • %d%% Chop • %d%% 2x • %.1f%% Cache%s" % [str(axe.get("name", axe_name)), int(axe.get("tier", 1)), succ_pct, dbl_pct, cache_pct, btag]
-	else:
-		_wc_axe_lbl.text = "Active Tool: %s" % axe_name
-	_wc_progress_bar.value = clampf(progress, 0.0, 1.0)
-	_wc_status_lbl.text = "Timber remaining: ~%d  •  Session: %d logs chopped" % [maxi(1, logs_left), session_logs]
+func set_woodcutting_dock(_active: bool, _tree_name: String = "", _axe_name: String = "", _progress: float = 0.0, _logs_left: int = 0, _session_logs: int = 0, _tree_species_id: String = "") -> void:
+	# Overhead +XP / +Logs popups communicate gathering cleanly without cluttering the screen with a progress panel!
+	if _wc_panel != null:
+		_wc_panel.visible = false
+	return
 
 func _build_harvesting_overlay() -> void:
 	_harv_panel = PanelContainer.new()
@@ -3342,27 +3326,11 @@ func _build_harvesting_overlay() -> void:
 	_harv_status_lbl.add_theme_color_override("font_color", Color(0.84, 0.94, 0.86))
 	v.add_child(_harv_status_lbl)
 
-func set_harvesting_dock(active: bool, node_name: String = "", sickle_name: String = "", progress: float = 0.0, yields_left: int = 0, session_items: int = 0, node_species_id: String = "") -> void:
-	if _harv_panel == null:
-		return
-	_harv_panel.visible = active
-	if not active:
-		return
-	var h_lvl := int(GameState.skills.get("harvesting", {}).get("level", 1))
-	var sickle := GameState.get_equipped_harvesting_sickle()
-	_harv_title_lbl.text = "%s • HARVESTING LV. %d" % [node_name.to_upper(), h_lvl]
-	if not sickle.is_empty():
-		var ndef: Dictionary = GameState.HARVEST_NODE_DB.get(node_species_id, {})
-		var harv_fb := GameState.get_food_buff_bonus("harvesting")
-		var succ_pct := int(round(clampf(GameState.get_harvesting_success_chance(h_lvl, sickle, ndef) + harv_fb * 0.5, 0.05, 0.99) * 100.0))
-		var dbl_pct := int(round(clampf(GameState.get_harvesting_double_chance(h_lvl, sickle) + harv_fb * 0.6, 0.0, 0.65) * 100.0))
-		var rare_pct := clampf(GameState.get_harvesting_rare_chance(h_lvl, sickle) + harv_fb * 0.40, 0.0, 0.35) * 100.0
-		var btag := " ★Buff" if harv_fb > 0.0 else ""
-		_harv_sickle_lbl.text = "%s (T%d) • %d%% Gather • %d%% 2x • %.1f%% Rare%s" % [str(sickle.get("name", sickle_name)), int(sickle.get("tier", 1)), succ_pct, dbl_pct, rare_pct, btag]
-	else:
-		_harv_sickle_lbl.text = "Active Tool: %s" % sickle_name
-	_harv_progress_bar.value = clampf(progress, 0.0, 1.0)
-	_harv_status_lbl.text = "Harvests remaining: ~%d  •  Session: %d gathered" % [maxi(1, yields_left), session_items]
+func set_harvesting_dock(_active: bool, _node_name: String = "", _sickle_name: String = "", _progress: float = 0.0, _yields_left: int = 0, _session_items: int = 0, _node_species_id: String = "") -> void:
+	# Overhead +XP / +Item popups communicate harvesting cleanly without cluttering the screen!
+	if _harv_panel != null:
+		_harv_panel.visible = false
+	return
 
 func _build_mining_overlay() -> void:
 	_mine_panel = PanelContainer.new()
@@ -3432,27 +3400,11 @@ func _build_mining_overlay() -> void:
 	_mine_status_lbl.add_theme_color_override("font_color", Color(0.86, 0.90, 0.96))
 	v.add_child(_mine_status_lbl)
 
-func set_mining_dock(active: bool, vein_name: String = "", pick_name: String = "", progress: float = 0.0, ores_left: int = 0, session_ores: int = 0, ore_species_id: String = "") -> void:
-	if _mine_panel == null:
-		return
-	_mine_panel.visible = active
-	if not active:
-		return
-	var m_lvl := int(GameState.skills.get("mining", {}).get("level", 1))
-	var pick := GameState.get_equipped_mining_pickaxe()
-	_mine_title_lbl.text = "%s • MINING LV. %d" % [vein_name.to_upper(), m_lvl]
-	if not pick.is_empty():
-		var odef: Dictionary = GameState.MINING_ORE_DB.get(ore_species_id, {})
-		var mine_fb := GameState.get_food_buff_bonus("mining")
-		var succ_pct := int(round(clampf(GameState.get_mining_success_chance(m_lvl, pick, odef) + mine_fb * 0.5, 0.05, 0.99) * 100.0))
-		var dbl_pct := int(round(clampf(GameState.get_mining_double_chance(m_lvl, pick) + mine_fb * 0.6, 0.0, 0.65) * 100.0))
-		var gem_pct := clampf(GameState.get_mining_gem_chance(m_lvl, pick) + mine_fb * 0.40, 0.0, 0.35) * 100.0
-		var btag := " ★Buff" if mine_fb > 0.0 else ""
-		_mine_pick_lbl.text = "%s (T%d) • %d%% Mine • %d%% 2x • %.1f%% Gem%s" % [str(pick.get("name", pick_name)), int(pick.get("tier", 1)), succ_pct, dbl_pct, gem_pct, btag]
-	else:
-		_mine_pick_lbl.text = "Active Tool: %s" % pick_name
-	_mine_progress_bar.value = clampf(progress, 0.0, 1.0)
-	_mine_status_lbl.text = "Ore remaining: ~%d  •  Session: %d ores mined" % [maxi(1, ores_left), session_ores]
+func set_mining_dock(_active: bool, _vein_name: String = "", _pick_name: String = "", _progress: float = 0.0, _ores_left: int = 0, _session_ores: int = 0, _ore_species_id: String = "") -> void:
+	# Overhead +XP / +Ore popups communicate mining cleanly without cluttering the screen!
+	if _mine_panel != null:
+		_mine_panel.visible = false
+	return
 
 func _build_cooking_overlay() -> void:
 	_cook_panel = PanelContainer.new()

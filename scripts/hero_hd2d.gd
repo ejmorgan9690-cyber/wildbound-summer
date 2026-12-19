@@ -292,6 +292,7 @@ var _is_fishing: bool = false
 var _fish_water_target: Vector3 = Vector3.ZERO
 var _is_chopping: bool = false
 var _is_harvesting: bool = false
+var _harvest_is_tree: bool = false
 var _is_mining: bool = false
 var _chop_tree_target: Vector3 = Vector3.ZERO
 var _chop_swing_t: float = 0.0 # 0.0..1.0 normalized rhythmic swing progress!
@@ -850,14 +851,16 @@ func set_chopping_pose(enabled: bool, tree_target: Vector3 = Vector3.ZERO, swing
 			_update_held_tool_pose(0.0)
 			_update_rod_prestige_vfx(0.0)
 
-func set_harvesting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t: float = 0.0) -> void:
+func set_harvesting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t: float = 0.0, is_tree: bool = false) -> void:
 	if not enabled:
+		_harvest_is_tree = false
 		if not _is_chopping:
 			_chop_tree_target = Vector3.ZERO
 			_chop_swing_t = 0.0
 			_chop_frame_idx = 0
 			_chop_first_swing = true
 	else:
+		_harvest_is_tree = is_tree
 		if target_pos != Vector3.ZERO:
 			_chop_tree_target = target_pos
 		_chop_swing_t = clampf(swing_t, 0.0, 1.0)
@@ -1065,22 +1068,22 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	if is_axe_mode:
 		var axe_grip_x := 170.0 if is_sickle_mode else (132.0 if is_pick_mode else 137.0)
 		var axe_grip_y := 140.0 if is_sickle_mode else (141.0 if is_pick_mode else 140.0)
-		var axe_scale := 0.35 if is_sickle_mode else (0.40 if is_pick_mode else 0.39)
+		var axe_scale := 0.35 if is_sickle_mode else (0.37 if is_pick_mode else 0.37)
 		if is_pick_mode:
 			if _active_pickaxe_id in ["earthshaker_pickaxe", "celestial_pickaxe"]:
-				axe_scale = 0.43
+				axe_scale = 0.39
 			elif _active_pickaxe_id == "solara_apex_pickaxe":
-				axe_scale = 0.45
+				axe_scale = 0.41
 		elif is_sickle_mode:
 			if _active_sickle_id in ["elderbloom_sickle", "celestial_sickle"]:
-				axe_scale = 0.38
+				axe_scale = 0.37
 			elif _active_sickle_id == "solara_apex_sickle":
-				axe_scale = 0.40
+				axe_scale = 0.39
 		else:
 			if _active_axe_id in ["elderwood_axe", "celestial_axe"]:
-				axe_scale = 0.42
+				axe_scale = 0.39
 			elif _active_axe_id == "solara_apex_axe":
-				axe_scale = 0.44
+				axe_scale = 0.41
 
 		if _is_chopping or _is_harvesting or _is_mining or _state == "Chop":
 			# True 4-Directional Tool Swinging (North back-view, South front-view, East right-profile, West mirrored)!
@@ -1093,7 +1096,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			var cam_view_w := Vector3(0.0, 0.612, 0.791).normalized()
 			var cam_view_local := _sprite.global_transform.basis.orthonormalized().inverse() * cam_view_w
 
-			if _is_harvesting:
+			if _is_harvesting and not _harvest_is_tree:
 				axe_scale *= 1.12
 				var hrot_x := 0.0
 				var hrot_y := 0.0
@@ -1235,90 +1238,112 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			var c_show_fg := true
 
 			if sdir == "up":
-				# Facing NORTH (back view): true 3D forward-North cleave straight into the tree trunk ahead!
-				# Grip sits at the natural lower-handle base (114, 116) so the shaft NEVER stabs down past his elbow!
+				# Facing NORTH (back view): true 3D forward-North cleave straight into the tree trunk / rock ahead!
+				# Grip sits at the natural lower-handle base (114, 116) for ALL axes & pickaxes so the shaft NEVER stabs down past his elbow!
 				var cup: Vector2 = CHOP_UP_FIST_PX[f_idx]
 				fist_x = cup.x * px_m
 				fist_y = cup.y * px_m
-				if not is_pick_mode:
+				if not is_sickle_mode:
 					axe_grip_x = 114.0
 					axe_grip_y = 116.0
 				tool_flip = false
 				use_3d_plane = true
-				yaw_deg = 142.0 # Bold, wide 3/4 axe silhouette aiming North-Inward (-0.79 X, -0.62 Z) straight into the trunk!
-				chop_z = 0.012 # Right at his fist plane; blade extends -Z away from camera INTO the tree!
+				yaw_deg = 142.0 # Bold, wide 3/4 silhouette aiming North-Inward (-0.79 X, -0.62 Z) straight into target!
+				chop_z = 0.012 # Right at his fist plane; blade extends -Z away from camera INTO the target!
 				c_fg_path = TEX_CHOP_UP_FG
 				c_fg_flip = false
 				c_show_fg = true
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-26.0, -18.0, u0) # Ready: held comfortably forward-inward aimed North at trunk
+					swing_deg = lerpf(-26.0, -18.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(-12.0, 14.0, eu1) # Wind-up: lifts high & clean out of his closed palm (pommel tucked neatly behind forearm!)
+					swing_deg = lerpf(-12.0, 14.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-22.0, -64.0, snap) # IMPACT: powerful forward-North cleave straight into the tree trunk!
+					swing_deg = lerpf(-22.0, -64.0, snap)
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-44.0, -24.0, u3) # Follow-through: settles forward-North cleanly beside trunk!
+					swing_deg = lerpf(-44.0, -24.0, u3)
 			elif sdir == "down":
-				# Facing SOUTH (front view): exact 180-deg mirror — blade aims SOUTH (+Z) directly into target in front of hero!
+				# Facing SOUTH (front view fallback): compact lower-handle grip + clean 3/4 downward strike toward target in front of hero!
 				var cdn: Vector2 = CHOP_DOWN_FIST_PX[f_idx]
 				fist_x = cdn.x * px_m
 				fist_y = cdn.y * px_m
+				if not is_sickle_mode:
+					axe_grip_x = 114.0
+					axe_grip_y = 116.0
+				axe_scale *= 0.88
 				tool_flip = false
 				use_3d_plane = true
-				yaw_deg = -58.0 # Local +X (blade & forward impact) points (+0.53, 0, +0.85) = STRAIGHT SOUTH INTO TARGET!
+				yaw_deg = -40.0
 				chop_z = 0.024
 				c_fg_path = TEX_CHOP_DOWN_FG
 				c_fg_flip = false
 				c_show_fg = true
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-22.0, -10.0, u0)
+					swing_deg = lerpf(-18.0, -8.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(-6.0, 14.0, eu1)
+					swing_deg = lerpf(-6.0, 12.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-44.0, -86.0, snap)
+					swing_deg = lerpf(-38.0, -76.0, snap)
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-84.0, -40.0, u3)
+					swing_deg = lerpf(-72.0, -34.0, u3)
 			else:
-				# Facing EAST or WEST: smooth natural NE->SW chopping/mining arc with handle locked dead-center inside fist!
+				# Facing EAST or WEST: crisp side-profile overhead-to-horizontal cleave with handle locked dead-center inside curled fist!
+				# For standing Fruit Tree Harvesting (_is_harvesting and _harvest_is_tree), orient sickle blade curving cleanly toward tree branches!
 				var fpx: Vector2 = CHOP_FIST_PX[f_idx]
 				fist_x = (-fpx.x if chop_left else fpx.x) * px_m
 				fist_y = fpx.y * px_m
-				if f_idx == 0:
-					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					rot_z = lerpf(-10.0, 10.0, u0)
-					rot_y = lerpf(-4.0, 4.0, u0)
-				elif f_idx == 1:
-					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
-					var eu1 := ease(u1, 0.60)
-					rot_z = lerpf(24.0, 52.0, eu1)
-					rot_y = lerpf(4.0, 12.0, eu1)
-					rot_x = 0.0
-				elif f_idx == 2:
-					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
-					var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-					rot_z = lerpf(-22.0, -58.0, snap)
-					rot_y = lerpf(-4.0, -12.0, snap)
-					rot_x = 0.0
+				if _is_harvesting and _harvest_is_tree:
+					tool_flip = not chop_left
+					if f_idx == 0:
+						var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
+						rot_z = lerpf(-148.0, -138.0, u0)
+					elif f_idx == 1:
+						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
+						rot_z = lerpf(-122.0, -96.0, ease(u1, 0.60))
+					elif f_idx == 2:
+						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
+						rot_z = lerpf(-155.0, -192.0, ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35))
+					else:
+						var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
+						rot_z = lerpf(-186.0, -154.0, u3)
+					if chop_left:
+						rot_z = -rot_z
 				else:
-					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					rot_z = lerpf(-64.0, -82.0, u3)
-					rot_y = lerpf(-10.0, -4.0, u3)
-					rot_x = 0.0
-				if chop_left:
-					rot_z = -rot_z
-					rot_y = -rot_y
+					if f_idx == 0:
+						var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
+						rot_z = lerpf(-10.0, 10.0, u0)
+						rot_y = lerpf(-4.0, 4.0, u0)
+					elif f_idx == 1:
+						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
+						var eu1 := ease(u1, 0.60)
+						rot_z = lerpf(24.0, 52.0, eu1)
+						rot_y = lerpf(4.0, 12.0, eu1)
+						rot_x = 0.0
+					elif f_idx == 2:
+						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
+						var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
+						rot_z = lerpf(-22.0, -58.0, snap)
+						rot_y = lerpf(-4.0, -12.0, snap)
+						rot_x = 0.0
+					else:
+						var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
+						rot_z = lerpf(-64.0, -82.0, u3)
+						rot_y = lerpf(-10.0, -4.0, u3)
+						rot_x = 0.0
+					if chop_left:
+						rot_z = -rot_z
+						rot_y = -rot_y
 
 			if _rod_mat != null:
 				_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
@@ -1576,7 +1601,7 @@ func _apply_frame() -> void:
 	if (_is_chopping or _is_harvesting or _is_mining or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
 		var sdir_f := _get_swing_dir4()
 		var sheet_path := TEX_CHOP_RIGHT
-		if _is_harvesting:
+		if _is_harvesting and not _harvest_is_tree:
 			sheet_path = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
 		else:
 			sheet_path = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)

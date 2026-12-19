@@ -90,6 +90,7 @@ var _ambient_frogs: Array[Dictionary] = []
 var _ambient_jump_fish: Array[Dictionary] = []
 var _ambient_water_ripples: Array[Dictionary] = []
 var _tree_magic_fx: Array[Dictionary] = []
+var _chimney_smoke_nodes: Array[CPUParticles3D] = []
 var _firefly_glow_tex: ImageTexture = null
 var _wildlife_root: Node3D = null
 var _fish_jump_timer: float = 2.6
@@ -336,14 +337,8 @@ func _transition_to_zone(target_zone_id: String, spawn_pos: Vector3, facing: Str
 		player.reset_navigation()
 		player.input_locked = true
 	AudioManager.confirm()
-	GameState.play_quick_door_fade(0.28)
-	GameState.clear_cached_overworld()
-	GameState.current_zone_id = target_zone_id
-	GameState.return_world_pos = spawn_pos
-	GameState.pending_spawn_facing = facing
-	GameState.save_game()
-	var target_scene := GameState.get_zone_scene_path(target_zone_id)
-	get_tree().call_deferred("change_scene_to_file", target_scene)
+	# Pop up the official Wildbound Key-Art Loading Screen immediately & threaded-load the destination zone!
+	GameState.transition_to_zone_with_loading(target_zone_id, spawn_pos, facing)
 
 func _spawn_sunmeadow_north_trailhead() -> void:
 	var props_root := get_node_or_null("VillageProps")
@@ -373,6 +368,99 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 		sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		holder.add_child(sp)
+
+	# Build lush forested vista backdrop beyond the northern border (z = -43..-58) so the northern trail
+	# visibly continues into Whispering Timberland's dense forest canopy — ZERO open blue sky void at the edge!
+	var vista_root := Node3D.new()
+	vista_root.name = "NorthTrailVistaForest"
+	add_child(vista_root)
+	var vista_texs: Array[String] = [
+		"res://assets/sprites/prop-oak-25d.png",
+		"res://assets/sprites/prop-tree-birch-25d.png",
+		"res://assets/sprites/prop-pine-25d.png",
+	]
+	var vrng := RandomNumberGenerator.new()
+	vrng.seed = 77315
+	# Ground skirt extending the green forested hillside seamlessly beyond z = -42 to -60 so no terrain seam ever shows!
+	var skirt := MeshInstance3D.new()
+	var sk_pm := PlaneMesh.new()
+	sk_pm.size = Vector2(116.0, 26.0)
+	skirt.mesh = sk_pm
+	var sk_mat := StandardMaterial3D.new()
+	sk_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-meadow-grass.jpg")
+	sk_mat.albedo_color = Color(0.68, 0.78, 0.52)
+	sk_mat.uv1_scale = Vector3(14.0, 4.0, 1.0)
+	sk_mat.roughness = 0.96
+	sk_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	skirt.material_override = sk_mat
+	skirt.position = Vector3(0.0, _sample_ground_y(0.0, -42.0) - 0.15, -52.5)
+	skirt.rotation_degrees = Vector3(4.5, 0.0, 0.0)
+	skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vista_root.add_child(skirt)
+
+	# Seamless feathered dirt trail continuation on the vista hillside so the road blends organically into Whispering Timberland!
+	var rc_tex := GameState.load_crisp_tex("res://assets/textures/tex-trodden-earth.jpg")
+	if rc_tex != null:
+		var rc_src := rc_tex.get_image()
+		if rc_src != null:
+			rc_src.convert(Image.FORMAT_RGBA8)
+			var rw := rc_src.get_width()
+			var rh := rc_src.get_height()
+			for ry in range(rh):
+				var v_frac := float(ry) / maxf(1.0, float(rh - 1))
+				var end_fade := smoothstep(0.0, 0.20, v_frac) * smoothstep(1.0, 0.85, v_frac)
+				for rx in range(rw):
+					var u_frac := float(rx) / maxf(1.0, float(rw - 1))
+					var edge_d := absf(u_frac - 0.5) * 2.0
+					var side_fade := 1.0 - smoothstep(0.52, 0.98, edge_d)
+					var c := rc_src.get_pixel(rx, ry)
+					c.a = clampf(side_fade * end_fade, 0.0, 1.0)
+					rc_src.set_pixel(rx, ry, c)
+			rc_src.generate_mipmaps()
+			var road_cont := MeshInstance3D.new()
+			var rc_pm := PlaneMesh.new()
+			rc_pm.size = Vector2(5.6, 16.5)
+			road_cont.mesh = rc_pm
+			var rc_mat := StandardMaterial3D.new()
+			rc_mat.albedo_texture = ImageTexture.create_from_image(rc_src)
+			rc_mat.albedo_color = Color(0.84, 0.68, 0.50, 1.0)
+			rc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			rc_mat.roughness = 0.96
+			rc_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			road_cont.material_override = rc_mat
+			road_cont.position = Vector3(0.2, _sample_ground_y(0.0, -42.0) + 0.06, -48.6)
+			road_cont.rotation_degrees = Vector3(4.5, 0.0, 0.0)
+			road_cont.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			vista_root.add_child(road_cont)
+
+	# Dense overlapping woodland canopy framing the northern trailhead road into Route 1!
+	for vz in [-42.8, -46.8, -51.5, -56.2]:
+		for vxi in range(-9, 10):
+			var vx := float(vxi) * 5.2 + vrng.randf_range(-1.3, 1.3)
+			if vz > -46.0 and absf(vx) < 4.2:
+				continue # Keep immediate road corridor framed by twin trees so trail visibly leads into the forest!
+			var tp: String = vista_texs[(abs(vxi) + int(absf(vz))) % vista_texs.size()]
+			var ttex := GameState.load_crisp_tex(tp)
+			if ttex == null:
+				continue
+			var vsp := Sprite3D.new()
+			vsp.texture = ttex
+			vsp.centered = false
+			var vh := vrng.randf_range(8.4, 11.2)
+			vsp.pixel_size = vh / maxf(1.0, float(ttex.get_height()))
+			vsp.offset = Vector2(-float(ttex.get_width()) * 0.5, 0.0)
+			vsp.flip_h = (vxi % 2 == 0)
+			var gy_v := _sample_ground_y(vx, maxf(vz, -42.0)) + maxf(0.0, (-42.0 - vz) * 0.08)
+			vsp.position = Vector3(vx, gy_v - 0.35, vz + vrng.randf_range(-0.9, 0.9))
+			vsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			vsp.shaded = true
+			vsp.double_sided = true
+			vsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			vsp.alpha_scissor_threshold = 0.40
+			vsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			vsp.modulate = Color(0.92, 0.93, 0.86, 1.0)
+			vsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			vista_root.add_child(vsp)
 
 	# Register clickable Trailhead Signpost + North Gate Marker!
 	player.interactables.append({
@@ -654,6 +742,8 @@ func _cache_occluders_and_lamps() -> void:
 	_attach_exterior_house_lanterns(play_cam)
 	# Attach cozy warm Dusk/Night interior window glows across every cottage & hall in Sunmeadow Village!
 	_attach_exterior_window_glows(play_cam)
+	# Attach cozy nighttime chimney smoke rising gently from every village house chimney!
+	_attach_chimney_smoke()
 
 func _setup_south_bench_depth_split() -> void:
 	var bench_s := get_node_or_null("MarketSquare/BenchSouth") as Node3D
@@ -905,6 +995,112 @@ func _attach_exterior_window_glows(play_cam: Camera3D) -> void:
 			"phase": float(w_idx) * 0.93,
 		})
 
+func _make_smoke_puff_tex() -> ImageTexture:
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := float(sz) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var dx := (float(x) + 0.5 - half) / half
+			var dy := (float(y) + 0.5 - half) / half
+			# Soft organic multi-lobe cloud puff so smoke reads wispy and hand-painted (never hard circles!)
+			var r0 := sqrt(dx * dx + dy * dy)
+			var r1 := sqrt((dx - 0.18) * (dx - 0.18) + (dy + 0.12) * (dy + 0.12))
+			var r2 := sqrt((dx + 0.16) * (dx + 0.16) + (dy - 0.10) * (dy - 0.10))
+			var a := maxf(0.0, 1.0 - r0) * 0.65 + maxf(0.0, 1.0 - r1 * 1.15) * 0.25 + maxf(0.0, 1.0 - r2 * 1.15) * 0.25
+			a = pow(clampf(a, 0.0, 1.0), 1.75) * 0.52
+			img.set_pixel(x, y, Color(0.86, 0.88, 0.92, a))
+	return ImageTexture.create_from_image(img)
+
+func _attach_chimney_smoke() -> void:
+	_chimney_smoke_nodes.clear()
+	var b_root := get_node_or_null("Buildings")
+	if b_root == null:
+		return
+	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
+	var smoke_tex := _make_smoke_puff_tex()
+
+	# Exact measured chimney flue openings (normalized u=x/w, v=y/h from top-left of each unflipped house sprite!)
+	var flue_uv_by_name: Dictionary = {
+		"WildboundGuildhall": Vector2(0.642, 0.064),
+		"SanctuaryLodge":     Vector2(0.650, 0.024),
+		"OutfitterShop":      Vector2(0.315, 0.132),
+		"TaliaBakery":        Vector2(0.802, 0.055),
+		"YourHomeCottage":    Vector2(0.608, 0.155),
+		"RowanCottage":       Vector2(0.382, 0.044),
+		"KaelCottage":        Vector2(0.608, 0.155),
+		"OrinCottage":        Vector2(0.608, 0.155),
+		"FernCottage":        Vector2(0.608, 0.155),
+		"PipCottage":         Vector2(0.384, 0.072),
+	}
+
+	var smoke_mat := StandardMaterial3D.new()
+	smoke_mat.albedo_texture = smoke_tex
+	smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smoke_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smoke_mat.vertex_color_use_as_albedo = true
+	smoke_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	smoke_mat.albedo_color = Color(0.86, 0.90, 0.96, 0.72)
+
+	var smoke_quad := QuadMesh.new()
+	smoke_quad.size = Vector2(0.92, 0.92)
+	smoke_quad.material = smoke_mat
+
+	var scale_curve := Curve.new()
+	scale_curve.add_point(Vector2(0.0, 0.36))
+	scale_curve.add_point(Vector2(0.45, 0.88))
+	scale_curve.add_point(Vector2(1.0, 1.55))
+
+	var fade_grad := Gradient.new()
+	fade_grad.offsets = PackedFloat32Array([0.0, 0.18, 0.68, 1.0])
+	fade_grad.colors = PackedColorArray([
+		Color(0.90, 0.92, 0.98, 0.0),
+		Color(0.88, 0.91, 0.98, 0.62),
+		Color(0.82, 0.86, 0.94, 0.32),
+		Color(0.78, 0.82, 0.90, 0.0),
+	])
+
+	for bname in flue_uv_by_name.keys():
+		var holder := b_root.get_node_or_null(str(bname)) as Node3D
+		if holder == null:
+			continue
+		var sp := holder.get_node_or_null("Sprite") as Sprite3D
+		if sp == null or sp.texture == null:
+			continue
+		var uv: Vector2 = flue_uv_by_name[bname]
+		var tw := float(sp.texture.get_width())
+		var th := float(sp.texture.get_height())
+		var x_px := (1.0 - uv.x) * tw if sp.flip_h else uv.x * tw
+		var y_px := (1.0 - uv.y) * th
+		var local_pt := Vector3((sp.offset.x + x_px) * sp.pixel_size, (sp.offset.y + y_px) * sp.pixel_size, 0.0)
+		var world_flue := sp.to_global(local_pt) + cam_ray * 0.14
+
+		var cp := CPUParticles3D.new()
+		cp.name = "ChimneySmoke"
+		cp.position = holder.to_local(world_flue)
+		cp.amount = 14
+		cp.lifetime = 3.6
+		cp.preprocess = 2.4
+		cp.randomness = 0.25
+		cp.mesh = smoke_quad
+		cp.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		cp.emission_sphere_radius = 0.16
+		cp.direction = Vector3(0.28, 1.0, -0.14).normalized()
+		cp.spread = 14.0
+		cp.initial_velocity_min = 0.58
+		cp.initial_velocity_max = 0.92
+		cp.gravity = Vector3(0.18, 0.08, -0.06)
+		cp.damping_min = 0.08
+		cp.damping_max = 0.18
+		cp.scale_amount_curve = scale_curve
+		cp.color_ramp = fade_grad
+		cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cp.emitting = (GameState.time_of_day == "night")
+		cp.visible = (GameState.time_of_day == "night")
+		holder.add_child(cp)
+		_chimney_smoke_nodes.append(cp)
+
 func _spawn_north_tall_grass() -> void:
 	var tex_lush := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass.png")
 	var tex_gold := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass-gold.png")
@@ -921,31 +1117,38 @@ func _spawn_north_tall_grass() -> void:
 	root_g.name = "WildTallGrassMeadows"
 	add_child(root_g)
 
-	# 17 Organic Curving Wild-Grass Glades filling the ENTIRE rolling northern hills up to the crest
-	# AND weaving naturally around the outer west, east, and southern edges of Sunmeadow Village!
+	# 20 Abundant Organic Curving Wild-Grass Glades carpeting the rolling northern hills
+	# AND weaving generously around the outer west, east, and southern village meadows (strictly OFF all dirt/cobble roads!)
 	# Format: [center_x, center_z, radius_x, radius_z, wave_seed]
 	var glades: Array = [
-		# --- NORTHERN HILLS (Full lush hillside coverage from z=-16 all the way up to z=-42.8!) ---
-		[-7.2, -21.0, 5.2, 5.0, 1.1],     # Lower NW Roadside Glade (between Guildhall & North Road)
-		[7.4, -21.0, 5.2, 5.0, 2.3],      # Lower NE Roadside Glade (between Sanctuary & North Road)
-		[-12.8, -29.5, 10.6, 8.2, 3.7],   # Mid NW Rolling Hillside
-		[12.8, -29.5, 10.6, 8.2, 4.9],    # Mid NE Rolling Hillside
-		[-13.5, -39.0, 12.2, 6.2, 6.2],   # Upper NW Hill Crest (fills bare upper-left hills!)
-		[13.5, -39.0, 12.2, 6.2, 7.4],    # Upper NE Hill Crest (fills bare upper-right hills!)
-		[-30.5, -31.5, 12.5, 10.5, 8.8],  # Far NW Wild Woodland Slope
-		[30.5, -31.5, 12.5, 10.5, 9.6],   # Far NE Wild Woodland Slope
-		[-34.5, -40.0, 10.0, 5.2, 11.2],  # Far NW Ridge Crest
-		[34.5, -40.0, 10.0, 5.2, 12.5],   # Far NE Ridge Crest
-		# --- NATURAL VILLAGE PERIMETER GLADES (West, East & South Woodland Fringes!) ---
-		[-36.5, -15.5, 5.8, 6.8, 13.4],   # West Meadow behind Your Home & Rowan's
-		[-38.8, 5.5, 4.8, 6.5, 14.7],     # West Woodland Edge beside Kael's Cottage
-		[-34.5, 20.5, 5.5, 6.0, 15.9],    # SW Woodland Fringe west of Red Barn
-		[36.5, -16.2, 5.8, 6.8, 16.8],    # East Meadow behind Orin's & Fern's
-		[38.8, 4.8, 4.8, 6.2, 17.6],      # East Woodland Edge beside Pip's Cottage
-		[35.2, 23.8, 5.2, 7.6, 18.9],     # SE Wildflower Fringe east of Crop Plots
-		[-14.5, 35.8, 11.0, 3.0, 20.1],   # Far South Meadow behind Horse Pasture
-		[15.8, 35.6, 11.5, 3.2, 21.4],    # Far South Meadow behind Crop Plots
+		# --- NORTHERN HILLS (Full lush hillside coverage from z=-15 all the way up to z=-42.8!) ---
+		[-7.2, -20.0, 6.4, 5.8, 1.1],     # Lower NW Roadside Glade
+		[7.4, -20.0, 6.4, 5.8, 2.3],      # Lower NE Roadside Glade
+		[-13.0, -29.2, 12.2, 9.2, 3.7],   # Mid NW Rolling Hillside
+		[13.0, -29.2, 12.2, 9.2, 4.9],    # Mid NE Rolling Hillside
+		[-13.5, -39.0, 13.5, 6.8, 6.2],   # Upper NW Hill Crest
+		[13.5, -39.0, 13.5, 6.8, 7.4],    # Upper NE Hill Crest
+		[-30.5, -31.5, 13.8, 11.5, 8.8],  # Far NW Wild Woodland Slope
+		[30.5, -31.5, 13.8, 11.5, 9.6],   # Far NE Wild Woodland Slope
+		[-34.5, -40.0, 11.2, 5.8, 11.2],  # Far NW Ridge Crest
+		[34.5, -40.0, 11.2, 5.8, 12.5],   # Far NE Ridge Crest
+		# --- ABUNDANT VILLAGE PERIMETER GLADES (West, East & South Woodland Fringes!) ---
+		[-36.2, -15.5, 7.6, 8.4, 13.4],   # West Meadow behind Your Home & Rowan's
+		[-38.2, 5.5, 6.8, 8.0, 14.7],     # West Woodland Edge beside Kael's Cottage
+		[-34.5, 20.5, 7.8, 7.6, 15.9],    # SW Woodland Fringe west of Red Barn
+		[36.2, -16.2, 7.6, 8.4, 16.8],    # East Meadow behind Orin's & Fern's
+		[38.2, 4.8, 6.8, 7.8, 17.6],      # East Woodland Edge beside Pip's Cottage
+		[35.2, 23.8, 7.4, 8.8, 18.9],     # SE Wildflower Fringe east of Crop Plots
+		[-14.5, 35.2, 13.0, 4.2, 20.1],   # Far South Meadow behind Horse Pasture
+		[15.8, 35.0, 13.5, 4.2, 21.4],    # Far South Meadow behind Crop Plots
+		[-27.5, -21.5, 7.2, 6.0, 22.7],   # NW Orchard Fringe
+		[27.5, -21.5, 7.2, 6.0, 23.9],    # NE Orchard Fringe
 	]
+
+	var sm_splat_path := ProjectSettings.globalize_path("res://assets/textures/sunmeadow_splat.png")
+	var sm_splat_img: Image = Image.load_from_file(sm_splat_path) if FileAccess.file_exists(sm_splat_path) else null
+	var sm_sw := sm_splat_img.get_width() if sm_splat_img != null else 1
+	var sm_sh := sm_splat_img.get_height() if sm_splat_img != null else 1
 
 	# Automatically gather EVERY tree trunk, rock outcrop, wild log/stump/bush, and building footprint to keep clear!
 	var avoid_pts: Array[Vector3] = [
@@ -1004,6 +1207,12 @@ func _spawn_north_tall_grass() -> void:
 				continue
 
 			# Keep ALL village roads, bridges, river, farm pasture & crop plots 100% clear!
+			if sm_splat_img != null:
+				var sx_g := clampi(int((jx + 48.0) / 96.0 * float(sm_sw)), 0, sm_sw - 1)
+				var sy_g := clampi(int((jz + 42.0) / 80.0 * float(sm_sh)), 0, sm_sh - 1)
+				var px_g := sm_splat_img.get_pixel(sx_g, sy_g)
+				if px_g.r > 0.10 or px_g.g > 0.10:
+					gx += step_x; continue
 			var north_road_cx := sin(jz * 0.14) * 1.4
 			if jz < -8.0 and absf(jx - north_road_cx) < 3.05:
 				gx += step_x; continue
@@ -2282,6 +2491,12 @@ func _apply_time_of_day() -> void:
 		var wlt: OmniLight3D = wg["light"]
 		if wlt:
 			wlt.light_energy = float(wg["night_e"]) * win_lmult
+	# Cozy nighttime chimney smoke rising gently from every village house chimney (ON at Night, OFF during Day/Dusk!)
+	var smoke_on := (GameState.time_of_day == "night")
+	for cp in _chimney_smoke_nodes:
+		if cp != null and is_instance_valid(cp):
+			cp.visible = smoke_on
+			cp.emitting = smoke_on
 	if hud:
 		hud._refresh_top_bar()
 
@@ -2758,8 +2973,11 @@ func _init_woodcutting_trees() -> void:
 	var stump_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-stump.png")
 	var fruit_positions: Array[Vector2] = [Vector2(20.6, -13.0), Vector2(-20.4, -12.6)]
 
-	# 1. Convert ALL existing non-harvestable village trees (Birch Lv.1, Oak Lv.15, Pine Lv.30) into choppable trees!
-	#    Strictly skip Sunapple & Blossom Peach trees — those remain Harvesting-only!
+	# 1. Convert ALL existing non-harvestable village trees into BASIC starter trees ONLY (Meadow Birch Lv.1 & Sunmeadow Oak Lv.15)!
+	#    Higher-level trees (Pine, Willow, Ironbark, Yew, Aetherwood) are reserved for outer routes & deeper zones —
+	#    while strictly keeping Sunapple & Blossom Peach trees untouched right where they are!
+	var oak_tex := GameState.load_crisp_tex("res://assets/sprites/prop-oak-25d.png")
+	var birch_tex := GameState.load_crisp_tex("res://assets/sprites/prop-tree-birch-25d.png")
 	var idx := 0
 	for child in props_root.get_children():
 		if not (child is Node3D) or not child.name.begins_with("Tree"):
@@ -2785,36 +3003,43 @@ func _init_woodcutting_trees() -> void:
 		if "birch" in tpath:
 			species_id = "meadow_birch"
 		elif "pine" in tpath:
-			species_id = "highland_pine"
+			# Trade out Pine in the starting town for basic Meadow Birch (even) or Sunmeadow Oak (odd)!
+			var old_world_h := float(sp.texture.get_height()) * sp.pixel_size
+			if idx % 2 == 0 and birch_tex != null:
+				species_id = "meadow_birch"
+				sp.texture = birch_tex
+				sp.pixel_size = clampf(old_world_h * 0.92, 6.6, 8.2) / maxf(1.0, float(birch_tex.get_height()))
+				sp.offset = Vector2(-float(birch_tex.get_width()) * 0.5, 0.0)
+			elif oak_tex != null:
+				species_id = "sunmeadow_oak"
+				sp.texture = oak_tex
+				sp.pixel_size = clampf(old_world_h * 0.96, 7.2, 8.8) / maxf(1.0, float(oak_tex.get_height()))
+				sp.offset = Vector2(-float(oak_tex.get_width()) * 0.5, 0.0)
 		elif "oak" in tpath:
 			species_id = "sunmeadow_oak"
 		_register_timber_tree_node("timber_%03d" % idx, child as Node3D, sp, species_id, stump_tex)
 		idx += 1
 
-	# 2. Spawn lush high-tier & starter-accessible groves of our 4 brand-new tree species + 3 easy village-edge Birches!
-	#    Every spot verified strictly on dry land (clear of river water, roads, bridges, Red Barn & NPCs)!
+	# 2. Spawn abundant BASIC starter groves (Meadow Birch Lv.1 & Sunmeadow Oak Lv.15 ONLY in the starting village!)
+	#    Every spot verified strictly on dry grass (clear of river water, roads, bridges, Red Barn & NPCs)!
 	var new_groves := [
-		# Accessible Meadow Birches (Lv. 1) on open grassy verges right near village roads (clear of bridges!)
-		["meadow_birch",       Vector2(-6.8, 19.6),  7.4, false],
-		["meadow_birch",       Vector2(10.0, 20.8),  7.6, true],
-		["meadow_birch",       Vector2(23.5, 5.2),   7.6, false],
-		# Silver Willows (Lv. 45) strictly on DRY grassy East & West riverbanks (clear of water, barn & every cottage door!)
-		["silver_willow",      Vector2(-37.8, 10.6), 8.0, false],
-		["silver_willow",      Vector2(-28.2, 18.2), 7.8, true],
-		["silver_willow",      Vector2(15.6, 19.6),  7.8, false],
-		["silver_willow",      Vector2(27.4, 7.6),   8.2, true],
-		# Ironbark Cedars (Lv. 60) along the elevated Northern Timber Ridge (strictly inside walkable z >= -36.5)!
-		["ironbark_cedar",     Vector2(-26.8, -30.5), 9.6, false],
-		["ironbark_cedar",     Vector2(-6.2, -33.6),  9.8, true],
-		["ironbark_cedar",     Vector2(6.8, -33.4),   9.6, false],
-		["ironbark_cedar",     Vector2(28.0, -30.8),  9.4, true],
-		# Golden Yews (Lv. 75) in Sunmeadow's tranquil outer groves!
-		["golden_yew",         Vector2(-35.2, -16.8), 8.6, false],
-		["golden_yew",         Vector2(36.2, -16.4),  8.8, true],
-		["golden_yew",         Vector2(34.0, 24.8),   8.5, false],
-		# Ancient Aetherwoods (Lv. 85) crowned on the scenic far-northern sanctuary overlook (100% walkable!)
-		["ancient_aetherwood", Vector2(-16.2, -34.2), 9.8, false],
-		["ancient_aetherwood", Vector2(16.6, -34.0),  9.8, true],
+		# Meadow Birches (Lv. 1) & Sunmeadow Oaks (Lv. 15) around village verges & northern meadows
+		["meadow_birch",  Vector2(-6.8, 19.6),  7.2, false],
+		["meadow_birch",  Vector2(10.0, 20.8),  7.4, true],
+		["meadow_birch",  Vector2(23.5, 5.2),   7.4, false],
+		["sunmeadow_oak", Vector2(-37.8, 10.6), 7.8, false],
+		["meadow_birch",  Vector2(-28.2, 18.2), 7.4, true],
+		["sunmeadow_oak", Vector2(15.6, 19.6),  7.6, false],
+		["meadow_birch",  Vector2(27.4, 7.6),   7.5, true],
+		["sunmeadow_oak", Vector2(-26.8, -30.5), 8.2, false],
+		["meadow_birch",  Vector2(-6.4, -33.6),  7.6, true],
+		["meadow_birch",  Vector2(6.8, -33.4),   7.5, false],
+		["sunmeadow_oak", Vector2(28.0, -30.8),  8.2, true],
+		["sunmeadow_oak", Vector2(-35.2, -16.8), 8.0, false],
+		["meadow_birch",  Vector2(36.2, -16.4),  7.6, true],
+		["sunmeadow_oak", Vector2(34.0, 24.8),   7.8, false],
+		["sunmeadow_oak", Vector2(-16.2, -34.2), 8.4, false],
+		["meadow_birch",  Vector2(16.6, -34.0),  7.8, true],
 	]
 	for g in new_groves:
 		var sp_id: String = str(g[0])
@@ -3456,12 +3681,11 @@ func _init_harvesting_nodes() -> void:
 		["glowcap_mushroom",    Vector2(-22.2, -26.4), false],
 		["glowcap_mushroom",    Vector2(1.8, -28.6),   true],
 		["glowcap_mushroom",    Vector2(22.4, -26.2),  false],
-		# Lv.70 Starberry Briars (tranquil outer Yew groves!)
-		["starberry_briar",     Vector2(-33.4, -20.2), false],
-		["starberry_briar",     Vector2(33.2, -20.4),  true],
-		# Lv.85 Ancient Aetherblooms (far-northern sanctuary right beside the Ancient Aetherwoods!)
-		["ancient_aetherbloom", Vector2(-11.4, -33.2), false],
-		["ancient_aetherbloom", Vector2(11.8, -33.0),  true],
+		# Starter-friendly village botanicals on the northern hills (high-tier Starberry & Aetherbloom reserved for deeper zones!)
+		["wild_berry_bush",     Vector2(-33.4, -20.2), false],
+		["meadow_mushroom",     Vector2(33.2, -20.4),  true],
+		["silvermint_herb",     Vector2(-11.4, -33.2), false],
+		["wild_berry_bush",     Vector2(11.8, -33.0),  true],
 	]
 
 	var splat_path := ProjectSettings.globalize_path("res://assets/textures/sunmeadow_splat.png")
@@ -3663,7 +3887,8 @@ func _start_harvesting_node(node_id: String) -> void:
 
 	var pos_xz: Vector2 = hn["pos_xz"]
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
-	player.set_harvesting_stance(true, Vector3(pos_xz.x, gy + 0.85, pos_xz.y))
+	var is_tree_node := bool(def.get("is_tree", false))
+	player.set_harvesting_stance(true, Vector3(pos_xz.x, gy + (1.05 if is_tree_node else 0.85), pos_xz.y), is_tree_node)
 
 	var sickle := GameState.get_equipped_harvesting_sickle()
 	if hud.has_method("set_harvesting_dock"):
@@ -4205,29 +4430,33 @@ func _play_mining_fx(ms: Dictionary) -> void:
 		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, -hit_dir * 2.2), 0.055).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(sp, "rotation_degrees", brot, 0.065).set_trans(Tween.TRANS_SINE)
 
-	# Rock chips + bright metallic mineral sparks!
-	var spark_col: Color = def.get("spark_col", Color(1.0, 0.78, 0.34))
+	# Crisp warm metallic mineral sparks & tiny stone chips (never chunky white cubes!)
+	var raw_spark: Color = def.get("spark_col", Color(1.0, 0.78, 0.34))
+	var spark_col := raw_spark.lerp(Color(1.0, 0.76, 0.30), 0.45)
 	var burst := CPUParticles3D.new()
 	var dir_to_p := (Vector3(player.global_position.x - pos_xz.x, 0.0, player.global_position.z - pos_xz.y)).normalized()
-	burst.position = Vector3(pos_xz.x, gy + 0.68, pos_xz.y) + dir_to_p * 0.36
-	burst.amount = 10
-	burst.lifetime = 0.48
+	burst.position = Vector3(pos_xz.x, gy + 0.58, pos_xz.y) + dir_to_p * 0.34
+	burst.amount = 9
+	burst.lifetime = 0.40
 	burst.one_shot = true
 	burst.explosiveness = 0.94
 	burst.direction = Vector3(dir_to_p.x * 0.55, 0.95, dir_to_p.z * 0.55).normalized()
-	burst.spread = 66.0
-	burst.initial_velocity_min = 1.5
-	burst.initial_velocity_max = 3.1
+	burst.spread = 58.0
+	burst.initial_velocity_min = 1.4
+	burst.initial_velocity_max = 2.8
 	burst.gravity = Vector3(0.0, -9.8, 0.0)
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.085, 0.085, 0.085)
+	var sm_sp := SphereMesh.new()
+	sm_sp.radius = 0.028
+	sm_sp.height = 0.056
+	sm_sp.radial_segments = 6
+	sm_sp.rings = 4
 	var smat := StandardMaterial3D.new()
 	smat.albedo_color = spark_col
 	smat.emission_enabled = true
 	smat.emission = spark_col
-	smat.emission_energy_multiplier = 1.65
-	bm.material = smat
-	burst.mesh = bm
+	smat.emission_energy_multiplier = 1.25
+	sm_sp.material = smat
+	burst.mesh = sm_sp
 	add_child(burst)
 	burst.emitting = true
 	get_tree().create_timer(0.82).timeout.connect(func():
@@ -5226,11 +5455,14 @@ func _spawn_campfire_instance(fire_id: String, pos_xz: Vector2, log_id: String, 
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(sh)
 
-	# Roaring animated StorybookFire right on the firewood coals (underneath the kettle for permanent, crowning logs for player fire!)
+	# Roaring animated StorybookFire centered dead-on the firewood coals inside the stone ring (directly beneath the kettle!)
+	# Sprite is tilted -18 deg around X, so coals at 28% height sit at (0, 0.42, -0.16); offset strictly along ortho cam_ray to avoid Z-clip!
 	var play_cam := get_node_or_null("GameplayCamera") as Camera3D
-	var fire_scale := 0.95 if is_permanent else 1.05
+	var cam_ray_cf := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
+	var fire_scale := 0.62 if is_permanent else 0.76
 	var fire_fx := StorybookFireScript.create("fireplace", fire_scale, 0.0, play_cam)
-	fire_fx.position = Vector3(0.0, 0.42 if is_permanent else 0.34, 0.16)
+	var coal_anchor := Vector3(0.0, 0.61, -0.22) if is_permanent else Vector3(0.0, 0.46, -0.16)
+	fire_fx.position = coal_anchor + cam_ray_cf * 0.08
 	holder.add_child(fire_fx)
 
 	# Warm crackling campfire light pool (shimmers brightly at Dusk & Night, mystical cyan-gold for Aetherwood!)

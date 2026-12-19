@@ -24,7 +24,11 @@ var water_kind: String = "river"
 var pond_center: Vector2 = Vector2(-18.5, 13.5)
 var pond_rx: float = 7.8
 var pond_rz: float = 6.2
-var pier_rect: Rect2 = Rect2() # Optional walkable wooden pier over pond water
+var pier_rect: Rect2 = Rect2() # Legacy axis-aligned pier fallback
+var pier_center: Vector2 = Vector2.ZERO
+var pier_rot_rad: float = 0.0
+var pier_half_len: float = 0.0
+var pier_half_w: float = 0.0
 
 var _astar := AStarGrid2D.new()
 var _ready_flag := false
@@ -42,6 +46,8 @@ func build_from_scene(village_root: Node3D) -> void:
 	walk_max_z = 35.5
 	water_kind = "river"
 	pier_rect = Rect2()
+	pier_half_len = 0.0
+	pier_half_w = 0.0
 
 	_astar.region = Rect2i(0, 0, grid_w, grid_h)
 	_astar.cell_size = Vector2(CELL_SIZE, CELL_SIZE)
@@ -127,6 +133,10 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 	pond_rx = float(cfg.get("pond_rx", 7.8))
 	pond_rz = float(cfg.get("pond_rz", 6.2))
 	pier_rect = cfg.get("pier_rect", Rect2())
+	pier_center = cfg.get("pier_center", Vector2.ZERO)
+	pier_rot_rad = float(cfg.get("pier_rot_rad", 0.0))
+	pier_half_len = float(cfg.get("pier_half_len", 0.0))
+	pier_half_w = float(cfg.get("pier_half_w", 0.0))
 
 	_astar.region = Rect2i(0, 0, grid_w, grid_h)
 	_astar.cell_size = Vector2(CELL_SIZE, CELL_SIZE)
@@ -181,8 +191,29 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 
 	_apply_obstacle_proximity_halo()
 
-	# Carve clean walkable wooden fishing pier deck + dry shoreline approach apron!
-	if pier_rect.size.x > 0.1 and pier_rect.size.y > 0.1:
+	# Carve clean walkable wooden fishing pier deck (oriented OR axis-aligned) + dry shoreline ramp apron!
+	if pier_half_len > 0.1 and pier_half_w > 0.1:
+		var dir_x := Vector2(cos(pier_rot_rad), -sin(pier_rot_rad)) # Godot +X after Y rotation
+		var dir_z := Vector2(sin(pier_rot_rad), cos(pier_rot_rad))  # Godot +Z after Y rotation
+		var max_r := pier_half_len + pier_half_w + 2.2
+		var x0 := clampi(int(floor((pier_center.x - max_r - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
+		var x1 := clampi(int(ceil((pier_center.x + max_r - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
+		var z0 := clampi(int(floor((pier_center.y - max_r - world_min_z) / CELL_SIZE)), 0, grid_h - 1)
+		var z1 := clampi(int(ceil((pier_center.y + max_r - world_min_z) / CELL_SIZE)), 0, grid_h - 1)
+		for gy in range(z0, z1 + 1):
+			var wz := world_min_z + (float(gy) + 0.5) * CELL_SIZE
+			for gx in range(x0, x1 + 1):
+				var wx := world_min_x + (float(gx) + 0.5) * CELL_SIZE
+				var rel := Vector2(wx, wz) - pier_center
+				var lx := rel.dot(dir_x)
+				var lz := rel.dot(dir_z)
+				# Walkable deck extends from pond tip (-pier_half_len + 0.25) all the way onto shore (+pier_half_len + 1.35)!
+				if lx >= -pier_half_len + 0.25 and lx <= pier_half_len + 1.35 and absf(lz) <= maxf(0.45, pier_half_w - 0.18):
+					_astar.set_point_solid(Vector2i(gx, gy), false)
+					_astar.set_point_weight_scale(Vector2i(gx, gy), 0.85)
+		# Guarantee wide open shore landing apron right at the pier entrance!
+		_unblock_circle(pier_center + dir_x * (pier_half_len + 0.85), 1.55)
+	elif pier_rect.size.x > 0.1 and pier_rect.size.y > 0.1:
 		var x0 := clampi(int(floor((pier_rect.position.x - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
 		var x1 := clampi(int(ceil((pier_rect.end.x + 1.0 - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
 		var z0 := clampi(int(floor((pier_rect.position.y - world_min_z) / CELL_SIZE)), 0, grid_h - 1)
@@ -439,6 +470,13 @@ func pond_norm_dist(wx: float, wz: float) -> float:
 	return sqrt(pdx * pdx + pdz * pdz) / maxf(0.2, wave)
 
 func is_on_pier_xz(wx: float, wz: float) -> bool:
+	if pier_half_len > 0.1 and pier_half_w > 0.1:
+		var dir_x := Vector2(cos(pier_rot_rad), -sin(pier_rot_rad))
+		var dir_z := Vector2(sin(pier_rot_rad), cos(pier_rot_rad))
+		var rel := Vector2(wx, wz) - pier_center
+		var lx := rel.dot(dir_x)
+		var lz := rel.dot(dir_z)
+		return lx >= -pier_half_len - 0.15 and lx <= pier_half_len + 0.85 and absf(lz) <= pier_half_w + 0.15
 	if pier_rect.size.x <= 0.1 or pier_rect.size.y <= 0.1:
 		return false
 	return pier_rect.has_point(Vector2(wx, wz))

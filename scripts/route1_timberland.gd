@@ -16,7 +16,12 @@ const R1_SPLAT_PATH := "res://assets/textures/route1_splat.png"
 const R1_POND_CENTER := Vector2(-18.5, 13.5)
 const R1_POND_RX := 7.8
 const R1_POND_RZ := 6.2
-const R1_PIER_RECT := Rect2(-14.4, 12.3, 4.6, 2.4)
+# Angled Wooden Fishing Pier: shore landing tucked slightly SOUTH (-9.5, 15.3) to line up seamlessly with the SE dirt spur road!
+const R1_PIER_CENTER := Vector2(-12.0, 14.2)
+const R1_PIER_ROT_DEG := -24.0
+const R1_PIER_HALF_LEN := 2.75
+const R1_PIER_HALF_W := 1.20
+const R1_PIER_RECT := Rect2(-14.8, 12.6, 5.6, 3.2)
 
 var _r1_splat_img: Image = null
 var _r1_splat_w: int = 1
@@ -47,6 +52,10 @@ func _get_minimap_config() -> Dictionary:
 		"splat_path": R1_SPLAT_PATH,
 		"water_kind": "pond",
 		"pier_rect": R1_PIER_RECT,
+		"pier_center": R1_PIER_CENTER,
+		"pier_rot_rad": deg_to_rad(R1_PIER_ROT_DEG),
+		"pier_half_len": R1_PIER_HALF_LEN,
+		"pier_half_w": R1_PIER_HALF_W,
 		"has_bridges": false,
 		"has_fountain": false,
 		"has_doors": false,
@@ -95,6 +104,33 @@ func _sample_r1_splat(wx: float, wz: float) -> Color:
 	var sx := clampi(int((wx - R1_WORLD_MIN.x) / R1_WORLD_SIZE.x * float(_r1_splat_w)), 0, _r1_splat_w - 1)
 	var sy := clampi(int((wz - R1_WORLD_MIN.y) / R1_WORLD_SIZE.y * float(_r1_splat_h)), 0, _r1_splat_h - 1)
 	return _r1_splat_img.get_pixel(sx, sy)
+
+func _is_r1_clear_of_roads(wx: float, wz: float, margin: float = 1.2) -> bool:
+	if _pond_norm_dist(wx, wz) < 1.24:
+		return false
+	var c0 := _sample_r1_splat(wx, wz)
+	if c0.g > 0.14 or c0.r > 0.14:
+		return false
+	if margin > 0.1:
+		for ang_i in range(8):
+			var a := float(ang_i) * (TAU / 8.0)
+			var c1 := _sample_r1_splat(wx + cos(a) * margin, wz + sin(a) * margin)
+			if c1.g > 0.14 or c1.r > 0.14:
+				return false
+	return true
+
+func _ensure_r1_off_road(pos_xz: Vector2, margin: float = 1.35) -> Vector2:
+	if _is_r1_clear_of_roads(pos_xz.x, pos_xz.y, margin):
+		return pos_xz
+	for r_step in [0.9, 1.7, 2.5, 3.4, 4.4, 5.5]:
+		for ang_i in range(12):
+			var a := float(ang_i) * (TAU / 12.0)
+			var cand := pos_xz + Vector2(cos(a) * r_step, sin(a) * r_step)
+			if cand.x < -41.5 or cand.x > 41.5 or cand.y < -41.0 or cand.y > 40.5:
+				continue
+			if _is_r1_clear_of_roads(cand.x, cand.y, margin):
+				return cand
+	return pos_xz
 
 func _pond_norm_dist(wx: float, wz: float) -> float:
 	var pdx := (wx - R1_POND_CENTER.x) / R1_POND_RX
@@ -237,83 +273,108 @@ func _grid_normal(heights: PackedFloat32Array, subdiv: int, ix: int, iz: int, sx
 	return Vector3(-dx, 1.0, -dz).normalized()
 
 func _build_r1_pond_and_pier() -> void:
-	# 1. Sunlit Woodland Pond Water Surface (matching Sunmeadow's crisp storybook animated water!)
+	# 1. Calm Sunlit Woodland Pond Water Surface (dedicated tranquil pond shader — NO rushing river currents!)
 	var pond_mi := MeshInstance3D.new()
 	pond_mi.name = "PondWater"
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(21.0, 17.0)
-	pm.subdivide_width = 16
-	pm.subdivide_depth = 16
+	pm.subdivide_width = 24
+	pm.subdivide_depth = 24
 	pond_mi.mesh = pm
 	pond_mi.position = Vector3(R1_POND_CENTER.x, -0.52, R1_POND_CENTER.y)
-	var wsh := load("res://shaders/river_water.gdshader") as Shader
+	var wsh := load("res://shaders/pond_water.gdshader") as Shader
 	var wmat := ShaderMaterial.new()
 	wmat.shader = wsh
-	wmat.set_shader_parameter("tex_water", GameState.load_tex("res://assets/textures/tex-water-storybook.jpg"))
-	wmat.set_shader_parameter("flow_speed", 0.045) # Gentle woodland pond shimmer!
+	wmat.set_shader_parameter("pond_center", R1_POND_CENTER)
+	wmat.set_shader_parameter("pond_rx", R1_POND_RX)
+	wmat.set_shader_parameter("pond_rz", R1_POND_RZ)
 	pond_mi.material_override = wmat
 	pond_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pond_mi)
 
-	# 2. Handcrafted 3D Wooden Fishing Pier jutting into the east side of the pond!
+	# 2. Angled Handcrafted 3D Wooden Fishing Pier (shore end angled south-east to meet the dirt spur seamlessly!)
+	# Uses load_crisp_tex + TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC to guarantee razor-sharp planks with ZERO blur/shimmer!
 	var pier_root := Node3D.new()
 	pier_root.name = "WoodenFishingPier"
+	pier_root.position = Vector3(R1_PIER_CENTER.x, 0.0, R1_PIER_CENTER.y)
+	pier_root.rotation_degrees = Vector3(0.0, R1_PIER_ROT_DEG, 0.0)
 	add_child(pier_root)
 
 	var plank_mat := StandardMaterial3D.new()
-	plank_mat.albedo_texture = GameState.load_tex("res://assets/textures/tex-bridge-planks.jpg")
+	plank_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-bridge-planks.jpg")
 	plank_mat.albedo_color = Color(0.96, 0.90, 0.80)
-	plank_mat.uv1_scale = Vector3(1.6, 1.2, 1.0)
-	plank_mat.roughness = 0.84
+	plank_mat.uv1_scale = Vector3(1.5, 1.1, 1.0)
+	plank_mat.roughness = 0.86
+	plank_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 	var post_mat := StandardMaterial3D.new()
-	post_mat.albedo_texture = GameState.load_tex("res://assets/textures/tex-wood-timber.jpg")
+	post_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
 	post_mat.albedo_color = Color(0.76, 0.64, 0.50)
 	post_mat.roughness = 0.88
+	post_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-	# Main plank deck jutting cleanly out over the open sunlit pond (x: -14.4..-9.5, z: 12.3..14.7, top at y = 0.16!)
+	# Main wooden plank deck (local X: -2.75 pond tip -> +2.75 shore landing, top cleanly at y = 0.16!)
 	var deck := MeshInstance3D.new()
 	var deck_box := BoxMesh.new()
-	deck_box.size = Vector3(5.0, 0.22, 2.38)
+	deck_box.size = Vector3(R1_PIER_HALF_LEN * 2.0, 0.22, R1_PIER_HALF_W * 2.0)
 	deck.mesh = deck_box
 	deck.material_override = plank_mat
-	deck.position = Vector3(-12.0, 0.05, 13.5)
+	deck.position = Vector3(0.0, 0.05, 0.0)
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	pier_root.add_child(deck)
 
-	# Crisp side curb beams along north & south edges of the pier for unmistakable storybook carpentry!
-	for cz in [12.38, 14.62]:
+	# Smoothly sloped timber shore ramp (visual + collider!) connecting the SE dirt trail cleanly up onto the pier deck!
+	var ramp_vis := MeshInstance3D.new()
+	var ramp_box := BoxMesh.new()
+	ramp_box.size = Vector3(1.55, 0.16, R1_PIER_HALF_W * 1.96)
+	ramp_vis.mesh = ramp_box
+	ramp_vis.material_override = plank_mat
+	ramp_vis.position = Vector3(R1_PIER_HALF_LEN + 0.62, -0.02, 0.0)
+	ramp_vis.rotation_degrees = Vector3(0.0, 0.0, -9.5)
+	ramp_vis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	pier_root.add_child(ramp_vis)
+
+	# Crisp side curb beams slightly raised above deck (no Z-fighting!)
+	for cz in [-R1_PIER_HALF_W + 0.09, R1_PIER_HALF_W - 0.09]:
 		var beam := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(5.0, 0.12, 0.16)
+		bm.size = Vector3(R1_PIER_HALF_LEN * 2.0, 0.11, 0.16)
 		beam.mesh = bm
 		beam.material_override = post_mat
-		beam.position = Vector3(-12.0, 0.20, cz)
+		beam.position = Vector3(0.0, 0.215, cz)
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		pier_root.add_child(beam)
 
-	# Walkable collider for the wooden pier deck (Layer 1 so player walks & clicks right onto the pier!)
+	# Walkable collider for the pier deck + sloped shore ramp (Layer 1 so player walks & clicks effortlessly right onto the pier!)
 	var pier_sb := StaticBody3D.new()
 	pier_sb.name = "PierDeckCollider"
 	pier_sb.collision_layer = 1
 	pier_sb.collision_mask = 0
 	var pier_cs := CollisionShape3D.new()
 	var pier_bs := BoxShape3D.new()
-	pier_bs.size = Vector3(5.3, 0.26, 2.38)
+	pier_bs.size = Vector3(R1_PIER_HALF_LEN * 2.0 + 0.2, 0.24, R1_PIER_HALF_W * 2.0)
 	pier_cs.shape = pier_bs
-	pier_cs.position = Vector3(-11.85, 0.03, 13.5)
+	pier_cs.position = Vector3(0.0, 0.04, 0.0)
 	pier_sb.add_child(pier_cs)
+
+	var ramp_cs := CollisionShape3D.new()
+	var ramp_bs := BoxShape3D.new()
+	ramp_bs.size = Vector3(1.85, 0.18, R1_PIER_HALF_W * 2.0)
+	ramp_cs.shape = ramp_bs
+	ramp_cs.position = Vector3(R1_PIER_HALF_LEN + 0.68, -0.04, 0.0)
+	ramp_cs.rotation_degrees = Vector3(0.0, 0.0, -10.5)
+	pier_sb.add_child(ramp_cs)
 	pier_root.add_child(pier_sb)
 
-	# 8 Sturdy Timber Support Pilings rising neatly above deck edges as mooring bollards!
-	var post_xs: Array[float] = [-14.35, -12.75, -11.15, -9.65]
-	var post_zs: Array[float] = [12.36, 14.64]
+	# 8 Sturdy Timber Support Pilings along the angled pier edges as mooring bollards!
+	var post_xs: Array[float] = [-2.62, -0.92, 0.82, 2.52]
+	var post_zs: Array[float] = [-R1_PIER_HALF_W + 0.08, R1_PIER_HALF_W - 0.08]
 	for px in post_xs:
 		for pz in post_zs:
 			var post := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.14
-			cyl.bottom_radius = 0.17
+			cyl.top_radius = 0.13
+			cyl.bottom_radius = 0.16
 			cyl.height = 1.90
 			post.mesh = cyl
 			post.material_override = post_mat
@@ -339,12 +400,16 @@ func _build_zone_pathfinder() -> void:
 		"pond_rx": R1_POND_RX,
 		"pond_rz": R1_POND_RZ,
 		"pier_rect": R1_PIER_RECT,
+		"pier_center": R1_PIER_CENTER,
+		"pier_rot_rad": deg_to_rad(R1_PIER_ROT_DEG),
+		"pier_half_len": R1_PIER_HALF_LEN,
+		"pier_half_w": R1_PIER_HALF_W,
 		"obstacle_groups": ["VillageProps"],
 		"clear_circles": [
 			{"pos": Vector2(0.2, 41.2), "r": 2.4},    # South Trailhead Gate
 			{"pos": Vector2(0.0, -41.0), "r": 2.4},   # North Trailhead
 			{"pos": Vector2(6.8, -2.5), "r": 2.6},    # Traveler's Clearing
-			{"pos": Vector2(-10.2, 13.5), "r": 1.6},  # Pier Entrance
+			{"pos": Vector2(-9.2, 15.5), "r": 1.8},   # Angled Pier SE Entrance
 		],
 	})
 
@@ -486,14 +551,14 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	})
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_North", Vector2(-3.2, -36.0))
 
-	# 3. Traveler's Clearing Landmark (6.8, -2.5): Rest Bench, Trail Lantern, Woodpile & Cozy Clearing Campfire!
-	_spawn_r1_trail_lantern(props_root, "TrailLamp_Clearing", Vector2(9.2, -5.2))
-	_spawn_r1_trail_lantern(props_root, "TrailLamp_Pier", Vector2(-9.1, 15.8))
-	_spawn_r1_prop_sprite(props_root, "ClearingWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(10.1, -0.8), 1.45, false, 0.72)
-	_spawn_r1_prop_sprite(props_root, "PierMooringStone", "res://assets/sprites/prop-mooring-stone.png", Vector2(-9.6, 11.7), 1.05, false, 0.45)
+	# 3. Traveler's Clearing Landmark (6.8, -2.5): Rest Bench (off-road on NW grass edge!), Trail Lanterns, Woodpile & Cozy Campfire!
+	_spawn_r1_trail_lantern(props_root, "TrailLamp_Clearing", _ensure_r1_off_road(Vector2(10.6, -5.2), 0.7))
+	_spawn_r1_trail_lantern(props_root, "TrailLamp_Pier", _ensure_r1_off_road(Vector2(-8.8, 12.0), 0.75))
+	_spawn_r1_prop_sprite(props_root, "ClearingWoodpile", "res://assets/sprites/prop-woodpile.png", _ensure_r1_off_road(Vector2(10.6, -1.0), 0.85), 1.45, false, 0.72)
+	_spawn_r1_prop_sprite(props_root, "PierMooringStone", "res://assets/sprites/prop-mooring-stone.png", _ensure_r1_off_road(Vector2(-10.8, 17.5), 0.75), 1.05, false, 0.45)
 
-	# Resting wooden trail bench facing south over Traveler's Clearing
-	var bench_xz := Vector2(5.2, -5.6)
+	# Resting wooden trail bench tucked cleanly onto the grassy NW edge of Traveler's Clearing (100% clear of the main north road!)
+	var bench_xz := _ensure_r1_off_road(Vector2(1.4, -5.2), 0.95)
 	_spawn_r1_prop_sprite(props_root, "ClearingBench", "res://assets/sprites/prop-bench.png", bench_xz, 1.32, false, 0.70)
 	player.interactables.append({
 		"kind": "bench",
@@ -624,7 +689,9 @@ func _spawn_r1_timber_forest() -> void:
 		return
 	var stump_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-stump.png")
 
-	# 44 Curated Choppable Woodland Timber Trees (strictly clear of dirt trails, pond & pier!)
+	# 44 Curated Choppable Woodland Timber Trees — RuneScape-inspired progression:
+	# Predominantly basic Meadow Birch (Lv.1) & Sunmeadow Oak (Lv.15), with just a few sparse Highland Pines (Lv.30)
+	# & 2 pond-side Silver Willows (Lv.45) — high-tier Ironbark, Golden Yew & Aetherwood belong in deeper zones!
 	# Format: [species_id, Vector2(x, z), world_h, flip_h]
 	var tree_specs: Array = [
 		# --- South Trailhead & Entry Woods (Meadow Birch Lv.1 + Sunmeadow Oak Lv.15) ---
@@ -635,17 +702,17 @@ func _spawn_r1_timber_forest() -> void:
 		["meadow_birch",   Vector2(-6.8, 26.8),  6.5, true],
 		["meadow_birch",   Vector2(9.2, 24.5),   6.9, false],
 		["sunmeadow_oak",  Vector2(18.5, 22.8),  7.5, false],
-		["highland_pine",  Vector2(28.5, 28.5),  8.4, true],
-		["highland_pine",  Vector2(-28.0, 32.5), 8.2, false],
+		["sunmeadow_oak",  Vector2(28.5, 28.5),  7.8, true],
+		["meadow_birch",   Vector2(-28.0, 32.5), 6.9, false],
 
-		# --- Sunlit Woodland Pond Shoreline (Silver Willow Lv.45 & Birch — keeping the Wooden Pier 100% open & visible!) ---
-		["silver_willow",  Vector2(-26.8, 19.6), 7.2, false],
-		["silver_willow",  Vector2(-27.8, 8.2),  7.4, true],
+		# --- Sunlit Woodland Pond Shoreline (2 rare Silver Willows Lv.45 + Birch & Oak — Pier & south shoreline 100% open!) ---
+		["silver_willow",  Vector2(-27.2, 19.6), 7.2, false],
+		["sunmeadow_oak",  Vector2(-28.2, 8.2),  7.5, true],
 		["silver_willow",  Vector2(-16.8, 4.8),  7.0, false],
-		["silver_willow",  Vector2(-13.8, 22.8), 7.0, true],
-		["meadow_birch",   Vector2(-20.5, 22.8), 6.4, false],
+		["meadow_birch",   Vector2(-24.8, 25.6), 6.6, true],
+		["meadow_birch",   Vector2(-11.8, 25.8), 6.4, false],
 
-		# --- Central Timberland Heart (Birch, Oak & Pine!) ---
+		# --- Central Timberland Heart (Abundant Birch & Oak!) ---
 		["meadow_birch",   Vector2(-4.5, 11.5),  6.6, false],
 		["sunmeadow_oak",  Vector2(-7.8, 1.5),   7.8, true],
 		["meadow_birch",   Vector2(-16.0, -3.5), 6.8, false],
@@ -653,46 +720,45 @@ func _spawn_r1_timber_forest() -> void:
 		["meadow_birch",   Vector2(-1.2, -9.2),  6.5, true],
 		["sunmeadow_oak",  Vector2(12.2, 12.2),  7.5, false],
 		["meadow_birch",   Vector2(14.0, -10.5), 6.7, true],
-		["highland_pine",  Vector2(19.5, 12.0),  8.2, false],
+		["sunmeadow_oak",  Vector2(19.5, 12.0),  7.6, false],
 
-		# --- West Foraging Loop & Deep Western Woods (Oak, Pine & Ironbark Lv.60!) ---
+		# --- West Foraging Loop & Western Woods (Birch, Oak + 1 sparse Highland Pine!) ---
 		["sunmeadow_oak",  Vector2(-36.5, 19.5), 7.7, true],
-		["highland_pine",  Vector2(-37.8, 5.5),  8.3, false],
+		["meadow_birch",   Vector2(-37.8, 5.5),  6.9, false],
 		["sunmeadow_oak",  Vector2(-36.2, -9.5), 7.6, false],
-		["ironbark_cedar", Vector2(-34.8, -22.5), 8.4, true],
-		["highland_pine",  Vector2(-25.5, -28.5), 8.1, false],
+		["highland_pine",  Vector2(-35.2, -23.0), 8.2, true],
+		["sunmeadow_oak",  Vector2(-25.5, -28.5), 7.7, false],
 		["meadow_birch",   Vector2(-15.5, -8.5), 6.6, true],
-		["ironbark_cedar", Vector2(-36.5, -34.0), 8.5, false],
+		["sunmeadow_oak",  Vector2(-36.5, -34.0), 7.8, false],
 
-		# --- East Quarry Ridge Fringes (Highland Pine Lv.30 & Oak!) ---
-		["highland_pine",  Vector2(35.8, 15.2),  8.4, false],
-		["highland_pine",  Vector2(37.2, 1.5),   8.5, true],
+		# --- East Quarry Ridge Fringes (Oak, Birch + 1 sparse Highland Pine!) ---
+		["sunmeadow_oak",  Vector2(35.8, 15.2),  7.7, false],
+		["meadow_birch",   Vector2(37.2, 1.5),   6.9, true],
 		["highland_pine",  Vector2(36.5, -13.5), 8.2, false],
-		["ironbark_cedar", Vector2(34.5, -27.5), 8.5, true],
+		["sunmeadow_oak",  Vector2(34.5, -27.5), 7.8, true],
 		["sunmeadow_oak",  Vector2(28.5, 10.5),  7.6, true],
 
-		# --- Northern Deepwood & Highlands Approach (Pine, Willow, Golden Yew Lv.75!) ---
-		["highland_pine",  Vector2(-11.5, -31.5), 8.4, false],
-		["highland_pine",  Vector2(11.8, -30.2),  8.3, true],
+		# --- Northern Deepwood & Highlands Approach (Birch, Oak + 1 sparse Highland Pine!) ---
+		["highland_pine",  Vector2(-11.5, -31.5), 8.3, false],
+		["sunmeadow_oak",  Vector2(11.8, -30.2),  7.7, true],
 		["meadow_birch",   Vector2(-8.8, -38.2),  6.7, true],
 		["meadow_birch",   Vector2(9.2, -37.5),   6.9, false],
 		["sunmeadow_oak",  Vector2(-19.5, -37.2), 7.8, false],
 		["sunmeadow_oak",  Vector2(20.5, -36.5),  7.7, true],
-		["golden_yew",     Vector2(-16.5, -24.5), 8.0, false],
-		["golden_yew",     Vector2(15.2, -24.8),  8.1, true],
-		["silver_willow",  Vector2(-26.5, 29.0),  7.2, false],
+		["meadow_birch",   Vector2(-16.5, -24.5), 6.8, false],
+		["sunmeadow_oak",  Vector2(15.2, -24.8),  7.6, true],
+		["meadow_birch",   Vector2(-26.5, 29.0),  6.8, false],
 		["meadow_birch",   Vector2(24.5, 34.5),   6.8, true],
 	]
 
 	var t_idx := 0
 	for spec in tree_specs:
 		var sp_id: String = str(spec[0])
-		var pxz: Vector2 = spec[1]
-		# Safety guard: never drop a tree on a dirt trail or inside pond water!
-		if _pond_norm_dist(pxz.x, pxz.y) < 1.15:
+		var pxz: Vector2 = _ensure_r1_off_road(spec[1], 1.65)
+		if not _is_r1_clear_of_roads(pxz.x, pxz.y, 1.35):
 			continue
-		var sp_col := _sample_r1_splat(pxz.x, pxz.y)
-		if sp_col.g > 0.25 or sp_col.r > 0.25:
+		# Keep the scenic south front of the Wooden Fishing Pier 100% open so trees never block your angler view!
+		if pxz.x > -17.5 and pxz.x < -8.5 and pxz.y > 12.5 and pxz.y < 21.5:
 			continue
 		var holder := _spawn_extra_timber_tree(props_root, "R1_Timber_%02d" % t_idx, sp_id, pxz, float(spec[2]), bool(spec[3]))
 		if holder != null:
@@ -701,34 +767,44 @@ func _spawn_r1_timber_forest() -> void:
 				_register_timber_tree_node("r1_tree_%02d" % t_idx, holder, spr, sp_id, stump_tex)
 				t_idx += 1
 
-	# Dense scenic perimeter forest border (beyond playable bounds x/z = +-43..46 so horizon always feels like deep woods!)
+	# Dense scenic perimeter forest border + lush vista backdrop beyond BOTH South & North exits
+	# so the camera NEVER sees open blue sky or empty nothingness when approaching zone transitions!
 	var rim_root := Node3D.new()
 	rim_root.name = "PerimeterTreeline"
 	add_child(rim_root)
 	var rim_texs: Array[String] = [
-		"res://assets/sprites/prop-pine-25d.png",
 		"res://assets/sprites/prop-oak-25d.png",
 		"res://assets/sprites/prop-tree-birch-25d.png",
+		"res://assets/sprites/prop-pine-25d.png",
 	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41022
 	for side in range(4):
-		for k in range(13):
-			var frac := -44.0 + float(k) * 7.3 + rng.randf_range(-1.6, 1.6)
+		for k in range(16):
+			var frac := -48.0 + float(k) * 6.4 + rng.randf_range(-1.3, 1.3)
 			var rx := 0.0
 			var rz := 0.0
 			if side == 0: # West rim
-				rx = -45.2 + rng.randf_range(-1.2, 1.0); rz = frac
+				rx = -45.5 + rng.randf_range(-1.4, 1.0); rz = frac
 			elif side == 1: # East rim
-				rx = 45.2 + rng.randf_range(-1.0, 1.2); rz = frac
-			elif side == 2: # North rim (keep North Trailhead x in [-7, 7] cleanly open!)
-				rx = frac; rz = -45.4 + rng.randf_range(-1.0, 1.0)
-				if absf(rx) < 7.5: continue
-			else: # South rim (keep South Trailhead x in [-7, 7] cleanly open!)
-				rx = frac; rz = 45.4 + rng.randf_range(-1.0, 1.0)
-				if absf(rx) < 7.5: continue
+				rx = 45.5 + rng.randf_range(-1.0, 1.4); rz = frac
+			elif side == 2: # North rim (frame road cleanly with overhanging trees on both sides!)
+				rx = frac; rz = -45.6 + rng.randf_range(-1.2, 1.0)
+				if absf(rx) < 4.6: continue
+			else: # South rim (frame road cleanly with overhanging trees on both sides!)
+				rx = frac; rz = 45.6 + rng.randf_range(-1.0, 1.2)
+				if absf(rx) < 4.6: continue
 			var tp: String = rim_texs[(side + k) % rim_texs.size()]
-			_spawn_r1_prop_sprite(rim_root, "RimTree_%d_%d" % [side, k], tp, Vector2(rx, rz), rng.randf_range(7.4, 9.2), (k % 2 == 0), 0.0)
+			_spawn_r1_prop_sprite(rim_root, "RimTree_%d_%d" % [side, k], tp, Vector2(rx, rz), rng.randf_range(7.6, 9.6), (k % 2 == 0), 0.0)
+	# Deep forest vista rows extending far beyond the North (-50..-63) and South (+50..+63) exits so the trail visibly continues into rich woods!
+	for vista_z in [-51.5, -57.5, -62.5, 51.5, 57.5, 62.5]:
+		for vx_i in range(-10, 11):
+			var vx := float(vx_i) * 5.6 + rng.randf_range(-1.4, 1.4)
+			# Keep immediate road lane slightly open in the first row so you see the dirt trail curving onward, then close canopy deeper in!
+			if absf(vista_z) < 55.0 and absf(vx) < 4.2:
+				continue
+			var tpv: String = rim_texs[(abs(vx_i) + int(absf(vista_z))) % rim_texs.size()]
+			_spawn_r1_prop_sprite(rim_root, "VistaTree_%d_%d" % [int(vista_z), vx_i + 10], tpv, Vector2(vx, vista_z + rng.randf_range(-1.1, 1.1)), rng.randf_range(8.2, 10.6), ((vx_i % 2) == 0), 0.0)
 
 func _spawn_r1_harvest_nodes() -> void:
 	_harvest_nodes.clear()
@@ -774,7 +850,10 @@ func _spawn_r1_harvest_nodes() -> void:
 	var h_idx := 0
 	for ps in patch_specs:
 		var sp_id: String = str(ps[0])
-		var pxz: Vector2 = ps[1]
+		var margin := 1.95 if ("tree" in sp_id) else 1.35
+		var pxz: Vector2 = _ensure_r1_off_road(ps[1], margin)
+		if not _is_r1_clear_of_roads(pxz.x, pxz.y, 1.0):
+			continue
 		var spawned := _spawn_harvest_patch(props_root, "R1_Harvest_%02d" % h_idx, sp_id, pxz, bool(ps[2]))
 		if not spawned.is_empty():
 			_register_harvest_node("r1_harvest_%02d" % h_idx, spawned["holder"], spawned["sprite"], spawned["depleted"], sp_id, spawned["glow"])
@@ -798,20 +877,22 @@ func _spawn_r1_mining_ridge() -> void:
 	]
 	for ri in range(rock_specs.size()):
 		var rs: Array = rock_specs[ri]
-		_spawn_r1_prop_sprite(props_root, "R1_QuarryRock_%02d" % ri, str(rs[0]), rs[1], float(rs[2]), bool(rs[3]), float(rs[4]))
+		var rpos: Vector2 = _ensure_r1_off_road(rs[1], 1.75)
+		_spawn_r1_prop_sprite(props_root, "R1_QuarryRock_%02d" % ri, str(rs[0]), rpos, float(rs[2]), bool(rs[3]), float(rs[4]))
 
-	# 8 Weighted Ore Vein Spots along the East Quarry Mining Ridge (Copper Lv.1, Tin Lv.10, Iron Lv.22, rare Silver Lv.35!)
+	# 7 Weighted Ore Vein Spots strictly OFF-ROAD along the grassy East Quarry Mining Ridge!
 	var spots: Array[Dictionary] = [
-		{"id": "r1_quarry_copper_0", "pos_xz": Vector2(19.2, 0.2),   "ores": [{"species": "copper_vein", "weight": 85}, {"species": "tin_vein", "weight": 15}]},
-		{"id": "r1_quarry_copper_1", "pos_xz": Vector2(24.2, 1.5),   "ores": [{"species": "copper_vein", "weight": 80}, {"species": "tin_vein", "weight": 20}]},
-		{"id": "r1_quarry_tin_0",    "pos_xz": Vector2(28.8, -1.8),  "ores": [{"species": "tin_vein", "weight": 75}, {"species": "copper_vein", "weight": 25}]},
-		{"id": "r1_quarry_tin_1",    "pos_xz": Vector2(30.4, -14.2), "ores": [{"species": "tin_vein", "weight": 70}, {"species": "iron_vein", "weight": 30}]},
-		{"id": "r1_quarry_iron_0",   "pos_xz": Vector2(24.0, -16.8), "ores": [{"species": "iron_vein", "weight": 75}, {"species": "tin_vein", "weight": 25}]},
-		{"id": "r1_quarry_iron_1",   "pos_xz": Vector2(26.2, -23.5), "ores": [{"species": "iron_vein", "weight": 70}, {"species": "silver_vein", "weight": 30}]},
-		{"id": "r1_quarry_rich_0",   "pos_xz": Vector2(20.8, -26.2), "ores": [{"species": "silver_vein", "weight": 45}, {"species": "iron_vein", "weight": 40}, {"species": "tin_vein", "weight": 15}]},
+		{"id": "r1_quarry_copper_0", "pos_xz": Vector2(18.5, 4.6),   "ores": [{"species": "copper_vein", "weight": 85}, {"species": "tin_vein", "weight": 15}]},
+		{"id": "r1_quarry_copper_1", "pos_xz": Vector2(24.6, 4.2),   "ores": [{"species": "copper_vein", "weight": 80}, {"species": "tin_vein", "weight": 20}]},
+		{"id": "r1_quarry_tin_0",    "pos_xz": Vector2(31.8, -4.5),  "ores": [{"species": "tin_vein", "weight": 75}, {"species": "copper_vein", "weight": 25}]},
+		{"id": "r1_quarry_tin_1",    "pos_xz": Vector2(31.5, -14.8), "ores": [{"species": "tin_vein", "weight": 70}, {"species": "iron_vein", "weight": 30}]},
+		{"id": "r1_quarry_iron_0",   "pos_xz": Vector2(23.5, -17.5), "ores": [{"species": "iron_vein", "weight": 75}, {"species": "tin_vein", "weight": 25}]},
+		{"id": "r1_quarry_iron_1",   "pos_xz": Vector2(27.2, -23.8), "ores": [{"species": "iron_vein", "weight": 70}, {"species": "silver_vein", "weight": 30}]},
+		{"id": "r1_quarry_rich_0",   "pos_xz": Vector2(21.2, -26.8), "ores": [{"species": "silver_vein", "weight": 45}, {"species": "iron_vein", "weight": 40}, {"species": "tin_vein", "weight": 15}]},
 	]
 	for sp_cfg in spots:
-		_register_mining_spot(props_root, str(sp_cfg["id"]), sp_cfg["pos_xz"], sp_cfg["ores"])
+		var safe_ore_xz := _ensure_r1_off_road(sp_cfg["pos_xz"], 1.45)
+		_register_mining_spot(props_root, str(sp_cfg["id"]), safe_ore_xz, sp_cfg["ores"])
 
 func _spawn_r1_pond_fishing_spots() -> void:
 	_dynamic_fish_spots.clear()
@@ -819,9 +900,9 @@ func _spawn_r1_pond_fishing_spots() -> void:
 	spots_root.name = "DynamicFishingSpots"
 	add_child(spots_root)
 
-	# 4 Scenic Woodland Pond Fishing Spots (3 active at once — including right off the Wooden Fishing Pier!)
+	# 4 Scenic Woodland Pond Fishing Spots (3 active at once — including right off the angled Wooden Fishing Pier!)
 	var candidates: Array[Dictionary] = [
-		{"id": "r1_pond_pier_tip",   "label": "Rippling Pond Spot (Wooden Pier)",  "water_xz": Vector2(-16.4, 13.5), "bank_xz": Vector2(-13.6, 13.5)},
+		{"id": "r1_pond_pier_tip",   "label": "Rippling Pond Spot (Wooden Pier)",  "water_xz": Vector2(-16.4, 12.6), "bank_xz": Vector2(-13.8, 13.4)},
 		{"id": "r1_pond_north_cove", "label": "Rippling Pond Spot (North Cove)",   "water_xz": Vector2(-18.6, 10.2), "bank_xz": Vector2(-18.6, 6.2)},
 		{"id": "r1_pond_south_reed", "label": "Rippling Pond Spot (South Reeds)",  "water_xz": Vector2(-17.8, 16.6), "bank_xz": Vector2(-17.5, 20.8)},
 		{"id": "r1_pond_west_shade", "label": "Rippling Pond Spot (Willow Shade)", "water_xz": Vector2(-22.2, 13.2), "bank_xz": Vector2(-27.2, 13.2)},
@@ -923,30 +1004,36 @@ func _spawn_r1_tall_grass_glades() -> void:
 	root_g.name = "WildTallGrassMeadows"
 	add_child(root_g)
 
-	# 7 Lush Organic Woodland Tall-Grass Encounter Glades! [cx, cz, rx, rz, seed]
+	# 13 Abundant, Lush Organic Woodland Tall-Grass Encounter Glades across the entire route (strictly OFF dirt roads!)
 	var glades: Array = [
-		[-12.5, 31.5, 7.2, 5.2, 1.4],   # SW Entry Meadow
-		[13.5, 29.0,  7.6, 5.8, 2.7],   # SE Forest Glade
-		[15.8, 12.2,  6.2, 5.6, 3.9],   # East Midwood Meadow
-		[-9.5, -3.5,  7.4, 6.2, 5.1],   # Heartwood Clearing Glade
-		[-27.5, -14.5, 6.4, 5.8, 6.5],  # NW Deep Forage Glade
-		[-12.5, -31.5, 7.8, 5.6, 7.8],  # North-West Pines Glade
-		[12.5, -31.0,  7.2, 5.6, 9.1],  # North-East Pines Glade
+		[-13.5, 32.5, 10.2, 7.6, 1.4],   # SW Entry Meadow
+		[-31.5, 29.0, 9.2, 8.0,  2.1],   # Far SW Deep Meadow
+		[15.5, 30.5,  10.8, 7.8, 2.7],   # SE Forest Glade
+		[31.5, 24.5,  8.5, 8.2,  3.3],   # Far SE Woodland Clearing
+		[15.5, 12.5,  9.0, 7.8,  3.9],   # East Midwood Meadow
+		[-4.5, 17.5,  6.2, 6.0,  4.4],   # Central South Meadow
+		[-10.2, -3.5, 10.0, 8.2, 5.1],   # Heartwood Clearing Glade
+		[-32.0, 4.0,  8.2, 9.5,  5.8],   # West Pondside Meadow
+		[-27.5, -15.5, 9.5, 8.0, 6.5],   # NW Deep Forage Glade
+		[-13.5, -31.0, 10.8, 7.8, 7.8],  # North-West Timber Glade
+		[-31.5, -31.5, 8.8, 7.8, 8.4],   # Far NW Forest Clearing
+		[13.5, -30.5, 10.5, 7.8, 9.1],   # North-East Timber Glade
+		[28.0, -30.0, 8.5, 7.2,  9.8],   # Far NE Quarry Rim Meadow
 	]
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 67419
 	var idx := 0
-	var step_x := 1.24
-	var step_z := 1.04
+	var step_x := 1.12
+	var step_z := 0.94
 	var row_i := 0
-	var gz := -40.5
-	while gz <= 39.5:
+	var gz := -41.0
+	while gz <= 40.0:
 		var x_off := (step_x * 0.5) if (row_i % 2 == 1) else 0.0
-		var gx := -40.5 + x_off
-		while gx <= 40.5:
-			var jx := gx + rng.randf_range(-0.46, 0.46)
-			var jz := gz + rng.randf_range(-0.38, 0.38)
+		var gx := -41.0 + x_off
+		while gx <= 41.0:
+			var jx := gx + rng.randf_range(-0.44, 0.44)
+			var jz := gz + rng.randf_range(-0.36, 0.36)
 			var best_norm := 999.0
 			for gl in glades:
 				var dx := (jx - float(gl[0])) / float(gl[2])
@@ -959,9 +1046,8 @@ func _spawn_r1_tall_grass_glades() -> void:
 					best_norm = nd
 			if best_norm > 1.0 or (best_norm > 0.82 and rng.randf() > (1.0 - best_norm) / 0.18):
 				gx += step_x; continue
-			# Never grow tall grass on dirt trails, cobblestone clearing, or in/right beside pond!
-			var spc := _sample_r1_splat(jx, jz)
-			if spc.g > 0.10 or spc.r > 0.10 or _pond_norm_dist(jx, jz) < 1.26:
+			# Strictly NEVER grow tall grass on dirt trails, cobblestone clearing, or in/right beside pond!
+			if not _is_r1_clear_of_roads(jx, jz, 0.85):
 				gx += step_x; continue
 
 			var gy := _sample_ground_y(jx, jz)
@@ -1035,7 +1121,8 @@ func _spawn_r1_forest_floor_details() -> void:
 	]
 	for li in range(landmarks.size()):
 		var lm: Array = landmarks[li]
-		_spawn_r1_prop_sprite(props_root, "R1_Landmark_%02d" % li, str(lm[0]), lm[1], float(lm[2]), bool(lm[3]), float(lm[4]))
+		var safe_lm := _ensure_r1_off_road(lm[1], 1.45)
+		_spawn_r1_prop_sprite(props_root, "R1_Landmark_%02d" % li, str(lm[0]), safe_lm, float(lm[2]), bool(lm[3]), float(lm[4]))
 
 	# 2. Natural Scatter of Ferns, Fallen Branches, Mossy Pebbles, Weed Tufts & Wildflowers across the Forest Floor!
 	var rng := RandomNumberGenerator.new()

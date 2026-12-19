@@ -210,6 +210,8 @@ func _ready() -> void:
 	_follower_root.add_child(_follower_sprite)
 	_follower_root.global_position = global_position + Vector3(-1.3, 0.0, 0.9)
 
+	if not is_interior_mode:
+		_cam_zoom = clampf(GameState.saved_cam_zoom, 0.72, 2.85)
 	GameState.state_changed.connect(_on_game_state_changed)
 	_refresh_follower_visuals()
 
@@ -245,6 +247,8 @@ func _on_game_state_changed() -> void:
 
 func adjust_zoom(delta_zoom: float) -> void:
 	_cam_zoom = clampf(_cam_zoom + delta_zoom, 0.72, 2.85)
+	if not is_interior_mode:
+		GameState.saved_cam_zoom = _cam_zoom
 
 func _refresh_hero_visuals() -> void:
 	if _hero_model == null:
@@ -298,7 +302,7 @@ func set_chop_swing_phase(swing_t: float) -> void:
 	if _hero_model != null and _hero_model.has_method("set_chop_swing_phase"):
 		_hero_model.set_chop_swing_phase(swing_t)
 
-func set_harvesting_stance(active: bool, face_node_pos: Vector3 = Vector3.ZERO) -> void:
+func set_harvesting_stance(active: bool, face_node_pos: Vector3 = Vector3.ZERO, is_tree: bool = false) -> void:
 	is_harvesting = active
 	if active:
 		is_fishing = false
@@ -319,7 +323,7 @@ func set_harvesting_stance(active: bool, face_node_pos: Vector3 = Vector3.ZERO) 
 		if _hero_model.has_method("set_active_sickle_id"):
 			_hero_model.set_active_sickle_id(GameState.active_tool_id)
 		if _hero_model.has_method("set_harvesting_pose"):
-			_hero_model.set_harvesting_pose(is_harvesting, face_node_pos, 0.0)
+			_hero_model.set_harvesting_pose(is_harvesting, face_node_pos, 0.0, is_tree)
 		_hero_model.set_locomotion(0.0, false, false)
 
 func set_harvest_swing_phase(swing_t: float) -> void:
@@ -860,7 +864,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			_target_ring.visible = true
 			return
 
-		# For Minable Ore Vein Boulders: stand cleanly beside the rock!
+		# For Minable Ore Vein Boulders: step cleanly to East/West profile flank so pickaxe swings clearly into the rock!
 		if clicked_kind == "mining_vein":
 			if not bool(clicked_obj.get("active", true)):
 				return
@@ -869,7 +873,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 				return
 			var mv_xz: Vector2 = clicked_obj["pos_xz"]
 			var p_xz_m := Vector2(global_position.x, global_position.z)
-			walk_xz = _compute_harvest_stand_spot(mv_xz, false)
+			walk_xz = _compute_mining_stand_spot(mv_xz)
 			clicked_obj["walk_xz"] = walk_xz
 			if p_xz_m.distance_to(walk_xz) <= 0.38:
 				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
@@ -951,9 +955,10 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		_target_ring.visible = true
 		return
 
-	# Check if clicking plain river water (not a bridge and not an active rippling fishing spot!)
+	# Check if clicking plain river/pond water (never intercept wooden piers or bridges!)
 	if not is_interior_mode and pathfinder != null and pathfinder.has_method("is_river_water"):
-		if hit_pos.y < 0.25 and pathfinder.is_river_water(hit_pos.x, hit_pos.z):
+		var on_pier: bool = pathfinder.has_method("is_on_pier_xz") and bool(pathfinder.is_on_pier_xz(hit_pos.x, hit_pos.z))
+		if not on_pier and hit_pos.y < 0.08 and pathfinder.is_river_water(hit_pos.x, hit_pos.z):
 			_pending_interact = {}
 			if _door_ring != null:
 				_door_ring.visible = false
@@ -969,16 +974,16 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	_target_ring.visible = true
 
 func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
-	# True 4-Directional Cardinal Stand Spots around the trunk (West, East, South, North — equal bias so the hero
-	# walks straight up to the closest clear side and swings directly into the tree from ANY direction!)
+	# Strongly prefer crisp East/West side-profile flanks where the full 2D axe/sickle silhouette cleaves cleanly
+	# into the trunk in the camera plane; fall back to South/North only if both side flanks are blocked!
 	var p_xz := Vector2(global_position.x, global_position.z)
 	var candidates: Array[Dictionary] = [
-		{"pos": tree_xz + Vector2(-1.28, 0.08), "bias": 0.0},  # West (faces East)
-		{"pos": tree_xz + Vector2(1.28, 0.08),  "bias": 0.0},  # East (faces West)
-		{"pos": tree_xz + Vector2(0.0, 1.24),   "bias": 0.0},  # South (faces North — back view!)
-		{"pos": tree_xz + Vector2(-1.12, 0.82), "bias": 0.35},
-		{"pos": tree_xz + Vector2(1.12, 0.82),  "bias": 0.35},
-		{"pos": tree_xz + Vector2(0.0, -1.18),  "bias": 1.65}, # North (only fallback so giant trunk doesn't hide hero)
+		{"pos": tree_xz + Vector2(-1.26, 0.10), "bias": 0.0},  # West flank (faces East — crispest side cleave!)
+		{"pos": tree_xz + Vector2(1.26, 0.10),  "bias": 0.0},  # East flank (faces West — crispest side cleave!)
+		{"pos": tree_xz + Vector2(-1.14, 0.62), "bias": 0.45},
+		{"pos": tree_xz + Vector2(1.14, 0.62),  "bias": 0.45},
+		{"pos": tree_xz + Vector2(0.0, 1.24),   "bias": 3.4},  # South fallback (faces North)
+		{"pos": tree_xz + Vector2(0.0, -1.18),  "bias": 4.8},  # North last resort
 	]
 	var best: Vector2 = candidates[0]["pos"]
 	var best_score := 99999.0
@@ -996,10 +1001,45 @@ func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
 				best_score = sc
 				best = c
 	if best_score >= 99998.0:
-		# Secondary fallback ring (1.65m out) if immediate 1.28m spots are tight beside another prop
-		for ang_deg in [0.0, 180.0, 90.0, -90.0, 45.0, 135.0, -45.0, -135.0]:
+		for ang_deg in [0.0, 180.0, 35.0, 145.0, -35.0, -145.0, 90.0, -90.0]:
 			var rad := deg_to_rad(ang_deg)
 			var c2 := tree_xz + Vector2(cos(rad) * 1.65, sin(rad) * 1.65)
+			if pathfinder == null or not pathfinder.has_method("is_walkable_xz") or pathfinder.is_walkable_xz(c2.x, c2.y):
+				var sc2 := p_xz.distance_to(c2)
+				if sc2 < best_score:
+					best_score = sc2
+					best = c2
+	return best
+
+func _compute_mining_stand_spot(node_xz: Vector2) -> Vector2:
+	# Strongly prefer crisp East/West side-profile flanks for mining veins so the pickaxe swings cleanly into the rock!
+	var p_xz := Vector2(global_position.x, global_position.z)
+	var candidates: Array[Dictionary] = [
+		{"pos": node_xz + Vector2(-1.08, 0.08), "bias": 0.0},  # West flank (faces East)
+		{"pos": node_xz + Vector2(1.08, 0.08),  "bias": 0.0},  # East flank (faces West)
+		{"pos": node_xz + Vector2(-0.98, 0.48), "bias": 0.45},
+		{"pos": node_xz + Vector2(0.98, 0.48),  "bias": 0.45},
+		{"pos": node_xz + Vector2(0.0, 1.06),   "bias": 3.2},  # South fallback (faces North)
+		{"pos": node_xz + Vector2(0.0, -1.02),  "bias": 4.2},  # North last resort (faces South)
+	]
+	var best: Vector2 = candidates[0]["pos"]
+	var best_score := 99999.0
+	for entry in candidates:
+		var c: Vector2 = entry["pos"]
+		var ok := true
+		if pathfinder != null and pathfinder.has_method("is_walkable_xz"):
+			ok = pathfinder.is_walkable_xz(c.x, c.y)
+		elif pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(c.x, c.y):
+			ok = false
+		if ok:
+			var sc := p_xz.distance_to(c) + float(entry["bias"])
+			if sc < best_score:
+				best_score = sc
+				best = c
+	if best_score >= 99998.0:
+		for ang_deg in [0.0, 180.0, 45.0, 135.0, -45.0, -135.0, 90.0, -90.0]:
+			var rad := deg_to_rad(ang_deg)
+			var c2 := node_xz + Vector2(cos(rad) * 1.48, sin(rad) * 1.48)
 			if pathfinder == null or not pathfinder.has_method("is_walkable_xz") or pathfinder.is_walkable_xz(c2.x, c2.y):
 				var sc2 := p_xz.distance_to(c2)
 				if sc2 < best_score:
