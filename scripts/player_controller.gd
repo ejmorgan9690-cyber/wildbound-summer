@@ -43,6 +43,8 @@ var is_harvesting: bool = false
 var is_mining: bool = false
 var is_cooking: bool = false
 var current_bench: Dictionary = {}
+var world_bounds_min: Vector2 = Vector2(-43.5, -41.5)
+var world_bounds_max: Vector2 = Vector2(43.5, 37.5)
 var _dist_accum: float = 0.0
 var _walk_frame_idx: int = 0 # 0=idle/pass, 1=walk1/contact, 2=idle/pass, 3=walk2/contact
 var _is_walking: bool = false
@@ -1328,8 +1330,8 @@ func walk_to_minimap_xz(world_xz: Vector2) -> Dictionary:
 		set_cooking_stance(false)
 		cooking_cancelled.emit()
 
-	var tx := clampf(world_xz.x, -43.0, 43.0)
-	var tz := clampf(world_xz.y, -37.0, 35.0)
+	var tx := clampf(world_xz.x, world_bounds_min.x + 0.5, world_bounds_max.x - 0.5)
+	var tz := clampf(world_xz.y, world_bounds_min.y + 0.5, world_bounds_max.y - 0.5)
 	var dest := Vector3(tx, global_position.y, tz)
 	_pending_interact = {}
 	if _door_ring != null:
@@ -1589,8 +1591,8 @@ func _physics_process(delta: float) -> void:
 
 	# World boundary & Riverbank Water Safety Guard (bridges sit at y >= 0.05 so crossing bridges works seamlessly!)
 	if not is_interior_mode:
-		global_position.x = clampf(global_position.x, -43.5, 43.5)
-		global_position.z = clampf(global_position.z, -41.5, 37.5)
+		global_position.x = clampf(global_position.x, world_bounds_min.x, world_bounds_max.x)
+		global_position.z = clampf(global_position.z, world_bounds_min.y, world_bounds_max.y)
 		if global_position.y < WATER_GUARD_Y:
 			global_position = prev_pos
 			velocity = Vector3.ZERO

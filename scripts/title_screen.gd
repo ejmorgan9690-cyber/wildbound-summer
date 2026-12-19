@@ -105,10 +105,11 @@ func _process(delta: float) -> void:
 		if _loading_bar != null:
 			_loading_bar.value = lerpf(_loading_bar.value, shown_p * 100.0, clampf(delta * 10.0, 0.0, 1.0))
 		if _loading_status != null:
+			var is_r1 := (GameState.current_zone_id == "route1_timberland")
 			if shown_p < 0.45:
-				_loading_status.text = "Awakening Sunmeadow Village..."
+				_loading_status.text = "Entering Whispering Timberland..." if is_r1 else "Awakening Sunmeadow Village..."
 			elif shown_p < 0.82:
-				_loading_status.text = "Preparing cottages, river & Wildkin trails..."
+				_loading_status.text = "Preparing forest trails, woodland pond & Wildkin glades..." if is_r1 else "Preparing cottages, river & Wildkin trails..."
 			else:
 				_loading_status.text = "Stepping into the world of Solara..."
 		if st == ResourceLoader.THREAD_LOAD_LOADED and _load_elapsed >= 1.55:
@@ -966,6 +967,7 @@ func _build_loading_overlay() -> void:
 func _start_loading_world() -> void:
 	if _is_loading_world:
 		return
+	_load_scene_path = GameState.get_zone_scene_path(GameState.current_zone_id)
 	_is_loading_world = true
 	_load_elapsed = 0.0
 	if _loading_overlay != null:

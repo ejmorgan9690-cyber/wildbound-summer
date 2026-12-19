@@ -21,13 +21,24 @@ var outfit_top_name: String = "Classic"
 var outfit_bottom_name: String = "Classic"
 
 # World & Progression
+const ZONE_SCENES: Dictionary = {
+	"sunmeadow_village": "res://scenes/sunmeadow_playable.tscn",
+	"route1_timberland": "res://scenes/route1_whispering_timberland.tscn",
+}
+
 var gold: int = 120
 var rank: String = "Unbound"
 var starter_chosen: bool = false
 var starter_species: String = ""
+var current_zone_id: String = "sunmeadow_village"
+var pending_spawn_facing: String = "" # "north" | "south" | "east" | "west" | ""
 var current_interior_id: String = ""
 var return_world_pos: Vector3 = Vector3(-2.4, 0.0, 7.6) # All new players spawn beside the Sunmeadow Waystone!
 var time_of_day: String = "day" # "day" | "dusk" | "night"
+
+func get_zone_scene_path(zone_id: String = "") -> String:
+	var zid := zone_id if not zone_id.is_empty() else current_zone_id
+	return str(ZONE_SCENES.get(zid, ZONE_SCENES["sunmeadow_village"]))
 var show_touch_pad: bool = false
 var cached_overworld: Node3D = null
 var _fade_layer: CanvasLayer = null
@@ -714,6 +725,8 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	rank = "Unbound"
 	starter_chosen = false
 	starter_species = ""
+	current_zone_id = "sunmeadow_village"
+	pending_spawn_facing = ""
 	current_interior_id = ""
 	return_world_pos = Vector3(-2.4, 0.0, 7.6) # All new players spawn beside the Sunmeadow Waystone!
 	party.clear()
@@ -2394,6 +2407,7 @@ func save_game() -> void:
 		"rank": rank,
 		"starter_chosen": starter_chosen,
 		"starter_species": starter_species,
+		"current_zone_id": current_zone_id,
 		"return_world_pos": var_to_str(return_world_pos),
 		"party": party,
 		"inventory": inventory,
@@ -2448,6 +2462,9 @@ func load_game() -> bool:
 	rank = str(d.get("rank", "Unbound"))
 	starter_chosen = bool(d.get("starter_chosen", false))
 	starter_species = str(d.get("starter_species", ""))
+	current_zone_id = str(d.get("current_zone_id", "sunmeadow_village"))
+	if not ZONE_SCENES.has(current_zone_id):
+		current_zone_id = "sunmeadow_village"
 	var pos_v: Variant = str_to_var(str(d.get("return_world_pos", "Vector3(0, 0, 4.2)")))
 	if pos_v is Vector3:
 		return_world_pos = pos_v

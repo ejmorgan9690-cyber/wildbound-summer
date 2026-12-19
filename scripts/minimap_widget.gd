@@ -11,10 +11,10 @@ class_name SolaraMinimapWidget
 
 const CircleMapShader := preload("res://shaders/minimap_circle.gdshader")
 
-const WORLD_MIN_X := -48.0
-const WORLD_MIN_Z := -42.0
-const WORLD_W := 96.0
-const WORLD_H := 80.0
+var _world_min_x: float = -48.0
+var _world_min_z: float = -42.0
+var _world_w: float = 96.0
+var _world_h: float = 80.0
 
 const WIDGET_W := 214.0
 const WIDGET_H := 238.0
@@ -131,48 +131,66 @@ func set_location_name(loc: String) -> void:
 	if _loc_label != null:
 		_loc_label.text = loc
 
-func bake_world_map(village_root: Node3D, pathfinder: RefCounted) -> void:
+func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dictionary = {}) -> void:
 	_pathfinder = pathfinder
-	const TEX_W := 384 # 4 px / meter across 96m
-	const TEX_H := 320 # 4 px / meter across 80m
-	var img := Image.create(TEX_W, TEX_H, false, Image.FORMAT_RGBA8)
+	var wmin: Vector2 = map_cfg.get("world_min", Vector2(-48.0, -42.0))
+	var wsize: Vector2 = map_cfg.get("world_size", Vector2(96.0, 80.0))
+	_world_min_x = wmin.x
+	_world_min_z = wmin.y
+	_world_w = wsize.x
+	_world_h = wsize.y
+	var tex_w := int(round(_world_w * 4.0)) # 4 px / meter
+	var tex_h := int(round(_world_h * 4.0))
+	var img := Image.create(tex_w, tex_h, false, Image.FORMAT_RGBA8)
 
-	# Load Sunmeadow's exact road/cobblestone splat texture
-	var splat_path := ProjectSettings.globalize_path("res://assets/textures/sunmeadow_splat.png")
+	var splat_res := str(map_cfg.get("splat_path", "res://assets/textures/sunmeadow_splat.png"))
+	var splat_path := ProjectSettings.globalize_path(splat_res)
 	var splat_img: Image = Image.load_from_file(splat_path) if FileAccess.file_exists(splat_path) else null
 	var sw := splat_img.get_width() if splat_img != null else 1
 	var sh := splat_img.get_height() if splat_img != null else 1
+
+	var water_kind := str(map_cfg.get("water_kind", "river"))
+	var has_bridges := bool(map_cfg.get("has_bridges", water_kind == "river"))
+	var has_fountain := bool(map_cfg.get("has_fountain", water_kind == "river"))
+	var has_doors := bool(map_cfg.get("has_doors", water_kind == "river"))
+	var pier_rect: Rect2 = map_cfg.get("pier_rect", Rect2())
+	var is_forest := bool(map_cfg.get("is_forest", false))
 
 	# Collect tall grass zones from player if available
 	var grass_zones: Array = []
 	if _player != null and _player.get("tall_grass_zones") != null:
 		grass_zones = _player.get("tall_grass_zones")
 
-	# 1. Base cartographic terrain pass (Meadow Grass, Wilderness Tall Grass, Dirt Roads, Stone Plaza, River, Bridges!)
-	for py in range(TEX_H):
-		var wz := WORLD_MIN_Z + (float(py) + 0.5) / float(TEX_H) * WORLD_H
-		for px in range(TEX_W):
-			var wx := WORLD_MIN_X + (float(px) + 0.5) / float(TEX_W) * WORLD_W
+	var half_w := _world_w * 0.5
+	var half_h := _world_h * 0.5
+	var center_x := _world_min_x + half_w
+	var center_z := _world_min_z + half_h
 
-			# Soft organic meadow variation + gentle hillside tint near edges
-			var edge_d := maxf(absf(wx) / 46.0, absf(wz + 2.0) / 38.0)
+	# 1. Base cartographic terrain pass (Meadow/Forest Grass, Tall Grass, Dirt Trails, Plaza, River/Pond, Bridges/Pier!)
+	for py in range(tex_h):
+		var wz := _world_min_z + (float(py) + 0.5) / float(tex_h) * _world_h
+		for px in range(tex_w):
+			var wx := _world_min_x + (float(px) + 0.5) / float(tex_w) * _world_w
+
+			# Soft organic meadow/forest variation + gentle canopy darkening near edges
+			var edge_d := maxf(absf(wx - center_x) / maxf(1.0, half_w - 2.0), absf(wz - center_z) / maxf(1.0, half_h - 2.0))
 			var grain := sin(wx * 0.75 + wz * 0.42) * 0.018 + cos(wx * 0.35 - wz * 0.85) * 0.014
-			var col := Color(0.36 + grain, 0.57 + grain * 1.2, 0.25 + grain * 0.5, 1.0)
-			if edge_d > 0.72:
-				var dark_t := clampf((edge_d - 0.72) / 0.28, 0.0, 1.0)
-				col = col.lerp(Color(0.22, 0.38, 0.19, 1.0), dark_t * 0.65)
+			var col := Color(0.32 + grain, 0.53 + grain * 1.1, 0.23 + grain * 0.5, 1.0) if is_forest else Color(0.36 + grain, 0.57 + grain * 1.2, 0.25 + grain * 0.5, 1.0)
+			if edge_d > 0.70:
+				var dark_t := clampf((edge_d - 0.70) / 0.30, 0.0, 1.0)
+				col = col.lerp(Color(0.18, 0.34, 0.16, 1.0), dark_t * 0.68)
 
 			# Tall Grass Wilderness patches (rich olive-emerald meadow tufts)
 			for gz in grass_zones:
 				if (gz as Rect2).has_point(Vector2(wx, wz)):
 					var tuft := 0.05 if ((px + py * 3) % 5 == 0) else 0.0
-					col = Color(0.27 + tuft, 0.49 + tuft, 0.20, 1.0)
+					col = Color(0.25 + tuft, 0.46 + tuft, 0.18, 1.0)
 					break
 
-			# Splat Roads (R = Cobblestone Plaza, G = Dirt Trails & Farm Paths!)
+			# Splat Roads (R = Cobblestone Plaza/Clearing, G = Dirt Trails & Paths!)
 			if splat_img != null:
-				var sx := clampi(int((wx - WORLD_MIN_X) / WORLD_W * float(sw)), 0, sw - 1)
-				var sy := clampi(int((wz - WORLD_MIN_Z) / WORLD_H * float(sh)), 0, sh - 1)
+				var sx := clampi(int((wx - _world_min_x) / _world_w * float(sw)), 0, sw - 1)
+				var sy := clampi(int((wz - _world_min_z) / _world_h * float(sh)), 0, sh - 1)
 				var spx := splat_img.get_pixel(sx, sy)
 				if spx.g > 0.06:
 					var dt := clampf(spx.g * 1.15, 0.0, 1.0)
@@ -182,8 +200,8 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted) -> void:
 					var stone_var := 0.025 if ((px / 2 + py / 2) % 2 == 0) else -0.015
 					col = col.lerp(Color(0.79 + stone_var, 0.75 + stone_var, 0.65 + stone_var, 1.0), ct)
 
-			# Winding Solara River (with bright bank foam & deep turquoise center)
-			if pathfinder != null and pathfinder.has_method("_river_dist_at"):
+			# Water rendering: River OR Woodland Pond!
+			if water_kind == "river" and pathfinder != null and pathfinder.has_method("_river_dist_at"):
 				var rdist: float = pathfinder._river_dist_at(wx, wz)
 				if rdist < 3.15:
 					if rdist < 2.25:
@@ -194,27 +212,45 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted) -> void:
 					else:
 						var bank_t := clampf((3.15 - rdist) / 0.40, 0.0, 1.0)
 						col = col.lerp(Color(0.60, 0.56, 0.40, 1.0), bank_t * 0.55)
+			elif water_kind == "pond" and pathfinder != null and pathfinder.has_method("pond_norm_dist"):
+				var pd: float = pathfinder.pond_norm_dist(wx, wz)
+				if pd < 1.18:
+					if pd < 0.85:
+						var deep_p := clampf(1.0 - pd / 0.85, 0.0, 1.0)
+						col = Color(0.22, 0.58, 0.72, 1.0).lerp(Color(0.13, 0.42, 0.58, 1.0), deep_p)
+					elif pd < 1.02:
+						col = Color(0.40, 0.73, 0.78, 1.0)
+					else:
+						var shore_t := clampf((1.18 - pd) / 0.16, 0.0, 1.0)
+						col = col.lerp(Color(0.62, 0.57, 0.41, 1.0), shore_t * 0.58)
+
+			# Wooden Fishing Pier over pond water!
+			if pier_rect.size.x > 0.1 and pier_rect.has_point(Vector2(wx, wz)):
+				var edge_p := (wx - pier_rect.position.x < 0.25) or (pier_rect.end.x - wx < 0.25) or (wz - pier_rect.position.y < 0.25) or (pier_rect.end.y - wz < 0.25)
+				col = Color(0.44, 0.29, 0.16, 1.0) if edge_p else Color(0.68, 0.49, 0.30, 1.0)
 
 			# Arched Stone Bridges cleanly drawn over the river!
-			for br in [{"c": Vector2(-11.2, 10.4), "a": deg_to_rad(42.0)}, {"c": Vector2(11.2, 10.4), "a": deg_to_rad(-42.0)}]:
-				var bc: Vector2 = br["c"]
-				var bang: float = float(br["a"])
-				var rel := Vector2(wx, wz) - bc
-				var lx := rel.x * cos(bang) - rel.y * sin(bang)
-				var lz := rel.x * sin(bang) + rel.y * cos(bang)
-				if absf(lx) <= 5.4 and absf(lz) <= 1.75:
-					if absf(lz) >= 1.28:
-						col = Color(0.40, 0.36, 0.31, 1.0) # Stone parapet rails
-					else:
-						col = Color(0.79, 0.74, 0.64, 1.0) # Bridge stone deck
+			if has_bridges:
+				for br in [{"c": Vector2(-11.2, 10.4), "a": deg_to_rad(42.0)}, {"c": Vector2(11.2, 10.4), "a": deg_to_rad(-42.0)}]:
+					var bc: Vector2 = br["c"]
+					var bang: float = float(br["a"])
+					var rel := Vector2(wx, wz) - bc
+					var lx := rel.x * cos(bang) - rel.y * sin(bang)
+					var lz := rel.x * sin(bang) + rel.y * cos(bang)
+					if absf(lx) <= 5.4 and absf(lz) <= 1.75:
+						if absf(lz) >= 1.28:
+							col = Color(0.40, 0.36, 0.31, 1.0) # Stone parapet rails
+						else:
+							col = Color(0.79, 0.74, 0.64, 1.0) # Bridge stone deck
 
 			# Central Village Fountain in the heart of the Cobblestone Plaza
-			var fd := Vector2(wx, wz).distance_to(Vector2(0.0, -1.2))
-			if fd < 2.05:
-				if fd < 1.45:
-					col = Color(0.32, 0.72, 0.88, 1.0)
-				else:
-					col = Color(0.86, 0.82, 0.74, 1.0)
+			if has_fountain:
+				var fd := Vector2(wx, wz).distance_to(Vector2(0.0, -1.2))
+				if fd < 2.05:
+					if fd < 1.45:
+						col = Color(0.32, 0.72, 0.88, 1.0)
+					else:
+						col = Color(0.86, 0.82, 0.74, 1.0)
 
 			img.set_pixel(px, py, col)
 
@@ -227,10 +263,16 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted) -> void:
 		if m_grp != null:
 			_paint_group_boxes(img, m_grp, Color(0.76, 0.56, 0.28, 1.0), Color(0.34, 0.22, 0.10, 1.0), false)
 
-	# 3. Paint subtle golden doorway notches for all 11 enterable buildings!
-	for d in GameState.BUILDING_DOORS:
-		var dxz: Vector2 = d["door_xz"]
-		_paint_disc_px(img, dxz, 0.65, Color(1.0, 0.86, 0.36, 1.0), Color(0.30, 0.18, 0.06, 1.0))
+	# 3. Paint subtle golden doorway notches for enterable buildings (Sunmeadow only)!
+	if has_doors:
+		for d in GameState.BUILDING_DOORS:
+			var dxz: Vector2 = d["door_xz"]
+			_paint_disc_px(img, dxz, 0.65, Color(1.0, 0.86, 0.36, 1.0), Color(0.30, 0.18, 0.06, 1.0))
+
+	# 4. Paint subtle warm trailhead gate chevrons if configured!
+	for gate in map_cfg.get("gate_markers", []):
+		if gate is Dictionary:
+			_paint_disc_px(img, gate.get("pos", Vector2.ZERO), 1.05, Color(1.0, 0.86, 0.38, 1.0), Color(0.32, 0.20, 0.08, 1.0))
 
 	_map_tex = ImageTexture.create_from_image(img)
 	if _map_rect != null:
@@ -267,15 +309,15 @@ func _paint_oriented_box(img: Image, xform: Transform3D, hx: float, hz: float, f
 	var th := img.get_height()
 	var c := xform.origin
 	var max_r := sqrt(hx * hx + hz * hz) + 0.6
-	var x0 := clampi(int(floor((c.x - max_r - WORLD_MIN_X) / WORLD_W * float(tw))), 0, tw - 1)
-	var x1 := clampi(int(ceil((c.x + max_r - WORLD_MIN_X) / WORLD_W * float(tw))), 0, tw - 1)
-	var y0 := clampi(int(floor((c.z - max_r - WORLD_MIN_Z) / WORLD_H * float(th))), 0, th - 1)
-	var y1 := clampi(int(ceil((c.z + max_r - WORLD_MIN_Z) / WORLD_H * float(th))), 0, th - 1)
+	var x0 := clampi(int(floor((c.x - max_r - _world_min_x) / _world_w * float(tw))), 0, tw - 1)
+	var x1 := clampi(int(ceil((c.x + max_r - _world_min_x) / _world_w * float(tw))), 0, tw - 1)
+	var y0 := clampi(int(floor((c.z - max_r - _world_min_z) / _world_h * float(th))), 0, th - 1)
+	var y1 := clampi(int(ceil((c.z + max_r - _world_min_z) / _world_h * float(th))), 0, th - 1)
 	var inv := xform.affine_inverse()
 	for py in range(y0, y1 + 1):
-		var wz := WORLD_MIN_Z + (float(py) + 0.5) / float(th) * WORLD_H
+		var wz := _world_min_z + (float(py) + 0.5) / float(th) * _world_h
 		for px in range(x0, x1 + 1):
-			var wx := WORLD_MIN_X + (float(px) + 0.5) / float(tw) * WORLD_W
+			var wx := _world_min_x + (float(px) + 0.5) / float(tw) * _world_w
 			var lp := inv * Vector3(wx, c.y, wz)
 			if absf(lp.x) <= hx and absf(lp.z) <= hz:
 				var is_edge := (hx - absf(lp.x) < 0.34) or (hz - absf(lp.z) < 0.34)
@@ -289,14 +331,14 @@ func _paint_oriented_box(img: Image, xform: Transform3D, hx: float, hz: float, f
 func _paint_disc_px(img: Image, center_xz: Vector2, r_m: float, fill_col: Color, border_col: Color) -> void:
 	var tw := img.get_width()
 	var th := img.get_height()
-	var x0 := clampi(int(floor((center_xz.x - r_m - 0.3 - WORLD_MIN_X) / WORLD_W * float(tw))), 0, tw - 1)
-	var x1 := clampi(int(ceil((center_xz.x + r_m + 0.3 - WORLD_MIN_X) / WORLD_W * float(tw))), 0, tw - 1)
-	var y0 := clampi(int(floor((center_xz.y - r_m - 0.3 - WORLD_MIN_Z) / WORLD_H * float(th))), 0, th - 1)
-	var y1 := clampi(int(ceil((center_xz.y + r_m + 0.3 - WORLD_MIN_Z) / WORLD_H * float(th))), 0, th - 1)
+	var x0 := clampi(int(floor((center_xz.x - r_m - 0.3 - _world_min_x) / _world_w * float(tw))), 0, tw - 1)
+	var x1 := clampi(int(ceil((center_xz.x + r_m + 0.3 - _world_min_x) / _world_w * float(tw))), 0, tw - 1)
+	var y0 := clampi(int(floor((center_xz.y - r_m - 0.3 - _world_min_z) / _world_h * float(th))), 0, th - 1)
+	var y1 := clampi(int(ceil((center_xz.y + r_m + 0.3 - _world_min_z) / _world_h * float(th))), 0, th - 1)
 	for py in range(y0, y1 + 1):
-		var wz := WORLD_MIN_Z + (float(py) + 0.5) / float(th) * WORLD_H
+		var wz := _world_min_z + (float(py) + 0.5) / float(th) * _world_h
 		for px in range(x0, x1 + 1):
-			var wx := WORLD_MIN_X + (float(px) + 0.5) / float(tw) * WORLD_W
+			var wx := _world_min_x + (float(px) + 0.5) / float(tw) * _world_w
 			var d := Vector2(wx, wz).distance_to(center_xz)
 			if d <= r_m:
 				img.set_pixel(px, py, fill_col if d <= r_m - 0.22 else border_col)
@@ -314,11 +356,11 @@ func _process(delta: float) -> void:
 	if not indoors and _player != null and _map_mat != null:
 		var px := _player.global_position.x
 		var pz := _player.global_position.z
-		var u := (px - WORLD_MIN_X) / WORLD_W
-		var v := (pz - WORLD_MIN_Z) / WORLD_H
+		var u := (px - _world_min_x) / _world_w
+		var v := (pz - _world_min_z) / _world_h
 		var rad_m := MAP_RADIUS / _px_per_meter
 		_map_mat.set_shader_parameter("uv_center", Vector2(u, v))
-		_map_mat.set_shader_parameter("uv_radius", Vector2(rad_m / WORLD_W, rad_m / WORLD_H))
+		_map_mat.set_shader_parameter("uv_radius", Vector2(rad_m / _world_w, rad_m / _world_h))
 		# Keep waypoint flag synced with live player click-to-walk state!
 		if _player.has_method("get_click_target_info"):
 			var info: Dictionary = _player.call("get_click_target_info")

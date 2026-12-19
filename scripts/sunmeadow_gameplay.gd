@@ -92,6 +92,8 @@ var _ambient_water_ripples: Array[Dictionary] = []
 var _wildlife_root: Node3D = null
 var _fish_jump_timer: float = 2.6
 var _frog_ribbit_cd: float = 0.0
+var _zone_transitioning: bool = false
+var _zone_gate_grace: float = 1.25
 var _tex_cow_stand: Texture2D = null
 var _tex_cow_graze: Texture2D = null
 var _tex_cow_walk: Texture2D = null
@@ -119,25 +121,185 @@ const NPC_OBSTACLES: Array[Vector3] = [
 	Vector3(-8.6, 27.0, 2.4),  # Chicken Coop
 ]
 
+# ==============================================================================
+# VIRTUAL ZONE HOOKS (Overridden cleanly by surrounding open-world routes!)
+# ==============================================================================
+func _is_sunmeadow_village() -> bool:
+	return true
+
+func _get_zone_id() -> String:
+	return "sunmeadow_village"
+
+func _get_zone_title() -> String:
+	return "Sunmeadow Village"
+
+func _get_zone_bgm() -> String:
+	return "village"
+
+func _get_default_spawn_pos() -> Vector3:
+	return Vector3(-2.4, 0.0, 7.6)
+
+func _get_minimap_config() -> Dictionary:
+	return {
+		"world_min": Vector2(-48.0, -42.0),
+		"world_size": Vector2(96.0, 80.0),
+		"splat_path": "res://assets/textures/sunmeadow_splat.png",
+		"water_kind": "river",
+		"has_bridges": true,
+		"has_fountain": true,
+		"has_doors": true,
+		"gate_markers": [
+			{"pos": Vector2(0.8, -36.2), "label": "North: Route 1"},
+		],
+	}
+
+func _build_zone_geometry() -> void:
+	pass
+
+func _build_zone_pathfinder() -> void:
+	pathfinder.build_from_scene(self)
+
+func _populate_zone_content() -> void:
+	_upgrade_river_water_texture()
+	_spawn_village_npcs()
+	_register_world_interactables()
+	_spawn_sunmeadow_north_trailhead()
+	_cache_ambient_animals()
+	_cache_occluders_and_lamps()
+	_spawn_north_tall_grass()
+	_populate_town_yard_scenery()
+	_init_ambient_wildlife()
+
+func _get_wild_encounter_table() -> Array[Dictionary]:
+	# Exact 2D Sunmeadow Village weighted wild encounter table (ALL Lv. 1!)
+	return [
+		{"id": "pipmouse",   "w": 26, "min_l": 1, "max_l": 1},
+		{"id": "peepchick",  "w": 24, "min_l": 1, "max_l": 1},
+		{"id": "cottontuft", "w": 20, "min_l": 1, "max_l": 1},
+		{"id": "twigsprout", "w": 16, "min_l": 1, "max_l": 1},
+		{"id": "fluffseed",  "w": 14, "min_l": 1, "max_l": 1},
+	]
+
+func _get_bgm_zone_for_pos(pos: Vector3) -> String:
+	return "route" if pos.z < -23.0 else "village"
+
+func _check_zone_gate_transitions() -> void:
+	if player == null or _zone_transitioning or _zone_gate_grace > 0.0:
+		return
+	if hud != null and hud._battle_active:
+		return
+	# Walk North out of Sunmeadow Village along the northern forest road -> Route 1: Whispering Timberland!
+	if player.global_position.z <= -36.0 and absf(player.global_position.x) <= 6.8:
+		_transition_to_zone("route1_timberland", Vector3(0.2, 0.0, 41.2), "north")
+
+func _transition_to_zone(target_zone_id: String, spawn_pos: Vector3, facing: String = "north") -> void:
+	if _zone_transitioning:
+		return
+	_zone_transitioning = true
+	if _player_fish_active and hud != null:
+		hud.stop_fishing()
+	if not _active_chop_tree_id.is_empty():
+		_stop_woodcutting()
+	if not _active_harvest_node_id.is_empty():
+		_stop_harvesting()
+	if not _active_mining_spot_id.is_empty():
+		_stop_mining()
+	if _cook_active:
+		_stop_cooking()
+	if player != null:
+		player.reset_navigation()
+		player.input_locked = true
+	AudioManager.confirm()
+	GameState.play_quick_door_fade(0.28)
+	GameState.clear_cached_overworld()
+	GameState.current_zone_id = target_zone_id
+	GameState.return_world_pos = spawn_pos
+	GameState.pending_spawn_facing = facing
+	GameState.save_game()
+	var target_scene := GameState.get_zone_scene_path(target_zone_id)
+	get_tree().call_deferred("change_scene_to_file", target_scene)
+
+func _spawn_sunmeadow_north_trailhead() -> void:
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+	var sign_xz := Vector2(3.9, -32.8)
+	var sign_tex := GameState.load_crisp_tex("res://assets/sprites/prop-signpost.png")
+	if sign_tex != null:
+		var gy := _sample_ground_y(sign_xz.x, sign_xz.y)
+		var holder := Node3D.new()
+		holder.name = "NorthTrailheadSignpost"
+		holder.position = Vector3(sign_xz.x, gy, sign_xz.y)
+		props_root.add_child(holder)
+
+		var sp := Sprite3D.new()
+		sp.texture = sign_tex
+		sp.centered = false
+		sp.pixel_size = 2.05 / maxf(1.0, float(sign_tex.get_height()))
+		sp.offset = Vector2(-float(sign_tex.get_width()) * 0.5, 0.0)
+		sp.position = Vector3(0.0, -0.05, 0.0)
+		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		sp.shaded = true
+		sp.double_sided = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.alpha_scissor_threshold = 0.38
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(sp)
+
+	# Register clickable Trailhead Signpost + North Gate Marker!
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "sunmeadow_north_gate",
+		"label": "Travel North -> Route 1: Whispering Timberland",
+		"pos_xz": sign_xz,
+		"walk_xz": Vector2(2.3, -33.6),
+		"ring_xz": sign_xz,
+		"click_radius": 2.2,
+		"target_zone": "route1_timberland",
+		"spawn_pos": Vector3(0.2, 0.0, 41.2),
+		"facing": "north",
+	})
+
 func _ready() -> void:
+	GameState.current_zone_id = _get_zone_id()
+	_zone_transitioning = false
+	_zone_gate_grace = 1.25
+
+	# Build procedural terrain / water / landmarks first for surrounding route scenes!
+	_build_zone_geometry()
+
 	# Spawn HUD
 	hud = HudScript.new()
 	add_child(hud)
-	hud.set_location_name("Sunmeadow Village")
+	hud.set_location_name(_get_zone_title())
 
-	# Spawn Player beside the Sunmeadow Waystone (new game) or saved doorstep/position
+	# Spawn Player at saved position or zone default spawn
 	player = PlayerScript.new()
 	player.is_interior_mode = false
 	var start_pos := GameState.return_world_pos
 	if start_pos.length() < 0.01:
-		start_pos = Vector3(-2.4, 0.0, 7.6)
+		start_pos = _get_default_spawn_pos()
 	player.position = Vector3(start_pos.x, _sample_ground_y(start_pos.x, start_pos.z) + 0.15, start_pos.z)
 	add_child(player)
 
-	# Build Road-Aware A* Pathfinder over roads, plazas, obstacles, and BOTH arched bridges!
+	# Build Road-Aware A* Pathfinder over trails, plazas, obstacles, bridges/piers!
 	pathfinder = PathfinderScript.new()
-	pathfinder.build_from_scene(self)
+	_build_zone_pathfinder()
 	player.pathfinder = pathfinder
+
+	# Apply requested spawn facing direction (e.g. walking north into Route 1 or south back into Sunmeadow)
+	var req_face := GameState.pending_spawn_facing
+	GameState.pending_spawn_facing = ""
+	if req_face == "north":
+		player.face_toward_xz(Vector2(start_pos.x, start_pos.z - 4.0))
+	elif req_face == "south":
+		player.face_toward_xz(Vector2(start_pos.x, start_pos.z + 4.0))
+	elif req_face == "east":
+		player.face_toward_xz(Vector2(start_pos.x + 4.0, start_pos.z))
+	elif req_face == "west":
+		player.face_toward_xz(Vector2(start_pos.x - 4.0, start_pos.z))
 
 	# Switch from static overview camera to live 3/4 Gameplay Follow Camera
 	var overview_cam := get_node_or_null("Concept1OverviewCamera") as Camera3D
@@ -208,26 +370,20 @@ func _ready() -> void:
 			_stop_mining("Stowed your Mining Pickaxe.")
 	)
 
-	# Populate living village NPCs, interactive triggers, grazing farm animals, lamps, glowing night windows & north tall grass
-	_upgrade_river_water_texture()
-	_spawn_village_npcs()
+	# Build player fishing rig & populate zone-specific NPCs, nodes, foliage & wildlife!
 	_build_player_fishing_rig()
-	_register_world_interactables()
-	_cache_ambient_animals()
-	_cache_occluders_and_lamps()
-	_spawn_north_tall_grass()
-	_populate_town_yard_scenery()
-	_init_ambient_wildlife()
-	hud.init_minimap(self, pathfinder)
+	_populate_zone_content()
+	hud.init_minimap(self, pathfinder, _get_minimap_config())
 	_apply_time_of_day()
-	_bgm_zone = "village"
-	AudioManager.play_music("village")
+	_bgm_zone = _get_zone_bgm()
+	AudioManager.play_music(_bgm_zone)
 
-	if not bool(GameState.flags.get("seen_prologue_cutscene", false)):
-		player.face_toward_xz(Vector2(0.0, 4.0))
-		call_deferred("_trigger_opening_prologue")
-	elif not GameState.starter_chosen:
-		hud.show_toast("Welcome back to Sunmeadow Village, %s! Head to the NW Wildbound Guildhall to meet Guildmaster Aldric." % GameState.player_name)
+	if _is_sunmeadow_village():
+		if not bool(GameState.flags.get("seen_prologue_cutscene", false)):
+			player.face_toward_xz(Vector2(0.0, 4.0))
+			call_deferred("_trigger_opening_prologue")
+		elif not GameState.starter_chosen:
+			hud.show_toast("Welcome back to Sunmeadow Village, %s! Head to the NW Wildbound Guildhall to meet Guildmaster Aldric." % GameState.player_name)
 
 func _trigger_opening_prologue() -> void:
 	hud.play_cutscene("prologue_fracture", func():
@@ -1387,6 +1543,20 @@ func _on_player_interact(target: Dictionary) -> void:
 		"timber_tree":
 			_start_woodcutting_tree(str(target.get("id", "")))
 
+		"zone_gate":
+			var tz := str(target.get("target_zone", "route1_timberland"))
+			var sp: Vector3 = target.get("spawn_pos", Vector3(0.2, 0.0, 41.2))
+			var fc := str(target.get("facing", "north"))
+			_transition_to_zone(tz, sp, fc)
+
+		"route_sign":
+			var title := str(target.get("sign_title", "Trailhead Signpost"))
+			var lines_raw: Array = target.get("sign_lines", ["Follow the winding forest road."])
+			var lines_typed: Array[String] = []
+			for ln in lines_raw:
+				lines_typed.append(str(ln))
+			hud.open_dialogue(title, lines_typed)
+
 		"fishing":
 			if not GameState.has_any_fishing_rod():
 				if not GameState.starter_chosen:
@@ -1417,12 +1587,13 @@ func _on_player_interact(target: Dictionary) -> void:
 			hud.start_fishing_minigame(_player_fish_spot_id, str(target.get("label", "Sunmeadow River")), str(target.get("habitat", "river")))
 
 func _on_plain_water_clicked(_hit_pos: Vector3) -> void:
+	var water_word := "pond" if (pathfinder != null and str(pathfinder.get("water_kind")) == "pond") else "river"
 	if not GameState.has_any_fishing_rod():
-		hud.show_toast("Speak with Angler Barnaby on the West Riverbank to earn your first Fishing Rod.")
+		hud.show_toast("Speak with Angler Barnaby on the West Riverbank in Sunmeadow Village to earn your first Fishing Rod.")
 	elif not GameState.is_fishing_rod_equipped():
-		hud.show_toast("Equip your Fishing Rod in hand and click an active rippling fishing spot in the river!")
+		hud.show_toast("Equip your Fishing Rod in hand and click an active rippling fishing spot in the %s!" % water_word)
 	else:
-		hud.show_toast("No fish schooling right here — look for active rippling fishing spots in the river!")
+		hud.show_toast("No fish schooling right here — look for active rippling fishing spots in the %s!" % water_word)
 
 func _on_hud_fishing_state_changed(is_active: bool, phase: String, on_target: bool) -> void:
 	_player_fish_active = is_active
@@ -1853,16 +2024,11 @@ func _on_wild_grass_encounter() -> void:
 			_no_starter_grass_toast_cd = 6.0
 			hud.show_toast("Wild Wildkin rustle in the tall grass! Visit Guildmaster Aldric in the NW Guildhall to bond with your first Wildkin first.")
 		return
-	# Exact 2D Sunmeadow Village weighted wild encounter table (maps.ts: ALL Lv. 1!)
-	var table: Array[Dictionary] = [
-		{"id": "pipmouse",   "w": 26, "min_l": 1, "max_l": 1},
-		{"id": "peepchick",  "w": 24, "min_l": 1, "max_l": 1},
-		{"id": "cottontuft", "w": 20, "min_l": 1, "max_l": 1},
-		{"id": "twigsprout", "w": 16, "min_l": 1, "max_l": 1},
-		{"id": "fluffseed",  "w": 14, "min_l": 1, "max_l": 1},
-	]
-	var total_w := 100
-	var roll := randi() % total_w
+	var table: Array[Dictionary] = _get_wild_encounter_table()
+	var total_w := 0
+	for entry in table:
+		total_w += int(entry["w"])
+	var roll: int = randi() % maxi(1, total_w)
 	var chosen: Dictionary = table[0]
 	var acc := 0
 	for entry in table:
@@ -1997,6 +2163,9 @@ func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	if _no_starter_grass_toast_cd > 0.0:
 		_no_starter_grass_toast_cd = maxf(0.0, _no_starter_grass_toast_cd - delta)
+	if _zone_gate_grace > 0.0:
+		_zone_gate_grace = maxf(0.0, _zone_gate_grace - delta)
+	_check_zone_gate_transitions()
 	_update_farm_animals(delta, t)
 	_process_woodcutting(delta)
 	_process_harvesting(delta)
@@ -2010,9 +2179,9 @@ func _process(delta: float) -> void:
 	_update_tall_grass_sway(delta, t)
 	_update_ambient_wildlife(delta, t)
 
-	# Seamless Village <-> Northern Wilderness Hills BGM transition + occasional daytime village birdsong!
+	# Seamless Village <-> Wilderness BGM transition + occasional daytime birdsong!
 	if player != null and (hud == null or not hud._battle_active):
-		var desired_zone := "route" if player.global_position.z < -23.0 else "village"
+		var desired_zone := _get_bgm_zone_for_pos(player.global_position)
 		if desired_zone != _bgm_zone:
 			_bgm_zone = desired_zone
 			AudioManager.play_music(desired_zone)
@@ -3890,16 +4059,16 @@ func _populate_town_yard_scenery() -> void:
 			if pathfinder.has_method("_river_dist_at") and float(pathfinder._river_dist_at(wx, wz)) < 3.45:
 				return false
 			var cell := Vector2i(
-				clampi(int(floor((wx - pathfinder.WORLD_MIN_X) / pathfinder.CELL_SIZE)), 0, pathfinder.GRID_W - 1),
-				clampi(int(floor((wz - pathfinder.WORLD_MIN_Z) / pathfinder.CELL_SIZE)), 0, pathfinder.GRID_H - 1)
+				clampi(int(floor((wx - pathfinder.world_min_x) / pathfinder.CELL_SIZE)), 0, pathfinder.grid_w - 1),
+				clampi(int(floor((wz - pathfinder.world_min_z) / pathfinder.CELL_SIZE)), 0, pathfinder.grid_h - 1)
 			)
 			if pathfinder._astar.is_point_solid(cell):
 				return false
 			# Check immediate 0.65m neighborhood against solid buildings/fences
 			for off_c in [Vector2(-0.65, 0.0), Vector2(0.65, 0.0), Vector2(0.0, -0.65), Vector2(0.0, 0.65)]:
 				var cc := Vector2i(
-					clampi(int(floor((wx + off_c.x - pathfinder.WORLD_MIN_X) / pathfinder.CELL_SIZE)), 0, pathfinder.GRID_W - 1),
-					clampi(int(floor((wz + off_c.y - pathfinder.WORLD_MIN_Z) / pathfinder.CELL_SIZE)), 0, pathfinder.GRID_H - 1)
+					clampi(int(floor((wx + off_c.x - pathfinder.world_min_x) / pathfinder.CELL_SIZE)), 0, pathfinder.grid_w - 1),
+					clampi(int(floor((wz + off_c.y - pathfinder.world_min_z) / pathfinder.CELL_SIZE)), 0, pathfinder.grid_h - 1)
 				)
 				if pathfinder._astar.is_point_solid(cc):
 					return false
@@ -4202,6 +4371,13 @@ const HABITAT_JUMP_FISH := {
 		{"id": "crimson_salmon",   "weight": 6,  "size": 1.02, "arc_h": 1.62, "big": true},
 		{"id": "golden_carp",      "weight": 4,  "size": 0.96, "arc_h": 1.50, "big": true},
 	],
+	"pond": [
+		{"id": "sunmeadow_minnow", "weight": 30, "size": 0.64, "arc_h": 1.08, "big": false},
+		{"id": "brook_perch",      "weight": 26, "size": 0.78, "arc_h": 1.24, "big": false},
+		{"id": "largemouth_bass",  "weight": 22, "size": 0.94, "arc_h": 1.48, "big": true},
+		{"id": "golden_carp",      "weight": 14, "size": 0.98, "arc_h": 1.52, "big": true},
+		{"id": "channel_catfish",  "weight": 8,  "size": 1.04, "arc_h": 1.42, "big": true},
+	],
 }
 
 func _pick_jump_fish_for_habitat(habitat: String) -> Dictionary:
@@ -4279,30 +4455,60 @@ func _spawn_water_splash_ripple(pos_xz: Vector2, is_big: bool = false, play_soun
 			AudioManager.water_plop(is_big)
 
 func _spawn_leaping_river_fish(forced_x: float = 9999.0, forced_species: String = "") -> void:
-	if _wildlife_root == null or pathfinder == null or not pathfinder.has_method("_river_z_at"):
+	if _wildlife_root == null or pathfinder == null:
 		return
-	var rx := forced_x
-	if rx > 9000.0:
-		# Prefer a lively river stretch comfortably visible near the player if they're near the river!
-		var picked := false
-		for _attempt in range(12):
-			var cand_x: float
-			if player != null and absf(player.global_position.z - 12.0) < 16.0:
-				cand_x = clampf(player.global_position.x + randf_range(-12.5, 12.5), -32.0, 32.0)
-			else:
-				cand_x = randf_range(-28.0, 28.0)
-			# Stay clear of the two stone bridges at x = -11.2 and x = +11.2!
-			if absf(cand_x + 11.2) < 4.6 or absf(cand_x - 11.2) < 4.6:
-				continue
-			rx = cand_x
-			picked = true
-			break
-		if not picked:
-			rx = randf_range(-4.5, 4.5)
+	var is_pond := (str(pathfinder.get("water_kind")) == "pond")
+	var habitat := "pond" if is_pond else "river"
+	var x0 := 0.0
+	var z0 := 0.0
+	var x1 := 0.0
+	var z1 := 0.0
 
-	var spec: Dictionary = _pick_jump_fish_for_habitat("river")
+	if is_pond:
+		var pc: Vector2 = pathfinder.pond_center
+		var ang0 := randf_range(0.0, TAU)
+		var r0 := randf_range(0.15, 0.56)
+		x0 = pc.x + cos(ang0) * pathfinder.pond_rx * r0
+		z0 = pc.y + sin(ang0) * pathfinder.pond_rz * r0
+		var jump_dir := 1.0 if (randf() < 0.5) else -1.0
+		x1 = clampf(x0 + randf_range(1.5, 2.2) * jump_dir, pc.x - pathfinder.pond_rx * 0.68, pc.x + pathfinder.pond_rx * 0.60)
+		z1 = clampf(z0 + randf_range(-0.85, 0.85), pc.y - pathfinder.pond_rz * 0.62, pc.y + pathfinder.pond_rz * 0.62)
+		if pathfinder.is_on_pier_xz(x0, z0) or pathfinder.is_on_pier_xz(x1, z1):
+			x0 = pc.x - 2.6
+			x1 = pc.x - 0.6
+			z0 = pc.y - 1.2
+			z1 = pc.y - 0.5
+	else:
+		if not pathfinder.has_method("_river_z_at"):
+			return
+		var rx := forced_x
+		if rx > 9000.0:
+			var picked := false
+			for _attempt in range(12):
+				var cand_x: float
+				if player != null and absf(player.global_position.z - 12.0) < 16.0:
+					cand_x = clampf(player.global_position.x + randf_range(-12.5, 12.5), -32.0, 32.0)
+				else:
+					cand_x = randf_range(-28.0, 28.0)
+				if absf(cand_x + 11.2) < 4.6 or absf(cand_x - 11.2) < 4.6:
+					continue
+				rx = cand_x
+				picked = true
+				break
+			if not picked:
+				rx = randf_range(-4.5, 4.5)
+		var jump_dir := 1.0 if (randf() < 0.5) else -1.0
+		var span_x := randf_range(1.65, 2.45) * jump_dir
+		if absf((rx + span_x) + 11.2) < 3.6 or absf((rx + span_x) - 11.2) < 3.6:
+			span_x = -span_x
+		x0 = rx
+		x1 = clampf(rx + span_x, -35.0, 35.0)
+		z0 = pathfinder._river_z_at(x0) + randf_range(-0.9, 0.9)
+		z1 = pathfinder._river_z_at(x1) + randf_range(-0.9, 0.9)
+
+	var spec: Dictionary = _pick_jump_fish_for_habitat(habitat)
 	if not forced_species.is_empty():
-		for e in HABITAT_JUMP_FISH["river"]:
+		for e in HABITAT_JUMP_FISH.get(habitat, HABITAT_JUMP_FISH["river"]):
 			if str(e["id"]) == forced_species:
 				spec = e
 				break
@@ -4311,16 +4517,6 @@ func _spawn_leaping_river_fish(forced_x: float = 9999.0, forced_species: String 
 	var ftex := GameState.load_crisp_tex("res://assets/sprites/fish-%s.png" % fid)
 	if ftex == null:
 		return
-
-	var jump_dir := 1.0 if (randf() < 0.5) else -1.0
-	var span_x := randf_range(1.65, 2.45) * jump_dir
-	# Ensure landing spot stays clear of bridges too
-	if absf((rx + span_x) + 11.2) < 3.6 or absf((rx + span_x) - 11.2) < 3.6:
-		span_x = -span_x
-	var x0 := rx
-	var x1 := clampf(rx + span_x, -35.0, 35.0)
-	var z0: float = pathfinder._river_z_at(x0) + randf_range(-0.9, 0.9)
-	var z1: float = pathfinder._river_z_at(x1) + randf_range(-0.9, 0.9)
 
 	var sp := Sprite3D.new()
 	sp.name = "LeapingFish_%s" % fid
@@ -4780,7 +4976,7 @@ func _spawn_campfire_instance(fire_id: String, pos_xz: Vector2, log_id: String, 
 	sb.add_child(cs)
 	holder.add_child(sb)
 
-	var station_title := "Sunmeadow Village Campfire & Kettle" if is_permanent else str(fuel["name"])
+	var station_title := ("Sunmeadow Village Campfire & Kettle" if _is_sunmeadow_village() else "Woodland Trail Campfire & Kettle") if is_permanent else str(fuel["name"])
 	var now_s := Time.get_ticks_msec() / 1000.0
 	var inter_dict: Dictionary = {
 		"kind": "cooking_fire",
@@ -4815,6 +5011,10 @@ func _spawn_campfire_instance(fire_id: String, pos_xz: Vector2, log_id: String, 
 	return cf_data
 
 func _is_on_wooden_bridge(pxz: Vector2) -> bool:
+	if pathfinder != null and pathfinder.has_method("is_on_pier_xz") and pathfinder.is_on_pier_xz(pxz.x, pxz.y):
+		return true
+	if not _is_sunmeadow_village():
+		return false
 	# Exact oriented deck bounds matching both +-42 deg wooden bridges in VillagePathfinder!
 	for bspec in [[Vector2(-11.2, 10.4), deg_to_rad(42.0)], [Vector2(11.2, 10.4), deg_to_rad(-42.0)]]:
 		var c: Vector2 = bspec[0]
@@ -4850,18 +5050,19 @@ func _on_light_fire_requested(log_id: String) -> void:
 			_on_stoke_fire_requested(fid, log_id)
 			return
 
-	# Prevent lighting inside river water, on wooden bridge planks, or directly blocking a building doorway!
+	# Prevent lighting inside water, on wooden bridge/pier planks, or directly blocking a building doorway!
 	if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(pxz.x, pxz.y):
-		hud.show_toast("You can't light a campfire in the river! Step onto dry ground first.")
+		hud.show_toast("You can't light a campfire in the water! Step onto dry ground first.")
 		return
 	if _is_on_wooden_bridge(pxz):
-		hud.show_toast("You can't light a campfire on a wooden bridge! Step onto the grassy bank first.")
+		hud.show_toast("You can't light a campfire on wooden planks! Step onto the grassy bank first.")
 		return
-	for d in GameState.BUILDING_DOORS:
-		var dxz: Vector2 = d["door_xz"]
-		if pxz.distance_to(dxz) <= 2.35:
-			hud.show_toast("Don't block the doorway! Step a couple paces away before lighting a fire.")
-			return
+	if _is_sunmeadow_village():
+		for d in GameState.BUILDING_DOORS:
+			var dxz: Vector2 = d["door_xz"]
+			if pxz.distance_to(dxz) <= 2.35:
+				hud.show_toast("Don't block the doorway! Step a couple paces away before lighting a fire.")
+				return
 
 	# Cancel any active gathering stances cleanly before lighting!
 	if _player_fish_active:

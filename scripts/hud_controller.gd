@@ -263,12 +263,12 @@ func set_local_player_ref(p: Node3D) -> void:
 	if _minimap_widget != null and _minimap_widget.has_method("set_player_ref"):
 		_minimap_widget.call("set_player_ref", p)
 
-func init_minimap(village_root: Node3D, pathfinder: RefCounted) -> void:
+func init_minimap(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dictionary = {}) -> void:
 	if _minimap_widget != null:
 		if _local_player != null and _minimap_widget.has_method("set_player_ref"):
 			_minimap_widget.call("set_player_ref", _local_player)
 		if _minimap_widget.has_method("bake_world_map"):
-			_minimap_widget.call("bake_world_map", village_root, pathfinder)
+			_minimap_widget.call("bake_world_map", village_root, pathfinder, map_cfg)
 
 func play_cutscene(cutscene_id: String, on_complete: Callable = Callable()) -> void:
 	if _cutscene_overlay == null:
