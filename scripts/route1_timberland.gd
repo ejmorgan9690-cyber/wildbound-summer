@@ -119,6 +119,21 @@ func _is_r1_clear_of_roads(wx: float, wz: float, margin: float = 1.2) -> bool:
 				return false
 	return true
 
+func _ensure_r1_clear_and_visible(pos_xz: Vector2, margin: float = 1.35, is_tree_node: bool = false) -> Vector2:
+	if _is_r1_clear_of_roads(pos_xz.x, pos_xz.y, margin) and not _is_visually_occluded_by_tall_prop(pos_xz, is_tree_node):
+		return pos_xz
+	# Prefer nudging SOUTH (+Z, in front of tree canopies!) first, then East/West, then further out!
+	var angles: Array[float] = [90.0, 60.0, 120.0, 30.0, 150.0, 0.0, 180.0, -35.0, -145.0, -90.0]
+	for r_step in [1.0, 1.9, 2.9, 4.0, 5.2, 6.4]:
+		for deg in angles:
+			var a := deg_to_rad(deg)
+			var cand := pos_xz + Vector2(cos(a) * r_step, sin(a) * r_step)
+			if cand.x < -41.0 or cand.x > 41.0 or cand.y < -40.5 or cand.y > 40.0:
+				continue
+			if _is_r1_clear_of_roads(cand.x, cand.y, margin) and not _is_visually_occluded_by_tall_prop(cand, is_tree_node):
+				return cand
+	return _ensure_r1_off_road(pos_xz, margin)
+
 func _ensure_r1_off_road(pos_xz: Vector2, margin: float = 1.35) -> Vector2:
 	if _is_r1_clear_of_roads(pos_xz.x, pos_xz.y, margin):
 		return pos_xz
@@ -855,9 +870,10 @@ func _spawn_r1_harvest_nodes() -> void:
 	var h_idx := 0
 	for ps in patch_specs:
 		var sp_id: String = str(ps[0])
-		var margin := 1.95 if ("tree" in sp_id) else 1.35
-		var pxz: Vector2 = _ensure_r1_off_road(ps[1], margin)
-		if not _is_r1_clear_of_roads(pxz.x, pxz.y, 1.0):
+		var is_t := ("tree" in sp_id)
+		var margin := 1.95 if is_t else 1.35
+		var pxz: Vector2 = _ensure_r1_clear_and_visible(ps[1], margin, is_t)
+		if not _is_r1_clear_of_roads(pxz.x, pxz.y, 1.0) or _is_visually_occluded_by_tall_prop(pxz, is_t):
 			continue
 		var spawned := _spawn_harvest_patch(props_root, "R1_Harvest_%02d" % h_idx, sp_id, pxz, bool(ps[2]))
 		if not spawned.is_empty():
@@ -896,7 +912,7 @@ func _spawn_r1_mining_ridge() -> void:
 		{"id": "r1_quarry_rich_0",   "pos_xz": Vector2(21.2, -26.8), "ores": [{"species": "silver_vein", "weight": 45}, {"species": "iron_vein", "weight": 40}, {"species": "tin_vein", "weight": 15}]},
 	]
 	for sp_cfg in spots:
-		var safe_ore_xz := _ensure_r1_off_road(sp_cfg["pos_xz"], 1.45)
+		var safe_ore_xz := _ensure_r1_clear_and_visible(sp_cfg["pos_xz"], 1.45, false)
 		_register_mining_spot(props_root, str(sp_cfg["id"]), safe_ore_xz, sp_cfg["ores"])
 
 func _spawn_r1_pond_fishing_spots() -> void:
@@ -1051,8 +1067,18 @@ func _spawn_r1_tall_grass_glades() -> void:
 					best_norm = nd
 			if best_norm > 1.0 or (best_norm > 0.82 and rng.randf() > (1.0 - best_norm) / 0.18):
 				gx += step_x; continue
-			# Strictly NEVER grow tall grass on dirt trails, cobblestone clearing, or in/right beside pond!
+			# Strictly NEVER grow tall grass on dirt trails, cobblestone clearing, pond, or covering harvestable plants/ore!
 			if not _is_r1_clear_of_roads(jx, jz, 0.85):
+				gx += step_x; continue
+			var near_node := false
+			for hn in _harvest_nodes.values():
+				if Vector2(jx, jz).distance_to(hn["pos_xz"]) < 1.25:
+					near_node = true; break
+			if not near_node:
+				for ms in _mining_spots.values():
+					if Vector2(jx, jz).distance_to(ms["pos_xz"]) < 1.35:
+						near_node = true; break
+			if near_node:
 				gx += step_x; continue
 
 			var gy := _sample_ground_y(jx, jz)

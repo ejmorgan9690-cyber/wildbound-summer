@@ -1210,6 +1210,8 @@ func _spawn_north_tall_grass() -> void:
 					avoid_pts.append(Vector3(p3.x, p3.z, 2.4))
 				elif cn.begins_with("WildProp"):
 					avoid_pts.append(Vector3(p3.x, p3.z, 1.35))
+				elif cn.begins_with("HarvestNode") or cn.begins_with("OreVein"):
+					avoid_pts.append(Vector3(p3.x, p3.z, 1.25))
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 94821
@@ -1699,16 +1701,16 @@ func _register_world_interactables() -> void:
 		"click_radius": 1.8,
 	})
 
-	# 4. Harvestable Fruit Trees, Berry Bushes, Mushrooms & Rare Botanicals (8 Progressive Tiers Lv. 1 -> Lv. 85!)
+	# 4A. Choppable Woodcutting Timber Trees FIRST so harvest plants & ore veins NEVER spawn hidden behind any tree canopy!
+	_init_woodcutting_trees()
+
+	# 4B. Harvestable Fruit Trees, Berry Bushes, Mushrooms & Herbs (100% clear of tree/building occlusion!)
 	_init_harvesting_nodes()
 	_init_mining_spots()
 	_init_village_cooking_campfire()
 
 	# 5. Dynamic Rippling River Fishing Spots (3-5 active at once, each lasting 5-10 minutes!)
 	_init_dynamic_fishing_spots()
-
-	# 5B. Choppable Woodcutting Timber Trees (converts all non-harvestable village trees + spawns Willow/Ironbark/Yew/Aetherwood groves!)
-	_init_woodcutting_trees()
 
 	# 6. Angler Barnaby's Lost Brass Fishing Reel (appears across the bridge once Barnaby gives his Rod Quest!)
 	_sync_brass_reel_quest_prop()
@@ -3699,6 +3701,57 @@ func _regrow_timber_tree(tr: Dictionary) -> void:
 # ==============================================================================
 # HARVESTING SYSTEM: 8 PROGRESSIVE FLORA/FUNGI TIERS, CONTINUOUS IDLE & REGROWTH
 # ==============================================================================
+func _is_visually_occluded_by_tall_prop(pos_xz: Vector2, is_tree_node: bool = false) -> bool:
+	# Checks our 2.5D orthographic camera sightline (looking from +Z/+Y toward -Z):
+	# A tall tree, house, or boulder visually blocks a footprint extending NORTH (-Z) behind its base!
+	# Rejecting any harvest plant or ore vein inside that footprint guarantees the player ALWAYS sees every node!
+	var check_groups := ["Buildings", "MarketSquare", "Farmlands", "VillageProps", "PerimeterTreeline"]
+	for gname in check_groups:
+		var grp := get_node_or_null(gname)
+		if grp == null:
+			continue
+		for ch in grp.get_children():
+			if not (ch is Node3D):
+				continue
+			var n3 := ch as Node3D
+			var cn := n3.name
+			if cn.begins_with("HarvestNode") or cn.begins_with("R1_Harvest") or cn.begins_with("OreVein") or cn.begins_with("TallGrass") or cn.begins_with("R1_Floor"):
+				continue
+			var sp := n3.get_node_or_null("Sprite") as Sprite3D
+			if sp == null or sp.texture == null or not sp.visible:
+				continue
+			var w_m := float(sp.texture.get_width()) * sp.pixel_size
+			var h_m := float(sp.texture.get_height()) * sp.pixel_size
+			if h_m < 1.35:
+				continue
+			var px := n3.position.x
+			var pz := n3.position.z
+			var dx := absf(pos_xz.x - px)
+			var dz := pos_xz.y - pz # Negative = NORTH (behind the tall prop from camera view!)
+			if gname == "Buildings" or cn in ["CarpenterTimberShed", "ChickenCoop"]:
+				if dx < (w_m * 0.48 + 0.85) and dz < 1.35 and dz > -(h_m * 0.88 + 0.6):
+					return true
+			elif cn.begins_with("Tree") or cn.begins_with("R1_Timber") or cn.begins_with("RimTree") or cn.begins_with("VistaTree"):
+				var half_w := maxf(2.4, w_m * 0.42)
+				var behind_d := minf(6.2, h_m * 0.78) if not is_tree_node else 3.2
+				if dx < half_w and dz < 1.45 and dz > -behind_d:
+					return true
+			elif cn.begins_with("WildOutcrop") or cn.begins_with("R1_QuarryRock") or cn.begins_with("R1_Landmark") or cn.begins_with("Stall") or cn.begins_with("TrailLamp") or cn.begins_with("Lamp"):
+				var half_w2 := maxf(1.45, w_m * 0.44)
+				var behind_d2 := minf(3.4, h_m * 0.82)
+				if dx < half_w2 and dz < 1.15 and dz > -behind_d2:
+					return true
+	# Also ensure low ground plants never hide behind the village's two tall Fruit Trees!
+	if not is_tree_node:
+		for hn in _harvest_nodes.values():
+			if bool(hn.get("def", {}).get("is_tree", false)):
+				var tpos: Vector2 = hn["pos_xz"]
+				var dx := absf(pos_xz.x - tpos.x)
+				var dz := pos_xz.y - tpos.y
+				if dx < 2.5 and dz < 1.4 and dz > -5.2:
+					return true
+	return false
+
 func _init_harvesting_nodes() -> void:
 	_harvest_nodes.clear()
 	var props_root := get_node_or_null("VillageProps")
@@ -3772,38 +3825,42 @@ func _init_harvesting_nodes() -> void:
 		var sp_id: String = str(ps[0])
 		var pos_xz: Vector2 = ps[1]
 		var flip_h: bool = bool(ps[2])
-		# Validate walkability & avoid river/roads (nudge up to 1.8m if a nearby prop overlaps!)
-		var chosen_xz := pos_xz
-		if pathfinder != null and pathfinder.has_method("is_walkable_xz"):
-			var ok_here: bool = bool(pathfinder.is_walkable_xz(chosen_xz.x, chosen_xz.y))
-			if ok_here and splat_img != null:
-				var sx := clampi(int((chosen_xz.x + 48.0) / 96.0 * float(sw)), 0, sw - 1)
-				var sy := clampi(int((chosen_xz.y + 42.0) / 80.0 * float(sh)), 0, sh - 1)
+		var is_valid_spot := func(pt: Vector2) -> bool:
+			if pt.x < -40.5 or pt.x > 40.5 or pt.y < -35.5 or pt.y > 33.5:
+				return false
+			if pathfinder != null and pathfinder.has_method("is_walkable_xz") and not pathfinder.is_walkable_xz(pt.x, pt.y):
+				return false
+			if splat_img != null:
+				var sx := clampi(int((pt.x + 48.0) / 96.0 * float(sw)), 0, sw - 1)
+				var sy := clampi(int((pt.y + 42.0) / 80.0 * float(sh)), 0, sh - 1)
 				var px := splat_img.get_pixel(sx, sy)
 				if px.r > 0.14 or px.g > 0.14:
-					ok_here = false
-			if not ok_here:
-				var radii: Array[float] = [0.9, 1.5, 2.2]
-				var angles: Array[float] = [0.0, 45.0, 90.0, 135.0, 180.0, -135.0, -90.0, -45.0]
-				for r_step in radii:
-					var found := false
-					for deg in angles:
-						var cand: Vector2 = pos_xz + Vector2(cos(deg_to_rad(deg)), sin(deg_to_rad(deg))) * r_step
-						if cand.x < -40.5 or cand.x > 40.5 or cand.y < -35.5 or cand.y > 33.5:
-							continue
-						if not pathfinder.is_walkable_xz(cand.x, cand.y):
-							continue
-						if splat_img != null:
-							var sx2 := clampi(int((cand.x + 48.0) / 96.0 * float(sw)), 0, sw - 1)
-							var sy2 := clampi(int((cand.y + 42.0) / 80.0 * float(sh)), 0, sh - 1)
-							var px2 := splat_img.get_pixel(sx2, sy2)
-							if px2.r > 0.14 or px2.g > 0.14:
-								continue
+					return false
+			if _is_visually_occluded_by_tall_prop(pt, false):
+				return false
+			# Keep neat spacing between harvest nodes themselves!
+			for existing in _harvest_nodes.values():
+				if pt.distance_to(existing["pos_xz"]) < 1.9:
+					return false
+			return true
+
+		# Validate walkability, off-road & 100% unobstructed camera visibility (never hidden behind trees/houses/rocks!)
+		var chosen_xz := pos_xz
+		var ok_final: bool = is_valid_spot.call(chosen_xz)
+		if not ok_final:
+			var radii: Array[float] = [1.0, 1.8, 2.6, 3.6, 4.8, 6.0]
+			var angles: Array[float] = [90.0, 60.0, 120.0, 30.0, 150.0, 0.0, 180.0, -45.0, -135.0, -90.0] # Prefer nudging SOUTH (in front of trees!) first!
+			for r_step in radii:
+				for deg in angles:
+					var cand: Vector2 = pos_xz + Vector2(cos(deg_to_rad(deg)), sin(deg_to_rad(deg))) * r_step
+					if is_valid_spot.call(cand):
 						chosen_xz = cand
-						found = true
+						ok_final = true
 						break
-					if found:
-						break
+				if ok_final:
+					break
+		if not ok_final:
+			continue
 		var spawned := _spawn_harvest_patch(props_root, "HarvestNode_%02d" % h_idx, sp_id, chosen_xz, flip_h)
 		if not spawned.is_empty():
 			_register_harvest_node("harvest_%02d" % h_idx, spawned["holder"], spawned["sprite"], spawned["depleted"], sp_id, spawned["glow"])
