@@ -1232,6 +1232,8 @@ func _on_player_interact(target: Dictionary) -> void:
 	var kind: String = str(target.get("kind", ""))
 	match kind:
 		"door":
+			if _cook_active:
+				_stop_cooking()
 			AudioManager.door_creak()
 			var d: Dictionary = target["door_data"]
 			GameState.current_interior_id = str(d["id"])
@@ -1398,6 +1400,8 @@ func _on_player_interact(target: Dictionary) -> void:
 				_stop_harvesting()
 			if not _active_mining_spot_id.is_empty():
 				_stop_mining()
+			if _cook_active:
+				_stop_cooking()
 			var spot_xz: Vector2 = target["pos_xz"]
 			_player_fish_water_pos = Vector3(spot_xz.x, -0.54, spot_xz.y)
 			_player_fish_spot_id = str(target.get("id", ""))
@@ -2698,6 +2702,8 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 		_stop_harvesting()
 	if not _active_mining_spot_id.is_empty():
 		_stop_mining()
+	if _cook_active:
+		_stop_cooking()
 
 	_active_chop_tree_id = tree_id
 	_chop_swing_accum = 0.0
@@ -3186,6 +3192,8 @@ func _start_harvesting_node(node_id: String) -> void:
 		_stop_woodcutting()
 	if not _active_mining_spot_id.is_empty():
 		_stop_mining()
+	if _cook_active:
+		_stop_cooking()
 
 	_active_harvest_node_id = node_id
 	_harvest_swing_accum = 0.0
@@ -3273,8 +3281,8 @@ func _process_harvesting(delta: float) -> void:
 			if hud != null and hud.has_method("refresh_open_idle_modal"):
 				hud.refresh_open_idle_modal()
 
-			# Rare Find bonus (Base 3.5% + Sickle Bonus + Level Mastery, up to 18.0% at Lv.99 T20!)
-			var rare_odds := GameState.get_harvesting_rare_chance(h_lvl, sickle)
+			# Rare Find bonus (Base 3.5% + Sickle Bonus + Level Mastery + Culinary Buff!)
+			var rare_odds := clampf(GameState.get_harvesting_rare_chance(h_lvl, sickle) + harv_food_b * 0.40, 0.0, 0.35)
 			var rare_item_name := ""
 			if randf() < rare_odds:
 				var r_roll := randf()
@@ -3604,6 +3612,8 @@ func _start_mining_spot(spot_id: String) -> void:
 		_stop_woodcutting()
 	if not _active_harvest_node_id.is_empty():
 		_stop_harvesting()
+	if _cook_active:
+		_stop_cooking()
 
 	_active_mining_spot_id = spot_id
 	_mine_swing_accum = 0.0
@@ -3693,8 +3703,8 @@ func _process_mining(delta: float) -> void:
 			if hud != null and hud.has_method("refresh_open_idle_modal"):
 				hud.refresh_open_idle_modal()
 
-			# Rare Uncut Gem Geode Find (Base 3.5% + Pickaxe Bonus + Level Mastery, up to 18.0% at Lv.99 T20!)
-			var gem_odds := GameState.get_mining_gem_chance(m_lvl, pick)
+			# Rare Uncut Gem Geode Find (Base 3.5% + Pickaxe Bonus + Level Mastery + Culinary Buff!)
+			var gem_odds := clampf(GameState.get_mining_gem_chance(m_lvl, pick) + mine_food_b * 0.40, 0.0, 0.35)
 			var gem_name := ""
 			if randf() < gem_odds:
 				var g_roll := randf()
@@ -4370,8 +4380,10 @@ func _spawn_campfire_instance(fire_id: String, pos_xz: Vector2, log_id: String, 
 	flt.shadow_enabled = false
 	holder.add_child(flt)
 
-	# Compact solid collider so player doesn't stand straight inside the flames
+	# Compact solid collider on Layer 2 so player doesn't walk into flames while ground click raycasts (Layer 1) pass cleanly!
 	var sb := StaticBody3D.new()
+	sb.collision_layer = 2
+	sb.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
 	cyl.radius = 0.68 if is_permanent else 0.46
@@ -4439,10 +4451,15 @@ func _on_light_fire_requested(log_id: String) -> void:
 			_on_stoke_fire_requested(fid, log_id)
 			return
 
-	# Prevent lighting inside river water!
+	# Prevent lighting inside river water, on unwalkable spots, or directly blocking a building doorway!
 	if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(pxz.x, pxz.y):
 		hud.show_toast("You can't light a campfire in the river! Step onto dry ground first.")
 		return
+	for d in GameState.BUILDING_DOORS:
+		var dxz: Vector2 = d["door_xz"]
+		if pxz.distance_to(dxz) <= 2.35:
+			hud.show_toast("Don't block the doorway! Step a couple paces away before lighting a fire.")
+			return
 
 	# Cancel any active gathering stances cleanly before lighting!
 	if _player_fish_active:
@@ -4451,6 +4468,8 @@ func _on_light_fire_requested(log_id: String) -> void:
 		_stop_woodcutting()
 	if not _active_harvest_node_id.is_empty():
 		_stop_harvesting()
+	if _cook_active:
+		_stop_cooking()
 	if not _active_mining_spot_id.is_empty():
 		_stop_mining()
 	if _cook_active:
@@ -4558,6 +4577,8 @@ func _on_cook_batch_requested(station_info: Dictionary, recipe_id: String, count
 		_stop_woodcutting()
 	if not _active_harvest_node_id.is_empty():
 		_stop_harvesting()
+	if _cook_active:
+		_stop_cooking()
 	if not _active_mining_spot_id.is_empty():
 		_stop_mining()
 
@@ -4658,6 +4679,8 @@ func _process_cooking(delta: float, t: float) -> void:
 			_spawn_cooking_burst_fx(cf["pos_xz"], Color(1.0, 0.88, 0.42), false)
 			if int(res.get("qty", 1)) > 1:
 				hud.show_toast("Chef's Double Batch! Cooked 2x %s (+%d Cooking XP)!" % [str(res["name"]), int(res["xp"])])
+		if hud != null and hud.has_method("refresh_open_idle_modal"):
+			hud.refresh_open_idle_modal()
 		if _cook_remaining <= 0 or GameState.get_max_cookable_count(_cook_recipe_id) <= 0:
 			var summary := "Finished cooking! %d cooked" % _cook_session_ok
 			if _cook_session_burnt > 0:

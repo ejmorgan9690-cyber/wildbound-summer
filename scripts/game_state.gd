@@ -1545,7 +1545,8 @@ func get_trophy_fish_chance(fishing_lvl: int, rod_data: Dictionary = {}, bait_id
 	var rod_bonus := float(rod_data.get("trophy_bonus", 0.0))
 	var b_def: Dictionary = FISHING_BAIT_DEFS.get(bait_id, FISHING_BAIT_DEFS["none"])
 	var bait_bonus := float(b_def.get("trophy_bonus", 0.0))
-	return clampf(0.014 + lvl_bonus + rod_bonus + bait_bonus, 0.014, 0.36)
+	var food_bonus := get_food_buff_bonus("fishing") * 0.50
+	return clampf(0.014 + lvl_bonus + rod_bonus + bait_bonus + food_bonus, 0.014, 0.44)
 
 func get_high_tier_fish_boost(habitat: String, fishing_lvl: int, rod_data: Dictionary = {}, bait_id: String = "none") -> float:
 	if bait_id == "none":

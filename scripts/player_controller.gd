@@ -754,6 +754,8 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_portal(screen_pos)
 	if clicked_obj.is_empty() and not is_interior_mode:
+		clicked_obj = _find_screen_clicked_campfire(screen_pos)
+	if clicked_obj.is_empty() and not is_interior_mode:
 		clicked_obj = _find_screen_clicked_mining_vein(screen_pos)
 	if clicked_obj.is_empty() and not is_interior_mode:
 		clicked_obj = _find_screen_clicked_harvest_node(screen_pos)
@@ -832,6 +834,23 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			_set_click_destination(dest_f)
 			_pending_interact = clicked_obj
 			_target_ring.global_position = Vector3(ring_xz.x, -0.26, ring_xz.y)
+			_target_ring.visible = true
+			return
+
+		# For Player-Made Campfires: open immediately if already standing beside the fire on ANY side, else route to closest clear side!
+		if clicked_kind == "cooking_fire":
+			var cf_xz: Vector2 = clicked_obj["pos_xz"]
+			var p_xz_cf := Vector2(global_position.x, global_position.z)
+			if p_xz_cf.distance_to(cf_xz) <= 2.25:
+				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
+				_target_ring.visible = true
+				_execute_interaction(clicked_obj)
+				return
+			walk_xz = _compute_harvest_stand_spot(cf_xz, false)
+			clicked_obj["walk_xz"] = walk_xz
+			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
+			_pending_interact = clicked_obj
+			_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
 			_target_ring.visible = true
 			return
 
@@ -1018,6 +1037,36 @@ func _compute_harvest_stand_spot(node_xz: Vector2, is_tree: bool) -> Vector2:
 				if sc2 < best_score:
 					best_score = sc2
 					best = c2
+	return best
+
+func _find_screen_clicked_campfire(screen_pos: Vector2) -> Dictionary:
+	if _camera == null:
+		return {}
+	var best: Dictionary = {}
+	var best_score := 99999.0
+	for item in interactables:
+		if str(item.get("kind", "")) != "cooking_fire":
+			continue
+		var pos_xz: Vector2 = item["pos_xz"]
+		var py: float = float(item.get("pos_y", 0.0))
+		var base_w := Vector3(pos_xz.x, py, pos_xz.y)
+		var top_w := Vector3(pos_xz.x, py + 1.45, pos_xz.y)
+		if _camera.is_position_behind(base_w):
+			continue
+		var base_s := _camera.unproject_position(base_w)
+		var top_s := _camera.unproject_position(top_w)
+		var span_h := maxf(44.0, absf(base_s.y - top_s.y))
+		var half_w := clampf(span_h * 0.65, 32.0, 82.0)
+		var min_x := minf(base_s.x, top_s.x) - half_w
+		var max_x := maxf(base_s.x, top_s.x) + half_w
+		var min_y := minf(top_s.y, base_s.y) - 12.0
+		var max_y := maxf(top_s.y, base_s.y) + 16.0
+		if screen_pos.x >= min_x and screen_pos.x <= max_x and screen_pos.y >= min_y and screen_pos.y <= max_y:
+			var center := Vector2((min_x + max_x) * 0.5, (min_y + max_y) * 0.5)
+			var score := screen_pos.distance_to(center)
+			if score < best_score:
+				best_score = score
+				best = item
 	return best
 
 func _find_screen_clicked_mining_vein(screen_pos: Vector2) -> Dictionary:
