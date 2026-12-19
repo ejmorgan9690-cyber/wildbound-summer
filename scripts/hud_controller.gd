@@ -20,8 +20,10 @@ signal cook_batch_requested(station_info: Dictionary, recipe_id: String, count: 
 const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
 const CutsceneOverlayScript := preload("res://scripts/cutscene_overlay.gd")
 const BattleVfxScript := preload("res://scripts/battle_vfx_overlay.gd")
+const MinimapWidgetScript := preload("res://scripts/minimap_widget.gd")
 
 var _location_name: String = "Sunmeadow Village"
+var _minimap_widget: Control = null
 var _top_loc_label: Label
 var _top_quest_label: Label
 var _top_gold_label: Label
@@ -258,6 +260,15 @@ func _ready() -> void:
 
 func set_local_player_ref(p: Node3D) -> void:
 	_local_player = p
+	if _minimap_widget != null and _minimap_widget.has_method("set_player_ref"):
+		_minimap_widget.call("set_player_ref", p)
+
+func init_minimap(village_root: Node3D, pathfinder: RefCounted) -> void:
+	if _minimap_widget != null:
+		if _local_player != null and _minimap_widget.has_method("set_player_ref"):
+			_minimap_widget.call("set_player_ref", _local_player)
+		if _minimap_widget.has_method("bake_world_map"):
+			_minimap_widget.call("bake_world_map", village_root, pathfinder)
 
 func play_cutscene(cutscene_id: String, on_complete: Callable = Callable()) -> void:
 	if _cutscene_overlay == null:
@@ -272,6 +283,8 @@ func set_location_name(loc: String) -> void:
 	_location_name = loc
 	if _top_loc_label:
 		_top_loc_label.text = loc
+	if _minimap_widget != null and _minimap_widget.has_method("set_location_name"):
+		_minimap_widget.call("set_location_name", loc)
 
 func set_prompt_text(txt: String) -> void:
 	if _prompt_panel == null:
@@ -491,137 +504,11 @@ func _make_icon_tab(label_txt: String, icon_id: String, accent: Color, border: C
 # SCULPTED FLOATING RPG TOP HUD (Adventurer Crest Left + Ornate Icon-Tab Dock Right!)
 # ==============================================================================
 func _build_top_bar() -> void:
-	# 1. TOP-LEFT FLOATING ADVENTURER CREST CARD + PARCHMENT QUEST RIBBON
-	var left_stack := VBoxContainer.new()
-	left_stack.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	left_stack.offset_left = 14
-	left_stack.offset_top = 10
-	left_stack.offset_right = 470
-	left_stack.offset_bottom = 114
-	left_stack.add_theme_constant_override("separation", 5)
-	left_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(left_stack)
-
-	var crest := PanelContainer.new()
-	var c_st := _make_panel_style(Color(0.14, 0.10, 0.07, 0.94), Color(0.88, 0.70, 0.34), 14, 2)
-	c_st.content_margin_left = 10; c_st.content_margin_right = 14; c_st.content_margin_top = 6; c_st.content_margin_bottom = 6
-	crest.add_theme_stylebox_override("panel", c_st)
-	left_stack.add_child(crest)
-
-	var ch := HBoxContainer.new()
-	ch.add_theme_constant_override("separation", 10)
-	crest.add_child(ch)
-
-	var pframe := PanelContainer.new()
-	var pstyle := _make_panel_style(Color(0.24, 0.17, 0.10, 0.98), Color(0.96, 0.80, 0.38), 11, 2)
-	pstyle.content_margin_left = 3; pstyle.content_margin_right = 3; pstyle.content_margin_top = 2; pstyle.content_margin_bottom = 2
-	pframe.add_theme_stylebox_override("panel", pstyle)
-	ch.add_child(pframe)
-
-	_top_portrait = TextureRect.new()
-	_top_portrait.custom_minimum_size = Vector2(46, 46)
-	_top_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_top_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_top_portrait_mat = ShaderMaterial.new()
-	_top_portrait_mat.shader = OutfitShader2D
-	_top_portrait.material = _top_portrait_mat
-	pframe.add_child(_top_portrait)
-
-	var info_col := VBoxContainer.new()
-	info_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	info_col.add_theme_constant_override("separation", 4)
-	ch.add_child(info_col)
-
-	var r1 := HBoxContainer.new()
-	r1.add_theme_constant_override("separation", 8)
-	info_col.add_child(r1)
-
-	_top_name_label = Label.new()
-	_top_name_label.add_theme_font_size_override("font_size", 16)
-	_top_name_label.add_theme_color_override("font_color", Color(1.0, 0.93, 0.62))
-	r1.add_child(_top_name_label)
-
-	var loc_pill := PanelContainer.new()
-	var lp_st := _make_panel_style(Color(0.14, 0.30, 0.19, 0.94), Color(0.50, 0.78, 0.46), 8, 1)
-	lp_st.content_margin_left = 8; lp_st.content_margin_right = 8; lp_st.content_margin_top = 1; lp_st.content_margin_bottom = 1
-	loc_pill.add_theme_stylebox_override("panel", lp_st)
-	r1.add_child(loc_pill)
-
-	_top_loc_label = Label.new()
-	_top_loc_label.text = _location_name
-	_top_loc_label.add_theme_font_size_override("font_size", 12)
-	_top_loc_label.add_theme_color_override("font_color", Color(0.88, 0.98, 0.86))
-	loc_pill.add_child(_top_loc_label)
-
-	var r2 := HBoxContainer.new()
-	r2.add_theme_constant_override("separation", 6)
-	info_col.add_child(r2)
-
-	var coin_ic := TextureRect.new()
-	coin_ic.texture = _get_hud_icon("coin")
-	coin_ic.custom_minimum_size = Vector2(18, 18)
-	coin_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	coin_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	r2.add_child(coin_ic)
-
-	_top_gold_label = Label.new()
-	_top_gold_label.add_theme_font_size_override("font_size", 14)
-	_top_gold_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.34))
-	r2.add_child(_top_gold_label)
-
-	# Warm Parchment Quest Scroll Ribbon tucked cleanly below the crest!
-	var q_panel := PanelContainer.new()
-	var q_st := _make_panel_style(Color(0.93, 0.87, 0.72, 0.92), Color(0.56, 0.38, 0.18), 9, 2)
-	q_st.content_margin_left = 10; q_st.content_margin_right = 10; q_st.content_margin_top = 3; q_st.content_margin_bottom = 3
-	q_panel.add_theme_stylebox_override("panel", q_st)
-	left_stack.add_child(q_panel)
-
-	_top_quest_label = Label.new()
-	_top_quest_label.add_theme_font_size_override("font_size", 12)
-	_top_quest_label.add_theme_color_override("font_color", Color(0.24, 0.15, 0.08))
-	q_panel.add_child(_top_quest_label)
-
-	# Sleek Active Tool Quick-Toggle Pill (appears automatically once the player owns a Rod / Tool!)
-	_top_tool_btn = Button.new()
-	_top_tool_btn.custom_minimum_size = Vector2(215, 34)
-	_top_tool_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_top_tool_btn.tooltip_text = "Click to stow your active Fishing Rod, Woodcutting Axe, or Forager's Sickle back in your Bag"
-	_top_tool_btn.visible = false
-	var t_row := HBoxContainer.new()
-	t_row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	t_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	t_row.add_theme_constant_override("separation", 8)
-	t_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_top_tool_btn.add_child(t_row)
-
-	_top_tool_icon = TextureRect.new()
-	_top_tool_icon.custom_minimum_size = Vector2(24, 24)
-	_top_tool_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_top_tool_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_top_tool_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t_row.add_child(_top_tool_icon)
-
-	_top_tool_lbl = Label.new()
-	_top_tool_lbl.add_theme_font_size_override("font_size", 12)
-	_top_tool_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t_row.add_child(_top_tool_lbl)
-
-	_top_tool_btn.pressed.connect(func():
-		var held_id := GameState.active_tool_id
-		if held_id.is_empty():
-			return
-		var tool_name := str(GameState.ITEMS_DB.get(held_id, {}).get("name", "Tool"))
-		GameState.toggle_active_tool(held_id)
-		AudioManager.confirm()
-		show_toast("Stowed %s back in your Bag." % tool_name)
-	)
-	left_stack.add_child(_top_tool_btn)
-
-	# 2. TOP-RIGHT FLOATING ORNATE RPG ICON-TAB DOCK (7 Sculpted Icon Medallions!)
+	# 1. TOP-LEFT FLOATING ORNATE RPG ICON-TAB DOCK (7 Sculpted Icon Medallions!)
 	var dock := PanelContainer.new()
-	dock.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	dock.offset_left = -498
-	dock.offset_right = -14
+	dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	dock.offset_left = 14
+	dock.offset_right = 498
 	dock.offset_top = 10
 	dock.offset_bottom = 78
 	var d_st := _make_panel_style(Color(0.12, 0.09, 0.06, 0.92), Color(0.86, 0.68, 0.34), 14, 2)
@@ -676,40 +563,24 @@ func _build_top_bar() -> void:
 			open_game_menu_modal()
 	)["btn"])
 
+	# 2. TOP-RIGHT INTERACTIVE SOLARA COMPASS MINIMAP (Click anywhere on map to walk there!)
+	_minimap_widget = MinimapWidgetScript.new()
+	_minimap_widget.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_minimap_widget.offset_left = -228
+	_minimap_widget.offset_right = -14
+	_minimap_widget.offset_top = 10
+	_minimap_widget.offset_bottom = 248
+	_minimap_widget.set_location_name(_location_name)
+	add_child(_minimap_widget)
+
 func _refresh_top_bar() -> void:
-	if _top_name_label == null:
-		return
-	_top_name_label.text = "%s  •  %s" % [GameState.player_name, GameState.rank]
-	_top_gold_label.text = "%d Gold" % GameState.gold
-	_top_quest_label.text = "Quest: %s" % GameState.get_active_quest_text()
 	if _top_sky_lbl != null:
 		_top_sky_lbl.text = GameState.time_of_day.capitalize()
 	if _top_sky_icon != null:
 		_top_sky_icon.texture = _get_hud_icon(GameState.time_of_day)
-	var ptex := GameState.load_tex("res://assets/sprites/portrait-%s.png" % GameState.hero_preset)
-	if ptex == null:
-		ptex = GameState.load_tex("res://assets/sprites/portrait-hero-male-1.png")
-	if ptex != null:
-		_top_portrait.texture = ptex
-	GameState.apply_outfit_dye_to_material(_top_portrait_mat, GameState.hero_preset, GameState.outfit_top_name, GameState.outfit_bottom_name, true)
-	if _top_tool_btn != null:
-		var held_id := GameState.active_tool_id
-		if held_id.is_empty() or int(GameState.inventory.get(held_id, 0)) <= 0:
-			_top_tool_btn.visible = false
-		else:
-			_top_tool_btn.visible = true
-			var tool_name := str(GameState.ITEMS_DB.get(held_id, {}).get("name", "Tool"))
-			_top_tool_icon.texture = GameState.get_item_icon(held_id)
-			_top_tool_lbl.text = "%s  •  Equipped" % tool_name
-			_top_tool_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.76))
-			var bg := Color(0.20, 0.42, 0.24, 0.95)
-			var brd := Color(0.96, 0.80, 0.36)
-			_top_tool_btn.add_theme_stylebox_override("normal", _make_panel_style(bg, brd, 9, 2))
-			_top_tool_btn.add_theme_stylebox_override("hover", _make_panel_style(bg.lightened(0.12), Color(1.0, 0.88, 0.46), 9, 2))
-			_top_tool_btn.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.08), brd, 9, 2))
 	_refresh_food_buff_pill()
 	if _xp_tracker_panel != null:
-		var xp_y := 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
+		var xp_y := 86.0
 		if _food_buff_panel != null and _food_buff_panel.visible:
 			xp_y += 40.0
 		_xp_tracker_panel.position.y = xp_y
@@ -735,7 +606,7 @@ const _BELT_SLOT_META: Array[Dictionary] = [
 func _build_food_buff_pill() -> void:
 	_food_buff_panel = PanelContainer.new()
 	_food_buff_panel.name = "ActiveFoodBuffPill"
-	_food_buff_panel.position = Vector2(16, 108)
+	_food_buff_panel.position = Vector2(16, 86)
 	_food_buff_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := _make_panel_style(Color(0.24, 0.13, 0.06, 0.94), Color(1.0, 0.72, 0.28), 9, 2)
 	sb.content_margin_left = 10; sb.content_margin_right = 12; sb.content_margin_top = 4; sb.content_margin_bottom = 4
@@ -769,7 +640,7 @@ func _refresh_food_buff_pill() -> void:
 		_food_buff_panel.visible = false
 		return
 	_food_buff_panel.visible = true
-	_food_buff_panel.position.y = 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
+	_food_buff_panel.position.y = 86.0
 	var fid := str(GameState.active_food_buff.get("id", ""))
 	if not fid.is_empty():
 		_food_buff_icon.texture = GameState.get_item_icon(fid)
@@ -1153,7 +1024,7 @@ func _get_skill_icon(skill_id: String) -> ImageTexture:
 func _build_xp_tracker() -> void:
 	_xp_tracker_panel = PanelContainer.new()
 	_xp_tracker_panel.name = "MiniXPTracker"
-	_xp_tracker_panel.position = Vector2(16, 108)
+	_xp_tracker_panel.position = Vector2(16, 86)
 	_xp_tracker_panel.custom_minimum_size = Vector2(292, 58)
 	_xp_tracker_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_xp_tracker_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.09, 0.07, 0.92), Color(0.92, 0.76, 0.34), 11, 2))
@@ -1346,7 +1217,7 @@ func _show_mini_xp_tracker(skill_id: String) -> void:
 	var rem := 0 if lvl >= 99 else maxi(0, next_req - xp)
 
 	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else (Color(0.96, 0.50, 0.16) if skill_id == "cooking" else Color(0.94, 0.72, 0.28))))
-	var base_y := 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
+	var base_y := 86.0
 	if _food_buff_panel != null and _food_buff_panel.visible:
 		base_y += 40.0
 	_xp_tracker_panel.position.y = base_y
@@ -3320,8 +3191,8 @@ func _build_woodcutting_overlay() -> void:
 	_wc_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_wc_panel.offset_left = -496
 	_wc_panel.offset_right = -14
-	_wc_panel.offset_top = 84
-	_wc_panel.offset_bottom = 84
+	_wc_panel.offset_top = 252
+	_wc_panel.offset_bottom = 252
 	_wc_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.09, 0.17, 0.11, 0.94), Color(0.56, 0.88, 0.46), 14, 2))
 	_wc_panel.visible = false
 	add_child(_wc_panel)
@@ -3410,8 +3281,8 @@ func _build_harvesting_overlay() -> void:
 	_harv_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_harv_panel.offset_left = -496
 	_harv_panel.offset_right = -14
-	_harv_panel.offset_top = 84
-	_harv_panel.offset_bottom = 84
+	_harv_panel.offset_top = 252
+	_harv_panel.offset_bottom = 252
 	_harv_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.18, 0.14, 0.94), Color(0.46, 0.92, 0.58), 14, 2))
 	_harv_panel.visible = false
 	add_child(_harv_panel)
@@ -3500,8 +3371,8 @@ func _build_mining_overlay() -> void:
 	_mine_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_mine_panel.offset_left = -496
 	_mine_panel.offset_right = -14
-	_mine_panel.offset_top = 84
-	_mine_panel.offset_bottom = 84
+	_mine_panel.offset_top = 252
+	_mine_panel.offset_bottom = 252
 	_mine_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.13, 0.18, 0.94), Color(0.84, 0.72, 0.44), 14, 2))
 	_mine_panel.visible = false
 	add_child(_mine_panel)
@@ -3590,8 +3461,8 @@ func _build_cooking_overlay() -> void:
 	_cook_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_cook_panel.offset_left = -496
 	_cook_panel.offset_right = -14
-	_cook_panel.offset_top = 84
-	_cook_panel.offset_bottom = 84
+	_cook_panel.offset_top = 252
+	_cook_panel.offset_bottom = 252
 	_cook_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.20, 0.11, 0.06, 0.94), Color(1.0, 0.68, 0.28), 14, 2))
 	_cook_panel.visible = false
 	add_child(_cook_panel)
@@ -3950,8 +3821,8 @@ func _build_fishing_overlay() -> void:
 	_fish_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_fish_panel.offset_left = -496
 	_fish_panel.offset_right = -14
-	_fish_panel.offset_top = 78
-	_fish_panel.offset_bottom = 78
+	_fish_panel.offset_top = 252
+	_fish_panel.offset_bottom = 252
 	_fish_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.13, 0.21, 0.93), Color(0.46, 0.84, 0.98), 14, 2))
 	_fish_panel.visible = false
 	add_child(_fish_panel)
@@ -4081,8 +3952,8 @@ func _fit_fishing_dock_height() -> void:
 		h += 76
 	_fish_panel.offset_left = -496
 	_fish_panel.offset_right = -14
-	_fish_panel.offset_top = 78
-	_fish_panel.offset_bottom = 78 + h
+	_fish_panel.offset_top = 252
+	_fish_panel.offset_bottom = 252 + h
 
 func _get_fishing_bite_chance() -> float:
 	var lvl: int = int(GameState.skills["fishing"]["level"])

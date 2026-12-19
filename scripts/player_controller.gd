@@ -1307,6 +1307,61 @@ func _set_click_destination(dest: Vector3) -> void:
 		_path_waypoints = [dest]
 	_has_click_target = not _path_waypoints.is_empty()
 
+func walk_to_minimap_xz(world_xz: Vector2) -> Dictionary:
+	if is_interior_mode or input_locked:
+		return {"ok": false}
+	if is_sitting:
+		stand_up_from_bench()
+	if is_fishing:
+		set_fishing_stance(false)
+		fishing_cancelled.emit()
+	if is_chopping:
+		set_chopping_stance(false)
+		chopping_cancelled.emit()
+	if is_harvesting:
+		set_harvesting_stance(false)
+		harvesting_cancelled.emit()
+	if is_mining:
+		set_mining_stance(false)
+		mining_cancelled.emit()
+	if is_cooking:
+		set_cooking_stance(false)
+		cooking_cancelled.emit()
+
+	var tx := clampf(world_xz.x, -43.0, 43.0)
+	var tz := clampf(world_xz.y, -37.0, 35.0)
+	var dest := Vector3(tx, global_position.y, tz)
+	_pending_interact = {}
+	if _door_ring != null:
+		_door_ring.visible = false
+	_set_click_destination(dest)
+	if not _has_click_target or _path_waypoints.is_empty():
+		return {"ok": false}
+	var final_wp: Vector3 = _path_waypoints[_path_waypoints.size() - 1]
+	# Raycast down onto ground at snapped destination so the golden ground ring sits flush on terrain/bridges!
+	var gy := global_position.y
+	var space := get_world_3d().direct_space_state
+	if space != null:
+		var q := PhysicsRayQueryParameters3D.create(Vector3(final_wp.x, 18.0, final_wp.z), Vector3(final_wp.x, -8.0, final_wp.z))
+		q.collision_mask = 1
+		q.exclude = [get_rid()]
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			gy = float(hit["position"].y)
+	if _target_ring != null:
+		_target_ring.global_position = Vector3(final_wp.x, gy + 0.08, final_wp.z)
+		_target_ring.visible = true
+	return {"ok": true, "dest_xz": Vector2(final_wp.x, final_wp.z)}
+
+func get_click_target_info() -> Dictionary:
+	if _has_click_target and not _path_waypoints.is_empty():
+		var last_wp: Vector3 = _path_waypoints[_path_waypoints.size() - 1]
+		return {"active": true, "dest_xz": Vector2(last_wp.x, last_wp.z)}
+	return {"active": false, "dest_xz": Vector2.ZERO}
+
+func get_facing_yaw() -> float:
+	return _facing_yaw
+
 func _find_clicked_interactable(hit_pos: Vector3) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := 999.0

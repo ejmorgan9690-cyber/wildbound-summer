@@ -212,6 +212,7 @@ func _ready() -> void:
 	_spawn_north_tall_grass()
 	_populate_town_yard_scenery()
 	_init_ambient_wildlife()
+	hud.init_minimap(self, pathfinder)
 	_apply_time_of_day()
 	_bgm_zone = "village"
 	AudioManager.play_music("village")

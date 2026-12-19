@@ -1,0 +1,519 @@
+extends Control
+class_name SolaraMinimapWidget
+
+# Wildbound: Chronicles of Solara — Interactive Circular Compass Minimap
+# - Crisp top-down cartographic map baked directly from Sunmeadow Village's real roads, cobblestone plaza,
+#   winding river, stone bridges, buildings, fountain, and tall grass wilderness.
+# - Live markers for NPCs, active rippling fishing spots, mining veins, harvest nodes, player campfires,
+#   Wildkin follower, player heading chevron, and click-to-walk destination flag.
+# - Left-click anywhere inside the compass ring to walk smoothly to that world spot via A* pathfinding!
+# - Mouse wheel over the minimap adjusts minimap zoom; clicking the 'N' medallion resets zoom.
+
+const CircleMapShader := preload("res://shaders/minimap_circle.gdshader")
+
+const WORLD_MIN_X := -48.0
+const WORLD_MIN_Z := -42.0
+const WORLD_W := 96.0
+const WORLD_H := 80.0
+
+const WIDGET_W := 214.0
+const WIDGET_H := 238.0
+const MAP_CENTER := Vector2(107.0, 107.0)
+const MAP_RADIUS := 91.0 # 182px crisp circular viewport
+
+var _player: Node3D = null
+var _pathfinder: RefCounted = null
+var _location_name: String = "Sunmeadow Village"
+var _px_per_meter: float = 3.25 # ~56m diameter visible at default zoom
+var _pulse_time: float = 0.0
+var _hovering_map: bool = false
+var _last_flag_xz: Vector2 = Vector2.ZERO
+var _has_flag: bool = false
+
+var _map_tex: ImageTexture = null
+var _map_rect: TextureRect = null
+var _map_mat: ShaderMaterial = null
+var _overlay_layer: Control = null
+var _loc_pill: PanelContainer = null
+var _loc_label: Label = null
+var _n_btn: Button = null
+
+func _ready() -> void:
+	name = "SolaraMinimap"
+	custom_minimum_size = Vector2(WIDGET_W, WIDGET_H)
+	size = Vector2(WIDGET_W, WIDGET_H)
+	mouse_filter = Control.MOUSE_FILTER_PASS
+
+	# 1. Circular Shader-Clipped Cartographic Map Texture
+	_map_rect = TextureRect.new()
+	_map_rect.name = "CircularMapView"
+	_map_rect.position = MAP_CENTER - Vector2(MAP_RADIUS, MAP_RADIUS)
+	_map_rect.size = Vector2(MAP_RADIUS * 2.0, MAP_RADIUS * 2.0)
+	_map_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_map_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_map_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_map_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_mat = ShaderMaterial.new()
+	_map_mat.shader = CircleMapShader
+	_map_rect.material = _map_mat
+	add_child(_map_rect)
+
+	# 2. Live Markers & Ornate Compass Bezel Overlay (drawn on top of circular map!)
+	_overlay_layer = Control.new()
+	_overlay_layer.name = "MinimapOverlay"
+	_overlay_layer.position = Vector2.ZERO
+	_overlay_layer.size = Vector2(WIDGET_W, WIDGET_H)
+	_overlay_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay_layer.draw.connect(_draw_overlay)
+	add_child(_overlay_layer)
+
+	# 3. Sculpted 'N' North Compass Medallion on the upper-left rim (click to reset zoom!)
+	_n_btn = Button.new()
+	_n_btn.text = "N"
+	_n_btn.tooltip_text = "North (Click to reset minimap zoom • Scroll wheel to zoom)"
+	_n_btn.custom_minimum_size = Vector2(30, 30)
+	_n_btn.size = Vector2(30, 30)
+	_n_btn.position = MAP_CENTER + Vector2(-81.0, -81.0) - Vector2(15.0, 15.0)
+	_n_btn.add_theme_font_size_override("font_size", 14)
+	_n_btn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
+	_n_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.72))
+	_n_btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.82, 0.30))
+	var n_sb := StyleBoxFlat.new()
+	n_sb.bg_color = Color(0.14, 0.10, 0.06, 0.98)
+	n_sb.border_color = Color(0.92, 0.74, 0.34)
+	n_sb.set_border_width_all(2)
+	n_sb.set_corner_radius_all(15)
+	var n_sb_hov := n_sb.duplicate() as StyleBoxFlat
+	n_sb_hov.bg_color = Color(0.24, 0.17, 0.10, 0.98)
+	n_sb_hov.border_color = Color(1.0, 0.88, 0.48)
+	_n_btn.add_theme_stylebox_override("normal", n_sb)
+	_n_btn.add_theme_stylebox_override("hover", n_sb_hov)
+	_n_btn.add_theme_stylebox_override("pressed", n_sb)
+	_n_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_n_btn.pressed.connect(func():
+		_px_per_meter = 3.25
+		AudioManager.confirm()
+		if _overlay_layer != null:
+			_overlay_layer.queue_redraw()
+	)
+	add_child(_n_btn)
+
+	# 4. Compact Location Pill centered neatly under the compass bezel
+	_loc_pill = PanelContainer.new()
+	_loc_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lp_st := StyleBoxFlat.new()
+	lp_st.bg_color = Color(0.11, 0.08, 0.05, 0.92)
+	lp_st.border_color = Color(0.86, 0.68, 0.34)
+	lp_st.set_border_width_all(2)
+	lp_st.set_corner_radius_all(10)
+	lp_st.content_margin_left = 10
+	lp_st.content_margin_right = 10
+	lp_st.content_margin_top = 2
+	lp_st.content_margin_bottom = 2
+	_loc_pill.add_theme_stylebox_override("panel", lp_st)
+	_loc_pill.position = Vector2(18, 206)
+	_loc_pill.custom_minimum_size = Vector2(178, 24)
+	add_child(_loc_pill)
+
+	_loc_label = Label.new()
+	_loc_label.text = _location_name
+	_loc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loc_label.add_theme_font_size_override("font_size", 12)
+	_loc_label.add_theme_color_override("font_color", Color(1.0, 0.93, 0.68))
+	_loc_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_loc_pill.add_child(_loc_label)
+
+func set_player_ref(p: Node3D) -> void:
+	_player = p
+
+func set_location_name(loc: String) -> void:
+	_location_name = loc
+	if _loc_label != null:
+		_loc_label.text = loc
+
+func bake_world_map(village_root: Node3D, pathfinder: RefCounted) -> void:
+	_pathfinder = pathfinder
+	const TEX_W := 384 # 4 px / meter across 96m
+	const TEX_H := 320 # 4 px / meter across 80m
+	var img := Image.create(TEX_W, TEX_H, false, Image.FORMAT_RGBA8)
+
+	# Load Sunmeadow's exact road/cobblestone splat texture
+	var splat_path := ProjectSettings.globalize_path("res://assets/textures/sunmeadow_splat.png")
+	var splat_img: Image = Image.load_from_file(splat_path) if FileAccess.file_exists(splat_path) else null
+	var sw := splat_img.get_width() if splat_img != null else 1
+	var sh := splat_img.get_height() if splat_img != null else 1
+
+	# Collect tall grass zones from player if available
+	var grass_zones: Array = []
+	if _player != null and _player.get("tall_grass_zones") != null:
+		grass_zones = _player.get("tall_grass_zones")
+
+	# 1. Base cartographic terrain pass (Meadow Grass, Wilderness Tall Grass, Dirt Roads, Stone Plaza, River, Bridges!)
+	for py in range(TEX_H):
+		var wz := WORLD_MIN_Z + (float(py) + 0.5) / float(TEX_H) * WORLD_H
+		for px in range(TEX_W):
+			var wx := WORLD_MIN_X + (float(px) + 0.5) / float(TEX_W) * WORLD_W
+
+			# Soft organic meadow variation + gentle hillside tint near edges
+			var edge_d := maxf(absf(wx) / 46.0, absf(wz + 2.0) / 38.0)
+			var grain := sin(wx * 0.75 + wz * 0.42) * 0.018 + cos(wx * 0.35 - wz * 0.85) * 0.014
+			var col := Color(0.36 + grain, 0.57 + grain * 1.2, 0.25 + grain * 0.5, 1.0)
+			if edge_d > 0.72:
+				var dark_t := clampf((edge_d - 0.72) / 0.28, 0.0, 1.0)
+				col = col.lerp(Color(0.22, 0.38, 0.19, 1.0), dark_t * 0.65)
+
+			# Tall Grass Wilderness patches (rich olive-emerald meadow tufts)
+			for gz in grass_zones:
+				if (gz as Rect2).has_point(Vector2(wx, wz)):
+					var tuft := 0.05 if ((px + py * 3) % 5 == 0) else 0.0
+					col = Color(0.27 + tuft, 0.49 + tuft, 0.20, 1.0)
+					break
+
+			# Splat Roads (R = Cobblestone Plaza, G = Dirt Trails & Farm Paths!)
+			if splat_img != null:
+				var sx := clampi(int((wx - WORLD_MIN_X) / WORLD_W * float(sw)), 0, sw - 1)
+				var sy := clampi(int((wz - WORLD_MIN_Z) / WORLD_H * float(sh)), 0, sh - 1)
+				var spx := splat_img.get_pixel(sx, sy)
+				if spx.g > 0.06:
+					var dt := clampf(spx.g * 1.15, 0.0, 1.0)
+					col = col.lerp(Color(0.69, 0.51, 0.31, 1.0), dt)
+				if spx.r > 0.06:
+					var ct := clampf(spx.r * 1.15, 0.0, 1.0)
+					var stone_var := 0.025 if ((px / 2 + py / 2) % 2 == 0) else -0.015
+					col = col.lerp(Color(0.79 + stone_var, 0.75 + stone_var, 0.65 + stone_var, 1.0), ct)
+
+			# Winding Solara River (with bright bank foam & deep turquoise center)
+			if pathfinder != null and pathfinder.has_method("_river_dist_at"):
+				var rdist: float = pathfinder._river_dist_at(wx, wz)
+				if rdist < 3.15:
+					if rdist < 2.25:
+						var deep_t := clampf(1.0 - rdist / 2.25, 0.0, 1.0)
+						col = Color(0.24, 0.62, 0.74, 1.0).lerp(Color(0.16, 0.47, 0.63, 1.0), deep_t)
+					elif rdist < 2.75:
+						col = Color(0.42, 0.74, 0.78, 1.0)
+					else:
+						var bank_t := clampf((3.15 - rdist) / 0.40, 0.0, 1.0)
+						col = col.lerp(Color(0.60, 0.56, 0.40, 1.0), bank_t * 0.55)
+
+			# Arched Stone Bridges cleanly drawn over the river!
+			for br in [{"c": Vector2(-11.2, 10.4), "a": deg_to_rad(42.0)}, {"c": Vector2(11.2, 10.4), "a": deg_to_rad(-42.0)}]:
+				var bc: Vector2 = br["c"]
+				var bang: float = float(br["a"])
+				var rel := Vector2(wx, wz) - bc
+				var lx := rel.x * cos(bang) - rel.y * sin(bang)
+				var lz := rel.x * sin(bang) + rel.y * cos(bang)
+				if absf(lx) <= 5.4 and absf(lz) <= 1.75:
+					if absf(lz) >= 1.28:
+						col = Color(0.40, 0.36, 0.31, 1.0) # Stone parapet rails
+					else:
+						col = Color(0.79, 0.74, 0.64, 1.0) # Bridge stone deck
+
+			# Central Village Fountain in the heart of the Cobblestone Plaza
+			var fd := Vector2(wx, wz).distance_to(Vector2(0.0, -1.2))
+			if fd < 2.05:
+				if fd < 1.45:
+					col = Color(0.32, 0.72, 0.88, 1.0)
+				else:
+					col = Color(0.86, 0.82, 0.74, 1.0)
+
+			img.set_pixel(px, py, col)
+
+	# 2. Paint all Building Roof Footprints directly from live scene StaticBody3D boxes!
+	if village_root != null:
+		var b_grp := village_root.get_node_or_null("Buildings")
+		if b_grp != null:
+			_paint_group_boxes(img, b_grp, Color(0.68, 0.33, 0.22, 1.0), Color(0.30, 0.16, 0.10, 1.0), true)
+		var m_grp := village_root.get_node_or_null("MarketSquare")
+		if m_grp != null:
+			_paint_group_boxes(img, m_grp, Color(0.76, 0.56, 0.28, 1.0), Color(0.34, 0.22, 0.10, 1.0), false)
+
+	# 3. Paint subtle golden doorway notches for all 11 enterable buildings!
+	for d in GameState.BUILDING_DOORS:
+		var dxz: Vector2 = d["door_xz"]
+		_paint_disc_px(img, dxz, 0.65, Color(1.0, 0.86, 0.36, 1.0), Color(0.30, 0.18, 0.06, 1.0))
+
+	_map_tex = ImageTexture.create_from_image(img)
+	if _map_rect != null:
+		_map_rect.texture = _map_tex
+
+func _paint_group_boxes(img: Image, node: Node, fill_col: Color, border_col: Color, is_building: bool) -> void:
+	if node is StaticBody3D:
+		var sb := node as StaticBody3D
+		for child in sb.get_children():
+			if child is CollisionShape3D and child.shape is BoxShape3D:
+				var cs := child as CollisionShape3D
+				var bs := cs.shape as BoxShape3D
+				if is_building and (bs.size.x < 1.8 or bs.size.z < 1.8):
+					continue
+				if not is_building and (bs.size.x < 1.0 or bs.size.z < 1.0 or bs.size.x > 6.0):
+					continue
+				# Vary roof hue gently by building name for natural village charm!
+				var rcol := fill_col
+				var lname := sb.name.to_lower()
+				if "guild" in lname or "lab" in lname:
+					rcol = Color(0.32, 0.45, 0.60, 1.0) # Guildhall slate-blue roof
+				elif "sanctuary" in lname or "lodge" in lname:
+					rcol = Color(0.36, 0.52, 0.44, 1.0) # Sanctuary teal-green roof
+				elif "barn" in lname:
+					rcol = Color(0.72, 0.24, 0.20, 1.0) # Red Barn roof
+				elif "bakery" in lname or "talia" in lname:
+					rcol = Color(0.78, 0.48, 0.24, 1.0) # Warm bakery terracotta
+				_paint_oriented_box(img, cs.global_transform, bs.size.x * 0.5, bs.size.z * 0.5, rcol, border_col)
+	for c in node.get_children():
+		_paint_group_boxes(img, c, fill_col, border_col, is_building)
+
+func _paint_oriented_box(img: Image, xform: Transform3D, hx: float, hz: float, fill_col: Color, border_col: Color) -> void:
+	var tw := img.get_width()
+	var th := img.get_height()
+	var c := xform.origin
+	var max_r := sqrt(hx * hx + hz * hz) + 0.6
+	var x0 := clampi(int(floor((c.x - max_r - WORLD_MIN_X) / WORLD_W * float(tw))), 0, tw - 1)
+	var x1 := clampi(int(ceil((c.x + max_r - WORLD_MIN_X) / WORLD_W * float(tw))), 0, tw - 1)
+	var y0 := clampi(int(floor((c.z - max_r - WORLD_MIN_Z) / WORLD_H * float(th))), 0, th - 1)
+	var y1 := clampi(int(ceil((c.z + max_r - WORLD_MIN_Z) / WORLD_H * float(th))), 0, th - 1)
+	var inv := xform.affine_inverse()
+	for py in range(y0, y1 + 1):
+		var wz := WORLD_MIN_Z + (float(py) + 0.5) / float(th) * WORLD_H
+		for px in range(x0, x1 + 1):
+			var wx := WORLD_MIN_X + (float(px) + 0.5) / float(tw) * WORLD_W
+			var lp := inv * Vector3(wx, c.y, wz)
+			if absf(lp.x) <= hx and absf(lp.z) <= hz:
+				var is_edge := (hx - absf(lp.x) < 0.34) or (hz - absf(lp.z) < 0.34)
+				if is_edge:
+					img.set_pixel(px, py, border_col)
+				else:
+					# Subtle roof ridge highlight across center
+					var ridge := 0.08 if absf(lp.z) < 0.32 else 0.0
+					img.set_pixel(px, py, Color(clampf(fill_col.r + ridge, 0.0, 1.0), clampf(fill_col.g + ridge, 0.0, 1.0), clampf(fill_col.b + ridge, 0.0, 1.0), 1.0))
+
+func _paint_disc_px(img: Image, center_xz: Vector2, r_m: float, fill_col: Color, border_col: Color) -> void:
+	var tw := img.get_width()
+	var th := img.get_height()
+	var x0 := clampi(int(floor((center_xz.x - r_m - 0.3 - WORLD_MIN_X) / WORLD_W * float(tw))), 0, tw - 1)
+	var x1 := clampi(int(ceil((center_xz.x + r_m + 0.3 - WORLD_MIN_X) / WORLD_W * float(tw))), 0, tw - 1)
+	var y0 := clampi(int(floor((center_xz.y - r_m - 0.3 - WORLD_MIN_Z) / WORLD_H * float(th))), 0, th - 1)
+	var y1 := clampi(int(ceil((center_xz.y + r_m + 0.3 - WORLD_MIN_Z) / WORLD_H * float(th))), 0, th - 1)
+	for py in range(y0, y1 + 1):
+		var wz := WORLD_MIN_Z + (float(py) + 0.5) / float(th) * WORLD_H
+		for px in range(x0, x1 + 1):
+			var wx := WORLD_MIN_X + (float(px) + 0.5) / float(tw) * WORLD_W
+			var d := Vector2(wx, wz).distance_to(center_xz)
+			if d <= r_m:
+				img.set_pixel(px, py, fill_col if d <= r_m - 0.22 else border_col)
+
+func _is_indoors() -> bool:
+	return _player != null and bool(_player.get("is_interior_mode"))
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_pulse_time += delta
+	var indoors := _is_indoors()
+	if _map_rect != null:
+		_map_rect.visible = not indoors
+	if not indoors and _player != null and _map_mat != null:
+		var px := _player.global_position.x
+		var pz := _player.global_position.z
+		var u := (px - WORLD_MIN_X) / WORLD_W
+		var v := (pz - WORLD_MIN_Z) / WORLD_H
+		var rad_m := MAP_RADIUS / _px_per_meter
+		_map_mat.set_shader_parameter("uv_center", Vector2(u, v))
+		_map_mat.set_shader_parameter("uv_radius", Vector2(rad_m / WORLD_W, rad_m / WORLD_H))
+		# Keep waypoint flag synced with live player click-to-walk state!
+		if _player.has_method("get_click_target_info"):
+			var info: Dictionary = _player.call("get_click_target_info")
+			_has_flag = bool(info.get("active", false))
+			if _has_flag:
+				_last_flag_xz = info.get("dest_xz", Vector2.ZERO)
+		else:
+			_has_flag = false
+	else:
+		_has_flag = false
+
+	if _overlay_layer != null:
+		_overlay_layer.queue_redraw()
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		var m := event as InputEventMouseMotion
+		var inside := m.position.distance_to(MAP_CENTER) <= MAP_RADIUS
+		if inside != _hovering_map:
+			_hovering_map = inside
+			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if (inside and not _is_indoors()) else Control.CURSOR_ARROW
+		return
+
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		var inside := mb.position.distance_to(MAP_CENTER) <= MAP_RADIUS + 4.0
+		if not inside:
+			return
+		# Always consume mouse events inside the compass ring so they NEVER leak into 3D world click/zoom!
+		accept_event()
+		if not mb.pressed:
+			return
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_px_per_meter = clampf(_px_per_meter + 0.35, 2.2, 5.2)
+			return
+		if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_px_per_meter = clampf(_px_per_meter - 0.35, 2.2, 5.2)
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT and not _is_indoors() and _player != null:
+			if bool(_player.get("input_locked")):
+				return
+			var delta_px := mb.position - MAP_CENTER
+			var target_xz := Vector2(
+				_player.global_position.x + delta_px.x / _px_per_meter,
+				_player.global_position.z + delta_px.y / _px_per_meter
+			)
+			if _player.has_method("walk_to_minimap_xz"):
+				var res: Dictionary = _player.call("walk_to_minimap_xz", target_xz)
+				if bool(res.get("ok", false)):
+					_has_flag = true
+					_last_flag_xz = res.get("dest_xz", target_xz)
+					AudioManager.confirm()
+
+func _world_to_minimap(world_xz: Vector2, p_xz: Vector2) -> Vector2:
+	return MAP_CENTER + (world_xz - p_xz) * _px_per_meter
+
+func _draw_overlay() -> void:
+	if _overlay_layer == null:
+		return
+	var c := _overlay_layer
+	var indoors := _is_indoors()
+
+	if indoors:
+		# Warm dark interior compass medallion when inside a house/guildhall
+		c.draw_circle(MAP_CENTER, MAP_RADIUS, Color(0.14, 0.11, 0.08, 0.94))
+		c.draw_arc(MAP_CENTER, MAP_RADIUS - 14.0, 0.0, TAU, 48, Color(0.62, 0.48, 0.24, 0.40), 1.5, true)
+		var f := ThemeDB.fallback_font
+		c.draw_string(f, MAP_CENTER + Vector2(-36.0, 5.0), "INDOORS", HORIZONTAL_ALIGNMENT_CENTER, 72.0, 13, Color(0.92, 0.80, 0.50, 0.88))
+	elif _player != null:
+		var p_xz := Vector2(_player.global_position.x, _player.global_position.z)
+		var clip_r := MAP_RADIUS - 5.0
+
+		# 1. Live World Markers (Timber Trees, Harvest Nodes, Mining Veins, Fishing Spots, Campfires, NPCs!)
+		var inters = _player.get("interactables")
+		if inters is Array:
+			# First pass: subtle tree canopy dots so roads/buildings stay dominant
+			for item in inters:
+				var k := str(item.get("kind", ""))
+				if k != "timber_tree":
+					continue
+				var mp := _world_to_minimap(item["pos_xz"], p_xz)
+				if mp.distance_to(MAP_CENTER) > clip_r:
+					continue
+				if bool(item.get("is_felled", false)):
+					c.draw_circle(mp, 2.0, Color(0.56, 0.42, 0.26, 0.85))
+				else:
+					c.draw_circle(mp, 3.3, Color(0.10, 0.24, 0.10, 0.85))
+					c.draw_circle(mp, 2.3, Color(0.20, 0.46, 0.18, 0.92))
+
+			# Second pass: resource nodes, campfires, fishing spots, NPCs!
+			for item in inters:
+				var k := str(item.get("kind", ""))
+				if k == "timber_tree" or k == "door" or k == "bench":
+					continue
+				if not bool(item.get("active", true)):
+					continue
+				var mp := _world_to_minimap(item["pos_xz"], p_xz)
+				if mp.distance_to(MAP_CENTER) > clip_r:
+					continue
+				if k == "npc" or bool(item.get("is_npc", false)):
+					c.draw_circle(mp, 4.2, Color(0.18, 0.11, 0.04, 0.95))
+					c.draw_circle(mp, 3.0, Color(1.0, 0.86, 0.26, 1.0))
+				elif k == "fishing":
+					var pr := 4.8 + sin(_pulse_time * 3.4) * 1.4
+					c.draw_arc(mp, pr, 0.0, TAU, 16, Color(0.50, 0.94, 1.0, 0.72), 1.3, true)
+					c.draw_circle(mp, 3.4, Color(0.08, 0.28, 0.42, 0.95))
+					c.draw_circle(mp, 2.4, Color(0.38, 0.90, 1.0, 1.0))
+				elif k == "mining_vein":
+					var d_pts := PackedVector2Array([
+						mp + Vector2(0.0, -4.2), mp + Vector2(4.2, 0.0),
+						mp + Vector2(0.0, 4.2), mp + Vector2(-4.2, 0.0),
+					])
+					c.draw_colored_polygon(d_pts, Color(0.14, 0.18, 0.24, 0.95))
+					var d_in := PackedVector2Array([
+						mp + Vector2(0.0, -2.8), mp + Vector2(2.8, 0.0),
+						mp + Vector2(0.0, 2.8), mp + Vector2(-2.8, 0.0),
+					])
+					c.draw_colored_polygon(d_in, Color(0.72, 0.86, 0.96, 1.0))
+				elif k == "harvest_node":
+					c.draw_circle(mp, 3.5, Color(0.08, 0.24, 0.10, 0.92))
+					c.draw_circle(mp, 2.4, Color(0.46, 0.94, 0.42, 1.0))
+				elif k == "cooking_fire":
+					var fl := 0.85 + 0.15 * sin(_pulse_time * 9.0)
+					c.draw_circle(mp, 4.6 * fl, Color(0.35, 0.10, 0.02, 0.90))
+					c.draw_circle(mp, 3.2 * fl, Color(1.0, 0.56, 0.14, 1.0))
+					c.draw_circle(mp, 1.5, Color(1.0, 0.94, 0.54, 1.0))
+
+		# 2. Wildkin Follower subtle dot
+		var froot = _player.get("_follower_root")
+		if froot is Node3D and (froot as Node3D).visible:
+			var fpos := (froot as Node3D).global_position
+			var fmp := _world_to_minimap(Vector2(fpos.x, fpos.z), p_xz)
+			if fmp.distance_to(MAP_CENTER) <= clip_r:
+				c.draw_circle(fmp, 3.2, Color(0.10, 0.20, 0.14, 0.92))
+				c.draw_circle(fmp, 2.1, Color(0.68, 0.98, 0.82, 1.0))
+
+		# 3. Active Click-to-Walk Destination Flag (classic red & gold pennant!)
+		if _has_flag:
+			var fmp := _world_to_minimap(_last_flag_xz, p_xz)
+			var clamped := false
+			var off := fmp - MAP_CENTER
+			if off.length() > clip_r - 4.0:
+				fmp = MAP_CENTER + off.normalized() * (clip_r - 4.0)
+				clamped = true
+			var ring_r := 4.5 + sin(_pulse_time * 6.5) * 1.5
+			c.draw_arc(fmp, ring_r, 0.0, TAU, 18, Color(1.0, 0.86, 0.30, 0.85), 1.5, true)
+			if not clamped:
+				# Crisp dark-outlined flagpole + crimson pennant right on destination!
+				c.draw_line(fmp + Vector2(0.0, 1.0), fmp + Vector2(0.0, -13.0), Color(0.16, 0.10, 0.05, 0.95), 3.0, true)
+				c.draw_line(fmp + Vector2(0.0, 1.0), fmp + Vector2(0.0, -12.5), Color(1.0, 0.88, 0.44, 1.0), 1.4, true)
+				var pen := PackedVector2Array([
+					fmp + Vector2(0.5, -13.0),
+					fmp + Vector2(10.5, -9.5),
+					fmp + Vector2(0.5, -6.0),
+				])
+				c.draw_colored_polygon(pen, Color(0.92, 0.22, 0.18, 1.0))
+				c.draw_polyline(PackedVector2Array([pen[0], pen[1], pen[2], pen[0]]), Color(0.28, 0.06, 0.04, 0.95), 1.1, true)
+			else:
+				c.draw_circle(fmp, 4.0, Color(0.94, 0.24, 0.18, 1.0))
+				c.draw_circle(fmp, 2.0, Color(1.0, 0.90, 0.44, 1.0))
+
+		# 4. Player Position Marker (Dead Center — crisp Solara ivory-gold directional chevron!)
+		var yaw := 0.0
+		if _player.has_method("get_facing_yaw"):
+			yaw = float(_player.call("get_facing_yaw"))
+		# Godot yaw: atan2(dx, dz), so heading vector in screen XZ is (sin(yaw), cos(yaw))
+		var fwd := Vector2(sin(yaw), cos(yaw)).normalized()
+		var right := Vector2(-fwd.y, fwd.x)
+		var p_outer := PackedVector2Array([
+			MAP_CENTER + fwd * 8.0,
+			MAP_CENTER - fwd * 5.2 + right * 5.8,
+			MAP_CENTER - fwd * 2.2,
+			MAP_CENTER - fwd * 5.2 - right * 5.8,
+		])
+		var p_inner := PackedVector2Array([
+			MAP_CENTER + fwd * 6.0,
+			MAP_CENTER - fwd * 3.8 + right * 4.0,
+			MAP_CENTER - fwd * 1.4,
+			MAP_CENTER - fwd * 3.8 - right * 4.0,
+		])
+		c.draw_colored_polygon(p_outer, Color(0.14, 0.09, 0.04, 0.98))
+		c.draw_colored_polygon(p_inner, Color(1.0, 0.97, 0.84, 1.0))
+
+	# 5. Ornate Bronze & Solara-Gold Double Compass Bezel Ring (matches our Tab Dock & Tool Belt!)
+	c.draw_arc(MAP_CENTER, MAP_RADIUS + 5.5, 0.0, TAU, 72, Color(0.08, 0.06, 0.04, 0.88), 7.5, true)
+	c.draw_arc(MAP_CENTER, MAP_RADIUS + 4.0, 0.0, TAU, 72, Color(0.88, 0.70, 0.34, 1.0), 2.8, true)
+	c.draw_arc(MAP_CENTER, MAP_RADIUS + 0.5, 0.0, TAU, 72, Color(0.42, 0.30, 0.14, 0.95), 2.2, true)
+	c.draw_arc(MAP_CENTER, MAP_RADIUS - 1.2, 0.0, TAU, 72, Color(1.0, 0.88, 0.48, 0.45), 1.0, true)
+
+	# 8 subtle cardinal & intercardinal compass tick pips around the bronze bezel
+	for i in range(8):
+		var a := float(i) * PI * 0.25
+		var is_card := (i % 2 == 0)
+		var r0 := MAP_RADIUS + (1.5 if is_card else 2.2)
+		var r1 := MAP_RADIUS + (6.2 if is_card else 5.0)
+		var p0 := MAP_CENTER + Vector2(cos(a), sin(a)) * r0
+		var p1 := MAP_CENTER + Vector2(cos(a), sin(a)) * r1
+		c.draw_line(p0, p1, Color(1.0, 0.88, 0.46, 0.92 if is_card else 0.55), 2.0 if is_card else 1.2, true)
