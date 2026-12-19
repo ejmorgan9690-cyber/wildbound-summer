@@ -4401,9 +4401,9 @@ func _spawn_campfire_instance(fire_id: String, pos_xz: Vector2, log_id: String, 
 		"label": "Cook at %s" % station_title,
 		"pos_xz": pos_xz,
 		"pos_y": gy,
-		"walk_xz": pos_xz + Vector2(0.0, 1.48),
+		"walk_xz": pos_xz,
 		"ring_xz": pos_xz,
-		"click_radius": 1.85 if is_permanent else 1.55,
+		"click_radius": 1.85 if is_permanent else 1.60,
 	}
 	player.interactables.append(inter_dict)
 
@@ -4426,6 +4426,18 @@ func _spawn_campfire_instance(fire_id: String, pos_xz: Vector2, log_id: String, 
 	}
 	_campfires[fire_id] = cf_data
 	return cf_data
+
+func _is_on_wooden_bridge(pxz: Vector2) -> bool:
+	# Exact oriented deck bounds matching both +-42 deg wooden bridges in VillagePathfinder!
+	for bspec in [[Vector2(-11.2, 10.4), deg_to_rad(42.0)], [Vector2(11.2, 10.4), deg_to_rad(-42.0)]]:
+		var c: Vector2 = bspec[0]
+		var r: float = float(bspec[1])
+		var dx := Vector2(cos(r), -sin(r))
+		var dz := Vector2(sin(r), cos(r))
+		var rel := pxz - c
+		if absf(rel.dot(dx)) <= 5.5 and absf(rel.dot(dz)) <= 1.85:
+			return true
+	return false
 
 func _on_light_fire_requested(log_id: String) -> void:
 	if player == null or not is_instance_valid(player):
@@ -4451,9 +4463,12 @@ func _on_light_fire_requested(log_id: String) -> void:
 			_on_stoke_fire_requested(fid, log_id)
 			return
 
-	# Prevent lighting inside river water, on unwalkable spots, or directly blocking a building doorway!
+	# Prevent lighting inside river water, on wooden bridge planks, or directly blocking a building doorway!
 	if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(pxz.x, pxz.y):
 		hud.show_toast("You can't light a campfire in the river! Step onto dry ground first.")
+		return
+	if _is_on_wooden_bridge(pxz):
+		hud.show_toast("You can't light a campfire on a wooden bridge! Step onto the grassy bank first.")
 		return
 	for d in GameState.BUILDING_DOORS:
 		var dxz: Vector2 = d["door_xz"]
@@ -4468,8 +4483,6 @@ func _on_light_fire_requested(log_id: String) -> void:
 		_stop_woodcutting()
 	if not _active_harvest_node_id.is_empty():
 		_stop_harvesting()
-	if _cook_active:
-		_stop_cooking()
 	if not _active_mining_spot_id.is_empty():
 		_stop_mining()
 	if _cook_active:
@@ -4508,6 +4521,8 @@ func _on_light_fire_requested(log_id: String) -> void:
 func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 	if not _campfires.has(fire_id) or not GameState.CAMPFIRE_FUEL_DB.has(log_id):
 		return
+	if _cook_active:
+		_stop_cooking()
 	if int(GameState.inventory.get(log_id, 0)) <= 0:
 		hud.show_toast("No %s left to stoke the fire!" % str(GameState.ITEMS_DB.get(log_id, {}).get("name", "Logs")))
 		return
@@ -4524,16 +4539,26 @@ func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 
 	var cf: Dictionary = _campfires[fire_id]
 	var now_s := Time.get_ticks_msec() / 1000.0
-	cf["fuel_id"] = log_id
-	cf["fuel_bonus"] = float(fuel.get("cook_bonus", 0.0))
-	cf["speed_mult"] = float(fuel.get("speed_mult", 1.0))
+	var new_bonus := float(fuel.get("cook_bonus", 0.0))
+	var new_speed := float(fuel.get("speed_mult", 1.0))
+	var upgraded := new_bonus >= float(cf.get("fuel_bonus", 0.0))
+	if upgraded:
+		cf["fuel_id"] = log_id
+		cf["fuel_bonus"] = new_bonus
+		cf["speed_mult"] = maxf(float(cf.get("speed_mult", 1.0)), new_speed)
+		if not bool(cf["is_permanent"]):
+			cf["title"] = str(fuel["name"])
+			var inter_d: Dictionary = cf.get("interactable", {})
+			if not inter_d.is_empty():
+				inter_d["label"] = "Cook at %s" % str(cf["title"])
 	if bool(cf["is_permanent"]):
-		cf["stoked_until"] = now_s + float(fuel.get("burn_s", 120.0))
+		cf["stoked_until"] = minf(now_s + 900.0, maxf(float(cf.get("stoked_until", now_s)), now_s) + float(fuel.get("burn_s", 120.0)))
 	else:
-		cf["expires_at"] = maxf(float(cf["expires_at"]), now_s) + float(fuel.get("burn_s", 90.0))
+		cf["expires_at"] = minf(now_s + 900.0, maxf(float(cf["expires_at"]), now_s) + float(fuel.get("burn_s", 90.0)))
 	var flt: OmniLight3D = cf.get("light", null)
 	if flt != null and is_instance_valid(flt):
-		flt.light_color = fuel.get("flame_col", Color(1.0, 0.62, 0.20))
+		if upgraded:
+			flt.light_color = fuel.get("flame_col", Color(1.0, 0.62, 0.20))
 		flt.light_energy = 2.35
 	_spawn_cooking_burst_fx(cf["pos_xz"], fuel.get("flame_col", Color(1.0, 0.65, 0.22)), false)
 	hud.show_toast("Stoked the fire with %s (+%d%% cook mastery, %.2fx speed)!" % [str(GameState.ITEMS_DB[log_id]["name"]), int(round(float(cf["fuel_bonus"]) * 100.0)), float(cf["speed_mult"])])
@@ -4542,6 +4567,8 @@ func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 func _open_campfire_cooking(fire_id: String) -> void:
 	if not _campfires.has(fire_id):
 		return
+	if _cook_active:
+		_stop_cooking()
 	var cf: Dictionary = _campfires[fire_id]
 	player.face_toward_xz(cf["pos_xz"])
 	var now_s := Time.get_ticks_msec() / 1000.0

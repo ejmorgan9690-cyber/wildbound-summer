@@ -2927,6 +2927,33 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 						open_shop_modal(shop_title, stock_ids, "sell")
 				)
 				hbh.add_child(hbbtn)
+		elif is_bakery_shop:
+			var cook_sum := GameState.get_cooked_summary()
+			if int(cook_sum["count"]) > 0:
+				var cbulk_bar := PanelContainer.new()
+				cbulk_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.24, 0.14, 0.08, 0.96), Color(0.98, 0.72, 0.30), 10, 2))
+				_window_body.add_child(cbulk_bar)
+				_window_body.move_child(cbulk_bar, grid.get_index())
+				var cbh := HBoxContainer.new()
+				cbh.add_theme_constant_override("separation", 12)
+				cbulk_bar.add_child(cbh)
+				var cbl := Label.new()
+				cbl.text = "Quick Sell Cooked Dishes: %d Campfire Meals & Potions (Total payout: %d G)" % [int(cook_sum["count"]), int(cook_sum["gold"])]
+				cbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				cbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+				cbl.add_theme_font_size_override("font_size", 13)
+				cbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78))
+				cbh.add_child(cbl)
+				var cbbtn := _make_btn("Sell All Dishes (+%dG)" % int(cook_sum["gold"]), Color(0.56, 0.28, 0.10))
+				cbbtn.custom_minimum_size = Vector2(180, 34)
+				cbbtn.pressed.connect(func():
+					var res := GameState.sell_all_cooked()
+					if int(res["count"]) > 0:
+						_play_xp_chime(true)
+						show_toast("Sold %d cooked dishes to Baker Talia for %d G!" % [int(res["count"]), int(res["gold"])])
+						open_shop_modal(shop_title, stock_ids, "sell")
+				)
+				cbh.add_child(cbbtn)
 		elif GameState.caught_fish.size() > 0:
 			var tip_bar := PanelContainer.new()
 			tip_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.16, 0.14, 0.10, 0.92), Color(0.68, 0.56, 0.30), 10, 1))
@@ -3361,10 +3388,12 @@ func set_woodcutting_dock(active: bool, tree_name: String = "", axe_name: String
 	_wc_title_lbl.text = "%s • WOODCUTTING LV. %d" % [tree_name.to_upper(), wc_lvl]
 	if not axe.is_empty():
 		var tdef: Dictionary = GameState.TIMBER_TREE_DB.get(tree_species_id, {})
-		var succ_pct := int(round(GameState.get_woodcutting_success_chance(wc_lvl, axe, tdef) * 100.0))
-		var dbl_pct := int(round(GameState.get_woodcutting_double_chance(wc_lvl, axe) * 100.0))
+		var wc_fb := GameState.get_food_buff_bonus("woodcutting")
+		var succ_pct := int(round(clampf(GameState.get_woodcutting_success_chance(wc_lvl, axe, tdef) + wc_fb * 0.5, 0.05, 0.99) * 100.0))
+		var dbl_pct := int(round(clampf(GameState.get_woodcutting_double_chance(wc_lvl, axe) + wc_fb * 0.6, 0.0, 0.65) * 100.0))
 		var cache_pct := GameState.get_woodcutting_cache_chance(wc_lvl, axe) * 100.0
-		_wc_axe_lbl.text = "%s (T%d) • %d%% Chop • %d%% 2x • %.1f%% Cache" % [str(axe.get("name", axe_name)), int(axe.get("tier", 1)), succ_pct, dbl_pct, cache_pct]
+		var btag := " ★Buff" if wc_fb > 0.0 else ""
+		_wc_axe_lbl.text = "%s (T%d) • %d%% Chop • %d%% 2x • %.1f%% Cache%s" % [str(axe.get("name", axe_name)), int(axe.get("tier", 1)), succ_pct, dbl_pct, cache_pct, btag]
 	else:
 		_wc_axe_lbl.text = "Active Tool: %s" % axe_name
 	_wc_progress_bar.value = clampf(progress, 0.0, 1.0)
@@ -3449,10 +3478,12 @@ func set_harvesting_dock(active: bool, node_name: String = "", sickle_name: Stri
 	_harv_title_lbl.text = "%s • HARVESTING LV. %d" % [node_name.to_upper(), h_lvl]
 	if not sickle.is_empty():
 		var ndef: Dictionary = GameState.HARVEST_NODE_DB.get(node_species_id, {})
-		var succ_pct := int(round(GameState.get_harvesting_success_chance(h_lvl, sickle, ndef) * 100.0))
-		var dbl_pct := int(round(GameState.get_harvesting_double_chance(h_lvl, sickle) * 100.0))
-		var rare_pct := GameState.get_harvesting_rare_chance(h_lvl, sickle) * 100.0
-		_harv_sickle_lbl.text = "%s (T%d) • %d%% Gather • %d%% 2x • %.1f%% Rare" % [str(sickle.get("name", sickle_name)), int(sickle.get("tier", 1)), succ_pct, dbl_pct, rare_pct]
+		var harv_fb := GameState.get_food_buff_bonus("harvesting")
+		var succ_pct := int(round(clampf(GameState.get_harvesting_success_chance(h_lvl, sickle, ndef) + harv_fb * 0.5, 0.05, 0.99) * 100.0))
+		var dbl_pct := int(round(clampf(GameState.get_harvesting_double_chance(h_lvl, sickle) + harv_fb * 0.6, 0.0, 0.65) * 100.0))
+		var rare_pct := clampf(GameState.get_harvesting_rare_chance(h_lvl, sickle) + harv_fb * 0.40, 0.0, 0.35) * 100.0
+		var btag := " ★Buff" if harv_fb > 0.0 else ""
+		_harv_sickle_lbl.text = "%s (T%d) • %d%% Gather • %d%% 2x • %.1f%% Rare%s" % [str(sickle.get("name", sickle_name)), int(sickle.get("tier", 1)), succ_pct, dbl_pct, rare_pct, btag]
 	else:
 		_harv_sickle_lbl.text = "Active Tool: %s" % sickle_name
 	_harv_progress_bar.value = clampf(progress, 0.0, 1.0)
@@ -3537,10 +3568,12 @@ func set_mining_dock(active: bool, vein_name: String = "", pick_name: String = "
 	_mine_title_lbl.text = "%s • MINING LV. %d" % [vein_name.to_upper(), m_lvl]
 	if not pick.is_empty():
 		var odef: Dictionary = GameState.MINING_ORE_DB.get(ore_species_id, {})
-		var succ_pct := int(round(GameState.get_mining_success_chance(m_lvl, pick, odef) * 100.0))
-		var dbl_pct := int(round(GameState.get_mining_double_chance(m_lvl, pick) * 100.0))
-		var gem_pct := GameState.get_mining_gem_chance(m_lvl, pick) * 100.0
-		_mine_pick_lbl.text = "%s (T%d) • %d%% Mine • %d%% 2x • %.1f%% Gem" % [str(pick.get("name", pick_name)), int(pick.get("tier", 1)), succ_pct, dbl_pct, gem_pct]
+		var mine_fb := GameState.get_food_buff_bonus("mining")
+		var succ_pct := int(round(clampf(GameState.get_mining_success_chance(m_lvl, pick, odef) + mine_fb * 0.5, 0.05, 0.99) * 100.0))
+		var dbl_pct := int(round(clampf(GameState.get_mining_double_chance(m_lvl, pick) + mine_fb * 0.6, 0.0, 0.65) * 100.0))
+		var gem_pct := clampf(GameState.get_mining_gem_chance(m_lvl, pick) + mine_fb * 0.40, 0.0, 0.35) * 100.0
+		var btag := " ★Buff" if mine_fb > 0.0 else ""
+		_mine_pick_lbl.text = "%s (T%d) • %d%% Mine • %d%% 2x • %.1f%% Gem%s" % [str(pick.get("name", pick_name)), int(pick.get("tier", 1)), succ_pct, dbl_pct, gem_pct, btag]
 	else:
 		_mine_pick_lbl.text = "Active Tool: %s" % pick_name
 	_mine_progress_bar.value = clampf(progress, 0.0, 1.0)

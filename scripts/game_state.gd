@@ -2222,6 +2222,45 @@ func sell_all_mining() -> Dictionary:
 	state_changed.emit()
 	return {"count": count, "gold": total_g}
 
+func get_cooked_summary() -> Dictionary:
+	var count := 0
+	var total_gold := 0
+	for item_id in inventory.keys():
+		var qty := int(inventory[item_id])
+		if qty <= 0 or not ITEMS_DB.has(item_id):
+			continue
+		var meta: Dictionary = ITEMS_DB[item_id]
+		if bool(meta.get("cooked_food", false)) or str(meta.get("kind", "")) == "food":
+			var sv := int(meta.get("sell", 0))
+			if sv > 0:
+				count += qty
+				total_gold += sv * qty
+	return {"count": count, "gold": total_gold}
+
+func sell_all_cooked() -> Dictionary:
+	var count := 0
+	var total_g := 0
+	var to_erase: Array[String] = []
+	for item_id in inventory.keys():
+		var qty := int(inventory[item_id])
+		if qty <= 0 or not ITEMS_DB.has(item_id):
+			continue
+		var meta: Dictionary = ITEMS_DB[item_id]
+		if bool(meta.get("cooked_food", false)) or str(meta.get("kind", "")) == "food":
+			var sv := int(meta.get("sell", 0))
+			if sv > 0:
+				count += qty
+				total_g += sv * qty
+				to_erase.append(str(item_id))
+	if count <= 0:
+		return {"count": 0, "gold": 0}
+	for cid in to_erase:
+		inventory.erase(cid)
+	gold += total_g
+	save_game()
+	state_changed.emit()
+	return {"count": count, "gold": total_g}
+
 func get_kael_starter_species() -> String:
 	match starter_species:
 		"blazeling": return "finspark"
