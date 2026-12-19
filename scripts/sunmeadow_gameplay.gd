@@ -179,6 +179,8 @@ func _populate_zone_content() -> void:
 func _upgrade_world_prop_grounding_and_cleanup() -> void:
 	# 1. Strip ALL legacy low-poly 3D triangular grass cone meshes ("RootedGrassTufts") across the entire scene!
 	_hide_legacy_triangle_grass_recursive(self)
+	# 1B. Fix mipmap + anisotropic filtering & wood-grain UV scale on ALL farmland fences & bridges (eliminates wavy moire blur!)
+	_upgrade_farmland_and_bridge_materials()
 
 	# 2. Upgrade legacy low-res scene sprites (Oak, Pine, Sunapple, Boulder) to crisp HD while preserving exact world meters!
 	var legacy_heights := {
@@ -224,6 +226,40 @@ func _hide_legacy_triangle_grass_recursive(node: Node) -> void:
 			ch.queue_free()
 		else:
 			_hide_legacy_triangle_grass_recursive(ch)
+
+func _upgrade_farmland_and_bridge_materials() -> void:
+	var shared_fence_mat: StandardMaterial3D = null
+	for grp_name in ["Farmlands", "Bridges"]:
+		var grp := get_node_or_null(grp_name)
+		if grp == null:
+			continue
+		var stack: Array[Node] = [grp]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is MeshInstance3D:
+				var mi := cur as MeshInstance3D
+				var mat := mi.material_override as StandardMaterial3D
+				if mat != null:
+					var atex := mat.albedo_texture
+					var rp := atex.resource_path if atex != null else ""
+					if grp_name == "Farmlands" and (rp.ends_with("tex-wood-timber.jpg") or "Fence" in mi.name or "Rail" in mi.name):
+						if shared_fence_mat == null:
+							shared_fence_mat = StandardMaterial3D.new()
+							shared_fence_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
+							shared_fence_mat.albedo_color = Color(0.84, 0.72, 0.56)
+							shared_fence_mat.uv1_scale = Vector3(0.45, 0.45, 0.45) # Broad calm wood grain — ZERO wavy moire shimmer!
+							shared_fence_mat.roughness = 0.92
+							shared_fence_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+							shared_fence_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						mi.material_override = shared_fence_mat
+					else:
+						if not rp.is_empty():
+							var crisp := GameState.load_crisp_tex(rp)
+							if crisp != null:
+								mat.albedo_texture = crisp
+						mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			for c in cur.get_children():
+				stack.append(c)
 
 func _ground_hillside_prop_node(holder: Node3D, add_base_foliage: bool) -> void:
 	var sp := holder.get_node_or_null("Sprite") as Sprite3D
