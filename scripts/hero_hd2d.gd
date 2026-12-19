@@ -41,10 +41,10 @@ const CHOP_FIST_PX := [
 	Vector2(67.0, 207.5),  # Frame 3: Low-SW follow-through
 ]
 const CHOP_UP_FIST_PX := [
-	Vector2(65.3, 185.3),  # Frame 0: Back-view ready stance
-	Vector2(88.3, 343.0),  # Frame 1: High right wind-up
-	Vector2(107.5, 325.6), # Frame 2: Forward North impact strike
-	Vector2(75.5, 210.2),  # Frame 3: Waist follow-through
+	Vector2(67.4, 177.7),  # Frame 0: Back-view ready stance (exact curled palm center)
+	Vector2(81.0, 353.0),  # Frame 1: High right wind-up (exact curled palm center, NOT forearm!)
+	Vector2(112.0, 332.0), # Frame 2: Forward North impact strike (exact curled palm center)
+	Vector2(84.0, 206.0),  # Frame 3: Waist follow-through (exact curled palm center)
 ]
 const CHOP_DOWN_FIST_PX := [
 	Vector2(-73.5, 222.8), # Frame 0: Front-view ready stance
@@ -1236,30 +1236,34 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 
 			if sdir == "up":
 				# Facing NORTH (back view): true 3D forward-North cleave straight into the tree trunk ahead!
+				# Grip sits at the natural lower-handle base (114, 116) so the shaft NEVER stabs down past his elbow!
 				var cup: Vector2 = CHOP_UP_FIST_PX[f_idx]
 				fist_x = cup.x * px_m
 				fist_y = cup.y * px_m
+				if not is_pick_mode:
+					axe_grip_x = 114.0
+					axe_grip_y = 116.0
 				tool_flip = false
 				use_3d_plane = true
-				yaw_deg = 128.0 # Local +X (blade & forward impact) points (-0.62, 0, -0.79) = STRAIGHT NORTH-INWARD INTO TRUNK with bold readable silhouette!
-				chop_z = 0.012 # Right at his fist plane; blade naturally extends -Z away from camera INTO the tree!
+				yaw_deg = 142.0 # Bold, wide 3/4 axe silhouette aiming North-Inward (-0.79 X, -0.62 Z) straight into the trunk!
+				chop_z = 0.012 # Right at his fist plane; blade extends -Z away from camera INTO the tree!
 				c_fg_path = TEX_CHOP_UP_FG
 				c_fg_flip = false
 				c_show_fg = true
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-26.0, -14.0, u0) # Ready: held comfortably forward-inward aimed North at trunk
+					swing_deg = lerpf(-26.0, -18.0, u0) # Ready: held comfortably forward-inward aimed North at trunk
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(-10.0, 4.0, eu1) # Wind-up: lifts straight high through his vertical fist (ZERO awkward sideways flip across wrist!)
+					swing_deg = lerpf(-12.0, 14.0, eu1) # Wind-up: lifts high & clean out of his closed palm (pommel tucked neatly behind forearm!)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-28.0, -76.0, snap) # IMPACT: powerful forward-North cleave straight into the tree trunk!
+					swing_deg = lerpf(-22.0, -64.0, snap) # IMPACT: powerful forward-North cleave straight into the tree trunk!
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-44.0, -22.0, u3) # Follow-through: settles forward-North cleanly beside trunk (never peeks behind left shoulder!)
+					swing_deg = lerpf(-44.0, -24.0, u3) # Follow-through: settles forward-North cleanly beside trunk!
 			elif sdir == "down":
 				# Facing SOUTH (front view): exact 180-deg mirror — blade aims SOUTH (+Z) directly into target in front of hero!
 				var cdn: Vector2 = CHOP_DOWN_FIST_PX[f_idx]
