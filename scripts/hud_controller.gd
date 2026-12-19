@@ -1204,6 +1204,67 @@ func _spawn_local_overhead_pop(screen_center: Vector2, icon_tex: Texture2D, text
 	tw.tween_property(holder, "modulate:a", 0.0, 0.42).set_delay(1.02)
 	tw.chain().tween_callback(holder.queue_free)
 
+func _spawn_levelup_overhead_banner(screen_center: Vector2, icon_tex: Texture2D, skill_name: String, new_level: int) -> void:
+	if _xp_float_layer == null:
+		return
+	var banner := PanelContainer.new()
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.11, 0.09, 0.05, 0.88)
+	sb.border_color = Color(1.0, 0.86, 0.34, 0.96)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 16
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	sb.shadow_color = Color(0.95, 0.72, 0.16, 0.45)
+	sb.shadow_size = 10
+	banner.add_theme_stylebox_override("panel", sb)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_child(row)
+
+	if icon_tex != null:
+		var ic := TextureRect.new()
+		ic.texture = icon_tex
+		ic.custom_minimum_size = Vector2(28, 28)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(ic)
+
+	var text_str := "★  %s LV. %d!  ★" % [skill_name.to_upper(), new_level]
+	var lbl := Label.new()
+	lbl.text = text_str
+	lbl.add_theme_font_size_override("font_size", 20)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.56))
+	lbl.add_theme_color_override("font_outline_color", Color(0.12, 0.06, 0.01, 0.98))
+	lbl.add_theme_constant_override("outline_size", 5)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lbl)
+
+	_xp_float_layer.add_child(banner)
+	var min_sz := banner.get_combined_minimum_size()
+	var est_w := maxf(min_sz.x, float(text_str.length()) * 13.0 + 58.0)
+	var est_h := maxf(min_sz.y, 40.0)
+	banner.position = Vector2(screen_center.x - est_w * 0.5, screen_center.y - est_h * 0.5)
+	banner.pivot_offset = Vector2(est_w * 0.5, est_h * 0.5)
+	banner.scale = Vector2(0.55, 0.55)
+	banner.modulate.a = 0.0
+
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(banner, "modulate:a", 1.0, 0.18)
+	tw.tween_property(banner, "scale", Vector2(1.14, 1.14), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(banner, "scale", Vector2.ONE, 0.22).set_delay(0.22)
+	tw.tween_property(banner, "position:y", banner.position.y - 68.0, 2.75).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(banner, "modulate:a", 0.0, 0.65).set_delay(2.05)
+	tw.chain().tween_callback(banner.queue_free)
+
 func _show_mini_xp_tracker(skill_id: String) -> void:
 	if _xp_tracker_panel == null or not GameState.skills.has(skill_id):
 		return
@@ -3166,20 +3227,15 @@ func _build_levelup_banner() -> void:
 func _on_skill_leveled_up(skill_id: String, new_level: int) -> void:
 	var sk_name: String = str(GameState.skills[skill_id]["name"])
 	_play_levelup_fanfare()
-	# Public 3D world celebration aura around the hero (visible to everyone in the world!)
+	# Public 3D world golden sparkle celebration aura around the hero!
 	if _local_player != null and is_instance_valid(_local_player) and _local_player.has_method("play_world_levelup_celebration"):
 		_local_player.play_world_levelup_celebration(skill_id, new_level)
-	if _levelup_icon != null:
-		_levelup_icon.texture = _get_skill_icon(skill_id)
-	_levelup_title.text = "%s LEVEL %d!" % [sk_name.to_upper(), new_level]
-	_levelup_desc.text = "Congratulations! Your %s skill has reached Level %d!" % [sk_name, new_level]
-	# Brief 0.45s beat so the player watches the magical golden sparkle swirl burst around their hero first!
-	var tw := create_tween()
-	tw.tween_interval(0.45)
-	tw.tween_callback(func():
-		_levelup_panel.visible = true
-		_set_modal_open(true)
-	)
+	# Non-blocking floating golden Level-Up banner right above the player's head (fades out cleanly, ZERO popup modal!)
+	if _levelup_panel != null:
+		_levelup_panel.visible = false
+	var head_s := _get_local_head_screen_pos()
+	_spawn_levelup_overhead_banner(head_s + Vector2(0.0, -54.0), _get_skill_icon(skill_id), sk_name, new_level)
+	_show_mini_xp_tracker(skill_id)
 
 # ==============================================================================
 # CONTINUOUS MMO FISHING DOCK (Upper-Center — Cast Once, Percentage-Based Bites!)

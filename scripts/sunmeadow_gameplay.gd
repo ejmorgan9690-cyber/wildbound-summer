@@ -352,9 +352,9 @@ func _check_zone_gate_transitions() -> void:
 		return
 	if hud != null and hud._battle_active:
 		return
-	# Walk North out of Sunmeadow Village along the northern forest road -> Route 1: Whispering Timberland!
-	if player.global_position.z <= -36.0 and absf(player.global_position.x) <= 6.8:
-		_transition_to_zone("route1_timberland", Vector3(0.2, 0.0, 41.2), "north")
+	# Walk North right through the Sunmeadow North Gatehouse Archway -> Route 1: Whispering Timberland!
+	if player.global_position.z <= -36.6 and absf(player.global_position.x + 0.2) <= 3.4:
+		_transition_to_zone("route1_timberland", Vector3(0.0, 0.0, 38.6), "north")
 
 func _transition_to_zone(target_zone_id: String, spawn_pos: Vector3, facing: String = "north") -> void:
 	if _zone_transitioning:
@@ -377,11 +377,129 @@ func _transition_to_zone(target_zone_id: String, spawn_pos: Vector3, facing: Str
 	# Pop up the official Wildbound Key-Art Loading Screen immediately & threaded-load the destination zone!
 	GameState.transition_to_zone_with_loading(target_zone_id, spawn_pos, facing)
 
+func _spawn_cliff_ridge_segment(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float, flip_h: bool = false, tint: Color = Color(0.98, 0.95, 0.89, 1.0)) -> Node3D:
+	var ctex := GameState.load_crisp_tex("res://assets/sprites/prop-mossy-cliff-ridge.png")
+	if ctex == null:
+		return null
+	var gy := _sample_ground_y(pos_xz.x, clampf(pos_xz.y, -41.5, 41.5))
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = ctex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(ctex.get_height()))
+	sp.offset = Vector2(-float(ctex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
+	sp.position = Vector3(0.0, -0.32, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.40
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = tint
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+	return holder
+
+func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float = 8.4) -> Node3D:
+	var gtex := GameState.load_crisp_tex("res://assets/sprites/prop-village-gatehouse-arch.png")
+	if gtex == null:
+		return null
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = gtex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(gtex.get_height()))
+	sp.offset = Vector2(-float(gtex.get_width()) * 0.5, 0.0)
+	sp.position = Vector3(0.0, -0.18, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.40
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.90, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	# Solid colliders strictly on the LEFT and RIGHT stone pillars — leaving the wide 4.4m central archway 100% open & walkable!
+	var world_w := float(gtex.get_width()) * sp.pixel_size
+	var pillar_off := world_w * 0.345
+	for side_s in [-1.0, 1.0]:
+		var sb := StaticBody3D.new()
+		sb.name = "GatePillarCol_%s" % ("L" if side_s < 0.0 else "R")
+		sb.collision_layer = 2
+		sb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.85
+		cyl.height = 4.0
+		cs.shape = cyl
+		cs.position = Vector3(side_s * pillar_off, 2.0, 0.0)
+		sb.add_child(cs)
+		holder.add_child(sb)
+
+	# Warm Dusk/Night glowing hanging iron lanterns tucked right inside the stone arch!
+	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
+	for lu in [0.330, 0.670]:
+		var lu_f: float = float(lu)
+		var lx_px: float = lu_f * float(gtex.get_width())
+		var ly_px := (1.0 - 0.578) * float(gtex.get_height())
+		var local_pt := Vector3((sp.offset.x + lx_px) * sp.pixel_size, (sp.offset.y + ly_px) * sp.pixel_size, 0.0)
+		var world_pt := sp.to_global(local_pt) + cam_ray * 0.16
+		var local_h := holder.to_local(world_pt)
+
+		var halo := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.24
+		sm.height = 0.48
+		halo.mesh = sm
+		var hmat := StandardMaterial3D.new()
+		hmat.albedo_color = Color(1.0, 0.88, 0.48, 0.78)
+		hmat.emission_enabled = true
+		hmat.emission = Color(1.0, 0.78, 0.34)
+		hmat.emission_energy_multiplier = 2.0
+		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		halo.material_override = hmat
+		halo.position = local_h
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		halo.visible = false
+		holder.add_child(halo)
+
+		var lt := OmniLight3D.new()
+		lt.light_color = Color(1.0, 0.78, 0.40)
+		lt.light_energy = 0.0
+		lt.omni_range = 9.5
+		lt.position = local_h + Vector3(0.0, 0.15, 0.75)
+		lt.shadow_enabled = false
+		holder.add_child(lt)
+
+		_street_lamps.append({
+			"light": lt,
+			"halo": halo,
+			"dusk_e": 1.85,
+			"night_e": 3.40,
+			"phase": pos_xz.x * 0.33 + lu * 9.0,
+		})
+	return holder
+
 func _spawn_sunmeadow_north_trailhead() -> void:
 	var props_root := get_node_or_null("VillageProps")
 	if props_root == null:
 		return
-	var sign_xz := Vector2(3.9, -32.8)
+	var sign_xz := Vector2(3.6, -33.2)
 	var sign_tex := GameState.load_crisp_tex("res://assets/sprites/prop-signpost.png")
 	if sign_tex != null:
 		var gy := _sample_ground_y(sign_xz.x, sign_xz.y)
@@ -406,111 +524,79 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		holder.add_child(sp)
 
-	# Build lush forested vista backdrop beyond the northern border (z = -43..-58) so the northern trail
-	# visibly continues into Whispering Timberland's dense forest canopy — ZERO open blue sky void at the edge!
-	var vista_root := Node3D.new()
-	vista_root.name = "NorthTrailVistaForest"
-	add_child(vista_root)
-	var vista_texs: Array[String] = [
-		"res://assets/sprites/prop-tree-birch-25d.png",
-		"res://assets/sprites/prop-tree-birch-25d.png",
-		"res://assets/sprites/prop-tree-birch-25d.png",
-		"res://assets/sprites/prop-oak-25d.png",
-	]
-	var vrng := RandomNumberGenerator.new()
-	vrng.seed = 77315
-	# Ground skirt extending the green forested hillside seamlessly beyond z = -42 to -60 so no terrain seam ever shows!
+	# HYBRID OPTION 4: Grand Stone-and-Timber Village Gatehouse Archway + Natural Layered Mossy Stone Cliff Ridges!
+	# Zero unchoppable vista trees & zero mismatched road seams — Sunmeadow sits nestled in a cozy rocky valley!
+	var border_root := Node3D.new()
+	border_root.name = "NorthCliffGateBorder"
+	add_child(border_root)
+
+	# Continuous lush meadow skirt tucked cleanly behind the cliff walls so no blue void ever peeks above the ridge!
 	var skirt := MeshInstance3D.new()
 	var sk_pm := PlaneMesh.new()
-	sk_pm.size = Vector2(116.0, 26.0)
+	sk_pm.size = Vector2(124.0, 32.0)
 	skirt.mesh = sk_pm
 	var sk_mat := StandardMaterial3D.new()
 	sk_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-meadow-grass.jpg")
-	sk_mat.albedo_color = Color(0.68, 0.78, 0.52)
-	sk_mat.uv1_scale = Vector3(14.0, 4.0, 1.0)
+	sk_mat.albedo_color = Color(0.62, 0.74, 0.46)
+	sk_mat.uv1_scale = Vector3(15.0, 4.5, 1.0)
 	sk_mat.roughness = 0.96
 	sk_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	skirt.material_override = sk_mat
-	skirt.position = Vector3(0.0, _sample_ground_y(0.0, -42.0) - 0.15, -52.5)
-	skirt.rotation_degrees = Vector3(4.5, 0.0, 0.0)
+	skirt.position = Vector3(0.0, _sample_ground_y(0.0, -42.0) - 0.15, -54.0)
+	skirt.rotation_degrees = Vector3(5.0, 0.0, 0.0)
 	skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	vista_root.add_child(skirt)
+	border_root.add_child(skirt)
 
-	# Seamless feathered dirt trail continuation on the vista hillside so the road blends organically into Whispering Timberland!
-	var rc_tex := GameState.load_crisp_tex("res://assets/textures/tex-trodden-earth.jpg")
-	if rc_tex != null:
-		var rc_src := rc_tex.get_image()
-		if rc_src != null:
-			rc_src.convert(Image.FORMAT_RGBA8)
-			var rw := rc_src.get_width()
-			var rh := rc_src.get_height()
-			for ry in range(rh):
-				var v_frac := float(ry) / maxf(1.0, float(rh - 1))
-				var end_fade := smoothstep(0.0, 0.20, v_frac) * smoothstep(1.0, 0.85, v_frac)
-				for rx in range(rw):
-					var u_frac := float(rx) / maxf(1.0, float(rw - 1))
-					var edge_d := absf(u_frac - 0.5) * 2.0
-					var side_fade := 1.0 - smoothstep(0.52, 0.98, edge_d)
-					var c := rc_src.get_pixel(rx, ry)
-					c.a = clampf(side_fade * end_fade, 0.0, 1.0)
-					rc_src.set_pixel(rx, ry, c)
-			rc_src.generate_mipmaps()
-			var road_cont := MeshInstance3D.new()
-			var rc_pm := PlaneMesh.new()
-			rc_pm.size = Vector2(5.6, 16.5)
-			road_cont.mesh = rc_pm
-			var rc_mat := StandardMaterial3D.new()
-			rc_mat.albedo_texture = ImageTexture.create_from_image(rc_src)
-			rc_mat.albedo_color = Color(0.84, 0.68, 0.50, 1.0)
-			rc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			rc_mat.roughness = 0.96
-			rc_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			road_cont.material_override = rc_mat
-			road_cont.position = Vector3(0.2, _sample_ground_y(0.0, -42.0) + 0.06, -48.6)
-			road_cont.rotation_degrees = Vector3(4.5, 0.0, 0.0)
-			road_cont.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			vista_root.add_child(road_cont)
+	# Grand Sunmeadow North Gatehouse Archway straddling the northern dirt road dead-center at (-0.2, -36.4)!
+	var gate_xz := Vector2(-0.2, -36.4)
+	_spawn_zone_gatehouse_arch(props_root, "SunmeadowNorthGatehouse", gate_xz, 8.4)
 
-	# Dense overlapping woodland canopy framing BOTH sides of the northern road — NEVER placing ANY tree inside the road lane!
-	for vz in [-42.8, -46.8, -51.5, -56.2]:
-		for vxi in range(-9, 10):
-			var vx := float(vxi) * 5.2 + vrng.randf_range(-1.2, 1.2)
-			if absf(vx) < 5.2:
-				continue # NEVER block the northern dirt road!
-			var tp: String = vista_texs[(abs(vxi) + int(absf(vz))) % vista_texs.size()]
-			var ttex := GameState.load_crisp_tex(tp)
-			if ttex == null:
-				continue
-			var vsp := Sprite3D.new()
-			vsp.texture = ttex
-			vsp.centered = false
-			var vh := vrng.randf_range(8.4, 11.2)
-			vsp.pixel_size = vh / maxf(1.0, float(ttex.get_height()))
-			vsp.offset = Vector2(-float(ttex.get_width()) * 0.5, 0.0)
-			vsp.flip_h = (vxi % 2 == 0)
-			var gy_v := _sample_ground_y(vx, maxf(vz, -42.0)) + maxf(0.0, (-42.0 - vz) * 0.08)
-			vsp.position = Vector3(vx, gy_v - 0.35, vz + vrng.randf_range(-0.9, 0.9))
-			vsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-			vsp.shaded = true
-			vsp.double_sided = true
-			vsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-			vsp.alpha_scissor_threshold = 0.40
-			vsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			vsp.modulate = Color(0.92, 0.93, 0.86, 1.0)
-			vsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			vista_root.add_child(vsp)
+	# Sweeping Layered Mossy Stone Cliff Ridges flanking BOTH left & right of the Gatehouse Pass!
+	var cliff_specs: Array = [
+		# Front natural cliff ridge directly abutting the Gatehouse stone pillars!
+		[Vector2(-9.6, -37.8),  5.8, false, Color(1.00, 0.97, 0.91, 1.0)],
+		[Vector2(-21.0, -38.6), 6.2, true,  Color(0.98, 0.95, 0.89, 1.0)],
+		[Vector2(-32.8, -38.2), 6.0, false, Color(0.97, 0.94, 0.88, 1.0)],
+		[Vector2(-43.5, -37.5), 5.8, true,  Color(0.96, 0.93, 0.87, 1.0)],
+		[Vector2(9.2, -37.8),   5.8, true,  Color(1.00, 0.97, 0.91, 1.0)],
+		[Vector2(20.6, -38.5),  6.2, false, Color(0.98, 0.95, 0.89, 1.0)],
+		[Vector2(32.4, -38.2),  6.0, true,  Color(0.97, 0.94, 0.88, 1.0)],
+		[Vector2(43.2, -37.5),  5.8, false, Color(0.96, 0.93, 0.87, 1.0)],
+		# Upper terraced highland cliff tier rising naturally behind the first ridge (frames horizon richly!)
+		[Vector2(-15.5, -43.5), 6.8, false, Color(0.92, 0.92, 0.86, 1.0)],
+		[Vector2(-28.5, -44.0), 7.0, true,  Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(-41.0, -43.2), 6.6, false, Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(15.2, -43.5),  6.8, true,  Color(0.92, 0.92, 0.86, 1.0)],
+		[Vector2(28.2, -44.0),  7.0, false, Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(40.8, -43.2),  6.6, true,  Color(0.90, 0.91, 0.85, 1.0)],
+	]
+	for ci in range(cliff_specs.size()):
+		var cs: Array = cliff_specs[ci]
+		_spawn_cliff_ridge_segment(border_root, "NorthCliffRidge_%02d" % ci, cs[0], float(cs[1]), bool(cs[2]), cs[3])
 
-	# Register clickable Trailhead Signpost + North Gate Marker!
+	# Register BOTH the Gatehouse Archway AND the Trailhead Signpost as clickable travel gates into Route 1!
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "sunmeadow_north_gate_arch",
+		"label": "Pass Through North Gate -> Route 1: Whispering Timberland",
+		"pos_xz": gate_xz,
+		"walk_xz": Vector2(-0.2, -35.8),
+		"ring_xz": gate_xz,
+		"click_radius": 3.4,
+		"target_zone": "route1_timberland",
+		"spawn_pos": Vector3(0.0, 0.0, 38.6),
+		"facing": "north",
+	})
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "sunmeadow_north_gate",
 		"label": "Travel North -> Route 1: Whispering Timberland",
 		"pos_xz": sign_xz,
-		"walk_xz": Vector2(2.3, -33.6),
+		"walk_xz": Vector2(1.8, -33.8),
 		"ring_xz": sign_xz,
-		"click_radius": 2.2,
+		"click_radius": 2.0,
 		"target_zone": "route1_timberland",
-		"spawn_pos": Vector3(0.2, 0.0, 41.2),
+		"spawn_pos": Vector3(0.0, 0.0, 38.6),
 		"facing": "north",
 	})
 
@@ -3068,8 +3154,10 @@ func _init_woodcutting_trees() -> void:
 			props_root.remove_child(child)
 			child.queue_free()
 			continue
-		# Skip decorative perimeter backdrop trees beyond the playable village boundary!
-		if cxz.x < -41.5 or cxz.x > 41.5 or cxz.y < -36.5 or cxz.y > 34.5:
+		# Remove non-choppable legacy perimeter backdrop trees beyond the playable rim so ZERO unchoppable fake-wall trees remain!
+		if cxz.x < -41.5 or cxz.x > 41.5 or cxz.y < -35.8 or cxz.y > 34.5:
+			props_root.remove_child(child)
+			child.queue_free()
 			continue
 		var species_id := "meadow_birch"
 		if "pine" in tpath and pines_kept < 2:

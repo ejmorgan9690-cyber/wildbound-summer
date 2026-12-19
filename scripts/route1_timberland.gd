@@ -84,9 +84,9 @@ func _check_zone_gate_transitions() -> void:
 		return
 	if hud != null and hud._battle_active:
 		return
-	# Walk South out of Whispering Timberland -> Return seamlessly to Sunmeadow Village North Trailhead!
-	if player.global_position.z >= 42.4 and absf(player.global_position.x) <= 7.2:
-		_transition_to_zone("sunmeadow_village", Vector3(0.4, 0.0, -33.2), "south")
+	# Walk South right through the South Trailhead Gatehouse Archway -> Return smoothly to Sunmeadow Village!
+	if player.global_position.z >= 41.4 and absf(player.global_position.x) <= 3.6:
+		_transition_to_zone("sunmeadow_village", Vector3(-0.2, 0.0, -33.2), "south")
 
 func _load_r1_splat() -> void:
 	if _r1_splat_img != null:
@@ -530,41 +530,61 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	if props_root == null:
 		return
 
-	# 1. South Trailhead Signpost (return to Sunmeadow Village!) + Trail Lantern
-	var south_sign_xz := Vector2(3.6, 39.2)
+	# 1. South Trailhead Gatehouse Archway (return to Sunmeadow Village!) + Signpost + Trail Lantern
+	var south_gate_xz := Vector2(0.0, 41.4)
+	_spawn_zone_gatehouse_arch(props_root, "R1SouthGatehouse", south_gate_xz, 8.4)
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "r1_south_gate_arch",
+		"label": "Pass Through South Gate -> Sunmeadow Village",
+		"pos_xz": south_gate_xz,
+		"walk_xz": Vector2(0.0, 40.4),
+		"ring_xz": south_gate_xz,
+		"click_radius": 3.4,
+		"target_zone": "sunmeadow_village",
+		"spawn_pos": Vector3(-0.2, 0.0, -33.2),
+		"facing": "south",
+	})
+	var south_sign_xz := Vector2(3.8, 37.8)
 	_spawn_r1_prop_sprite(props_root, "SouthGateSignpost", "res://assets/sprites/prop-signpost.png", south_sign_xz, 2.05, false, 0.35)
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "r1_south_gate_sunmeadow",
 		"label": "Travel South -> Sunmeadow Village",
 		"pos_xz": south_sign_xz,
-		"walk_xz": Vector2(2.0, 39.6),
+		"walk_xz": Vector2(2.0, 38.2),
 		"ring_xz": south_sign_xz,
-		"click_radius": 2.2,
+		"click_radius": 2.0,
 		"target_zone": "sunmeadow_village",
-		"spawn_pos": Vector3(0.4, 0.0, -33.2),
+		"spawn_pos": Vector3(-0.2, 0.0, -33.2),
 		"facing": "south",
 	})
-	_spawn_r1_trail_lantern(props_root, "TrailLamp_South", Vector2(-3.2, 36.5))
+	_spawn_r1_trail_lantern(props_root, "TrailLamp_South", Vector2(-3.6, 36.2))
 
-	# 2. North Trailhead Signpost (future Route 2 / Verdant Highlands!) + Trail Lantern
-	var north_sign_xz := Vector2(3.4, -39.2)
+	# 2. North Trailhead Gatehouse Archway (future Route 2 / Verdant Highlands!) + Signpost + Trail Lantern
+	var north_gate_xz := Vector2(0.0, -40.8)
+	_spawn_zone_gatehouse_arch(props_root, "R1NorthGatehouse", north_gate_xz, 8.4)
+	var north_sign_xz := Vector2(3.8, -37.2)
 	_spawn_r1_prop_sprite(props_root, "NorthGateSignpost", "res://assets/sprites/prop-signpost.png", north_sign_xz, 2.05, true, 0.35)
-	player.interactables.append({
-		"kind": "route_sign",
-		"id": "r1_north_highlands_sign",
-		"label": "Read Northern Trailhead Signpost",
-		"pos_xz": north_sign_xz,
-		"walk_xz": Vector2(1.8, -38.8),
-		"ring_xz": north_sign_xz,
-		"click_radius": 2.2,
-		"sign_title": "Northern Trailhead • Verdant Highlands",
-		"sign_lines": [
-			"NORTH: Verdant Highlands & Deeppine Ridge (Coming in a future update!)",
-			"SOUTH: Sunmeadow Village  •  WEST: Sunlit Pond & Foraging Glade  •  EAST: Quarry Mining Ridge",
-		],
-	})
-	_spawn_r1_trail_lantern(props_root, "TrailLamp_North", Vector2(-3.2, -36.0))
+	for g_pair in [
+		["r1_north_highlands_arch", north_gate_xz, Vector2(0.0, -39.6), 3.4],
+		["r1_north_highlands_sign", north_sign_xz, Vector2(2.0, -37.0), 2.0],
+	]:
+		player.interactables.append({
+			"kind": "route_sign",
+			"id": str(g_pair[0]),
+			"label": "Northern Trailhead -> Verdant Highlands",
+			"pos_xz": g_pair[1],
+			"walk_xz": g_pair[2],
+			"ring_xz": g_pair[1],
+			"click_radius": float(g_pair[3]),
+			"sign_title": "Northern Trailhead • Verdant Highlands",
+			"sign_lines": [
+				"NORTH: Verdant Highlands & Deeppine Ridge (Coming in a future update!)",
+				"SOUTH: Sunmeadow Village  •  WEST: Sunlit Pond & Foraging Glade  •  EAST: Quarry Mining Ridge",
+			],
+		})
+	_spawn_r1_trail_lantern(props_root, "TrailLamp_North", Vector2(-3.6, -35.8))
 
 	# 3. Traveler's Clearing Landmark (6.8, -2.5): Rest Bench (off-road on NW grass edge!), Trail Lanterns, Woodpile & Cozy Campfire!
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_Clearing", _ensure_r1_off_road(Vector2(10.6, -5.2), 0.7))
@@ -787,44 +807,34 @@ func _spawn_r1_timber_forest() -> void:
 				_register_timber_tree_node("r1_tree_%02d" % t_idx, holder, spr, sp_id, stump_tex)
 				t_idx += 1
 
-	# Dense scenic perimeter forest border + lush vista backdrop beyond BOTH South & North exits
-	# so the camera NEVER sees open blue sky or empty nothingness when approaching zone transitions!
+	# HYBRID OPTION 4: Natural Layered Mossy Stone Cliff Ridges framing ALL 4 outer borders of Route 1!
+	# ZERO unchoppable fake-wall trees anywhere — every single tree in Whispering Timberland is 100% real & choppable!
 	var rim_root := Node3D.new()
-	rim_root.name = "PerimeterTreeline"
+	rim_root.name = "PerimeterCliffRidges"
 	add_child(rim_root)
-	var rim_texs: Array[String] = [
-		"res://assets/sprites/prop-tree-birch-25d.png",
-		"res://assets/sprites/prop-tree-birch-25d.png",
-		"res://assets/sprites/prop-tree-birch-25d.png",
-		"res://assets/sprites/prop-oak-25d.png",
-	]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 41022
-	for side in range(4):
-		for k in range(16):
-			var frac := -48.0 + float(k) * 6.4 + rng.randf_range(-1.3, 1.3)
-			var rx := 0.0
-			var rz := 0.0
-			if side == 0: # West rim
-				rx = -45.5 + rng.randf_range(-1.4, 1.0); rz = frac
-			elif side == 1: # East rim
-				rx = 45.5 + rng.randf_range(-1.0, 1.4); rz = frac
-			elif side == 2: # North rim (keep North road 100% open!)
-				rx = frac; rz = -45.6 + rng.randf_range(-1.2, 1.0)
-				if absf(rx) < 5.2: continue
-			else: # South rim (keep South road 100% open!)
-				rx = frac; rz = 45.6 + rng.randf_range(-1.0, 1.2)
-				if absf(rx) < 5.2: continue
-			var tp: String = rim_texs[(side + k) % rim_texs.size()]
-			_spawn_r1_prop_sprite(rim_root, "RimTree_%d_%d" % [side, k], tp, Vector2(rx, rz), rng.randf_range(7.4, 9.2), (k % 2 == 0), 0.0)
-	# Deep forest vista rows extending far beyond North & South exits — NEVER blocking the dirt road lane (|x| < 5.2)!
-	for vista_z in [-51.5, -57.5, -62.5, 51.5, 57.5, 62.5]:
-		for vx_i in range(-10, 11):
-			var vx := float(vx_i) * 5.6 + rng.randf_range(-1.3, 1.3)
-			if absf(vx) < 5.2:
-				continue # NEVER place any tree in the road!
-			var tpv: String = rim_texs[(abs(vx_i) + int(absf(vista_z))) % rim_texs.size()]
-			_spawn_r1_prop_sprite(rim_root, "VistaTree_%d_%d" % [int(vista_z), vx_i + 10], tpv, Vector2(vx, vista_z + rng.randf_range(-1.1, 1.1)), rng.randf_range(7.8, 9.8), ((vx_i % 2) == 0), 0.0)
+
+	# North & South natural mossy cliff bluffs abutting BOTH Gatehouse Archways cleanly (leaving road passes open!)
+	var ns_zs: Array[float] = [-42.2, 43.2]
+	for ns_z in ns_zs:
+		var is_north: bool = (ns_z < 0.0)
+		var xs: Array[float] = [-44.5, -33.0, -21.5, -9.8, 9.8, 21.5, 33.0, 44.5]
+		for xi in range(xs.size()):
+			var cx: float = xs[xi]
+			var cz: float = ns_z + (0.7 if (xi % 2 == 0) else -0.5)
+			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), 6.2 if is_north else 5.8, (xi % 2 == 1), Color(0.98, 0.96, 0.90, 1.0))
+		# Second higher terraced ridge behind the North cliff wall for dramatic valley depth!
+		if is_north:
+			var back_xs: Array[float] = [-40.0, -27.0, -14.5, 14.5, 27.0, 40.0]
+			for bx in back_xs:
+				_spawn_cliff_ridge_segment(rim_root, "R1CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -47.8), 7.0, (int(bx) % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
+
+	# West & East natural rocky bluffs framing the left and right edges of the woodland valley!
+	var side_xs: Array[float] = [-46.2, 46.2]
+	for side_x in side_xs:
+		var sname: String = "W" if side_x < 0.0 else "E"
+		var zs: Array[float] = [-36.0, -25.5, -15.0, -4.5, 6.0, 16.5, 27.0, 36.5]
+		for zi in range(zs.size()):
+			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % [sname, zi], Vector2(side_x + (0.8 if (zi % 2 == 0) else -0.6), zs[zi]), 5.8, (side_x > 0.0) != (zi % 2 == 0), Color(0.96, 0.94, 0.88, 1.0))
 
 func _spawn_r1_harvest_nodes() -> void:
 	_harvest_nodes.clear()

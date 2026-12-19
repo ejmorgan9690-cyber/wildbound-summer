@@ -659,28 +659,10 @@ func play_world_levelup_celebration(skill_id: String, new_level: int) -> void:
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fx_root.add_child(ring)
 
-	# 4. Public 3D World Floating "LEVEL UP!" Crest (visible to nearby players in multiplayer!)
-	var sk_name: String = str(GameState.skills.get(skill_id, {}).get("name", skill_id.capitalize()))
-	var lbl3d := Label3D.new()
-	lbl3d.text = "★ %s Lv. %d! ★" % [sk_name, new_level]
-	lbl3d.font_size = 42
-	lbl3d.outline_size = 12
-	lbl3d.modulate = Color(1.0, 0.92, 0.42, 1.0)
-	lbl3d.outline_modulate = Color(0.18, 0.10, 0.03, 1.0)
-	lbl3d.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl3d.no_depth_test = true
-	lbl3d.position = Vector3(0.0, 3.35, 0.0)
-	lbl3d.scale = Vector3.ONE * 0.55
-	fx_root.add_child(lbl3d)
-
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(ring, "scale", Vector3(2.35, 0.10, 2.35), 1.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(rmat, "albedo_color:a", 0.0, 1.25).set_delay(0.25)
 	tw.tween_property(light, "light_energy", 0.0, 1.80).set_delay(0.60)
-	tw.tween_property(lbl3d, "scale", Vector3.ONE * 1.05, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(lbl3d, "position:y", 4.35, 2.60).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(lbl3d, "modulate:a", 0.0, 0.70).set_delay(2.05)
-	tw.tween_property(lbl3d, "outline_modulate:a", 0.0, 0.70).set_delay(2.05)
 	tw.chain().tween_callback(fx_root.queue_free)
 
 func _unhandled_input(event: InputEvent) -> void:
