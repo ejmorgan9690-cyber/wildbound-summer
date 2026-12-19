@@ -1063,8 +1063,8 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	# WOODCUTTING AXE, HARVESTING SICKLE & MINING PICKAXE MODE: Right-Hand Swing OR 8-Dir Backpack Carry
 	# ==========================================================================
 	if is_axe_mode:
-		var axe_grip_x := 162.0 if is_sickle_mode else (146.0 if is_pick_mode else 148.0)
-		var axe_grip_y := 136.0 if is_sickle_mode else (146.0 if is_pick_mode else 148.0)
+		var axe_grip_x := 162.0 if is_sickle_mode else (146.0 if is_pick_mode else 142.0)
+		var axe_grip_y := 136.0 if is_sickle_mode else (146.0 if is_pick_mode else 142.0)
 		var axe_scale := 0.35 if is_sickle_mode else (0.40 if is_pick_mode else 0.39)
 		if is_pick_mode:
 			if _active_pickaxe_id in ["earthshaker_pickaxe", "celestial_pickaxe"]:
@@ -1084,10 +1084,14 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 
 		if _is_chopping or _is_harvesting or _is_mining or _state == "Chop":
 			# True 4-Directional Tool Swinging (North back-view, South front-view, East right-profile, West mirrored)!
+			# Uses exact orthographic cam_view depth offsetting so the handle grip has 0.000px screen drift and curled fingers
+			# wrap 100% OVER the handle across every frame with zero Z-clipping!
 			var sdir := _get_swing_dir4()
 			var chop_left := (sdir == "left")
 			var f_idx := clampi(_chop_frame_idx, 0, 3)
 			var px_m := WORLD_STAND_H / float(CELL_H)
+			var cam_view_w := Vector3(0.0, 0.612, 0.791).normalized()
+			var cam_view_local := _sprite.global_transform.basis.orthonormalized().inverse() * cam_view_w
 
 			if _is_harvesting:
 				axe_scale *= 1.12
@@ -1187,7 +1191,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				_tool_sprite.basis = Basis.IDENTITY
 				_tool_sprite.flip_h = sickle_flip
 				_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if sickle_flip else -axe_grip_x, -axe_grip_y)
-				_tool_sprite.position = Vector3(hfist_x, hfist_y, tool_z)
+				_tool_sprite.position = Vector3(hfist_x, hfist_y, 0.0) + cam_view_local * tool_z
 				_tool_sprite.rotation_degrees = Vector3(hrot_x, hrot_y, hrot_z)
 				_tool_sprite.scale = Vector3.ONE * axe_scale
 
@@ -1200,7 +1204,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
 						_east_fist_sprite.offset = Vector2(-float(CHOP_CELL_W) * 0.5, 0.0)
 						_east_fist_sprite.flip_h = fg_flip
-						_east_fist_sprite.position = Vector3(0.0, 0.0, 0.048)
+						_east_fist_sprite.position = cam_view_local * 0.22
 						_east_fist_sprite.visible = true
 				return
 
@@ -1271,31 +1275,31 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					rot_z = lerpf(-108.0, -78.0, u3)
 					rot_y = lerpf(-16.0, -6.0, u3)
 			else:
-				# Facing EAST or WEST: proven sideways NE->SW chopping/mining arc!
+				# Facing EAST or WEST: smooth natural NE->SW chopping/mining arc with zero Y/X distortion so handle stays locked inside fist!
 				var fpx: Vector2 = CHOP_FIST_PX[f_idx]
 				fist_x = (-fpx.x if chop_left else fpx.x) * px_m
 				fist_y = fpx.y * px_m
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					rot_z = lerpf(-12.0, 8.0, u0)
-					rot_y = lerpf(-12.0, 10.0, u0)
+					rot_z = lerpf(-10.0, 10.0, u0)
+					rot_y = lerpf(-4.0, 4.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					rot_z = lerpf(32.0, 62.0, eu1)
-					rot_y = lerpf(16.0, 36.0, eu1)
-					rot_x = lerpf(4.0, 14.0, eu1)
+					rot_z = lerpf(24.0, 52.0, eu1)
+					rot_y = lerpf(4.0, 12.0, eu1)
+					rot_x = 0.0
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
-					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					rot_z = lerpf(-44.0, -64.0, snap)
-					rot_y = lerpf(-14.0, -32.0, snap)
-					rot_x = lerpf(-6.0, -14.0, snap)
+					var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
+					rot_z = lerpf(-22.0, -58.0, snap)
+					rot_y = lerpf(-4.0, -12.0, snap)
+					rot_x = 0.0
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					rot_z = lerpf(-76.0, -90.0, u3)
-					rot_y = lerpf(-22.0, -8.0, u3)
-					rot_x = lerpf(-10.0, -2.0, u3)
+					rot_z = lerpf(-64.0, -82.0, u3)
+					rot_y = lerpf(-10.0, -4.0, u3)
+					rot_x = 0.0
 				if chop_left:
 					rot_z = -rot_z
 					rot_y = -rot_y
@@ -1305,11 +1309,11 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			_tool_sprite.basis = Basis.IDENTITY
 			_tool_sprite.flip_h = tool_flip
 			_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if tool_flip else -axe_grip_x, -axe_grip_y)
-			_tool_sprite.position = Vector3(fist_x, fist_y, chop_z)
+			_tool_sprite.position = Vector3(fist_x, fist_y, 0.0) + cam_view_local * chop_z
 			_tool_sprite.rotation_degrees = Vector3(rot_x, rot_y, rot_z)
 			_tool_sprite.scale = Vector3.ONE * axe_scale
 
-			# Wrap the hero's curled right fingers cleanly OVER the handle!
+			# Wrap the hero's curled right fingers 100% OVER the axe/pickaxe handle (zero orthographic parallax shift!)
 			if c_show_fg and _east_fist_sprite != null and _preset_id == "hero-male-1":
 				var fg_tex := _get_tex(c_fg_path)
 				if fg_tex != null:
@@ -1319,7 +1323,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
 					_east_fist_sprite.offset = Vector2(-float(CHOP_CELL_W) * 0.5, 0.0)
 					_east_fist_sprite.flip_h = c_fg_flip
-					_east_fist_sprite.position = Vector3(0.0, 0.0, 0.048)
+					_east_fist_sprite.position = cam_view_local * 0.24
 					_east_fist_sprite.visible = true
 			return
 

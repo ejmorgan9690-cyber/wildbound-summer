@@ -818,7 +818,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 
 		# For Active Fishing Spots: dynamically pick the nearest bank point on the player's CURRENT side of the river!
 		if clicked_kind == "fishing":
-			if not GameState.is_fishing_rod_equipped():
+			if not GameState.has_equipped_or_belt_tool("fishing_rod"):
 				_execute_interaction(clicked_obj)
 				return
 			if pathfinder != null and pathfinder.has_method("find_nearest_bank_point"):
@@ -858,7 +858,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		if clicked_kind == "mining_vein":
 			if not bool(clicked_obj.get("active", true)):
 				return
-			if not GameState.is_mining_pickaxe_equipped():
+			if not GameState.has_equipped_or_belt_tool("mining_pickaxe"):
 				_execute_interaction(clicked_obj)
 				return
 			var mv_xz: Vector2 = clicked_obj["pos_xz"]
@@ -878,7 +878,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 
 		# For Harvestable Fruit Trees, Berry Bushes, Mushrooms & Herbs: stand cleanly beside the node!
 		if clicked_kind == "harvest_node":
-			if not bool(clicked_obj.get("is_depleted", false)) and not GameState.is_harvesting_sickle_equipped():
+			if not bool(clicked_obj.get("is_depleted", false)) and not GameState.has_equipped_or_belt_tool("harvesting_sickle"):
 				_execute_interaction(clicked_obj)
 				return
 			var hn_xz: Vector2 = clicked_obj["pos_xz"]
@@ -898,7 +898,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 
 		# For Choppable Timber Trees: dynamically pick the closest clear standing spot right beside the trunk!
 		if clicked_kind == "timber_tree":
-			if not bool(clicked_obj.get("is_felled", false)) and not GameState.is_woodcutting_axe_equipped():
+			if not bool(clicked_obj.get("is_felled", false)) and not GameState.has_equipped_or_belt_tool("woodcutting_axe"):
 				_execute_interaction(clicked_obj)
 				return
 			var tr_xz: Vector2 = clicked_obj["pos_xz"]

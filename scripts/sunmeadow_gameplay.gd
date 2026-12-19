@@ -1399,8 +1399,9 @@ func _on_player_interact(target: Dictionary) -> void:
 					hud.show_toast("You don't have a Fishing Rod yet! Speak with Angler Barnaby by the West Riverbank.")
 				return
 			if not GameState.is_fishing_rod_equipped():
-				hud.show_toast("Equip your Fishing Rod in hand first! Click it in Bag -> Tools or use the top-left Rod button.")
-				return
+				if GameState.auto_equip_belt_tool_for_kind("fishing_rod").is_empty():
+					hud.show_toast("Equip a Fishing Rod first! Assign one to your Tool Belt [1] or Bag -> Tools.")
+					return
 			if not _active_chop_tree_id.is_empty():
 				_stop_woodcutting()
 			if not _active_harvest_node_id.is_empty():
@@ -2694,8 +2695,9 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 		return
 
 	if not GameState.is_woodcutting_axe_equipped():
-		hud.show_toast("Equip a Woodcutting Axe first! Click your Tool Belt [2] or Bag -> Tools.")
-		return
+		if GameState.auto_equip_belt_tool_for_kind("woodcutting_axe").is_empty():
+			hud.show_toast("Equip a Woodcutting Axe first! Assign one to your Tool Belt [2] or Bag -> Tools.")
+			return
 
 	var wc_lvl := int(GameState.skills["woodcutting"]["level"])
 	var req_lvl := int(def["min_level"])
@@ -3184,8 +3186,9 @@ func _start_harvesting_node(node_id: String) -> void:
 		return
 
 	if not GameState.is_harvesting_sickle_equipped():
-		hud.show_toast("Equip a Forager's Sickle first! Click your Tool Belt [3] or Bag -> Tools.")
-		return
+		if GameState.auto_equip_belt_tool_for_kind("harvesting_sickle").is_empty():
+			hud.show_toast("Equip a Forager's Sickle first! Assign one to your Tool Belt [3] or Bag -> Tools.")
+			return
 
 	var h_lvl := int(GameState.skills["harvesting"]["level"])
 	var req_lvl := int(def["min_level"])
@@ -3604,8 +3607,9 @@ func _start_mining_spot(spot_id: String) -> void:
 		hud.show_toast("You need a Mining Pickaxe! Visit Carpenter Rowan at the Forge & Workshop.")
 		return
 	if not GameState.is_mining_pickaxe_equipped():
-		hud.show_toast("Equip a Mining Pickaxe first! Click your Tool Belt [4] or Bag -> Tools -> Pickaxes.")
-		return
+		if GameState.auto_equip_belt_tool_for_kind("mining_pickaxe").is_empty():
+			hud.show_toast("Equip a Mining Pickaxe first! Assign one to your Tool Belt [4] or Bag -> Tools -> Pickaxes.")
+			return
 
 	var m_lvl := int(GameState.skills["mining"]["level"])
 	var req_lvl := int(def["min_level"])

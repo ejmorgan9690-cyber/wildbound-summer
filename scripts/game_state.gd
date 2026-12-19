@@ -1423,6 +1423,40 @@ func activate_tool_belt_slot(slot_idx: int) -> Dictionary:
 	var now_on := toggle_active_tool(sid)
 	return {"ok": true, "empty": false, "equipped": now_on, "item_id": sid}
 
+func get_belt_tool_for_kind(kind: String) -> String:
+	_sanitize_tool_belt(false)
+	var slot_idx := -1
+	match kind:
+		"fishing_rod": slot_idx = 0
+		"woodcutting_axe": slot_idx = 1
+		"harvesting_sickle": slot_idx = 2
+		"mining_pickaxe": slot_idx = 3
+	if slot_idx < 0 or slot_idx >= tool_belt.size():
+		return ""
+	var sid := str(tool_belt[slot_idx])
+	if sid.is_empty() or int(inventory.get(sid, 0)) <= 0:
+		return ""
+	if not bool(can_use_tool(sid).get("ok", false)):
+		return ""
+	return sid
+
+func has_equipped_or_belt_tool(kind: String) -> bool:
+	if get_active_tool_kind() == kind and not active_tool_id.is_empty():
+		return true
+	return not get_belt_tool_for_kind(kind).is_empty()
+
+func auto_equip_belt_tool_for_kind(kind: String) -> String:
+	if get_active_tool_kind() == kind and not active_tool_id.is_empty():
+		return active_tool_id
+	var belt_id := get_belt_tool_for_kind(kind)
+	if belt_id.is_empty():
+		return ""
+	if active_tool_id != belt_id:
+		active_tool_id = belt_id
+		save_game()
+		state_changed.emit()
+	return belt_id
+
 # ==============================================================================
 # RUNESCAPE-STYLE GATHERING ROLL FORMULAS (Level 1-99 x Node Tier x Tool Tier)
 # ==============================================================================
