@@ -90,6 +90,9 @@ func build_from_scene(village_root: Node3D) -> void:
 		if grp:
 			_mark_obstacles_recursive(grp)
 
+	# 2B. Add soft proximity cost halo around solid obstacles so A* curves smoothly around rocks & trees instead of grazing corners!
+	_apply_obstacle_proximity_halo()
+
 	# 3. Unblock BOTH walkable +-42 deg arched stone bridge decks & their dry bank landings!
 	_carve_bridge_deck(Vector2(-11.2, 10.4), deg_to_rad(42.0), 10.6, 2.0)
 	_carve_bridge_deck(Vector2(11.2, 10.4), deg_to_rad(-42.0), 10.6, 2.0)
@@ -176,6 +179,8 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 		if grp != null:
 			_mark_obstacles_recursive(grp)
 
+	_apply_obstacle_proximity_halo()
+
 	# Carve clean walkable wooden fishing pier deck + dry shoreline approach apron!
 	if pier_rect.size.x > 0.1 and pier_rect.size.y > 0.1:
 		var x0 := clampi(int(floor((pier_rect.position.x - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
@@ -199,11 +204,13 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 func _mark_obstacles_recursive(node: Node) -> void:
 	if node is StaticBody3D:
 		var sb := node as StaticBody3D
+		if sb.name == "GroundCollider" or sb.name == "PierDeckCollider":
+			return
 		for child in sb.get_children():
 			if child is CollisionShape3D and child.shape != null:
 				var cs := child as CollisionShape3D
 				var xform := cs.global_transform
-				var pad := 0.36
+				var pad := 0.56 # Exceeds 0.38m hero capsule + half-cell quantization so paths NEVER snag rock/tree corners!
 				if cs.shape is BoxShape3D:
 					var bs := cs.shape as BoxShape3D
 					var hx := bs.size.x * 0.5 + pad
@@ -212,8 +219,37 @@ func _mark_obstacles_recursive(node: Node) -> void:
 				elif cs.shape is CylinderShape3D:
 					var cy := cs.shape as CylinderShape3D
 					_mark_circle(Vector2(xform.origin.x, xform.origin.z), cy.radius + pad)
+				elif cs.shape is CapsuleShape3D:
+					var cp := cs.shape as CapsuleShape3D
+					_mark_circle(Vector2(xform.origin.x, xform.origin.z), cp.radius + pad)
+				elif cs.shape is SphereShape3D:
+					var sp := cs.shape as SphereShape3D
+					_mark_circle(Vector2(xform.origin.x, xform.origin.z), sp.radius + pad)
 	for c in node.get_children():
 		_mark_obstacles_recursive(c)
+
+func _apply_obstacle_proximity_halo() -> void:
+	for gy in range(1, grid_h - 1):
+		for gx in range(1, grid_w - 1):
+			var c := Vector2i(gx, gy)
+			if _astar.is_point_solid(c):
+				continue
+			var touches := (
+				_astar.is_point_solid(Vector2i(gx - 1, gy)) or _astar.is_point_solid(Vector2i(gx + 1, gy)) or
+				_astar.is_point_solid(Vector2i(gx, gy - 1)) or _astar.is_point_solid(Vector2i(gx, gy + 1))
+			)
+			if touches:
+				_astar.set_point_weight_scale(c, _astar.get_point_weight_scale(c) + 1.65)
+
+func mark_dynamic_circle(center_xz: Vector2, r: float) -> void:
+	if not _ready_flag:
+		return
+	_mark_circle(center_xz, r)
+
+func unmark_dynamic_circle(center_xz: Vector2, r: float) -> void:
+	if not _ready_flag:
+		return
+	_unblock_circle(center_xz, r)
 
 func _mark_oriented_box(xform: Transform3D, hx: float, hz: float) -> void:
 	var c := xform.origin
@@ -315,6 +351,49 @@ func _nearest_walkable_cell(cell: Vector2i) -> Vector2i:
 					return c
 	return cell
 
+func _has_safe_grid_los(a: Vector2i, b: Vector2i) -> bool:
+	var dist_cells := Vector2(b - a).length()
+	var steps := maxi(2, int(ceil(dist_cells * 2.0)))
+	for s in range(1, steps):
+		var t := float(s) / float(steps)
+		var fx := lerpf(float(a.x), float(b.x), t)
+		var fy := lerpf(float(a.y), float(b.y), t)
+		var cx := clampi(int(round(fx)), 0, grid_w - 1)
+		var cy := clampi(int(round(fy)), 0, grid_h - 1)
+		if _astar.is_point_solid(Vector2i(cx, cy)):
+			return false
+		if cx > 0 and _astar.is_point_solid(Vector2i(cx - 1, cy)) and fx < float(cx):
+			return false
+		if cx < grid_w - 1 and _astar.is_point_solid(Vector2i(cx + 1, cy)) and fx > float(cx):
+			return false
+		if cy > 0 and _astar.is_point_solid(Vector2i(cx, cy - 1)) and fy < float(cy):
+			return false
+		if cy < grid_h - 1 and _astar.is_point_solid(Vector2i(cx, cy + 1)) and fy > float(cy):
+			return false
+	return true
+
+func _simplify_id_path(id_path: Array[Vector2i]) -> Array[Vector3]:
+	if id_path.is_empty():
+		return []
+	var smooth_cells: Array[Vector2i] = [id_path[0]]
+	var anchor_i := 0
+	while anchor_i < id_path.size() - 1:
+		var furthest := anchor_i + 1
+		var max_look := mini(id_path.size() - 1, anchor_i + 14)
+		for probe in range(max_look, anchor_i + 1, -1):
+			if _has_safe_grid_los(id_path[anchor_i], id_path[probe]):
+				furthest = probe
+				break
+		smooth_cells.append(id_path[furthest])
+		anchor_i = furthest
+
+	var pts: Array[Vector3] = []
+	for i in range(1, smooth_cells.size()):
+		pts.append(cell_to_world(smooth_cells[i]))
+	if pts.is_empty():
+		pts.append(cell_to_world(id_path[id_path.size() - 1]))
+	return pts
+
 func find_path(from_pos: Vector3, to_pos: Vector3) -> Array[Vector3]:
 	if not _ready_flag:
 		return [to_pos]
@@ -323,19 +402,34 @@ func find_path(from_pos: Vector3, to_pos: Vector3) -> Array[Vector3]:
 	var id_path := _astar.get_id_path(c_start, c_end)
 	if id_path.is_empty():
 		return [to_pos]
+	return _simplify_id_path(id_path)
 
-	var pts: Array[Vector3] = []
-	for i in range(1, id_path.size()):
-		var cur: Vector2i = id_path[i]
-		if i < id_path.size() - 1:
-			var prev: Vector2i = id_path[i - 1]
-			var nxt: Vector2i = id_path[i + 1]
-			if (cur - prev) == (nxt - cur):
+func find_path_avoiding(from_pos: Vector3, to_pos: Vector3, avoid_xz: Vector2, avoid_r: float = 0.95) -> Array[Vector3]:
+	if not _ready_flag:
+		return [to_pos]
+	var saved_cells: Array[Vector2i] = []
+	var x0 := clampi(int(floor((avoid_xz.x - avoid_r - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
+	var x1 := clampi(int(ceil((avoid_xz.x + avoid_r - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
+	var z0 := clampi(int(floor((avoid_xz.y - avoid_r - world_min_z) / CELL_SIZE)), 0, grid_h - 1)
+	var z1 := clampi(int(ceil((avoid_xz.y + avoid_r - world_min_z) / CELL_SIZE)), 0, grid_h - 1)
+	var c_start := _nearest_walkable_cell(world_to_cell(from_pos))
+	var c_end := _nearest_walkable_cell(world_to_cell(to_pos))
+	for gy in range(z0, z1 + 1):
+		var wz := world_min_z + (float(gy) + 0.5) * CELL_SIZE
+		for gx in range(x0, x1 + 1):
+			var wx := world_min_x + (float(gx) + 0.5) * CELL_SIZE
+			var cell := Vector2i(gx, gy)
+			if cell == c_start or cell == c_end:
 				continue
-		pts.append(cell_to_world(cur))
-	if pts.is_empty():
-		pts.append(cell_to_world(c_end))
-	return pts
+			if Vector2(wx, wz).distance_to(avoid_xz) <= avoid_r and not _astar.is_point_solid(cell):
+				_astar.set_point_solid(cell, true)
+				saved_cells.append(cell)
+	var id_path := _astar.get_id_path(c_start, c_end)
+	for sc in saved_cells:
+		_astar.set_point_solid(sc, false)
+	if id_path.is_empty():
+		return find_path(from_pos, to_pos)
+	return _simplify_id_path(id_path)
 
 func pond_norm_dist(wx: float, wz: float) -> float:
 	var pdx := (wx - pond_center.x) / maxf(0.1, pond_rx)

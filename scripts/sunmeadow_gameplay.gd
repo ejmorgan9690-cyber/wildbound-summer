@@ -172,6 +172,8 @@ func _populate_zone_content() -> void:
 	_spawn_north_tall_grass()
 	_populate_town_yard_scenery()
 	_init_ambient_wildlife()
+	# Rebuild A* Pathfinder AFTER all dynamic trees, harvest bushes, ore veins, campfire & trailhead signposts are spawned!
+	_build_zone_pathfinder()
 
 func _upgrade_world_prop_grounding_and_cleanup() -> void:
 	# 1. Strip ALL legacy low-poly 3D triangular grass cone meshes ("RootedGrassTufts") across the entire scene!
@@ -5252,6 +5254,8 @@ func _spawn_campfire_instance(fire_id: String, pos_xz: Vector2, log_id: String, 
 	cs.position = Vector3(0.0, 0.8, 0.0)
 	sb.add_child(cs)
 	holder.add_child(sb)
+	if pathfinder != null and pathfinder.has_method("mark_dynamic_circle"):
+		pathfinder.mark_dynamic_circle(pos_xz, 0.92)
 
 	var station_title := ("Sunmeadow Village Campfire & Kettle" if _is_sunmeadow_village() else "Woodland Trail Campfire & Kettle") if is_permanent else str(fuel["name"])
 	var now_s := Time.get_ticks_msec() / 1000.0
@@ -5532,6 +5536,8 @@ func _process_cooking(delta: float, t: float) -> void:
 			holder.queue_free()
 		var inter_ref: Dictionary = cf.get("interactable", {})
 		player.interactables.erase(inter_ref)
+		if pathfinder != null and pathfinder.has_method("unmark_dynamic_circle"):
+			pathfinder.unmark_dynamic_circle(cf.get("pos_xz", Vector2.ZERO), 0.92)
 		_campfires.erase(eid)
 
 	if not _cook_active:

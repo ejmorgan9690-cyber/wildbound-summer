@@ -55,6 +55,10 @@ var _encounter_grace_timer: float = 2.0
 var _path_waypoints: Array[Vector3] = []
 var _has_click_target: bool = false
 var _pending_interact: Dictionary = {}
+var _click_dest_world: Vector3 = Vector3.ZERO
+var _reroute_attempts: int = 0
+var _wall_slide_timer: float = 0.0
+var _wall_slide_dir: Vector2 = Vector2.ZERO
 
 var _cam_zoom: float = 1.72
 var _cam_focus: Vector3 = Vector3.ZERO
@@ -1303,6 +1307,11 @@ func _find_screen_clicked_chair(screen_pos: Vector2) -> Dictionary:
 	return best
 
 func _set_click_destination(dest: Vector3) -> void:
+	_click_dest_world = dest
+	_reroute_attempts = 0
+	_wall_slide_timer = 0.0
+	_wall_slide_dir = Vector2.ZERO
+	_stuck_timer = 0.0
 	if pathfinder != null:
 		_path_waypoints = pathfinder.find_path(global_position, dest)
 	else:
@@ -1538,11 +1547,16 @@ func _physics_process(delta: float) -> void:
 					break
 			if _path_waypoints.is_empty():
 				_has_click_target = false
+				_reroute_attempts = 0
+				_wall_slide_timer = 0.0
 				_target_ring.visible = false
 				if not _pending_interact.is_empty():
 					var p := _pending_interact
 					_pending_interact = {}
 					_execute_interaction(p)
+			elif _wall_slide_timer > 0.0 and _wall_slide_dir.length_squared() > 0.01:
+				_wall_slide_timer = maxf(0.0, _wall_slide_timer - delta)
+				move_dir = (move_dir * 0.25 + _wall_slide_dir * 0.75).normalized()
 
 	if is_sitting:
 		if _hero_model != null and _hero_model.has_method("advance_stride"):
@@ -1607,8 +1621,36 @@ func _physics_process(delta: float) -> void:
 	var moving := move_dir.length() > 0.08 and actual_moved > 0.004
 
 	if _has_click_target and move_dir.length() > 0.08:
-		if actual_moved < 0.01:
+		# Live Wall-Slide Steering: if hero grazes a rock/tree edge while walking, glide smoothly around its tangent!
+		if is_on_wall() and actual_moved < active_speed * delta * 0.45 and _wall_slide_timer <= 0.0:
+			var wn := get_wall_normal()
+			var n_xz := Vector2(wn.x, wn.z)
+			if n_xz.length() > 0.05:
+				n_xz = n_xz.normalized()
+				var t1 := Vector2(-n_xz.y, n_xz.x)
+				var t2 := -t1
+				var goal_xz := Vector2(_click_dest_world.x - global_position.x, _click_dest_world.z - global_position.z)
+				if goal_xz.length() > 0.05:
+					goal_xz = goal_xz.normalized()
+				_wall_slide_dir = (t1 if t1.dot(goal_xz) >= t2.dot(goal_xz) else t2)
+				_wall_slide_timer = 0.26
+
+		if actual_moved < 0.014:
 			_stuck_timer += delta
+			# Smart Auto-Reroute: if still blocked after 0.24s, compute a fresh A* detour around the blocking spot!
+			if _stuck_timer > 0.24 and _reroute_attempts < 3 and pathfinder != null and not is_interior_mode:
+				_stuck_timer = 0.0
+				_reroute_attempts += 1
+				var block_xz := Vector2(global_position.x, global_position.z) + move_dir.normalized() * 0.65
+				var new_wps: Array[Vector3]
+				if pathfinder.has_method("find_path_avoiding"):
+					new_wps = pathfinder.find_path_avoiding(global_position, _click_dest_world, block_xz, 0.95)
+				else:
+					new_wps = pathfinder.find_path(global_position, _click_dest_world)
+				if not new_wps.is_empty():
+					_path_waypoints = new_wps
+					_wall_slide_timer = 0.0
+					return
 			if _stuck_timer > 0.55:
 				_stuck_timer = 0.0
 				# If heading into a clicked building door and already right by the porch/steps, enter cleanly instead of cancelling!
@@ -1632,6 +1674,8 @@ func _physics_process(delta: float) -> void:
 				_has_click_target = false
 				_path_waypoints.clear()
 				_pending_interact = {}
+				_reroute_attempts = 0
+				_wall_slide_timer = 0.0
 				_target_ring.visible = false
 				if _door_ring != null:
 					_door_ring.visible = false
