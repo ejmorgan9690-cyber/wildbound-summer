@@ -276,6 +276,29 @@ func pickup() -> void:
 		])
 	)
 
+func water_plop(big: bool = false) -> void:
+	var key := "water_plop_big" if big else "water_plop_small"
+	_play_cached_sfx(key, func():
+		if big:
+			return _build_sfx_mix([
+				{"kind": "tone", "f0": 185.0, "f1": 520.0, "dur": 0.11, "delay": 0.00, "wave": "sine", "vol": 0.24},
+				{"kind": "tone", "f0": 420.0, "f1": 240.0, "dur": 0.09, "delay": 0.06, "wave": "sine", "vol": 0.14},
+				{"kind": "noise", "dur": 0.16, "delay": 0.01, "vol": 0.15, "lp": 0.28},
+			])
+		return _build_sfx_mix([
+			{"kind": "tone", "f0": 260.0, "f1": 680.0, "dur": 0.085, "delay": 0.00, "wave": "sine", "vol": 0.22},
+			{"kind": "noise", "dur": 0.11, "delay": 0.01, "vol": 0.11, "lp": 0.32},
+		])
+	)
+
+func frog_ribbit() -> void:
+	_play_cached_sfx("frog_ribbit", func():
+		return _build_sfx_mix([
+			{"kind": "tone", "f0": 240.0, "f1": 410.0, "dur": 0.065, "delay": 0.00, "wave": "triangle", "vol": 0.16},
+			{"kind": "tone", "f0": 210.0, "f1": 470.0, "dur": 0.085, "delay": 0.075, "wave": "triangle", "vol": 0.18},
+		])
+	)
+
 func wood_chop(variant: int = 0) -> void:
 	var key := "wood_chop_%d" % (variant % 3)
 	var pitch_mul := 1.0 + float((variant % 3) - 1) * 0.07

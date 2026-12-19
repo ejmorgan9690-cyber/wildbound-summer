@@ -86,6 +86,12 @@ var _village_flower_spots: Array[Vector3] = []
 var _yard_flower_sprites: Array[Dictionary] = []
 var _ambient_butterflies: Array[Dictionary] = []
 var _ambient_songbirds: Array[Dictionary] = []
+var _ambient_frogs: Array[Dictionary] = []
+var _ambient_jump_fish: Array[Dictionary] = []
+var _ambient_water_ripples: Array[Dictionary] = []
+var _wildlife_root: Node3D = null
+var _fish_jump_timer: float = 2.6
+var _frog_ribbit_cd: float = 0.0
 var _tex_cow_stand: Texture2D = null
 var _tex_cow_graze: Texture2D = null
 var _tex_cow_walk: Texture2D = null
@@ -4016,6 +4022,7 @@ func _init_ambient_wildlife() -> void:
 	var wildlife_root := Node3D.new()
 	wildlife_root.name = "AmbientWildlife"
 	add_child(wildlife_root)
+	_wildlife_root = wildlife_root
 
 	var bfly_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-butterfly-gold-sheet.png")
 	var bird_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-songbird-robin-sheet.png")
@@ -4108,6 +4115,239 @@ func _init_ambient_wildlife() -> void:
 				"flap_phase": rng.randf() * 10.0,
 			}
 			_ambient_songbirds.append(bdata)
+
+	# 3. Cozy Startled Riverbank Frogs along the Solara River shorelines!
+	# Sitting quietly along grassy water edges -> hop & splash-dive cleanly into the river when you walk by!
+	var frog_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-river-frog-sheet.png")
+	if frog_tex != null and pathfinder != null and pathfinder.has_method("_river_z_at"):
+		# Curated grassy shoreline spots (north & south banks, strictly clear of cobblestone plaza & bridge railings!)
+		var frog_specs: Array[Dictionary] = [
+			{"x": -22.5, "side": -1.0}, # North bank far-west grassy bend
+			{"x": -16.8, "side": -1.0}, # North bank near Barnaby's reeds
+			{"x": 16.4,  "side": -1.0}, # North bank east grassy shore
+			{"x": 24.2,  "side": -1.0}, # North bank east creek curve
+			{"x": -20.5, "side": 1.0},  # South bank by Red Barn willow
+			{"x": -4.6,  "side": 1.0},  # South bank central grassy verge
+			{"x": 6.4,   "side": 1.0},  # South bank east meadow edge
+		]
+		for fi in range(frog_specs.size()):
+			var fx: float = float(frog_specs[fi]["x"])
+			var side: float = float(frog_specs[fi]["side"])
+			var rz: float = pathfinder._river_z_at(fx)
+			# Walk cleanly outward from river centerline until solidly on dry shoreline grass/dirt (NEVER floating over water!)
+			var bank_z: float = rz + side * 3.15
+			for _step in range(28):
+				var rd: float = pathfinder._river_dist_at(fx, bank_z)
+				var gy_chk: float = _sample_ground_y(fx, bank_z)
+				if rd >= 3.55 and gy_chk >= -0.02 and not pathfinder.is_river_water(fx, bank_z):
+					break
+				bank_z += side * 0.16
+			bank_z += side * 0.22
+			var bank_y: float = _sample_ground_y(fx, bank_z)
+			# Dive target right inside the turquoise river channel!
+			var dive_dx: float = rng.randf_range(-0.95, 0.95)
+			if absf(dive_dx) < 0.35:
+				dive_dx = 0.55 if (fi % 2 == 0) else -0.55
+			var water_x: float = fx + dive_dx
+			var water_z: float = pathfinder._river_z_at(water_x) + side * 0.85
+			var bank_pos := Vector3(fx, bank_y, bank_z)
+			var water_pos := Vector3(water_x, -0.54, water_z)
+
+			var fsp := Sprite3D.new()
+			fsp.name = "RiverFrog_%d" % fi
+			fsp.texture = frog_tex
+			fsp.region_enabled = true
+			fsp.region_rect = Rect2(0.0, 0.0, 256.0, 256.0)
+			fsp.centered = false
+			fsp.pixel_size = 0.44 / 256.0 # Cute natural ~0.44m riverbank frog!
+			fsp.offset = Vector2(-128.0, 0.0)
+			fsp.position = bank_pos + Vector3(0.0, -0.02, 0.0)
+			fsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			fsp.flip_h = (water_x < fx)
+			fsp.shaded = false
+			fsp.double_sided = true
+			fsp.render_priority = 1
+			fsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			fsp.alpha_scissor_threshold = 0.38
+			fsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			fsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			wildlife_root.add_child(fsp)
+
+			_ambient_frogs.append({
+				"sprite": fsp,
+				"bank_pos": bank_pos,
+				"water_pos": water_pos,
+				"state": "sitting", # "sitting" | "jumping" | "submerged"
+				"jump_t": 0.0,
+				"jump_dur": 0.52,
+				"timer": rng.randf_range(3.0, 9.0),
+				"phase": rng.randf_range(0.0, TAU),
+				"hop_t": -1.0,
+				"facing_left": (water_x < fx),
+			})
+
+	# 4. Habitat-Specific Ambient Leaping Fish (River pool in Sunmeadow — ready for Pond/Lake/Ocean in future zones!)
+	_fish_jump_timer = 2.4
+
+const HABITAT_JUMP_FISH := {
+	"river": [
+		{"id": "sunmeadow_minnow", "weight": 34, "size": 0.64, "arc_h": 1.12, "big": false},
+		{"id": "silver_trout",     "weight": 28, "size": 0.84, "arc_h": 1.38, "big": false},
+		{"id": "brook_perch",      "weight": 18, "size": 0.78, "arc_h": 1.25, "big": false},
+		{"id": "largemouth_bass",  "weight": 10, "size": 0.92, "arc_h": 1.46, "big": true},
+		{"id": "crimson_salmon",   "weight": 6,  "size": 1.02, "arc_h": 1.62, "big": true},
+		{"id": "golden_carp",      "weight": 4,  "size": 0.96, "arc_h": 1.50, "big": true},
+	],
+}
+
+func _pick_jump_fish_for_habitat(habitat: String) -> Dictionary:
+	var pool: Array = HABITAT_JUMP_FISH.get(habitat, HABITAT_JUMP_FISH["river"])
+	var total_w := 0
+	for e in pool:
+		total_w += int(e["weight"])
+	var roll: int = randi() % maxi(1, total_w)
+	var acc := 0
+	for e in pool:
+		acc += int(e["weight"])
+		if roll < acc:
+			return e
+	return pool[0]
+
+func _spawn_water_splash_ripple(pos_xz: Vector2, is_big: bool = false, play_sound: bool = true) -> void:
+	if _wildlife_root == null:
+		return
+	var r_mesh := TorusMesh.new()
+	r_mesh.inner_radius = 0.24
+	r_mesh.outer_radius = 0.30
+	r_mesh.rings = 20
+	r_mesh.ring_segments = 6
+	var r_mat := StandardMaterial3D.new()
+	r_mat.albedo_color = Color(0.92, 0.98, 1.0, 0.88)
+	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	r_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	r_mat.no_depth_test = false
+	r_mesh.material = r_mat
+
+	var ring := MeshInstance3D.new()
+	ring.mesh = r_mesh
+	ring.position = Vector3(pos_xz.x, -0.495, pos_xz.y)
+	ring.scale = Vector3(0.45, 0.25, 0.45)
+	_wildlife_root.add_child(ring)
+
+	# Crisp burst of bright sunlit water droplets!
+	var drops := CPUParticles3D.new()
+	drops.position = Vector3(pos_xz.x, -0.48, pos_xz.y)
+	drops.one_shot = true
+	drops.explosiveness = 0.92
+	drops.amount = 10 if is_big else 6
+	drops.lifetime = 0.48 if is_big else 0.38
+	drops.direction = Vector3(0.0, 1.0, 0.0)
+	drops.spread = 42.0
+	drops.initial_velocity_min = 1.6 if is_big else 1.15
+	drops.initial_velocity_max = 2.9 if is_big else 2.15
+	drops.gravity = Vector3(0.0, -7.8, 0.0)
+	var dm := SphereMesh.new()
+	dm.radius = 0.055 if is_big else 0.042
+	dm.height = dm.radius * 2.0
+	dm.radial_segments = 6
+	dm.rings = 4
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.92, 0.98, 1.0, 0.92)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.material = dmat
+	drops.mesh = dm
+	drops.emitting = true
+	_wildlife_root.add_child(drops)
+
+	_ambient_water_ripples.append({
+		"ring": ring,
+		"mat": r_mat,
+		"drops": drops,
+		"age": 0.0,
+		"dur": 1.05 if is_big else 0.85,
+		"max_s": 3.4 if is_big else 2.4,
+	})
+
+	if play_sound and player != null:
+		var dist := Vector2(player.global_position.x, player.global_position.z).distance_to(pos_xz)
+		if dist <= 22.0:
+			AudioManager.water_plop(is_big)
+
+func _spawn_leaping_river_fish(forced_x: float = 9999.0, forced_species: String = "") -> void:
+	if _wildlife_root == null or pathfinder == null or not pathfinder.has_method("_river_z_at"):
+		return
+	var rx := forced_x
+	if rx > 9000.0:
+		# Prefer a lively river stretch comfortably visible near the player if they're near the river!
+		var picked := false
+		for _attempt in range(12):
+			var cand_x: float
+			if player != null and absf(player.global_position.z - 12.0) < 16.0:
+				cand_x = clampf(player.global_position.x + randf_range(-12.5, 12.5), -32.0, 32.0)
+			else:
+				cand_x = randf_range(-28.0, 28.0)
+			# Stay clear of the two stone bridges at x = -11.2 and x = +11.2!
+			if absf(cand_x + 11.2) < 4.6 or absf(cand_x - 11.2) < 4.6:
+				continue
+			rx = cand_x
+			picked = true
+			break
+		if not picked:
+			rx = randf_range(-4.5, 4.5)
+
+	var spec: Dictionary = _pick_jump_fish_for_habitat("river")
+	if not forced_species.is_empty():
+		for e in HABITAT_JUMP_FISH["river"]:
+			if str(e["id"]) == forced_species:
+				spec = e
+				break
+
+	var fid := str(spec["id"])
+	var ftex := GameState.load_crisp_tex("res://assets/sprites/fish-%s.png" % fid)
+	if ftex == null:
+		return
+
+	var jump_dir := 1.0 if (randf() < 0.5) else -1.0
+	var span_x := randf_range(1.65, 2.45) * jump_dir
+	# Ensure landing spot stays clear of bridges too
+	if absf((rx + span_x) + 11.2) < 3.6 or absf((rx + span_x) - 11.2) < 3.6:
+		span_x = -span_x
+	var x0 := rx
+	var x1 := clampf(rx + span_x, -35.0, 35.0)
+	var z0: float = pathfinder._river_z_at(x0) + randf_range(-0.9, 0.9)
+	var z1: float = pathfinder._river_z_at(x1) + randf_range(-0.9, 0.9)
+
+	var sp := Sprite3D.new()
+	sp.name = "LeapingFish_%s" % fid
+	sp.texture = ftex
+	sp.centered = true
+	var fsize: float = float(spec["size"])
+	sp.pixel_size = fsize / maxf(1.0, float(ftex.get_width()))
+	sp.position = Vector3(x0, -0.44, z0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.flip_h = (x1 < x0) # Fish textures face RIGHT -> flip when leaping LEFT so it ALWAYS jumps head-first!
+	sp.shaded = false
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.35
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_wildlife_root.add_child(sp)
+
+	var is_big := bool(spec["big"])
+	_spawn_water_splash_ripple(Vector2(x0, z0), false, false)
+
+	_ambient_jump_fish.append({
+		"sprite": sp,
+		"start_pos": Vector3(x0, -0.44, z0),
+		"end_pos": Vector3(x1, -0.44, z1),
+		"arc_h": float(spec["arc_h"]) * randf_range(0.94, 1.12),
+		"t": 0.0,
+		"dur": randf_range(0.82, 1.02),
+		"dir_sign": 1.0 if (x1 >= x0) else -1.0,
+		"big": is_big,
+	})
 
 func _get_tree_canopy_pos(tree_id: String) -> Vector3:
 	if not _timber_trees.has(tree_id):
@@ -4305,6 +4545,148 @@ func _update_ambient_wildlife(delta: float, t: float) -> void:
 			var cycle_pos := fmod(float(b["flap_phase"]), 14.0)
 			var f_idx: int = 3 if (cycle_pos >= 9.5 and ft > 0.15 and ft < 0.85) else int(BIRD_FLAP_SEQ[int(floor(cycle_pos)) % 4])
 			sp.region_rect = Rect2(float(f_idx) * 128.0, 0.0, 128.0, 128.0)
+
+	# 4. Cozy Riverbank Frogs (sit along water edge -> jump into the river with splash ripples when you walk by!)
+	_frog_ribbit_cd = maxf(0.0, _frog_ribbit_cd - delta)
+	var p_xz := Vector2(player.global_position.x, player.global_position.z) if player != null else Vector2(999.0, 999.0)
+	var frog_dim := 0.72 if is_night else dusk_dim
+	for fr in _ambient_frogs:
+		var fsp: Sprite3D = fr["sprite"]
+		if fsp == null or not is_instance_valid(fsp):
+			continue
+		var fst: String = str(fr["state"])
+		var bpos: Vector3 = fr["bank_pos"]
+		var wpos: Vector3 = fr["water_pos"]
+		var b_xz := Vector2(bpos.x, bpos.z)
+		var dist_p := p_xz.distance_to(b_xz)
+
+		if fst == "sitting":
+			fsp.visible = true
+			fsp.modulate = Color(frog_dim, frog_dim, frog_dim, 1.0)
+			fsp.region_rect = Rect2(0.0, 0.0, 256.0, 256.0)
+			fsp.flip_h = bool(fr["facing_left"])
+			# Subtle living breathing throat pulse & occasional cute tiny hop in place
+			var ph: float = float(fr["phase"])
+			var hop_y := 0.0
+			var ht: float = float(fr["hop_t"])
+			if ht >= 0.0:
+				ht += delta / 0.28
+				if ht >= 1.0:
+					fr["hop_t"] = -1.0
+				else:
+					fr["hop_t"] = ht
+					hop_y = sin(ht * PI) * 0.16
+			else:
+				fr["timer"] = float(fr["timer"]) - delta
+				if float(fr["timer"]) <= 0.0:
+					fr["hop_t"] = 0.0
+					fr["timer"] = randf_range(4.5, 11.0)
+			var breath := 1.0 + sin(t * 3.6 + ph) * 0.032
+			fsp.scale = Vector3(1.0, breath, 1.0)
+			fsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			fsp.position = bpos + Vector3(0.0, -0.02 + hop_y, 0.0)
+
+			# Startle & leap into the river whenever the player walks by!
+			if dist_p < 3.65:
+				fr["state"] = "jumping"
+				fr["jump_t"] = 0.0
+				fr["hop_t"] = -1.0
+				fsp.scale = Vector3.ONE
+				fsp.region_rect = Rect2(256.0, 0.0, 256.0, 256.0) # Mid-leap stretched dive frame!
+				fsp.flip_h = (wpos.x < bpos.x)
+				if _frog_ribbit_cd <= 0.0:
+					AudioManager.frog_ribbit()
+					_frog_ribbit_cd = 1.6
+
+		elif fst == "jumping":
+			var jt: float = float(fr["jump_t"]) + delta / float(fr["jump_dur"])
+			fr["jump_t"] = jt
+			if jt >= 1.0:
+				# Plunged cleanly into the water -> disappear & spawn splash ripple!
+				fsp.visible = false
+				fr["state"] = "submerged"
+				fr["timer"] = randf_range(22.0, 38.0)
+				_spawn_water_splash_ripple(Vector2(wpos.x, wpos.z), false, true)
+				continue
+			var pos := bpos.lerp(wpos, jt)
+			pos.y += sin(jt * PI) * 0.78
+			fsp.position = pos
+			var dsign := -1.0 if (wpos.x < bpos.x) else 1.0
+			var pitch_z := lerpf(24.0, -34.0, jt) * dsign
+			fsp.rotation_degrees = Vector3(-18.0, 0.0, pitch_z)
+			var alpha := 1.0 if jt < 0.82 else clampf((1.0 - jt) / 0.18, 0.0, 1.0)
+			fsp.modulate = Color(frog_dim, frog_dim, frog_dim, alpha)
+			fsp.visible = true
+
+		else: # "submerged" — quietly reappear on the bank later once player has walked away
+			fsp.visible = false
+			fr["timer"] = float(fr["timer"]) - delta
+			if float(fr["timer"]) <= 0.0 and dist_p > 7.5:
+				fr["state"] = "sitting"
+				fr["timer"] = randf_range(4.0, 10.0)
+				fr["hop_t"] = 0.0
+				fsp.position = bpos + Vector3(0.0, -0.02, 0.0)
+				fsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+				fsp.visible = true
+
+	# 5. Ambient Leaping River Fish (graceful species-authentic arcs + splash ripples!)
+	_fish_jump_timer -= delta
+	if _fish_jump_timer <= 0.0:
+		if _ambient_jump_fish.size() < 2:
+			_spawn_leaping_river_fish()
+		_fish_jump_timer = randf_range(4.5, 9.2)
+
+	var fish_dim := 0.76 if is_night else dusk_dim
+	for i in range(_ambient_jump_fish.size() - 1, -1, -1):
+		var jf: Dictionary = _ambient_jump_fish[i]
+		var jsp: Sprite3D = jf["sprite"]
+		var jt: float = float(jf["t"]) + delta / float(jf["dur"])
+		jf["t"] = jt
+		if jt >= 1.0 or jsp == null or not is_instance_valid(jsp):
+			var epos: Vector3 = jf["end_pos"]
+			_spawn_water_splash_ripple(Vector2(epos.x, epos.z), bool(jf["big"]), true)
+			if jsp != null and is_instance_valid(jsp):
+				jsp.queue_free()
+			_ambient_jump_fish.remove_at(i)
+			continue
+		var p0: Vector3 = jf["start_pos"]
+		var p1: Vector3 = jf["end_pos"]
+		var pos := p0.lerp(p1, jt)
+		pos.y += sin(jt * PI) * float(jf["arc_h"])
+		jsp.position = pos
+		# Pitch head-up on emergence -> level with subtle playful wiggle at apex -> nose-down dive!
+		var dsign: float = float(jf["dir_sign"])
+		var slope_pitch := lerpf(44.0, -48.0, jt) * dsign
+		var wiggle := sin(jt * TAU * 2.5) * 5.0
+		jsp.rotation_degrees = Vector3(-18.0, 0.0, slope_pitch + wiggle)
+		var pop := 1.0
+		if jt < 0.08:
+			pop = clampf(jt / 0.08, 0.25, 1.0)
+		elif jt > 0.90:
+			pop = clampf((1.0 - jt) / 0.10, 0.25, 1.0)
+		jsp.scale = Vector3.ONE * pop
+		jsp.modulate = Color(fish_dim, fish_dim, fish_dim, 1.0)
+
+	# 6. Expanding Water Splash Ripples & Cleanup
+	for i in range(_ambient_water_ripples.size() - 1, -1, -1):
+		var wr: Dictionary = _ambient_water_ripples[i]
+		var age: float = float(wr["age"]) + delta
+		wr["age"] = age
+		var dur: float = float(wr["dur"])
+		var ring: MeshInstance3D = wr["ring"]
+		var rmat: StandardMaterial3D = wr["mat"]
+		var drops: CPUParticles3D = wr["drops"]
+		if age >= dur:
+			if ring != null and is_instance_valid(ring): ring.queue_free()
+			if drops != null and is_instance_valid(drops): drops.queue_free()
+			_ambient_water_ripples.remove_at(i)
+			continue
+		var u := clampf(age / dur, 0.0, 1.0)
+		if ring != null and is_instance_valid(ring):
+			var sc := lerpf(0.45, float(wr["max_s"]), ease(u, 0.55))
+			ring.scale = Vector3(sc, 0.22, sc)
+		if rmat != null:
+			rmat.albedo_color.a = (1.0 - u) * 0.82
 
 # ==============================================================================
 # COOKING SYSTEM: OSRS-STYLE PLAYER-LIT LOG CAMPFIRES & LIVE BATCH COOKING!
