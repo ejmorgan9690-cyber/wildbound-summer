@@ -13,6 +13,9 @@ signal time_cycle_requested
 signal zoom_delta_requested(delta_zoom: float)
 signal mobile_vector_changed(vec: Vector2)
 signal mobile_interact_pressed
+signal light_fire_requested(log_id: String)
+signal stoke_fire_requested(fire_id: String, log_id: String)
+signal cook_batch_requested(station_info: Dictionary, recipe_id: String, count: int)
 
 const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
 const CutsceneOverlayScript := preload("res://scripts/cutscene_overlay.gd")
@@ -133,6 +136,20 @@ var _mine_pick_lbl: Label
 var _mine_progress_bar: ProgressBar
 var _mine_status_lbl: Label
 
+# Continuous MMO Cooking Dock (Upper-Right — Warm Ember Hearth & Gold!)
+var _cook_panel: PanelContainer
+var _cook_title_lbl: Label
+var _cook_sub_lbl: Label
+var _cook_progress_bar: ProgressBar
+var _cook_status_lbl: Label
+var _cook_filter_tab: String = "all"
+
+# Live Active Food Buff Pill (Top-Left below Tool Pill!)
+var _food_buff_panel: PanelContainer = null
+var _food_buff_icon: TextureRect = null
+var _food_buff_lbl: Label = null
+var _food_buff_tick: float = 0.0
+
 # Turn-Based Wildkin Battle (Faithful 2D BattleView.tsx Port!)
 var _battle_panel: Control
 var _battle_enemy: Dictionary = {}
@@ -210,6 +227,7 @@ func _ready() -> void:
 	add_child(_xp_float_layer)
 
 	_build_top_bar()
+	_build_food_buff_pill()
 	_build_tool_belt()
 	_build_xp_tracker()
 	_build_prompt_and_toast()
@@ -217,6 +235,7 @@ func _ready() -> void:
 	_build_woodcutting_overlay()
 	_build_harvesting_overlay()
 	_build_mining_overlay()
+	_build_cooking_overlay()
 	_build_modal_backdrop()
 	_build_dialogue_box()
 	_build_generic_window()
@@ -265,7 +284,7 @@ func set_prompt_text(txt: String) -> void:
 
 func show_toast(msg: String) -> void:
 	_toast_label.text = msg
-	var any_right_dock := (_fish_active) or (_wc_panel != null and _wc_panel.visible) or (_harv_panel != null and _harv_panel.visible) or (_mine_panel != null and _mine_panel.visible)
+	var any_right_dock := (_fish_active) or (_wc_panel != null and _wc_panel.visible) or (_harv_panel != null and _harv_panel.visible) or (_mine_panel != null and _mine_panel.visible) or (_cook_panel != null and _cook_panel.visible)
 	if any_right_dock:
 		_toast_panel.offset_left = -360
 		_toast_panel.offset_right = 110
@@ -688,8 +707,12 @@ func _refresh_top_bar() -> void:
 			_top_tool_btn.add_theme_stylebox_override("normal", _make_panel_style(bg, brd, 9, 2))
 			_top_tool_btn.add_theme_stylebox_override("hover", _make_panel_style(bg.lightened(0.12), Color(1.0, 0.88, 0.46), 9, 2))
 			_top_tool_btn.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.08), brd, 9, 2))
+	_refresh_food_buff_pill()
 	if _xp_tracker_panel != null:
-		_xp_tracker_panel.position.y = 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
+		var xp_y := 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
+		if _food_buff_panel != null and _food_buff_panel.visible:
+			xp_y += 40.0
+		_xp_tracker_panel.position.y = xp_y
 	_refresh_tool_belt()
 	# Live-sync Fishing Rod & Bait stats if the player swaps rods/baits in Bag while idle-fishing!
 	if _fish_active:
@@ -708,6 +731,53 @@ const _BELT_SLOT_META: Array[Dictionary] = [
 	{"idx": 2, "tag": "SICKLE", "subtab": "harvesting_sickle", "skill": "harvesting",  "empty_hint": "Harvesting Sickle Slot"},
 	{"idx": 3, "tag": "PICK",   "subtab": "mining_pickaxe",    "skill": "mining",      "empty_hint": "Mining Pickaxe Slot"},
 ]
+
+func _build_food_buff_pill() -> void:
+	_food_buff_panel = PanelContainer.new()
+	_food_buff_panel.name = "ActiveFoodBuffPill"
+	_food_buff_panel.position = Vector2(16, 108)
+	_food_buff_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := _make_panel_style(Color(0.24, 0.13, 0.06, 0.94), Color(1.0, 0.72, 0.28), 9, 2)
+	sb.content_margin_left = 10; sb.content_margin_right = 12; sb.content_margin_top = 4; sb.content_margin_bottom = 4
+	_food_buff_panel.add_theme_stylebox_override("panel", sb)
+	_food_buff_panel.visible = false
+	add_child(_food_buff_panel)
+
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_food_buff_panel.add_child(h)
+
+	_food_buff_icon = TextureRect.new()
+	_food_buff_icon.custom_minimum_size = Vector2(22, 22)
+	_food_buff_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_food_buff_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_food_buff_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_food_buff_icon)
+
+	_food_buff_lbl = Label.new()
+	_food_buff_lbl.add_theme_font_size_override("font_size", 12)
+	_food_buff_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.74))
+	_food_buff_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_food_buff_lbl)
+
+func _refresh_food_buff_pill() -> void:
+	if _food_buff_panel == null:
+		return
+	var rem := GameState.get_active_food_buff_remaining_s()
+	if rem <= 0.0 or GameState.active_food_buff.is_empty() or _battle_active:
+		_food_buff_panel.visible = false
+		return
+	_food_buff_panel.visible = true
+	_food_buff_panel.position.y = 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
+	var fid := str(GameState.active_food_buff.get("id", ""))
+	if not fid.is_empty():
+		_food_buff_icon.texture = GameState.get_item_icon(fid)
+	var mins := int(rem) / 60
+	var secs := int(rem) % 60
+	var bname := str(GameState.active_food_buff.get("name", "Meal"))
+	var blbl := str(GameState.active_food_buff.get("buff_label", "Buff Active"))
+	_food_buff_lbl.text = "%s • %s • %d:%02d" % [bname, blbl, mins, secs]
 
 func _build_tool_belt() -> void:
 	_tool_belt_panel = PanelContainer.new()
@@ -1046,6 +1116,23 @@ func _get_skill_icon(skill_id: String) -> ImageTexture:
 					if dx >= -1.0 and dx <= 8.0 and absf(dy - dx * 0.38) <= 2.4 + dx * 0.36:
 						var is_edge := (dx >= 5.2 or dy >= 2.2 + dx * 0.28)
 						img.set_pixel(x, y, head_lt if is_edge else head_dk)
+		"cooking":
+			# Warm glowing hearth flame emblem for Cooking!
+			var outer_f := Color(0.95, 0.36, 0.10)
+			var mid_f := Color(1.0, 0.66, 0.18)
+			var core_f := Color(1.0, 0.94, 0.56)
+			for y in range(4, 24):
+				for x in range(6, 22):
+					var ny := (float(y) - 4.0) / 20.0
+					var half_w := sin(ny * PI) * 6.8 * (0.42 + ny * 0.68)
+					var dx := absf(float(x) - 14.0)
+					if dx <= half_w:
+						if ny > 0.48 and dx <= half_w * 0.45:
+							img.set_pixel(x, y, core_f)
+						elif ny > 0.25 and dx <= half_w * 0.72:
+							img.set_pixel(x, y, mid_f)
+						else:
+							img.set_pixel(x, y, outer_f)
 		_:
 			# Crisp golden-steel mining pickaxe
 			var wood := Color(0.62, 0.40, 0.20)
@@ -1183,7 +1270,7 @@ func _on_local_skill_xp_gained(skill_id: String, amount: int, item_id: String, i
 	_xp_stagger_count += 1
 
 	# 1. Floating Overhead "[Skill Icon] +28 XP" badge right over the local player's head!
-	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else (Color(0.72, 0.98, 0.44) if skill_id == "woodcutting" else Color(1.0, 0.86, 0.40)))
+	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else (Color(0.72, 0.98, 0.44) if skill_id == "woodcutting" else (Color(1.0, 0.62, 0.24) if skill_id == "cooking" else Color(1.0, 0.86, 0.40))))
 	_spawn_local_overhead_pop(
 		head_s + Vector2(0.0, -14.0 - stagger_y),
 		_get_skill_icon(skill_id),
@@ -1258,8 +1345,11 @@ func _show_mini_xp_tracker(skill_id: String) -> void:
 	var pct := 100.0 if lvl >= 99 else clampf(float(xp - cur_base) / span * 100.0, 0.0, 100.0)
 	var rem := 0 if lvl >= 99 else maxi(0, next_req - xp)
 
-	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else Color(0.94, 0.72, 0.28)))
-	_xp_tracker_panel.position.y = 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
+	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else (Color(0.96, 0.50, 0.16) if skill_id == "cooking" else Color(0.94, 0.72, 0.28))))
+	var base_y := 148.0 if (_top_tool_btn != null and _top_tool_btn.visible) else 108.0
+	if _food_buff_panel != null and _food_buff_panel.visible:
+		base_y += 40.0
+	_xp_tracker_panel.position.y = base_y
 	_style_bar(_xp_tracker_bar, bar_col)
 	_xp_tracker_icon.texture = _get_skill_icon(skill_id)
 	_xp_tracker_title.text = "%s  Lv. %d" % [sk["name"], lvl]
@@ -1632,6 +1722,8 @@ func open_party_modal() -> void:
 
 func _pack_category_for_item(meta: Dictionary) -> String:
 	var kind := str(meta.get("kind", ""))
+	if kind == "food" or bool(meta.get("cooked_food", false)):
+		return "cooked"
 	if kind == "harvest" or bool(meta.get("harvest_produce", false)):
 		return "harvest"
 	if kind == "ore" or kind == "gem" or bool(meta.get("mining_loot", false)):
@@ -1648,6 +1740,8 @@ func _pack_category_for_kind(kind: String) -> String:
 			return "harvest"
 		"log":
 			return "timber"
+		"food":
+			return "cooked"
 		"prism", "heal", "berry":
 			return "supplies"
 		"bait":
@@ -1669,16 +1763,18 @@ func _pack_category_meta(cat: String) -> Dictionary:
 			return {"label": "HARVEST", "order": 2, "bg": Color(0.16, 0.38, 0.24), "border": Color(0.46, 0.90, 0.56), "text": Color(0.88, 1.0, 0.90)}
 		"timber":
 			return {"label": "TIMBER", "order": 3, "bg": Color(0.24, 0.36, 0.16), "border": Color(0.62, 0.88, 0.42), "text": Color(0.92, 1.0, 0.84)}
+		"cooked":
+			return {"label": "COOKED", "order": 4, "bg": Color(0.46, 0.24, 0.10), "border": Color(1.0, 0.72, 0.32), "text": Color(1.0, 0.94, 0.78)}
 		"supplies":
-			return {"label": "SUPPLIES", "order": 4, "bg": Color(0.16, 0.36, 0.22), "border": Color(0.44, 0.84, 0.54), "text": Color(0.86, 1.0, 0.90)}
+			return {"label": "SUPPLIES", "order": 5, "bg": Color(0.16, 0.36, 0.22), "border": Color(0.44, 0.84, 0.54), "text": Color(0.86, 1.0, 0.90)}
 		"bait":
-			return {"label": "BAIT", "order": 5, "bg": Color(0.14, 0.32, 0.46), "border": Color(0.42, 0.78, 0.96), "text": Color(0.86, 0.96, 1.0)}
+			return {"label": "BAIT", "order": 6, "bg": Color(0.14, 0.32, 0.46), "border": Color(0.42, 0.78, 0.96), "text": Color(0.86, 0.96, 1.0)}
 		"loot":
-			return {"label": "FISH & LOOT", "order": 6, "bg": Color(0.18, 0.34, 0.38), "border": Color(0.48, 0.84, 0.84), "text": Color(0.88, 1.0, 0.98)}
+			return {"label": "FISH & LOOT", "order": 7, "bg": Color(0.18, 0.34, 0.38), "border": Color(0.48, 0.84, 0.84), "text": Color(0.88, 1.0, 0.98)}
 		"key":
-			return {"label": "KEY ITEM", "order": 7, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
+			return {"label": "KEY ITEM", "order": 8, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
 		_:
-			return {"label": "ITEM", "order": 8, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
+			return {"label": "ITEM", "order": 9, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
 
 func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subtab_override: String = "") -> void:
 	var prev_scroll := _window_scroll.scroll_vertical if (_window_scroll != null and silent) else 0
@@ -1694,7 +1790,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 
 	# Collect & sort valid inventory entries (All tab puts newest obtained items right at the top!)
 	var all_entries: Array[Dictionary] = []
-	var cat_counts := {"all": 0, "tools": 0, "ores": 0, "harvest": 0, "timber": 0, "supplies": 0, "bait": 0, "loot": 0, "key": 0}
+	var cat_counts := {"all": 0, "tools": 0, "ores": 0, "harvest": 0, "timber": 0, "cooked": 0, "supplies": 0, "bait": 0, "loot": 0, "key": 0}
 	for item_id in GameState.inventory.keys():
 		var qty: int = int(GameState.inventory[item_id])
 		if qty <= 0 or not GameState.ITEMS_DB.has(item_id):
@@ -1743,6 +1839,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		{"id": "ores", "label": "Ores"},
 		{"id": "harvest", "label": "Harvest"},
 		{"id": "timber", "label": "Timber"},
+		{"id": "cooked", "label": "Cooked"},
 		{"id": "supplies", "label": "Supplies"},
 		{"id": "bait", "label": "Bait"},
 		{"id": "loot", "label": "Fish"},
@@ -1755,16 +1852,22 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		var tbtn := Button.new()
 		tbtn.text = "%s (%d)" % [str(tdef["label"]), cnt]
 		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tbtn.custom_minimum_size = Vector2(0, 34)
-		tbtn.add_theme_font_size_override("font_size", 12)
+		tbtn.custom_minimum_size = Vector2(0, 32)
+		tbtn.add_theme_font_size_override("font_size", 11)
 		var bg := Color(0.50, 0.36, 0.14) if is_sel else Color(0.19, 0.15, 0.11)
 		var brd := Color(0.98, 0.82, 0.38) if is_sel else Color(0.46, 0.38, 0.26)
 		var txt := Color(1.0, 0.96, 0.80) if is_sel else Color(0.84, 0.78, 0.68)
 		tbtn.add_theme_color_override("font_color", txt)
 		tbtn.add_theme_color_override("font_hover_color", Color(1.0, 0.97, 0.86))
-		tbtn.add_theme_stylebox_override("normal", _make_panel_style(bg, brd, 8, 2 if is_sel else 1))
-		tbtn.add_theme_stylebox_override("hover", _make_panel_style(bg.lightened(0.10), Color(0.98, 0.84, 0.44), 8, 2))
-		tbtn.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.08), brd, 8, 2))
+		var sb_n := _make_panel_style(bg, brd, 7, 2 if is_sel else 1)
+		sb_n.content_margin_left = 4; sb_n.content_margin_right = 4; sb_n.content_margin_top = 4; sb_n.content_margin_bottom = 4
+		var sb_h := _make_panel_style(bg.lightened(0.10), Color(0.98, 0.84, 0.44), 7, 2)
+		sb_h.content_margin_left = 4; sb_h.content_margin_right = 4; sb_h.content_margin_top = 4; sb_h.content_margin_bottom = 4
+		var sb_p := _make_panel_style(bg.darkened(0.08), brd, 7, 2)
+		sb_p.content_margin_left = 4; sb_p.content_margin_right = 4; sb_p.content_margin_top = 4; sb_p.content_margin_bottom = 4
+		tbtn.add_theme_stylebox_override("normal", sb_n)
+		tbtn.add_theme_stylebox_override("hover", sb_h)
+		tbtn.add_theme_stylebox_override("pressed", sb_p)
 		tbtn.pressed.connect(func():
 			_pack_active_tab = tid
 			open_pack_modal(tid)
@@ -2188,6 +2291,44 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				open_pack_modal(_pack_active_tab, true)
 			)
 			btn_col.add_child(belt_btn)
+		elif kind == "log":
+			var log_cap: String = item_id
+			var fuel_meta: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(log_cap, {})
+			var req_cook := int(fuel_meta.get("min_level", 1))
+			var cook_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
+			var can_light := (not fuel_meta.is_empty()) and cook_lvl >= req_cook
+			var fire_lbl := "Light Fire" if can_light else ("Cook Lv.%d" % req_cook)
+			var fire_bg := Color(0.62, 0.28, 0.10) if can_light else Color(0.28, 0.22, 0.18)
+			var fire_btn := _make_btn(fire_lbl, fire_bg, Color(1.0, 0.72, 0.32) if can_light else Color(0.55, 0.45, 0.35))
+			fire_btn.custom_minimum_size = Vector2(114, 32)
+			fire_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			fire_btn.disabled = not can_light
+			fire_btn.tooltip_text = "Light an OSRS-style campfire right on the ground to cook fish, berries & herbs! (%ds burn)" % int(fuel_meta.get("burn_s", 90))
+			fire_btn.pressed.connect(func():
+				AudioManager.confirm()
+				close_all_modals(true)
+				light_fire_requested.emit(log_cap)
+			)
+			row.add_child(fire_btn)
+		elif kind == "food" and item_id != "burnt_dish":
+			var food_cap: String = item_id
+			var has_buff := not str(meta.get("buff_type", "")).is_empty()
+			var eat_lbl := "Drink Buff" if ("Tea" in str(meta["name"]) or "Elixir" in str(meta["name"]) or "Broth" in str(meta["name"])) else ("Eat (+Buff)" if has_buff else "Eat Meal")
+			var eat_btn := _make_btn(eat_lbl, Color(0.24, 0.48, 0.26) if not has_buff else Color(0.52, 0.32, 0.12), Color(1.0, 0.80, 0.36))
+			eat_btn.custom_minimum_size = Vector2(114, 32)
+			eat_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			eat_btn.pressed.connect(func():
+				var eres := GameState.eat_cooked_food(food_cap)
+				if bool(eres.get("ok", false)):
+					AudioManager.heal()
+					show_toast(str(eres["msg"]))
+					_refresh_food_buff_pill()
+					open_pack_modal(_pack_active_tab, true)
+				else:
+					AudioManager.blip()
+					show_toast(str(eres["msg"]))
+			)
+			row.add_child(eat_btn)
 		elif kind == "bait":
 			var bait_cap: String = item_id
 			var is_active_bait := (GameState.active_bait_id == item_id)
@@ -2247,7 +2388,7 @@ func open_skills_modal(silent: bool = false) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	_window_body.add_child(grid)
 
-	var skill_order := ["harvesting", "fishing", "woodcutting", "mining"]
+	var skill_order := ["harvesting", "fishing", "woodcutting", "mining", "cooking"]
 	for sk_id in skill_order:
 		if not GameState.skills.has(sk_id):
 			continue
@@ -2287,8 +2428,8 @@ func open_skills_modal(silent: bool = false) -> void:
 		l2.add_theme_font_size_override("font_size", 12)
 		v.add_child(l2)
 
-	# Show upcoming locked skills (6 remaining out of the 10-skill launch roadmap)
-	var upcoming := ["Foraging", "Cooking", "Crafting", "Alchemy", "Taming", "Exploration"]
+	# Show upcoming locked skills (5 remaining out of the 10-skill launch roadmap)
+	var upcoming := ["Foraging", "Crafting", "Alchemy", "Taming", "Exploration"]
 	for uname in upcoming:
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2371,6 +2512,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	var is_mining_shop := ("pickaxe" in low_title or "ore forge" in low_title or "mining" in low_title)
 	var is_timber_shop := (not is_mining_shop) and ("rowan" in low_title or "timber" in low_title or "axe" in low_title)
 	var is_harvest_shop := ("herb" in low_title or "bram" in low_title or "sickle" in low_title or "harvest" in low_title)
+	var is_bakery_shop := ("bakery" in low_title or "talia" in low_title)
 	var is_buy := (_shop_active_tab != "sell")
 	var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Pickaxes" if is_mining_shop else ("Buy Axes" if is_timber_shop else ("Buy Sickles & Tonics" if is_harvest_shop else "Buy Supplies")))
 	var buy_tab := _make_btn(buy_lbl, Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
@@ -2378,7 +2520,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
 	tab_row.add_child(buy_tab)
 
-	var sell_lbl := "Sell Fish" if is_tackle_shop else ("Sell Ores & Gems" if is_mining_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else "Sell Goods")))
+	var sell_lbl := "Sell Fish" if is_tackle_shop else ("Sell Ores & Gems" if is_mining_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else ("Sell Dishes" if is_bakery_shop else "Sell Goods"))))
 	var sell_tab := _make_btn(sell_lbl, Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
 	sell_tab.custom_minimum_size = Vector2(146 if is_mining_shop else 132, 32)
 	sell_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "sell"))
@@ -3404,6 +3546,359 @@ func set_mining_dock(active: bool, vein_name: String = "", pick_name: String = "
 	_mine_progress_bar.value = clampf(progress, 0.0, 1.0)
 	_mine_status_lbl.text = "Ore remaining: ~%d  •  Session: %d ores mined" % [maxi(1, ores_left), session_ores]
 
+func _build_cooking_overlay() -> void:
+	_cook_panel = PanelContainer.new()
+	_cook_panel.name = "ContinuousCookingDock"
+	_cook_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_cook_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_cook_panel.offset_left = -496
+	_cook_panel.offset_right = -14
+	_cook_panel.offset_top = 84
+	_cook_panel.offset_bottom = 84
+	_cook_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.20, 0.11, 0.06, 0.94), Color(1.0, 0.68, 0.28), 14, 2))
+	_cook_panel.visible = false
+	add_child(_cook_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	_cook_panel.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
+	v.add_child(hdr)
+	var hdr_l := VBoxContainer.new()
+	hdr_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_l.add_theme_constant_override("separation", 1)
+	hdr.add_child(hdr_l)
+
+	_cook_title_lbl = Label.new()
+	_cook_title_lbl.text = "COOKING • LV. 1"
+	_cook_title_lbl.clip_text = true
+	_cook_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_cook_title_lbl.add_theme_font_size_override("font_size", 14)
+	_cook_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.80))
+	hdr_l.add_child(_cook_title_lbl)
+
+	_cook_sub_lbl = Label.new()
+	_cook_sub_lbl.text = "Sunmeadow Village Campfire"
+	_cook_sub_lbl.clip_text = true
+	_cook_sub_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_cook_sub_lbl.add_theme_font_size_override("font_size", 12)
+	_cook_sub_lbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.40))
+	hdr_l.add_child(_cook_sub_lbl)
+
+	var stop_b := _make_btn("Stop", Color(0.42, 0.16, 0.14))
+	stop_b.custom_minimum_size = Vector2(72, 28)
+	stop_b.pressed.connect(func():
+		if _local_player != null and is_instance_valid(_local_player):
+			if _local_player.has_method("set_cooking_stance"):
+				_local_player.set_cooking_stance(false)
+			if _local_player.has_signal("cooking_cancelled"):
+				_local_player.cooking_cancelled.emit()
+		set_cooking_dock(false)
+	)
+	hdr.add_child(stop_b)
+
+	_cook_progress_bar = ProgressBar.new()
+	_cook_progress_bar.min_value = 0.0
+	_cook_progress_bar.max_value = 1.0
+	_cook_progress_bar.value = 0.0
+	_cook_progress_bar.show_percentage = false
+	_cook_progress_bar.custom_minimum_size = Vector2(0, 14)
+	_style_bar(_cook_progress_bar, Color(0.96, 0.54, 0.18))
+	v.add_child(_cook_progress_bar)
+
+	_cook_status_lbl = Label.new()
+	_cook_status_lbl.text = "Simmering... • Remaining: 1"
+	_cook_status_lbl.add_theme_font_size_override("font_size", 12)
+	_cook_status_lbl.add_theme_color_override("font_color", Color(0.96, 0.88, 0.76))
+	v.add_child(_cook_status_lbl)
+
+func set_cooking_dock(active: bool, dish_name: String = "", station_name: String = "", progress: float = 0.0, remaining: int = 0, session_ok: int = 0, session_burnt: int = 0) -> void:
+	if _cook_panel == null:
+		return
+	_cook_panel.visible = active
+	if not active:
+		return
+	if _toast_panel != null and _toast_panel.visible:
+		_toast_panel.offset_left = -360
+		_toast_panel.offset_right = 110
+		_toast_panel.pivot_offset = Vector2(235, 37)
+	var c_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
+	_cook_title_lbl.text = "%s • COOKING LV. %d" % [dish_name.to_upper(), c_lvl]
+	var dbl_pct := int(round(GameState.get_cooking_double_chance() * 100.0))
+	_cook_sub_lbl.text = "%s  •  Chef's Double: %d%%" % [station_name, dbl_pct]
+	_cook_progress_bar.value = clampf(progress, 0.0, 1.0)
+	var burn_str := ("  •  Scorched: %d" % session_burnt) if session_burnt > 0 else ""
+	_cook_status_lbl.text = "Remaining: %d  •  Cooked: %d%s" % [maxi(0, remaining), session_ok, burn_str]
+
+func open_cooking_modal(station_info: Dictionary, filter_override: String = "") -> void:
+	if not filter_override.is_empty():
+		_cook_filter_tab = filter_override
+	var station_title := str(station_info.get("title", "Campfire Hearth"))
+	var station_bonus := float(station_info.get("station_bonus", 0.0))
+	var fuel_bonus := float(station_info.get("fuel_bonus", 0.0))
+	var speed_mult := float(station_info.get("speed_mult", 1.0))
+	var can_stoke := bool(station_info.get("can_stoke", false))
+	var fire_id := str(station_info.get("fire_id", ""))
+	var burn_left := float(station_info.get("burn_left_s", -1.0))
+	var cook_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
+	var dbl_pct := int(round(GameState.get_cooking_double_chance() * 100.0))
+
+	_open_window("%s  —  Cooking Lv. %d / 99" % [station_title, cook_lvl], "cooking", false, false)
+
+	# 1. Warm Hearth Station Summary Banner
+	var hdr_card := PanelContainer.new()
+	hdr_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.24, 0.14, 0.08, 0.96), Color(0.98, 0.68, 0.28), 11, 2))
+	_window_body.add_child(hdr_card)
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 6)
+	hdr_card.add_child(hv)
+
+	var total_bonus_pct := int(round((station_bonus + fuel_bonus) * 100.0))
+	var burn_tag := ""
+	if burn_left > 0.0:
+		var bm := int(burn_left) / 60
+		var bs := int(burn_left) % 60
+		burn_tag = "   •   Flame: %d:%02d left" % [bm, bs]
+	var info_l := Label.new()
+	info_l.text = "Burn Protection: +%d%%   •   Cook Speed: %.2fx   •   Chef's 2x Batch: %d%%%s" % [total_bonus_pct, speed_mult, dbl_pct, burn_tag]
+	info_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	info_l.add_theme_font_size_override("font_size", 13)
+	info_l.add_theme_color_override("font_color", Color(1.0, 0.92, 0.68))
+	hv.add_child(info_l)
+
+	var tip_l := Label.new()
+	tip_l.text = "★ Trophy fish are always protected — only regular fish are used when cooking. Burn rates drop to 0% as your Cooking level rises!"
+	tip_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	tip_l.add_theme_font_size_override("font_size", 11)
+	tip_l.add_theme_color_override("font_color", Color(0.88, 0.80, 0.68))
+	hv.add_child(tip_l)
+
+	# 2. OSRS Stoke Fire Strip (feed chopped timber logs onto any outdoor campfire for stronger flames & bonus XP!)
+	if can_stoke:
+		var log_order := ["birch_logs", "oak_logs", "pine_logs", "willow_logs", "ironbark_logs", "yew_logs", "aetherwood_logs"]
+		var owned_logs: Array[String] = []
+		for lid in log_order:
+			if int(GameState.inventory.get(lid, 0)) > 0:
+				owned_logs.append(lid)
+		var stoke_row := HBoxContainer.new()
+		stoke_row.add_theme_constant_override("separation", 6)
+		hv.add_child(stoke_row)
+		var slbl := Label.new()
+		slbl.text = "Stoke Fire:" if not owned_logs.is_empty() else "Stoke Fire: (Chop timber logs to fuel hotter flames!)"
+		slbl.add_theme_font_size_override("font_size", 12)
+		slbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.42))
+		stoke_row.add_child(slbl)
+		for lid in owned_logs:
+			var fmeta: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(lid, {})
+			var qty := int(GameState.inventory.get(lid, 0))
+			var req_l := int(fmeta.get("min_level", 1))
+			var unlocked := cook_lvl >= req_l
+			var short_nm := str(GameState.ITEMS_DB.get(lid, {}).get("name", lid)).replace(" Logs", "")
+			var bon_p := int(round(float(fmeta.get("cook_bonus", 0.0)) * 100.0))
+			var btxt := "%s (%d)%s" % [short_nm, qty, (" +%d%%" % bon_p) if bon_p > 0 else ""]
+			var lid_cap := lid
+			var sbtn := _make_btn(btxt, Color(0.54, 0.24, 0.08) if unlocked else Color(0.24, 0.18, 0.14), Color(1.0, 0.70, 0.30) if unlocked else Color(0.46, 0.38, 0.30))
+			sbtn.add_theme_font_size_override("font_size", 11)
+			sbtn.custom_minimum_size = Vector2(0, 26)
+			sbtn.disabled = not unlocked
+			sbtn.tooltip_text = "Stoke fire with %s (Cook Lv.%d, +%ds, +%d%% mastery, %.2fx speed)" % [short_nm, req_l, int(fmeta.get("burn_s", 90)), bon_p, float(fmeta.get("speed_mult", 1.0))]
+			sbtn.pressed.connect(func():
+				stoke_fire_requested.emit(fire_id, lid_cap)
+			)
+			stoke_row.add_child(sbtn)
+
+	# 3. Filter Pills
+	var fbar := HBoxContainer.new()
+	fbar.add_theme_constant_override("separation", 6)
+	_window_body.add_child(fbar)
+	var filters := [
+		{"id": "all", "label": "All Recipes (16)"},
+		{"id": "ready", "label": "Ready to Cook"},
+		{"id": "fish", "label": "Fish Meals"},
+		{"id": "buff", "label": "Potions & Buffs"},
+	]
+	for fd in filters:
+		var fid_s := str(fd["id"])
+		var is_sel := (_cook_filter_tab == fid_s)
+		var fbtn := _make_btn(str(fd["label"]), Color(0.56, 0.30, 0.10) if is_sel else Color(0.20, 0.16, 0.12), Color(1.0, 0.78, 0.34) if is_sel else Color(0.54, 0.44, 0.28))
+		fbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fbtn.custom_minimum_size = Vector2(0, 30)
+		fbtn.add_theme_font_size_override("font_size", 12)
+		fbtn.pressed.connect(func(): open_cooking_modal(station_info, fid_s))
+		fbar.add_child(fbtn)
+
+	# 4. 2-Column Recipe Card Grid
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 10)
+	_window_body.add_child(grid)
+
+	var shown_any := false
+	for rec in GameState.COOKING_RECIPES:
+		var rid := str(rec["id"])
+		var min_l := int(rec.get("min_level", 1))
+		var no_burn_l := int(rec.get("no_burn_level", min_l + 18))
+		var max_c := GameState.get_max_cookable_count(rid)
+		var unlocked := cook_lvl >= min_l
+		var imeta: Dictionary = GameState.ITEMS_DB.get(rid, {})
+		var has_buff := not str(imeta.get("buff_type", "")).is_empty()
+		var uses_fish := false
+		for ing_k in rec.get("ingredients", {}).keys():
+			if GameState.FISH_SPECIES_DB.has(str(ing_k)):
+				uses_fish = true
+				break
+
+		if _cook_filter_tab == "ready" and (not unlocked or max_c <= 0):
+			continue
+		if _cook_filter_tab == "fish" and not uses_fish:
+			continue
+		if _cook_filter_tab == "buff" and not has_buff:
+			continue
+
+		shown_any = true
+		var can_cook := unlocked and max_c > 0
+		var odds := GameState.get_cooking_success_chance(rid, station_bonus, fuel_bonus)
+		var odds_pct := int(round(odds * 100.0))
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cbg := Color(0.22, 0.16, 0.11, 0.96) if can_cook else Color(0.15, 0.12, 0.09, 0.90)
+		var cbrd := Color(0.96, 0.72, 0.30) if can_cook else (Color(0.56, 0.46, 0.30) if unlocked else Color(0.36, 0.30, 0.24))
+		var csb := _make_panel_style(cbg, cbrd, 10, 2 if can_cook else 1)
+		csb.content_margin_left = 10; csb.content_margin_right = 10; csb.content_margin_top = 8; csb.content_margin_bottom = 8
+		card.add_theme_stylebox_override("panel", csb)
+		grid.add_child(card)
+
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 6)
+		card.add_child(cv)
+
+		var top_r := HBoxContainer.new()
+		top_r.add_theme_constant_override("separation", 10)
+		cv.add_child(top_r)
+
+		var ic_box := PanelContainer.new()
+		var ic_sb := _make_panel_style(Color(0.12, 0.09, 0.06), cbrd, 8, 1)
+		ic_sb.content_margin_left = 4; ic_sb.content_margin_right = 4; ic_sb.content_margin_top = 4; ic_sb.content_margin_bottom = 4
+		ic_sb.shadow_size = 0
+		ic_box.add_theme_stylebox_override("panel", ic_sb)
+		ic_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top_r.add_child(ic_box)
+
+		var ic := TextureRect.new()
+		ic.custom_minimum_size = Vector2(44, 44)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture = GameState.get_item_icon(rid)
+		if not unlocked:
+			ic.modulate = Color(0.60, 0.56, 0.52, 0.75)
+		ic_box.add_child(ic)
+
+		var tv := VBoxContainer.new()
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.add_theme_constant_override("separation", 2)
+		top_r.add_child(tv)
+
+		var nr := HBoxContainer.new()
+		tv.add_child(nr)
+		var nl := Label.new()
+		nl.text = str(rec["name"])
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nl.add_theme_font_size_override("font_size", 14)
+		nl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.74) if unlocked else Color(0.68, 0.62, 0.54))
+		nr.add_child(nl)
+
+		var lvl_l := Label.new()
+		lvl_l.text = "Lv.%d" % min_l
+		lvl_l.add_theme_font_size_override("font_size", 12)
+		lvl_l.add_theme_color_override("font_color", Color(0.56, 0.96, 0.62) if unlocked else Color(0.92, 0.44, 0.38))
+		nr.add_child(lvl_l)
+
+		var meta_l := Label.new()
+		if unlocked:
+			var mastery_txt := "100% Zero-Burn ★" if odds_pct >= 100 else ("%d%% Success (No-Burn Lv.%d)" % [odds_pct, no_burn_l])
+			meta_l.text = "+%d XP  •  %s" % [int(rec.get("xp", 25)), mastery_txt]
+			meta_l.add_theme_color_override("font_color", Color(0.56, 0.96, 0.66) if odds_pct >= 100 else (Color(1.0, 0.86, 0.44) if odds_pct >= 80 else Color(0.98, 0.70, 0.38)))
+		else:
+			meta_l.text = "Requires Cooking Lv.%d  •  +%d XP" % [min_l, int(rec.get("xp", 25))]
+			meta_l.add_theme_color_override("font_color", Color(0.84, 0.54, 0.46))
+		meta_l.add_theme_font_size_override("font_size", 11)
+		tv.add_child(meta_l)
+
+		var eff_l := Label.new()
+		eff_l.text = str(imeta.get("desc", ""))
+		eff_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		eff_l.add_theme_font_size_override("font_size", 11)
+		eff_l.add_theme_color_override("font_color", Color(0.84, 0.80, 0.70))
+		tv.add_child(eff_l)
+
+		# Ingredients line
+		var ing_parts: Array[String] = []
+		var ings: Dictionary = rec.get("ingredients", {})
+		for ing_k in ings.keys():
+			var need := int(ings[ing_k])
+			var have := GameState.get_available_ingredient_count(str(ing_k))
+			var inm := str(GameState.ITEMS_DB.get(str(ing_k), {}).get("name", str(ing_k)))
+			ing_parts.append("%s %d/%d" % [inm, have, need])
+		var ing_l := Label.new()
+		ing_l.text = "Needs: " + "  +  ".join(ing_parts)
+		ing_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		ing_l.add_theme_font_size_override("font_size", 11)
+		ing_l.add_theme_color_override("font_color", Color(0.68, 0.94, 0.66) if max_c > 0 else Color(0.88, 0.56, 0.48))
+		cv.add_child(ing_l)
+
+		# Action Buttons: Cook 1 / Cook 5 / Cook All
+		var brow := HBoxContainer.new()
+		brow.alignment = BoxContainer.ALIGNMENT_END
+		brow.add_theme_constant_override("separation", 6)
+		cv.add_child(brow)
+
+		var rid_cap := rid
+		var b1 := _make_btn("Cook 1", Color(0.56, 0.28, 0.10) if can_cook else Color(0.24, 0.20, 0.16), Color(1.0, 0.76, 0.34))
+		b1.custom_minimum_size = Vector2(72, 28)
+		b1.add_theme_font_size_override("font_size", 11)
+		b1.disabled = not can_cook
+		b1.pressed.connect(func():
+			AudioManager.confirm()
+			close_all_modals(true)
+			cook_batch_requested.emit(station_info, rid_cap, 1)
+		)
+		brow.add_child(b1)
+
+		var b5 := _make_btn("Cook 5", Color(0.46, 0.26, 0.10) if (can_cook and max_c >= 2) else Color(0.22, 0.18, 0.15), Color(0.96, 0.72, 0.32))
+		b5.custom_minimum_size = Vector2(72, 28)
+		b5.add_theme_font_size_override("font_size", 11)
+		b5.disabled = not (can_cook and max_c >= 2)
+		b5.pressed.connect(func():
+			AudioManager.confirm()
+			close_all_modals(true)
+			cook_batch_requested.emit(station_info, rid_cap, 5)
+		)
+		brow.add_child(b5)
+
+		var ball := _make_btn("Cook All (%d)" % max_c if max_c > 0 else "Cook All", Color(0.22, 0.46, 0.24) if can_cook else Color(0.22, 0.18, 0.15), Color(0.76, 0.96, 0.62))
+		ball.custom_minimum_size = Vector2(96, 28)
+		ball.add_theme_font_size_override("font_size", 11)
+		ball.disabled = not can_cook
+		ball.pressed.connect(func():
+			AudioManager.confirm()
+			close_all_modals(true)
+			cook_batch_requested.emit(station_info, rid_cap, max_c)
+		)
+		brow.add_child(ball)
+
+	if not shown_any:
+		var empty_l := Label.new()
+		empty_l.text = "No recipes match this filter right now — fish in Sunmeadow River or harvest berries, apples, herbs & mushrooms to cook!"
+		empty_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		empty_l.add_theme_font_size_override("font_size", 14)
+		empty_l.add_theme_color_override("font_color", Color(0.86, 0.80, 0.68))
+		_window_body.add_child(empty_l)
+
 func refresh_open_idle_modal() -> void:
 	# Live-refresh Skills or Bag window in real time while idle-woodcutting (matches RuneScape-style idle fishing!)
 	if _window_panel != null and _window_panel.visible:
@@ -3568,14 +4063,15 @@ func _get_fishing_bite_chance() -> float:
 	var bait_bonus: float = float(b_def.get("bite_bonus", 0.0))
 	var hab_bonus: float = 0.04 if (_fish_habitat in b_def.get("habitats", [])) else 0.0
 	var lvl_bonus: float = float(maxi(0, lvl - 1)) / 98.0 * 0.12
-	var chance := 0.50 + lvl_bonus + rod_bonus + bait_bonus + hab_bonus
-	return clampf(chance, 0.50, 0.98)
+	var food_bonus: float = GameState.get_food_buff_bonus("fishing")
+	var chance := 0.50 + lvl_bonus + rod_bonus + bait_bonus + hab_bonus + food_bonus
+	return clampf(chance, 0.50, 0.99)
 
 func _get_fishing_cycle_duration() -> float:
 	var lvl: int = int(GameState.skills["fishing"]["level"])
-	var spd_mult: float = maxf(0.85, float(_fish_rod_data.get("reel_speed", 1.0)))
+	var spd_mult: float = maxf(0.85, float(_fish_rod_data.get("reel_speed", 1.0))) * (1.0 + GameState.get_food_buff_bonus("fishing"))
 	var lvl_speed := 1.0 - minf(0.26, float(maxi(0, lvl - 1)) * 0.0026)
-	return clampf((randf_range(3.8, 5.4) / spd_mult) * lvl_speed, 1.45, 5.6)
+	return clampf((randf_range(3.8, 5.4) / spd_mult) * lvl_speed, 1.35, 5.6)
 
 func _refresh_fishing_header() -> void:
 	var lvl: int = int(GameState.skills["fishing"]["level"])
@@ -4629,20 +5125,31 @@ func _refresh_battle_ui() -> void:
 		var bag_items: Array[Dictionary] = [
 			{"id": "aether_prism", "label": "Aether Prism", "sub": "Capture Wildkin", "col": Color(0.10, 0.28, 0.46), "cb": _battle_throw_prism},
 		]
-		var heal_candidates: Array[String] = ["super_tonic", "herb_tonic", "starberry", "blossom_peach", "sunberry_tart", "crisp_sunapple", "sunberries"]
+		var heal_candidates: Array[String] = [
+			"cooked_sturgeon_feast", "cooked_starberry_tart", "cooked_cedar_salmon", "cooked_glowcap_broth",
+			"cooked_catfish_platter", "cooked_lavender_elixir", "cooked_smoked_pike", "cooked_golden_carp",
+			"cooked_silvermint_tea", "cooked_honey_bass", "cooked_chanterelle_stew", "cooked_roast_trout",
+			"cooked_sunapple_pie", "cooked_herb_perch", "cooked_sunberry_jam", "cooked_minnow_skewer",
+			"super_tonic", "herb_tonic", "starberry", "blossom_peach", "sunberry_tart", "crisp_sunapple", "sunberries"
+		]
 		var added_heals := 0
 		for hid in heal_candidates:
 			var hq := int(GameState.inventory.get(hid, 0))
 			if hq > 0 or (hid in ["herb_tonic", "crisp_sunapple"] and added_heals < 2):
 				var hmeta: Dictionary = GameState.ITEMS_DB.get(hid, {})
 				var hamt := int(hmeta.get("heal", 20))
+				var is_full_p := bool(hmeta.get("full_party_heal", false))
+				var has_bf := not str(hmeta.get("buff_type", "")).is_empty()
+				var sub_s := "Full Party" if is_full_p else ("+%d HP" % hamt if hamt > 0 else "+45% Surge")
+				if has_bf and hamt > 0:
+					sub_s += " +Surge"
 				var cap_id := hid
 				var cap_amt := hamt
 				bag_items.append({
 					"id": hid,
 					"label": str(hmeta.get("name", hid)),
-					"sub": "+%d HP" % hamt,
-					"col": Color(0.12, 0.36, 0.22) if str(hmeta.get("kind", "")) == "heal" else Color(0.36, 0.24, 0.12),
+					"sub": sub_s,
+					"col": Color(0.42, 0.24, 0.10) if bool(hmeta.get("cooked_food", false)) else (Color(0.12, 0.36, 0.22) if str(hmeta.get("kind", "")) == "heal" else Color(0.36, 0.24, 0.12)),
 					"cb": func(): _battle_use_heal_item(cap_id, cap_amt),
 				})
 				added_heals += 1
@@ -4897,15 +5404,34 @@ func _battle_use_heal_item(item_id: String, amt: int) -> void:
 		return
 	_battle_busy = true
 	_battle_menu_tab = "skills"
+	var meta: Dictionary = GameState.ITEMS_DB.get(item_id, {})
 	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
-	var before := int(pwk["hp"])
-	pwk["hp"] = mini(int(pwk["max_hp"]), before + amt)
-	var gained := int(pwk["hp"]) - before
+	var is_full_p := bool(meta.get("full_party_heal", false))
+	var has_bf := not str(meta.get("buff_type", "")).is_empty()
+	var gained := 0
+	if is_full_p:
+		GameState.heal_party_full()
+		gained = int(pwk["max_hp"])
+	elif amt > 0:
+		var before := int(pwk["hp"])
+		pwk["hp"] = mini(int(pwk["max_hp"]), before + amt)
+		gained = int(pwk["hp"]) - before
+	var surge_add := 0
+	if has_bf:
+		surge_add = 50 if amt <= 0 else 35
+		_battle_aether_charge = mini(100, _battle_aether_charge + surge_add)
 	AudioManager.heal()
 	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_move("buff", "Verdant", _battle_stage_center(false), _battle_stage_center(false), false, 0.50)
-	_battle_flash_vfx(false, "+%d HP" % gained, Color(0.34, 0.94, 0.56))
-	_battle_log.text = "%s recovered +%d HP!" % [pwk["name"], gained]
+		_battle_vfx_overlay.play_move("buff", "Aether" if (has_bf and amt <= 0) else "Verdant", _battle_stage_center(false), _battle_stage_center(false), has_bf, 0.52)
+	if is_full_p:
+		_battle_flash_vfx(false, "FULL HEAL!", Color(0.40, 0.98, 0.64))
+		_battle_log.text = "Shared %s — your entire Bond Team was fully healed%s!" % [str(meta.get("name", "Feast")), (" (+%d%% Aether Surge)" % surge_add) if surge_add > 0 else ""]
+	elif amt <= 0 and surge_add > 0:
+		_battle_flash_vfx(false, "+%d%% SURGE!" % surge_add, Color(0.38, 0.88, 1.0))
+		_battle_log.text = "%s drank %s — Aether Resonance surged by +%d%%!" % [pwk["name"], str(meta.get("name", "Elixir")), surge_add]
+	else:
+		_battle_flash_vfx(false, "+%d HP" % gained, Color(0.34, 0.94, 0.56))
+		_battle_log.text = "%s enjoyed %s and recovered +%d HP%s!" % [pwk["name"], str(meta.get("name", "Meal")), gained, (" (+%d%% Surge)" % surge_add) if surge_add > 0 else ""]
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.65).timeout
 	if not _battle_active: return
@@ -5116,6 +5642,11 @@ func _process(delta: float) -> void:
 		if _xp_tracker_timer <= 0.0:
 			_xp_tracker_panel.visible = false
 
+	_food_buff_tick += delta
+	if _food_buff_tick >= 0.5:
+		_food_buff_tick = 0.0
+		_refresh_food_buff_pill()
+
 	if _fish_active:
 		if _fish_phase == "waiting":
 			_fish_wait_timer -= delta
@@ -5230,4 +5761,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _local_player.has_signal("mining_cancelled"):
 				_local_player.mining_cancelled.emit()
 		set_mining_dock(false)
+		get_viewport().set_input_as_handled()
+	elif _cook_panel != null and _cook_panel.visible and event.is_action_pressed("cancel"):
+		if _local_player != null and is_instance_valid(_local_player):
+			if _local_player.has_method("set_cooking_stance"):
+				_local_player.set_cooking_stance(false)
+			if _local_player.has_signal("cooking_cancelled"):
+				_local_player.cooking_cancelled.emit()
+		set_cooking_dock(false)
 		get_viewport().set_input_as_handled()

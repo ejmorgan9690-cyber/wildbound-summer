@@ -70,6 +70,17 @@ var _mine_swing_count: int = 0
 var _mine_progress: float = 0.0
 var _mine_session_ores: int = 0
 var _mine_dry_swings: int = 0
+# Live Cooking Campfires (permanent Village Kettle + OSRS-style Player-Lit Log Campfires!) & Batch Cooking!
+var _campfires: Dictionary = {} # fire_id -> state Dictionary
+var _campfire_seq: int = 1
+var _cook_active: bool = false
+var _cook_fire_id: String = ""
+var _cook_recipe_id: String = ""
+var _cook_remaining: int = 0
+var _cook_progress: float = 0.0
+var _cook_sizzle_done: bool = false
+var _cook_session_ok: int = 0
+var _cook_session_burnt: int = 0
 # Hand-painted Village Yard Scenery (flowers & mossy town stones) + Ambient Wildlife (butterflies & tree-roosting songbirds!)
 var _village_flower_spots: Array[Vector3] = []
 var _yard_flower_sprites: Array[Dictionary] = []
@@ -171,8 +182,15 @@ func _ready() -> void:
 		if not _active_mining_spot_id.is_empty():
 			_stop_mining()
 	)
+	player.cooking_cancelled.connect(func():
+		if _cook_active:
+			_stop_cooking()
+	)
 	hud.fishing_state_changed.connect(_on_hud_fishing_state_changed)
 	hud.fishing_catch_visual.connect(_on_hud_fishing_catch_visual)
+	hud.light_fire_requested.connect(_on_light_fire_requested)
+	hud.stoke_fire_requested.connect(_on_stoke_fire_requested)
+	hud.cook_batch_requested.connect(_on_cook_batch_requested)
 	GameState.state_changed.connect(func():
 		if _player_fish_active and not GameState.is_fishing_rod_equipped():
 			hud.stop_fishing("Stowed your Fishing Rod.")
@@ -1148,6 +1166,7 @@ func _register_world_interactables() -> void:
 	# 4. Harvestable Fruit Trees, Berry Bushes, Mushrooms & Rare Botanicals (8 Progressive Tiers Lv. 1 -> Lv. 85!)
 	_init_harvesting_nodes()
 	_init_mining_spots()
+	_init_village_cooking_campfire()
 
 	# 5. Dynamic Rippling River Fishing Spots (3-5 active at once, each lasting 5-10 minutes!)
 	_init_dynamic_fishing_spots()
@@ -1352,6 +1371,9 @@ func _on_player_interact(target: Dictionary) -> void:
 
 		"mining_vein":
 			_start_mining_spot(str(target.get("id", "")))
+
+		"cooking_fire":
+			_open_campfire_cooking(str(target.get("id", "")))
 
 		"timber_tree":
 			_start_woodcutting_tree(str(target.get("id", "")))
@@ -1967,6 +1989,7 @@ func _process(delta: float) -> void:
 	_process_woodcutting(delta)
 	_process_harvesting(delta)
 	_process_mining(delta)
+	_process_cooking(delta, t)
 	_update_living_npcs(delta, t)
 	_update_barnaby_fishing_rig(t)
 	_update_player_fishing_rig(t)
@@ -2730,8 +2753,9 @@ func _process_woodcutting(delta: float) -> void:
 	var axe := GameState.get_equipped_woodcutting_axe()
 	var wc_lvl := int(GameState.skills["woodcutting"]["level"])
 
-	# Rhythmic OSRS-style swing roll cadence (1.04s .. 1.56s per swing roll, 1:1 synced with axe swing!)
-	var swing_dur := GameState.get_woodcutting_swing_duration(axe)
+	# Rhythmic OSRS-style swing roll cadence (1.04s .. 1.56s per swing roll, 1:1 synced with axe swing + Culinary Buffs!)
+	var wc_food_b := GameState.get_food_buff_bonus("woodcutting")
+	var swing_dur := maxf(0.75, GameState.get_woodcutting_swing_duration(axe) / (1.0 + wc_food_b))
 	_chop_swing_accum += delta
 	var swing_t := clampf(_chop_swing_accum / swing_dur, 0.0, 1.0)
 	_chop_log_progress = swing_t
@@ -2747,14 +2771,14 @@ func _process_woodcutting(delta: float) -> void:
 	if _chop_swing_accum >= swing_dur:
 		_chop_swing_accum -= swing_dur
 		_chop_swing_hit_done = false
-		var success_chance := GameState.get_woodcutting_success_chance(wc_lvl, axe, def)
+		var success_chance := clampf(GameState.get_woodcutting_success_chance(wc_lvl, axe, def) + wc_food_b * 0.5, 0.05, 0.99)
 		var landed := (randf() < success_chance) or (_chop_dry_swings >= 6)
 		if landed:
 			_chop_dry_swings = 0
 			var log_id: String = str(def["log_id"])
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
-			if randf() < GameState.get_woodcutting_double_chance(wc_lvl, axe):
+			if randf() < clampf(GameState.get_woodcutting_double_chance(wc_lvl, axe) + wc_food_b * 0.6, 0.0, 0.65):
 				qty = 2
 			GameState.add_item(log_id, qty)
 			GameState.add_skill_xp("woodcutting", xp_gain * qty, log_id, qty)
@@ -3216,8 +3240,9 @@ func _process_harvesting(delta: float) -> void:
 	var sickle := GameState.get_equipped_harvesting_sickle()
 	var h_lvl := int(GameState.skills["harvesting"]["level"])
 
-	# Rhythmic OSRS-style sickle sweep roll cadence (1.00s .. 1.52s per sweep roll, 1:1 synced!)
-	var swing_dur := GameState.get_harvesting_swing_duration(sickle)
+	# Rhythmic OSRS-style sickle sweep roll cadence (1.00s .. 1.52s per sweep roll + Culinary Buffs!)
+	var harv_food_b := GameState.get_food_buff_bonus("harvesting")
+	var swing_dur := maxf(0.75, GameState.get_harvesting_swing_duration(sickle) / (1.0 + harv_food_b))
 	_harvest_swing_accum += delta
 	var swing_t := clampf(_harvest_swing_accum / swing_dur, 0.0, 1.0)
 	_harvest_progress = swing_t
@@ -3232,14 +3257,14 @@ func _process_harvesting(delta: float) -> void:
 	if _harvest_swing_accum >= swing_dur:
 		_harvest_swing_accum -= swing_dur
 		_harvest_swing_hit_done = false
-		var success_chance := GameState.get_harvesting_success_chance(h_lvl, sickle, def)
+		var success_chance := clampf(GameState.get_harvesting_success_chance(h_lvl, sickle, def) + harv_food_b * 0.5, 0.05, 0.99)
 		var landed := (randf() < success_chance) or (_harvest_dry_swings >= 6)
 		if landed:
 			_harvest_dry_swings = 0
 			var item_id: String = str(def["item_id"])
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
-			if randf() < GameState.get_harvesting_double_chance(h_lvl, sickle):
+			if randf() < clampf(GameState.get_harvesting_double_chance(h_lvl, sickle) + harv_food_b * 0.6, 0.0, 0.65):
 				qty = 2
 			GameState.add_item(item_id, qty)
 			GameState.flags["harvested_first_fruit"] = true
@@ -3636,8 +3661,9 @@ func _process_mining(delta: float) -> void:
 	var pick := GameState.get_equipped_mining_pickaxe()
 	var m_lvl := int(GameState.skills["mining"]["level"])
 
-	# Rhythmic OSRS-style pickaxe swing roll cadence (1.04s .. 1.56s per swing roll, 1:1 synced!)
-	var swing_dur := GameState.get_mining_swing_duration(pick)
+	# Rhythmic OSRS-style pickaxe swing roll cadence (1.04s .. 1.56s per swing roll + Culinary Buffs!)
+	var mine_food_b := GameState.get_food_buff_bonus("mining")
+	var swing_dur := maxf(0.75, GameState.get_mining_swing_duration(pick) / (1.0 + mine_food_b))
 	_mine_swing_accum += delta
 	var swing_t := clampf(_mine_swing_accum / swing_dur, 0.0, 1.0)
 	_mine_progress = swing_t
@@ -3652,14 +3678,14 @@ func _process_mining(delta: float) -> void:
 	if _mine_swing_accum >= swing_dur:
 		_mine_swing_accum -= swing_dur
 		_mine_swing_hit_done = false
-		var success_chance := GameState.get_mining_success_chance(m_lvl, pick, def)
+		var success_chance := clampf(GameState.get_mining_success_chance(m_lvl, pick, def) + mine_food_b * 0.5, 0.05, 0.99)
 		var landed := (randf() < success_chance) or (_mine_dry_swings >= 6)
 		if landed:
 			_mine_dry_swings = 0
 			var item_id: String = str(def["item_id"])
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
-			if randf() < GameState.get_mining_double_chance(m_lvl, pick):
+			if randf() < clampf(GameState.get_mining_double_chance(m_lvl, pick) + mine_food_b * 0.6, 0.0, 0.65):
 				qty = 2
 			GameState.add_item(item_id, qty)
 			GameState.add_skill_xp("mining", xp_gain * qty, item_id, qty)
@@ -4268,3 +4294,408 @@ func _update_ambient_wildlife(delta: float, t: float) -> void:
 			var cycle_pos := fmod(float(b["flap_phase"]), 14.0)
 			var f_idx: int = 3 if (cycle_pos >= 9.5 and ft > 0.15 and ft < 0.85) else int(BIRD_FLAP_SEQ[int(floor(cycle_pos)) % 4])
 			sp.region_rect = Rect2(float(f_idx) * 128.0, 0.0, 128.0, 128.0)
+
+# ==============================================================================
+# COOKING SYSTEM: OSRS-STYLE PLAYER-LIT LOG CAMPFIRES & LIVE BATCH COOKING!
+# ==============================================================================
+func _init_village_cooking_campfire() -> void:
+	# Player-made campfires only! Light any chopped timber log from Bag -> Timber to build a fire anywhere on dry ground.
+	pass
+
+func _spawn_campfire_instance(fire_id: String, pos_xz: Vector2, log_id: String, is_permanent: bool) -> Dictionary:
+	var fuel: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(log_id, GameState.CAMPFIRE_FUEL_DB["birch_logs"])
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = "Campfire_%s" % fire_id
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	add_child(holder)
+
+	var tex_path := "res://assets/sprites/prop-cooking-campfire-25d.png" if is_permanent else "res://assets/sprites/prop-player-campfire-25d.png"
+	var tex := GameState.load_crisp_tex(tex_path)
+	var world_h := 1.88 if is_permanent else 1.15
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = tex
+	sp.centered = false
+	if tex != null:
+		sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+		sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.position = Vector3(0.0, -0.08, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.42
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	# Soft grounded contact shadow underneath the stone ring / ash base
+	var sh_img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	for sy in range(48):
+		for sx in range(48):
+			var nx := (float(sx) - 23.5) / 22.0
+			var ny := (float(sy) - 23.5) / 22.0
+			var a := clampf(1.0 - sqrt(nx * nx + ny * ny), 0.0, 1.0)
+			sh_img.set_pixel(sx, sy, Color(0.08, 0.06, 0.04, a * a * 0.40))
+	var sh := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.15 if is_permanent else 1.45, 1.35 if is_permanent else 0.95)
+	sh.mesh = qm
+	sh.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	sh.position = Vector3(0.0, 0.03, 0.06)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_texture = ImageTexture.create_from_image(sh_img)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	sh.material_override = smat
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(sh)
+
+	# Roaring animated StorybookFire right on the firewood coals (underneath the kettle for permanent, crowning logs for player fire!)
+	var play_cam := get_node_or_null("GameplayCamera") as Camera3D
+	var fire_scale := 0.95 if is_permanent else 1.05
+	var fire_fx := StorybookFireScript.create("fireplace", fire_scale, 0.0, play_cam)
+	fire_fx.position = Vector3(0.0, 0.42 if is_permanent else 0.34, 0.16)
+	holder.add_child(fire_fx)
+
+	# Warm crackling campfire light pool (shimmers brightly at Dusk & Night, mystical cyan-gold for Aetherwood!)
+	var flt := OmniLight3D.new()
+	flt.light_color = fuel.get("flame_col", Color(1.0, 0.60, 0.20))
+	flt.light_energy = 1.65 if is_permanent else 1.85
+	flt.omni_range = 6.5
+	flt.position = Vector3(0.0, 0.90, 0.30)
+	flt.shadow_enabled = false
+	holder.add_child(flt)
+
+	# Compact solid collider so player doesn't stand straight inside the flames
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.68 if is_permanent else 0.46
+	cyl.height = 1.6
+	cs.shape = cyl
+	cs.position = Vector3(0.0, 0.8, 0.0)
+	sb.add_child(cs)
+	holder.add_child(sb)
+
+	var station_title := "Sunmeadow Village Campfire & Kettle" if is_permanent else str(fuel["name"])
+	var now_s := Time.get_ticks_msec() / 1000.0
+	var inter_dict: Dictionary = {
+		"kind": "cooking_fire",
+		"id": fire_id,
+		"label": "Cook at %s" % station_title,
+		"pos_xz": pos_xz,
+		"pos_y": gy,
+		"walk_xz": pos_xz + Vector2(0.0, 1.48),
+		"ring_xz": pos_xz,
+		"click_radius": 1.85 if is_permanent else 1.55,
+	}
+	player.interactables.append(inter_dict)
+
+	var cf_data := {
+		"id": fire_id,
+		"title": station_title,
+		"is_permanent": is_permanent,
+		"fuel_id": log_id,
+		"fuel_bonus": float(fuel.get("cook_bonus", 0.0)),
+		"speed_mult": float(fuel.get("speed_mult", 1.0)),
+		"station_bonus": 0.02 if is_permanent else 0.00,
+		"expires_at": 0.0 if is_permanent else (now_s + float(fuel.get("burn_s", 90.0))),
+		"stoked_until": 0.0,
+		"holder": holder,
+		"sprite": sp,
+		"fire_fx": fire_fx,
+		"light": flt,
+		"pos_xz": pos_xz,
+		"interactable": inter_dict,
+	}
+	_campfires[fire_id] = cf_data
+	return cf_data
+
+func _on_light_fire_requested(log_id: String) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if not GameState.CAMPFIRE_FUEL_DB.has(log_id):
+		hud.show_toast("You need chopped timber logs to light a campfire!")
+		return
+	if int(GameState.inventory.get(log_id, 0)) <= 0:
+		hud.show_toast("You don't have any %s left!" % str(GameState.ITEMS_DB.get(log_id, {}).get("name", "Logs")))
+		return
+	var fuel: Dictionary = GameState.CAMPFIRE_FUEL_DB[log_id]
+	var cook_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
+	var req_lvl := int(fuel.get("min_level", 1))
+	if cook_lvl < req_lvl:
+		hud.show_toast("Lighting %s requires Cooking Lv.%d (currently Lv.%d)!" % [str(GameState.ITEMS_DB[log_id]["name"]), req_lvl, cook_lvl])
+		return
+
+	var pxz := Vector2(player.global_position.x, player.global_position.z)
+	# If standing right beside an existing campfire, stoke that fire with the log instead!
+	for fid in _campfires.keys():
+		var cf: Dictionary = _campfires[fid]
+		if pxz.distance_to(cf["pos_xz"]) <= 2.35:
+			_on_stoke_fire_requested(fid, log_id)
+			return
+
+	# Prevent lighting inside river water!
+	if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(pxz.x, pxz.y):
+		hud.show_toast("You can't light a campfire in the river! Step onto dry ground first.")
+		return
+
+	# Cancel any active gathering stances cleanly before lighting!
+	if _player_fish_active:
+		hud.stop_fishing()
+	if not _active_chop_tree_id.is_empty():
+		_stop_woodcutting()
+	if not _active_harvest_node_id.is_empty():
+		_stop_harvesting()
+	if not _active_mining_spot_id.is_empty():
+		_stop_mining()
+	if _cook_active:
+		_stop_cooking()
+
+	# Consume 1 log & award OSRS-style Fire-Lighting Cooking XP!
+	GameState.consume_item(log_id, 1)
+	var light_xp := int(fuel.get("light_xp", 18))
+	GameState.add_skill_xp("cooking", light_xp, "")
+	AudioManager.fire_stoke()
+
+	# Spawn crackling player campfire right where you stood, then step neatly aside facing the flames (classic OSRS!)
+	var fid := "player_fire_%d" % _campfire_seq
+	_campfire_seq += 1
+	var new_cf := _spawn_campfire_instance(fid, pxz, log_id, false)
+
+	var step_offsets: Array[Vector2] = [Vector2(-1.45, 0.25), Vector2(1.45, 0.25), Vector2(0.0, 1.50), Vector2(0.0, -1.50)]
+	var step_xz := pxz + Vector2(0.0, 1.45)
+	for off in step_offsets:
+		var cand := pxz + off
+		var ok_cand := true
+		if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(cand.x, cand.y):
+			ok_cand = false
+		if ok_cand and pathfinder != null and pathfinder.has_method("is_walkable_xz") and not pathfinder.is_walkable_xz(cand.x, cand.y):
+			ok_cand = false
+		if ok_cand:
+			step_xz = cand
+			break
+	player.global_position = Vector3(step_xz.x, _sample_ground_y(step_xz.x, step_xz.y) + 0.12, step_xz.y)
+	player.face_toward_xz(pxz)
+	_spawn_cooking_burst_fx(pxz, fuel.get("flame_col", Color(1.0, 0.65, 0.22)), false)
+	var fire_title := str(new_cf["title"])
+	var art_w := "an" if fire_title.to_lower().begins_with("a") or fire_title.to_lower().begins_with("e") or fire_title.to_lower().begins_with("i") or fire_title.to_lower().begins_with("o") else "a"
+	hud.show_toast("Lit %s %s (+%d Cooking XP)! Click the fire to cook your fish, berries & herbs." % [art_w, fire_title, light_xp])
+
+func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
+	if not _campfires.has(fire_id) or not GameState.CAMPFIRE_FUEL_DB.has(log_id):
+		return
+	if int(GameState.inventory.get(log_id, 0)) <= 0:
+		hud.show_toast("No %s left to stoke the fire!" % str(GameState.ITEMS_DB.get(log_id, {}).get("name", "Logs")))
+		return
+	var fuel: Dictionary = GameState.CAMPFIRE_FUEL_DB[log_id]
+	var cook_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
+	if cook_lvl < int(fuel.get("min_level", 1)):
+		hud.show_toast("Stoking with %s requires Cooking Lv.%d!" % [str(GameState.ITEMS_DB[log_id]["name"]), int(fuel["min_level"])])
+		return
+
+	GameState.consume_item(log_id, 1)
+	var xp_g := maxi(10, int(round(float(fuel.get("light_xp", 18)) * 0.75)))
+	GameState.add_skill_xp("cooking", xp_g, "")
+	AudioManager.fire_stoke()
+
+	var cf: Dictionary = _campfires[fire_id]
+	var now_s := Time.get_ticks_msec() / 1000.0
+	cf["fuel_id"] = log_id
+	cf["fuel_bonus"] = float(fuel.get("cook_bonus", 0.0))
+	cf["speed_mult"] = float(fuel.get("speed_mult", 1.0))
+	if bool(cf["is_permanent"]):
+		cf["stoked_until"] = now_s + float(fuel.get("burn_s", 120.0))
+	else:
+		cf["expires_at"] = maxf(float(cf["expires_at"]), now_s) + float(fuel.get("burn_s", 90.0))
+	var flt: OmniLight3D = cf.get("light", null)
+	if flt != null and is_instance_valid(flt):
+		flt.light_color = fuel.get("flame_col", Color(1.0, 0.62, 0.20))
+		flt.light_energy = 2.35
+	_spawn_cooking_burst_fx(cf["pos_xz"], fuel.get("flame_col", Color(1.0, 0.65, 0.22)), false)
+	hud.show_toast("Stoked the fire with %s (+%d%% cook mastery, %.2fx speed)!" % [str(GameState.ITEMS_DB[log_id]["name"]), int(round(float(cf["fuel_bonus"]) * 100.0)), float(cf["speed_mult"])])
+	_open_campfire_cooking(fire_id)
+
+func _open_campfire_cooking(fire_id: String) -> void:
+	if not _campfires.has(fire_id):
+		return
+	var cf: Dictionary = _campfires[fire_id]
+	player.face_toward_xz(cf["pos_xz"])
+	var now_s := Time.get_ticks_msec() / 1000.0
+	var rem_s := -1.0
+	if not bool(cf["is_permanent"]):
+		rem_s = maxf(0.0, float(cf["expires_at"]) - now_s)
+	elif float(cf.get("stoked_until", 0.0)) > now_s:
+		rem_s = float(cf["stoked_until"]) - now_s
+	hud.open_cooking_modal({
+		"fire_id": fire_id,
+		"title": str(cf["title"]),
+		"station_bonus": float(cf["station_bonus"]),
+		"fuel_bonus": float(cf["fuel_bonus"]),
+		"speed_mult": float(cf["speed_mult"]),
+		"fuel_id": str(cf["fuel_id"]),
+		"can_stoke": true,
+		"burn_left_s": rem_s,
+	})
+
+func _on_cook_batch_requested(station_info: Dictionary, recipe_id: String, count: int) -> void:
+	var fire_id := str(station_info.get("fire_id", ""))
+	if not _campfires.has(fire_id):
+		return
+	var max_c := GameState.get_max_cookable_count(recipe_id)
+	var actual := mini(maxi(1, count), max_c)
+	if actual <= 0:
+		hud.show_toast("Not enough ingredients to cook that dish!")
+		return
+	var cf: Dictionary = _campfires[fire_id]
+	if _player_fish_active:
+		hud.stop_fishing()
+	if not _active_chop_tree_id.is_empty():
+		_stop_woodcutting()
+	if not _active_harvest_node_id.is_empty():
+		_stop_harvesting()
+	if not _active_mining_spot_id.is_empty():
+		_stop_mining()
+
+	_cook_active = true
+	_cook_fire_id = fire_id
+	_cook_recipe_id = recipe_id
+	_cook_remaining = actual
+	_cook_progress = 0.0
+	_cook_sizzle_done = false
+	_cook_session_ok = 0
+	_cook_session_burnt = 0
+
+	var pxz: Vector2 = cf["pos_xz"]
+	player.set_cooking_stance(true, Vector3(pxz.x, _sample_ground_y(pxz.x, pxz.y) + 0.6, pxz.y))
+	var rec := GameState.get_cooking_recipe(recipe_id)
+	hud.set_cooking_dock(true, str(rec.get("name", "Dish")), str(cf["title"]), 0.0, _cook_remaining, _cook_session_ok, _cook_session_burnt)
+
+func _stop_cooking(toast_msg: String = "") -> void:
+	_cook_active = false
+	_cook_fire_id = ""
+	_cook_recipe_id = ""
+	_cook_remaining = 0
+	_cook_progress = 0.0
+	if player != null and is_instance_valid(player) and player.is_cooking:
+		player.set_cooking_stance(false)
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(false)
+	if not toast_msg.is_empty() and hud != null:
+		hud.show_toast(toast_msg)
+
+func _process_cooking(delta: float, t: float) -> void:
+	var now_s := Time.get_ticks_msec() / 1000.0
+	var expired_ids: Array[String] = []
+
+	for fid in _campfires.keys():
+		var cf: Dictionary = _campfires[fid]
+		var flt: OmniLight3D = cf.get("light", null)
+		if flt != null and is_instance_valid(flt):
+			var base_e := 1.65 if GameState.time_of_day == "day" else 2.65
+			flt.light_energy = base_e + sin(t * 7.8 + float(fid.hash() % 13)) * 0.25
+		if bool(cf["is_permanent"]):
+			if float(cf.get("stoked_until", 0.0)) > 0.0 and now_s >= float(cf["stoked_until"]):
+				cf["stoked_until"] = 0.0
+				cf["fuel_id"] = "birch_logs"
+				cf["fuel_bonus"] = 0.0
+				cf["speed_mult"] = 1.0
+				if flt != null and is_instance_valid(flt):
+					flt.light_color = Color(1.0, 0.62, 0.20)
+		else:
+			if now_s >= float(cf["expires_at"]):
+				expired_ids.append(fid)
+
+	for eid in expired_ids:
+		var cf: Dictionary = _campfires[eid]
+		if _cook_active and _cook_fire_id == eid:
+			_stop_cooking("Your campfire burned down to ash! Light another log from Bag -> Timber to keep cooking.")
+		var holder: Node3D = cf.get("holder", null)
+		if holder != null and is_instance_valid(holder):
+			holder.queue_free()
+		var inter_ref: Dictionary = cf.get("interactable", {})
+		player.interactables.erase(inter_ref)
+		_campfires.erase(eid)
+
+	if not _cook_active:
+		return
+	if not _campfires.has(_cook_fire_id) or not player.is_cooking:
+		_stop_cooking()
+		return
+	var cf: Dictionary = _campfires[_cook_fire_id]
+	var rec := GameState.get_cooking_recipe(_cook_recipe_id)
+	if rec.is_empty() or _cook_remaining <= 0 or GameState.get_max_cookable_count(_cook_recipe_id) <= 0:
+		_stop_cooking("Finished cooking %d %s!" % [_cook_session_ok, str(rec.get("name", "dishes"))] if _cook_session_ok > 0 else "")
+		return
+
+	var cook_dur := maxf(0.85, float(rec.get("cook_s", 1.85)) / maxf(1.0, float(cf.get("speed_mult", 1.0))))
+	_cook_progress += delta / cook_dur
+	if not _cook_sizzle_done and _cook_progress >= 0.35:
+		_cook_sizzle_done = true
+		AudioManager.cook_sizzle(_cook_session_ok + _cook_session_burnt)
+		_spawn_cooking_burst_fx(cf["pos_xz"], Color(0.96, 0.94, 0.88), false)
+
+	if _cook_progress >= 1.0:
+		_cook_progress = 0.0
+		_cook_sizzle_done = false
+		var res := GameState.execute_cook_attempt(_cook_recipe_id, float(cf["station_bonus"]), float(cf["fuel_bonus"]))
+		if not bool(res.get("ok", false)):
+			_stop_cooking(str(res.get("reason", "")))
+			return
+		_cook_remaining -= 1
+		if bool(res.get("burned", false)):
+			_cook_session_burnt += 1
+			AudioManager.cook_burn()
+			_spawn_cooking_burst_fx(cf["pos_xz"], Color(0.24, 0.24, 0.26), true)
+			hud.show_toast("Oops! Scorched the %s — keep practicing to master zero-burn!" % str(res["name"]))
+		else:
+			_cook_session_ok += int(res.get("qty", 1))
+			AudioManager.cook_success()
+			_spawn_cooking_burst_fx(cf["pos_xz"], Color(1.0, 0.88, 0.42), false)
+			if int(res.get("qty", 1)) > 1:
+				hud.show_toast("Chef's Double Batch! Cooked 2x %s (+%d Cooking XP)!" % [str(res["name"]), int(res["xp"])])
+		if _cook_remaining <= 0 or GameState.get_max_cookable_count(_cook_recipe_id) <= 0:
+			var summary := "Finished cooking! %d cooked" % _cook_session_ok
+			if _cook_session_burnt > 0:
+				summary += " (%d scorched)" % _cook_session_burnt
+			_stop_cooking(summary)
+			return
+
+	hud.set_cooking_dock(true, str(rec.get("name", "Dish")), str(cf["title"]), clampf(_cook_progress, 0.0, 1.0), _cook_remaining, _cook_session_ok, _cook_session_burnt)
+
+func _spawn_cooking_burst_fx(pos_xz: Vector2, tint_col: Color, is_smoke: bool) -> void:
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var p := CPUParticles3D.new()
+	p.position = Vector3(pos_xz.x, gy + 0.78, pos_xz.y + 0.14)
+	p.amount = 10 if is_smoke else 8
+	p.lifetime = 0.78
+	p.one_shot = true
+	p.explosiveness = 0.78
+	p.direction = Vector3(0.0, 1.0, 0.0)
+	p.spread = 32.0
+	p.initial_velocity_min = 0.65
+	p.initial_velocity_max = 1.45
+	p.gravity = Vector3(0.0, 0.35, 0.0)
+	var sph := SphereMesh.new()
+	sph.radius = 0.12 if is_smoke else 0.075
+	sph.height = 0.24 if is_smoke else 0.15
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(tint_col.r, tint_col.g, tint_col.b, 0.78)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if not is_smoke:
+		mat.emission_enabled = true
+		mat.emission = tint_col
+		mat.emission_energy_multiplier = 1.25
+	sph.material = mat
+	p.mesh = sph
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(1.1).timeout.connect(func():
+		if is_instance_valid(p):
+			p.queue_free()
+	)

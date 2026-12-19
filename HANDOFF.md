@@ -1,7 +1,7 @@
 # Wildbound: Chronicles of Solara — Cross-PC Project Handoff
 
-**Last Updated:** 2026-12-18  
-**Latest Synced Commit:** `962f059` (Fishing finalized + Woodcutting system added)  
+**Last Updated:** 2026-12-19  
+**Latest Feature:** Cooking Skill (Lv. 1–99) + OSRS-Style Player-Made Fire-Making  
 **Repository:** `https://github.com/ejmorgan9690-cyber/wildbound-summer` (branch `main`)  
 **Engine:** Summer Engine `1.0.6` (Godot 4.7-based, Forward+ renderer)  
 **Target Platforms:** Steam PC + Android (keep all shaders/UI/inputs compatible with both; \$0 Summer Engine cloud credits)
@@ -68,6 +68,11 @@
   - **20 Progressive Mining Pickaxes** (`flint_pickaxe` → `solara_apex_pickaxe`, Lv. 1 → Lv. 95) with true 3D 8-direction backpack carry, right-hand mining swing animation + metallic clink/spark FX, and T15–T20 prestige auras.
   - **8 Progressive Ore Tiers** (`copper_vein` Lv.1 → `tin` Lv.10 → `iron` Lv.22 → `silver` Lv.35 → `gold` Lv.48 → `mythril` Lv.60 → `sunstone` Lv.72 → `aether_crystal_vein` Lv.85) + **3 Rare Uncut Gem Finds** (`uncut_sunquartz`, `uncut_sapphire`, `uncut_amethyst`), weighted spawn-spot architecture ready for future caves/cliffs, and **1 test Copper Ore Vein** tucked off in the northeast Sunmeadow woods (`26.5, -27.5`) that shatters/disappears when depleted and respawns in place after 22s.
   - **Rowan's Pickaxes & Ore Forge** (2nd shop on Carpenter Rowan), `Bag → Ores` tab, and live slate-gold Mining Dock.
+- **Cooking & OSRS-Style Fire-Making System (NEW — Verified & Complete — Player-Made Fires Only):**
+  - **OSRS Fire-Making:** Open `Bag → Timber` (or `All`) and click **`Light Fire`** on any chopped log (`birch_logs` Lv.1 → `oak_logs` Lv.15 → `pine_logs` Lv.28 → `willow_logs` Lv.40 → `ironbark_logs` Lv.55 → `yew_logs` Lv.68 → `aetherwood_logs` Lv.80). Consumes 1 log, awards Fire-Lighting Cooking XP, spawns a live hand-painted crackling campfire (`prop-player-campfire-25d.png` + `StorybookFire` + flickering `OmniLight3D` — mystical cyan-gold for Aetherwood!) right at your feet, and steps cleanly aside facing the fire. Higher-tier wood burns longer (`90s → 320s`), cooks faster (`1.00x → 1.38x`), and adds up to `+18%` burn-protection mastery! Clicking **`Stoke Fire`** inside the campfire modal (or lighting another log next to an active fire) feeds logs to extend & upgrade the flames. *(Per EJ: no permanent village/indoor hearths yet — player-made campfires only!)*
+  - **16 Escalating Recipes (Lv. 1–90 Foods & Brewed Potions/Elixirs):** Combines Fishing + Harvesting ingredients (raw regular fish, Sunberries, Crisp Sunapples, Woodland Chanterelles, Silvermint Leaves, Golden Lavender, Twilight Glowcaps, Starberries, Ancient Aetherblooms) into hand-painted dishes & potions (`assets/sprites/cook-*.png`) — from `Pan-Seared Minnow Skewer` (Lv.1) & `Sunberry Campfire Jam` (Lv.5) up to `Silvermint Focus Tea`, `Golden Lavender Elixir`, `Twilight Glowcap Broth`, `Cedar-Plank Salmon`, `Starberry Tart`, and `Royal Solara Sturgeon Feast` (Lv.90).
+  - **Usable Everywhere:** Eat/Drink from `Bag → Cooked` for Wildkin healing + live timed skilling buffs (shown in the **Top-Left Active Food Buff Pill** — speeds up Fishing, Woodcutting, Harvesting, Mining, and boosts +All Skill XP), use directly inside the **Wildkin Battle Satchel** (HP healing / Full Party heal / +Aether Surge charge), or sell dishes at Baker Talia's Hearth Bakery!
+  - **Trophy-Safe & OSRS Mastery Curve:** `★ Trophy` fish are strictly protected and never consumed; burn odds start at `62%` at unlock and climb to `100% Zero-Burn` at each recipe's `no_burn_level`, plus Chef's Double Batch (`0% → 25%` across Lv. 1–99).
 - **Quick Tool Belt & Per-Skill Bag Tool Sub-Tabs:**
   - Bottom-right **4-Slot Quick Tool Belt** (`[1]` Rod, `[2]` Axe, `[3]` Sickle, `[4]` Pickaxe) with 1-click / `1`–`4` instant equip/stow, right-click Bag swap, and auto-replace per skill when equipping from Bag.
   - `Bag → Tools` includes skill filter sub-tabs (`All Tools`, `Fishing Rods`, `Axes`, `Sickles`, `Pickaxes`).

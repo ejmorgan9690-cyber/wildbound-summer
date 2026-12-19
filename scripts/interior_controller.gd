@@ -68,6 +68,9 @@ func _ready() -> void:
 	player.nearest_prompt_changed.connect(hud.set_prompt_text)
 	player.interact_triggered.connect(_on_interact)
 	player.interactable_clicked.connect(_on_interactable_clicked)
+	hud.light_fire_requested.connect(func(_log_id: String):
+		hud.show_toast("Step outside to light a campfire on the ground with your wood!")
+	)
 
 	_load_floor(1, Vector2(-1.0, -1.0))
 

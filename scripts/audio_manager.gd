@@ -337,6 +337,42 @@ func rock_shatter() -> void:
 		])
 	)
 
+func cook_sizzle(variant: int = 0) -> void:
+	var key := "cook_sizzle_%d" % (variant % 2)
+	var lp := 0.36 if (variant % 2 == 0) else 0.44
+	_play_cached_sfx(key, func():
+		return _build_sfx_mix([
+			{"kind": "noise", "dur": 0.28, "delay": 0.0, "vol": 0.22, "lp": lp},
+			{"kind": "tone", "f0": 310.0, "f1": 420.0, "dur": 0.08, "delay": 0.06, "wave": "sine", "vol": 0.14},
+		])
+	)
+
+func cook_success() -> void:
+	_play_cached_sfx("cook_success", func():
+		return _build_tone_seq([
+			[523.25, 523.25, 0.07, 0.00, "triangle", 0.34],
+			[659.25, 659.25, 0.08, 0.06, "triangle", 0.38],
+			[783.99, 783.99, 0.13, 0.12, "sine", 0.40],
+		])
+	)
+
+func cook_burn() -> void:
+	_play_cached_sfx("cook_burn", func():
+		return _build_sfx_mix([
+			{"kind": "noise", "dur": 0.24, "delay": 0.0, "vol": 0.30, "lp": 0.24},
+			{"kind": "tone", "f0": 260.0, "f1": 115.0, "dur": 0.22, "delay": 0.04, "wave": "saw", "vol": 0.26},
+		])
+	)
+
+func fire_stoke() -> void:
+	_play_cached_sfx("fire_stoke", func():
+		return _build_sfx_mix([
+			{"kind": "tone", "f0": 150.0, "f1": 75.0, "dur": 0.12, "delay": 0.0, "wave": "triangle", "vol": 0.40},
+			{"kind": "noise", "dur": 0.34, "delay": 0.04, "vol": 0.32, "lp": 0.22},
+			{"kind": "tone", "f0": 320.0, "f1": 540.0, "dur": 0.18, "delay": 0.10, "wave": "sine", "vol": 0.18},
+		])
+	)
+
 func splash() -> void:
 	_play_cached_sfx("splash", func():
 		return _build_sfx_mix([

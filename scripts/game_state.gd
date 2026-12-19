@@ -60,7 +60,10 @@ var skills: Dictionary = {
 	"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
 	"woodcutting": {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": true},
 	"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": true},
+	"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": true},
 }
+# Active Timed Culinary Buff from eating a cooked buff meal/tea/stew (e.g., Silvermint Tea, Glowcap Broth)
+var active_food_buff: Dictionary = {}
 
 # Story & Quests
 var flags: Dictionary = {
@@ -499,6 +502,39 @@ const MINING_ORE_DB: Dictionary = {
 	},
 }
 
+# ==============================================================================
+# COOKING: OSRS-INSPIRED CAMPFIRE LOG FUELS (7 TIERS) & 16 GOURMET RECIPES (Lv. 1 -> Lv. 90)
+# Connects Woodcutting (fire fuel) + Fishing (fish meals) + Harvesting (buff teas, stews & tarts) + Mining (broth)!
+# ==============================================================================
+const CAMPFIRE_FUEL_DB: Dictionary = {
+	"birch_logs":      {"id": "birch_logs",      "name": "Birch Campfire",           "min_level": 1,  "burn_s": 90.0,  "cook_bonus": 0.00, "speed_mult": 1.00, "light_xp": 18,  "flame_col": Color(1.00, 0.62, 0.20)},
+	"oak_logs":        {"id": "oak_logs",        "name": "Oak Campfire",             "min_level": 10, "burn_s": 120.0, "cook_bonus": 0.03, "speed_mult": 1.06, "light_xp": 28,  "flame_col": Color(1.00, 0.56, 0.16)},
+	"pine_logs":       {"id": "pine_logs",       "name": "Highland Pine Fire",       "min_level": 22, "burn_s": 150.0, "cook_bonus": 0.05, "speed_mult": 1.12, "light_xp": 42,  "flame_col": Color(1.00, 0.50, 0.14)},
+	"willow_logs":     {"id": "willow_logs",     "name": "Silver Willow Fire",       "min_level": 35, "burn_s": 185.0, "cook_bonus": 0.08, "speed_mult": 1.18, "light_xp": 62,  "flame_col": Color(1.00, 0.72, 0.28)},
+	"ironbark_logs":   {"id": "ironbark_logs",   "name": "Ironbark Hearth Fire",     "min_level": 50, "burn_s": 220.0, "cook_bonus": 0.11, "speed_mult": 1.24, "light_xp": 88,  "flame_col": Color(1.00, 0.44, 0.14)},
+	"yew_logs":        {"id": "yew_logs",        "name": "Golden Yew Bonfire",       "min_level": 65, "burn_s": 260.0, "cook_bonus": 0.14, "speed_mult": 1.30, "light_xp": 120, "flame_col": Color(1.00, 0.80, 0.24)},
+	"aetherwood_logs": {"id": "aetherwood_logs", "name": "Ancient Aetherwood Flame", "min_level": 80, "burn_s": 320.0, "cook_bonus": 0.18, "speed_mult": 1.38, "light_xp": 165, "flame_col": Color(0.32, 0.94, 0.98)},
+}
+
+const COOKING_RECIPES: Array[Dictionary] = [
+	{"id": "cooked_minnow_skewer",    "name": "Pan-Seared Minnow Skewer",   "category": "fish", "min_level": 1,  "no_burn_level": 18, "xp": 28,  "cook_s": 1.65, "ingredients": {"sunmeadow_minnow": 1}, "summary": "Restores 25 HP to lead Wildkin • 7 G"},
+	{"id": "cooked_sunberry_jam",     "name": "Sunberry Campfire Jam",      "category": "buff", "min_level": 5,  "no_burn_level": 22, "xp": 36,  "cook_s": 1.75, "ingredients": {"sunberries": 2}, "summary": "Restores 35 HP to lead Wildkin • 16 G"},
+	{"id": "cooked_herb_perch",       "name": "Herb-Crusted Perch",         "category": "fish", "min_level": 8,  "no_burn_level": 26, "xp": 44,  "cook_s": 1.80, "ingredients": {"brook_perch": 1}, "summary": "Restores 45 HP to lead Wildkin • 13 G"},
+	{"id": "cooked_sunapple_pie",     "name": "Warm Sunapple Pie",          "category": "buff", "min_level": 14, "no_burn_level": 32, "xp": 58,  "cook_s": 1.90, "ingredients": {"crisp_sunapple": 1, "sunberries": 1}, "summary": "Restores 62 HP to lead Wildkin • 28 G"},
+	{"id": "cooked_roast_trout",      "name": "Hearth-Roasted Trout",       "category": "fish", "min_level": 18, "no_burn_level": 36, "xp": 68,  "cook_s": 1.95, "ingredients": {"silver_trout": 1}, "summary": "Restores 68 HP to lead Wildkin • 22 G"},
+	{"id": "cooked_chanterelle_stew", "name": "Woodland Chanterelle Stew",  "category": "buff", "min_level": 24, "no_burn_level": 44, "xp": 86,  "cook_s": 2.05, "ingredients": {"woodland_chanterelle": 2}, "summary": "BUFF (5m): +12% Fishing Bite & Trophy Odds • 42 G"},
+	{"id": "cooked_honey_bass",       "name": "Honey-Glazed Bass",          "category": "fish", "min_level": 28, "no_burn_level": 48, "xp": 95,  "cook_s": 2.05, "ingredients": {"largemouth_bass": 1}, "summary": "Restores 95 HP to lead Wildkin • 34 G"},
+	{"id": "cooked_silvermint_tea",   "name": "Silvermint Focus Tea",       "category": "buff", "min_level": 34, "no_burn_level": 54, "xp": 118, "cook_s": 2.10, "ingredients": {"silvermint_leaf": 2}, "summary": "BUFF (5m): +12% Woodcutting & Harvesting Speed • 60 G"},
+	{"id": "cooked_golden_carp",      "name": "Golden Carp Fillet",         "category": "fish", "min_level": 40, "no_burn_level": 60, "xp": 132, "cook_s": 2.15, "ingredients": {"golden_carp": 1}, "summary": "Restores 125 HP to lead Wildkin • 50 G"},
+	{"id": "cooked_lavender_elixir",  "name": "Golden Lavender Elixir",     "category": "buff", "min_level": 46, "no_burn_level": 66, "xp": 158, "cook_s": 2.20, "ingredients": {"golden_lavender": 1, "blossom_peach": 1}, "summary": "BUFF (5m): +15% Harvesting Double & Rare Find • 92 G"},
+	{"id": "cooked_smoked_pike",      "name": "Smoked River Pike",          "category": "fish", "min_level": 52, "no_burn_level": 72, "xp": 175, "cook_s": 2.25, "ingredients": {"river_pike": 1}, "summary": "Restores 155 HP to lead Wildkin • 68 G"},
+	{"id": "cooked_glowcap_broth",    "name": "Glowcap Miner's Broth",      "category": "buff", "min_level": 58, "no_burn_level": 78, "xp": 208, "cook_s": 2.30, "ingredients": {"twilight_glowcap": 2}, "summary": "BUFF (5m): +15% Mining Speed & Uncut Gem Odds • 145 G"},
+	{"id": "cooked_catfish_platter",  "name": "Blackened Catfish Platter",  "category": "fish", "min_level": 64, "no_burn_level": 84, "xp": 225, "cook_s": 2.35, "ingredients": {"channel_catfish": 1}, "summary": "Restores 195 HP to lead Wildkin • 96 G"},
+	{"id": "cooked_starberry_tart",   "name": "Starberry Blossom Tart",     "category": "buff", "min_level": 72, "no_burn_level": 90, "xp": 275, "cook_s": 2.40, "ingredients": {"starberry": 1, "blossom_peach": 1}, "summary": "Full Lead Heal + BUFF (6m): +12% Gathering XP • 190 G"},
+	{"id": "cooked_cedar_salmon",     "name": "Cedar-Planked Salmon",       "category": "fish", "min_level": 76, "no_burn_level": 93, "xp": 285, "cook_s": 2.45, "ingredients": {"crimson_salmon": 1}, "summary": "Restores 240 HP to lead Wildkin • 130 G"},
+	{"id": "cooked_sturgeon_feast",   "name": "Royal Solara Sturgeon Feast","category": "fish", "min_level": 90, "no_burn_level": 99, "xp": 440, "cook_s": 2.60, "ingredients": {"solara_sturgeon": 1, "aetherbloom_petal": 1}, "summary": "Full Party Heal + BUFF (8m): +15% ALL Gathering Skills • 310 G"},
+]
+
 const ITEMS_DB: Dictionary = {
 	"aether_prism": {"name": "Aether Prism", "desc": "Binds wild Wildkin in battle.", "price": 25, "sell": 10, "kind": "prism"},
 	"herb_tonic": {"name": "Herb Tonic", "desc": "Restores 35 HP to a Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
@@ -640,6 +676,24 @@ const ITEMS_DB: Dictionary = {
 	"uncut_sunquartz": {"name": "Uncut Sunquartz",        "desc": "Rare rough golden gemstone uncovered while mining! Valuable to merchants & future crafting.", "price": 76, "sell": 38, "kind": "gem", "mining_loot": true},
 	"uncut_sapphire":  {"name": "Uncut River Sapphire",   "desc": "Rare deep-blue raw sapphire crystal uncovered inside an ore vein!", "price": 150, "sell": 75, "kind": "gem", "mining_loot": true},
 	"uncut_amethyst":  {"name": "Uncut Aether Amethyst",  "desc": "Prized royal-violet raw gemstone pulsing with faint Aether resonance!", "price": 290, "sell": 145, "kind": "gem", "mining_loot": true},
+	# 16 Gourmet Cooked Dishes + Burnt Scrap (Bag -> Cooked tab, sellable at Baker Talia's Hearth Bakery!)
+	"cooked_minnow_skewer":    {"name": "Pan-Seared Minnow Skewer",    "desc": "Crispy fire-seared minnows on a birch skewer. Restores 25 HP to your lead Wildkin.", "price": 14, "sell": 7, "kind": "food", "cooked_food": true, "heal": 25},
+	"cooked_sunberry_jam":     {"name": "Sunberry Campfire Jam",       "desc": "Sweet kettle-simmered berry jam. Restores 35 HP to your lead Wildkin.", "price": 32, "sell": 16, "kind": "food", "cooked_food": true, "heal": 35},
+	"cooked_herb_perch":       {"name": "Herb-Crusted Perch",          "desc": "Flaky golden perch seasoned over open coals. Restores 45 HP to your lead Wildkin.", "price": 26, "sell": 13, "kind": "food", "cooked_food": true, "heal": 45},
+	"cooked_sunapple_pie":     {"name": "Warm Sunapple Pie",           "desc": "Golden lattice-crust pie fresh from the hearth. Restores 62 HP to your lead Wildkin.", "price": 56, "sell": 28, "kind": "food", "cooked_food": true, "heal": 62},
+	"cooked_roast_trout":      {"name": "Hearth-Roasted Trout",        "desc": "Sizzling river trout roasted with citrus. Restores 68 HP to your lead Wildkin.", "price": 44, "sell": 22, "kind": "food", "cooked_food": true, "heal": 68},
+	"cooked_chanterelle_stew": {"name": "Woodland Chanterelle Stew",   "desc": "Eat: Grants +12% Fishing Bite & Trophy odds for 5 minutes (also restores 55 HP).", "price": 84, "sell": 42, "kind": "food", "cooked_food": true, "heal": 55, "buff_type": "fishing", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% Fishing Bite & Trophy"},
+	"cooked_honey_bass":       {"name": "Honey-Glazed Bass",           "desc": "Savory amber-glazed bass fillet. Restores 95 HP to your lead Wildkin.", "price": 68, "sell": 34, "kind": "food", "cooked_food": true, "heal": 95},
+	"cooked_silvermint_tea":   {"name": "Silvermint Focus Tea",        "desc": "Drink: Grants +12% Woodcutting & Harvesting speed for 5 minutes (also restores 45 HP).", "price": 120, "sell": 60, "kind": "food", "cooked_food": true, "heal": 45, "buff_type": "wc_harvest", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% WC & Harvest Speed"},
+	"cooked_golden_carp":      {"name": "Golden Carp Fillet",          "desc": "Rich golden-butter seared carp steak. Restores 125 HP to your lead Wildkin.", "price": 100, "sell": 50, "kind": "food", "cooked_food": true, "heal": 125},
+	"cooked_lavender_elixir":  {"name": "Golden Lavender Elixir",      "desc": "Drink: Grants +15% Harvesting Double & Rare Find odds for 5 minutes.", "price": 184, "sell": 92, "kind": "food", "cooked_food": true, "heal": 60, "buff_type": "harvesting", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Harvest Yield & Rare"},
+	"cooked_smoked_pike":      {"name": "Smoked River Pike",           "desc": "Hearty wood-smoked pike fillet with rosemary. Restores 155 HP to your lead Wildkin.", "price": 136, "sell": 68, "kind": "food", "cooked_food": true, "heal": 155},
+	"cooked_glowcap_broth":    {"name": "Glowcap Miner's Broth",       "desc": "Eat: Grants +15% Mining speed & Uncut Gem odds for 5 minutes (also restores 75 HP).", "price": 290, "sell": 145, "kind": "food", "cooked_food": true, "heal": 75, "buff_type": "mining", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Mining Speed & Gems"},
+	"cooked_catfish_platter":  {"name": "Blackened Catfish Platter",   "desc": "Cast-iron seared spiced river catfish. Restores 195 HP to your lead Wildkin.", "price": 192, "sell": 96, "kind": "food", "cooked_food": true, "heal": 195},
+	"cooked_starberry_tart":   {"name": "Starberry Blossom Tart",      "desc": "Full Lead Wildkin Heal + Grants +12% Gathering XP across all skills for 6 minutes!", "price": 380, "sell": 190, "kind": "food", "cooked_food": true, "heal": 999, "buff_type": "all_xp", "buff_val": 0.12, "buff_dur_s": 360.0, "buff_label": "+12% All Gathering XP"},
+	"cooked_cedar_salmon":     {"name": "Cedar-Planked Salmon",        "desc": "Smoky cedar-roasted crimson salmon. Restores 240 HP to your lead Wildkin.", "price": 260, "sell": 130, "kind": "food", "cooked_food": true, "heal": 240},
+	"cooked_sturgeon_feast":   {"name": "Royal Solara Sturgeon Feast", "desc": "Full Party Heal + Grants +15% ALL Gathering Skills & XP for 8 minutes!", "price": 620, "sell": 310, "kind": "food", "cooked_food": true, "heal": 999, "full_party_heal": true, "buff_type": "all_gather", "buff_val": 0.15, "buff_dur_s": 480.0, "buff_label": "+15% ALL Gathering & XP"},
+	"burnt_dish":              {"name": "Charred Skillet Scrap",       "desc": "Left over the coals a little too long! Still worth 1 G to scrap.", "price": 2, "sell": 1, "kind": "food", "cooked_food": true},
 }
 
 var active_bait_id: String = "none"
@@ -683,7 +737,9 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
 		"woodcutting": {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": true},
 		"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": true},
+		"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": true},
 	}
+	active_food_buff.clear()
 	flags = {
 		"met_aldric": false,
 		"bonded_starter": false,
@@ -796,8 +852,10 @@ func level_for_xp(xp_val: int) -> int:
 func add_skill_xp(skill_id: String, amount: int, item_id: String = "", item_qty: int = 1) -> void:
 	if not skills.has(skill_id):
 		return
+	var xp_mult := 1.0 + get_food_buff_bonus("all_xp")
+	var eff_amount := maxi(1, int(round(float(amount) * xp_mult)))
 	var sk: Dictionary = skills[skill_id]
-	sk["xp"] = int(sk["xp"]) + amount
+	sk["xp"] = int(sk["xp"]) + eff_amount
 	var cur_lvl: int = int(sk["level"])
 	var leveled_to := -1
 	while cur_lvl < 99 and int(sk["xp"]) >= xp_for_level(cur_lvl + 1):
@@ -806,7 +864,7 @@ func add_skill_xp(skill_id: String, amount: int, item_id: String = "", item_qty:
 		leveled_to = cur_lvl
 	save_game()
 	# Strictly client-local XP drop signal (only the earning player's HUD listens!)
-	skill_xp_gained.emit(skill_id, amount, item_id, maxi(1, item_qty))
+	skill_xp_gained.emit(skill_id, eff_amount, item_id, maxi(1, item_qty))
 	if leveled_to > 0:
 		skill_leveled_up.emit(skill_id, leveled_to)
 	state_changed.emit()
@@ -1101,6 +1159,11 @@ func get_item_icon(item_id: String) -> Texture2D:
 				if harv_art != null:
 					_item_icon_cache[item_id] = harv_art
 					return harv_art
+			if not drawn_dynamic and bool(ITEMS_DB.get(item_id, {}).get("cooked_food", false)):
+				var cook_art := load_tex("res://assets/sprites/cook-%s.png" % item_id)
+				if cook_art != null:
+					_item_icon_cache[item_id] = cook_art
+					return cook_art
 			if not drawn_dynamic and FISHING_BAIT_DEFS.has(item_id):
 				var b_accent: Color = FISHING_BAIT_DEFS[item_id].get("accent", Color(0.92, 0.56, 0.56))
 				var jar := Color(0.76, 0.58, 0.38)
@@ -1798,6 +1861,176 @@ func get_regular_fish_summary() -> Dictionary:
 			total_gold += int(f.get("sell_gold", 0))
 	return {"count": count, "gold": total_gold}
 
+# ==============================================================================
+# COOKING ENGINE (TROPHY-SAFE FISH CONSUMPTION, OSRS BURN/MASTERY & LIVE FOOD BUFFS!)
+# ==============================================================================
+func get_cooking_recipe(recipe_id: String) -> Dictionary:
+	for r in COOKING_RECIPES:
+		if str(r["id"]) == recipe_id:
+			return r
+	return {}
+
+func get_available_ingredient_count(item_id: String) -> int:
+	# Strictly protect ★ Trophy catches — only regular non-trophy fish count as cooking ingredients!
+	if FISH_SPECIES_DB.has(item_id):
+		return get_fish_by_species(item_id, false, true).size()
+	return int(inventory.get(item_id, 0))
+
+func get_max_cookable_count(recipe_id: String) -> int:
+	var rec := get_cooking_recipe(recipe_id)
+	if rec.is_empty():
+		return 0
+	var ings: Dictionary = rec.get("ingredients", {})
+	if ings.is_empty():
+		return 0
+	var max_n := 999999
+	for ing_id in ings.keys():
+		var need := maxi(1, int(ings[ing_id]))
+		var have := get_available_ingredient_count(str(ing_id))
+		max_n = mini(max_n, have / need)
+	return maxi(0, max_n)
+
+func get_cooking_success_chance(recipe_id: String, station_bonus: float = 0.0, fuel_bonus: float = 0.0) -> float:
+	var rec := get_cooking_recipe(recipe_id)
+	if rec.is_empty():
+		return 0.0
+	var cook_lvl := int(skills.get("cooking", {}).get("level", 1))
+	var min_lvl := int(rec.get("min_level", 1))
+	var no_burn := int(rec.get("no_burn_level", min_lvl + 18))
+	if cook_lvl < min_lvl:
+		return 0.0
+	var span := maxf(1.0, float(no_burn - min_lvl))
+	var t := clampf(float(cook_lvl - min_lvl) / span, 0.0, 1.0)
+	# Authentic OSRS feel: ~62% success right at unlock level -> 100% Zero-Burn mastery at no_burn_level!
+	var base_odds := lerpf(0.62, 1.00, t)
+	return clampf(base_odds + station_bonus + fuel_bonus, 0.55, 1.00)
+
+func get_cooking_double_chance() -> float:
+	var cook_lvl := int(skills.get("cooking", {}).get("level", 1))
+	var norm := clampf(float(maxi(1, cook_lvl) - 1) / 98.0, 0.0, 1.0)
+	return clampf(0.25 * norm, 0.0, 0.25)
+
+func _consume_regular_fish_for_cooking(species_id: String, qty: int) -> bool:
+	var regs := get_fish_by_species(species_id, false, true)
+	if regs.size() < qty:
+		return false
+	# Consume lightest regular fish first (keep biggest & all ★ Trophies safe!)
+	for _i in range(qty):
+		var victim: Dictionary = regs.pop_back()
+		var uid := str(victim.get("uid", ""))
+		for k in range(caught_fish.size() - 1, -1, -1):
+			if str(caught_fish[k].get("uid", "")) == uid:
+				caught_fish.remove_at(k)
+				break
+	_sync_fish_inventory_counts()
+	return true
+
+func execute_cook_attempt(recipe_id: String, station_bonus: float = 0.0, fuel_bonus: float = 0.0) -> Dictionary:
+	var rec := get_cooking_recipe(recipe_id)
+	if rec.is_empty():
+		return {"ok": false, "reason": "Unknown recipe."}
+	var cook_lvl := int(skills.get("cooking", {}).get("level", 1))
+	var min_lvl := int(rec.get("min_level", 1))
+	if cook_lvl < min_lvl:
+		return {"ok": false, "reason": "Requires Cooking Lv.%d!" % min_lvl}
+	if get_max_cookable_count(recipe_id) <= 0:
+		return {"ok": false, "reason": "Out of ingredients!"}
+
+	var ings: Dictionary = rec.get("ingredients", {})
+	for ing_id in ings.keys():
+		var need := int(ings[ing_id])
+		if FISH_SPECIES_DB.has(str(ing_id)):
+			if not _consume_regular_fish_for_cooking(str(ing_id), need):
+				return {"ok": false, "reason": "Not enough regular fish!"}
+		else:
+			if not consume_item(str(ing_id), need):
+				return {"ok": false, "reason": "Not enough ingredients!"}
+
+	var odds := get_cooking_success_chance(recipe_id, station_bonus, fuel_bonus)
+	if randf() <= odds:
+		var qty := 2 if (randf() < get_cooking_double_chance()) else 1
+		add_item(recipe_id, qty)
+		var xp_gain := int(rec.get("xp", 25)) * qty
+		add_skill_xp("cooking", xp_gain, recipe_id, qty)
+		return {"ok": true, "burned": false, "item_id": recipe_id, "name": str(rec["name"]), "qty": qty, "xp": xp_gain}
+	else:
+		add_item("burnt_dish", 1)
+		var pity_xp := maxi(4, int(round(float(rec.get("xp", 25)) * 0.15)))
+		add_skill_xp("cooking", pity_xp, "burnt_dish", 1)
+		return {"ok": true, "burned": true, "item_id": "burnt_dish", "name": str(rec["name"]), "qty": 1, "xp": pity_xp}
+
+func get_active_food_buff_remaining_s() -> float:
+	if active_food_buff.is_empty():
+		return 0.0
+	var rem := float(active_food_buff.get("expires_at_unix", 0.0)) - Time.get_unix_time_from_system()
+	if rem <= 0.0:
+		active_food_buff.clear()
+		return 0.0
+	return rem
+
+func get_food_buff_bonus(buff_key: String) -> float:
+	if get_active_food_buff_remaining_s() <= 0.0:
+		return 0.0
+	var btype := str(active_food_buff.get("buff_type", ""))
+	var bval := float(active_food_buff.get("buff_val", 0.0))
+	if btype == "all_gather":
+		return bval
+	if buff_key == "all_xp" and btype == "all_xp":
+		return bval
+	if buff_key == "fishing" and btype == "fishing":
+		return bval
+	if (buff_key == "woodcutting" or buff_key == "harvesting") and btype == "wc_harvest":
+		return bval
+	if buff_key == "harvesting" and btype == "harvesting":
+		return bval
+	if buff_key == "mining" and btype == "mining":
+		return bval
+	return 0.0
+
+func eat_cooked_food(item_id: String) -> Dictionary:
+	if int(inventory.get(item_id, 0)) <= 0:
+		return {"ok": false, "msg": "None left in your pack."}
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	if meta.is_empty() or not bool(meta.get("cooked_food", false)):
+		return {"ok": false, "msg": "Cannot eat that item."}
+	if item_id == "burnt_dish":
+		return {"ok": false, "msg": "Ugh — too charred to eat! Sell it for 1 G instead."}
+	var has_buff := not str(meta.get("buff_type", "")).is_empty()
+	var heal_amt := int(meta.get("heal", 0))
+	var full_party := bool(meta.get("full_party_heal", false))
+	var healed_any := false
+	if full_party and not party.is_empty():
+		heal_party_full()
+		healed_any = true
+	elif heal_amt > 0 and not party.is_empty():
+		var wk: Dictionary = party[0]
+		if int(wk["hp"]) < int(wk["max_hp"]):
+			wk["hp"] = mini(int(wk["max_hp"]), int(wk["hp"]) + heal_amt)
+			healed_any = true
+	if not has_buff and not healed_any:
+		if party.is_empty():
+			return {"ok": false, "msg": "Bond with a Wildkin first to heal them with this meal (or sell it to Baker Talia)!"}
+		return {"ok": false, "msg": "%s is already at full HP!" % str(party[0]["name"])}
+
+	consume_item(item_id, 1)
+	var parts: Array[String] = []
+	if healed_any:
+		parts.append("Full Party restored!" if full_party else ("Healed %s!" % str(party[0]["name"])))
+	if has_buff:
+		var dur_s := float(meta.get("buff_dur_s", 300.0))
+		active_food_buff = {
+			"id": item_id,
+			"name": str(meta["name"]),
+			"buff_type": str(meta["buff_type"]),
+			"buff_val": float(meta.get("buff_val", 0.12)),
+			"buff_label": str(meta.get("buff_label", "Culinary Buff")),
+			"expires_at_unix": Time.get_unix_time_from_system() + dur_s,
+		}
+		parts.append("%s (%dm)" % [str(meta.get("buff_label", "Buff active")), int(round(dur_s / 60.0))])
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "msg": "Enjoyed %s — %s" % [str(meta["name"]), " • ".join(parts)]}
+
 func sell_fish_by_uid(uid: String) -> Dictionary:
 	for i in range(caught_fish.size()):
 		var f: Dictionary = caught_fish[i]
@@ -2098,6 +2331,7 @@ func save_game() -> void:
 		"active_tool_id": active_tool_id,
 		"tool_belt": tool_belt,
 		"skills": skills,
+		"active_food_buff": active_food_buff,
 		"flags": flags,
 	}
 	var json_str := JSON.stringify(data, "\t")
@@ -2166,6 +2400,12 @@ func load_game() -> bool:
 		skills = d["skills"]
 	if not skills.has("woodcutting"):
 		skills["woodcutting"] = {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": true}
+	if not skills.has("cooking"):
+		skills["cooking"] = {"name": "Cooking", "level": 1, "xp": 0, "unlocked": true}
+	if typeof(d.get("active_food_buff", null)) == TYPE_DICTIONARY:
+		active_food_buff = d["active_food_buff"]
+	else:
+		active_food_buff = {}
 	if not has_any_woodcutting_axe():
 		inventory["flintstone_axe"] = 1
 	if not has_any_harvesting_sickle():

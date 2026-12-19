@@ -14,6 +14,7 @@ signal fishing_cancelled
 signal chopping_cancelled
 signal harvesting_cancelled
 signal mining_cancelled
+signal cooking_cancelled
 
 const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 
@@ -40,6 +41,7 @@ var is_fishing: bool = false
 var is_chopping: bool = false
 var is_harvesting: bool = false
 var is_mining: bool = false
+var is_cooking: bool = false
 var current_bench: Dictionary = {}
 var _dist_accum: float = 0.0
 var _walk_frame_idx: int = 0 # 0=idle/pass, 1=walk1/contact, 2=idle/pass, 3=walk2/contact
@@ -321,6 +323,7 @@ func set_harvest_swing_phase(swing_t: float) -> void:
 func set_mining_stance(active: bool, face_vein_pos: Vector3 = Vector3.ZERO) -> void:
 	is_mining = active
 	if active:
+		is_cooking = false
 		is_fishing = false
 		is_chopping = false
 		is_harvesting = false
@@ -372,6 +375,22 @@ func get_rod_tip_world_pos() -> Vector3:
 	if _hero_model != null and _hero_model.has_method("get_rod_tip_world_pos"):
 		return _hero_model.get_rod_tip_world_pos()
 	return global_position + Vector3(0.7, 1.5, 0.0)
+
+func set_cooking_stance(active: bool, face_fire_pos: Vector3 = Vector3.ZERO) -> void:
+	is_cooking = active
+	if active:
+		is_fishing = false
+		is_chopping = false
+		is_harvesting = false
+		is_mining = false
+		_has_click_target = false
+		_pending_interact = {}
+		_target_ring.visible = false
+		velocity = Vector3.ZERO
+		if face_fire_pos != Vector3.ZERO:
+			face_toward_xz(Vector2(face_fire_pos.x, face_fire_pos.z))
+	if _hero_model != null:
+		_hero_model.set_locomotion(0.0, false, false)
 
 func _refresh_hero_sprite() -> void:
 	_refresh_hero_visuals()
@@ -523,6 +542,7 @@ func reset_navigation() -> void:
 	is_chopping = false
 	is_harvesting = false
 	is_mining = false
+	is_cooking = false
 	current_bench = {}
 	_door_walk_cooldown = 1.15
 	if _target_ring != null:
@@ -698,7 +718,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_sitting:
 			stand_up_from_bench()
 			return
-		if is_fishing or is_chopping or is_harvesting or is_mining:
+		if is_fishing or is_chopping or is_harvesting or is_mining or is_cooking:
 			return
 		var near := _find_nearest_interactable(global_position, 2.85)
 		if not near.is_empty():
@@ -721,6 +741,9 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	if is_mining:
 		set_mining_stance(false)
 		mining_cancelled.emit()
+	if is_cooking:
+		set_cooking_stance(false)
+		cooking_cancelled.emit()
 
 	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Chair, then Portal, then Mining Vein, then Harvest Node, then Timber Tree!
 	var clicked_obj := _find_screen_clicked_npc(screen_pos)
@@ -1362,6 +1385,9 @@ func _physics_process(delta: float) -> void:
 			if is_mining:
 				set_mining_stance(false)
 				mining_cancelled.emit()
+			if is_cooking:
+				set_cooking_stance(false)
+				cooking_cancelled.emit()
 		elif mobile_move_vec.length() > 0.08:
 			move_dir = mobile_move_vec
 			manual_move = true
@@ -1385,6 +1411,9 @@ func _physics_process(delta: float) -> void:
 			if is_mining:
 				set_mining_stance(false)
 				mining_cancelled.emit()
+			if is_cooking:
+				set_cooking_stance(false)
+				cooking_cancelled.emit()
 		elif _has_click_target and not is_sitting:
 			while not _path_waypoints.is_empty():
 				var wp: Vector3 = _path_waypoints[0]
