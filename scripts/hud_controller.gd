@@ -1420,6 +1420,8 @@ func close_all_modals(keep_fishing: bool = true) -> void:
 		AudioManager.resume_overworld_music()
 		if _local_player != null and is_instance_valid(_local_player) and _local_player.has_method("start_encounter_grace"):
 			_local_player.start_encounter_grace(3.2)
+		_refresh_tool_belt()
+		_refresh_food_buff_pill()
 	_set_modal_open(false)
 	if _dlg_on_close.is_valid():
 		var cb_close := _dlg_on_close
@@ -3230,6 +3232,8 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				none_l.text = "No cut timber to sell right now — equip a Woodcutting Axe and chop nearby Birch, Oak, Pine, Willow, Ironbark, Yew, or Aetherwood trees!"
 			elif is_harvest_shop:
 				none_l.text = "No harvested produce to sell right now — equip a Forager's Sickle and harvest nearby berry bushes, fruit trees, mushrooms, or herbs!"
+			elif is_bakery_shop:
+				none_l.text = "No cooked dishes to sell right now — light a campfire from Bag -> Timber to cook fish meals & brewed potions!"
 			else:
 				none_l.text = "No matching goods to sell here — shake fruit trees or visit Hook & Line Tackle to sell fish!"
 			none_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4999,6 +5003,8 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_lvl_popup.visible = false
 	_battle_active = true
 	_battle_panel.visible = true
+	_refresh_tool_belt()
+	_refresh_food_buff_pill()
 	_set_modal_open(true)
 	if _battle_vfx_overlay != null:
 		_battle_vfx_overlay.clear_all()
@@ -5371,7 +5377,7 @@ func _battle_throw_prism() -> void:
 		_battle_log.text = "Your Bond Team is full (6/6)! Make room before binding another Wildkin."
 		return
 	if not GameState.consume_item("aether_prism", 1):
-		_battle_log.text = "No Aether Prisms left! Buy more at the Outfitter Shop."
+		_battle_log.text = "No Aether Prisms left! Buy more at Grocer Claire's Stall in Market Square."
 		return
 	_battle_busy = true
 	_battle_menu_tab = "skills"
