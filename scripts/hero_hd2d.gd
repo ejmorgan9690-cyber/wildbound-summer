@@ -20,6 +20,8 @@ const TEX_SIT := "res://assets/sprites/hero_hd2d/wayfarer_m1_sit.png"
 const TEX_HELD_ROD := "res://assets/sprites/prop-held-fishing-rod.png"
 const TEX_CHOP_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_right.png"
 const TEX_CHOP_RIGHT_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_right_fg.png"
+const TEX_HARVEST_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_right.png"
+const TEX_HARVEST_RIGHT_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_right_fg.png"
 const CHOP_CELL_W := 620
 const CHOP_CELL_H := 440
 # Exact pixel-measured right-fist grip centers (dx from cell center, dy from cell bottom) for the 4 chop frames!
@@ -28,6 +30,13 @@ const CHOP_FIST_PX := [
 	Vector2(-62.0, 350.0), # Frame 1: High-back NE wind-up
 	Vector2(112.0, 290.0), # Frame 2: Sideways NE->SW impact strike
 	Vector2(70.0, 210.0),  # Frame 3: Low-SW follow-through
+]
+# Exact pixel-measured right-fist grip centers for the dedicated 4-frame Low Sickle-Reaping Harvesting sheet!
+const HARVEST_FIST_PX := [
+	Vector2(-34.0, 216.0), # Frame 0: Low ready crouch
+	Vector2(88.0, 200.0),  # Frame 1: Low forward reach around plant stems
+	Vector2(-104.0, 228.0),# Frame 2: Horizontal pull-back reaping sweep!
+	Vector2(-34.0, 216.0), # Frame 3: Smooth recovery to ready crouch
 ]
 # Preset-keyed extensible tool sprite tables (add future hero presets or axes/pickaxes here with zero code rewrites!)
 const TOOL_SHEETS := {
@@ -1028,13 +1037,76 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				axe_scale = 0.44
 
 		if _is_chopping or _is_harvesting or _is_mining or _state == "Chop":
-			# Active Right-Hand Sideways (NE -> SW) Woodcutting Chop locked pixel-accurately into the 4-frame hero's right fist!
-			# Foreground fingers overlay wraps right OVER the axe handle so the hero is genuinely gripping & swinging all 20 axes!
-			axe_scale *= 1.18
+			# Dedicated Low Botanical Sickle-Reaping Arc for Harvesting (sharp INNER concave crescent hooks around plant & slices back!)
+			# vs Sideways NE->SW Overhead Chop/Mine Arc for Woodcutting & Mining!
 			var chop_left := _is_chop_facing_left()
 			var f_idx := clampi(_chop_frame_idx, 0, 3)
-			var fpx: Vector2 = CHOP_FIST_PX[f_idx]
 			var px_m := WORLD_STAND_H / float(CELL_H)
+
+			if _is_harvesting:
+				axe_scale *= 1.12
+				var hfpx: Vector2 = HARVEST_FIST_PX[f_idx]
+				var hfist_x := (-hfpx.x if chop_left else hfpx.x) * px_m
+				var hfist_y := hfpx.y * px_m
+				# Flip sickle horizontally relative to facing so the open razor-sharp INNER crescent curves DOWN & INWARD toward the stems!
+				var sickle_flip := not chop_left
+				var hrot_x := 0.0
+				var hrot_y := 0.0
+				var hrot_z := -124.0
+				if f_idx == 0:
+					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
+					hrot_z = lerpf(-120.0, -128.0, u0)
+					hrot_y = lerpf(-4.0, -8.0, u0)
+				elif f_idx == 1:
+					# Low forward reach: wide crisp crescent hooks forward & downward around the far side of the plant stems!
+					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
+					var eu1 := ease(u1, 0.55)
+					hrot_z = lerpf(-130.0, -148.0, eu1)
+					hrot_y = lerpf(-6.0, -10.0, eu1)
+					hrot_x = 0.0
+				elif f_idx == 2:
+					# Pull-back reaping sweep: sharp inner crescent slices cleanly back & follows through LOW behind his hip (zero backpack/torso overlap!)
+					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
+					var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
+					hrot_z = lerpf(-192.0, -214.0, snap)
+					hrot_y = lerpf(-4.0, 10.0, snap)
+					hrot_x = 0.0
+				else:
+					# Smooth recovery back to low coiled crouch
+					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
+					hrot_z = lerpf(-156.0, -124.0, u3)
+					hrot_y = lerpf(8.0, -4.0, u3)
+					hrot_x = 0.0
+
+				if chop_left:
+					hrot_z = -hrot_z
+					hrot_y = -hrot_y
+
+				if _rod_mat != null:
+					_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
+				_tool_sprite.basis = Basis.IDENTITY
+				_tool_sprite.flip_h = sickle_flip
+				_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if sickle_flip else -axe_grip_x, -axe_grip_y)
+				_tool_sprite.position = Vector3(hfist_x, hfist_y, 0.024)
+				_tool_sprite.rotation_degrees = Vector3(hrot_x, hrot_y, hrot_z)
+				_tool_sprite.scale = Vector3.ONE * axe_scale
+
+				if _east_fist_sprite != null and _preset_id == "hero-male-1":
+					var hfg_tex := _get_tex(TEX_HARVEST_RIGHT_FG)
+					if hfg_tex != null:
+						_east_fist_sprite.texture = hfg_tex
+						_east_fist_sprite.region_enabled = true
+						_east_fist_sprite.region_rect = Rect2(float(f_idx * CHOP_CELL_W), 0.0, float(CHOP_CELL_W), float(CHOP_CELL_H))
+						_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
+						_east_fist_sprite.offset = Vector2(-float(CHOP_CELL_W) * 0.5, 0.0)
+						_east_fist_sprite.flip_h = chop_left
+						_east_fist_sprite.position = Vector3(0.0, 0.0, 0.048)
+						_east_fist_sprite.visible = true
+				return
+
+			# Active Right-Hand Sideways (NE -> SW) Woodcutting Chop / Mining Swing locked pixel-accurately into the 4-frame hero's right fist!
+			axe_scale *= 1.18
+			var fpx: Vector2 = CHOP_FIST_PX[f_idx]
 			var fist_x := (-fpx.x if chop_left else fpx.x) * px_m
 			var fist_y := fpx.y * px_m
 
@@ -1304,9 +1376,9 @@ func _apply_frame() -> void:
 	if _sprite == null:
 		return
 
-	# Dedicated 4-Frame Full-Body Sideways Woodcutting Chop / Harvesting Sweep Sheet (Wayfarer M1!)
+	# Dedicated 4-Frame Full-Body Harvesting Sheet (Low Botanical Sickle Reap) vs Woodcutting/Mining Chop Sheet!
 	if (_is_chopping or _is_harvesting or _is_mining or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
-		var chop_tex := _get_tex(TEX_CHOP_RIGHT)
+		var chop_tex := _get_tex(TEX_HARVEST_RIGHT if _is_harvesting else TEX_CHOP_RIGHT)
 		if chop_tex != null:
 			var f_idx := clampi(_chop_frame_idx, 0, 3)
 			var flip_c := _is_chop_facing_left()
