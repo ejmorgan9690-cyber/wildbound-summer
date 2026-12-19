@@ -16,12 +16,12 @@ const R1_SPLAT_PATH := "res://assets/textures/route1_splat.png"
 const R1_POND_CENTER := Vector2(-18.5, 13.5)
 const R1_POND_RX := 7.8
 const R1_POND_RZ := 6.2
-# Angled Wooden Fishing Pier: shore landing tucked slightly SOUTH (-9.5, 15.3) to line up seamlessly with the SE dirt spur road!
-const R1_PIER_CENTER := Vector2(-12.0, 14.2)
-const R1_PIER_ROT_DEG := -24.0
+# Angled Wooden Fishing Pier: shore end meets the SE dirt spur smoothly while the water tip juts straight into the pond center!
+const R1_PIER_CENTER := Vector2(-12.2, 14.8)
+const R1_PIER_ROT_DEG := -11.0
 const R1_PIER_HALF_LEN := 2.75
 const R1_PIER_HALF_W := 1.20
-const R1_PIER_RECT := Rect2(-14.8, 12.6, 5.6, 3.2)
+const R1_PIER_RECT := Rect2(-15.1, 13.3, 5.8, 3.0)
 
 var _r1_splat_img: Image = null
 var _r1_splat_w: int = 1
@@ -557,25 +557,30 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	_spawn_r1_prop_sprite(props_root, "ClearingWoodpile", "res://assets/sprites/prop-woodpile.png", _ensure_r1_off_road(Vector2(10.6, -1.0), 0.85), 1.45, false, 0.72)
 	_spawn_r1_prop_sprite(props_root, "PierMooringStone", "res://assets/sprites/prop-mooring-stone.png", _ensure_r1_off_road(Vector2(-10.8, 17.5), 0.75), 1.05, false, 0.45)
 
-	# Resting wooden trail bench tucked cleanly onto the grassy NW edge of Traveler's Clearing (100% clear of the main north road!)
-	var bench_xz := _ensure_r1_off_road(Vector2(1.4, -5.2), 0.95)
-	_spawn_r1_prop_sprite(props_root, "ClearingBench", "res://assets/sprites/prop-bench.png", bench_xz, 1.32, false, 0.70)
+	# Cozy East-facing wooden trailside bench tucked right beside the cobblestone campfire clearing (facing EAST directly into the warm fire!)
+	var bench_xz := Vector2(3.15, -3.35)
+	var b_gy := _sample_ground_y(bench_xz.x, bench_xz.y)
+	_spawn_r1_prop_sprite(props_root, "ClearingBench", "res://assets/sprites/prop-bench-east.png", bench_xz, 1.56, false, 0.55, -0.08)
+	var b_front_xz := bench_xz + Vector2(1.25, 0.0)
+	var b_seat_pos := Vector3(bench_xz.x + 0.16, b_gy + 0.08, bench_xz.y + 0.10)
+	var b_wk_pos := Vector3(bench_xz.x + 0.85, b_gy + 0.04, bench_xz.y + 1.45)
 	player.interactables.append({
 		"kind": "bench",
 		"id": "r1_clearing_bench",
-		"label": "Rest on Trailside Bench",
+		"label": "Rest on Campfire Bench",
 		"pos_xz": bench_xz,
-		"walk_xz": bench_xz + Vector2(0.0, 1.15),
+		"walk_xz": b_front_xz,
 		"ring_xz": bench_xz,
-		"click_radius": 1.5,
+		"click_radius": 1.65,
 		"bench_data": {
 			"id": "r1_clearing_bench",
-			"name": "Trailside Bench",
+			"name": "Campfire Trail Bench",
 			"pos_xz": bench_xz,
-			"front_xz": bench_xz + Vector2(0.0, 1.15),
-			"sit_xz": bench_xz + Vector2(0.0, 0.16),
-			"face_xz": bench_xz + Vector2(0.0, 4.0),
-			"sit_dir": "down",
+			"front_xz": b_front_xz,
+			"face_dir": "right",
+			"seat_player": b_seat_pos,
+			"seat_wk": b_wk_pos,
+			"wk_stand": b_wk_pos,
 		},
 	})
 
@@ -592,7 +597,7 @@ func _spawn_r1_ranger_npc() -> void:
 		"name": "Trailwarden Bram",
 		"sprite": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png",
 		"portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png",
-		"pos_xz": Vector2(4.4, -1.6),
+		"pos_xz": Vector2(4.6, -0.5),
 		"height": 2.28,
 		"lines": [
 			"Welcome to Whispering Timberland, %s! You're well beyond the cottages of Sunmeadow now — nothing out here but tall timber, wild flora, and untamed Wildkin." % GameState.player_name,
@@ -689,64 +694,64 @@ func _spawn_r1_timber_forest() -> void:
 		return
 	var stump_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-stump.png")
 
-	# 44 Curated Choppable Woodland Timber Trees — RuneScape-inspired progression:
-	# Predominantly basic Meadow Birch (Lv.1) & Sunmeadow Oak (Lv.15), with just a few sparse Highland Pines (Lv.30)
-	# & 2 pond-side Silver Willows (Lv.45) — high-tier Ironbark, Golden Yew & Aetherwood belong in deeper zones!
+	# 44 Curated Choppable Woodland Timber Trees — OSRS-authentic density:
+	# Dense, abundant Lv.1 Meadow Birches everywhere (~34), with just a few spaced-out Lv.15 Oaks (4),
+	# 3 Lv.30 Highland Pines on the deep northern/east ridges, and 2 Lv.45 Silver Willows beside the Woodland Pond!
 	# Format: [species_id, Vector2(x, z), world_h, flip_h]
 	var tree_specs: Array = [
-		# --- South Trailhead & Entry Woods (Meadow Birch Lv.1 + Sunmeadow Oak Lv.15) ---
+		# --- South Trailhead & Entry Woods (Dense Lv.1 Meadow Birch + 1 Oak!) ---
 		["meadow_birch",   Vector2(-7.8, 35.5),  6.6, false],
 		["meadow_birch",   Vector2(8.5, 34.8),   6.8, true],
-		["sunmeadow_oak",  Vector2(-15.5, 34.0), 7.6, false],
-		["sunmeadow_oak",  Vector2(16.2, 33.2),  7.8, true],
+		["meadow_birch",   Vector2(-15.5, 34.0), 7.0, false],
+		["meadow_birch",   Vector2(16.2, 33.2),  7.1, true],
 		["meadow_birch",   Vector2(-6.8, 26.8),  6.5, true],
 		["meadow_birch",   Vector2(9.2, 24.5),   6.9, false],
-		["sunmeadow_oak",  Vector2(18.5, 22.8),  7.5, false],
+		["meadow_birch",   Vector2(18.5, 22.8),  7.0, false],
 		["sunmeadow_oak",  Vector2(28.5, 28.5),  7.8, true],
 		["meadow_birch",   Vector2(-28.0, 32.5), 6.9, false],
 
-		# --- Sunlit Woodland Pond Shoreline (2 rare Silver Willows Lv.45 + Birch & Oak — Pier & south shoreline 100% open!) ---
+		# --- Sunlit Woodland Pond Shoreline (2 Silver Willows Lv.45 + Lv.1 Birches — Pier & south shoreline 100% open!) ---
 		["silver_willow",  Vector2(-27.2, 19.6), 7.2, false],
-		["sunmeadow_oak",  Vector2(-28.2, 8.2),  7.5, true],
+		["meadow_birch",   Vector2(-28.2, 8.2),  6.9, true],
 		["silver_willow",  Vector2(-16.8, 4.8),  7.0, false],
 		["meadow_birch",   Vector2(-24.8, 25.6), 6.6, true],
 		["meadow_birch",   Vector2(-11.8, 25.8), 6.4, false],
 
-		# --- Central Timberland Heart (Abundant Birch & Oak!) ---
+		# --- Central Timberland Heart (Dense Lv.1 Meadow Birch + 1 Oak!) ---
 		["meadow_birch",   Vector2(-4.5, 11.5),  6.6, false],
-		["sunmeadow_oak",  Vector2(-7.8, 1.5),   7.8, true],
+		["meadow_birch",   Vector2(-7.8, 1.5),   7.0, true],
 		["meadow_birch",   Vector2(-16.0, -3.5), 6.8, false],
 		["sunmeadow_oak",  Vector2(-11.5, -11.8), 7.6, false],
 		["meadow_birch",   Vector2(-1.2, -9.2),  6.5, true],
-		["sunmeadow_oak",  Vector2(12.2, 12.2),  7.5, false],
+		["meadow_birch",   Vector2(12.2, 12.2),  6.9, false],
 		["meadow_birch",   Vector2(14.0, -10.5), 6.7, true],
-		["sunmeadow_oak",  Vector2(19.5, 12.0),  7.6, false],
+		["meadow_birch",   Vector2(19.5, 12.0),  7.0, false],
 
-		# --- West Foraging Loop & Western Woods (Birch, Oak + 1 sparse Highland Pine!) ---
-		["sunmeadow_oak",  Vector2(-36.5, 19.5), 7.7, true],
+		# --- West Foraging Loop & Western Woods (Dense Lv.1 Birch + 1 Oak + 1 Highland Pine!) ---
+		["meadow_birch",   Vector2(-36.5, 19.5), 7.0, true],
 		["meadow_birch",   Vector2(-37.8, 5.5),  6.9, false],
 		["sunmeadow_oak",  Vector2(-36.2, -9.5), 7.6, false],
 		["highland_pine",  Vector2(-35.2, -23.0), 8.2, true],
-		["sunmeadow_oak",  Vector2(-25.5, -28.5), 7.7, false],
+		["meadow_birch",   Vector2(-25.5, -28.5), 7.0, false],
 		["meadow_birch",   Vector2(-15.5, -8.5), 6.6, true],
-		["sunmeadow_oak",  Vector2(-36.5, -34.0), 7.8, false],
+		["meadow_birch",   Vector2(-36.5, -34.0), 7.1, false],
 
-		# --- East Quarry Ridge Fringes (Oak, Birch + 1 sparse Highland Pine!) ---
-		["sunmeadow_oak",  Vector2(35.8, 15.2),  7.7, false],
+		# --- East Quarry Ridge Fringes (Dense Lv.1 Birch + 1 Highland Pine!) ---
+		["meadow_birch",   Vector2(35.8, 15.2),  7.0, false],
 		["meadow_birch",   Vector2(37.2, 1.5),   6.9, true],
 		["highland_pine",  Vector2(36.5, -13.5), 8.2, false],
-		["sunmeadow_oak",  Vector2(34.5, -27.5), 7.8, true],
-		["sunmeadow_oak",  Vector2(28.5, 10.5),  7.6, true],
+		["meadow_birch",   Vector2(34.5, -27.5), 7.0, true],
+		["meadow_birch",   Vector2(28.5, 10.5),  6.9, true],
 
-		# --- Northern Deepwood & Highlands Approach (Birch, Oak + 1 sparse Highland Pine!) ---
+		# --- Northern Deepwood & Highlands Approach (Dense Lv.1 Birch + 1 Oak + 1 Highland Pine!) ---
 		["highland_pine",  Vector2(-11.5, -31.5), 8.3, false],
-		["sunmeadow_oak",  Vector2(11.8, -30.2),  7.7, true],
+		["meadow_birch",   Vector2(11.8, -30.2),  7.0, true],
 		["meadow_birch",   Vector2(-8.8, -38.2),  6.7, true],
 		["meadow_birch",   Vector2(9.2, -37.5),   6.9, false],
-		["sunmeadow_oak",  Vector2(-19.5, -37.2), 7.8, false],
+		["meadow_birch",   Vector2(-19.5, -37.2), 7.1, false],
 		["sunmeadow_oak",  Vector2(20.5, -36.5),  7.7, true],
 		["meadow_birch",   Vector2(-16.5, -24.5), 6.8, false],
-		["sunmeadow_oak",  Vector2(15.2, -24.8),  7.6, true],
+		["meadow_birch",   Vector2(15.2, -24.8),  6.9, true],
 		["meadow_birch",   Vector2(-26.5, 29.0),  6.8, false],
 		["meadow_birch",   Vector2(24.5, 34.5),   6.8, true],
 	]
@@ -773,9 +778,10 @@ func _spawn_r1_timber_forest() -> void:
 	rim_root.name = "PerimeterTreeline"
 	add_child(rim_root)
 	var rim_texs: Array[String] = [
-		"res://assets/sprites/prop-oak-25d.png",
 		"res://assets/sprites/prop-tree-birch-25d.png",
-		"res://assets/sprites/prop-pine-25d.png",
+		"res://assets/sprites/prop-tree-birch-25d.png",
+		"res://assets/sprites/prop-tree-birch-25d.png",
+		"res://assets/sprites/prop-oak-25d.png",
 	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41022
@@ -788,23 +794,22 @@ func _spawn_r1_timber_forest() -> void:
 				rx = -45.5 + rng.randf_range(-1.4, 1.0); rz = frac
 			elif side == 1: # East rim
 				rx = 45.5 + rng.randf_range(-1.0, 1.4); rz = frac
-			elif side == 2: # North rim (frame road cleanly with overhanging trees on both sides!)
+			elif side == 2: # North rim (keep North road 100% open!)
 				rx = frac; rz = -45.6 + rng.randf_range(-1.2, 1.0)
-				if absf(rx) < 4.6: continue
-			else: # South rim (frame road cleanly with overhanging trees on both sides!)
+				if absf(rx) < 5.2: continue
+			else: # South rim (keep South road 100% open!)
 				rx = frac; rz = 45.6 + rng.randf_range(-1.0, 1.2)
-				if absf(rx) < 4.6: continue
+				if absf(rx) < 5.2: continue
 			var tp: String = rim_texs[(side + k) % rim_texs.size()]
-			_spawn_r1_prop_sprite(rim_root, "RimTree_%d_%d" % [side, k], tp, Vector2(rx, rz), rng.randf_range(7.6, 9.6), (k % 2 == 0), 0.0)
-	# Deep forest vista rows extending far beyond the North (-50..-63) and South (+50..+63) exits so the trail visibly continues into rich woods!
+			_spawn_r1_prop_sprite(rim_root, "RimTree_%d_%d" % [side, k], tp, Vector2(rx, rz), rng.randf_range(7.4, 9.2), (k % 2 == 0), 0.0)
+	# Deep forest vista rows extending far beyond North & South exits — NEVER blocking the dirt road lane (|x| < 5.2)!
 	for vista_z in [-51.5, -57.5, -62.5, 51.5, 57.5, 62.5]:
 		for vx_i in range(-10, 11):
-			var vx := float(vx_i) * 5.6 + rng.randf_range(-1.4, 1.4)
-			# Keep immediate road lane slightly open in the first row so you see the dirt trail curving onward, then close canopy deeper in!
-			if absf(vista_z) < 55.0 and absf(vx) < 4.2:
-				continue
+			var vx := float(vx_i) * 5.6 + rng.randf_range(-1.3, 1.3)
+			if absf(vx) < 5.2:
+				continue # NEVER place any tree in the road!
 			var tpv: String = rim_texs[(abs(vx_i) + int(absf(vista_z))) % rim_texs.size()]
-			_spawn_r1_prop_sprite(rim_root, "VistaTree_%d_%d" % [int(vista_z), vx_i + 10], tpv, Vector2(vx, vista_z + rng.randf_range(-1.1, 1.1)), rng.randf_range(8.2, 10.6), ((vx_i % 2) == 0), 0.0)
+			_spawn_r1_prop_sprite(rim_root, "VistaTree_%d_%d" % [int(vista_z), vx_i + 10], tpv, Vector2(vx, vista_z + rng.randf_range(-1.1, 1.1)), rng.randf_range(7.8, 9.8), ((vx_i % 2) == 0), 0.0)
 
 func _spawn_r1_harvest_nodes() -> void:
 	_harvest_nodes.clear()
@@ -900,9 +905,9 @@ func _spawn_r1_pond_fishing_spots() -> void:
 	spots_root.name = "DynamicFishingSpots"
 	add_child(spots_root)
 
-	# 4 Scenic Woodland Pond Fishing Spots (3 active at once — including right off the angled Wooden Fishing Pier!)
+	# 4 Scenic Woodland Pond Fishing Spots (3 active at once — including right off the newly centered Wooden Fishing Pier tip!)
 	var candidates: Array[Dictionary] = [
-		{"id": "r1_pond_pier_tip",   "label": "Rippling Pond Spot (Wooden Pier)",  "water_xz": Vector2(-16.4, 12.6), "bank_xz": Vector2(-13.8, 13.4)},
+		{"id": "r1_pond_pier_tip",   "label": "Rippling Pond Spot (Wooden Pier)",  "water_xz": Vector2(-16.8, 14.0), "bank_xz": Vector2(-14.1, 14.4)},
 		{"id": "r1_pond_north_cove", "label": "Rippling Pond Spot (North Cove)",   "water_xz": Vector2(-18.6, 10.2), "bank_xz": Vector2(-18.6, 6.2)},
 		{"id": "r1_pond_south_reed", "label": "Rippling Pond Spot (South Reeds)",  "water_xz": Vector2(-17.8, 16.6), "bank_xz": Vector2(-17.5, 20.8)},
 		{"id": "r1_pond_west_shade", "label": "Rippling Pond Spot (Willow Shade)", "water_xz": Vector2(-22.2, 13.2), "bank_xz": Vector2(-27.2, 13.2)},

@@ -8,9 +8,7 @@ uniform float pond_rz = 6.2;
 varying vec3 v_world_pos;
 
 float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
 }
 
 float vnoise(vec2 p) {
@@ -38,9 +36,13 @@ float fbm(vec2 p) {
 
 float pond_norm(vec2 xz) {
 	vec2 d = vec2((xz.x - pond_center.x) / max(0.1, pond_rx), (xz.y - pond_center.y) / max(0.1, pond_rz));
-	float ang = atan(d.y, d.x);
-	float wave = 1.0 + 0.08 * sin(3.0 * ang + 0.6) + 0.05 * cos(5.0 * ang - 0.4);
-	return length(d) / max(0.2, wave);
+	float r = length(d);
+	vec2 dir = d / max(0.001, r);
+	// Smooth branch-cut-free directional modulation (zero atan discontinuity!)
+	float c3 = dir.x * (4.0 * dir.x * dir.x - 3.0);
+	float s3 = dir.y * (3.0 - 4.0 * dir.y * dir.y);
+	float wave = 1.0 + 0.06 * (s3 * 0.825 + c3 * 0.565) + 0.04 * (dir.x * dir.x - dir.y * dir.y);
+	return r / max(0.2, wave);
 }
 
 void vertex() {

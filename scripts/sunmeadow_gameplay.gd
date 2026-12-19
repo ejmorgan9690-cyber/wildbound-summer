@@ -207,6 +207,7 @@ func _upgrade_world_prop_grounding_and_cleanup() -> void:
 							sp.alpha_scissor_threshold = 0.40
 							sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 							sp.set_meta("_hd_rescaled", true)
+							sp.set_meta("orig_tex_path", rp)
 						break
 
 			# 3. Fix hillside rocks, outcrops & wilderness props so sloped ground NEVER slices their bottoms flat
@@ -375,9 +376,10 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 	vista_root.name = "NorthTrailVistaForest"
 	add_child(vista_root)
 	var vista_texs: Array[String] = [
-		"res://assets/sprites/prop-oak-25d.png",
 		"res://assets/sprites/prop-tree-birch-25d.png",
-		"res://assets/sprites/prop-pine-25d.png",
+		"res://assets/sprites/prop-tree-birch-25d.png",
+		"res://assets/sprites/prop-tree-birch-25d.png",
+		"res://assets/sprites/prop-oak-25d.png",
 	]
 	var vrng := RandomNumberGenerator.new()
 	vrng.seed = 77315
@@ -433,12 +435,12 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 			road_cont.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			vista_root.add_child(road_cont)
 
-	# Dense overlapping woodland canopy framing the northern trailhead road into Route 1!
+	# Dense overlapping woodland canopy framing BOTH sides of the northern road — NEVER placing ANY tree inside the road lane!
 	for vz in [-42.8, -46.8, -51.5, -56.2]:
 		for vxi in range(-9, 10):
-			var vx := float(vxi) * 5.2 + vrng.randf_range(-1.3, 1.3)
-			if vz > -46.0 and absf(vx) < 4.2:
-				continue # Keep immediate road corridor framed by twin trees so trail visibly leads into the forest!
+			var vx := float(vxi) * 5.2 + vrng.randf_range(-1.2, 1.2)
+			if absf(vx) < 5.2:
+				continue # NEVER block the northern dirt road!
 			var tp: String = vista_texs[(abs(vxi) + int(absf(vz))) % vista_texs.size()]
 			var ttex := GameState.load_crisp_tex(tp)
 			if ttex == null:
@@ -2943,9 +2945,11 @@ func _update_occlusion_fade(delta: float) -> void:
 	var px := player.global_position.x
 	var pz := player.global_position.z
 	for occ in _occluders:
+		if not is_instance_valid(occ["node"]) or not is_instance_valid(occ["sprite"]):
+			continue
 		var node: Node3D = occ["node"]
 		var sp: Sprite3D = occ["sprite"]
-		if node == null or sp == null or not sp.visible:
+		if not sp.visible:
 			continue
 		var bx := node.global_position.x
 		var bz := node.global_position.z
@@ -2973,11 +2977,35 @@ func _init_woodcutting_trees() -> void:
 	var stump_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-stump.png")
 	var fruit_positions: Array[Vector2] = [Vector2(20.6, -13.0), Vector2(-20.4, -12.6)]
 
-	# 1. Convert ALL existing non-harvestable village trees into BASIC starter trees ONLY (Meadow Birch Lv.1 & Sunmeadow Oak Lv.15)!
-	#    Higher-level trees (Pine, Willow, Ironbark, Yew, Aetherwood) are reserved for outer routes & deeper zones —
-	#    while strictly keeping Sunapple & Blossom Peach trees untouched right where they are!
+	# 1. Convert ALL existing non-harvestable village trees with 100% accurate sprite-to-species matching (using orig_tex_path!):
+	#    Dense Lv.1 Meadow Birches everywhere, with just 2 Lv.15 Sunmeadow Oaks & 2 Lv.30 Highland Pines (properly labeled Pine, NEVER Oak!)
+	#    and 2 Lv.45 Silver Willows along the riverbanks — while strictly keeping Sunapple & Blossom Peach trees untouched!
+	#    Also validate EVERY tree against sunmeadow_splat.png so ZERO trees EVER stand inside a dirt or cobblestone road!
+	var sm_sp_path := ProjectSettings.globalize_path("res://assets/textures/sunmeadow_splat.png")
+	var sm_sp_img: Image = Image.load_from_file(sm_sp_path) if FileAccess.file_exists(sm_sp_path) else null
+	var sm_sp_w := sm_sp_img.get_width() if sm_sp_img != null else 1
+	var sm_sp_h := sm_sp_img.get_height() if sm_sp_img != null else 1
+	var is_clear_of_sm_road := func(wx: float, wz: float, rad: float) -> bool:
+		if sm_sp_img == null:
+			return true
+		var check_pts: Array[Vector2] = [Vector2(wx, wz)]
+		if rad > 0.1:
+			for ai in range(8):
+				var ang := float(ai) * (TAU / 8.0)
+				check_pts.append(Vector2(wx + cos(ang) * rad, wz + sin(ang) * rad))
+		for pt in check_pts:
+			var sx := clampi(int((pt.x + 48.0) / 96.0 * float(sm_sp_w)), 0, sm_sp_w - 1)
+			var sy := clampi(int((pt.y + 42.0) / 80.0 * float(sm_sp_h)), 0, sm_sp_h - 1)
+			var c := sm_sp_img.get_pixel(sx, sy)
+			if c.r > 0.14 or c.g > 0.14:
+				return false
+		return true
+
 	var oak_tex := GameState.load_crisp_tex("res://assets/sprites/prop-oak-25d.png")
 	var birch_tex := GameState.load_crisp_tex("res://assets/sprites/prop-tree-birch-25d.png")
+	var pine_tex := GameState.load_crisp_tex("res://assets/sprites/prop-pine-25d.png")
+	var oaks_kept := 0
+	var pines_kept := 0
 	var idx := 0
 	for child in props_root.get_children():
 		if not (child is Node3D) or not child.name.begins_with("Tree"):
@@ -2985,13 +3013,10 @@ func _init_woodcutting_trees() -> void:
 		var sp := child.get_node_or_null("Sprite") as Sprite3D
 		if sp == null or sp.texture == null:
 			continue
-		var tpath := str(sp.texture.resource_path).to_lower()
+		var tpath := str(sp.get_meta("orig_tex_path", sp.texture.resource_path)).to_lower()
 		if "sunapple" in tpath or "blossom" in tpath:
 			continue
 		var cxz := Vector2((child as Node3D).position.x, (child as Node3D).position.z)
-		# Skip decorative perimeter backdrop trees beyond the playable village boundary!
-		if cxz.x < -41.5 or cxz.x > 41.5 or cxz.y < -36.5 or cxz.y > 34.5:
-			continue
 		var is_fruit := false
 		for fp in fruit_positions:
 			if cxz.distance_to(fp) < 2.2:
@@ -2999,47 +3024,58 @@ func _init_woodcutting_trees() -> void:
 				break
 		if is_fruit:
 			continue
-		var species_id := "sunmeadow_oak"
-		if "birch" in tpath:
-			species_id = "meadow_birch"
-		elif "pine" in tpath:
-			# Trade out Pine in the starting town for basic Meadow Birch (even) or Sunmeadow Oak (odd)!
-			var old_world_h := float(sp.texture.get_height()) * sp.pixel_size
-			if idx % 2 == 0 and birch_tex != null:
-				species_id = "meadow_birch"
-				sp.texture = birch_tex
-				sp.pixel_size = clampf(old_world_h * 0.92, 6.6, 8.2) / maxf(1.0, float(birch_tex.get_height()))
-				sp.offset = Vector2(-float(birch_tex.get_width()) * 0.5, 0.0)
-			elif oak_tex != null:
-				species_id = "sunmeadow_oak"
-				sp.texture = oak_tex
-				sp.pixel_size = clampf(old_world_h * 0.96, 7.2, 8.8) / maxf(1.0, float(oak_tex.get_height()))
-				sp.offset = Vector2(-float(oak_tex.get_width()) * 0.5, 0.0)
-		elif "oak" in tpath:
+		var old_world_h := float(sp.texture.get_height()) * sp.pixel_size
+		# Remove any legacy scene non-fruit tree whose trunk sits directly inside a village dirt/cobble road!
+		if not is_clear_of_sm_road.call(cxz.x, cxz.y, 1.15):
+			props_root.remove_child(child)
+			child.queue_free()
+			continue
+		# Skip decorative perimeter backdrop trees beyond the playable village boundary!
+		if cxz.x < -41.5 or cxz.x > 41.5 or cxz.y < -36.5 or cxz.y > 34.5:
+			continue
+		var species_id := "meadow_birch"
+		if "pine" in tpath and pines_kept < 2:
+			species_id = "highland_pine"
+			pines_kept += 1
+			if pine_tex != null:
+				sp.texture = pine_tex
+				sp.pixel_size = clampf(old_world_h, 7.2, 8.6) / maxf(1.0, float(pine_tex.get_height()))
+				sp.offset = Vector2(-float(pine_tex.get_width()) * 0.5, 0.0)
+		elif "oak" in tpath and oaks_kept < 2:
 			species_id = "sunmeadow_oak"
+			oaks_kept += 1
+			if oak_tex != null:
+				sp.texture = oak_tex
+				sp.pixel_size = clampf(old_world_h, 7.2, 8.4) / maxf(1.0, float(oak_tex.get_height()))
+				sp.offset = Vector2(-float(oak_tex.get_width()) * 0.5, 0.0)
+		else:
+			# Convert all other starter-area trees into dense Lv.1 Meadow Birches (matching sprite AND species 100%!)
+			species_id = "meadow_birch"
+			if birch_tex != null:
+				sp.texture = birch_tex
+				sp.pixel_size = clampf(old_world_h * 0.90, 6.4, 7.8) / maxf(1.0, float(birch_tex.get_height()))
+				sp.offset = Vector2(-float(birch_tex.get_width()) * 0.5, 0.0)
 		_register_timber_tree_node("timber_%03d" % idx, child as Node3D, sp, species_id, stump_tex)
 		idx += 1
 
-	# 2. Spawn abundant BASIC starter groves (Meadow Birch Lv.1 & Sunmeadow Oak Lv.15 ONLY in the starting village!)
-	#    Every spot verified strictly on dry grass (clear of river water, roads, bridges, Red Barn & NPCs)!
+	# 2. Spawn dense Lv.1 Meadow Birch groves around Sunmeadow + 2 iconic riverbank Silver Willows (Lv.45)!
+	#    Every single tree strictly validated clear of river water AND sunmeadow_splat.png dirt/cobble roads!
 	var new_groves := [
-		# Meadow Birches (Lv. 1) & Sunmeadow Oaks (Lv. 15) around village verges & northern meadows
-		["meadow_birch",  Vector2(-6.8, 19.6),  7.2, false],
-		["meadow_birch",  Vector2(10.0, 20.8),  7.4, true],
-		["meadow_birch",  Vector2(23.5, 5.2),   7.4, false],
-		["sunmeadow_oak", Vector2(-37.8, 10.6), 7.8, false],
-		["meadow_birch",  Vector2(-28.2, 18.2), 7.4, true],
-		["sunmeadow_oak", Vector2(15.6, 19.6),  7.6, false],
-		["meadow_birch",  Vector2(27.4, 7.6),   7.5, true],
-		["sunmeadow_oak", Vector2(-26.8, -30.5), 8.2, false],
-		["meadow_birch",  Vector2(-6.4, -33.6),  7.6, true],
-		["meadow_birch",  Vector2(6.8, -33.4),   7.5, false],
-		["sunmeadow_oak", Vector2(28.0, -30.8),  8.2, true],
-		["sunmeadow_oak", Vector2(-35.2, -16.8), 8.0, false],
-		["meadow_birch",  Vector2(36.2, -16.4),  7.6, true],
-		["sunmeadow_oak", Vector2(34.0, 24.8),   7.8, false],
-		["sunmeadow_oak", Vector2(-16.2, -34.2), 8.4, false],
-		["meadow_birch",  Vector2(16.6, -34.0),  7.8, true],
+		["meadow_birch",  Vector2(-6.8, 19.6),  6.9, false],
+		["meadow_birch",  Vector2(23.5, 5.2),   7.1, false],
+		["silver_willow", Vector2(-28.2, 18.2), 7.6, true],   # Iconic West Riverbank Willow (Lv.45)
+		["silver_willow", Vector2(27.4, 7.6),   7.8, false],  # Iconic East Riverbank Willow (Lv.45)
+		["meadow_birch",  Vector2(-37.8, 10.6), 7.1, false],
+		["meadow_birch",  Vector2(30.2, 17.5),  7.0, true],   # Safely east of Timber Shed on open grass!
+		["meadow_birch",  Vector2(-26.8, -30.5), 7.2, false],
+		["meadow_birch",  Vector2(-6.8, -33.6),  7.1, true],
+		["meadow_birch",  Vector2(6.8, -33.4),   7.0, false],
+		["meadow_birch",  Vector2(28.0, -30.8),  7.2, true],
+		["meadow_birch",  Vector2(-35.2, -16.8), 7.1, false],
+		["meadow_birch",  Vector2(36.2, -16.4),  7.1, true],
+		["meadow_birch",  Vector2(34.0, 24.8),   7.0, false],
+		["meadow_birch",  Vector2(-16.2, -34.2), 7.3, false],
+		["meadow_birch",  Vector2(16.6, -34.0),  7.2, true],
 	]
 	for g in new_groves:
 		var sp_id: String = str(g[0])
@@ -3047,6 +3083,8 @@ func _init_woodcutting_trees() -> void:
 		var world_h: float = float(g[2])
 		var flip_h: bool = bool(g[3])
 		if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(pos_xz.x, pos_xz.y):
+			continue
+		if not is_clear_of_sm_road.call(pos_xz.x, pos_xz.y, 1.45):
 			continue
 		# Prefix "Tree" ensures tall grass generator automatically keeps a clean 2.3m root clearing around every trunk!
 		var holder := _spawn_extra_timber_tree(props_root, "TreeTimber_%03d" % idx, sp_id, pos_xz, world_h, flip_h)
