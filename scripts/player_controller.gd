@@ -865,7 +865,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			var p_xz_m := Vector2(global_position.x, global_position.z)
 			walk_xz = _compute_harvest_stand_spot(mv_xz, false)
 			clicked_obj["walk_xz"] = walk_xz
-			if p_xz_m.distance_to(walk_xz) <= 0.78:
+			if p_xz_m.distance_to(walk_xz) <= 0.38:
 				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
 				_target_ring.visible = true
 				_execute_interaction(clicked_obj)
@@ -885,7 +885,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			var p_xz_h := Vector2(global_position.x, global_position.z)
 			walk_xz = _compute_harvest_stand_spot(hn_xz, bool(clicked_obj.get("is_tree", false)))
 			clicked_obj["walk_xz"] = walk_xz
-			if p_xz_h.distance_to(walk_xz) <= 0.78:
+			if p_xz_h.distance_to(walk_xz) <= 0.38:
 				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
 				_target_ring.visible = true
 				_execute_interaction(clicked_obj)
@@ -905,7 +905,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			var p_xz_t := Vector2(global_position.x, global_position.z)
 			walk_xz = _compute_tree_chop_spot(tr_xz)
 			clicked_obj["walk_xz"] = walk_xz
-			if p_xz_t.distance_to(walk_xz) <= 0.72:
+			if p_xz_t.distance_to(walk_xz) <= 0.40:
 				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
 				_target_ring.visible = true
 				_execute_interaction(clicked_obj)
@@ -963,16 +963,16 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	_target_ring.visible = true
 
 func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
-	# Pick the closest walkable SIDE stand spot beside the trunk (West or East preferred so the hero performs
-	# the crisp 4-frame right-hand sideways NE->SW chop cleanly into the trunk bark, never hidden behind canopy!)
+	# True 4-Directional Cardinal Stand Spots around the trunk (West, East, South, North — equal bias so the hero
+	# walks straight up to the closest clear side and swings directly into the tree from ANY direction!)
 	var p_xz := Vector2(global_position.x, global_position.z)
 	var candidates: Array[Dictionary] = [
-		{"pos": tree_xz + Vector2(-1.38, 0.24), "bias": 0.0},
-		{"pos": tree_xz + Vector2(1.38, 0.24),  "bias": 0.0},
-		{"pos": tree_xz + Vector2(-1.28, 0.68), "bias": 0.35},
-		{"pos": tree_xz + Vector2(1.28, 0.68),  "bias": 0.35},
-		{"pos": tree_xz + Vector2(-1.26, -0.42), "bias": 0.90},
-		{"pos": tree_xz + Vector2(1.26, -0.42),  "bias": 0.90},
+		{"pos": tree_xz + Vector2(-1.28, 0.08), "bias": 0.0},  # West (faces East)
+		{"pos": tree_xz + Vector2(1.28, 0.08),  "bias": 0.0},  # East (faces West)
+		{"pos": tree_xz + Vector2(0.0, 1.24),   "bias": 0.0},  # South (faces North — back view!)
+		{"pos": tree_xz + Vector2(-1.12, 0.82), "bias": 0.35},
+		{"pos": tree_xz + Vector2(1.12, 0.82),  "bias": 0.35},
+		{"pos": tree_xz + Vector2(0.0, -1.18),  "bias": 1.65}, # North (only fallback so giant trunk doesn't hide hero)
 	]
 	var best: Vector2 = candidates[0]["pos"]
 	var best_score := 99999.0
@@ -990,10 +990,10 @@ func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
 				best_score = sc
 				best = c
 	if best_score >= 99998.0:
-		# Secondary fallback ring (1.75m out) if immediate 1.38m spots are tight beside another prop
-		for ang_deg in [0.0, 180.0, 45.0, 135.0, -45.0, -135.0, 90.0, -90.0]:
+		# Secondary fallback ring (1.65m out) if immediate 1.28m spots are tight beside another prop
+		for ang_deg in [0.0, 180.0, 90.0, -90.0, 45.0, 135.0, -45.0, -135.0]:
 			var rad := deg_to_rad(ang_deg)
-			var c2 := tree_xz + Vector2(cos(rad) * 1.78, sin(rad) * 1.78)
+			var c2 := tree_xz + Vector2(cos(rad) * 1.65, sin(rad) * 1.65)
 			if pathfinder == null or not pathfinder.has_method("is_walkable_xz") or pathfinder.is_walkable_xz(c2.x, c2.y):
 				var sc2 := p_xz.distance_to(c2)
 				if sc2 < best_score:
@@ -1004,15 +1004,15 @@ func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
 func _compute_harvest_stand_spot(node_xz: Vector2, is_tree: bool) -> Vector2:
 	if is_tree:
 		return _compute_tree_chop_spot(node_xz)
+	# True 4-Directional tight cardinal stand spots right beside mushrooms, herbs, bushes & ore veins!
 	var p_xz := Vector2(global_position.x, global_position.z)
 	var candidates: Array[Dictionary] = [
-		{"pos": node_xz + Vector2(-1.12, 0.18), "bias": 0.0},
-		{"pos": node_xz + Vector2(1.12, 0.18),  "bias": 0.0},
-		{"pos": node_xz + Vector2(-1.02, 0.56), "bias": 0.25},
-		{"pos": node_xz + Vector2(1.02, 0.56),  "bias": 0.25},
-		{"pos": node_xz + Vector2(0.0, 1.12),   "bias": 0.40},
-		{"pos": node_xz + Vector2(-1.05, -0.40),"bias": 0.65},
-		{"pos": node_xz + Vector2(1.05, -0.40), "bias": 0.65},
+		{"pos": node_xz + Vector2(-1.02, 0.06), "bias": 0.0}, # West (faces East)
+		{"pos": node_xz + Vector2(1.02, 0.06),  "bias": 0.0}, # East (faces West)
+		{"pos": node_xz + Vector2(0.0, 1.02),   "bias": 0.0}, # South (faces North — back view!)
+		{"pos": node_xz + Vector2(0.0, -0.96),  "bias": 0.0}, # North (faces South — front view!)
+		{"pos": node_xz + Vector2(-0.88, 0.68), "bias": 0.30},
+		{"pos": node_xz + Vector2(0.88, 0.68),  "bias": 0.30},
 	]
 	var best: Vector2 = candidates[0]["pos"]
 	var best_score := 99999.0
@@ -1527,7 +1527,8 @@ func _physics_process(delta: float) -> void:
 				var is_npc_pend := (not _pending_interact.is_empty() and (pend_kind == "npc" or bool(_pending_interact.get("is_npc", false))))
 				var is_portal_pend := (pend_kind in ["exit_door", "stairs_up", "stairs_down"])
 				var is_door_pend := (pend_kind == "door")
-				var arrive_r := (0.45 if is_npc_pend else (1.18 if (is_portal_pend or is_door_pend) else (0.88 if not _pending_interact.is_empty() else 0.36))) if is_last else 0.42
+				var is_gather_pend := not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) in ["timber_tree", "harvest_node", "mining_vein"]
+				var arrive_r := (0.28 if is_gather_pend else (0.45 if is_npc_pend else (1.18 if (is_portal_pend or is_door_pend) else (0.72 if not _pending_interact.is_empty() else 0.36)))) if is_last else 0.42
 				if to_wp.length() <= arrive_r:
 					_path_waypoints.pop_front()
 				else:
