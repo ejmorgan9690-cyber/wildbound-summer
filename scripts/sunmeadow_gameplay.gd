@@ -89,6 +89,8 @@ var _ambient_songbirds: Array[Dictionary] = []
 var _ambient_frogs: Array[Dictionary] = []
 var _ambient_jump_fish: Array[Dictionary] = []
 var _ambient_water_ripples: Array[Dictionary] = []
+var _tree_magic_fx: Array[Dictionary] = []
+var _firefly_glow_tex: ImageTexture = null
 var _wildlife_root: Node3D = null
 var _fish_jump_timer: float = 2.6
 var _frog_ribbit_cd: float = 0.0
@@ -2178,6 +2180,7 @@ func _process(delta: float) -> void:
 	_update_occlusion_fade(delta)
 	_update_tall_grass_sway(delta, t)
 	_update_ambient_wildlife(delta, t)
+	_update_magical_tree_fx(t)
 
 	# Seamless Village <-> Wilderness BGM transition + occasional daytime birdsong!
 	if player != null and (hud == null or not hud._battle_active):
@@ -2772,16 +2775,6 @@ func _spawn_extra_timber_tree(parent: Node3D, node_name: String, species_id: Str
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(sh)
 
-	# Subtle mystical cyan glow on Ancient Aetherwood trees!
-	if species_id == "ancient_aetherwood":
-		var gl := OmniLight3D.new()
-		gl.light_color = Color(0.32, 0.94, 0.98)
-		gl.light_energy = 1.15
-		gl.omni_range = 5.5
-		gl.position = Vector3(0.0, 2.6, 0.45)
-		gl.shadow_enabled = false
-		holder.add_child(gl)
-
 	# Register for see-through occlusion when walking behind canopy
 	var w_world := float(tex.get_width()) * sp.pixel_size
 	var h_world := float(tex.get_height()) * sp.pixel_size
@@ -2830,6 +2823,10 @@ func _register_timber_tree_node(tree_id: String, holder: Node3D, sp: Sprite3D, s
 	}
 	player.interactables.append(inter_dict)
 
+	var magic_fx_root: Node3D = null
+	if species_id == "ancient_aetherwood" or species_id == "golden_yew":
+		magic_fx_root = _attach_magical_tree_fx(holder, sp, species_id)
+
 	_timber_trees[tree_id] = {
 		"id": tree_id,
 		"species_id": species_id,
@@ -2840,12 +2837,164 @@ func _register_timber_tree_node(tree_id: String, holder: Node3D, sp: Sprite3D, s
 		"base_rot": sp.rotation_degrees,
 		"stump": stump_sp,
 		"shadow": shadow_node,
+		"magic_fx": magic_fx_root,
 		"pos_xz": pos_xz,
 		"logs_left": randi_range(int(def["min_logs"]), int(def["max_logs"])),
 		"felled": false,
 		"respawn_at": 0.0,
 		"interactable": inter_dict,
 	}
+
+func _get_firefly_glow_tex() -> ImageTexture:
+	if _firefly_glow_tex != null:
+		return _firefly_glow_tex
+	var sz := 32
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := float(sz - 1) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var d := Vector2(float(x) - half, float(y) - half).length() / half
+			if d >= 1.0:
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 0.0))
+			else:
+				# Crisp bright starlight core + soft warm radial firefly halo!
+				var core := pow(clampf(1.0 - d * 2.2, 0.0, 1.0), 1.6)
+				var halo := pow(clampf(1.0 - d, 0.0, 1.0), 2.4) * 0.72
+				var a := clampf(core + halo, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	_firefly_glow_tex = ImageTexture.create_from_image(img)
+	return _firefly_glow_tex
+
+func _attach_magical_tree_fx(holder: Node3D, sp: Sprite3D, species_id: String) -> Node3D:
+	var fx_root := Node3D.new()
+	fx_root.name = "MagicalCanopyFX"
+	holder.add_child(fx_root)
+
+	var is_aether := (species_id == "ancient_aetherwood")
+	var tree_h := 7.6
+	if sp != null and sp.texture != null:
+		tree_h = clampf(float(sp.texture.get_height()) * sp.pixel_size * sp.scale.y, 5.8, 9.6)
+
+	var glow_tex := _get_firefly_glow_tex()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(holder.position.x * 131.0 + holder.position.z * 257.0)) + (911 if is_aether else 407)
+
+	# 1. Soft breathing OmniLight3D illuminating canopy, bark veins & surrounding grass!
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(0.28, 0.96, 0.94) if is_aether else Color(1.0, 0.84, 0.34)
+	lt.light_energy = 1.15 if is_aether else 0.55
+	lt.omni_range = 7.4 if is_aether else 5.2
+	lt.position = Vector3(0.0, tree_h * 0.44, 1.05)
+	lt.shadow_enabled = false
+	fx_root.add_child(lt)
+
+	# 2. Living Firefly-like Aether/Golden Motes drifting & pulsing in and out across leaves & branches!
+	var fireflies: Array[Dictionary] = []
+	var count := 18 if is_aether else 10
+	for i in range(count):
+		var in_canopy := (i < int(float(count) * 0.68))
+		var base_x := 0.0
+		var base_y := 0.0
+		var base_z := 0.0
+		if in_canopy:
+			# Spread naturally through the lush leafy crown & branch forks
+			var ang := rng.randf_range(0.0, TAU)
+			var rad := sqrt(rng.randf())
+			base_x = cos(ang) * (tree_h * 0.36) * rad
+			base_y = tree_h * (0.64 + sin(ang) * 0.21 * rad)
+			base_z = 0.22 + rng.randf_range(-0.18, 0.42)
+		else:
+			# Hovering along the gnarled trunk veins & lower boughs
+			base_x = rng.randf_range(-tree_h * 0.14, tree_h * 0.14)
+			base_y = tree_h * rng.randf_range(0.16, 0.52)
+			base_z = 0.28 + rng.randf_range(0.0, 0.32)
+
+		var fsp := Sprite3D.new()
+		fsp.name = "TreeFirefly_%02d" % i
+		fsp.texture = glow_tex
+		fsp.centered = true
+		var fsize := rng.randf_range(0.26, 0.44) if is_aether else rng.randf_range(0.20, 0.34)
+		fsp.pixel_size = fsize / 32.0
+		fsp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		fsp.shaded = false
+		fsp.no_depth_test = false
+		fsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		fsp.render_priority = 3
+		fsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fmat := StandardMaterial3D.new()
+		fmat.albedo_texture = glow_tex
+		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		fmat.vertex_color_use_as_albedo = false
+		var col := Color(0.42, 1.0, 0.96, 1.0)
+		if is_aether:
+			col = Color(0.40, 1.0, 0.96, 1.0) if (i % 3 != 0) else Color(0.90, 1.0, 0.72, 1.0)
+		else:
+			col = Color(1.0, 0.90, 0.42, 1.0) if (i % 2 == 0) else Color(1.0, 0.76, 0.26, 1.0)
+		fmat.albedo_color = col
+		fsp.material_override = fmat
+		fsp.position = Vector3(base_x, base_y, base_z)
+		fx_root.add_child(fsp)
+
+		fireflies.append({
+			"sprite": fsp,
+			"mat": fmat,
+			"base_col": col,
+			"base_pos": Vector3(base_x, base_y, base_z),
+			"drift_x": rng.randf_range(0.18, 0.46),
+			"drift_y": rng.randf_range(0.14, 0.34),
+			"drift_spd": rng.randf_range(0.55, 1.15),
+			"pulse_spd": rng.randf_range(1.15, 2.35),
+			"phase": rng.randf_range(0.0, TAU),
+			"pulse_phase": rng.randf_range(0.0, TAU),
+		})
+
+	_tree_magic_fx.append({
+		"root": fx_root,
+		"light": lt,
+		"is_aether": is_aether,
+		"fireflies": fireflies,
+		"phase": rng.randf_range(0.0, TAU),
+	})
+	return fx_root
+
+func _update_magical_tree_fx(t: float) -> void:
+	if _tree_magic_fx.is_empty():
+		return
+	var night_mult := 1.85 if GameState.time_of_day == "night" else (1.35 if GameState.time_of_day == "dusk" else 1.0)
+	for entry in _tree_magic_fx:
+		var fx_root: Node3D = entry["root"]
+		if fx_root == null or not is_instance_valid(fx_root) or not fx_root.visible:
+			continue
+		var is_aether := bool(entry["is_aether"])
+		var lt: OmniLight3D = entry["light"]
+		if lt != null:
+			var base_e := (1.15 if is_aether else 0.48) * night_mult
+			var breathe := 1.0 + sin(t * 1.85 + float(entry["phase"])) * 0.22
+			lt.light_energy = base_e * breathe
+		for ff in entry["fireflies"]:
+			var fsp: Sprite3D = ff["sprite"]
+			var fmat: StandardMaterial3D = ff["mat"]
+			if fsp == null or fmat == null:
+				continue
+			var ph := float(ff["phase"])
+			var dsp := float(ff["drift_spd"])
+			var bp: Vector3 = ff["base_pos"]
+			fsp.position = Vector3(
+				bp.x + sin(t * dsp + ph) * float(ff["drift_x"]),
+				bp.y + cos(t * dsp * 0.82 + ph * 1.3) * float(ff["drift_y"]),
+				bp.z + sin(t * dsp * 0.65 - ph) * 0.14
+			)
+			# Smooth organic firefly glow-in / glow-out pulse!
+			var wave := 0.5 + 0.5 * sin(t * float(ff["pulse_spd"]) + float(ff["pulse_phase"]))
+			var pulse := pow(wave, 2.3) # Lingers softly dark, then blooms cleanly into a crisp glowing firefly!
+			var s := 0.45 + pulse * 0.92
+			fsp.scale = Vector3(s, s, 1.0)
+			var bc: Color = ff["base_col"]
+			var alpha_scale := clampf(pulse * (1.0 if is_aether else 0.85) * (1.15 if GameState.time_of_day != "day" else 0.95), 0.0, 1.0)
+			fmat.albedo_color = Color(bc.r, bc.g, bc.b, alpha_scale)
 
 func _start_woodcutting_tree(tree_id: String) -> void:
 	if not _timber_trees.has(tree_id):
@@ -3074,6 +3223,9 @@ func _fell_timber_tree(tr: Dictionary, cache_item_name: String = "") -> void:
 		stump_sp.visible = true
 	if shadow_node != null and is_instance_valid(shadow_node):
 		shadow_node.visible = false
+	var mfx: Node3D = tr.get("magic_fx", null)
+	if mfx != null and is_instance_valid(mfx):
+		mfx.visible = false
 
 	if sp != null and is_instance_valid(sp):
 		var brot: Vector3 = tr["base_rot"]
@@ -3106,6 +3258,9 @@ func _regrow_timber_tree(tr: Dictionary) -> void:
 		stump_sp.visible = false
 	if shadow_node != null and is_instance_valid(shadow_node):
 		shadow_node.visible = true
+	var mfx: Node3D = tr.get("magic_fx", null)
+	if mfx != null and is_instance_valid(mfx):
+		mfx.visible = true
 	if sp != null and is_instance_valid(sp):
 		var bscale: Vector3 = tr["base_scale"]
 		sp.visible = true
