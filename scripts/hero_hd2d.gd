@@ -1248,18 +1248,18 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				c_show_fg = true
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-14.0, -4.0, u0) # Ready: held comfortably forward-up aimed North at trunk
+					swing_deg = lerpf(-26.0, -14.0, u0) # Ready: held comfortably forward-inward aimed North at trunk
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(10.0, 38.0, eu1) # Wind-up: lifted high & back-right over right shoulder (clear of head/pack!)
+					swing_deg = lerpf(-10.0, 4.0, eu1) # Wind-up: lifts straight high through his vertical fist (ZERO awkward sideways flip across wrist!)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-30.0, -76.0, snap) # IMPACT: powerful forward-North cleave straight into the tree trunk!
+					swing_deg = lerpf(-28.0, -76.0, snap) # IMPACT: powerful forward-North cleave straight into the tree trunk!
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-66.0, -28.0, u3) # Follow-through: settles forward-North before lifting cleanly back
+					swing_deg = lerpf(-44.0, -22.0, u3) # Follow-through: settles forward-North cleanly beside trunk (never peeks behind left shoulder!)
 			elif sdir == "down":
 				# Facing SOUTH (front view): exact 180-deg mirror — blade aims SOUTH (+Z) directly into target in front of hero!
 				var cdn: Vector2 = CHOP_DOWN_FIST_PX[f_idx]
@@ -1274,11 +1274,11 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				c_show_fg = true
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-22.0, -8.0, u0)
+					swing_deg = lerpf(-22.0, -10.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(10.0, 40.0, eu1)
+					swing_deg = lerpf(-6.0, 14.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
@@ -1339,7 +1339,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
 					_east_fist_sprite.offset = Vector2(-float(CHOP_CELL_W) * 0.5, 0.0)
 					_east_fist_sprite.flip_h = c_fg_flip
-					_east_fist_sprite.position = cam_view_local * 0.24
+					_east_fist_sprite.position = cam_view_local * 0.45
 					_east_fist_sprite.visible = true
 			return
 
