@@ -159,6 +159,28 @@ const SICKLE_VISUAL_STYLES := {
 	"celestial_sickle":     {"glow": Color(0.92, 0.94, 1.00), "metal": 0.66, "gstr": 0.58, "fx": 6.0, "motes": 15, "orbit": 1, "light": 0.62},
 	"solara_apex_sickle":   {"glow": Color(1.00, 0.86, 0.32), "metal": 0.72, "gstr": 0.64, "fx": 7.0, "motes": 18, "orbit": 2, "light": 0.76},
 }
+const PICKAXE_VISUAL_STYLES := {
+	"flint_pickaxe":         {"glow": Color(0.70, 0.68, 0.62), "metal": 0.08, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"copper_pickaxe":        {"glow": Color(0.88, 0.52, 0.30), "metal": 0.16, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"tinbronze_pickaxe":     {"glow": Color(0.84, 0.68, 0.34), "metal": 0.20, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"forgediron_pickaxe":    {"glow": Color(0.56, 0.58, 0.62), "metal": 0.22, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"temperedsteel_pickaxe": {"glow": Color(0.78, 0.82, 0.88), "metal": 0.28, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"quarryman_pickaxe":     {"glow": Color(0.68, 0.62, 0.52), "metal": 0.24, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"deepiron_pickaxe":      {"glow": Color(0.46, 0.52, 0.60), "metal": 0.28, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"silvervein_pickaxe":    {"glow": Color(0.84, 0.88, 0.96), "metal": 0.38, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"gildedbrass_pickaxe":   {"glow": Color(0.94, 0.80, 0.32), "metal": 0.42, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"amberstone_pickaxe":    {"glow": Color(0.96, 0.64, 0.20), "metal": 0.44, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"cobalt_pickaxe":        {"glow": Color(0.36, 0.56, 0.92), "metal": 0.48, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"crimsonite_pickaxe":    {"glow": Color(0.90, 0.28, 0.34), "metal": 0.50, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"mythril_pickaxe":       {"glow": Color(0.56, 0.84, 0.98), "metal": 0.54, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"starforged_pickaxe":    {"glow": Color(0.86, 0.90, 0.98), "metal": 0.58, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"stormglass_pickaxe":    {"glow": Color(0.28, 0.94, 1.00), "metal": 0.56, "gstr": 0.46, "fx": 2.0, "motes": 11, "orbit": 0, "light": 0.36},
+	"sunforged_pickaxe":     {"glow": Color(1.00, 0.64, 0.16), "metal": 0.60, "gstr": 0.50, "fx": 3.0, "motes": 12, "orbit": 0, "light": 0.44},
+	"grandmaster_pickaxe":   {"glow": Color(0.80, 0.44, 1.00), "metal": 0.58, "gstr": 0.54, "fx": 4.0, "motes": 13, "orbit": 0, "light": 0.50},
+	"earthshaker_pickaxe":   {"glow": Color(0.22, 0.96, 0.52), "metal": 0.54, "gstr": 0.56, "fx": 8.0, "motes": 15, "orbit": 0, "light": 0.56},
+	"celestial_pickaxe":     {"glow": Color(0.92, 0.94, 1.00), "metal": 0.66, "gstr": 0.58, "fx": 6.0, "motes": 15, "orbit": 1, "light": 0.62},
+	"solara_apex_pickaxe":   {"glow": Color(1.00, 0.86, 0.32), "metal": 0.72, "gstr": 0.64, "fx": 7.0, "motes": 18, "orbit": 2, "light": 0.76},
+}
 const ROD_WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down.png", "frames": 6, "flip": false},
 	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down_right.png", "frames": 4, "flip": false},
@@ -220,14 +242,16 @@ var _preview_flat: bool = false
 
 var _dir8: String = "down"
 var _state: String = "Idle" # "Idle" | "Walk" | "Run" | "Sit" | "Fish" | "Chop"
-var _active_tool_kind: String = "" # "" | "fishing_rod" | "woodcutting_axe" | "harvesting_sickle"
+var _active_tool_kind: String = "" # "" | "fishing_rod" | "woodcutting_axe" | "harvesting_sickle" | "mining_pickaxe"
 var _active_rod_id: String = "reed_rod"
 var _active_axe_id: String = "flintstone_axe"
 var _active_sickle_id: String = "flint_sickle"
+var _active_pickaxe_id: String = "flint_pickaxe"
 var _is_fishing: bool = false
 var _fish_water_target: Vector3 = Vector3.ZERO
 var _is_chopping: bool = false
 var _is_harvesting: bool = false
+var _is_mining: bool = false
 var _chop_tree_target: Vector3 = Vector3.ZERO
 var _chop_swing_t: float = 0.0 # 0.0..1.0 normalized rhythmic swing progress!
 var _chop_frame_idx: int = 0 # 0=Ready, 1=Wind-Up, 2=Impact Strike, 3=Follow-Through
@@ -491,6 +515,8 @@ func _build_rod_prestige_rig() -> void:
 	_rod_tip_anchor.add_child(_rod_aura_light)
 
 func _get_rod_style() -> Dictionary:
+	if _is_mining or _active_tool_kind == "mining_pickaxe":
+		return PICKAXE_VISUAL_STYLES.get(_active_pickaxe_id, PICKAXE_VISUAL_STYLES["flint_pickaxe"])
 	if _is_harvesting or _active_tool_kind == "harvesting_sickle":
 		return SICKLE_VISUAL_STYLES.get(_active_sickle_id, SICKLE_VISUAL_STYLES["flint_sickle"])
 	if _is_chopping or _active_tool_kind == "woodcutting_axe":
@@ -503,7 +529,11 @@ func _apply_rod_style_uniforms() -> void:
 		_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 	if _tool_sprite != null:
 		var tool_tex: Texture2D = null
-		if _is_harvesting or _active_tool_kind == "harvesting_sickle":
+		if _is_mining or _active_tool_kind == "mining_pickaxe":
+			tool_tex = _get_tex("res://assets/sprites/pickaxes_hi/pickaxe_hi-%s.png" % _active_pickaxe_id)
+			if tool_tex == null:
+				tool_tex = _get_tex("res://assets/sprites/pickaxe-%s.png" % _active_pickaxe_id)
+		elif _is_harvesting or _active_tool_kind == "harvesting_sickle":
 			tool_tex = _get_tex("res://assets/sprites/sickles_hi/sickle_hi-%s.png" % _active_sickle_id)
 			if tool_tex == null:
 				tool_tex = _get_tex("res://assets/sprites/sickle-%s.png" % _active_sickle_id)
@@ -574,7 +604,7 @@ func _get_held_rod_tip_local_on_sprite() -> Vector3:
 	if _tool_sprite == null or not _tool_sprite.visible:
 		return Vector3(0.6, 1.9, 0.0)
 	var is_left := _tool_sprite.flip_h
-	if _is_chopping or _is_harvesting or _active_tool_kind in ["woodcutting_axe", "harvesting_sickle"]:
+	if _is_chopping or _is_harvesting or _is_mining or _active_tool_kind in ["woodcutting_axe", "harvesting_sickle", "mining_pickaxe"]:
 		var head_px := Vector2(140.0 if is_left else 372.0, 365.0)
 		var local_axe := Vector3((head_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (head_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
 		return _tool_sprite.transform * local_axe
@@ -586,7 +616,7 @@ func _get_held_rod_mid_local_on_sprite() -> Vector3:
 	if _tool_sprite == null or not _tool_sprite.visible:
 		return Vector3(0.3, 1.4, 0.0)
 	var is_left := _tool_sprite.flip_h
-	if _is_chopping or _is_harvesting or _active_tool_kind in ["woodcutting_axe", "harvesting_sickle"]:
+	if _is_chopping or _is_harvesting or _is_mining or _active_tool_kind in ["woodcutting_axe", "harvesting_sickle", "mining_pickaxe"]:
 		var mid_axe_px := Vector2(215.0 if is_left else 297.0, 297.0)
 		var local_ma := Vector3((mid_axe_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (mid_axe_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
 		return _tool_sprite.transform * local_ma
@@ -598,7 +628,7 @@ func _update_rod_prestige_vfx(delta: float) -> void:
 	if _rod_vfx_root == null:
 		return
 	var st: Dictionary = _get_rod_style()
-	var holding := (_is_fishing or _is_chopping or _is_harvesting or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle"]) and _state != "Sit" and not _preview_flat
+	var holding := (_is_fishing or _is_chopping or _is_harvesting or _is_mining or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe"]) and _state != "Sit" and not _preview_flat
 	var show_fx := holding and float(st["gstr"]) > 0.01
 	_rod_vfx_root.visible = show_fx
 	var emit_motes := show_fx and int(st["motes"]) > 0
@@ -702,6 +732,13 @@ func set_active_sickle_id(sickle_id: String) -> void:
 		_apply_rod_style_uniforms()
 		_update_rod_prestige_vfx(0.0)
 
+func set_active_pickaxe_id(pick_id: String) -> void:
+	var eff := pick_id if PICKAXE_VISUAL_STYLES.has(pick_id) else "flint_pickaxe"
+	if eff != _active_pickaxe_id:
+		_active_pickaxe_id = eff
+		_apply_rod_style_uniforms()
+		_update_rod_prestige_vfx(0.0)
+
 func set_fishing_pose(enabled: bool, water_target: Vector3 = Vector3.ZERO) -> void:
 	if not enabled:
 		_fish_water_target = Vector3.ZERO
@@ -712,6 +749,7 @@ func set_fishing_pose(enabled: bool, water_target: Vector3 = Vector3.ZERO) -> vo
 		if _is_fishing:
 			_is_chopping = false
 			_is_harvesting = false
+			_is_mining = false
 			_state = "Fish"
 		elif _state == "Fish":
 			_state = "Idle"
@@ -748,10 +786,11 @@ func set_chopping_pose(enabled: bool, tree_target: Vector3 = Vector3.ZERO, swing
 		if _is_chopping:
 			_is_fishing = false
 			_is_harvesting = false
+			_is_mining = false
 			_state = "Chop"
 			_chop_first_swing = true
 			_chop_frame_idx = _get_chop_frame_for_phase(_chop_swing_t)
-		elif _state == "Chop" and not _is_harvesting:
+		elif _state == "Chop" and not _is_harvesting and not _is_mining:
 			_state = "Idle"
 		_apply_rod_style_uniforms()
 		_apply_frame()
@@ -780,10 +819,11 @@ func set_harvesting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swin
 		if _is_harvesting:
 			_is_fishing = false
 			_is_chopping = false
+			_is_mining = false
 			_state = "Chop"
 			_chop_first_swing = true
 			_chop_frame_idx = _get_chop_frame_for_phase(_chop_swing_t)
-		elif _state == "Chop" and not _is_chopping:
+		elif _state == "Chop" and not _is_chopping and not _is_mining:
 			_state = "Idle"
 		_apply_rod_style_uniforms()
 		_apply_frame()
@@ -801,7 +841,7 @@ func set_chop_swing_phase(swing_t: float) -> void:
 	_chop_swing_t = clampf(swing_t, 0.0, 1.0)
 	if _chop_swing_t < prev_t - 0.35:
 		_chop_first_swing = false
-	if _is_chopping or _is_harvesting:
+	if _is_chopping or _is_harvesting or _is_mining:
 		var new_f := _get_chop_frame_for_phase(_chop_swing_t)
 		if new_f != _chop_frame_idx:
 			_chop_frame_idx = new_f
@@ -811,6 +851,42 @@ func set_chop_swing_phase(swing_t: float) -> void:
 			_update_rod_prestige_vfx(0.0)
 
 func set_harvest_swing_phase(swing_t: float) -> void:
+	set_chop_swing_phase(swing_t)
+
+func set_mining_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t: float = 0.0) -> void:
+	if not enabled:
+		if not _is_chopping and not _is_harvesting:
+			_chop_tree_target = Vector3.ZERO
+			_chop_swing_t = 0.0
+			_chop_frame_idx = 0
+			_chop_first_swing = true
+	else:
+		if target_pos != Vector3.ZERO:
+			_chop_tree_target = target_pos
+		_chop_swing_t = clampf(swing_t, 0.0, 1.0)
+	if enabled != _is_mining:
+		_is_mining = enabled
+		if _is_mining:
+			_is_fishing = false
+			_is_chopping = false
+			_is_harvesting = false
+			_state = "Chop"
+			_chop_first_swing = true
+			_chop_frame_idx = _get_chop_frame_for_phase(_chop_swing_t)
+		elif _state == "Chop" and not _is_chopping and not _is_harvesting:
+			_state = "Idle"
+		_apply_rod_style_uniforms()
+		_apply_frame()
+	elif _is_mining:
+		var new_f := _get_chop_frame_for_phase(_chop_swing_t)
+		if new_f != _chop_frame_idx:
+			_chop_frame_idx = new_f
+			_apply_frame()
+		else:
+			_update_held_tool_pose(0.0)
+			_update_rod_prestige_vfx(0.0)
+
+func set_mining_swing_phase(swing_t: float) -> void:
 	set_chop_swing_phase(swing_t)
 
 func get_rod_tip_world_pos() -> Vector3:
@@ -834,7 +910,7 @@ func set_locomotion(speed_ratio: float, is_running: bool, is_sitting: bool) -> v
 	var desired := "Idle"
 	if _is_fishing:
 		desired = "Fish"
-	elif _is_chopping or _is_harvesting:
+	elif _is_chopping or _is_harvesting or _is_mining:
 		desired = "Chop"
 	elif is_sitting:
 		desired = "Sit"
@@ -916,9 +992,10 @@ func _dir8_to_dir4(d8: String) -> String:
 func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	if _tool_sprite == null:
 		return
-	var is_sickle_mode := _is_harvesting or (_active_tool_kind == "harvesting_sickle" and not _is_fishing and not _is_chopping)
-	var is_axe_mode := _is_chopping or is_sickle_mode or _state == "Chop" or (_active_tool_kind == "woodcutting_axe" and not _is_fishing)
-	var show_tool := (_is_fishing or _is_chopping or _is_harvesting or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle"]) and (_state != "Sit") and (not _preview_flat)
+	var is_pick_mode := _is_mining or (_active_tool_kind == "mining_pickaxe" and not _is_fishing and not _is_chopping and not _is_harvesting)
+	var is_sickle_mode := _is_harvesting or (_active_tool_kind == "harvesting_sickle" and not _is_fishing and not _is_chopping and not _is_mining)
+	var is_axe_mode := _is_chopping or is_sickle_mode or is_pick_mode or _state == "Chop" or (_active_tool_kind == "woodcutting_axe" and not _is_fishing)
+	var show_tool := (_is_fishing or _is_chopping or _is_harvesting or _is_mining or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe"]) and (_state != "Sit") and (not _preview_flat)
 	_tool_sprite.visible = show_tool
 	if _east_fist_sprite != null:
 		_east_fist_sprite.visible = false
@@ -928,13 +1005,18 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 		_apply_rod_style_uniforms()
 
 	# ==========================================================================
-	# WOODCUTTING AXE & HARVESTING SICKLE MODE: Active Right-Hand Swing OR 8-Dir Backpack Carry
+	# WOODCUTTING AXE, HARVESTING SICKLE & MINING PICKAXE MODE: Right-Hand Swing OR 8-Dir Backpack Carry
 	# ==========================================================================
 	if is_axe_mode:
-		var axe_grip_x := 162.0 if is_sickle_mode else 148.0
-		var axe_grip_y := 136.0 if is_sickle_mode else 148.0
-		var axe_scale := 0.35 if is_sickle_mode else 0.39
-		if is_sickle_mode:
+		var axe_grip_x := 162.0 if is_sickle_mode else (146.0 if is_pick_mode else 148.0)
+		var axe_grip_y := 136.0 if is_sickle_mode else (146.0 if is_pick_mode else 148.0)
+		var axe_scale := 0.35 if is_sickle_mode else (0.40 if is_pick_mode else 0.39)
+		if is_pick_mode:
+			if _active_pickaxe_id in ["earthshaker_pickaxe", "celestial_pickaxe"]:
+				axe_scale = 0.43
+			elif _active_pickaxe_id == "solara_apex_pickaxe":
+				axe_scale = 0.45
+		elif is_sickle_mode:
 			if _active_sickle_id in ["elderbloom_sickle", "celestial_sickle"]:
 				axe_scale = 0.38
 			elif _active_sickle_id == "solara_apex_sickle":
@@ -945,7 +1027,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			elif _active_axe_id == "solara_apex_axe":
 				axe_scale = 0.44
 
-		if _is_chopping or _is_harvesting or _state == "Chop":
+		if _is_chopping or _is_harvesting or _is_mining or _state == "Chop":
 			# Active Right-Hand Sideways (NE -> SW) Woodcutting Chop locked pixel-accurately into the 4-frame hero's right fist!
 			# Foreground fingers overlay wraps right OVER the axe handle so the hero is genuinely gripping & swinging all 20 axes!
 			axe_scale *= 1.18
@@ -1223,7 +1305,7 @@ func _apply_frame() -> void:
 		return
 
 	# Dedicated 4-Frame Full-Body Sideways Woodcutting Chop / Harvesting Sweep Sheet (Wayfarer M1!)
-	if (_is_chopping or _is_harvesting or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
+	if (_is_chopping or _is_harvesting or _is_mining or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
 		var chop_tex := _get_tex(TEX_CHOP_RIGHT)
 		if chop_tex != null:
 			var f_idx := clampi(_chop_frame_idx, 0, 3)

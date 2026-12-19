@@ -43,6 +43,7 @@ var inventory: Dictionary = {
 	"crisp_sunapple": 2,
 	"flintstone_axe": 1,
 	"flint_sickle": 1,
+	"flint_pickaxe": 1,
 }
 # Individual Caught Fish Tracker (preserves exact weight, length, ★ Trophy status & exact Gold per fish!)
 var caught_fish: Array[Dictionary] = []
@@ -413,6 +414,91 @@ const HARVEST_NODE_DB: Dictionary = {
 	},
 }
 
+# ==============================================================================
+# MINING: 20 PROGRESSIVE PICKAXES (Lv. 1 -> Lv. 95) & 8 ORE VEIN TIERS
+# ==============================================================================
+const MINING_PICKAXE_TIERS: Array[Dictionary] = [
+	{"id": "flint_pickaxe",         "name": "Flintstone Pickaxe",           "tier": 1,  "min_level": 1,  "price": 0,     "mine_speed": 1.00, "double_ore": 0.00, "gem_bonus": 0.000, "accent": Color(0.70, 0.68, 0.62)},
+	{"id": "copper_pickaxe",        "name": "Copper Miner's Pick",          "tier": 2,  "min_level": 5,  "price": 130,   "mine_speed": 1.06, "double_ore": 0.02, "gem_bonus": 0.005, "accent": Color(0.88, 0.52, 0.30)},
+	{"id": "tinbronze_pickaxe",     "name": "Tin-Bronze Pickaxe",           "tier": 3,  "min_level": 10, "price": 280,   "mine_speed": 1.12, "double_ore": 0.04, "gem_bonus": 0.010, "accent": Color(0.84, 0.68, 0.34)},
+	{"id": "forgediron_pickaxe",    "name": "Forged Iron Pickaxe",          "tier": 4,  "min_level": 15, "price": 520,   "mine_speed": 1.18, "double_ore": 0.06, "gem_bonus": 0.015, "accent": Color(0.56, 0.58, 0.62)},
+	{"id": "temperedsteel_pickaxe", "name": "Tempered Steel Pickaxe",       "tier": 5,  "min_level": 20, "price": 840,   "mine_speed": 1.24, "double_ore": 0.08, "gem_bonus": 0.020, "accent": Color(0.78, 0.82, 0.88)},
+	{"id": "quarryman_pickaxe",     "name": "Quarryman's Heavy Pick",       "tier": 6,  "min_level": 25, "price": 1300,  "mine_speed": 1.30, "double_ore": 0.10, "gem_bonus": 0.025, "accent": Color(0.68, 0.62, 0.52)},
+	{"id": "deepiron_pickaxe",      "name": "Deepiron Delver Pick",         "tier": 7,  "min_level": 30, "price": 1900,  "mine_speed": 1.36, "double_ore": 0.12, "gem_bonus": 0.030, "accent": Color(0.46, 0.52, 0.60)},
+	{"id": "silvervein_pickaxe",    "name": "Silvervein Pickaxe",           "tier": 8,  "min_level": 35, "price": 2700,  "mine_speed": 1.42, "double_ore": 0.14, "gem_bonus": 0.036, "accent": Color(0.84, 0.88, 0.96)},
+	{"id": "gildedbrass_pickaxe",   "name": "Gilded Brass Prospector Pick", "tier": 9,  "min_level": 40, "price": 3700,  "mine_speed": 1.48, "double_ore": 0.16, "gem_bonus": 0.042, "accent": Color(0.94, 0.80, 0.32)},
+	{"id": "amberstone_pickaxe",    "name": "Amberstone Pickaxe",           "tier": 10, "min_level": 45, "price": 5000,  "mine_speed": 1.54, "double_ore": 0.18, "gem_bonus": 0.048, "accent": Color(0.96, 0.64, 0.20)},
+	{"id": "cobalt_pickaxe",        "name": "Cobalt Delver Pickaxe",        "tier": 11, "min_level": 50, "price": 6600,  "mine_speed": 1.60, "double_ore": 0.20, "gem_bonus": 0.054, "accent": Color(0.36, 0.56, 0.92)},
+	{"id": "crimsonite_pickaxe",    "name": "Crimsonite Pickaxe",           "tier": 12, "min_level": 55, "price": 8600,  "mine_speed": 1.66, "double_ore": 0.22, "gem_bonus": 0.060, "accent": Color(0.90, 0.28, 0.34)},
+	{"id": "mythril_pickaxe",       "name": "Mythril Vein-Breaker",         "tier": 13, "min_level": 60, "price": 11200, "mine_speed": 1.72, "double_ore": 0.24, "gem_bonus": 0.066, "accent": Color(0.56, 0.84, 0.98)},
+	{"id": "starforged_pickaxe",    "name": "Starforged Silver Pickaxe",    "tier": 14, "min_level": 65, "price": 14400, "mine_speed": 1.78, "double_ore": 0.26, "gem_bonus": 0.072, "accent": Color(0.86, 0.90, 0.98)},
+	{"id": "stormglass_pickaxe",    "name": "Stormglass Crystal Pickaxe",   "tier": 15, "min_level": 70, "price": 18400, "mine_speed": 1.85, "double_ore": 0.28, "gem_bonus": 0.078, "accent": Color(0.30, 0.90, 0.98)},
+	{"id": "sunforged_pickaxe",     "name": "Sunforged Ember Pickaxe",      "tier": 16, "min_level": 75, "price": 23600, "mine_speed": 1.92, "double_ore": 0.30, "gem_bonus": 0.085, "accent": Color(1.00, 0.62, 0.16)},
+	{"id": "grandmaster_pickaxe",   "name": "Grandmaster Aether Pickaxe",   "tier": 17, "min_level": 80, "price": 30000, "mine_speed": 2.00, "double_ore": 0.32, "gem_bonus": 0.092, "accent": Color(0.80, 0.46, 1.00)},
+	{"id": "earthshaker_pickaxe",   "name": "Earthshaker Titan Pickaxe",    "tier": 18, "min_level": 85, "price": 39000, "mine_speed": 2.08, "double_ore": 0.35, "gem_bonus": 0.100, "accent": Color(0.24, 0.94, 0.56)},
+	{"id": "celestial_pickaxe",     "name": "Celestial Starlight Pickaxe",  "tier": 19, "min_level": 90, "price": 50000, "mine_speed": 2.16, "double_ore": 0.38, "gem_bonus": 0.107, "accent": Color(0.96, 0.92, 0.62)},
+	{"id": "solara_apex_pickaxe",   "name": "Solara Apex Pickaxe",          "tier": 20, "min_level": 95, "price": 64000, "mine_speed": 2.25, "double_ore": 0.42, "gem_bonus": 0.115, "accent": Color(1.00, 0.84, 0.28)},
+]
+
+const MINING_ORE_DB: Dictionary = {
+	"copper_vein": {
+		"id": "copper_vein", "name": "Copper Ore Vein", "min_level": 1, "item_id": "copper_ore",
+		"xp": 24, "low_chance": 0.36, "high_chance": 0.80, "min_ore": 2, "max_ore": 4, "respawn_s": 22.0,
+		"spawn_weight": 55, "zone": "overworld", "world_h": 1.38,
+		"sprite": "res://assets/sprites/prop-ore-copper_vein.png",
+		"chip_col": Color(0.58, 0.54, 0.48), "spark_col": Color(0.94, 0.56, 0.26),
+	},
+	"tin_vein": {
+		"id": "tin_vein", "name": "Tin Ore Vein", "min_level": 10, "item_id": "tin_ore",
+		"xp": 38, "low_chance": 0.28, "high_chance": 0.74, "min_ore": 3, "max_ore": 5, "respawn_s": 30.0,
+		"spawn_weight": 40, "zone": "overworld_or_cave", "world_h": 1.40,
+		"sprite": "res://assets/sprites/prop-ore-tin_vein.png",
+		"chip_col": Color(0.70, 0.72, 0.72), "spark_col": Color(0.86, 0.90, 0.94),
+	},
+	"iron_vein": {
+		"id": "iron_vein", "name": "Iron Ore Vein", "min_level": 22, "item_id": "iron_ore",
+		"xp": 58, "low_chance": 0.21, "high_chance": 0.66, "min_ore": 3, "max_ore": 6, "respawn_s": 40.0,
+		"spawn_weight": 30, "zone": "foothills_or_cave", "world_h": 1.44,
+		"sprite": "res://assets/sprites/prop-ore-iron_vein.png",
+		"chip_col": Color(0.46, 0.38, 0.34), "spark_col": Color(0.88, 0.62, 0.38),
+	},
+	"silver_vein": {
+		"id": "silver_vein", "name": "Silver Ore Vein", "min_level": 35, "item_id": "silver_ore",
+		"xp": 88, "low_chance": 0.15, "high_chance": 0.58, "min_ore": 4, "max_ore": 7, "respawn_s": 54.0,
+		"spawn_weight": 22, "zone": "cave", "world_h": 1.46,
+		"sprite": "res://assets/sprites/prop-ore-silver_vein.png",
+		"chip_col": Color(0.62, 0.68, 0.74), "spark_col": Color(0.94, 0.96, 1.00),
+	},
+	"gold_vein": {
+		"id": "gold_vein", "name": "Gold Ore Vein", "min_level": 48, "item_id": "gold_ore",
+		"xp": 128, "low_chance": 0.10, "high_chance": 0.51, "min_ore": 4, "max_ore": 8, "respawn_s": 70.0,
+		"spawn_weight": 15, "zone": "cave", "world_h": 1.48,
+		"sprite": "res://assets/sprites/prop-ore-gold_vein.png",
+		"chip_col": Color(0.42, 0.42, 0.44), "spark_col": Color(1.00, 0.86, 0.28),
+	},
+	"mythril_vein": {
+		"id": "mythril_vein", "name": "Mythril Ore Vein", "min_level": 60, "item_id": "mythril_ore",
+		"xp": 175, "low_chance": 0.075, "high_chance": 0.46, "min_ore": 5, "max_ore": 8, "respawn_s": 88.0,
+		"spawn_weight": 10, "zone": "deep_cave", "world_h": 1.52,
+		"sprite": "res://assets/sprites/prop-ore-mythril_vein.png",
+		"chip_col": Color(0.32, 0.40, 0.52), "spark_col": Color(0.56, 0.86, 1.00), "glow_col": Color(0.40, 0.76, 1.00),
+	},
+	"sunstone_vein": {
+		"id": "sunstone_vein", "name": "Sunstone Ore Vein", "min_level": 72, "item_id": "sunstone_ore",
+		"xp": 235, "low_chance": 0.05, "high_chance": 0.41, "min_ore": 5, "max_ore": 9, "respawn_s": 108.0,
+		"spawn_weight": 6, "zone": "deep_cave", "world_h": 1.55,
+		"sprite": "res://assets/sprites/prop-ore-sunstone_vein.png",
+		"chip_col": Color(0.34, 0.26, 0.24), "spark_col": Color(1.00, 0.68, 0.18), "glow_col": Color(1.00, 0.58, 0.16),
+	},
+	"aether_crystal_vein": {
+		"id": "aether_crystal_vein", "name": "Ancient Aether Crystal Vein", "min_level": 85, "item_id": "aether_crystal",
+		"xp": 320, "low_chance": 0.03, "high_chance": 0.36, "min_ore": 6, "max_ore": 10, "respawn_s": 135.0,
+		"spawn_weight": 3, "zone": "sanctuary_cave", "world_h": 1.62,
+		"sprite": "res://assets/sprites/prop-ore-aether_crystal_vein.png",
+		"chip_col": Color(0.62, 0.68, 0.58), "spark_col": Color(0.38, 0.96, 0.96), "glow_col": Color(0.34, 0.95, 0.98),
+	},
+}
+
 const ITEMS_DB: Dictionary = {
 	"aether_prism": {"name": "Aether Prism", "desc": "Binds wild Wildkin in battle.", "price": 25, "sell": 10, "kind": "prism"},
 	"herb_tonic": {"name": "Herb Tonic", "desc": "Restores 35 HP to a Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
@@ -521,13 +607,46 @@ const ITEMS_DB: Dictionary = {
 	"twilight_glowcap":     {"name": "Twilight Glowcap",     "desc": "Luminous sapphire forest mushrooms gathered beneath the northern pines.", "price": 96, "sell": 48, "kind": "harvest", "harvest_produce": true},
 	"starberry":            {"name": "Starberry",            "desc": "Equip/Use: Radiant golden star-fruit restoring 65 HP automatically below 50% HP!", "price": 144, "sell": 72, "kind": "berry", "heal": 65, "harvest_produce": true},
 	"aetherbloom_petal":    {"name": "Aetherbloom Petal",    "desc": "Crystalline turquoise-and-gold sanctuary blossom — rare masterwork botanical!", "price": 230, "sell": 115, "kind": "harvest", "harvest_produce": true},
+	# 20 Progressive Mining Pickaxes (Lv. 1 -> Lv. 95)
+	"flint_pickaxe":         {"name": "Flintstone Pickaxe",           "desc": "Tier 1 Pickaxe (Lv. 1) — Starter flint pick. Unlocks Mining across Solara's ore veins.", "price": 0, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 1, "unique_tool": true},
+	"copper_pickaxe":        {"name": "Copper Miner's Pick",          "desc": "Tier 2 Pickaxe (Lv. 5) — 1.06x swing pace, higher ore odds, +2% Rich Vein double ore.", "price": 130, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 5, "unique_tool": true},
+	"tinbronze_pickaxe":     {"name": "Tin-Bronze Pickaxe",           "desc": "Tier 3 Pickaxe (Lv. 10) — 1.12x swing pace, +4% double ore, +1.0% Uncut Gem odds.", "price": 280, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 10, "unique_tool": true},
+	"forgediron_pickaxe":    {"name": "Forged Iron Pickaxe",          "desc": "Tier 4 Pickaxe (Lv. 15) — 1.18x swing pace, +6% double ore, +1.5% Uncut Gem odds.", "price": 520, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 15, "unique_tool": true},
+	"temperedsteel_pickaxe": {"name": "Tempered Steel Pickaxe",       "desc": "Tier 5 Pickaxe (Lv. 20) — 1.24x swing pace, +8% double ore, +2.0% Uncut Gem odds.", "price": 840, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 20, "unique_tool": true},
+	"quarryman_pickaxe":     {"name": "Quarryman's Heavy Pick",       "desc": "Tier 6 Pickaxe (Lv. 25) — 1.30x swing pace, +10% double ore, +2.5% Uncut Gem odds.", "price": 1300, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 25, "unique_tool": true},
+	"deepiron_pickaxe":      {"name": "Deepiron Delver Pick",         "desc": "Tier 7 Pickaxe (Lv. 30) — 1.36x swing pace, +12% double ore, +3.0% Uncut Gem odds.", "price": 1900, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 30, "unique_tool": true},
+	"silvervein_pickaxe":    {"name": "Silvervein Pickaxe",           "desc": "Tier 8 Pickaxe (Lv. 35) — 1.42x swing pace, +14% double ore, +3.6% Uncut Gem odds.", "price": 2700, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 35, "unique_tool": true},
+	"gildedbrass_pickaxe":   {"name": "Gilded Brass Prospector Pick", "desc": "Tier 9 Pickaxe (Lv. 40) — 1.48x swing pace, +16% double ore, +4.2% Uncut Gem odds.", "price": 3700, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 40, "unique_tool": true},
+	"amberstone_pickaxe":    {"name": "Amberstone Pickaxe",           "desc": "Tier 10 Pickaxe (Lv. 45) — 1.54x swing pace, +18% double ore, +4.8% Uncut Gem odds.", "price": 5000, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 45, "unique_tool": true},
+	"cobalt_pickaxe":        {"name": "Cobalt Delver Pickaxe",        "desc": "Tier 11 Pickaxe (Lv. 50) — 1.60x swing pace, +20% double ore, +5.4% Uncut Gem odds.", "price": 6600, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 50, "unique_tool": true},
+	"crimsonite_pickaxe":    {"name": "Crimsonite Pickaxe",           "desc": "Tier 12 Pickaxe (Lv. 55) — 1.66x swing pace, +22% double ore, +6.0% Uncut Gem odds.", "price": 8600, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 55, "unique_tool": true},
+	"mythril_pickaxe":       {"name": "Mythril Vein-Breaker",         "desc": "Tier 13 Pickaxe (Lv. 60) — 1.72x swing pace, +24% double ore, +6.6% Uncut Gem odds.", "price": 11200, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 60, "unique_tool": true},
+	"starforged_pickaxe":    {"name": "Starforged Silver Pickaxe",    "desc": "Tier 14 Pickaxe (Lv. 65) — 1.78x swing pace, +26% double ore, +7.2% Uncut Gem odds.", "price": 14400, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 65, "unique_tool": true},
+	"stormglass_pickaxe":    {"name": "Stormglass Crystal Pickaxe",   "desc": "Tier 15 Pickaxe (Lv. 70) — Electric cyan aura, 1.85x pace, +28% double ore, +7.8% Gem.", "price": 18400, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 70, "unique_tool": true},
+	"sunforged_pickaxe":     {"name": "Sunforged Ember Pickaxe",      "desc": "Tier 16 Pickaxe (Lv. 75) — Solar ember aura, 1.92x pace, +30% double ore, +8.5% Gem.", "price": 23600, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 75, "unique_tool": true},
+	"grandmaster_pickaxe":   {"name": "Grandmaster Aether Pickaxe",   "desc": "Tier 17 Pickaxe (Lv. 80) — Violet arcane aura, 2.00x pace, +32% double ore, +9.2% Gem.", "price": 30000, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 80, "unique_tool": true},
+	"earthshaker_pickaxe":   {"name": "Earthshaker Titan Pickaxe",    "desc": "Tier 18 Pickaxe (Lv. 85) — Ancient jade aura, 2.08x pace, +35% double ore, +10% Gem.", "price": 39000, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 85, "unique_tool": true},
+	"celestial_pickaxe":     {"name": "Celestial Starlight Pickaxe",  "desc": "Tier 19 Pickaxe (Lv. 90) — Orbiting starlight aura, 2.16x pace, +38% double ore, +10.7% Gem.", "price": 50000, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 90, "unique_tool": true},
+	"solara_apex_pickaxe":   {"name": "Solara Apex Pickaxe",          "desc": "Tier 20 Pickaxe (Lv. 95) — APEX PASSIVE: 2.25x pace, +42% double ore (+50% at Lv.99) & +11.5% Uncut Gem odds!", "price": 64000, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 95, "unique_tool": true},
+	# 8 Mined Ores + 3 Rare Uncut Gems
+	"copper_ore":      {"name": "Copper Ore",             "desc": "Raw woodland copper ore mined from surface rock outcrops. Sells cleanly at Rowan's Forge.", "price": 12, "sell": 6, "kind": "ore", "mining_loot": true},
+	"tin_ore":         {"name": "Tin Ore",                "desc": "Pale silvery-pewter tin ore prized for bronze alloy smithing.", "price": 20, "sell": 10, "kind": "ore", "mining_loot": true},
+	"iron_ore":        {"name": "Iron Ore",               "desc": "Heavy dark iron ore mined from rugged foothills and shallow caves.", "price": 34, "sell": 17, "kind": "ore", "mining_loot": true},
+	"silver_ore":      {"name": "Silver Ore",             "desc": "Gleaming pure silver ore found deep inside Solara's cavern galleries.", "price": 56, "sell": 28, "kind": "ore", "mining_loot": true},
+	"gold_ore":        {"name": "Gold Ore",               "desc": "Rich golden mineral veins prized by village smiths and jewelers.", "price": 90, "sell": 45, "kind": "ore", "mining_loot": true},
+	"mythril_ore":     {"name": "Mythril Ore",            "desc": "Luminous sapphire-blue cavern metal lighter and stronger than steel.", "price": 136, "sell": 68, "kind": "ore", "mining_loot": true},
+	"sunstone_ore":    {"name": "Sunstone Ore",           "desc": "Warm volcanic crystal-ore radiating embers from deep subterranean seams.", "price": 190, "sell": 95, "kind": "ore", "mining_loot": true},
+	"aether_crystal":  {"name": "Ancient Aether Crystal", "desc": "Rare turquoise-and-gold leyline crystal mined from ancient sanctuary veins!", "price": 260, "sell": 130, "kind": "ore", "mining_loot": true},
+	"uncut_sunquartz": {"name": "Uncut Sunquartz",        "desc": "Rare rough golden gemstone uncovered while mining! Valuable to merchants & future crafting.", "price": 76, "sell": 38, "kind": "gem", "mining_loot": true},
+	"uncut_sapphire":  {"name": "Uncut River Sapphire",   "desc": "Rare deep-blue raw sapphire crystal uncovered inside an ore vein!", "price": 150, "sell": 75, "kind": "gem", "mining_loot": true},
+	"uncut_amethyst":  {"name": "Uncut Aether Amethyst",  "desc": "Prized royal-violet raw gemstone pulsing with faint Aether resonance!", "price": 290, "sell": 145, "kind": "gem", "mining_loot": true},
 }
 
 var active_bait_id: String = "none"
 var active_tool_id: String = "" # Currently held active tool in hand (e.g. "reed_rod", axes, sickles, future pickaxes)
 const TOOL_BELT_SIZE: int = 4
-# 4-Slot Quick Tool Belt: [0]=Fishing Rod, [1]=Woodcutting Axe, [2]=Harvesting Sickle, [3]=Future Skill Tool
-var tool_belt: Array[String] = ["", "flintstone_axe", "flint_sickle", ""]
+# 4-Slot Quick Tool Belt: [0]=Fishing Rod, [1]=Woodcutting Axe, [2]=Harvesting Sickle, [3]=Mining Pickaxe
+var tool_belt: Array[String] = ["", "flintstone_axe", "flint_sickle", "flint_pickaxe"]
 
 func reset_new_game(p_name: String, preset: String, top_name: String = "Classic", bottom_name: String = "Classic") -> void:
 	player_name = p_name.strip_edges()
@@ -550,10 +669,11 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"crisp_sunapple": 2,
 		"flintstone_axe": 1,
 		"flint_sickle": 1,
+		"flint_pickaxe": 1,
 	}
 	active_bait_id = "none"
 	active_tool_id = ""
-	tool_belt = ["", "flintstone_axe", "flint_sickle", ""]
+	tool_belt = ["", "flintstone_axe", "flint_sickle", "flint_pickaxe"]
 	caught_fish.clear()
 	fish_records.clear()
 	item_recent_seq.clear()
@@ -957,6 +1077,20 @@ func get_item_icon(item_id: String) -> Texture2D:
 							return sic_art
 						drawn_dynamic = true
 						break
+			if not drawn_dynamic:
+				for pick in MINING_PICKAXE_TIERS:
+					if str(pick["id"]) == item_id:
+						var pk_art := load_tex("res://assets/sprites/pickaxe-%s.png" % item_id)
+						if pk_art != null:
+							_item_icon_cache[item_id] = pk_art
+							return pk_art
+						drawn_dynamic = true
+						break
+			if not drawn_dynamic and bool(ITEMS_DB.get(item_id, {}).get("mining_loot", false)):
+				var ore_art := load_tex("res://assets/sprites/ore-%s.png" % item_id)
+				if ore_art != null:
+					_item_icon_cache[item_id] = ore_art
+					return ore_art
 			if not drawn_dynamic and item_id.ends_with("_logs"):
 				var log_art := load_tex("res://assets/sprites/log-%s.png" % item_id)
 				if log_art != null:
@@ -1017,6 +1151,10 @@ func can_use_tool(item_id: String) -> Dictionary:
 	if req_harv > 0:
 		var cur_h := int(skills.get("harvesting", {}).get("level", 1))
 		return {"ok": cur_h >= req_harv, "skill": "Harvesting", "req_lvl": req_harv, "cur_lvl": cur_h}
+	var req_mine := int(meta.get("min_mining_level", 0))
+	if req_mine > 0:
+		var cur_m := int(skills.get("mining", {}).get("level", 1))
+		return {"ok": cur_m >= req_mine, "skill": "Mining", "req_lvl": req_mine, "cur_lvl": cur_m}
 	return {"ok": true, "skill": "", "req_lvl": 0, "cur_lvl": 0}
 
 func has_any_fishing_rod() -> bool:
@@ -1097,6 +1235,32 @@ func get_equipped_harvesting_sickle() -> Dictionary:
 func is_harvesting_sickle_equipped() -> bool:
 	return not get_equipped_harvesting_sickle().is_empty()
 
+func has_any_mining_pickaxe() -> bool:
+	for p in MINING_PICKAXE_TIERS:
+		if int(inventory.get(str(p["id"]), 0)) > 0:
+			return true
+	return false
+
+func get_best_mining_pickaxe() -> Dictionary:
+	var best: Dictionary = {}
+	var m_lvl := int(skills.get("mining", {}).get("level", 1))
+	for p in MINING_PICKAXE_TIERS:
+		if int(inventory.get(str(p["id"]), 0)) > 0 and m_lvl >= int(p.get("min_level", 1)):
+			if best.is_empty() or int(p["tier"]) > int(best["tier"]):
+				best = p
+	return best
+
+func get_equipped_mining_pickaxe() -> Dictionary:
+	if not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) > 0:
+		var m_lvl := int(skills.get("mining", {}).get("level", 1))
+		for p in MINING_PICKAXE_TIERS:
+			if str(p["id"]) == active_tool_id and m_lvl >= int(p.get("min_level", 1)):
+				return p
+	return {}
+
+func is_mining_pickaxe_equipped() -> bool:
+	return not get_equipped_mining_pickaxe().is_empty()
+
 func get_tool_kind_for_item(item_id: String) -> String:
 	if item_id.is_empty():
 		return ""
@@ -1109,6 +1273,9 @@ func get_tool_kind_for_item(item_id: String) -> String:
 	for s in HARVESTING_SICKLE_TIERS:
 		if str(s["id"]) == item_id:
 			return "harvesting_sickle"
+	for p in MINING_PICKAXE_TIERS:
+		if str(p["id"]) == item_id:
+			return "mining_pickaxe"
 	var meta: Dictionary = ITEMS_DB.get(item_id, {})
 	if str(meta.get("kind", "")) == "tool":
 		return str(meta.get("tool_kind", "other_tool"))
@@ -1152,6 +1319,10 @@ func _sanitize_tool_belt(auto_fill_defaults: bool = false) -> void:
 			var bs := get_best_harvesting_sickle()
 			if not bs.is_empty():
 				tool_belt[2] = str(bs["id"])
+		if tool_belt[3].is_empty():
+			var bp := get_best_mining_pickaxe()
+			if not bp.is_empty():
+				tool_belt[3] = str(bp["id"])
 
 func assign_tool_to_belt(item_id: String, explicit_slot: int = -1) -> int:
 	var chk := can_use_tool(item_id)
@@ -1233,6 +1404,27 @@ func get_harvesting_double_chance(h_lvl: int, sickle: Dictionary) -> float:
 func get_harvesting_rare_chance(h_lvl: int, sickle: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(h_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
 	return clampf(0.035 + float(sickle.get("rare_bonus", 0.0)) + lvl_t * 0.030, 0.035, 0.22)
+
+func get_mining_swing_duration(pickaxe: Dictionary) -> float:
+	var spd := maxf(1.0, float(pickaxe.get("mine_speed", 1.0)))
+	return clampf(1.56 / sqrt(spd), 1.04, 1.56)
+
+func get_mining_success_chance(m_lvl: int, pickaxe: Dictionary, ore_def: Dictionary) -> float:
+	var lvl_t := clampf(float(clampi(m_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
+	var low_c := float(ore_def.get("low_chance", 0.36))
+	var high_c := float(ore_def.get("high_chance", 0.80))
+	var base := lerpf(low_c, high_c, lvl_t)
+	var tier := clampi(int(pickaxe.get("tier", 1)), 1, 20)
+	var tool_mult := 1.0 + float(tier - 1) / 19.0 * 0.65
+	return clampf(base * tool_mult, 0.08, 0.96)
+
+func get_mining_double_chance(m_lvl: int, pickaxe: Dictionary) -> float:
+	var lvl_t := clampf(float(clampi(m_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
+	return clampf(float(pickaxe.get("double_ore", 0.0)) + lvl_t * 0.08, 0.0, 0.55)
+
+func get_mining_gem_chance(m_lvl: int, pickaxe: Dictionary) -> float:
+	var lvl_t := clampf(float(clampi(m_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
+	return clampf(0.035 + float(pickaxe.get("gem_bonus", 0.0)) + lvl_t * 0.030, 0.035, 0.22)
 
 func get_active_tool_kind() -> String:
 	if active_tool_id.is_empty() or int(inventory.get(active_tool_id, 0)) <= 0:
@@ -1757,6 +1949,45 @@ func sell_all_harvest() -> Dictionary:
 	state_changed.emit()
 	return {"count": count, "gold": total_g}
 
+func get_mining_summary() -> Dictionary:
+	var count := 0
+	var total_gold := 0
+	for item_id in inventory.keys():
+		var qty := int(inventory[item_id])
+		if qty <= 0 or not ITEMS_DB.has(item_id):
+			continue
+		var meta: Dictionary = ITEMS_DB[item_id]
+		if bool(meta.get("mining_loot", false)) or str(meta.get("kind", "")) in ["ore", "gem"]:
+			var sv := int(meta.get("sell", 0))
+			if sv > 0:
+				count += qty
+				total_gold += sv * qty
+	return {"count": count, "gold": total_gold}
+
+func sell_all_mining() -> Dictionary:
+	var count := 0
+	var total_g := 0
+	var to_erase: Array[String] = []
+	for item_id in inventory.keys():
+		var qty := int(inventory[item_id])
+		if qty <= 0 or not ITEMS_DB.has(item_id):
+			continue
+		var meta: Dictionary = ITEMS_DB[item_id]
+		if bool(meta.get("mining_loot", false)) or str(meta.get("kind", "")) in ["ore", "gem"]:
+			var sv := int(meta.get("sell", 0))
+			if sv > 0:
+				count += qty
+				total_g += sv * qty
+				to_erase.append(str(item_id))
+	if count <= 0:
+		return {"count": 0, "gold": 0}
+	for mid in to_erase:
+		inventory.erase(mid)
+	gold += total_g
+	save_game()
+	state_changed.emit()
+	return {"count": count, "gold": total_g}
+
 func get_kael_starter_species() -> String:
 	match starter_species:
 		"blazeling": return "finspark"
@@ -1939,6 +2170,8 @@ func load_game() -> bool:
 		inventory["flintstone_axe"] = 1
 	if not has_any_harvesting_sickle():
 		inventory["flint_sickle"] = 1
+	if not has_any_mining_pickaxe():
+		inventory["flint_pickaxe"] = 1
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))
@@ -1971,6 +2204,11 @@ func load_game() -> bool:
 	else:
 		tool_belt = ["", "", "", ""]
 	_sanitize_tool_belt(not has_saved_belt)
+	# Also welcome newly introduced Mining Pickaxe into Slot 4 if Slot 4 was previously open/empty!
+	if tool_belt[3].is_empty():
+		var bp_mig := get_best_mining_pickaxe()
+		if not bp_mig.is_empty():
+			tool_belt[3] = str(bp_mig["id"])
 	for cf_entry in caught_fish:
 		var sid := str(cf_entry.get("species_id", ""))
 		if FISH_SPECIES_DB.has(sid):

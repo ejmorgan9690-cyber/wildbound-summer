@@ -13,6 +13,7 @@ signal wild_grass_step
 signal fishing_cancelled
 signal chopping_cancelled
 signal harvesting_cancelled
+signal mining_cancelled
 
 const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 
@@ -38,6 +39,7 @@ var is_sitting: bool = false
 var is_fishing: bool = false
 var is_chopping: bool = false
 var is_harvesting: bool = false
+var is_mining: bool = false
 var current_bench: Dictionary = {}
 var _dist_accum: float = 0.0
 var _walk_frame_idx: int = 0 # 0=idle/pass, 1=walk1/contact, 2=idle/pass, 3=walk2/contact
@@ -248,12 +250,16 @@ func _refresh_hero_visuals() -> void:
 		_hero_model.set_active_axe_id(GameState.active_tool_id)
 	if _hero_model.has_method("set_active_sickle_id"):
 		_hero_model.set_active_sickle_id(GameState.active_tool_id)
+	if _hero_model.has_method("set_active_pickaxe_id"):
+		_hero_model.set_active_pickaxe_id(GameState.active_tool_id)
 	if _hero_model.has_method("set_fishing_pose"):
 		_hero_model.set_fishing_pose(is_fishing)
 	if _hero_model.has_method("set_chopping_pose"):
 		_hero_model.set_chopping_pose(is_chopping)
 	if _hero_model.has_method("set_harvesting_pose"):
 		_hero_model.set_harvesting_pose(is_harvesting)
+	if _hero_model.has_method("set_mining_pose"):
+		_hero_model.set_mining_pose(is_mining)
 	_hero_model.set_locomotion(1.0 if _is_walking else 0.0, false, is_sitting)
 
 func set_chopping_stance(active: bool, face_tree_pos: Vector3 = Vector3.ZERO) -> void:
@@ -261,6 +267,7 @@ func set_chopping_stance(active: bool, face_tree_pos: Vector3 = Vector3.ZERO) ->
 	if active:
 		is_fishing = false
 		is_harvesting = false
+		is_mining = false
 		_has_click_target = false
 		_pending_interact = {}
 		_target_ring.visible = false
@@ -288,6 +295,7 @@ func set_harvesting_stance(active: bool, face_node_pos: Vector3 = Vector3.ZERO) 
 	if active:
 		is_fishing = false
 		is_chopping = false
+		is_mining = false
 		_has_click_target = false
 		_pending_interact = {}
 		_target_ring.visible = false
@@ -310,11 +318,40 @@ func set_harvest_swing_phase(swing_t: float) -> void:
 	if _hero_model != null and _hero_model.has_method("set_harvest_swing_phase"):
 		_hero_model.set_harvest_swing_phase(swing_t)
 
+func set_mining_stance(active: bool, face_vein_pos: Vector3 = Vector3.ZERO) -> void:
+	is_mining = active
+	if active:
+		is_fishing = false
+		is_chopping = false
+		is_harvesting = false
+		_has_click_target = false
+		_pending_interact = {}
+		_target_ring.visible = false
+		velocity = Vector3.ZERO
+		var delta_xz := Vector2(face_vein_pos.x - global_position.x, face_vein_pos.z - global_position.z)
+		if delta_xz.length() > 0.05:
+			_facing_yaw = atan2(delta_xz.x, delta_xz.y)
+			if _hero_model != null and _hero_model.has_method("set_facing_yaw"):
+				_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
+	if _hero_model != null:
+		if _hero_model.has_method("set_active_tool_kind"):
+			_hero_model.set_active_tool_kind(GameState.get_active_tool_kind())
+		if _hero_model.has_method("set_active_pickaxe_id"):
+			_hero_model.set_active_pickaxe_id(GameState.active_tool_id)
+		if _hero_model.has_method("set_mining_pose"):
+			_hero_model.set_mining_pose(is_mining, face_vein_pos, 0.0)
+		_hero_model.set_locomotion(0.0, false, false)
+
+func set_mining_swing_phase(swing_t: float) -> void:
+	if _hero_model != null and _hero_model.has_method("set_mining_swing_phase"):
+		_hero_model.set_mining_swing_phase(swing_t)
+
 func set_fishing_stance(active: bool, face_water_pos: Vector3 = Vector3.ZERO) -> void:
 	is_fishing = active
 	if active:
 		is_chopping = false
 		is_harvesting = false
+		is_mining = false
 		_has_click_target = false
 		_pending_interact = {}
 		_target_ring.visible = false
@@ -485,6 +522,7 @@ func reset_navigation() -> void:
 	is_fishing = false
 	is_chopping = false
 	is_harvesting = false
+	is_mining = false
 	current_bench = {}
 	_door_walk_cooldown = 1.15
 	if _target_ring != null:
@@ -660,7 +698,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_sitting:
 			stand_up_from_bench()
 			return
-		if is_fishing or is_chopping or is_harvesting:
+		if is_fishing or is_chopping or is_harvesting or is_mining:
 			return
 		var near := _find_nearest_interactable(global_position, 2.85)
 		if not near.is_empty():
@@ -680,8 +718,11 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	if is_harvesting:
 		set_harvesting_stance(false)
 		harvesting_cancelled.emit()
+	if is_mining:
+		set_mining_stance(false)
+		mining_cancelled.emit()
 
-	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Chair, then Portal, then Harvest Node, then Timber Tree!
+	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Chair, then Portal, then Mining Vein, then Harvest Node, then Timber Tree!
 	var clicked_obj := _find_screen_clicked_npc(screen_pos)
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_door(screen_pos)
@@ -689,6 +730,8 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		clicked_obj = _find_screen_clicked_chair(screen_pos)
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_portal(screen_pos)
+	if clicked_obj.is_empty() and not is_interior_mode:
+		clicked_obj = _find_screen_clicked_mining_vein(screen_pos)
 	if clicked_obj.is_empty() and not is_interior_mode:
 		clicked_obj = _find_screen_clicked_harvest_node(screen_pos)
 	if clicked_obj.is_empty() and not is_interior_mode:
@@ -766,6 +809,28 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			_set_click_destination(dest_f)
 			_pending_interact = clicked_obj
 			_target_ring.global_position = Vector3(ring_xz.x, -0.26, ring_xz.y)
+			_target_ring.visible = true
+			return
+
+		# For Minable Ore Vein Boulders: stand cleanly beside the rock!
+		if clicked_kind == "mining_vein":
+			if not bool(clicked_obj.get("active", true)):
+				return
+			if not GameState.is_mining_pickaxe_equipped():
+				_execute_interaction(clicked_obj)
+				return
+			var mv_xz: Vector2 = clicked_obj["pos_xz"]
+			var p_xz_m := Vector2(global_position.x, global_position.z)
+			walk_xz = _compute_harvest_stand_spot(mv_xz, false)
+			clicked_obj["walk_xz"] = walk_xz
+			if p_xz_m.distance_to(walk_xz) <= 0.78:
+				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
+				_target_ring.visible = true
+				_execute_interaction(clicked_obj)
+				return
+			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
+			_pending_interact = clicked_obj
+			_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
 			_target_ring.visible = true
 			return
 
@@ -930,6 +995,39 @@ func _compute_harvest_stand_spot(node_xz: Vector2, is_tree: bool) -> Vector2:
 				if sc2 < best_score:
 					best_score = sc2
 					best = c2
+	return best
+
+func _find_screen_clicked_mining_vein(screen_pos: Vector2) -> Dictionary:
+	if _camera == null:
+		return {}
+	var best: Dictionary = {}
+	var best_score := 99999.0
+	for item in interactables:
+		if str(item.get("kind", "")) != "mining_vein":
+			continue
+		if not bool(item.get("active", true)):
+			continue
+		var pos_xz: Vector2 = item["pos_xz"]
+		var py: float = float(item.get("pos_y", 0.0))
+		var hit_h := float(item.get("world_h", 1.40))
+		var base_w := Vector3(pos_xz.x, py, pos_xz.y)
+		var top_w := Vector3(pos_xz.x, py + hit_h, pos_xz.y)
+		if _camera.is_position_behind(base_w):
+			continue
+		var base_s := _camera.unproject_position(base_w)
+		var top_s := _camera.unproject_position(top_w)
+		var span_h := maxf(40.0, absf(base_s.y - top_s.y))
+		var half_w := clampf(span_h * 0.62, 28.0, 78.0)
+		var min_x := minf(base_s.x, top_s.x) - half_w
+		var max_x := maxf(base_s.x, top_s.x) + half_w
+		var min_y := minf(top_s.y, base_s.y) - 10.0
+		var max_y := maxf(top_s.y, base_s.y) + 16.0
+		if screen_pos.x >= min_x and screen_pos.x <= max_x and screen_pos.y >= min_y and screen_pos.y <= max_y:
+			var center := Vector2((min_x + max_x) * 0.5, (min_y + max_y) * 0.5)
+			var score := screen_pos.distance_to(center)
+			if score < best_score:
+				best_score = score
+				best = item
 	return best
 
 func _find_screen_clicked_harvest_node(screen_pos: Vector2) -> Dictionary:
@@ -1261,6 +1359,9 @@ func _physics_process(delta: float) -> void:
 			if is_harvesting:
 				set_harvesting_stance(false)
 				harvesting_cancelled.emit()
+			if is_mining:
+				set_mining_stance(false)
+				mining_cancelled.emit()
 		elif mobile_move_vec.length() > 0.08:
 			move_dir = mobile_move_vec
 			manual_move = true
@@ -1281,6 +1382,9 @@ func _physics_process(delta: float) -> void:
 			if is_harvesting:
 				set_harvesting_stance(false)
 				harvesting_cancelled.emit()
+			if is_mining:
+				set_mining_stance(false)
+				mining_cancelled.emit()
 		elif _has_click_target and not is_sitting:
 			while not _path_waypoints.is_empty():
 				var wp: Vector3 = _path_waypoints[0]
@@ -1381,7 +1485,7 @@ func _physics_process(delta: float) -> void:
 						_pending_interact = {}
 						_execute_interaction(door_target)
 						return
-				if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) in ["timber_tree", "harvest_node"]:
+				if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) in ["timber_tree", "harvest_node", "mining_vein"]:
 					var p_xz_tr := Vector2(global_position.x, global_position.z)
 					var tr_pos_xz: Vector2 = _pending_interact["pos_xz"]
 					if p_xz_tr.distance_to(tr_pos_xz) <= 2.45:

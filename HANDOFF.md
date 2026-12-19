@@ -59,20 +59,28 @@
   - **Idle Background Fishing:** Open Skills, Bag, Wildkin, Day, Save, or Menu while fishing keeps running and refreshes live.
   - **Same-Side Riverbank Routing:** Clicking active river spots always routes to the nearest walkable bank on your current side of the river.
   - **Fish Weight/Size/Trophy Stacking & Economy:** Lowered balanced fish sell values scaling by weight & trophy rarity.
-- **Woodcutting System (Verified & Complete):**
-  - **20 Axes** (`flintstone_axe` → `solara_apex_axe`), **7 Choppable Tree Tiers & Logs** (`birch`, `oak`, `pine`, `willow`, `ironbark`, `yew`, `aetherwood`), true 3D 8-direction backpack carry, 4-frame full-body right-hand sideways chop animation with curled-fingers grip overlay, honest Forest Cache odds (`3.5%–15.0%`), `0.55s` speed floor, Rowan's Workshop bulk Sell All Timber, and 37 verified walkable timber trees.
-- **Harvesting System (NEW — Verified & Complete):**
+- **Woodcutting System (Verified & Complete — OSRS-Style Rolls):**
+  - **20 Axes** (`flintstone_axe` → `solara_apex_axe`), **7 Choppable Tree Tiers & Logs** (`birch`, `oak`, `pine`, `willow`, `ironbark`, `yew`, `aetherwood`), true 3D 8-direction backpack carry, 4-frame full-body right-hand sideways chop animation with curled-fingers grip overlay, RuneScape-style per-swing Success % (`low_chance → high_chance` interpolated Lv. 1–99 × Axe tier, soft 6-swing pity), level-scaled Crisp Split Double % (`0% → 50%`) & Forest Cache % (`3.5% → 18.0%`), Rowan's Workshop bulk Sell All Timber, and 37 verified walkable timber trees.
+- **Harvesting System (Verified & Complete — OSRS-Style Rolls):**
   - **20 Progressive Forager's Sickles / Botanical Billhooks** (`flint_sickle` → `solara_apex_sickle`, Lv. 1 → Lv. 95) with true 3D 8-direction backpack carry, right-hand harvesting sweep animation, and T15–T20 prestige auras.
-  - **8 Progressive Flora & Fungi Tiers (23 Walkable Nodes across 9 Species):** Lv.1 Wild Berry Bush & Crisp Sunapple Tree, Lv.12 Meadow Mushroom Patch, Lv.25 Blossom Peach Tree & Silvermint Herb, Lv.40 Golden Lavender Bush, Lv.55 Twilight Glowcap Mushrooms, Lv.70 Starberry Briar, and Lv.85 Ancient Aetherbloom — with visual depletion/regrowth, live Harvesting Dock, `Bag → Harvest` tab, and Herbalist Bram's Sickles & Remedies Shop (+ Sell All Harvest).
+  - **8 Progressive Flora & Fungi Tiers (23 Walkable Nodes across 9 Species):** Lv.1 Wild Berry Bush & Crisp Sunapple Tree, Lv.12 Meadow Mushroom Patch, Lv.25 Blossom Peach Tree & Silvermint Herb, Lv.40 Golden Lavender Bush, Lv.55 Twilight Glowcap Mushrooms, Lv.70 Starberry Briar, and Lv.85 Ancient Aetherbloom — with RuneScape-style per-swing Success %, level-scaled Double (`0% → 50%`) & Rare Find (`3.5% → 18.0%`), visual depletion/regrowth, live Harvesting Dock, `Bag → Harvest` tab, and Herbalist Bram's Sickles & Remedies Shop (+ Sell All Harvest).
+- **Mining System (NEW — Verified & Complete — OSRS-Style Rolls):**
+  - **20 Progressive Mining Pickaxes** (`flint_pickaxe` → `solara_apex_pickaxe`, Lv. 1 → Lv. 95) with true 3D 8-direction backpack carry, right-hand mining swing animation + metallic clink/spark FX, and T15–T20 prestige auras.
+  - **8 Progressive Ore Tiers** (`copper_vein` Lv.1 → `tin` Lv.10 → `iron` Lv.22 → `silver` Lv.35 → `gold` Lv.48 → `mythril` Lv.60 → `sunstone` Lv.72 → `aether_crystal_vein` Lv.85) + **3 Rare Uncut Gem Finds** (`uncut_sunquartz`, `uncut_sapphire`, `uncut_amethyst`), weighted spawn-spot architecture ready for future caves/cliffs, and **1 test Copper Ore Vein** tucked off in the northeast Sunmeadow woods (`26.5, -27.5`) that shatters/disappears when depleted and respawns in place after 22s.
+  - **Rowan's Pickaxes & Ore Forge** (2nd shop on Carpenter Rowan), `Bag → Ores` tab, and live slate-gold Mining Dock.
+- **Quick Tool Belt & Per-Skill Bag Tool Sub-Tabs:**
+  - Bottom-right **4-Slot Quick Tool Belt** (`[1]` Rod, `[2]` Axe, `[3]` Sickle, `[4]` Pickaxe) with 1-click / `1`–`4` instant equip/stow, right-click Bag swap, and auto-replace per skill when equipping from Bag.
+  - `Bag → Tools` includes skill filter sub-tabs (`All Tools`, `Fishing Rods`, `Axes`, `Sickles`, `Pickaxes`).
+- **Saved Feature Roadmap:** See `ROADMAP_IDEAS.md` for EJ's saved backlog (Cooking/Hearth, Collection Log + Luminous Skilling Wildkin, Live Bounty Board, Dusk/Night Fireflies & Atmosphere, Wildkin Follower Emotes).
 - **All Skills Curve:** Steep RuneScape-inspired Lv. 1–99 exponential XP progression (cached O(1) lookup, 100% golden Lv.99 bars).
 
 ---
 
 ## 4. IMPORTANT — Current Temporary Test-Mode State
 
-EJ's synced account (`dev_saves/ej_account_save.json`) is **currently stocked for Fishing + Woodcutting + Harvesting testing**:
-- **Fishing Level 99** (`12,753,625 XP`) | **Woodcutting Level 99** (`12,753,625 XP`) | **Harvesting Level 99** (`12,753,625 XP`) | **Mining Level 1**
-- **All 20 Fishing Rods** + **All 20 Woodcutting Axes** + **All 20 Forager's Sickles** in `Bag → Tools`
+EJ's synced account (`dev_saves/ej_account_save.json`) is **currently stocked for testing all 4 Gathering Skills**:
+- **Fishing Lv. 99** | **Woodcutting Lv. 99** | **Harvesting Lv. 99** | **Mining Lv. 99**
+- **All 80 Progressive Tools** (`20 Rods` + `20 Axes` + `20 Sickles` + `20 Pickaxes`) in `Bag → Tools`, with all 4 Tier 20 Solara Apex tools pinned to the **4-Slot Quick Tool Belt** (`solara_apex_pickaxe` equipped)
 - **100× of all 9 Baits** in `Bag`
 - **Unbound** (before picking a starter Wildkin)
 

@@ -311,6 +311,32 @@ func tree_sprout() -> void:
 		])
 	)
 
+func mine_clink(swing_idx: int = 0) -> void:
+	var key := "mine_clink_%d" % (swing_idx % 3)
+	var pitches: Array[float] = [0.95, 1.03, 1.11]
+	var pitch_mul: float = pitches[swing_idx % 3]
+	_play_cached_sfx(key, func():
+		return _build_sfx_mix([
+			# Bright metallic pickaxe ring on mineral stone
+			{"kind": "tone", "f0": 1480.0 * pitch_mul, "f1": 1120.0 * pitch_mul, "dur": 0.13, "delay": 0.0, "wave": "triangle", "vol": 0.42},
+			{"kind": "tone", "f0": 2320.0 * pitch_mul, "f1": 1840.0 * pitch_mul, "dur": 0.09, "delay": 0.004, "wave": "sine", "vol": 0.28},
+			# Solid stone thud + gravel chip burst
+			{"kind": "tone", "f0": 220.0 * pitch_mul, "f1": 92.0 * pitch_mul, "dur": 0.085, "delay": 0.0, "wave": "triangle", "vol": 0.44},
+			{"kind": "noise", "dur": 0.065, "delay": 0.006, "vol": 0.32, "lp": 0.42},
+		])
+	)
+
+func rock_shatter() -> void:
+	_play_cached_sfx("rock_shatter", func():
+		return _build_sfx_mix([
+			# Sharp stone fracture crack
+			{"kind": "tone", "f0": 310.0, "f1": 86.0, "dur": 0.18, "delay": 0.0, "wave": "saw", "vol": 0.28},
+			# Cascading mineral crumble
+			{"kind": "noise", "dur": 0.32, "delay": 0.04, "vol": 0.38, "lp": 0.28},
+			{"kind": "tone", "f0": 145.0, "f1": 52.0, "dur": 0.24, "delay": 0.12, "wave": "triangle", "vol": 0.50},
+		])
+	)
+
 func splash() -> void:
 	_play_cached_sfx("splash", func():
 		return _build_sfx_mix([

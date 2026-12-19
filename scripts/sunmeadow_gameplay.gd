@@ -61,6 +61,15 @@ var _harvest_swing_count: int = 0
 var _harvest_progress: float = 0.0
 var _harvest_session_items: int = 0
 var _harvest_dry_swings: int = 0
+# Live Mining Spawn Spots (Weighted Ore Vein Spots — 1 test Copper Vein in Sunmeadow woods, full 8-tier DB ready for future caves!)
+var _mining_spots: Dictionary = {} # spot_id -> live state Dictionary
+var _active_mining_spot_id: String = ""
+var _mine_swing_accum: float = 0.0
+var _mine_swing_hit_done: bool = false
+var _mine_swing_count: int = 0
+var _mine_progress: float = 0.0
+var _mine_session_ores: int = 0
+var _mine_dry_swings: int = 0
 # Hand-painted Village Yard Scenery (flowers & mossy town stones) + Ambient Wildlife (butterflies & tree-roosting songbirds!)
 var _village_flower_spots: Array[Vector3] = []
 var _yard_flower_sprites: Array[Dictionary] = []
@@ -158,6 +167,10 @@ func _ready() -> void:
 		if not _active_harvest_node_id.is_empty():
 			_stop_harvesting()
 	)
+	player.mining_cancelled.connect(func():
+		if not _active_mining_spot_id.is_empty():
+			_stop_mining()
+	)
 	hud.fishing_state_changed.connect(_on_hud_fishing_state_changed)
 	hud.fishing_catch_visual.connect(_on_hud_fishing_catch_visual)
 	GameState.state_changed.connect(func():
@@ -167,6 +180,8 @@ func _ready() -> void:
 			_stop_woodcutting("Stowed your Woodcutting Axe.")
 		if not _active_harvest_node_id.is_empty() and not GameState.is_harvesting_sickle_equipped():
 			_stop_harvesting("Stowed your Forager's Sickle.")
+		if not _active_mining_spot_id.is_empty() and not GameState.is_mining_pickaxe_equipped():
+			_stop_mining("Stowed your Mining Pickaxe.")
 	)
 
 	# Populate living village NPCs, interactive triggers, grazing farm animals, lamps, glowing night windows & north tall grass
@@ -852,7 +867,7 @@ func _spawn_village_npcs() -> void:
 			"pos_xz": Vector2(18.8, 19.4), "height": 2.28, "shop": "timber_axes",
 			"lines": [
 				"Both stone-and-timber bridges were rebuilt to curve right over Sunmeadow River. Solid oak beams — not a squeak when you cross!",
-				"Looking to train Woodcutting? Equip your Hatchet from Bag -> Tools and click any Birch, Oak, Pine, Willow, Ironbark, Yew, or Aetherwood tree! Bring your cut timber back to me for fair gold and masterwork Axe upgrades.",
+				"Looking to train Woodcutting or Mining? Equip your Axe or Pickaxe from your Tool Belt or Bag -> Tools! Bring cut timber or mined ores and uncut gems back to me for fair gold and masterwork tool upgrades.",
 			],
 		},
 		{
@@ -1132,6 +1147,7 @@ func _register_world_interactables() -> void:
 
 	# 4. Harvestable Fruit Trees, Berry Bushes, Mushrooms & Rare Botanicals (8 Progressive Tiers Lv. 1 -> Lv. 85!)
 	_init_harvesting_nodes()
+	_init_mining_spots()
 
 	# 5. Dynamic Rippling River Fishing Spots (3-5 active at once, each lasting 5-10 minutes!)
 	_init_dynamic_fishing_spots()
@@ -1296,7 +1312,13 @@ func _on_player_interact(target: Dictionary) -> void:
 					var aid: String = str(ax["id"])
 					if int(ax["price"]) > 0:
 						axe_stock.append(aid)
-				btns.append({"label": "Browse Rowan's Axes & Timber", "callback": func(): hud.open_shop_modal("Rowan's Timber & Axe Workshop", axe_stock)})
+				var pick_stock: Array[String] = []
+				for pk in GameState.MINING_PICKAXE_TIERS:
+					var pid: String = str(pk["id"])
+					if int(pk["price"]) > 0:
+						pick_stock.append(pid)
+				btns.append({"label": "Rowan's Axes & Timber", "callback": func(): hud.open_shop_modal("Rowan's Timber & Axe Workshop", axe_stock)})
+				btns.append({"label": "Rowan's Pickaxes & Ore Forge", "callback": func(): hud.open_shop_modal("Rowan's Pickaxes & Ore Forge", pick_stock)})
 			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 
 		"brass_reel_pickup":
@@ -1328,6 +1350,9 @@ func _on_player_interact(target: Dictionary) -> void:
 		"harvest_node":
 			_start_harvesting_node(str(target.get("id", "")))
 
+		"mining_vein":
+			_start_mining_spot(str(target.get("id", "")))
+
 		"timber_tree":
 			_start_woodcutting_tree(str(target.get("id", "")))
 
@@ -1349,6 +1374,8 @@ func _on_player_interact(target: Dictionary) -> void:
 				_stop_woodcutting()
 			if not _active_harvest_node_id.is_empty():
 				_stop_harvesting()
+			if not _active_mining_spot_id.is_empty():
+				_stop_mining()
 			var spot_xz: Vector2 = target["pos_xz"]
 			_player_fish_water_pos = Vector3(spot_xz.x, -0.54, spot_xz.y)
 			_player_fish_spot_id = str(target.get("id", ""))
@@ -1939,6 +1966,7 @@ func _process(delta: float) -> void:
 	_update_farm_animals(delta, t)
 	_process_woodcutting(delta)
 	_process_harvesting(delta)
+	_process_mining(delta)
 	_update_living_npcs(delta, t)
 	_update_barnaby_fishing_rig(t)
 	_update_player_fishing_rig(t)
@@ -2645,6 +2673,8 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 		hud.stop_fishing()
 	if not _active_harvest_node_id.is_empty():
 		_stop_harvesting()
+	if not _active_mining_spot_id.is_empty():
+		_stop_mining()
 
 	_active_chop_tree_id = tree_id
 	_chop_swing_accum = 0.0
@@ -3130,6 +3160,8 @@ func _start_harvesting_node(node_id: String) -> void:
 		hud.stop_fishing()
 	if not _active_chop_tree_id.is_empty():
 		_stop_woodcutting()
+	if not _active_mining_spot_id.is_empty():
+		_stop_mining()
 
 	_active_harvest_node_id = node_id
 	_harvest_swing_accum = 0.0
@@ -3344,6 +3376,405 @@ func _regrow_harvest_node(hn: Dictionary) -> void:
 			tw.tween_property(sp, "scale", bscale, 0.14).set_trans(Tween.TRANS_SINE)
 	if player != null and player.global_position.distance_to(Vector3(hn["pos_xz"].x, player.global_position.y, hn["pos_xz"].y)) < 16.0:
 		AudioManager.tree_sprout()
+
+# ==============================================================================
+# MINING SKILL: WEIGHTED ORE VEIN SPAWN SPOTS (1 TEST COPPER VEIN IN WOODS;
+# FULL 8-TIER ORE SYSTEM READY FOR FUTURE CAVES & ROUTES!)
+# ==============================================================================
+func _init_mining_spots() -> void:
+	_mining_spots.clear()
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	# Starting Zone Rule (EJ): Place JUST ONE (1) lowest-level Copper Ore Vein (Lv. 1)
+	# tucked naturally off in the northeast woods away from the houses so pickaxes can be tested cleanly,
+	# while rarer & higher-tier veins are reserved for future caves and rocky wild routes!
+	var start_spots: Array[Dictionary] = [
+		{
+			"id": "sunmeadow_woods_copper_0",
+			"pos_xz": Vector2(26.5, -27.5),
+			"ores": [{"species": "copper_vein", "weight": 100}],
+		},
+	]
+	for sp_cfg in start_spots:
+		var chosen_xz: Vector2 = sp_cfg["pos_xz"]
+		if pathfinder != null and pathfinder.has_method("is_walkable_xz") and not pathfinder.is_walkable_xz(chosen_xz.x, chosen_xz.y):
+			var radii: Array[float] = [1.0, 1.8, 2.8]
+			var angles: Array[float] = [0.0, 45.0, 90.0, 135.0, 180.0, -135.0, -90.0, -45.0]
+			for r_step in radii:
+				var found := false
+				for deg in angles:
+					var cand: Vector2 = chosen_xz + Vector2(cos(deg_to_rad(deg)), sin(deg_to_rad(deg))) * r_step
+					if pathfinder.is_walkable_xz(cand.x, cand.y):
+						chosen_xz = cand
+						found = true
+						break
+				if found:
+					break
+		_register_mining_spot(props_root, str(sp_cfg["id"]), chosen_xz, sp_cfg["ores"])
+
+func _pick_weighted_ore_species(weighted_ores: Array) -> String:
+	var total_w := 0
+	for entry in weighted_ores:
+		total_w += maxi(1, int(entry.get("weight", 1)))
+	if total_w <= 0:
+		return "copper_vein"
+	var r := randi() % total_w
+	var acc := 0
+	for entry in weighted_ores:
+		acc += maxi(1, int(entry.get("weight", 1)))
+		if r < acc:
+			return str(entry.get("species", "copper_vein"))
+	return str(weighted_ores[0].get("species", "copper_vein"))
+
+func _register_mining_spot(parent: Node, spot_id: String, pos_xz: Vector2, weighted_ores: Array) -> void:
+	var species_id := _pick_weighted_ore_species(weighted_ores)
+	var def: Dictionary = GameState.MINING_ORE_DB.get(species_id, GameState.MINING_ORE_DB["copper_vein"])
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+
+	var holder := Node3D.new()
+	holder.name = "MiningSpot_%s" % spot_id
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "OreSprite"
+	sp.centered = false
+	sp.position = Vector3(0.0, -0.05, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.38
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	var ao := MeshInstance3D.new()
+	ao.name = "OreContactAO"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.75, 1.12)
+	var amat := StandardMaterial3D.new()
+	amat.albedo_color = Color(0.06, 0.05, 0.04, 0.34)
+	amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	amat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	quad.material = amat
+	ao.mesh = quad
+	ao.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	ao.position = Vector3(0.0, 0.03, 0.04)
+	ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ao)
+
+	var glow_l := OmniLight3D.new()
+	glow_l.omni_range = 3.8
+	glow_l.light_energy = 0.85
+	glow_l.position = Vector3(0.0, 0.85, 0.25)
+	glow_l.shadow_enabled = false
+	glow_l.visible = false
+	holder.add_child(glow_l)
+
+	var inter_dict: Dictionary = {
+		"kind": "mining_vein",
+		"id": spot_id,
+		"species_id": species_id,
+		"world_h": float(def.get("world_h", 1.38)),
+		"active": true,
+		"label": "Mine %s (Lv.%d)" % [str(def["name"]), int(def["min_level"])],
+		"pos_xz": pos_xz,
+		"pos_y": gy,
+		"walk_xz": pos_xz + Vector2(-1.12, 0.18),
+		"ring_xz": pos_xz,
+		"click_radius": 1.65,
+	}
+	player.interactables.append(inter_dict)
+
+	var spot_state: Dictionary = {
+		"id": spot_id,
+		"weighted_ores": weighted_ores,
+		"species_id": species_id,
+		"def": def,
+		"holder": holder,
+		"sprite": sp,
+		"shadow": ao,
+		"glow": glow_l,
+		"base_scale": Vector3.ONE,
+		"base_rot": sp.rotation_degrees,
+		"pos_xz": pos_xz,
+		"ores_left": randi_range(int(def["min_ore"]), int(def["max_ore"])),
+		"depleted": false,
+		"respawn_at": 0.0,
+		"interactable": inter_dict,
+	}
+	_mining_spots[spot_id] = spot_state
+	_apply_ore_vein_visual(spot_state, species_id, false)
+
+func _apply_ore_vein_visual(ms: Dictionary, species_id: String, animate_pop: bool = false) -> void:
+	var def: Dictionary = GameState.MINING_ORE_DB.get(species_id, GameState.MINING_ORE_DB["copper_vein"])
+	var sp: Sprite3D = ms["sprite"]
+	var ao: MeshInstance3D = ms["shadow"]
+	var glow_l: OmniLight3D = ms["glow"]
+	var inter: Dictionary = ms["interactable"]
+
+	ms["species_id"] = species_id
+	ms["def"] = def
+	ms["depleted"] = false
+	ms["ores_left"] = randi_range(int(def["min_ore"]), int(def["max_ore"]))
+
+	var tex := GameState.load_crisp_tex(str(def["sprite"]))
+	var world_h: float = float(def.get("world_h", 1.38))
+	if sp != null and is_instance_valid(sp):
+		if tex != null:
+			sp.texture = tex
+			sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+			sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+		sp.visible = true
+		sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+		sp.rotation_degrees = ms["base_rot"]
+		sp.scale = Vector3.ONE
+		if animate_pop:
+			sp.scale = Vector3(0.28, 0.20, 1.0)
+			var tw := create_tween()
+			tw.tween_property(sp, "scale", Vector3(1.10, 1.12, 1.0), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(sp, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_SINE)
+	if ao != null and is_instance_valid(ao):
+		ao.visible = true
+	if glow_l != null and is_instance_valid(glow_l):
+		if def.has("glow_col"):
+			glow_l.light_color = def["glow_col"]
+			glow_l.visible = true
+		else:
+			glow_l.visible = false
+	inter["species_id"] = species_id
+	inter["world_h"] = world_h
+	inter["active"] = true
+	inter["label"] = "Mine %s (Lv.%d)" % [str(def["name"]), int(def["min_level"])]
+
+func _start_mining_spot(spot_id: String) -> void:
+	if not _mining_spots.has(spot_id):
+		return
+	var ms: Dictionary = _mining_spots[spot_id]
+	if bool(ms["depleted"]):
+		return
+	var def: Dictionary = ms["def"]
+
+	if not GameState.has_any_mining_pickaxe():
+		hud.show_toast("You need a Mining Pickaxe! Visit Carpenter Rowan at the Forge & Workshop.")
+		return
+	if not GameState.is_mining_pickaxe_equipped():
+		hud.show_toast("Equip a Mining Pickaxe first! Click your Tool Belt [4] or Bag -> Tools -> Pickaxes.")
+		return
+
+	var m_lvl := int(GameState.skills["mining"]["level"])
+	var req_lvl := int(def["min_level"])
+	if m_lvl < req_lvl:
+		hud.show_toast("%s requires Mining Lv.%d (currently Lv.%d) — mine lower-tier veins first!" % [str(def["name"]), req_lvl, m_lvl])
+		return
+
+	if _player_fish_active:
+		hud.stop_fishing()
+	if not _active_chop_tree_id.is_empty():
+		_stop_woodcutting()
+	if not _active_harvest_node_id.is_empty():
+		_stop_harvesting()
+
+	_active_mining_spot_id = spot_id
+	_mine_swing_accum = 0.0
+	_mine_swing_hit_done = false
+	_mine_swing_count = 0
+	_mine_progress = 0.0
+	_mine_session_ores = 0
+	_mine_dry_swings = 0
+
+	var pos_xz: Vector2 = ms["pos_xz"]
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	player.set_mining_stance(true, Vector3(pos_xz.x, gy + 0.72, pos_xz.y))
+
+	var pick := GameState.get_equipped_mining_pickaxe()
+	if hud.has_method("set_mining_dock"):
+		hud.set_mining_dock(true, str(def["name"]), str(pick.get("name", "Mining Pickaxe")), 0.0, int(ms["ores_left"]), _mine_session_ores, str(def["id"]))
+
+func _stop_mining(toast_msg: String = "") -> void:
+	_active_mining_spot_id = ""
+	_mine_swing_accum = 0.0
+	_mine_swing_hit_done = false
+	_mine_progress = 0.0
+	_mine_dry_swings = 0
+	if player != null and is_instance_valid(player) and player.is_mining:
+		player.set_mining_stance(false)
+	if hud != null and hud.has_method("set_mining_dock"):
+		hud.set_mining_dock(false)
+	if not toast_msg.is_empty() and hud != null:
+		hud.show_toast(toast_msg)
+
+func _process_mining(delta: float) -> void:
+	var now_s := Time.get_ticks_msec() / 1000.0
+
+	# 1. Global Respawn Check for all depleted/disappeared ore veins
+	for sid in _mining_spots.keys():
+		var ms: Dictionary = _mining_spots[sid]
+		if bool(ms["depleted"]) and now_s >= float(ms["respawn_at"]):
+			var next_sp := _pick_weighted_ore_species(ms["weighted_ores"])
+			_apply_ore_vein_visual(ms, next_sp, true)
+			if player != null and player.global_position.distance_to(Vector3(ms["pos_xz"].x, player.global_position.y, ms["pos_xz"].y)) < 16.0:
+				AudioManager.tree_sprout()
+
+	# 2. Active Continuous Mining Cycle (RuneScape-style per-swing success roll!)
+	if _active_mining_spot_id.is_empty():
+		return
+	if not _mining_spots.has(_active_mining_spot_id):
+		_stop_mining()
+		return
+	var ms: Dictionary = _mining_spots[_active_mining_spot_id]
+	if bool(ms["depleted"]) or not player.is_mining or not GameState.is_mining_pickaxe_equipped():
+		_stop_mining()
+		return
+
+	var def: Dictionary = ms["def"]
+	var pick := GameState.get_equipped_mining_pickaxe()
+	var m_lvl := int(GameState.skills["mining"]["level"])
+
+	# Rhythmic OSRS-style pickaxe swing roll cadence (1.04s .. 1.56s per swing roll, 1:1 synced!)
+	var swing_dur := GameState.get_mining_swing_duration(pick)
+	_mine_swing_accum += delta
+	var swing_t := clampf(_mine_swing_accum / swing_dur, 0.0, 1.0)
+	_mine_progress = swing_t
+	player.set_mining_swing_phase(swing_t)
+
+	if not _mine_swing_hit_done and swing_t >= 0.46:
+		_mine_swing_hit_done = true
+		_mine_swing_count += 1
+		AudioManager.mine_clink(_mine_swing_count)
+		_play_mining_fx(ms)
+
+	if _mine_swing_accum >= swing_dur:
+		_mine_swing_accum -= swing_dur
+		_mine_swing_hit_done = false
+		var success_chance := GameState.get_mining_success_chance(m_lvl, pick, def)
+		var landed := (randf() < success_chance) or (_mine_dry_swings >= 6)
+		if landed:
+			_mine_dry_swings = 0
+			var item_id: String = str(def["item_id"])
+			var xp_gain: int = int(def["xp"])
+			var qty := 1
+			if randf() < GameState.get_mining_double_chance(m_lvl, pick):
+				qty = 2
+			GameState.add_item(item_id, qty)
+			GameState.add_skill_xp("mining", xp_gain * qty, item_id, qty)
+			_mine_session_ores += qty
+			if hud != null and hud.has_method("refresh_open_idle_modal"):
+				hud.refresh_open_idle_modal()
+
+			# Rare Uncut Gem Geode Find (Base 3.5% + Pickaxe Bonus + Level Mastery, up to 18.0% at Lv.99 T20!)
+			var gem_odds := GameState.get_mining_gem_chance(m_lvl, pick)
+			var gem_name := ""
+			if randf() < gem_odds:
+				var g_roll := randf()
+				var bonus_id := "uncut_sunquartz" if g_roll < 0.55 else ("uncut_sapphire" if g_roll < 0.85 else "uncut_amethyst")
+				GameState.add_item(bonus_id, 1)
+				AudioManager.pickup()
+				gem_name = str(GameState.ITEMS_DB[bonus_id]["name"])
+
+			var rem_o := int(ms["ores_left"]) - 1
+			ms["ores_left"] = rem_o
+			if rem_o <= 0:
+				_deplete_mining_spot(ms, gem_name)
+				return
+
+			if qty == 2 and not gem_name.is_empty():
+				hud.show_toast("Rich Vein (2x %s, +%d XP) & Gem Find: %s!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty, gem_name])
+			elif not gem_name.is_empty():
+				hud.show_toast("Gem Find! Uncovered an %s inside the %s!" % [gem_name, str(def["name"])])
+			elif qty == 2:
+				hud.show_toast("Rich Vein! Mined 2x %s (+%d Mining XP)!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty])
+		else:
+			_mine_dry_swings += 1
+
+	if hud.has_method("set_mining_dock"):
+		hud.set_mining_dock(true, str(def["name"]), str(pick.get("name", "Mining Pickaxe")), clampf(_mine_progress, 0.0, 1.0), int(ms["ores_left"]), _mine_session_ores, str(def["id"]))
+
+func _play_mining_fx(ms: Dictionary) -> void:
+	var sp: Sprite3D = ms["sprite"]
+	var def: Dictionary = ms["def"]
+	var pos_xz: Vector2 = ms["pos_xz"]
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+
+	# Tactile rock impact jolt
+	if sp != null and is_instance_valid(sp) and sp.visible:
+		var brot: Vector3 = ms["base_rot"]
+		var hit_dir := 1.0 if (player.global_position.x < pos_xz.x) else -1.0
+		var tw := create_tween()
+		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, hit_dir * 3.6), 0.045).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, -hit_dir * 2.2), 0.055).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "rotation_degrees", brot, 0.065).set_trans(Tween.TRANS_SINE)
+
+	# Rock chips + bright metallic mineral sparks!
+	var spark_col: Color = def.get("spark_col", Color(1.0, 0.78, 0.34))
+	var burst := CPUParticles3D.new()
+	var dir_to_p := (Vector3(player.global_position.x - pos_xz.x, 0.0, player.global_position.z - pos_xz.y)).normalized()
+	burst.position = Vector3(pos_xz.x, gy + 0.68, pos_xz.y) + dir_to_p * 0.36
+	burst.amount = 10
+	burst.lifetime = 0.48
+	burst.one_shot = true
+	burst.explosiveness = 0.94
+	burst.direction = Vector3(dir_to_p.x * 0.55, 0.95, dir_to_p.z * 0.55).normalized()
+	burst.spread = 66.0
+	burst.initial_velocity_min = 1.5
+	burst.initial_velocity_max = 3.1
+	burst.gravity = Vector3(0.0, -9.8, 0.0)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.085, 0.085, 0.085)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = spark_col
+	smat.emission_enabled = true
+	smat.emission = spark_col
+	smat.emission_energy_multiplier = 1.65
+	bm.material = smat
+	burst.mesh = bm
+	add_child(burst)
+	burst.emitting = true
+	get_tree().create_timer(0.82).timeout.connect(func():
+		if is_instance_valid(burst):
+			burst.queue_free()
+	)
+
+func _deplete_mining_spot(ms: Dictionary, gem_name: String = "") -> void:
+	var def: Dictionary = ms["def"]
+	var sp: Sprite3D = ms["sprite"]
+	var ao: MeshInstance3D = ms["shadow"]
+	var glow_l: OmniLight3D = ms["glow"]
+	var inter: Dictionary = ms["interactable"]
+
+	ms["depleted"] = true
+	ms["respawn_at"] = (Time.get_ticks_msec() / 1000.0) + float(def["respawn_s"])
+	inter["active"] = false
+
+	AudioManager.rock_shatter()
+	_play_mining_fx(ms)
+	var item_name := str(GameState.ITEMS_DB.get(str(def["item_id"]), {}).get("name", "Ore"))
+	var gem_tag := (" (+ Gem Find: %s!)" % gem_name) if not gem_name.is_empty() else ""
+	var done_msg := "Depleted %s — mined %d× %s!%s Respawns in %ds." % [str(def["name"]), maxi(1, _mine_session_ores), item_name, gem_tag, int(def["respawn_s"])]
+	_stop_mining(done_msg)
+
+	if glow_l != null and is_instance_valid(glow_l):
+		glow_l.visible = false
+	if ao != null and is_instance_valid(ao):
+		ao.visible = false
+	if sp != null and is_instance_valid(sp):
+		# Shatter & disappear cleanly until respawn!
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(sp, "scale", Vector3(1.16, 0.22, 1.0), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(sp, "modulate:a", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(func():
+			if is_instance_valid(sp):
+				sp.visible = false
+				sp.scale = Vector3.ONE
+				sp.modulate.a = 1.0
+				sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		)
 
 # ==============================================================================
 # VILLAGE YARD SCENERY (HAND-PAINTED FLOWERS & MOSSY IN-TOWN ROCKS)

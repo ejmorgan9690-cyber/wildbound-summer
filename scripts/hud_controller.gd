@@ -126,6 +126,13 @@ var _harv_sickle_lbl: Label
 var _harv_progress_bar: ProgressBar
 var _harv_status_lbl: Label
 
+# Continuous MMO Mining Dock (Upper-Right — Slate, Copper & Gold!)
+var _mine_panel: PanelContainer
+var _mine_title_lbl: Label
+var _mine_pick_lbl: Label
+var _mine_progress_bar: ProgressBar
+var _mine_status_lbl: Label
+
 # Turn-Based Wildkin Battle (Faithful 2D BattleView.tsx Port!)
 var _battle_panel: Control
 var _battle_enemy: Dictionary = {}
@@ -209,6 +216,7 @@ func _ready() -> void:
 	_build_fishing_overlay()
 	_build_woodcutting_overlay()
 	_build_harvesting_overlay()
+	_build_mining_overlay()
 	_build_modal_backdrop()
 	_build_dialogue_box()
 	_build_generic_window()
@@ -257,6 +265,15 @@ func set_prompt_text(txt: String) -> void:
 
 func show_toast(msg: String) -> void:
 	_toast_label.text = msg
+	var any_right_dock := (_fish_active) or (_wc_panel != null and _wc_panel.visible) or (_harv_panel != null and _harv_panel.visible) or (_mine_panel != null and _mine_panel.visible)
+	if any_right_dock:
+		_toast_panel.offset_left = -360
+		_toast_panel.offset_right = 110
+		_toast_panel.pivot_offset = Vector2(235, 37)
+	else:
+		_toast_panel.offset_left = -265
+		_toast_panel.offset_right = 265
+		_toast_panel.pivot_offset = Vector2(265, 37)
 	_toast_panel.visible = true
 	_toast_panel.modulate.a = 0.0
 	_toast_panel.scale = Vector2(0.90, 0.96)
@@ -689,7 +706,7 @@ const _BELT_SLOT_META: Array[Dictionary] = [
 	{"idx": 0, "tag": "ROD",    "subtab": "fishing_rod",       "skill": "fishing",     "empty_hint": "Fishing Rod Slot"},
 	{"idx": 1, "tag": "AXE",    "subtab": "woodcutting_axe",   "skill": "woodcutting", "empty_hint": "Woodcutting Axe Slot"},
 	{"idx": 2, "tag": "SICKLE", "subtab": "harvesting_sickle", "skill": "harvesting",  "empty_hint": "Harvesting Sickle Slot"},
-	{"idx": 3, "tag": "OPEN",   "subtab": "all_tools",         "skill": "mining",      "empty_hint": "Slot 4 — Open for Future Skill Tools"},
+	{"idx": 3, "tag": "PICK",   "subtab": "mining_pickaxe",    "skill": "mining",      "empty_hint": "Mining Pickaxe Slot"},
 ]
 
 func _build_tool_belt() -> void:
@@ -870,10 +887,7 @@ func _refresh_tool_belt() -> void:
 			on_lbl.visible = false
 			tag_lbl.text = str(meta["tag"])
 			tag_lbl.add_theme_color_override("font_color", Color(0.62, 0.56, 0.46))
-			if i == 3:
-				btn.tooltip_text = "Slot 4 — Open for upcoming Skill Tools!"
-			else:
-				btn.tooltip_text = "%s (Empty)\nClick to open Bag -> Tools and assign one!" % str(meta["empty_hint"])
+			btn.tooltip_text = "%s (Empty)\nClick to open Bag -> Tools and assign one!" % str(meta["empty_hint"])
 			var st_e := _make_panel_style(Color(0.13, 0.10, 0.08, 0.85), Color(0.42, 0.34, 0.24, 0.80), 9, 1)
 			st_e.content_margin_left = 0; st_e.content_margin_right = 0; st_e.content_margin_top = 0; st_e.content_margin_bottom = 0
 			var st_eh := _make_panel_style(Color(0.20, 0.16, 0.11, 0.92), Color(0.84, 0.68, 0.34), 9, 1)
@@ -889,11 +903,8 @@ func _on_tool_belt_slot_activated(slot_idx: int) -> void:
 	var cur_id := str(GameState.tool_belt[slot_idx]) if slot_idx < GameState.tool_belt.size() else ""
 	if cur_id.is_empty() or int(GameState.inventory.get(cur_id, 0)) <= 0:
 		AudioManager.confirm()
-		if slot_idx == 3:
-			show_toast("Tool Belt Slot 4 is ready and open for future Skill Tools!")
-		else:
-			open_pack_modal("tools", false, str(meta["subtab"]))
-			show_toast("Pick a tool from your Bag and click '+ Belt' to pin it to Slot %d!" % (slot_idx + 1))
+		open_pack_modal("tools", false, str(meta["subtab"]))
+		show_toast("Pick a tool from your Bag and click '+ Tool Belt' to pin it to Slot %d!" % (slot_idx + 1))
 		return
 	# Cleanly stop any active skill if swapping away from its tool
 	if _fish_active and GameState.get_tool_kind_for_item(cur_id) != "fishing_rod":
@@ -944,7 +955,6 @@ func _build_prompt_and_toast() -> void:
 	_toast_panel.offset_bottom = 172
 	_toast_panel.pivot_offset = Vector2(265, 37)
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_panel.z_index = 20
 	_toast_panel.visible = false
 	add_child(_toast_panel)
 
@@ -1624,12 +1634,16 @@ func _pack_category_for_item(meta: Dictionary) -> String:
 	var kind := str(meta.get("kind", ""))
 	if kind == "harvest" or bool(meta.get("harvest_produce", false)):
 		return "harvest"
+	if kind == "ore" or kind == "gem" or bool(meta.get("mining_loot", false)):
+		return "ores"
 	return _pack_category_for_kind(kind)
 
 func _pack_category_for_kind(kind: String) -> String:
 	match kind:
 		"tool":
 			return "tools"
+		"ore", "gem":
+			return "ores"
 		"harvest":
 			return "harvest"
 		"log":
@@ -1638,7 +1652,7 @@ func _pack_category_for_kind(kind: String) -> String:
 			return "supplies"
 		"bait":
 			return "bait"
-		"fish", "ore", "material":
+		"fish", "material":
 			return "loot"
 		"quest":
 			return "key"
@@ -1649,20 +1663,22 @@ func _pack_category_meta(cat: String) -> Dictionary:
 	match cat:
 		"tools":
 			return {"label": "TOOL", "order": 0, "bg": Color(0.42, 0.30, 0.12), "border": Color(0.95, 0.78, 0.36), "text": Color(1.0, 0.94, 0.72)}
+		"ores":
+			return {"label": "ORE / GEM", "order": 1, "bg": Color(0.24, 0.28, 0.36), "border": Color(0.74, 0.80, 0.90), "text": Color(0.94, 0.96, 1.0)}
 		"harvest":
-			return {"label": "HARVEST", "order": 1, "bg": Color(0.16, 0.38, 0.24), "border": Color(0.46, 0.90, 0.56), "text": Color(0.88, 1.0, 0.90)}
+			return {"label": "HARVEST", "order": 2, "bg": Color(0.16, 0.38, 0.24), "border": Color(0.46, 0.90, 0.56), "text": Color(0.88, 1.0, 0.90)}
 		"timber":
-			return {"label": "TIMBER", "order": 2, "bg": Color(0.24, 0.36, 0.16), "border": Color(0.62, 0.88, 0.42), "text": Color(0.92, 1.0, 0.84)}
+			return {"label": "TIMBER", "order": 3, "bg": Color(0.24, 0.36, 0.16), "border": Color(0.62, 0.88, 0.42), "text": Color(0.92, 1.0, 0.84)}
 		"supplies":
-			return {"label": "SUPPLIES", "order": 3, "bg": Color(0.16, 0.36, 0.22), "border": Color(0.44, 0.84, 0.54), "text": Color(0.86, 1.0, 0.90)}
+			return {"label": "SUPPLIES", "order": 4, "bg": Color(0.16, 0.36, 0.22), "border": Color(0.44, 0.84, 0.54), "text": Color(0.86, 1.0, 0.90)}
 		"bait":
-			return {"label": "BAIT", "order": 4, "bg": Color(0.14, 0.32, 0.46), "border": Color(0.42, 0.78, 0.96), "text": Color(0.86, 0.96, 1.0)}
+			return {"label": "BAIT", "order": 5, "bg": Color(0.14, 0.32, 0.46), "border": Color(0.42, 0.78, 0.96), "text": Color(0.86, 0.96, 1.0)}
 		"loot":
-			return {"label": "FISH & LOOT", "order": 5, "bg": Color(0.18, 0.34, 0.38), "border": Color(0.48, 0.84, 0.84), "text": Color(0.88, 1.0, 0.98)}
+			return {"label": "FISH & LOOT", "order": 6, "bg": Color(0.18, 0.34, 0.38), "border": Color(0.48, 0.84, 0.84), "text": Color(0.88, 1.0, 0.98)}
 		"key":
-			return {"label": "KEY ITEM", "order": 6, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
+			return {"label": "KEY ITEM", "order": 7, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
 		_:
-			return {"label": "ITEM", "order": 7, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
+			return {"label": "ITEM", "order": 8, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
 
 func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subtab_override: String = "") -> void:
 	var prev_scroll := _window_scroll.scroll_vertical if (_window_scroll != null and silent) else 0
@@ -1678,7 +1694,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 
 	# Collect & sort valid inventory entries (All tab puts newest obtained items right at the top!)
 	var all_entries: Array[Dictionary] = []
-	var cat_counts := {"all": 0, "tools": 0, "harvest": 0, "timber": 0, "supplies": 0, "bait": 0, "loot": 0, "key": 0}
+	var cat_counts := {"all": 0, "tools": 0, "ores": 0, "harvest": 0, "timber": 0, "supplies": 0, "bait": 0, "loot": 0, "key": 0}
 	for item_id in GameState.inventory.keys():
 		var qty: int = int(GameState.inventory[item_id])
 		if qty <= 0 or not GameState.ITEMS_DB.has(item_id):
@@ -1709,8 +1725,8 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		var tk_b := str(b["meta"].get("tool_kind", "fishing_rod" if int(b["meta"].get("min_fishing_level", 0)) > 0 else ""))
 		if tk_a != tk_b:
 			return tk_a < tk_b
-		var la := maxi(maxi(int(a["meta"].get("min_fishing_level", 0)), int(a["meta"].get("min_woodcutting_level", 0))), int(a["meta"].get("min_harvesting_level", 0)))
-		var lb := maxi(maxi(int(b["meta"].get("min_fishing_level", 0)), int(b["meta"].get("min_woodcutting_level", 0))), int(b["meta"].get("min_harvesting_level", 0)))
+		var la := maxi(maxi(maxi(int(a["meta"].get("min_fishing_level", 0)), int(a["meta"].get("min_woodcutting_level", 0))), int(a["meta"].get("min_harvesting_level", 0))), int(a["meta"].get("min_mining_level", 0)))
+		var lb := maxi(maxi(maxi(int(b["meta"].get("min_fishing_level", 0)), int(b["meta"].get("min_woodcutting_level", 0))), int(b["meta"].get("min_harvesting_level", 0))), int(b["meta"].get("min_mining_level", 0)))
 		if la != lb:
 			return la < lb
 		return str(a["meta"]["name"]) < str(b["meta"]["name"])
@@ -1724,6 +1740,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 	var tabs: Array[Dictionary] = [
 		{"id": "all", "label": "All"},
 		{"id": "tools", "label": "Tools"},
+		{"id": "ores", "label": "Ores"},
 		{"id": "harvest", "label": "Harvest"},
 		{"id": "timber", "label": "Timber"},
 		{"id": "supplies", "label": "Supplies"},
@@ -1739,7 +1756,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		tbtn.text = "%s (%d)" % [str(tdef["label"]), cnt]
 		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tbtn.custom_minimum_size = Vector2(0, 34)
-		tbtn.add_theme_font_size_override("font_size", 13)
+		tbtn.add_theme_font_size_override("font_size", 12)
 		var bg := Color(0.50, 0.36, 0.14) if is_sel else Color(0.19, 0.15, 0.11)
 		var brd := Color(0.98, 0.82, 0.38) if is_sel else Color(0.46, 0.38, 0.26)
 		var txt := Color(1.0, 0.96, 0.80) if is_sel else Color(0.84, 0.78, 0.68)
@@ -1754,8 +1771,8 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		)
 		tab_bar.add_child(tbtn)
 
-	# Per-Skill Tool Sub-Tabs right inside Tools (All Tools + Fishing Rods + Axes + Sickles!)
-	var tool_sub_counts := {"all_tools": 0, "fishing_rod": 0, "woodcutting_axe": 0, "harvesting_sickle": 0}
+	# Per-Skill Tool Sub-Tabs right inside Tools (All Tools + Rods + Axes + Sickles + Pickaxes!)
+	var tool_sub_counts := {"all_tools": 0, "fishing_rod": 0, "woodcutting_axe": 0, "harvesting_sickle": 0, "mining_pickaxe": 0}
 	for e in all_entries:
 		if str(e["cat"]) == "tools":
 			tool_sub_counts["all_tools"] = int(tool_sub_counts["all_tools"]) + 1
@@ -1765,14 +1782,15 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 
 	if _pack_active_tab == "tools":
 		var sub_bar := HBoxContainer.new()
-		sub_bar.add_theme_constant_override("separation", 5)
+		sub_bar.add_theme_constant_override("separation", 4)
 		_window_body.add_child(sub_bar)
 
 		var sub_tabs: Array[Dictionary] = [
-			{"id": "all_tools",         "label": "All Tools",           "bg": Color(0.42, 0.32, 0.14), "brd": Color(0.96, 0.80, 0.38)},
-			{"id": "fishing_rod",       "label": "Fishing Rods",        "bg": Color(0.14, 0.34, 0.50), "brd": Color(0.46, 0.84, 0.98)},
-			{"id": "woodcutting_axe",   "label": "Woodcutting Axes",    "bg": Color(0.38, 0.24, 0.12), "brd": Color(0.92, 0.66, 0.34)},
-			{"id": "harvesting_sickle", "label": "Harvesting Sickles",  "bg": Color(0.14, 0.36, 0.24), "brd": Color(0.46, 0.90, 0.56)},
+			{"id": "all_tools",         "label": "All Tools",     "bg": Color(0.42, 0.32, 0.14), "brd": Color(0.96, 0.80, 0.38)},
+			{"id": "fishing_rod",       "label": "Fishing Rods",  "bg": Color(0.14, 0.34, 0.50), "brd": Color(0.46, 0.84, 0.98)},
+			{"id": "woodcutting_axe",   "label": "Axes",          "bg": Color(0.38, 0.24, 0.12), "brd": Color(0.92, 0.66, 0.34)},
+			{"id": "harvesting_sickle", "label": "Sickles",       "bg": Color(0.14, 0.36, 0.24), "brd": Color(0.46, 0.90, 0.56)},
+			{"id": "mining_pickaxe",    "label": "Pickaxes",      "bg": Color(0.24, 0.28, 0.38), "brd": Color(0.76, 0.84, 0.96)},
 		]
 		for stdef in sub_tabs:
 			var stid: String = str(stdef["id"])
@@ -1818,6 +1836,8 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		match _pack_active_tab:
 			"tools":
 				l.text = "No tools in your pack yet. Speak with Angler Barnaby, Carpenter Rowan, or Herbalist Bram!"
+			"ores":
+				l.text = "No mined ores or uncut gems yet. Equip a Mining Pickaxe from Tools or Tool Belt [4] and click an ore vein rock!"
 			"harvest":
 				l.text = "No harvested produce in your pack yet. Equip a Forager's Sickle from Tools and click any fruit tree, berry bush, mushroom patch, or herb cluster!"
 			"timber":
@@ -2115,6 +2135,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 			var tool_kind_s := GameState.get_tool_kind_for_item(item_id)
 			var tool_is_axe := (tool_kind_s == "woodcutting_axe")
 			var tool_is_sickle := (tool_kind_s == "harvesting_sickle")
+			var tool_is_pick := (tool_kind_s == "mining_pickaxe")
 			var is_equipped_tool := (GameState.active_tool_id == item_id)
 			var is_on_belt := GameState.is_tool_on_belt(item_id)
 			var tool_chk := GameState.can_use_tool(item_id)
@@ -2134,7 +2155,9 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				var now_on := GameState.toggle_active_tool(tool_cap)
 				AudioManager.confirm()
 				if now_on:
-					if tool_is_sickle:
+					if tool_is_pick:
+						show_toast("%s equipped! Click an ore vein boulder in the woods or caverns to mine." % tool_name)
+					elif tool_is_sickle:
 						show_toast("%s equipped! Click any fruit tree, berry bush, mushroom patch, or herb cluster to harvest." % tool_name)
 					elif tool_is_axe:
 						show_toast("%s equipped! Click any timber tree (Birch, Oak, Pine, Willow, Ironbark, Yew, Aetherwood) to chop." % tool_name)
@@ -2289,6 +2312,8 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png", "sub": "Riverbank baits, progressive rods & fair coin for your fresh catch"}
 	if "hook & line" in low or "tackle" in low or "outfitter" in low or "corin" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-merchant-corin.png", "sub": "Daily fresh fish, river baits, progressive rods & fishmonger trade"}
+	if "pickaxe" in low or "ore forge" in low or "mining" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", "sub": "Progressive Mining Pickaxes (Lv.1–95) & fair gold for mined ores and uncut gems"}
 	if "rowan" in low or "timber" in low or "axe" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", "sub": "Progressive Woodcutting Axes (Lv.1–95) & fair gold for cut Solara timber"}
 	return {"portrait": "", "sub": "Quality goods & fair coin for every Wayfarer"}
@@ -2343,18 +2368,19 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 
 	var low_title := shop_title.to_lower()
 	var is_tackle_shop := ("tackle" in low_title or "hook & line" in low_title or "barnaby" in low_title)
-	var is_timber_shop := ("rowan" in low_title or "timber" in low_title or "axe" in low_title)
+	var is_mining_shop := ("pickaxe" in low_title or "ore forge" in low_title or "mining" in low_title)
+	var is_timber_shop := (not is_mining_shop) and ("rowan" in low_title or "timber" in low_title or "axe" in low_title)
 	var is_harvest_shop := ("herb" in low_title or "bram" in low_title or "sickle" in low_title or "harvest" in low_title)
 	var is_buy := (_shop_active_tab != "sell")
-	var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Axes" if is_timber_shop else ("Buy Sickles & Tonics" if is_harvest_shop else "Buy Supplies"))
+	var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Pickaxes" if is_mining_shop else ("Buy Axes" if is_timber_shop else ("Buy Sickles & Tonics" if is_harvest_shop else "Buy Supplies")))
 	var buy_tab := _make_btn(buy_lbl, Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
-	buy_tab.custom_minimum_size = Vector2(158 if (is_tackle_shop or is_harvest_shop) else 132, 32)
+	buy_tab.custom_minimum_size = Vector2(158 if (is_tackle_shop or is_harvest_shop) else 138, 32)
 	buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
 	tab_row.add_child(buy_tab)
 
-	var sell_lbl := "Sell Fish" if is_tackle_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else "Sell Goods"))
+	var sell_lbl := "Sell Fish" if is_tackle_shop else ("Sell Ores & Gems" if is_mining_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else "Sell Goods")))
 	var sell_tab := _make_btn(sell_lbl, Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
-	sell_tab.custom_minimum_size = Vector2(132, 32)
+	sell_tab.custom_minimum_size = Vector2(146 if is_mining_shop else 132, 32)
 	sell_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "sell"))
 	tab_row.add_child(sell_tab)
 
@@ -2582,11 +2608,13 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var req_fish_lvl: int = int(meta.get("min_fishing_level", 0))
 			var req_wc_lvl: int = int(meta.get("min_woodcutting_level", 0))
 			var req_harv_lvl: int = int(meta.get("min_harvesting_level", 0))
+			var req_mine_lvl: int = int(meta.get("min_mining_level", 0))
 			var cur_fish_lvl: int = int(GameState.skills.get("fishing", {}).get("level", 1))
 			var cur_wc_lvl: int = int(GameState.skills.get("woodcutting", {}).get("level", 1))
 			var cur_harv_lvl: int = int(GameState.skills.get("harvesting", {}).get("level", 1))
+			var cur_mine_lvl: int = int(GameState.skills.get("mining", {}).get("level", 1))
 			var is_unique_owned: bool = bool(meta.get("unique_tool", false)) and owned > 0
-			var level_locked: bool = (req_fish_lvl > 0 and cur_fish_lvl < req_fish_lvl) or (req_wc_lvl > 0 and cur_wc_lvl < req_wc_lvl) or (req_harv_lvl > 0 and cur_harv_lvl < req_harv_lvl)
+			var level_locked: bool = (req_fish_lvl > 0 and cur_fish_lvl < req_fish_lvl) or (req_wc_lvl > 0 and cur_wc_lvl < req_wc_lvl) or (req_harv_lvl > 0 and cur_harv_lvl < req_harv_lvl) or (req_mine_lvl > 0 and cur_mine_lvl < req_mine_lvl)
 			var can_buy: bool = can_afford and not is_unique_owned and not level_locked
 			var btn_txt := "Buy"
 			var btn_col := Color(0.20, 0.48, 0.25)
@@ -2594,7 +2622,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				btn_txt = "Owned"
 				btn_col = Color(0.24, 0.36, 0.26)
 			elif level_locked:
-				btn_txt = ("Harv Lv.%d" % req_harv_lvl) if req_harv_lvl > 0 else (("WC Lv.%d" % req_wc_lvl) if req_wc_lvl > 0 else ("Fish Lv.%d" % req_fish_lvl))
+				btn_txt = ("Mine Lv.%d" % req_mine_lvl) if req_mine_lvl > 0 else (("Harv Lv.%d" % req_harv_lvl) if req_harv_lvl > 0 else (("WC Lv.%d" % req_wc_lvl) if req_wc_lvl > 0 else ("Fish Lv.%d" % req_fish_lvl)))
 				btn_col = Color(0.32, 0.22, 0.20)
 			elif not can_afford:
 				btn_txt = "Need %dG" % price
@@ -2607,7 +2635,9 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 					show_toast("You already own the %s!" % m_name)
 					return
 				if level_locked:
-					if req_harv_lvl > 0:
+					if req_mine_lvl > 0:
+						show_toast("Requires Mining Level %d to wield %s!" % [req_mine_lvl, m_name])
+					elif req_harv_lvl > 0:
 						show_toast("Requires Harvesting Level %d to wield %s!" % [req_harv_lvl, m_name])
 					elif req_wc_lvl > 0:
 						show_toast("Requires Woodcutting Level %d to wield %s!" % [req_wc_lvl, m_name])
@@ -2674,6 +2704,33 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 						open_shop_modal(shop_title, stock_ids, "sell")
 				)
 				bh.add_child(bbtn)
+		elif is_mining_shop:
+			var mine_sum := GameState.get_mining_summary()
+			if int(mine_sum["count"]) > 0:
+				var mbulk_bar := PanelContainer.new()
+				mbulk_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.17, 0.23, 0.96), Color(0.76, 0.84, 0.96), 10, 2))
+				_window_body.add_child(mbulk_bar)
+				_window_body.move_child(mbulk_bar, grid.get_index())
+				var mbh := HBoxContainer.new()
+				mbh.add_theme_constant_override("separation", 12)
+				mbulk_bar.add_child(mbh)
+				var mbl := Label.new()
+				mbl.text = "Quick Sell Ores & Gems: %d Mined Ores & Uncut Gems (Total payout: %d G)" % [int(mine_sum["count"]), int(mine_sum["gold"])]
+				mbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				mbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+				mbl.add_theme_font_size_override("font_size", 13)
+				mbl.add_theme_color_override("font_color", Color(0.90, 0.94, 1.0))
+				mbh.add_child(mbl)
+				var mbbtn := _make_btn("Sell All Ores (+%dG)" % int(mine_sum["gold"]), Color(0.24, 0.36, 0.52))
+				mbbtn.custom_minimum_size = Vector2(180, 34)
+				mbbtn.pressed.connect(func():
+					var res := GameState.sell_all_mining()
+					if int(res["count"]) > 0:
+						_play_xp_chime(true)
+						show_toast("Sold %d mined ores & gems at Rowan's Forge for %d G!" % [int(res["count"]), int(res["gold"])])
+						open_shop_modal(shop_title, stock_ids, "sell")
+				)
+				mbh.add_child(mbbtn)
 		elif is_timber_shop:
 			var tim_sum := GameState.get_timber_summary()
 			if int(tim_sum["count"]) > 0:
@@ -2751,6 +2808,8 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			if is_fish and not is_tackle_shop:
 				continue
 			if is_tackle_shop and not (is_fish or kind_s == "bait"):
+				continue
+			if is_mining_shop and not (kind_s in ["ore", "gem"] or bool(meta.get("mining_loot", false))):
 				continue
 			if is_timber_shop and kind_s != "log":
 				continue
@@ -2996,6 +3055,8 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var none_l := Label.new()
 			if is_tackle_shop:
 				none_l.text = "No fish or surplus bait to sell right now — cast a line in Sunmeadow River to reel in your catch!"
+			elif is_mining_shop:
+				none_l.text = "No mined ores or uncut gems to sell right now — equip a Mining Pickaxe from Tool Belt [4] and mine an ore vein rock!"
 			elif is_timber_shop:
 				none_l.text = "No cut timber to sell right now — equip a Woodcutting Axe and chop nearby Birch, Oak, Pine, Willow, Ironbark, Yew, or Aetherwood trees!"
 			elif is_harvest_shop:
@@ -3254,6 +3315,94 @@ func set_harvesting_dock(active: bool, node_name: String = "", sickle_name: Stri
 		_harv_sickle_lbl.text = "Active Tool: %s" % sickle_name
 	_harv_progress_bar.value = clampf(progress, 0.0, 1.0)
 	_harv_status_lbl.text = "Harvests remaining: ~%d  •  Session: %d gathered" % [maxi(1, yields_left), session_items]
+
+func _build_mining_overlay() -> void:
+	_mine_panel = PanelContainer.new()
+	_mine_panel.name = "ContinuousMiningDock"
+	_mine_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_mine_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_mine_panel.offset_left = -496
+	_mine_panel.offset_right = -14
+	_mine_panel.offset_top = 84
+	_mine_panel.offset_bottom = 84
+	_mine_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.13, 0.18, 0.94), Color(0.84, 0.72, 0.44), 14, 2))
+	_mine_panel.visible = false
+	add_child(_mine_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	_mine_panel.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
+	v.add_child(hdr)
+	var hdr_l := VBoxContainer.new()
+	hdr_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_l.add_theme_constant_override("separation", 1)
+	hdr.add_child(hdr_l)
+
+	_mine_title_lbl = Label.new()
+	_mine_title_lbl.text = "COPPER ORE VEIN • MINING LV. 1"
+	_mine_title_lbl.clip_text = true
+	_mine_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_mine_title_lbl.add_theme_font_size_override("font_size", 14)
+	_mine_title_lbl.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0))
+	hdr_l.add_child(_mine_title_lbl)
+
+	_mine_pick_lbl = Label.new()
+	_mine_pick_lbl.text = "Flintstone Pickaxe"
+	_mine_pick_lbl.clip_text = true
+	_mine_pick_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_mine_pick_lbl.add_theme_font_size_override("font_size", 12)
+	_mine_pick_lbl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.42))
+	hdr_l.add_child(_mine_pick_lbl)
+
+	var stop_b := _make_btn("Stop", Color(0.38, 0.18, 0.18))
+	stop_b.custom_minimum_size = Vector2(72, 28)
+	stop_b.pressed.connect(func():
+		if _local_player != null and is_instance_valid(_local_player):
+			if _local_player.has_method("set_mining_stance"):
+				_local_player.set_mining_stance(false)
+			if _local_player.has_signal("mining_cancelled"):
+				_local_player.mining_cancelled.emit()
+		set_mining_dock(false)
+	)
+	hdr.add_child(stop_b)
+
+	_mine_progress_bar = ProgressBar.new()
+	_mine_progress_bar.min_value = 0.0
+	_mine_progress_bar.max_value = 1.0
+	_mine_progress_bar.value = 0.0
+	_mine_progress_bar.show_percentage = false
+	_mine_progress_bar.custom_minimum_size = Vector2(0, 14)
+	_style_bar(_mine_progress_bar, Color(0.88, 0.62, 0.28))
+	v.add_child(_mine_progress_bar)
+
+	_mine_status_lbl = Label.new()
+	_mine_status_lbl.text = "Mining ore... • Session: 0 mined"
+	_mine_status_lbl.add_theme_font_size_override("font_size", 12)
+	_mine_status_lbl.add_theme_color_override("font_color", Color(0.86, 0.90, 0.96))
+	v.add_child(_mine_status_lbl)
+
+func set_mining_dock(active: bool, vein_name: String = "", pick_name: String = "", progress: float = 0.0, ores_left: int = 0, session_ores: int = 0, ore_species_id: String = "") -> void:
+	if _mine_panel == null:
+		return
+	_mine_panel.visible = active
+	if not active:
+		return
+	var m_lvl := int(GameState.skills.get("mining", {}).get("level", 1))
+	var pick := GameState.get_equipped_mining_pickaxe()
+	_mine_title_lbl.text = "%s • MINING LV. %d" % [vein_name.to_upper(), m_lvl]
+	if not pick.is_empty():
+		var odef: Dictionary = GameState.MINING_ORE_DB.get(ore_species_id, {})
+		var succ_pct := int(round(GameState.get_mining_success_chance(m_lvl, pick, odef) * 100.0))
+		var dbl_pct := int(round(GameState.get_mining_double_chance(m_lvl, pick) * 100.0))
+		var gem_pct := GameState.get_mining_gem_chance(m_lvl, pick) * 100.0
+		_mine_pick_lbl.text = "%s (T%d) • %d%% Mine • %d%% 2x • %.1f%% Gem" % [str(pick.get("name", pick_name)), int(pick.get("tier", 1)), succ_pct, dbl_pct, gem_pct]
+	else:
+		_mine_pick_lbl.text = "Active Tool: %s" % pick_name
+	_mine_progress_bar.value = clampf(progress, 0.0, 1.0)
+	_mine_status_lbl.text = "Ore remaining: ~%d  •  Session: %d ores mined" % [maxi(1, ores_left), session_ores]
 
 func refresh_open_idle_modal() -> void:
 	# Live-refresh Skills or Bag window in real time while idle-woodcutting (matches RuneScape-style idle fishing!)
@@ -5073,4 +5222,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _local_player.has_signal("harvesting_cancelled"):
 				_local_player.harvesting_cancelled.emit()
 		set_harvesting_dock(false)
+		get_viewport().set_input_as_handled()
+	elif _mine_panel != null and _mine_panel.visible and event.is_action_pressed("cancel"):
+		if _local_player != null and is_instance_valid(_local_player):
+			if _local_player.has_method("set_mining_stance"):
+				_local_player.set_mining_stance(false)
+			if _local_player.has_signal("mining_cancelled"):
+				_local_player.mining_cancelled.emit()
+		set_mining_dock(false)
 		get_viewport().set_input_as_handled()
