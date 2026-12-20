@@ -390,12 +390,12 @@ func _check_zone_gate_transitions() -> void:
 	if player.global_position.z <= -37.2 and absf(player.global_position.x + 0.2) <= 3.4:
 		_transition_to_zone("route1_timberland", Vector3(0.0, 0.0, 38.6), "north")
 		return
-	# Walk West right through the Sunmeadow West Carved Archway -> Route 2: Willowmist Riverway!
-	if player.global_position.x <= -45.4 and absf(player.global_position.z + 0.75) <= 3.5:
+	# Walk West down the open West Woodland Trail -> Route 2: Willowmist Riverway!
+	if player.global_position.x <= -44.6 and absf(player.global_position.z + 0.75) <= 4.2:
 		_transition_to_zone("route2_willowmist_riverway", Vector3(37.6, 0.0, 1.8), "west")
 		return
-	# Walk East right through the Sunmeadow East Carved Archway -> Route 3: Amberleaf Foothills!
-	if player.global_position.x >= 45.6 and absf(player.global_position.z + 0.90) <= 3.5:
+	# Walk East down the open East Woodland Trail -> Route 3: Amberleaf Foothills!
+	if player.global_position.x >= 44.8 and absf(player.global_position.z + 0.90) <= 4.2:
 		_transition_to_zone("route3_amberleaf_foothills", Vector3(-37.6, 0.0, 1.8), "east")
 		return
 
@@ -676,6 +676,174 @@ func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 			"night_e": 3.40,
 			"phase": pos_xz.x * 0.33 + lu_f * 9.0,
 		})
+	return holder
+
+func _spawn_woodland_pass_border(parent: Node3D, node_name: String, pos_xz: Vector2, is_west_edge: bool, north_span: float = 30.0, south_span: float = 12.0, road_half_clear: float = 4.5, river_z_skip: float = -9999.0, height_fn: Callable = Callable()) -> Node3D:
+	# OPTION 1 NATURAL WOODLAND PASS (ZERO sideways rock walls, ZERO crooked archways!):
+	# Frames an open East/West dirt road exit with organic layered trees (Birch, Oak, Pine, riverside Willow),
+	# mossy boulders, wild bushes, ferns & wildflowers nestled into the rolling grassy hills flanking the trail!
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, 0.0, pos_xz.y)
+	parent.add_child(holder)
+
+	var h_fn: Callable = height_fn if height_fn.is_valid() else Callable(self, "_sample_ground_y")
+	var out_sign: float = -1.0 if is_west_edge else 1.0
+
+	var tex_birch := GameState.load_crisp_tex("res://assets/sprites/prop-tree-birch-25d.png")
+	var tex_oak := GameState.load_crisp_tex("res://assets/sprites/prop-oak-25d.png")
+	var tex_pine := GameState.load_crisp_tex("res://assets/sprites/prop-pine-25d.png")
+	var tex_willow := GameState.load_crisp_tex("res://assets/sprites/prop-tree-willow-25d.png")
+	var tex_boulder := GameState.load_crisp_tex("res://assets/sprites/prop-boulder.png")
+	var tex_stones := GameState.load_crisp_tex("res://assets/sprites/prop-mossy-stones.png")
+	var tex_bush := GameState.load_crisp_tex("res://assets/sprites/prop-wild-berry-bush.png")
+	var tex_fern := GameState.load_crisp_tex("res://assets/sprites/prop-wild-ferns.png")
+	var tex_flowers := GameState.load_crisp_tex("res://assets/sprites/prop-wildflowers.png")
+	var tex_grass := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass.png")
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs(node_name.hash()) + 9147
+
+	# 1. Invisible off-road boundary colliders along the wooded flanks ONLY (road opening stays 100% open!)
+	var col_body := StaticBody3D.new()
+	col_body.name = "WoodlandBorderCollider"
+	col_body.collision_layer = 2
+	col_body.collision_mask = 0
+	holder.add_child(col_body)
+	var col_gap := maxf(3.8, road_half_clear - 0.5)
+	if north_span > col_gap + 1.0:
+		var n_len := north_span - col_gap
+		var cs_n := CollisionShape3D.new()
+		var bn := BoxShape3D.new()
+		bn.size = Vector3(2.4, 8.0, n_len)
+		cs_n.shape = bn
+		cs_n.position = Vector3(out_sign * 0.9, 3.0, -(col_gap + n_len * 0.5))
+		col_body.add_child(cs_n)
+	if south_span > col_gap + 1.0:
+		var s_len := south_span - col_gap
+		var cs_s := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(2.4, 8.0, s_len)
+		cs_s.shape = bs
+		cs_s.position = Vector3(out_sign * 0.9, 3.0, col_gap + s_len * 0.5)
+		col_body.add_child(cs_s)
+
+	# 2. Organic Layered Woodland Trees flanking North & South of the open trail (two staggered depth bands!)
+	var placed_trees: Array[Vector2] = []
+	var z_min := pos_xz.y - north_span
+	var z_max := pos_xz.y + south_span
+	var z_step := 4.4
+	var z_cur := z_min
+	var idx := 0
+	while z_cur <= z_max:
+		var dz_signed := z_cur - pos_xz.y
+		var min_clear := (road_half_clear + 3.4) if dz_signed > 0.0 else road_half_clear
+		if absf(dz_signed) >= min_clear:
+			var near_river := (river_z_skip > -9000.0 and absf(z_cur - river_z_skip) < 6.5)
+			var in_river := (river_z_skip > -9000.0 and absf(z_cur - river_z_skip) < 4.6)
+			if not in_river:
+				# Front hill-shoulder tree + deeper hillside tree for lush layered woodland depth!
+				for band in range(2):
+					var x_off := (rng.randf_range(0.6, 2.8) if band == 0 else rng.randf_range(4.2, 8.0)) * out_sign
+					var wz := z_cur + rng.randf_range(-1.4, 1.4)
+					var wz_clear := (road_half_clear + 3.4) if (wz > pos_xz.y) else road_half_clear
+					if absf(wz - pos_xz.y) < wz_clear:
+						continue
+					if river_z_skip > -9000.0 and absf(wz - river_z_skip) < 4.6:
+						continue
+					var wx := pos_xz.x + x_off
+					var p2 := Vector2(wx, wz)
+					var clash := false
+					for prev in placed_trees:
+						if p2.distance_to(prev) < 3.9:
+							clash = true
+							break
+					if clash:
+						continue
+					placed_trees.append(p2)
+
+					var roll := rng.randf()
+					var ttex: Texture2D = tex_birch
+					var wh := rng.randf_range(6.4, 7.6)
+					if near_river and tex_willow != null and roll < 0.50:
+						ttex = tex_willow
+						wh = rng.randf_range(6.8, 7.8)
+					elif roll < 0.44 and tex_birch != null:
+						ttex = tex_birch
+						wh = rng.randf_range(6.4, 7.5)
+					elif roll < 0.74 and tex_oak != null:
+						ttex = tex_oak
+						wh = rng.randf_range(7.0, 8.2)
+					elif tex_pine != null:
+						ttex = tex_pine
+						wh = rng.randf_range(7.4, 8.6)
+					if ttex == null:
+						continue
+
+					# Sample highest ground across the trunk base (+front slope) so rolling hill triangles NEVER clip trunks!
+					var gy := maxf(float(h_fn.call(wx, wz)), maxf(float(h_fn.call(wx, wz + 0.9)), float(h_fn.call(wx + out_sign * 0.6, wz))))
+					var sp := Sprite3D.new()
+					sp.name = "PassTree_%02d_%d" % [idx, band]
+					sp.texture = ttex
+					sp.centered = false
+					sp.pixel_size = wh / maxf(1.0, float(ttex.get_height()))
+					sp.offset = Vector2(-float(ttex.get_width()) * 0.5, 0.0)
+					sp.flip_h = (rng.randf() < 0.5)
+					sp.position = Vector3(wx - pos_xz.x, gy - 0.06, wz - pos_xz.y)
+					sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+					sp.shaded = true
+					sp.double_sided = true
+					sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+					sp.alpha_scissor_threshold = 0.40
+					sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					var dim := rng.randf_range(0.90, 1.00) if band == 0 else rng.randf_range(0.84, 0.94)
+					sp.modulate = Color(dim, dim * 0.98, dim * 0.91, 1.0)
+					sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					holder.add_child(sp)
+		z_cur += z_step
+		idx += 1
+
+	# 3. Cozy Hill-Shoulder Accent Cluster framing the trail mouth (mossy rocks, bushes, ferns & wildflowers)
+	var shoulder_offsets: Array = [
+		[Vector2(out_sign * 1.4, -road_half_clear + 0.1), tex_boulder, 1.25],
+		[Vector2(out_sign * 3.8, -road_half_clear - 0.8), tex_bush,    1.35],
+		[Vector2(out_sign * 0.4, -road_half_clear - 0.9), tex_fern,    1.10],
+		[Vector2(out_sign * 2.2, -road_half_clear - 0.4), tex_flowers, 0.95],
+		[Vector2(out_sign * 1.6,  road_half_clear - 0.1), tex_stones,  1.15],
+		[Vector2(out_sign * 4.0,  road_half_clear + 0.9), tex_bush,    1.30],
+		[Vector2(out_sign * 0.5,  road_half_clear + 0.8), tex_fern,    1.08],
+		[Vector2(out_sign * 2.4,  road_half_clear + 0.3), tex_grass,   1.12],
+	]
+	for si in range(shoulder_offsets.size()):
+		var so: Array = shoulder_offsets[si]
+		var off2: Vector2 = so[0]
+		var dtex: Texture2D = so[1]
+		var dh: float = float(so[2])
+		if dtex == null:
+			continue
+		var wx := pos_xz.x + off2.x
+		var wz := pos_xz.y + off2.y
+		if river_z_skip > -9000.0 and absf(wz - river_z_skip) < 4.8:
+			continue
+		var gy := float(h_fn.call(wx, wz))
+		var dsp := Sprite3D.new()
+		dsp.name = "PassShoulder_%02d" % si
+		dsp.texture = dtex
+		dsp.centered = false
+		dsp.pixel_size = dh / maxf(1.0, float(dtex.get_height()))
+		dsp.offset = Vector2(-float(dtex.get_width()) * 0.5, 0.0)
+		dsp.flip_h = (si % 2 == 1)
+		dsp.position = Vector3(off2.x, gy - 0.08, off2.y)
+		dsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		dsp.shaded = true
+		dsp.double_sided = true
+		dsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		dsp.alpha_scissor_threshold = 0.38
+		dsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		dsp.modulate = Color(0.96, 0.96, 0.90, 1.0)
+		dsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(dsp)
+
 	return holder
 
 func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, _world_h: float = 9.2, flip_h: bool = false, north_span: float = 28.0, south_span: float = 12.0, taper_north: bool = false, taper_south: bool = false) -> Node3D:
@@ -1219,36 +1387,36 @@ func _sample_sunmeadow_horizon_y_exact(wx: float, wz: float, west_h: Dictionary,
 	elif wx > 48.0 and wz > 38.0:
 		base_h = _lookup_edge_h(east_h, 38.0, base_h)
 
-	# Raise the outer West (x < -49.5) and East (x > +49.5) terrain into a REAL elevated highland plateau (+5.0m high!)
-	# starting cleanly BEHIND the thick rolled cliff escarpment so the plateau never slices through the rock face!
+	# Soft, natural rolling grassy hills beyond Sunmeadow's West (x < -48) and East (x > +48) borders:
+	# Starts smoothly past ±49.8m so the join at ±48m has ZERO normal crease while hills swell gently on both flanks of the road!
 	if wx < -48.0:
-		var plat_w := smoothstep(-50.2, -58.5, wx)
-		var road_carve_w := smoothstep(2.6, 7.6, absf(wz + 0.75))
+		var hill_w := smoothstep(-49.8, -68.0, wx)
+		var road_carve_w := smoothstep(2.4, 9.2, absf(wz + 0.75))
 		var river_z_w := lerpf(16.9, 17.5, clampf((-48.0 - wx) / 38.0, 0.0, 1.0))
 		var rdist_w := absf(wz - river_z_w)
-		var river_carve_w := smoothstep(4.2, 9.5, rdist_w)
-		var south_fade_w := smoothstep(28.0, 14.0, wz)
-		var hill_roll := 0.88 + 0.16 * sin(wx * 0.09 + wz * 0.08) + 0.10 * cos(wz * 0.13)
-		var lift_w := plat_w * (4.4 * south_fade_w + 1.6) * road_carve_w * river_carve_w * hill_roll
+		var river_carve_w := smoothstep(4.2, 9.6, rdist_w)
+		var south_fade_w := smoothstep(28.0, 10.0, wz)
+		var hill_roll := 0.86 + 0.18 * sin(wx * 0.085 + wz * 0.075) + 0.12 * cos(wz * 0.12 - 0.4)
+		var lift_w := hill_w * (3.1 * south_fade_w + 1.35) * road_carve_w * river_carve_w * hill_roll
 		base_h = maxf(base_h, base_h + lift_w)
 		if rdist_w < 3.8:
 			base_h = lerpf(base_h, -1.35, smoothstep(3.8, 2.0, rdist_w))
 	elif wx > 48.0:
-		var plat_e := smoothstep(50.2, 58.5, wx)
-		var road_carve_e := smoothstep(2.6, 7.6, absf(wz + 0.90))
+		var hill_e := smoothstep(49.8, 68.0, wx)
+		var road_carve_e := smoothstep(2.4, 9.2, absf(wz + 0.90))
 		var river_z_e := lerpf(11.9, 12.2, clampf((wx - 48.0) / 38.0, 0.0, 1.0))
 		var rdist_e := absf(wz - river_z_e)
-		var river_carve_e := smoothstep(4.2, 9.5, rdist_e)
+		var river_carve_e := smoothstep(4.2, 9.6, rdist_e)
 		var south_fade_e := smoothstep(28.0, 10.0, wz)
-		var hill_roll := 0.88 + 0.16 * sin(wx * 0.09 - wz * 0.08) + 0.10 * cos(wz * 0.13)
-		var lift_e := plat_e * (4.4 * south_fade_e + 1.6) * road_carve_e * river_carve_e * hill_roll
+		var hill_roll := 0.86 + 0.18 * sin(wx * 0.085 - wz * 0.075) + 0.12 * cos(wz * 0.12 + 0.4)
+		var lift_e := hill_e * (3.1 * south_fade_e + 1.35) * road_carve_e * river_carve_e * hill_roll
 		base_h = maxf(base_h, base_h + lift_e)
 		if rdist_e < 3.8:
 			base_h = lerpf(base_h, -1.35, smoothstep(3.8, 2.0, rdist_e))
 	return base_h
 
 func _sample_sunmeadow_horizon_y(wx: float, wz: float) -> float:
-	# Matches Sunmeadow's exact north hillside & raised West/East highland plateaus so hilltop trees sit on high ground!
+	# Matches Sunmeadow's exact north hillside & soft rolling West/East woodland hills so hilltop trees sit on high ground!
 	var clamped_x := clampf(wx, -48.0, 48.0)
 	var clamped_z := clampf(wz, -42.0, 38.0)
 	var base_h := _sample_ground_y(clamped_x, clamped_z)
@@ -1257,25 +1425,25 @@ func _sample_sunmeadow_horizon_y(wx: float, wz: float) -> float:
 		var road_carve := smoothstep(3.2, 11.5, absf(wx - 0.75))
 		base_h = maxf(0.0, base_h - beyond_n * 0.45 * (1.0 - road_carve) + sin(wx * 0.09 + wz * 0.08) * 0.45 * beyond_n)
 	if wx < -48.0:
-		var plat_w := smoothstep(-50.2, -58.5, wx)
-		var road_carve_w := smoothstep(2.6, 7.6, absf(wz + 0.75))
+		var hill_w := smoothstep(-49.8, -68.0, wx)
+		var road_carve_w := smoothstep(2.4, 9.2, absf(wz + 0.75))
 		var river_z_w := lerpf(16.9, 17.5, clampf((-48.0 - wx) / 38.0, 0.0, 1.0))
 		var rdist_w := absf(wz - river_z_w)
-		var river_carve_w := smoothstep(4.2, 9.5, rdist_w)
-		var south_fade_w := smoothstep(28.0, 14.0, wz)
-		var hill_roll := 0.88 + 0.16 * sin(wx * 0.09 + wz * 0.08) + 0.10 * cos(wz * 0.13)
-		base_h = maxf(base_h, base_h + plat_w * (4.4 * south_fade_w + 1.6) * road_carve_w * river_carve_w * hill_roll)
+		var river_carve_w := smoothstep(4.2, 9.6, rdist_w)
+		var south_fade_w := smoothstep(28.0, 10.0, wz)
+		var hill_roll := 0.86 + 0.18 * sin(wx * 0.085 + wz * 0.075) + 0.12 * cos(wz * 0.12 - 0.4)
+		base_h = maxf(base_h, base_h + hill_w * (3.1 * south_fade_w + 1.35) * road_carve_w * river_carve_w * hill_roll)
 		if rdist_w < 3.8:
 			base_h = lerpf(base_h, -1.35, smoothstep(3.8, 2.0, rdist_w))
 	elif wx > 48.0:
-		var plat_e := smoothstep(50.2, 58.5, wx)
-		var road_carve_e := smoothstep(2.6, 7.6, absf(wz + 0.90))
+		var hill_e := smoothstep(49.8, 68.0, wx)
+		var road_carve_e := smoothstep(2.4, 9.2, absf(wz + 0.90))
 		var river_z_e := lerpf(11.9, 12.2, clampf((wx - 48.0) / 38.0, 0.0, 1.0))
 		var rdist_e := absf(wz - river_z_e)
-		var river_carve_e := smoothstep(4.2, 9.5, rdist_e)
+		var river_carve_e := smoothstep(4.2, 9.6, rdist_e)
 		var south_fade_e := smoothstep(28.0, 10.0, wz)
-		var hill_roll := 0.88 + 0.16 * sin(wx * 0.09 - wz * 0.08) + 0.10 * cos(wz * 0.13)
-		base_h = maxf(base_h, base_h + plat_e * (4.4 * south_fade_e + 1.6) * road_carve_e * river_carve_e * hill_roll)
+		var hill_roll := 0.86 + 0.18 * sin(wx * 0.085 - wz * 0.075) + 0.12 * cos(wz * 0.12 + 0.4)
+		base_h = maxf(base_h, base_h + hill_e * (3.1 * south_fade_e + 1.35) * road_carve_e * river_carve_e * hill_roll)
 		if rdist_e < 3.8:
 			base_h = lerpf(base_h, -1.35, smoothstep(3.8, 2.0, rdist_e))
 	return base_h
@@ -1372,14 +1540,14 @@ func _spawn_distant_horizon_woods(parent: Node3D, cfg: Dictionary) -> void:
 		elif tex_pine != null:
 			ttex = tex_pine; wh = rng.randf_range(7.6, 8.8)
 
-		var gy: float = float(h_fn.call(rx, rz))
+		var gy: float = maxf(float(h_fn.call(rx, rz)), float(h_fn.call(rx, rz + 0.9)))
 		var sp := Sprite3D.new()
 		sp.texture = ttex
 		sp.centered = false
 		sp.pixel_size = wh / maxf(1.0, float(ttex.get_height()))
 		sp.offset = Vector2(-float(ttex.get_width()) * 0.5, 0.0)
 		sp.flip_h = (rng.randf() < 0.5)
-		sp.position = Vector3(rx, gy - 0.20, rz)
+		sp.position = Vector3(rx, gy - 0.06, rz)
 		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 		sp.shaded = true
 		sp.double_sided = true
@@ -1472,26 +1640,25 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 	var gate_xz := Vector2(-0.2, -38.4)
 	_spawn_zone_gatehouse_arch(props_root, "SunmeadowNorthGatehouse", gate_xz, 9.6)
 
-	# Sweeping Multi-Tier Limestone Cliff Ridges connecting FLUSH into BOTH upper rock shoulders of the North Archway (ZERO green gap!)
+	# Sweeping Multi-Tier Limestone Cliff Ridges connecting FLUSH into BOTH upper rock shoulders of the North Archway,
+	# gently tapering at the far NW & NE ends into the rolling grassy hills & woodland passes!
 	var cliff_specs: Array = [
 		# Innermost cliff walls tucked 0.45m behind (z = -38.85) at x = -10.0 / +9.6 so upper rock faces lock seamlessly into the arch!
 		[Vector2(-10.0, -38.85), 6.6, false, Color(1.00, 0.98, 0.94, 1.0)],
 		[Vector2(-21.2, -38.3),  6.6, true,  Color(0.98, 0.96, 0.92, 1.0)],
-		[Vector2(-32.2, -36.5),  6.6, false, Color(0.97, 0.95, 0.91, 1.0)],
-		[Vector2(-41.4, -32.4),  6.6, true,  Color(0.96, 0.95, 0.90, 1.0)],
+		[Vector2(-32.2, -36.5),  6.2, false, Color(0.97, 0.95, 0.91, 1.0)],
+		[Vector2(-41.8, -34.2),  5.2, true,  Color(0.96, 0.95, 0.90, 1.0)],
 		[Vector2(9.6, -38.85),   6.6, true,  Color(1.00, 0.98, 0.94, 1.0)],
 		[Vector2(20.8, -38.3),   6.6, false, Color(0.98, 0.96, 0.92, 1.0)],
-		[Vector2(31.8, -36.5),   6.6, true,  Color(0.97, 0.95, 0.91, 1.0)],
-		[Vector2(41.2, -32.4),   6.6, false, Color(0.96, 0.95, 0.90, 1.0)],
-		# Upper terraced highland cliff tier curving dramatically behind the front ridge & corners!
+		[Vector2(31.8, -36.5),   6.2, true,  Color(0.97, 0.95, 0.91, 1.0)],
+		[Vector2(41.6, -34.2),   5.2, false, Color(0.96, 0.95, 0.90, 1.0)],
+		# Upper terraced highland cliff tier tapering smoothly into the NW & NE rolling hills!
 		[Vector2(-13.8, -43.8), 7.2, false, Color(0.92, 0.93, 0.89, 1.0)],
-		[Vector2(-26.5, -43.4), 7.4, true,  Color(0.91, 0.92, 0.88, 1.0)],
-		[Vector2(-38.6, -40.8), 7.2, false, Color(0.90, 0.92, 0.88, 1.0)],
-		[Vector2(-48.0, -35.8), 7.2, true,  Color(0.90, 0.92, 0.88, 1.0)],
+		[Vector2(-26.5, -43.4), 7.2, true,  Color(0.91, 0.92, 0.88, 1.0)],
+		[Vector2(-38.6, -41.6), 6.4, false, Color(0.90, 0.92, 0.88, 1.0)],
 		[Vector2(13.4, -43.8),  7.2, true,  Color(0.92, 0.93, 0.89, 1.0)],
-		[Vector2(26.2, -43.4),  7.4, false, Color(0.91, 0.92, 0.88, 1.0)],
-		[Vector2(38.4, -40.8),  7.2, true,  Color(0.90, 0.92, 0.88, 1.0)],
-		[Vector2(47.8, -35.8),  7.2, false, Color(0.90, 0.92, 0.88, 1.0)],
+		[Vector2(26.2, -43.4),  7.2, false, Color(0.91, 0.92, 0.88, 1.0)],
+		[Vector2(38.4, -41.6),  6.4, true,  Color(0.90, 0.92, 0.88, 1.0)],
 	]
 	for ci in range(cliff_specs.size()):
 		var cs: Array = cliff_specs[ci]
@@ -1535,9 +1702,9 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 	border_root.name = "EastWestCliffGateBorders"
 	add_child(border_root)
 
-	# 2. Pushed-Back Option B Carved-in-Rock West Hillside Archway (curves smoothly from NW cliffs -> centered arch -> West Riverbank!)
-	var west_gate_xz := Vector2(-46.0, -0.75)
-	_spawn_side_gatehouse_arch(props_root, "SunmeadowWestGatehouse", west_gate_xz, 9.2, true, 29.0, 10.4, false, true)
+	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on West & East (ZERO side rock cliffs, ZERO side archways!)
+	var west_pass_xz := Vector2(-46.0, -0.75)
+	_spawn_woodland_pass_border(props_root, "SunmeadowWestWoodlandPass", west_pass_xz, true, 33.5, 34.0, 4.6, 17.0, Callable(self, "_sample_sunmeadow_horizon_y"))
 	var sign_tex := GameState.load_crisp_tex("res://assets/sprites/prop-signpost.png")
 	if sign_tex != null:
 		var wsign_xz := Vector2(-41.2, -3.6)
@@ -1583,27 +1750,11 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		esp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		eh.add_child(esp)
 
-	# 3. Pushed-Back Option B Carved-in-Rock East Hillside Archway (curves smoothly from NE cliffs -> centered arch -> East Riverbank!)
-	var east_gate_xz := Vector2(46.2, -0.90)
-	_spawn_side_gatehouse_arch(props_root, "SunmeadowEastGatehouse", east_gate_xz, 9.2, false, 29.0, 6.7, false, true)
+	# 3. Open Rolling Hills & Natural Woodland Pass on East (dirt road continues gracefully between green wooded hills!)
+	var east_pass_xz := Vector2(46.2, -0.90)
+	_spawn_woodland_pass_border(props_root, "SunmeadowEastWoodlandPass", east_pass_xz, false, 33.5, 36.0, 4.6, 12.0, Callable(self, "_sample_sunmeadow_horizon_y"))
 
-	# 4. South-of-River Perimeter Cliffs (North-of-River West & East cliffs are now seamlessly built into the Option B side archways!)
-	var west_cliffs: Array = [
-		[Vector2(-46.8, 27.5),  5.8, true],
-	]
-	for wi in range(west_cliffs.size()):
-		var wc: Array = west_cliffs[wi]
-		_spawn_cliff_ridge_segment(border_root, "SunmeadowWestCliff_%02d" % wi, wc[0], float(wc[1]), bool(wc[2]), Color(0.97, 0.95, 0.89, 1.0))
-
-	var east_cliffs: Array = [
-		[Vector2(47.2, 22.8),  5.8, false],
-		[Vector2(46.6, 31.8),  5.8, true],
-		[Vector2(46.8, 39.2),  5.8, false],
-	]
-	for ei in range(east_cliffs.size()):
-		var ec: Array = east_cliffs[ei]
-		_spawn_cliff_ridge_segment(border_root, "SunmeadowEastCliff_%02d" % ei, ec[0], float(ec[1]), bool(ec[2]), Color(0.97, 0.95, 0.89, 1.0))
-	# Continue the mossy rock cliff cleanly around the unwalkable SE corner (leaving central-south clear for the future South Route!)
+	# 4. Continue the horizontal mossy rock cliff cleanly along the unwalkable SE southern edge (leaving central-south open for the future South Route!)
 	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_00", Vector2(39.4, 38.6), 5.8, false, Color(0.96, 0.94, 0.88, 1.0))
 	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_01", Vector2(28.4, 39.4), 5.6, true,  Color(0.95, 0.93, 0.87, 1.0))
 	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_02", Vector2(17.6, 39.8), 5.5, false, Color(0.95, 0.93, 0.87, 1.0))
@@ -1614,14 +1765,14 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 	_spawn_hd_trail_lantern(props_root, "SouthLamp_RoadWest",    Vector2(-3.3, 32.5),  false)
 	_spawn_hd_trail_lantern(props_root, "SouthLamp_RoadEast",    Vector2(3.6, 33.8),   true)
 
-	# 5. Register clickable West & East Gatehouses + Trailhead Signposts (Quest-Gate-Ready!)
+	# 5. Register clickable West & East Woodland Trailheads + Signposts (in addition to seamless walk-through auto-loading!)
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "sunmeadow_west_gate_arch",
-		"label": "Pass Through West Gate -> Route 2: Willowmist Riverway",
-		"pos_xz": west_gate_xz,
+		"label": "Follow West Trail -> Route 2: Willowmist Riverway",
+		"pos_xz": west_pass_xz,
 		"walk_xz": Vector2(-44.0, -0.75),
-		"ring_xz": west_gate_xz,
+		"ring_xz": west_pass_xz,
 		"click_radius": 3.8,
 		"target_zone": "route2_willowmist_riverway",
 		"spawn_pos": Vector3(37.6, 0.0, 1.8),
@@ -1642,10 +1793,10 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "sunmeadow_east_gate_arch",
-		"label": "Pass Through East Gate -> Route 3: Amberleaf Foothills",
-		"pos_xz": east_gate_xz,
+		"label": "Follow East Trail -> Route 3: Amberleaf Foothills",
+		"pos_xz": east_pass_xz,
 		"walk_xz": Vector2(44.2, -0.90),
-		"ring_xz": east_gate_xz,
+		"ring_xz": east_pass_xz,
 		"click_radius": 3.8,
 		"target_zone": "route3_amberleaf_foothills",
 		"spawn_pos": Vector3(-37.6, 0.0, 1.8),

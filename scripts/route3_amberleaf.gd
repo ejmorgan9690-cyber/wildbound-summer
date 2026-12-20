@@ -68,9 +68,9 @@ func _check_zone_gate_transitions() -> void:
 		return
 	if hud != null and hud._battle_active:
 		return
-	# Walk West right through the West Gatehouse Archway -> Return smoothly to Sunmeadow Village!
-	if player.global_position.x <= -40.8 and absf(player.global_position.z - 1.8) <= 3.5:
-		_transition_to_zone("sunmeadow_village", Vector3(38.2, 0.0, -0.90), "west")
+	# Walk West down the open West Woodland Trail -> Return smoothly to Sunmeadow Village!
+	if player.global_position.x <= -39.8 and absf(player.global_position.z - 1.8) <= 4.2:
+		_transition_to_zone("sunmeadow_village", Vector3(39.5, 0.0, -0.90), "west")
 
 func _load_r3_splat() -> void:
 	if _r3_splat_img != null:
@@ -137,6 +137,13 @@ func _sample_ground_y(x: float, z: float) -> float:
 	var north_hill := smoothstep(-6.0, -34.0, z) * smoothstep(-10.0, 26.0, x) * 1.45
 	var roll := 0.30 * sin(x * 0.085 - 0.3) * cos(z * 0.08 + 0.5) + 0.24 * cos(x * 0.055 + z * 0.065)
 	var h := roll * 0.50 + (edge_x * 1.10 + edge_z * 1.15) * (0.76 + 0.24 * sin(x * 0.12 + z * 0.13)) + north_hill
+
+	# Soft rolling grassy foothills framing the West & East continuing dirt trails!
+	if absf(x) > 40.0:
+		var road_z := 1.8 if x < 0.0 else -1.5
+		var hill_t := smoothstep(40.0, 58.0, absf(x))
+		var road_saddle := smoothstep(2.4, 8.8, absf(z - road_z))
+		h += hill_t * 2.65 * road_saddle * (0.86 + 0.18 * sin(x * 0.08 - z * 0.09))
 
 	# Gently level roads & Woodcutter's Rest Clearing so paths feel crisp & natural!
 	var sp := _sample_r3_splat(x, z)
@@ -324,19 +331,19 @@ func _spawn_r3_landmarks_and_gates() -> void:
 	if props_root == null:
 		return
 
-	# 1. West Option B Continuous Carved-Rock Hillside Archway (runs continuously North Cliffs -> South Cliffs!)
+	# 1. OPTION 1: Open Rolling Hills & Natural Woodland Pass on West (leads seamlessly back to Sunmeadow!)
 	var west_gate_xz := Vector2(-41.2, 1.8)
-	_spawn_side_gatehouse_arch(props_root, "R3WestGatehouse", west_gate_xz, 7.4, true, 41.2, 38.8, false, false)
+	_spawn_woodland_pass_border(props_root, "R3WestWoodlandPass", west_gate_xz, true, 40.0, 39.0, 4.6)
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "r3_west_gate_arch",
-		"label": "Pass Through West Gate -> Sunmeadow Village",
+		"label": "Follow West Trail -> Sunmeadow Village",
 		"pos_xz": west_gate_xz,
 		"walk_xz": Vector2(-39.6, 1.8),
 		"ring_xz": west_gate_xz,
 		"click_radius": 3.5,
 		"target_zone": "sunmeadow_village",
-		"spawn_pos": Vector3(38.2, 0.0, -0.90),
+		"spawn_pos": Vector3(39.5, 0.0, -0.90),
 		"facing": "west",
 	})
 	var west_sign_xz := Vector2(-36.8, -1.6)
@@ -350,14 +357,14 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		"ring_xz": west_sign_xz,
 		"click_radius": 2.0,
 		"target_zone": "sunmeadow_village",
-		"spawn_pos": Vector3(38.2, 0.0, -0.90),
+		"spawn_pos": Vector3(39.5, 0.0, -0.90),
 		"facing": "west",
 	})
 	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", _ensure_r3_off_road(Vector2(-36.0, 5.4), 0.90))
 
-	# 2. East Option B Continuous Carved-Rock Hillside Archway (runs continuously North Cliffs -> South Cliffs!)
+	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on East (toward future Embercrest Outpost!)
 	var east_gate_xz := Vector2(41.2, -1.5)
-	_spawn_side_gatehouse_arch(props_root, "R3EastGatehouse", east_gate_xz, 7.4, false, 38.2, 42.0, false, false)
+	_spawn_woodland_pass_border(props_root, "R3EastWoodlandPass", east_gate_xz, false, 38.0, 41.0, 4.6)
 	var east_sign_xz := Vector2(36.6, -4.8)
 	_spawn_r3_prop_sprite(props_root, "R3EastSignpost", "res://assets/sprites/prop-signpost.png", east_sign_xz, 2.05, false, 0.35)
 	for g_pair in [
@@ -367,13 +374,13 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		player.interactables.append({
 			"kind": "zone_gate",
 			"id": str(g_pair[0]),
-			"label": "Eastern Gatehouse -> Embercrest Outpost",
+			"label": "Eastern Trailhead -> Embercrest Outpost",
 			"pos_xz": g_pair[1],
 			"walk_xz": g_pair[2],
 			"ring_xz": g_pair[1],
 			"click_radius": float(g_pair[3]),
 			"preview_only": true,
-			"preview_title": "Eastern Gatehouse • Embercrest Outpost",
+			"preview_title": "Eastern Trailhead • Embercrest Outpost",
 			"preview_lines": [
 				"EAST: Embercrest Outpost & Sunstone Ridge (Coming in a future chapter — some gates will unlock after completing quests or defeating gatekeepers!)",
 				"WEST: Sunmeadow Village  •  NORTH: Foothill Mining Pocket  •  SOUTH: Sunlit Meadow Loop",
@@ -617,14 +624,12 @@ func _spawn_r3_timber_forest() -> void:
 			for bx in back_xs:
 				_spawn_cliff_ridge_segment(rim_root, "R3CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -47.8), 7.0, (int(bx) % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
 
-	# West & East continuous rocky cliff walls are now seamlessly built into BOTH Option B side archways!
-
-	# Lush distant foothill forest backdrop beyond ALL 4 borders!
+	# Lush distant foothill forest backdrop beyond ALL 4 borders (ZERO vertical side rock slabs!)
 	_spawn_distant_horizon_woods(rim_root, {
 		"seed": 73019,
 		"inner_rect": Rect2(-46.5, -45.5, 93.0, 91.5),
 		"outer_rect": Rect2(-74.0, -72.0, 148.0, 144.0),
-		"clear_z_roads": [Vector2(1.8, 5.2), Vector2(-1.5, 5.2)],
+		"clear_z_roads": [Vector2(1.8, 7.8), Vector2(-1.5, 7.8)],
 	})
 
 func _spawn_r3_harvest_nodes() -> void:

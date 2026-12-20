@@ -89,9 +89,9 @@ func _check_zone_gate_transitions() -> void:
 		return
 	if hud != null and hud._battle_active:
 		return
-	# Walk East right through the East Gatehouse Archway -> Return smoothly to Sunmeadow Village!
-	if player.global_position.x >= 40.8 and absf(player.global_position.z - 1.8) <= 3.5:
-		_transition_to_zone("sunmeadow_village", Vector3(-37.8, 0.0, -0.75), "east")
+	# Walk East down the open East Woodland Trail -> Return smoothly to Sunmeadow Village!
+	if player.global_position.x >= 39.8 and absf(player.global_position.z - 1.8) <= 4.2:
+		_transition_to_zone("sunmeadow_village", Vector3(-39.5, 0.0, -0.75), "east")
 
 func _load_r2_splat() -> void:
 	if _r2_splat_img != null:
@@ -181,6 +181,13 @@ func _sample_ground_y(x: float, z: float) -> float:
 	var edge_z := smoothstep(26.0, 46.0, absf(z))
 	var roll := 0.24 * sin(x * 0.08 + 0.4) * cos(z * 0.09 - 0.2) + 0.18 * cos(x * 0.05 + z * 0.06)
 	var h := roll * 0.45 + (edge_x * 0.72 + edge_z * 1.05) * (0.75 + 0.25 * sin(x * 0.13 + z * 0.11))
+
+	# Soft rolling grassy hills framing the East & West continuing dirt trails!
+	if absf(x) > 40.0:
+		var road_z := 1.8 if x > 0.0 else -2.0
+		var hill_t := smoothstep(40.0, 58.0, absf(x))
+		var road_saddle := smoothstep(2.4, 8.8, absf(z - road_z))
+		h += hill_t * 2.55 * road_saddle * (0.86 + 0.18 * sin(x * 0.08 + z * 0.09))
 
 	# Gently level roads, camp clearing & bridge landings so trails feel smooth and graded!
 	var sp := _sample_r2_splat(x, z)
@@ -568,19 +575,19 @@ func _spawn_r2_landmarks_and_gates() -> void:
 	if props_root == null:
 		return
 
-	# 1. East Option B Continuous Carved-Rock Hillside Archway (runs North Cliffs -> East Gate -> North Riverbank!)
+	# 1. OPTION 1: Open Rolling Hills & Natural Woodland Pass on East (dirt road leads seamlessly back into Sunmeadow!)
 	var east_gate_xz := Vector2(41.2, 1.8)
-	_spawn_side_gatehouse_arch(props_root, "R2EastGatehouse", east_gate_xz, 7.4, false, 40.8, 12.2, false, true)
+	_spawn_woodland_pass_border(props_root, "R2EastWoodlandPass", east_gate_xz, false, 40.0, 39.0, 4.6, 21.5)
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "r2_east_gate_arch",
-		"label": "Pass Through East Gate -> Sunmeadow Village",
+		"label": "Follow East Trail -> Sunmeadow Village",
 		"pos_xz": east_gate_xz,
 		"walk_xz": Vector2(39.6, 1.8),
 		"ring_xz": east_gate_xz,
 		"click_radius": 3.5,
 		"target_zone": "sunmeadow_village",
-		"spawn_pos": Vector3(-37.8, 0.0, -0.75),
+		"spawn_pos": Vector3(-39.5, 0.0, -0.75),
 		"facing": "east",
 	})
 	var east_sign_xz := Vector2(36.8, -1.6)
@@ -594,14 +601,14 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		"ring_xz": east_sign_xz,
 		"click_radius": 2.0,
 		"target_zone": "sunmeadow_village",
-		"spawn_pos": Vector3(-37.8, 0.0, -0.75),
+		"spawn_pos": Vector3(-39.5, 0.0, -0.75),
 		"facing": "east",
 	})
 	_spawn_r2_trail_lantern(props_root, "R2Lamp_East", Vector2(36.2, 5.2))
 
-	# 2. West Option B Continuous Carved-Rock Hillside Archway (runs South Riverbank -> West Gate -> South Cliffs!)
+	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on West (toward future Willowbrook Crossing!)
 	var west_gate_xz := Vector2(-41.2, -2.0)
-	_spawn_side_gatehouse_arch(props_root, "R2WestGatehouse", west_gate_xz, 7.4, true, 6.8, 41.8, true, false)
+	_spawn_woodland_pass_border(props_root, "R2WestWoodlandPass", west_gate_xz, true, 39.0, 40.0, 4.6, -16.0)
 	var west_sign_xz := Vector2(-36.6, -5.2)
 	_spawn_r2_prop_sprite(props_root, "R2WestSignpost", "res://assets/sprites/prop-signpost.png", west_sign_xz, 2.05, true, 0.35)
 	for g_pair in [
@@ -611,13 +618,13 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		player.interactables.append({
 			"kind": "zone_gate",
 			"id": str(g_pair[0]),
-			"label": "Western Gatehouse -> Willowbrook Crossing",
+			"label": "Western Trailhead -> Willowbrook Crossing",
 			"pos_xz": g_pair[1],
 			"walk_xz": g_pair[2],
 			"ring_xz": g_pair[1],
 			"click_radius": float(g_pair[3]),
 			"preview_only": true,
-			"preview_title": "Western Gatehouse • Willowbrook Crossing",
+			"preview_title": "Western Trailhead • Willowbrook Crossing",
 			"preview_lines": [
 				"WEST: Willowbrook Crossing & Misty Marshlands (Coming in a future chapter — some passages will unlock through story quests and rival battles!)",
 				"EAST: Sunmeadow Village  •  CENTER: Willowmist Wooden Bridge & River Fishing Spots",
@@ -859,28 +866,12 @@ func _spawn_r2_timber_forest() -> void:
 			for bx in back_xs:
 				_spawn_cliff_ridge_segment(rim_root, "R2CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -47.8), 7.0, (int(bx) % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
 
-	# Far-Bank Cliff Segments only (Gatehouse-side North-South rocky ridges are built seamlessly into the Option B side archways!)
-	var w_cliffs: Array = [
-		[Vector2(-46.6, -35.5), 5.8, false],
-		[Vector2(-46.2, -26.5), 5.8, true],
-	]
-	for wi in range(w_cliffs.size()):
-		var wc: Array = w_cliffs[wi]
-		_spawn_cliff_ridge_segment(rim_root, "R2Cliff_W_%02d" % wi, wc[0], float(wc[1]), bool(wc[2]), Color(0.96, 0.94, 0.88, 1.0))
-	var e_cliffs: Array = [
-		[Vector2(46.8, 31.5),  5.8, false],
-		[Vector2(46.8, 38.5),  5.8, true],
-	]
-	for ei in range(e_cliffs.size()):
-		var ec: Array = e_cliffs[ei]
-		_spawn_cliff_ridge_segment(rim_root, "R2Cliff_E_%02d" % ei, ec[0], float(ec[1]), bool(ec[2]), Color(0.96, 0.94, 0.88, 1.0))
-
-	# Lush distant woodland & willow riverbank backdrop beyond ALL 4 borders!
+	# Lush distant woodland & willow riverbank backdrop beyond ALL 4 borders (ZERO vertical side rock slabs!)
 	_spawn_distant_horizon_woods(rim_root, {
 		"seed": 62041,
 		"inner_rect": Rect2(-46.5, -45.5, 93.0, 91.5),
 		"outer_rect": Rect2(-74.0, -72.0, 148.0, 144.0),
-		"clear_z_roads": [Vector2(1.8, 5.2), Vector2(-2.0, 5.2)],
+		"clear_z_roads": [Vector2(1.8, 7.8), Vector2(-2.0, 7.8)],
 		"west_river_z": -16.0,
 		"east_river_z": 21.5,
 	})
