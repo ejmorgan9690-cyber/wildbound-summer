@@ -98,6 +98,7 @@ var _tex_deer_walk: Texture2D = null
 var _tree_magic_fx: Array[Dictionary] = []
 var _chimney_smoke_nodes: Array[CPUParticles3D] = []
 var _firefly_glow_tex: ImageTexture = null
+var _lantern_glow_tex: ImageTexture = null
 var _wildlife_root: Node3D = null
 var _fish_jump_timer: float = 2.6
 var _frog_ribbit_cd: float = 0.0
@@ -441,6 +442,116 @@ func _transition_to_zone(target_zone_id: String, spawn_pos: Vector3, facing: Str
 	# Pop up the official Wildbound Key-Art Loading Screen immediately & threaded-load the destination zone!
 	GameState.transition_to_zone_with_loading(target_zone_id, spawn_pos, facing)
 
+func _get_lantern_glow_tex() -> ImageTexture:
+	if _lantern_glow_tex != null:
+		return _lantern_glow_tex
+	const SZ := 64
+	var img := Image.create(SZ, SZ, false, Image.FORMAT_RGBA8)
+	var half := float(SZ) * 0.5
+	for py in range(SZ):
+		for px in range(SZ):
+			var dx := (float(px) + 0.5 - half) / half
+			var dy := (float(py) + 0.5 - half) / half
+			var d := sqrt(dx * dx + dy * dy)
+			var a := clampf(pow(maxf(0.0, 1.0 - d), 2.35), 0.0, 1.0)
+			var r := lerpf(1.0, 1.0, a)
+			var g := lerpf(0.68, 0.94, a)
+			var b := lerpf(0.24, 0.62, a)
+			img.set_pixel(px, py, Color(r, g, b, a * 0.62))
+	_lantern_glow_tex = ImageTexture.create_from_image(img)
+	return _lantern_glow_tex
+
+func _create_soft_lantern_glow_sprite(parent: Node3D, local_pos: Vector3, world_size: float = 0.90) -> Sprite3D:
+	var sp := Sprite3D.new()
+	sp.name = "SoftLanternGlow"
+	sp.texture = _get_lantern_glow_tex()
+	sp.centered = true
+	sp.pixel_size = world_size / 64.0
+	sp.position = local_pos
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = false
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = sp.texture
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	sp.material_override = mat
+	parent.add_child(sp)
+	return sp
+
+func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2) -> Node3D:
+	var tex := GameState.load_crisp_tex("res://assets/sprites/prop-lamp-25d.png")
+	if tex == null:
+		return null
+	var world_h := 3.05
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = tex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.position = Vector3(0.0, -0.05, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.38
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 2
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.28
+	cyl.height = 2.6
+	cs.shape = cyl
+	cs.position = Vector3(0.0, 1.3, 0.0)
+	sb.add_child(cs)
+	holder.add_child(sb)
+
+	# Compute exact candle glass center in 3D space (candleUV = (0.800, 0.281) of prop-lamp-25d.png!)
+	var lx_px := 0.800 * float(tex.get_width())
+	var ly_px := (1.0 - 0.281) * float(tex.get_height())
+	var local_pt := Vector3((sp.offset.x + lx_px) * sp.pixel_size, (sp.offset.y + ly_px) * sp.pixel_size, 0.0)
+	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
+	var glow_local := holder.to_local(sp.to_global(local_pt) + cam_ray * 0.14)
+
+	var halo := _create_soft_lantern_glow_sprite(holder, glow_local, 0.96)
+	halo.visible = false
+
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(1.0, 0.78, 0.40)
+	lt.light_energy = 0.0
+	lt.omni_range = 9.0
+	lt.position = glow_local + Vector3(0.0, 0.06, 0.55)
+	lt.shadow_enabled = false
+	holder.add_child(lt)
+
+	_street_lamps.append({
+		"light": lt,
+		"halo": halo,
+		"dusk_e": 1.75,
+		"night_e": 3.25,
+		"phase": pos_xz.x * 0.41 + pos_xz.y * 0.29,
+	})
+	return holder
+
 func _spawn_cliff_ridge_segment(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float, flip_h: bool = false, tint: Color = Color(0.98, 0.95, 0.89, 1.0)) -> Node3D:
 	var ctex := GameState.load_crisp_tex("res://assets/sprites/prop-mossy-cliff-ridge.png")
 	if ctex == null:
@@ -524,23 +635,8 @@ func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 		var world_pt := sp.to_global(local_pt) + cam_ray * 0.16
 		var local_h := holder.to_local(world_pt)
 
-		var halo := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.24
-		sm.height = 0.48
-		halo.mesh = sm
-		var hmat := StandardMaterial3D.new()
-		hmat.albedo_color = Color(1.0, 0.88, 0.48, 0.78)
-		hmat.emission_enabled = true
-		hmat.emission = Color(1.0, 0.78, 0.34)
-		hmat.emission_energy_multiplier = 2.0
-		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		halo.material_override = hmat
-		halo.position = local_h
-		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var halo := _create_soft_lantern_glow_sprite(holder, local_h, 0.92)
 		halo.visible = false
-		holder.add_child(halo)
 
 		var lt := OmniLight3D.new()
 		lt.light_color = Color(1.0, 0.78, 0.40)
@@ -739,21 +835,8 @@ func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 		cage.position = Vector3(0.0, ly + 0.08, lz)
 		holder.add_child(cage)
 
-		var halo := MeshInstance3D.new()
-		var sm := SphereMesh.new(); sm.radius = 0.22; sm.height = 0.44
-		halo.mesh = sm
-		var hmat := StandardMaterial3D.new()
-		hmat.albedo_color = Color(1.0, 0.88, 0.48, 0.86)
-		hmat.emission_enabled = true
-		hmat.emission = Color(1.0, 0.78, 0.34)
-		hmat.emission_energy_multiplier = 2.2
-		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		halo.material_override = hmat
-		halo.position = Vector3(0.0, ly + 0.06, lz)
-		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var halo := _create_soft_lantern_glow_sprite(holder, Vector3(0.0, ly + 0.06, lz), 0.86)
 		halo.visible = false
-		holder.add_child(halo)
 
 		var lt := OmniLight3D.new()
 		lt.light_color = Color(1.0, 0.78, 0.40)
@@ -1603,23 +1686,38 @@ func _cache_occluders_and_lamps() -> void:
 						"half_w": w_world * 0.34, "depth_z": h_world * 0.72, "cur_tr": 0.0,
 					})
 
-	# Cache all 10 Market Square streetlamp lights & attach animated storybook lantern flames for Dusk/Night!
+	# Cache all 10 Market Square streetlamp lights & upgrade to HD lantern sprite + soft radial centered candle glow!
 	var plaza := get_node_or_null("MarketSquare")
 	var play_cam := get_node_or_null("GameplayCamera") as Camera3D
+	var hd_lamp_tex := GameState.load_crisp_tex("res://assets/sprites/prop-lamp-25d.png")
 	if plaza:
 		for i in range(10):
 			var lnode := plaza.get_node_or_null("Lamp%d" % i)
 			if lnode:
-				var halo := lnode.get_node_or_null("LampFlameHalo") as MeshInstance3D
-				var lamp_fire: Node3D = null
-				if halo != null:
-					lamp_fire = StorybookFireScript.create("lantern", 1.15, 0.0, play_cam)
-					lnode.add_child(lamp_fire)
-					lamp_fire.position = halo.position + Vector3(0.0, 0.06, 0.14)
-					lamp_fire.visible = false
+				var lsp := lnode.get_node_or_null("Sprite") as Sprite3D
+				if lsp != null and hd_lamp_tex != null:
+					lsp.texture = hd_lamp_tex
+					lsp.centered = false
+					lsp.pixel_size = 3.0 / maxf(1.0, float(hd_lamp_tex.get_height()))
+					lsp.offset = Vector2(-float(hd_lamp_tex.get_width()) * 0.5, 0.0)
+					lsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				var old_halo := lnode.get_node_or_null("LampFlameHalo") as MeshInstance3D
+				if old_halo != null:
+					old_halo.visible = false
+				var flip_sign := -1.0 if (lsp != null and lsp.flip_h) else 1.0
+				var candle_pos := Vector3(0.327 * flip_sign, 2.08, 0.14)
+				var soft_halo := _create_soft_lantern_glow_sprite(lnode, candle_pos, 0.92)
+				soft_halo.visible = false
+				var lamp_fire: Node3D = StorybookFireScript.create("lantern", 1.05, 0.0, play_cam)
+				lnode.add_child(lamp_fire)
+				lamp_fire.position = candle_pos + Vector3(0.0, 0.02, 0.08)
+				lamp_fire.visible = false
+				var lt := lnode.get_node_or_null("LampGlowLight") as OmniLight3D
+				if lt != null:
+					lt.position = candle_pos + Vector3(0.0, 0.05, 0.45)
 				_street_lamps.append({
-					"light": lnode.get_node_or_null("LampGlowLight") as OmniLight3D,
-					"halo": halo,
+					"light": lt,
+					"halo": soft_halo,
 					"fire": lamp_fire,
 					"dusk_e": 1.65,
 					"night_e": 3.10,
@@ -3360,7 +3458,7 @@ func _apply_time_of_day() -> void:
 	var lamp_on := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night")
 	for ldata in _street_lamps:
 		var lt: OmniLight3D = ldata["light"]
-		var hl: MeshInstance3D = ldata["halo"]
+		var hl: Node3D = ldata["halo"]
 		var lf: Node3D = ldata.get("fire", null)
 		var target_e := 0.0
 		if GameState.time_of_day == "dusk":
@@ -3787,13 +3885,21 @@ func _update_living_npcs(delta: float, t: float) -> void:
 				_set_npc_walk_frame(ag, str(ag["dir4"]), 1)
 		else:
 			var steer := diff.normalized()
-			# Obstacle repulsion (benches, fountain, waystone, stalls, notice board) + NPC-to-NPC & Player separation!
-			for obs in NPC_OBSTACLES:
-				var op := Vector2(obs.x, obs.y)
-				var dv := cur - op
-				var dl := dv.length()
-				if dl < obs.z and dl > 0.001:
-					steer += (dv / dl) * ((obs.z - dl) / obs.z) * 2.4
+			# Obstacle repulsion (Sunmeadow plaza props only in village + active campfires on all routes) + NPC & Player separation!
+			if _is_sunmeadow_village():
+				for obs in NPC_OBSTACLES:
+					var op := Vector2(obs.x, obs.y)
+					var dv := cur - op
+					var dl := dv.length()
+					if dl < obs.z and dl > 0.001:
+						steer += (dv / dl) * ((obs.z - dl) / obs.z) * 2.4
+			for cf_key in _campfires.keys():
+				var cf: Dictionary = _campfires[cf_key]
+				var cf_pos: Vector2 = cf.get("pos_xz", Vector2.ZERO)
+				var dvf := cur - cf_pos
+				var dlf := dvf.length()
+				if dlf < 1.65 and dlf > 0.001:
+					steer += (dvf / dlf) * ((1.65 - dlf) / 1.65) * 2.6
 			for j in range(_npc_agents.size()):
 				if i == j: continue
 				var on: Node3D = _npc_agents[j]["node"]

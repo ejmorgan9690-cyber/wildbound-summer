@@ -558,31 +558,31 @@ const CAMPFIRE_FUEL_DB: Dictionary = {
 }
 
 const COOKING_RECIPES: Array[Dictionary] = [
-	{"id": "cooked_minnow_skewer",    "name": "Pan-Seared Minnow Skewer",   "category": "fish", "min_level": 1,  "no_burn_level": 18, "xp": 28,  "cook_s": 1.65, "ingredients": {"sunmeadow_minnow": 1}, "summary": "Restores 25 HP to lead Wildkin • 7 G"},
-	{"id": "cooked_sunberry_jam",     "name": "Sunberry Campfire Jam",      "category": "buff", "min_level": 5,  "no_burn_level": 22, "xp": 36,  "cook_s": 1.75, "ingredients": {"sunberries": 2}, "summary": "Restores 35 HP to lead Wildkin • 16 G"},
-	{"id": "cooked_herb_perch",       "name": "Herb-Crusted Perch",         "category": "fish", "min_level": 8,  "no_burn_level": 26, "xp": 44,  "cook_s": 1.80, "ingredients": {"brook_perch": 1}, "summary": "Restores 45 HP to lead Wildkin • 13 G"},
-	{"id": "cooked_sunapple_pie",     "name": "Warm Sunapple Pie",          "category": "buff", "min_level": 14, "no_burn_level": 32, "xp": 58,  "cook_s": 1.90, "ingredients": {"crisp_sunapple": 1, "sunberries": 1}, "summary": "Restores 62 HP to lead Wildkin • 28 G"},
-	{"id": "cooked_roast_trout",      "name": "Hearth-Roasted Trout",       "category": "fish", "min_level": 18, "no_burn_level": 36, "xp": 68,  "cook_s": 1.95, "ingredients": {"silver_trout": 1}, "summary": "Restores 68 HP to lead Wildkin • 22 G"},
-	{"id": "cooked_chanterelle_stew", "name": "Woodland Chanterelle Stew",  "category": "buff", "min_level": 24, "no_burn_level": 44, "xp": 86,  "cook_s": 2.05, "ingredients": {"woodland_chanterelle": 2}, "summary": "BUFF (5m): +12% Fishing Bite & Trophy Odds • 42 G"},
-	{"id": "cooked_honey_bass",       "name": "Honey-Glazed Bass",          "category": "fish", "min_level": 28, "no_burn_level": 48, "xp": 95,  "cook_s": 2.05, "ingredients": {"largemouth_bass": 1}, "summary": "Restores 95 HP to lead Wildkin • 34 G"},
-	{"id": "cooked_silvermint_tea",   "name": "Silvermint Focus Tea",       "category": "buff", "min_level": 34, "no_burn_level": 54, "xp": 118, "cook_s": 2.10, "ingredients": {"silvermint_leaf": 2}, "summary": "BUFF (5m): +12% Woodcutting & Harvesting Speed • 60 G"},
-	{"id": "cooked_golden_carp",      "name": "Golden Carp Fillet",         "category": "fish", "min_level": 40, "no_burn_level": 60, "xp": 132, "cook_s": 2.15, "ingredients": {"golden_carp": 1}, "summary": "Restores 125 HP to lead Wildkin • 50 G"},
-	{"id": "cooked_lavender_elixir",  "name": "Golden Lavender Elixir",     "category": "buff", "min_level": 46, "no_burn_level": 66, "xp": 158, "cook_s": 2.20, "ingredients": {"golden_lavender": 1, "blossom_peach": 1}, "summary": "BUFF (5m): +15% Harvesting Double & Rare Find • 92 G"},
-	{"id": "cooked_smoked_pike",      "name": "Smoked River Pike",          "category": "fish", "min_level": 52, "no_burn_level": 72, "xp": 175, "cook_s": 2.25, "ingredients": {"river_pike": 1}, "summary": "Restores 155 HP to lead Wildkin • 68 G"},
-	{"id": "cooked_glowcap_broth",    "name": "Glowcap Miner's Broth",      "category": "buff", "min_level": 58, "no_burn_level": 78, "xp": 208, "cook_s": 2.30, "ingredients": {"twilight_glowcap": 2}, "summary": "BUFF (5m): +15% Mining Speed & Uncut Gem Odds • 145 G"},
-	{"id": "cooked_catfish_platter",  "name": "Blackened Catfish Platter",  "category": "fish", "min_level": 64, "no_burn_level": 84, "xp": 225, "cook_s": 2.35, "ingredients": {"channel_catfish": 1}, "summary": "Restores 195 HP to lead Wildkin • 96 G"},
-	{"id": "cooked_starberry_tart",   "name": "Starberry Blossom Tart",     "category": "buff", "min_level": 72, "no_burn_level": 90, "xp": 275, "cook_s": 2.40, "ingredients": {"starberry": 1, "blossom_peach": 1}, "summary": "Full Lead Heal + BUFF (6m): +12% Gathering XP • 190 G"},
-	{"id": "cooked_cedar_salmon",     "name": "Cedar-Planked Salmon",       "category": "fish", "min_level": 76, "no_burn_level": 93, "xp": 285, "cook_s": 2.45, "ingredients": {"crimson_salmon": 1}, "summary": "Restores 240 HP to lead Wildkin • 130 G"},
-	{"id": "cooked_sturgeon_feast",   "name": "Royal Solara Sturgeon Feast","category": "fish", "min_level": 90, "no_burn_level": 99, "xp": 440, "cook_s": 2.60, "ingredients": {"solara_sturgeon": 1, "aetherbloom_petal": 1}, "summary": "Full Party Heal + BUFF (8m): +15% ALL Gathering Skills • 310 G"},
+	{"id": "cooked_minnow_skewer",    "name": "Pan-Seared Minnow Skewer",   "category": "fish", "min_level": 1,  "no_burn_level": 18, "xp": 28,  "cook_s": 1.65, "ingredients": {"sunmeadow_minnow": 1}, "summary": "Holdable Auto-Heal (+25 HP at ≤50% HP) or Use on any Wildkin • 7 G"},
+	{"id": "cooked_sunberry_jam",     "name": "Sunberry Campfire Jam",      "category": "buff", "min_level": 5,  "no_burn_level": 22, "xp": 36,  "cook_s": 1.75, "ingredients": {"sunberries": 2}, "summary": "Holdable Auto-Heal (+35 HP at ≤50% HP) or Use on any Wildkin • 16 G"},
+	{"id": "cooked_herb_perch",       "name": "Herb-Crusted Perch",         "category": "fish", "min_level": 8,  "no_burn_level": 26, "xp": 44,  "cook_s": 1.80, "ingredients": {"brook_perch": 1}, "summary": "Holdable Auto-Heal (+45 HP at ≤50% HP) or Use on any Wildkin • 13 G"},
+	{"id": "cooked_sunapple_pie",     "name": "Warm Sunapple Pie",          "category": "buff", "min_level": 14, "no_burn_level": 32, "xp": 58,  "cook_s": 1.90, "ingredients": {"crisp_sunapple": 1, "sunberries": 1}, "summary": "Holdable Auto-Heal (+62 HP at ≤50% HP) or Use on any Wildkin • 28 G"},
+	{"id": "cooked_roast_trout",      "name": "Hearth-Roasted Trout",       "category": "fish", "min_level": 18, "no_burn_level": 36, "xp": 68,  "cook_s": 1.95, "ingredients": {"silver_trout": 1}, "summary": "Holdable Auto-Heal (+68 HP at ≤50% HP) or Use on any Wildkin • 22 G"},
+	{"id": "cooked_chanterelle_stew", "name": "Woodland Chanterelle Stew",  "category": "buff", "min_level": 24, "no_burn_level": 44, "xp": 86,  "cook_s": 2.05, "ingredients": {"woodland_chanterelle": 2}, "summary": "Turn Meal: +55 HP to any Wildkin + BUFF (5m): +12% Fishing • 42 G"},
+	{"id": "cooked_honey_bass",       "name": "Honey-Glazed Bass",          "category": "fish", "min_level": 28, "no_burn_level": 48, "xp": 95,  "cook_s": 2.05, "ingredients": {"largemouth_bass": 1}, "summary": "Holdable Auto-Heal (+95 HP at ≤50% HP) or Use on any Wildkin • 34 G"},
+	{"id": "cooked_silvermint_tea",   "name": "Silvermint Focus Tea",       "category": "buff", "min_level": 34, "no_burn_level": 54, "xp": 118, "cook_s": 2.10, "ingredients": {"silvermint_leaf": 2}, "summary": "Turn Drink: +45 HP to any Wildkin + BUFF (5m): +12% WC & Harvest • 60 G"},
+	{"id": "cooked_golden_carp",      "name": "Golden Carp Fillet",         "category": "fish", "min_level": 40, "no_burn_level": 60, "xp": 132, "cook_s": 2.15, "ingredients": {"golden_carp": 1}, "summary": "Turn Meal: Restores 125 HP to any chosen Wildkin • 50 G"},
+	{"id": "cooked_lavender_elixir",  "name": "Golden Lavender Elixir",     "category": "buff", "min_level": 46, "no_burn_level": 66, "xp": 158, "cook_s": 2.20, "ingredients": {"golden_lavender": 1, "blossom_peach": 1}, "summary": "Turn Drink: +60 HP to any Wildkin + BUFF (5m): +15% Harvest • 92 G"},
+	{"id": "cooked_smoked_pike",      "name": "Smoked River Pike",          "category": "fish", "min_level": 52, "no_burn_level": 72, "xp": 175, "cook_s": 2.25, "ingredients": {"river_pike": 1}, "summary": "Turn Meal: Restores 155 HP to any chosen Wildkin • 68 G"},
+	{"id": "cooked_glowcap_broth",    "name": "Glowcap Miner's Broth",      "category": "buff", "min_level": 58, "no_burn_level": 78, "xp": 208, "cook_s": 2.30, "ingredients": {"twilight_glowcap": 2}, "summary": "Turn Drink: +75 HP to any Wildkin + BUFF (5m): +15% Mining • 145 G"},
+	{"id": "cooked_catfish_platter",  "name": "Blackened Catfish Platter",  "category": "fish", "min_level": 64, "no_burn_level": 84, "xp": 225, "cook_s": 2.35, "ingredients": {"channel_catfish": 1}, "summary": "Turn Meal: Restores 195 HP to any chosen Wildkin • 96 G"},
+	{"id": "cooked_starberry_tart",   "name": "Starberry Blossom Tart",     "category": "buff", "min_level": 72, "no_burn_level": 90, "xp": 275, "cook_s": 2.40, "ingredients": {"starberry": 1, "blossom_peach": 1}, "summary": "Turn Meal: Full Heal on any Wildkin + BUFF (6m): +12% Gathering XP • 190 G"},
+	{"id": "cooked_cedar_salmon",     "name": "Cedar-Planked Salmon",       "category": "fish", "min_level": 76, "no_burn_level": 93, "xp": 285, "cook_s": 2.45, "ingredients": {"crimson_salmon": 1}, "summary": "Turn Meal: Restores 240 HP to any chosen Wildkin • 130 G"},
+	{"id": "cooked_sturgeon_feast",   "name": "Royal Solara Sturgeon Feast","category": "fish", "min_level": 90, "no_burn_level": 99, "xp": 440, "cook_s": 2.60, "ingredients": {"solara_sturgeon": 1, "aetherbloom_petal": 1}, "summary": "Turn Feast: Full Party Heal + BUFF (8m): +15% ALL Gathering Skills • 310 G"},
 ]
 
 const ITEMS_DB: Dictionary = {
 	"aether_prism": {"name": "Aether Prism", "desc": "Binds wild Wildkin in battle.", "price": 25, "sell": 10, "kind": "prism"},
-	"herb_tonic": {"name": "Herb Tonic", "desc": "Restores 35 HP to a Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
-	"super_tonic": {"name": "Super Tonic", "desc": "Restores 90 HP to a Wildkin.", "price": 55, "sell": 22, "kind": "heal", "heal": 90},
-	"crisp_sunapple": {"name": "Crisp Sunapple", "desc": "Equip/Use: Restores 18 HP automatically below 50% HP.", "price": 18, "sell": 7, "kind": "berry", "heal": 18, "harvest_produce": true},
-	"blossom_peach": {"name": "Sweet Blossom Peach", "desc": "Equip/Use: Restores 40 HP automatically below 50% HP.", "price": 45, "sell": 18, "kind": "berry", "heal": 40, "harvest_produce": true},
-	"sunberry_tart": {"name": "Sunberry Tart", "desc": "Warm bakery treat restoring 50 HP.", "price": 32, "sell": 12, "kind": "heal", "heal": 50},
+	"herb_tonic": {"name": "Herb Tonic", "desc": "Turn Use: Restores 35 HP to any chosen Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
+	"super_tonic": {"name": "Super Tonic", "desc": "Turn Use: Restores 90 HP to any chosen Wildkin.", "price": 55, "sell": 22, "kind": "heal", "heal": 90},
+	"crisp_sunapple": {"name": "Crisp Sunapple", "desc": "Holdable or Use: Restores 18 HP (auto-eats in battle at ≤50% HP).", "price": 18, "sell": 7, "kind": "berry", "heal": 18, "holdable": true, "harvest_produce": true},
+	"blossom_peach": {"name": "Sweet Blossom Peach", "desc": "Holdable or Use: Restores 40 HP (auto-eats in battle at ≤50% HP).", "price": 45, "sell": 18, "kind": "berry", "heal": 40, "holdable": true, "harvest_produce": true},
+	"sunberry_tart": {"name": "Sunberry Tart", "desc": "Holdable or Use: Warm bakery treat restoring 50 HP (auto-eats at ≤50% HP).", "price": 32, "sell": 12, "kind": "heal", "heal": 50, "holdable": true},
 	# Quest & 20 Progressive Fishing Rods (Lv. 1 -> Lv. 95, major driver of higher-level fish & Trophy odds!)
 	"brass_reel": {"name": "Heirloom Brass Reel", "desc": "Angler Barnaby's lost brass fishing reel. Return it to him by the West Riverbank!", "price": 0, "sell": 0, "kind": "quest"},
 	"reed_rod": {"name": "Reed Fishing Rod", "desc": "Tier 1 Rod (Lv. 1) — Starter river rod. Unlocks fishing across Solara's waters.", "price": 0, "sell": 0, "kind": "tool", "min_fishing_level": 1, "unique_tool": true},
@@ -677,12 +677,12 @@ const ITEMS_DB: Dictionary = {
 	"celestial_sickle":     {"name": "Celestial Moon Sickle",      "desc": "Tier 19 Sickle (Lv. 90) — Orbiting starlight aura • 2.16x harvest speed, +38% double yield.", "price": 50000, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 90, "unique_tool": true},
 	"solara_apex_sickle":   {"name": "Solara Apex Sickle",         "desc": "Tier 20 Sickle (Lv. 95) — APEX PASSIVE: 2.25x harvest speed, +42% double yield & +11.5% Rare Find odds (15% total)!", "price": 64000, "sell": 0, "kind": "tool", "tool_kind": "harvesting_sickle", "min_harvesting_level": 95, "unique_tool": true},
 	# 7 New Harvested Botanicals, Berries & Mushrooms (plus Crisp Sunapple & Blossom Peach!)
-	"sunberries":           {"name": "Sunberries",           "desc": "Sweet meadow berries — restores 12 HP to a Wildkin or sells to Herbalist Bram.", "price": 10, "sell": 5, "kind": "berry", "heal": 12, "harvest_produce": true},
+	"sunberries":           {"name": "Sunberries",           "desc": "Holdable or Use: Sweet meadow berries restoring 12 HP (auto-eats at ≤50% HP).", "price": 10, "sell": 5, "kind": "berry", "heal": 12, "holdable": true, "harvest_produce": true},
 	"woodland_chanterelle": {"name": "Woodland Chanterelle", "desc": "Golden forest mushrooms prized by village cooks and Herbalist Bram.", "price": 22, "sell": 11, "kind": "harvest", "harvest_produce": true},
 	"silvermint_leaf":      {"name": "Silvermint Leaf",      "desc": "Fragrant silvery-green riverside herbs valued for soothing tonics.", "price": 36, "sell": 18, "kind": "harvest", "harvest_produce": true},
 	"golden_lavender":      {"name": "Golden Lavender",      "desc": "Sun-warmed indigo & gold meadow lavender prized by herbalists.", "price": 60, "sell": 30, "kind": "harvest", "harvest_produce": true},
 	"twilight_glowcap":     {"name": "Twilight Glowcap",     "desc": "Luminous sapphire forest mushrooms gathered beneath the northern pines.", "price": 96, "sell": 48, "kind": "harvest", "harvest_produce": true},
-	"starberry":            {"name": "Starberry",            "desc": "Equip/Use: Radiant golden star-fruit restoring 65 HP automatically below 50% HP!", "price": 144, "sell": 72, "kind": "berry", "heal": 65, "harvest_produce": true},
+	"starberry":            {"name": "Starberry",            "desc": "Holdable or Use: Radiant star-fruit restoring 65 HP (auto-eats in battle at ≤50% HP!).", "price": 144, "sell": 72, "kind": "berry", "heal": 65, "holdable": true, "harvest_produce": true},
 	"aetherbloom_petal":    {"name": "Aetherbloom Petal",    "desc": "Crystalline turquoise-and-gold sanctuary blossom — rare masterwork botanical!", "price": 230, "sell": 115, "kind": "harvest", "harvest_produce": true},
 	# 20 Progressive Mining Pickaxes (Lv. 1 -> Lv. 95)
 	"flint_pickaxe":         {"name": "Flintstone Pickaxe",           "desc": "Tier 1 Pickaxe (Lv. 1) — Starter flint pick. Unlocks Mining across Solara's ore veins.", "price": 0, "sell": 0, "kind": "tool", "tool_kind": "mining_pickaxe", "min_mining_level": 1, "unique_tool": true},
@@ -717,23 +717,23 @@ const ITEMS_DB: Dictionary = {
 	"uncut_sunquartz": {"name": "Uncut Sunquartz",        "desc": "Rare rough golden gemstone uncovered while mining! Valuable to merchants & future crafting.", "price": 76, "sell": 38, "kind": "gem", "mining_loot": true},
 	"uncut_sapphire":  {"name": "Uncut River Sapphire",   "desc": "Rare deep-blue raw sapphire crystal uncovered inside an ore vein!", "price": 150, "sell": 75, "kind": "gem", "mining_loot": true},
 	"uncut_amethyst":  {"name": "Uncut Aether Amethyst",  "desc": "Prized royal-violet raw gemstone pulsing with faint Aether resonance!", "price": 290, "sell": 145, "kind": "gem", "mining_loot": true},
-	# 16 Gourmet Cooked Dishes + Burnt Scrap (Bag -> Cooked tab, sellable at Baker Talia's Hearth Bakery!)
-	"cooked_minnow_skewer":    {"name": "Pan-Seared Minnow Skewer",    "desc": "Crispy fire-seared minnows on a birch skewer. Restores 25 HP to your lead Wildkin.", "price": 14, "sell": 7, "kind": "food", "cooked_food": true, "heal": 25},
-	"cooked_sunberry_jam":     {"name": "Sunberry Campfire Jam",       "desc": "Sweet kettle-simmered berry jam. Restores 35 HP to your lead Wildkin.", "price": 32, "sell": 16, "kind": "food", "cooked_food": true, "heal": 35},
-	"cooked_herb_perch":       {"name": "Herb-Crusted Perch",          "desc": "Flaky golden perch seasoned over open coals. Restores 45 HP to your lead Wildkin.", "price": 26, "sell": 13, "kind": "food", "cooked_food": true, "heal": 45},
-	"cooked_sunapple_pie":     {"name": "Warm Sunapple Pie",           "desc": "Golden lattice-crust pie fresh from the hearth. Restores 62 HP to your lead Wildkin.", "price": 56, "sell": 28, "kind": "food", "cooked_food": true, "heal": 62},
-	"cooked_roast_trout":      {"name": "Hearth-Roasted Trout",        "desc": "Sizzling river trout roasted with citrus. Restores 68 HP to your lead Wildkin.", "price": 44, "sell": 22, "kind": "food", "cooked_food": true, "heal": 68},
-	"cooked_chanterelle_stew": {"name": "Woodland Chanterelle Stew",   "desc": "Eat: Grants +12% Fishing Bite & Trophy odds for 5 minutes (also restores 55 HP).", "price": 84, "sell": 42, "kind": "food", "cooked_food": true, "heal": 55, "buff_type": "fishing", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% Fishing Bite & Trophy"},
-	"cooked_honey_bass":       {"name": "Honey-Glazed Bass",           "desc": "Savory amber-glazed bass fillet. Restores 95 HP to your lead Wildkin.", "price": 68, "sell": 34, "kind": "food", "cooked_food": true, "heal": 95},
-	"cooked_silvermint_tea":   {"name": "Silvermint Focus Tea",        "desc": "Drink: Grants +12% Woodcutting & Harvesting speed for 5 minutes (also restores 45 HP).", "price": 120, "sell": 60, "kind": "food", "cooked_food": true, "heal": 45, "buff_type": "wc_harvest", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% WC & Harvest Speed"},
-	"cooked_golden_carp":      {"name": "Golden Carp Fillet",          "desc": "Rich golden-butter seared carp steak. Restores 125 HP to your lead Wildkin.", "price": 100, "sell": 50, "kind": "food", "cooked_food": true, "heal": 125},
-	"cooked_lavender_elixir":  {"name": "Golden Lavender Elixir",      "desc": "Drink: Grants +15% Harvesting Double & Rare Find odds for 5 minutes.", "price": 184, "sell": 92, "kind": "food", "cooked_food": true, "heal": 60, "buff_type": "harvesting", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Harvest Yield & Rare"},
-	"cooked_smoked_pike":      {"name": "Smoked River Pike",           "desc": "Hearty wood-smoked pike fillet with rosemary. Restores 155 HP to your lead Wildkin.", "price": 136, "sell": 68, "kind": "food", "cooked_food": true, "heal": 155},
-	"cooked_glowcap_broth":    {"name": "Glowcap Miner's Broth",       "desc": "Eat: Grants +15% Mining speed & Uncut Gem odds for 5 minutes (also restores 75 HP).", "price": 290, "sell": 145, "kind": "food", "cooked_food": true, "heal": 75, "buff_type": "mining", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Mining Speed & Gems"},
-	"cooked_catfish_platter":  {"name": "Blackened Catfish Platter",   "desc": "Cast-iron seared spiced river catfish. Restores 195 HP to your lead Wildkin.", "price": 192, "sell": 96, "kind": "food", "cooked_food": true, "heal": 195},
-	"cooked_starberry_tart":   {"name": "Starberry Blossom Tart",      "desc": "Full Lead Wildkin Heal + Grants +12% Gathering XP across all skills for 6 minutes!", "price": 380, "sell": 190, "kind": "food", "cooked_food": true, "heal": 999, "buff_type": "all_xp", "buff_val": 0.12, "buff_dur_s": 360.0, "buff_label": "+12% All Gathering XP"},
-	"cooked_cedar_salmon":     {"name": "Cedar-Planked Salmon",        "desc": "Smoky cedar-roasted crimson salmon. Restores 240 HP to your lead Wildkin.", "price": 260, "sell": 130, "kind": "food", "cooked_food": true, "heal": 240},
-	"cooked_sturgeon_feast":   {"name": "Royal Solara Sturgeon Feast", "desc": "Full Party Heal + Grants +15% ALL Gathering Skills & XP for 8 minutes!", "price": 620, "sell": 310, "kind": "food", "cooked_food": true, "heal": 999, "full_party_heal": true, "buff_type": "all_gather", "buff_val": 0.15, "buff_dur_s": 480.0, "buff_label": "+15% ALL Gathering & XP"},
+	# 16 Gourmet Cooked Dishes + Burnt Scrap (Holdable Battle Snacks auto-eat at <=50% HP; Hearty Meals & Buffs use your turn!)
+	"cooked_minnow_skewer":    {"name": "Pan-Seared Minnow Skewer",    "desc": "Holdable Snack or Turn Use: Restores 25 HP to any Wildkin (auto-eats in battle at ≤50% HP).", "price": 14, "sell": 7, "kind": "food", "cooked_food": true, "holdable": true, "heal": 25},
+	"cooked_sunberry_jam":     {"name": "Sunberry Campfire Jam",       "desc": "Holdable Snack or Turn Use: Restores 35 HP to any Wildkin (auto-eats in battle at ≤50% HP).", "price": 32, "sell": 16, "kind": "food", "cooked_food": true, "holdable": true, "heal": 35},
+	"cooked_herb_perch":       {"name": "Herb-Crusted Perch",          "desc": "Holdable Snack or Turn Use: Restores 45 HP to any Wildkin (auto-eats in battle at ≤50% HP).", "price": 26, "sell": 13, "kind": "food", "cooked_food": true, "holdable": true, "heal": 45},
+	"cooked_sunapple_pie":     {"name": "Warm Sunapple Pie",           "desc": "Holdable Snack or Turn Use: Restores 62 HP to any Wildkin (auto-eats in battle at ≤50% HP).", "price": 56, "sell": 28, "kind": "food", "cooked_food": true, "holdable": true, "heal": 62},
+	"cooked_roast_trout":      {"name": "Hearth-Roasted Trout",        "desc": "Holdable Snack or Turn Use: Restores 68 HP to any Wildkin (auto-eats in battle at ≤50% HP).", "price": 44, "sell": 22, "kind": "food", "cooked_food": true, "holdable": true, "heal": 68},
+	"cooked_chanterelle_stew": {"name": "Woodland Chanterelle Stew",   "desc": "Turn Meal: Restores 55 HP to any chosen Wildkin + Grants +12% Fishing Bite & Trophy (5m).", "price": 84, "sell": 42, "kind": "food", "cooked_food": true, "heal": 55, "buff_type": "fishing", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% Fishing Bite & Trophy"},
+	"cooked_honey_bass":       {"name": "Honey-Glazed Bass",           "desc": "Holdable Snack or Turn Use: Restores 95 HP to any Wildkin (auto-eats in battle at ≤50% HP).", "price": 68, "sell": 34, "kind": "food", "cooked_food": true, "holdable": true, "heal": 95},
+	"cooked_silvermint_tea":   {"name": "Silvermint Focus Tea",        "desc": "Turn Drink: Restores 45 HP to any chosen Wildkin + Grants +12% Woodcutting & Harvest speed (5m).", "price": 120, "sell": 60, "kind": "food", "cooked_food": true, "heal": 45, "buff_type": "wc_harvest", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% WC & Harvest Speed"},
+	"cooked_golden_carp":      {"name": "Golden Carp Fillet",          "desc": "Turn Meal: Rich butter-seared carp steak restoring 125 HP to any chosen Wildkin.", "price": 100, "sell": 50, "kind": "food", "cooked_food": true, "heal": 125},
+	"cooked_lavender_elixir":  {"name": "Golden Lavender Elixir",      "desc": "Turn Drink: Restores 60 HP to any chosen Wildkin + Grants +15% Harvesting Yield & Rare Find (5m).", "price": 184, "sell": 92, "kind": "food", "cooked_food": true, "heal": 60, "buff_type": "harvesting", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Harvest Yield & Rare"},
+	"cooked_smoked_pike":      {"name": "Smoked River Pike",           "desc": "Turn Meal: Hearty wood-smoked pike fillet restoring 155 HP to any chosen Wildkin.", "price": 136, "sell": 68, "kind": "food", "cooked_food": true, "heal": 155},
+	"cooked_glowcap_broth":    {"name": "Glowcap Miner's Broth",       "desc": "Turn Drink: Restores 75 HP to any chosen Wildkin + Grants +15% Mining speed & Uncut Gems (5m).", "price": 290, "sell": 145, "kind": "food", "cooked_food": true, "heal": 75, "buff_type": "mining", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Mining Speed & Gems"},
+	"cooked_catfish_platter":  {"name": "Blackened Catfish Platter",   "desc": "Turn Meal: Cast-iron spiced river catfish restoring 195 HP to any chosen Wildkin.", "price": 192, "sell": 96, "kind": "food", "cooked_food": true, "heal": 195},
+	"cooked_starberry_tart":   {"name": "Starberry Blossom Tart",      "desc": "Turn Meal: Full Heal on any chosen Wildkin + Grants +12% Gathering XP across all skills (6m)!", "price": 380, "sell": 190, "kind": "food", "cooked_food": true, "heal": 999, "buff_type": "all_xp", "buff_val": 0.12, "buff_dur_s": 360.0, "buff_label": "+12% All Gathering XP"},
+	"cooked_cedar_salmon":     {"name": "Cedar-Planked Salmon",        "desc": "Turn Meal: Smoky cedar-roasted crimson salmon restoring 240 HP to any chosen Wildkin.", "price": 260, "sell": 130, "kind": "food", "cooked_food": true, "heal": 240},
+	"cooked_sturgeon_feast":   {"name": "Royal Solara Sturgeon Feast", "desc": "Turn Feast: Full Party Heal + Grants +15% ALL Gathering Skills & XP for 8 minutes!", "price": 620, "sell": 310, "kind": "food", "cooked_food": true, "heal": 999, "full_party_heal": true, "buff_type": "all_gather", "buff_val": 0.15, "buff_dur_s": 480.0, "buff_label": "+15% ALL Gathering & XP"},
 	"burnt_dish":              {"name": "Charred Skillet Scrap",       "desc": "Left over the coals a little too long! Still worth 1 G to scrap.", "price": 2, "sell": 1, "kind": "food", "cooked_food": true},
 }
 
@@ -2211,7 +2211,67 @@ func get_food_buff_bonus(buff_key: String) -> float:
 		return bval
 	return 0.0
 
-func eat_cooked_food(item_id: String) -> Dictionary:
+func is_item_holdable(item_id: String) -> bool:
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	if meta.is_empty():
+		return false
+	return bool(meta.get("holdable", false)) or str(meta.get("kind", "")) == "berry"
+
+func equip_held_item_on_wildkin(item_id: String, target_party_idx: int) -> Dictionary:
+	if target_party_idx < 0 or target_party_idx >= party.size():
+		return {"ok": false, "msg": "Choose a Wildkin in your party first."}
+	if not is_item_holdable(item_id):
+		return {"ok": false, "msg": "That item is too hearty to hold — use it during your turn instead!"}
+	if int(inventory.get(item_id, 0)) <= 0:
+		return {"ok": false, "msg": "None left in your pack."}
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	if not consume_item(item_id, 1):
+		return {"ok": false, "msg": "None left in your pack."}
+	var wk: Dictionary = party[target_party_idx]
+	var old_held: String = str(wk.get("held_item", ""))
+	if not old_held.is_empty():
+		add_item(old_held, 1)
+	wk["held_item"] = item_id
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "msg": "%s is now holding %s (auto-heals +%d HP at ≤50%% HP in battle)!" % [str(wk["name"]), str(meta.get("name", item_id)), int(meta.get("heal", 18))]}
+
+func unequip_held_item_from_wildkin(target_party_idx: int) -> Dictionary:
+	if target_party_idx < 0 or target_party_idx >= party.size():
+		return {"ok": false, "msg": "No Wildkin selected."}
+	var wk: Dictionary = party[target_party_idx]
+	var old_held: String = str(wk.get("held_item", ""))
+	if old_held.is_empty():
+		return {"ok": false, "msg": "%s isn't holding anything." % str(wk["name"])}
+	wk["held_item"] = ""
+	add_item(old_held, 1)
+	var old_name: String = str(ITEMS_DB.get(old_held, {}).get("name", old_held))
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "msg": "Took %s back from %s." % [old_name, str(wk["name"])]}
+
+func heal_wildkin_with_item(item_id: String, target_party_idx: int = 0) -> Dictionary:
+	if int(inventory.get(item_id, 0)) <= 0:
+		return {"ok": false, "msg": "None left in your pack."}
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	if meta.is_empty():
+		return {"ok": false, "msg": "Cannot use that item."}
+	if party.is_empty():
+		return {"ok": false, "msg": "Bond with a Wildkin first!"}
+	var idx: int = clampi(target_party_idx, 0, party.size() - 1)
+	var wk: Dictionary = party[idx]
+	if int(wk["hp"]) >= int(wk["max_hp"]):
+		return {"ok": false, "msg": "%s is already at full HP!" % str(wk["name"])}
+	if not consume_item(item_id, 1):
+		return {"ok": false, "msg": "None left in your pack."}
+	var before: int = int(wk["hp"])
+	wk["hp"] = mini(int(wk["max_hp"]), before + int(meta.get("heal", 20)))
+	var gained: int = int(wk["hp"]) - before
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "msg": "Healed %s for +%d HP with %s!" % [str(wk["name"]), gained, str(meta.get("name", item_id))]}
+
+func eat_cooked_food(item_id: String, target_party_idx: int = 0) -> Dictionary:
 	if int(inventory.get(item_id, 0)) <= 0:
 		return {"ok": false, "msg": "None left in your pack."}
 	var meta: Dictionary = ITEMS_DB.get(item_id, {})
@@ -2223,23 +2283,29 @@ func eat_cooked_food(item_id: String) -> Dictionary:
 	var heal_amt := int(meta.get("heal", 0))
 	var full_party := bool(meta.get("full_party_heal", false))
 	var healed_any := false
+	var target_name := ""
+	var healed_hp := 0
 	if full_party and not party.is_empty():
 		heal_party_full()
 		healed_any = true
 	elif heal_amt > 0 and not party.is_empty():
-		var wk: Dictionary = party[0]
+		var idx: int = clampi(target_party_idx, 0, party.size() - 1)
+		var wk: Dictionary = party[idx]
+		target_name = str(wk["name"])
 		if int(wk["hp"]) < int(wk["max_hp"]):
-			wk["hp"] = mini(int(wk["max_hp"]), int(wk["hp"]) + heal_amt)
+			var before: int = int(wk["hp"])
+			wk["hp"] = mini(int(wk["max_hp"]), before + heal_amt)
+			healed_hp = int(wk["hp"]) - before
 			healed_any = true
 	if not has_buff and not healed_any:
 		if party.is_empty():
 			return {"ok": false, "msg": "Bond with a Wildkin first to heal them with this meal (or sell it to Baker Talia)!"}
-		return {"ok": false, "msg": "%s is already at full HP!" % str(party[0]["name"])}
+		return {"ok": false, "msg": "%s is already at full HP!" % target_name}
 
 	consume_item(item_id, 1)
 	var parts: Array[String] = []
 	if healed_any:
-		parts.append("Full Party restored!" if full_party else ("Healed %s!" % str(party[0]["name"])))
+		parts.append("Full Party restored!" if full_party else ("Healed %s (+%d HP)!" % [target_name, healed_hp]))
 	if has_buff:
 		var dur_s := float(meta.get("buff_dur_s", 300.0))
 		active_food_buff = {

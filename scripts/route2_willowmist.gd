@@ -561,41 +561,7 @@ func _spawn_r2_prop_sprite(parent: Node3D, node_name: String, tex_path: String, 
 	return holder
 
 func _spawn_r2_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2) -> void:
-	var holder := _spawn_r2_prop_sprite(parent, node_name, "res://assets/sprites/prop-lamp-25d.png", pos_xz, 2.85, false, 0.30, -0.05)
-	if holder == null:
-		return
-	var lt := OmniLight3D.new()
-	lt.light_color = Color(1.0, 0.80, 0.42)
-	lt.light_energy = 0.0
-	lt.omni_range = 8.8
-	lt.position = Vector3(0.0, 2.35, 0.65)
-	lt.shadow_enabled = false
-	holder.add_child(lt)
-
-	var halo := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.22
-	sm.height = 0.44
-	halo.mesh = sm
-	var hmat := StandardMaterial3D.new()
-	hmat.albedo_color = Color(1.0, 0.88, 0.48, 0.78)
-	hmat.emission_enabled = true
-	hmat.emission = Color(1.0, 0.78, 0.36)
-	hmat.emission_energy_multiplier = 2.1
-	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	halo.material_override = hmat
-	halo.position = Vector3(0.0, 2.32, 0.12)
-	halo.visible = false
-	holder.add_child(halo)
-
-	_street_lamps.append({
-		"light": lt,
-		"halo": halo,
-		"dusk_e": 1.75,
-		"night_e": 3.25,
-		"phase": pos_xz.x * 0.41 + pos_xz.y * 0.29,
-	})
+	_spawn_hd_trail_lantern(parent, node_name, pos_xz)
 
 func _spawn_r2_landmarks_and_gates() -> void:
 	var props_root := get_node_or_null("VillageProps")
@@ -762,36 +728,47 @@ func _spawn_r2_ranger_npc() -> void:
 		"id": nd["id"],
 		"label": "Talk to %s" % nd["name"],
 		"pos_xz": xz,
+		"pos_y": holder.position.y,
 		"walk_xz": xz + Vector2(0.0, 1.55),
 		"ring_xz": xz,
 		"click_radius": 1.65,
+		"has_4dir": true,
 		"npc_data": nd,
 		"is_npc": true,
 	}
 	player.interactables.append(inter_entry)
 
+	var lena_waypoints: Array[Vector2] = [
+		Vector2(-14.6, 13.4),
+		Vector2(-16.2, 11.2),
+		Vector2(-13.8, 9.6),
+		Vector2(-11.2, 12.6),
+	]
 	_npc_agents.append({
 		"id": str(nd["id"]),
 		"node": holder,
 		"sprite": sp,
 		"mat": cmat,
 		"home": xz,
+		"height": float(nd["height"]),
 		"base_height": float(nd["height"]),
 		"base_tint": Color(1.0, 0.96, 0.89, 1.0),
-		"stationary": true,
-		"waypoints": [],
+		"stationary": false,
+		"waypoints": lena_waypoints,
 		"wp_idx": 0,
-		"wait_timer": 0.0,
-		"has_4dir": false,
-		"walk_tex": null,
+		"wait_timer": 2.0,
+		"move_speed": 1.38,
+		"has_4dir": true,
+		"walk_tex": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-scout-lena.png"),
 		"idle_tex": tex,
 		"interactable": inter_entry,
 		"state": "idle",
-		"timer": 4.0,
+		"timer": 3.0,
 		"target": xz,
 		"walk_phase": 0.0,
 		"dir4": "down",
 		"phase": 0.9,
+		"highlight_timer": 0.0,
 	})
 
 func _spawn_r2_timber_forest() -> void:

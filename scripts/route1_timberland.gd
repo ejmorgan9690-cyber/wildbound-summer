@@ -489,41 +489,7 @@ func _spawn_r1_prop_sprite(parent: Node3D, node_name: String, tex_path: String, 
 	return holder
 
 func _spawn_r1_trail_lantern(parent: Node3D, lname: String, pos_xz: Vector2) -> void:
-	var holder := _spawn_r1_prop_sprite(parent, lname, "res://assets/sprites/prop-lamp.png", pos_xz, 3.05, false, 0.28)
-	if holder == null:
-		return
-	var lt := OmniLight3D.new()
-	lt.light_color = Color(1.0, 0.78, 0.42)
-	lt.light_energy = 0.0
-	lt.omni_range = 8.8
-	lt.position = Vector3(0.0, 2.35, 0.35)
-	lt.shadow_enabled = false
-	holder.add_child(lt)
-
-	var halo := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.24
-	sm.height = 0.48
-	halo.mesh = sm
-	var hmat := StandardMaterial3D.new()
-	hmat.albedo_color = Color(1.0, 0.88, 0.52, 0.88)
-	hmat.emission_enabled = true
-	hmat.emission = Color(1.0, 0.78, 0.36)
-	hmat.emission_energy_multiplier = 2.1
-	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	halo.material_override = hmat
-	halo.position = Vector3(0.0, 2.32, 0.12)
-	halo.visible = false
-	holder.add_child(halo)
-
-	_street_lamps.append({
-		"light": lt,
-		"halo": halo,
-		"dusk_e": 1.75,
-		"night_e": 3.25,
-		"phase": pos_xz.x * 0.41 + pos_xz.y * 0.29,
-	})
+	_spawn_hd_trail_lantern(parent, lname, pos_xz)
 
 func _spawn_r1_landmarks_and_gates() -> void:
 	var props_root := get_node_or_null("VillageProps")
@@ -690,36 +656,47 @@ func _spawn_r1_ranger_npc() -> void:
 		"id": nd["id"],
 		"label": "Talk to %s" % nd["name"],
 		"pos_xz": xz,
+		"pos_y": holder.position.y,
 		"walk_xz": xz + Vector2(0.0, 1.55),
 		"ring_xz": xz,
 		"click_radius": 1.65,
+		"has_4dir": true,
 		"npc_data": nd,
 		"is_npc": true,
 	}
 	player.interactables.append(inter_entry)
 
+	var bram_waypoints: Array[Vector2] = [
+		Vector2(4.6, -0.5),
+		Vector2(5.2, -5.2),
+		Vector2(7.6, -6.2),
+		Vector2(7.8, 1.0),
+	]
 	_npc_agents.append({
 		"id": str(nd["id"]),
 		"node": holder,
 		"sprite": sp,
 		"mat": cmat,
 		"home": xz,
+		"height": float(nd["height"]),
 		"base_height": float(nd["height"]),
 		"base_tint": Color(1.0, 0.96, 0.89, 1.0),
-		"stationary": true,
-		"waypoints": [],
-		"wp_idx": 0,
-		"wait_timer": 0.0,
-		"has_4dir": false,
-		"walk_tex": null,
+		"stationary": false,
+		"waypoints": bram_waypoints,
+		"wp_idx": 1,
+		"wait_timer": 1.6,
+		"move_speed": 1.38,
+		"has_4dir": true,
+		"walk_tex": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-herbalist-bram.png"),
 		"idle_tex": tex,
 		"interactable": inter_entry,
 		"state": "idle",
-		"timer": 4.0,
+		"timer": 3.0,
 		"target": xz,
 		"walk_phase": 0.0,
 		"dir4": "down",
 		"phase": 0.7,
+		"highlight_timer": 0.0,
 	})
 
 func _spawn_r1_timber_forest() -> void:

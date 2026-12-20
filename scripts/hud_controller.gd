@@ -77,7 +77,8 @@ var _window_panel: PanelContainer
 var _window_title: Label
 var _window_body: VBoxContainer
 var _window_scroll: ScrollContainer
-var _active_window_kind: String = "" # "party" | "bag" | "skills" | "menu" | "shop" | ""
+var _active_window_kind: String = ""
+var _wildkin_picker_layer: Control # "party" | "bag" | "skills" | "menu" | "shop" | ""
 var _shop_active_tab: String = "buy"
 var _pack_active_tab: String = "all"
 var _pack_tool_subtab: String = "all_tools"
@@ -93,12 +94,13 @@ var _levelup_icon: TextureRect
 var _levelup_title: Label
 var _levelup_desc: Label
 
-# Continuous MMO Fishing Dock (Upper-Center — Pure Percentage Rolls by Level + Rod + Bait!)
+# Compact Centered Fishing Widget (Bottom-Center — Meter + Last Catch + 1-Click Bait Cycle!)
 var _fish_panel: PanelContainer
 var _fish_title_lbl: Label
 var _fish_rod_lbl: Label
 var _fish_bait_row: GridContainer
 var _fish_bait_tag_lbl: Label
+var _fish_bait_cycle_btn: Button
 var _fish_progress_bar: ProgressBar
 var _fish_status: Label
 var _fish_catch_card: PanelContainer
@@ -1326,6 +1328,7 @@ func _set_modal_open(open: bool) -> void:
 	modal_state_changed.emit(open)
 
 func close_all_modals(keep_fishing: bool = true) -> void:
+	_close_wildkin_picker()
 	var was_battle := _battle_active
 	var was_fishing := _fish_active
 	_dialogue_box.visible = false
@@ -1596,6 +1599,223 @@ func open_game_menu_modal() -> void:
 	)
 	_window_body.add_child(title_btn)
 
+func _close_wildkin_picker() -> void:
+	if _wildkin_picker_layer != null and is_instance_valid(_wildkin_picker_layer):
+		_wildkin_picker_layer.queue_free()
+	_wildkin_picker_layer = null
+
+func _open_wildkin_target_picker(title: String, action_verb: String, on_pick: Callable, only_injured: bool = false, allow_fainted: bool = false) -> void:
+	_close_wildkin_picker()
+	if GameState.party.is_empty():
+		show_toast("Bond with a Wildkin first!")
+		return
+	var backdrop := ColorRect.new()
+	backdrop.name = "WildkinTargetPickerLayer"
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.02, 0.03, 0.05, 0.62)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(backdrop)
+	backdrop.move_to_front()
+	_wildkin_picker_layer = backdrop
+
+	var card := PanelContainer.new()
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -250
+	card.offset_right = 250
+	card.offset_top = -210
+	card.offset_bottom = 210
+	var sb := _make_panel_style(Color(0.16, 0.13, 0.10, 0.98), Color(0.95, 0.78, 0.36), 14, 2)
+	sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 12; sb.content_margin_bottom = 12
+	card.add_theme_stylebox_override("panel", sb)
+	backdrop.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	card.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	v.add_child(hdr)
+	var tl := Label.new()
+	tl.text = title
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl.add_theme_font_size_override("font_size", 16)
+	tl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62))
+	hdr.add_child(tl)
+	var cancel_x := _make_btn("Cancel", Color(0.36, 0.16, 0.16))
+	cancel_x.custom_minimum_size = Vector2(76, 28)
+	cancel_x.pressed.connect(func(): _close_wildkin_picker())
+	hdr.add_child(cancel_x)
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+	var list_v := VBoxContainer.new()
+	list_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_v.add_theme_constant_override("separation", 6)
+	sc.add_child(list_v)
+
+	for i in range(GameState.party.size()):
+		var wk: Dictionary = GameState.party[i]
+		var hp_cur := int(wk.get("hp", 0))
+		var hp_max := maxi(1, int(wk.get("max_hp", 1)))
+		var is_full := hp_cur >= hp_max
+		var is_fainted := hp_cur <= 0
+		var held_id := str(wk.get("held_item", ""))
+		var held_nm := str(GameState.ITEMS_DB.get(held_id, {}).get("name", "None")) if not held_id.is_empty() else "None"
+
+		var pcard := PanelContainer.new()
+		pcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), Color(0.62, 0.50, 0.30), 8, 1))
+		list_v.add_child(pcard)
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		pcard.add_child(r)
+
+		var sp_id := str(wk.get("species_id", "bramblet"))
+		var ic := TextureRect.new()
+		ic.custom_minimum_size = Vector2(40, 40)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture = GameState.load_tex(str(GameState.SPECIES_DB[sp_id]["sprite"]))
+		r.add_child(ic)
+
+		var iv := VBoxContainer.new()
+		iv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		iv.add_theme_constant_override("separation", 1)
+		r.add_child(iv)
+		var n1 := Label.new()
+		var lead_s := " [LEAD]" if i == 0 else ""
+		n1.text = "%s  Lv.%d%s" % [str(wk["name"]), int(wk["level"]), lead_s]
+		n1.add_theme_font_size_override("font_size", 14)
+		n1.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
+		iv.add_child(n1)
+		var n2 := Label.new()
+		n2.text = "HP: %d/%d  •  Held: %s" % [hp_cur, hp_max, held_nm]
+		n2.add_theme_font_size_override("font_size", 11)
+		n2.add_theme_color_override("font_color", Color(0.95, 0.45, 0.40) if is_fainted else (Color(0.62, 0.94, 0.68) if is_full else Color(1.0, 0.86, 0.48)))
+		iv.add_child(n2)
+
+		var idx_cap := i
+		var can_pick := (not only_injured or not is_full) and (allow_fainted or not is_fainted)
+		var pbtn := _make_btn(action_verb if can_pick else ("Fainted" if is_fainted else "Full HP"), Color(0.20, 0.46, 0.28) if can_pick else Color(0.22, 0.20, 0.18))
+		pbtn.custom_minimum_size = Vector2(96, 30)
+		pbtn.disabled = not can_pick
+		pbtn.pressed.connect(func():
+			_close_wildkin_picker()
+			on_pick.call(idx_cap)
+		)
+		r.add_child(pbtn)
+
+func _open_holdable_snack_picker(party_idx: int) -> void:
+	_close_wildkin_picker()
+	if party_idx < 0 or party_idx >= GameState.party.size():
+		return
+	var wk: Dictionary = GameState.party[party_idx]
+	var owned_snacks: Array[String] = []
+	for item_id in GameState.inventory.keys():
+		var id_s := str(item_id)
+		if int(GameState.inventory.get(id_s, 0)) > 0 and GameState.is_item_holdable(id_s):
+			owned_snacks.append(id_s)
+	if owned_snacks.is_empty():
+		show_toast("No holdable snacks or berries in your bag! Cook Skewers/Jam/Pie/Trout or harvest fruit.")
+		return
+	owned_snacks.sort_custom(func(a: String, b: String) -> bool:
+		return int(GameState.ITEMS_DB.get(a, {}).get("heal", 0)) > int(GameState.ITEMS_DB.get(b, {}).get("heal", 0))
+	)
+	var backdrop := ColorRect.new()
+	backdrop.name = "WildkinSnackPickerLayer"
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.02, 0.03, 0.05, 0.62)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(backdrop)
+	backdrop.move_to_front()
+	_wildkin_picker_layer = backdrop
+
+	var card := PanelContainer.new()
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -260
+	card.offset_right = 260
+	card.offset_top = -210
+	card.offset_bottom = 210
+	var sb := _make_panel_style(Color(0.16, 0.13, 0.10, 0.98), Color(0.46, 0.84, 0.98), 14, 2)
+	sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 12; sb.content_margin_bottom = 12
+	card.add_theme_stylebox_override("panel", sb)
+	backdrop.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	card.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	v.add_child(hdr)
+	var tl := Label.new()
+	tl.text = "Give Battle Snack to %s" % str(wk["name"])
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl.add_theme_font_size_override("font_size", 16)
+	tl.add_theme_color_override("font_color", Color(0.76, 0.95, 1.0))
+	hdr.add_child(tl)
+	var cancel_x := _make_btn("Cancel", Color(0.36, 0.16, 0.16))
+	cancel_x.custom_minimum_size = Vector2(76, 28)
+	cancel_x.pressed.connect(func(): _close_wildkin_picker())
+	hdr.add_child(cancel_x)
+
+	var sub_l := Label.new()
+	sub_l.text = "Held snacks auto-heal your Wildkin in battle when HP drops to ≤50% — without using your turn!"
+	sub_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	sub_l.add_theme_font_size_override("font_size", 11)
+	sub_l.add_theme_color_override("font_color", Color(0.84, 0.90, 0.94))
+	v.add_child(sub_l)
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+	var list_v := VBoxContainer.new()
+	list_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_v.add_theme_constant_override("separation", 6)
+	sc.add_child(list_v)
+
+	for sid in owned_snacks:
+		var smeta: Dictionary = GameState.ITEMS_DB.get(sid, {})
+		var qty := int(GameState.inventory.get(sid, 0))
+		var pcard := PanelContainer.new()
+		pcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), Color(0.54, 0.72, 0.86), 8, 1))
+		list_v.add_child(pcard)
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		pcard.add_child(r)
+
+		var ic := TextureRect.new()
+		ic.custom_minimum_size = Vector2(36, 36)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture = GameState.get_item_icon(sid)
+		r.add_child(ic)
+
+		var iv := VBoxContainer.new()
+		iv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(iv)
+		var l1 := Label.new()
+		l1.text = "%s (×%d)" % [str(smeta.get("name", sid)), qty]
+		l1.add_theme_font_size_override("font_size", 13)
+		l1.add_theme_color_override("font_color", Color(1.0, 0.94, 0.74))
+		iv.add_child(l1)
+		var l2 := Label.new()
+		l2.text = "Auto-heals +%d HP at ≤50%% HP in battle" % int(smeta.get("heal", 18))
+		l2.add_theme_font_size_override("font_size", 11)
+		l2.add_theme_color_override("font_color", Color(0.66, 0.94, 0.76))
+		iv.add_child(l2)
+
+		var cap_sid := sid
+		var gbtn := _make_btn("Give", Color(0.20, 0.42, 0.58))
+		gbtn.custom_minimum_size = Vector2(76, 28)
+		gbtn.pressed.connect(func():
+			_close_wildkin_picker()
+			var res := GameState.equip_held_item_on_wildkin(cap_sid, party_idx)
+			AudioManager.confirm()
+			show_toast(str(res["msg"]))
+			open_party_modal()
+		)
+		r.add_child(gbtn)
+
 func open_party_modal() -> void:
 	_open_window("Wildkin Party (%d / 6)" % GameState.party.size(), "party")
 	if GameState.party.is_empty():
@@ -1611,7 +1831,7 @@ func open_party_modal() -> void:
 		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), Color(0.65, 0.52, 0.30), 8, 1))
 		_window_body.add_child(card)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
+		row.add_theme_constant_override("separation", 10)
 		card.add_child(row)
 
 		var sp_id: String = str(wk.get("species_id", "bramblet"))
@@ -1635,15 +1855,42 @@ func open_party_modal() -> void:
 		var held_str := "None"
 		var held_id: String = str(wk.get("held_item", ""))
 		if not held_id.is_empty() and GameState.ITEMS_DB.has(held_id):
-			held_str = str(GameState.ITEMS_DB[held_id]["name"])
+			held_str = "%s (+%d HP auto)" % [str(GameState.ITEMS_DB[held_id]["name"]), int(GameState.ITEMS_DB[held_id].get("heal", 18))]
 		var t2 := Label.new()
 		t2.text = "HP: %d/%d  |  ATK %d  DEF %d  SPD %d  |  Held: %s" % [int(wk["hp"]), int(wk["max_hp"]), int(wk["atk"]), int(wk["def"]), int(wk["spd"]), held_str]
 		t2.add_theme_font_size_override("font_size", 13)
 		info.add_child(t2)
 
+		var idx := i
+		var btns_v := VBoxContainer.new()
+		btns_v.add_theme_constant_override("separation", 4)
+		btns_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(btns_v)
+
+		var hold_row := HBoxContainer.new()
+		hold_row.add_theme_constant_override("separation", 4)
+		btns_v.add_child(hold_row)
+		var give_btn := _make_btn("Swap Snack" if not held_id.is_empty() else "Give Snack", Color(0.22, 0.36, 0.52))
+		give_btn.add_theme_font_size_override("font_size", 11)
+		give_btn.custom_minimum_size = Vector2(88, 26)
+		give_btn.pressed.connect(func(): _open_holdable_snack_picker(idx))
+		hold_row.add_child(give_btn)
+		if not held_id.is_empty():
+			var take_btn := _make_btn("Take", Color(0.42, 0.24, 0.18))
+			take_btn.add_theme_font_size_override("font_size", 11)
+			take_btn.custom_minimum_size = Vector2(54, 26)
+			take_btn.pressed.connect(func():
+				var ures := GameState.unequip_held_item_from_wildkin(idx)
+				AudioManager.blip()
+				show_toast(str(ures["msg"]))
+				open_party_modal()
+			)
+			hold_row.add_child(take_btn)
+
 		if i > 0:
-			var idx := i
 			var lead_btn := _make_btn("Set Lead", Color(0.22, 0.40, 0.24))
+			lead_btn.add_theme_font_size_override("font_size", 11)
+			lead_btn.custom_minimum_size = Vector2(88, 26)
 			lead_btn.pressed.connect(func():
 				var chosen: Dictionary = GameState.party[idx]
 				GameState.party.remove_at(idx)
@@ -1652,7 +1899,7 @@ func open_party_modal() -> void:
 				GameState.state_changed.emit()
 				open_party_modal()
 			)
-			row.add_child(lead_btn)
+			btns_v.add_child(lead_btn)
 
 func _pack_category_for_item(meta: Dictionary) -> String:
 	var kind := str(meta.get("kind", ""))
@@ -2247,12 +2494,14 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		elif kind == "food" and item_id != "burnt_dish":
 			var food_cap: String = item_id
 			var has_buff := not str(meta.get("buff_type", "")).is_empty()
-			var eat_lbl := "Drink Buff" if ("Tea" in str(meta["name"]) or "Elixir" in str(meta["name"]) or "Broth" in str(meta["name"])) else ("Eat (+Buff)" if has_buff else "Eat Meal")
+			var is_full_p := bool(meta.get("full_party_heal", false))
+			var is_hold := GameState.is_item_holdable(item_id)
+			var eat_lbl := "Full Party" if is_full_p else ("Drink Buff" if ("Tea" in str(meta["name"]) or "Elixir" in str(meta["name"]) or "Broth" in str(meta["name"])) else ("Eat (+Buff)" if has_buff else "Use / Heal"))
 			var eat_btn := _make_btn(eat_lbl, Color(0.24, 0.48, 0.26) if not has_buff else Color(0.52, 0.32, 0.12), Color(1.0, 0.80, 0.36))
-			eat_btn.custom_minimum_size = Vector2(114, 32)
+			eat_btn.custom_minimum_size = Vector2(102, 32)
 			eat_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			eat_btn.pressed.connect(func():
-				var eres := GameState.eat_cooked_food(food_cap)
+			var do_eat := func(target_idx: int):
+				var eres := GameState.eat_cooked_food(food_cap, target_idx)
 				if bool(eres.get("ok", false)):
 					AudioManager.heal()
 					show_toast(str(eres["msg"]))
@@ -2261,8 +2510,34 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				else:
 					AudioManager.blip()
 					show_toast(str(eres["msg"]))
+			eat_btn.pressed.connect(func():
+				if not is_full_p and GameState.party.size() > 1:
+					_open_wildkin_target_picker("Use %s on which Wildkin?" % str(meta["name"]), "Use", do_eat, not has_buff, true)
+				else:
+					do_eat.call(0)
 			)
 			row.add_child(eat_btn)
+			if is_hold and not GameState.party.is_empty():
+				var hold_btn := _make_btn("Give to Hold", Color(0.24, 0.36, 0.54), Color(0.60, 0.88, 1.0))
+				hold_btn.custom_minimum_size = Vector2(100, 32)
+				hold_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				hold_btn.tooltip_text = "Equip onto a Wildkin — auto-heals at ≤50% HP in battle without using your turn!"
+				var do_hold := func(target_idx: int):
+					var hres := GameState.equip_held_item_on_wildkin(food_cap, target_idx)
+					if bool(hres.get("ok", false)):
+						AudioManager.confirm()
+						show_toast(str(hres["msg"]))
+						open_pack_modal(_pack_active_tab, true)
+					else:
+						AudioManager.blip()
+						show_toast(str(hres["msg"]))
+				hold_btn.pressed.connect(func():
+					if GameState.party.size() > 1:
+						_open_wildkin_target_picker("Give %s to hold:" % str(meta["name"]), "Hold", do_hold, false, true)
+					else:
+						do_hold.call(0)
+				)
+				row.add_child(hold_btn)
 		elif kind == "bait":
 			var bait_cap: String = item_id
 			var is_active_bait := (GameState.active_bait_id == item_id)
@@ -2281,33 +2556,43 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 			row.add_child(bait_btn)
 		if (kind == "heal" or kind == "berry") and not GameState.party.is_empty():
 			var id_cap: String = item_id
-			var use_b := _make_btn("Heal Lead", Color(0.20, 0.42, 0.24))
+			var use_b := _make_btn("Use / Heal", Color(0.20, 0.42, 0.24))
+			use_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var do_heal := func(target_idx: int):
+				var hres := GameState.heal_wildkin_with_item(id_cap, target_idx)
+				if bool(hres.get("ok", false)):
+					AudioManager.heal()
+					show_toast(str(hres["msg"]))
+					open_pack_modal(_pack_active_tab, true)
+				else:
+					AudioManager.blip()
+					show_toast(str(hres["msg"]))
 			use_b.pressed.connect(func():
-				var wk: Dictionary = GameState.party[0]
-				if int(wk["hp"]) >= int(wk["max_hp"]):
-					show_toast("%s is already at full HP!" % wk["name"])
-					return
-				if GameState.consume_item(id_cap, 1):
-					wk["hp"] = mini(int(wk["max_hp"]), int(wk["hp"]) + int(meta.get("heal", 20)))
-					GameState.save_game()
-					GameState.state_changed.emit()
-					show_toast("Healed %s with %s!" % [wk["name"], meta["name"]])
-					open_pack_modal(_pack_active_tab)
+				if GameState.party.size() > 1:
+					_open_wildkin_target_picker("Use %s on which Wildkin?" % str(meta["name"]), "Heal", do_heal, true, true)
+				else:
+					do_heal.call(0)
 			)
 			row.add_child(use_b)
-		if kind == "berry" and not GameState.party.is_empty():
+		if (kind == "heal" or kind == "berry") and GameState.is_item_holdable(item_id) and not GameState.party.is_empty():
 			var id_cap2: String = item_id
-			var eq_b := _make_btn("Equip", Color(0.28, 0.34, 0.50))
+			var eq_b := _make_btn("Give to Hold", Color(0.24, 0.36, 0.54), Color(0.60, 0.88, 1.0))
+			eq_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			eq_b.tooltip_text = "Equip onto a Wildkin — auto-heals at ≤50% HP in battle without using your turn!"
+			var do_eq := func(target_idx: int):
+				var eres := GameState.equip_held_item_on_wildkin(id_cap2, target_idx)
+				if bool(eres.get("ok", false)):
+					AudioManager.confirm()
+					show_toast(str(eres["msg"]))
+					open_pack_modal(_pack_active_tab, true)
+				else:
+					AudioManager.blip()
+					show_toast(str(eres["msg"]))
 			eq_b.pressed.connect(func():
-				if GameState.consume_item(id_cap2, 1):
-					var old_held: String = str(GameState.party[0].get("held_item", ""))
-					if not old_held.is_empty():
-						GameState.add_item(old_held, 1)
-					GameState.party[0]["held_item"] = id_cap2
-					GameState.save_game()
-					GameState.state_changed.emit()
-					show_toast("%s is now holding %s!" % [GameState.party[0]["name"], meta["name"]])
-					open_pack_modal(_pack_active_tab)
+				if GameState.party.size() > 1:
+					_open_wildkin_target_picker("Give %s to hold:" % str(meta["name"]), "Hold", do_eq, false, true)
+				else:
+					do_eq.call(0)
 			)
 			row.add_child(eq_b)
 
@@ -3734,13 +4019,18 @@ func open_cooking_modal(station_info: Dictionary, filter_override: String = "") 
 		lvl_l.add_theme_color_override("font_color", Color(0.56, 0.96, 0.62) if unlocked else Color(0.92, 0.44, 0.38))
 		nr.add_child(lvl_l)
 
+		var is_hold_rec := GameState.is_item_holdable(rid)
+		var is_full_party_rec := bool(imeta.get("full_party_heal", false))
+		var role_tag := "Holdable" if is_hold_rec else ("Party Feast" if is_full_party_rec else ("Buff + Heal" if has_buff else "Turn Heal"))
+		var role_col := Color(0.54, 0.90, 1.0) if is_hold_rec else (Color(1.0, 0.84, 0.42) if is_full_party_rec else (Color(0.88, 0.72, 1.0) if has_buff else Color(0.64, 0.96, 0.72)))
 		var meta_l := Label.new()
+		meta_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 		if unlocked:
-			var mastery_txt := "100% Zero-Burn ★" if odds_pct >= 100 else ("%d%% Success (No-Burn Lv.%d)" % [odds_pct, no_burn_l])
-			meta_l.text = "+%d XP  •  %s" % [int(rec.get("xp", 25)), mastery_txt]
-			meta_l.add_theme_color_override("font_color", Color(0.56, 0.96, 0.66) if odds_pct >= 100 else (Color(1.0, 0.86, 0.44) if odds_pct >= 80 else Color(0.98, 0.70, 0.38)))
+			var mastery_txt := "100% Zero-Burn ★" if odds_pct >= 100 else ("%d%% (0-Burn Lv.%d)" % [odds_pct, no_burn_l])
+			meta_l.text = "+%d XP • %s • [%s]" % [int(rec.get("xp", 25)), mastery_txt, role_tag]
+			meta_l.add_theme_color_override("font_color", role_col if odds_pct >= 100 else (Color(1.0, 0.86, 0.44) if odds_pct >= 80 else Color(0.98, 0.70, 0.38)))
 		else:
-			meta_l.text = "Requires Cooking Lv.%d  •  +%d XP" % [min_l, int(rec.get("xp", 25))]
+			meta_l.text = "Cook Lv.%d • +%d XP • [%s]" % [min_l, int(rec.get("xp", 25)), role_tag]
 			meta_l.add_theme_color_override("font_color", Color(0.84, 0.54, 0.46))
 		meta_l.add_theme_font_size_override("font_size", 11)
 		tv.add_child(meta_l)
@@ -3826,74 +4116,57 @@ func refresh_open_idle_modal() -> void:
 func _build_fishing_overlay() -> void:
 	_fish_panel = PanelContainer.new()
 	_fish_panel.name = "ContinuousFishingDock"
-	_fish_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_fish_panel.offset_left = -496
-	_fish_panel.offset_right = -14
-	_fish_panel.offset_top = 252
-	_fish_panel.offset_bottom = 252
-	_fish_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.13, 0.21, 0.93), Color(0.46, 0.84, 0.98), 14, 2))
+	_fish_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_fish_panel.offset_left = -168
+	_fish_panel.offset_right = 168
+	_fish_panel.offset_top = -78
+	_fish_panel.offset_bottom = -20
+	var dock_sb := _make_panel_style(Color(0.06, 0.11, 0.18, 0.92), Color(0.46, 0.84, 0.98), 11, 2)
+	dock_sb.content_margin_left = 10
+	dock_sb.content_margin_right = 10
+	dock_sb.content_margin_top = 7
+	dock_sb.content_margin_bottom = 7
+	_fish_panel.add_theme_stylebox_override("panel", dock_sb)
 	_fish_panel.visible = false
 	add_child(_fish_panel)
 
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_BEGIN
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 5)
 	_fish_panel.add_child(v)
 
-	var hdr := HBoxContainer.new()
-	v.add_child(hdr)
-	var hdr_l := VBoxContainer.new()
-	hdr_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr_l.add_theme_constant_override("separation", 1)
-	hdr.add_child(hdr_l)
+	# Row 1: Compact status + 1-click bait cycle pill + Stop button
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 6)
+	v.add_child(top_row)
 
-	_fish_title_lbl = Label.new()
-	_fish_title_lbl.text = "SUNMEADOW RIVER • FISHING LV. 1"
-	_fish_title_lbl.add_theme_font_size_override("font_size", 15)
-	_fish_title_lbl.add_theme_color_override("font_color", Color(0.88, 0.97, 1.0))
-	hdr_l.add_child(_fish_title_lbl)
+	_fish_status = Label.new()
+	_fish_status.text = "Waiting for bite..."
+	_fish_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fish_status.clip_text = true
+	_fish_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_fish_status.add_theme_font_size_override("font_size", 11)
+	_fish_status.add_theme_color_override("font_color", Color(0.96, 0.94, 0.78))
+	top_row.add_child(_fish_status)
 
-	_fish_rod_lbl = Label.new()
-	_fish_rod_lbl.text = "Reed Fishing Rod • Bite Odds: 64%"
-	_fish_rod_lbl.add_theme_font_size_override("font_size", 12)
-	_fish_rod_lbl.add_theme_color_override("font_color", Color(0.50, 0.88, 1.0))
-	hdr_l.add_child(_fish_rod_lbl)
+	_fish_bait_cycle_btn = _make_btn("Bare Hook", Color(0.14, 0.28, 0.42), Color(0.50, 0.84, 0.98))
+	_fish_bait_cycle_btn.add_theme_font_size_override("font_size", 10)
+	_fish_bait_cycle_btn.custom_minimum_size = Vector2(0, 22)
+	_fish_bait_cycle_btn.tooltip_text = "Click to cycle your equipped fishing bait"
+	_fish_bait_cycle_btn.pressed.connect(func():
+		_cycle_active_fishing_bait()
+	)
+	top_row.add_child(_fish_bait_cycle_btn)
 
-	var close_x := _make_btn("Pull Line", Color(0.38, 0.18, 0.18))
-	close_x.custom_minimum_size = Vector2(92, 30)
+	var close_x := _make_btn("Stop", Color(0.38, 0.16, 0.16), Color(0.86, 0.46, 0.42))
+	close_x.add_theme_font_size_override("font_size", 10)
+	close_x.custom_minimum_size = Vector2(44, 22)
 	close_x.pressed.connect(func():
 		stop_fishing()
 	)
-	hdr.add_child(close_x)
+	top_row.add_child(close_x)
 
-	# Bait Selector Row + Exact Fish vs Wildkin Odds Readout (Swap live without stopping!)
-	var bait_hdr := HBoxContainer.new()
-	bait_hdr.add_theme_constant_override("separation", 6)
-	v.add_child(bait_hdr)
-	var b_lbl := Label.new()
-	b_lbl.text = "ACTIVE BAIT"
-	b_lbl.add_theme_font_size_override("font_size", 11)
-	b_lbl.add_theme_color_override("font_color", Color(0.68, 0.80, 0.90))
-	bait_hdr.add_child(b_lbl)
-
-	_fish_bait_tag_lbl = Label.new()
-	_fish_bait_tag_lbl.text = "100% Fish • River & Lake classic"
-	_fish_bait_tag_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_fish_bait_tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_fish_bait_tag_lbl.clip_text = true
-	_fish_bait_tag_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_fish_bait_tag_lbl.add_theme_font_size_override("font_size", 11)
-	_fish_bait_tag_lbl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.42))
-	bait_hdr.add_child(_fish_bait_tag_lbl)
-
-	_fish_bait_row = GridContainer.new()
-	_fish_bait_row.columns = 5
-	_fish_bait_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_fish_bait_row.add_theme_constant_override("h_separation", 4)
-	_fish_bait_row.add_theme_constant_override("v_separation", 4)
-	v.add_child(_fish_bait_row)
-
-	# Smooth Live Cast/Bite Rhythm Gauge (Pure Passive MMO Feedback — No Button Mashing!)
+	# Row 2: Compact Live Cast/Bite Rhythm Meter
 	_fish_progress_bar = ProgressBar.new()
 	_fish_progress_bar.custom_minimum_size = Vector2(0, 12)
 	_fish_progress_bar.min_value = 0.0
@@ -3903,32 +4176,31 @@ func _build_fishing_overlay() -> void:
 	_style_bar(_fish_progress_bar, Color(0.24, 0.72, 0.94))
 	v.add_child(_fish_progress_bar)
 
-	_fish_status = Label.new()
-	_fish_status.text = "Line cast in the ripples... waiting for a bite! (Walk away or Pull Line to stop)"
-	_fish_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_fish_status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_fish_status.add_theme_font_size_override("font_size", 12)
-	_fish_status.add_theme_color_override("font_color", Color(0.98, 0.94, 0.76))
-	v.add_child(_fish_status)
-
-	# Visual Catch Reveal Card (shows actual painted fish / Wildkin art + weight, length, Gold & XP!)
+	# Row 3: Compact Last Catch Strip (only visible once a fish is caught)
 	_fish_catch_card = PanelContainer.new()
-	_fish_catch_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.21, 0.30, 0.96), Color(0.56, 0.88, 0.98), 10, 2))
+	var card_sb := _make_panel_style(Color(0.10, 0.19, 0.28, 0.95), Color(0.52, 0.86, 0.96), 8, 1)
+	card_sb.content_margin_left = 7
+	card_sb.content_margin_right = 7
+	card_sb.content_margin_top = 4
+	card_sb.content_margin_bottom = 4
+	_fish_catch_card.add_theme_stylebox_override("panel", card_sb)
 	_fish_catch_card.visible = false
 	v.add_child(_fish_catch_card)
 
 	var ch := HBoxContainer.new()
-	ch.add_theme_constant_override("separation", 12)
+	ch.add_theme_constant_override("separation", 8)
 	ch.alignment = BoxContainer.ALIGNMENT_CENTER
 	_fish_catch_card.add_child(ch)
 
 	var icon_bg := PanelContainer.new()
-	icon_bg.custom_minimum_size = Vector2(54, 54)
-	icon_bg.add_theme_stylebox_override("panel", _make_panel_style(Color(0.05, 0.10, 0.16, 0.95), Color(0.44, 0.78, 0.94), 9, 1))
+	icon_bg.custom_minimum_size = Vector2(32, 32)
+	var ibg_sb := _make_panel_style(Color(0.05, 0.10, 0.16, 0.95), Color(0.42, 0.76, 0.92), 6, 1)
+	ibg_sb.content_margin_left = 2; ibg_sb.content_margin_right = 2; ibg_sb.content_margin_top = 2; ibg_sb.content_margin_bottom = 2
+	icon_bg.add_theme_stylebox_override("panel", ibg_sb)
 	ch.add_child(icon_bg)
 
 	_fish_catch_icon = TextureRect.new()
-	_fish_catch_icon.custom_minimum_size = Vector2(46, 46)
+	_fish_catch_icon.custom_minimum_size = Vector2(26, 26)
 	_fish_catch_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_fish_catch_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon_bg.add_child(_fish_catch_icon)
@@ -3936,32 +4208,52 @@ func _build_fishing_overlay() -> void:
 	var cv := VBoxContainer.new()
 	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cv.alignment = BoxContainer.ALIGNMENT_CENTER
-	cv.add_theme_constant_override("separation", 2)
+	cv.add_theme_constant_override("separation", 1)
 	ch.add_child(cv)
 
 	_fish_catch_name = Label.new()
-	_fish_catch_name.add_theme_font_size_override("font_size", 15)
+	_fish_catch_name.clip_text = true
+	_fish_catch_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_fish_catch_name.add_theme_font_size_override("font_size", 12)
 	_fish_catch_name.add_theme_color_override("font_color", Color(1.0, 0.96, 0.82))
 	cv.add_child(_fish_catch_name)
 
 	_fish_catch_meta = Label.new()
-	_fish_catch_meta.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_fish_catch_meta.add_theme_font_size_override("font_size", 12)
+	_fish_catch_meta.clip_text = true
+	_fish_catch_meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_fish_catch_meta.add_theme_font_size_override("font_size", 10)
 	_fish_catch_meta.add_theme_color_override("font_color", Color(0.76, 0.94, 0.84))
 	cv.add_child(_fish_catch_meta)
+
+func _cycle_active_fishing_bait() -> void:
+	var ordered_baits: Array[String] = [
+		"none", "bread_crumb", "river_worm", "cricket_hopper", "honey_grub",
+		"minnow_jig", "shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait"
+	]
+	var available: Array[String] = []
+	for b_id in ordered_baits:
+		if b_id == "none" or int(GameState.inventory.get(b_id, 0)) > 0:
+			available.append(b_id)
+	if available.is_empty():
+		available.append("none")
+	var cur_idx := available.find(GameState.active_bait_id)
+	var next_idx := (cur_idx + 1) % available.size()
+	GameState.active_bait_id = available[next_idx]
+	AudioManager.blip()
+	_refresh_fishing_bait_buttons()
+	_refresh_fishing_header()
 
 func _fit_fishing_dock_height() -> void:
 	if _fish_panel == null:
 		return
-	var bait_cnt := _fish_bait_row.get_child_count() if _fish_bait_row != null else 1
-	var bait_rows := maxi(1, int(ceil(float(bait_cnt) / 5.0)))
-	var h := 154 + (bait_rows - 1) * 28
+	var h := 56
 	if _fish_catch_card != null and _fish_catch_card.visible:
-		h += 76
-	_fish_panel.offset_left = -496
-	_fish_panel.offset_right = -14
-	_fish_panel.offset_top = 252
-	_fish_panel.offset_bottom = 252 + h
+		h = 104
+	_fish_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_fish_panel.offset_left = -168
+	_fish_panel.offset_right = 168
+	_fish_panel.offset_bottom = -20
+	_fish_panel.offset_top = -20 - h
 
 func _get_fishing_bite_chance() -> float:
 	var lvl: int = int(GameState.skills["fishing"]["level"])
@@ -3990,73 +4282,31 @@ func _get_fishing_cycle_duration() -> float:
 	return clampf((randf_range(3.8, 5.4) / spd_mult) * lvl_speed, 1.35, 5.6)
 
 func _refresh_fishing_header() -> void:
+	# Compact HUD intentionally keeps header text out of the way; bait pill tooltip holds live stats.
+	if _fish_bait_cycle_btn == null:
+		return
 	var lvl: int = int(GameState.skills["fishing"]["level"])
-	var tier: int = int(_fish_rod_data.get("tier", 1))
 	var bait_id: String = GameState.active_bait_id
 	if bait_id != "none" and int(GameState.inventory.get(bait_id, 0)) <= 0:
 		bait_id = "none"
-	var trophy_pct := GameState.get_trophy_fish_chance(lvl, _fish_rod_data, bait_id) * 100.0
-	var high_pct := int(round(GameState.get_high_tier_fish_boost(_fish_habitat, lvl, _fish_rod_data, bait_id) * 100.0))
 	var bite_pct := int(round(_get_fishing_bite_chance() * 100.0))
-	_fish_title_lbl.text = "%s (%s) • FISHING LV. %d" % [_fish_spot_label.to_upper(), _fish_habitat.to_upper(), lvl]
-	var caught_str := (" • Caught: %d" % _fish_session_caught) if _fish_session_caught > 0 else ""
-	if bait_id == "none":
-		var snag_tag := "Apex Snag %d%% (No Bait)" if str(_fish_rod_data.get("id", "")) == "solara_apex_rod" else "Snag %d%% (No Bait!)"
-		_fish_rod_lbl.text = "%s (T%d) • %s • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, snag_tag % bite_pct, trophy_pct, caught_str]
-	elif bait_id == "aether_bait":
-		_fish_rod_lbl.text = "%s (T%d) • Bite %d%% • 100%% Water Wildkin%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, caught_str]
-	else:
-		_fish_rod_lbl.text = "%s (T%d) • Bite %d%% • Rare+ +%d%% • Trophy %.1f%%%s" % [str(_fish_rod_data.get("name", "Reed Fishing Rod")), tier, bite_pct, high_pct, trophy_pct, caught_str]
-	_fish_rod_lbl.add_theme_color_override("font_color", _fish_rod_data.get("accent", Color(0.50, 0.88, 1.0)))
+	var trophy_pct := GameState.get_trophy_fish_chance(lvl, _fish_rod_data, bait_id) * 100.0
+	_fish_bait_cycle_btn.tooltip_text = "%s • Bite %d%% • Trophy %.1f%% — Click to switch bait" % [str(_fish_rod_data.get("name", "Fishing Rod")), bite_pct, trophy_pct]
 
 func _refresh_fishing_bait_buttons() -> void:
-	for c in _fish_bait_row.get_children():
-		c.queue_free()
 	var active_id: String = GameState.active_bait_id
 	if active_id != "none" and int(GameState.inventory.get(active_id, 0)) <= 0:
 		active_id = "none"
 		GameState.active_bait_id = "none"
-
-	var b_def: Dictionary = GameState.FISHING_BAIT_DEFS.get(active_id, GameState.FISHING_BAIT_DEFS["none"])
-	var tag_txt := str(b_def["tagline"])
-	if active_id != "none" and _fish_habitat in b_def.get("habitats", []):
-		tag_txt += " • ★ %s Bonus" % _fish_habitat.capitalize()
-	if GameState.party.is_empty() and float(b_def.get("fish_chance", 1.0)) < 0.99:
-		tag_txt += " • Bond Starter for Wildkin"
-	_fish_bait_tag_lbl.text = tag_txt
-	_fish_bait_tag_lbl.add_theme_color_override("font_color", b_def["accent"])
-
-	var ordered_baits: Array[String] = [
-		"none", "bread_crumb", "river_worm", "cricket_hopper", "honey_grub",
-		"minnow_jig", "shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait"
-	]
-	var shown_baits: Array[String] = []
-	for b_id in ordered_baits:
-		if b_id == "none" or int(GameState.inventory.get(b_id, 0)) > 0:
-			shown_baits.append(b_id)
-	if shown_baits.size() == 1:
-		shown_baits.append("river_worm")
-
-	for b_id in shown_baits:
-		var def: Dictionary = GameState.FISHING_BAIT_DEFS[b_id]
-		var qty: int = 99 if b_id == "none" else int(GameState.inventory.get(b_id, 0))
-		var is_sel: bool = (active_id == b_id)
-		var is_hab: bool = (b_id != "none" and _fish_habitat in def.get("habitats", []))
-		var short_name: String = str(def.get("short", def["name"]))
-		var short_lbl: String = "Bare Hook" if b_id == "none" else ("%s%s (%d)" % ["★" if is_hab else "", short_name, qty])
-		var btn := _make_btn(short_lbl, Color(0.18, 0.44, 0.64) if is_sel else Color(0.13, 0.18, 0.25), Color(0.64, 0.92, 1.0) if is_sel else (Color(0.56, 0.72, 0.56) if is_hab else Color(0.36, 0.44, 0.54)))
-		btn.add_theme_font_size_override("font_size", 10)
-		btn.custom_minimum_size = Vector2(0, 24)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.clip_text = true
-		btn.disabled = (b_id != "none" and qty <= 0)
-		var captured_id: String = b_id
-		btn.pressed.connect(func():
-			GameState.active_bait_id = captured_id
-			_refresh_fishing_bait_buttons()
-			_refresh_fishing_header()
-		)
-		_fish_bait_row.add_child(btn)
+	if _fish_bait_cycle_btn != null:
+		var def: Dictionary = GameState.FISHING_BAIT_DEFS.get(active_id, GameState.FISHING_BAIT_DEFS["none"])
+		if active_id == "none":
+			_fish_bait_cycle_btn.text = "Bare Hook"
+		else:
+			var qty: int = int(GameState.inventory.get(active_id, 0))
+			var short_name: String = str(def.get("short", def["name"]))
+			var is_hab: bool = (_fish_habitat in def.get("habitats", []))
+			_fish_bait_cycle_btn.text = "%s%s (%d)" % ["★" if is_hab else "", short_name, qty]
 	call_deferred("_fit_fishing_dock_height")
 
 func stop_fishing(toast_msg: String = "") -> void:
@@ -4069,9 +4319,6 @@ func stop_fishing(toast_msg: String = "") -> void:
 	if _fish_panel != null:
 		_fish_panel.visible = false
 		_fit_fishing_dock_height()
-	if _toast_panel != null:
-		_toast_panel.offset_top = 98
-		_toast_panel.offset_bottom = 172
 	if was_active:
 		fishing_state_changed.emit(false, "idle", false)
 	if not toast_msg.is_empty():
@@ -4083,13 +4330,15 @@ func _show_fishing_catch_card(tex: Texture2D, title_txt: String, meta_txt: Strin
 	_fish_catch_icon.texture = tex
 	_fish_catch_name.text = title_txt
 	_fish_catch_meta.text = meta_txt
-	_fish_catch_card.add_theme_stylebox_override("panel", _make_panel_style(bg_col, border_col, 10, 2))
+	var card_sb := _make_panel_style(bg_col, border_col, 8, 1)
+	card_sb.content_margin_left = 7; card_sb.content_margin_right = 7; card_sb.content_margin_top = 4; card_sb.content_margin_bottom = 4
+	_fish_catch_card.add_theme_stylebox_override("panel", card_sb)
 	_fish_catch_card.visible = true
 	call_deferred("_fit_fishing_dock_height")
-	_fish_catch_card.pivot_offset = Vector2(215, 34)
-	_fish_catch_card.scale = Vector2(0.92, 0.92)
+	_fish_catch_card.pivot_offset = Vector2(158, 20)
+	_fish_catch_card.scale = Vector2(0.94, 0.94)
 	var tw := create_tween()
-	tw.tween_property(_fish_catch_card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_fish_catch_card, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeadow River", habitat: String = "river") -> void:
 	if not GameState.has_any_fishing_rod():
@@ -4116,14 +4365,11 @@ func start_fishing_minigame(spot_id: String = "", spot_label: String = "Sunmeado
 
 	_refresh_fishing_bait_buttons()
 	_refresh_fishing_header()
-	_fish_status.text = "Line cast into the ripples • Stay here to keep catching automatically!"
+	_fish_status.text = "Waiting for bite..."
 	_fish_panel.visible = true
 	call_deferred("_fit_fishing_dock_height")
 	if _prompt_panel != null:
 		_prompt_panel.visible = false
-	if _toast_panel != null:
-		_toast_panel.offset_top = 152
-		_toast_panel.offset_bottom = 224
 	# Non-blocking MMO fishing: player can walk away or click elsewhere anytime to stop!
 	_set_modal_open(false)
 	fishing_state_changed.emit(true, "waiting", false)
@@ -4176,15 +4422,15 @@ func _resolve_fishing_catch() -> void:
 			elif _active_window_kind == "bag":
 				open_pack_modal(_pack_active_tab, true)
 		var is_snag := (bait_id == "none")
-		var catch_title := ("You snagged a %s!%s" % [str(catch_res["name"]), trophy_tag]) if is_snag else ("%s%s" % [str(catch_res["name"]), trophy_tag])
+		var catch_title := ("Snagged: %s%s" % [str(catch_res["name"]), trophy_tag]) if is_snag else ("Last: %s%s" % [str(catch_res["name"]), trophy_tag])
 		_show_fishing_catch_card(
 			GameState.get_item_icon(sp_id),
 			catch_title,
-			"%s  •  %.1f\"  •  %d Gold  •  +%d XP%s" % [wt_str, len_in, sell_g, xp_gain, rec_tag],
+			"%s • %.1f\" • %dG • +%d XP%s" % [wt_str, len_in, sell_g, xp_gain, rec_tag],
 			Color(1.0, 0.84, 0.28) if is_trophy else Color(0.46, 0.88, 0.72),
 			Color(0.22, 0.18, 0.08, 0.96) if is_trophy else Color(0.09, 0.21, 0.28, 0.96)
 		)
-		_fish_status.text = "Snagged on a bare hook! Add bait for real bites & higher-tier fish." if is_snag else "Reeled in! Line stays cast — waiting for your next bite..."
+		_fish_status.text = "Caught! Recasting..."
 		_fish_phase = "cooldown"
 		_fish_wait_timer = 1.15
 		_fish_progress_bar.value = 100.0
@@ -5063,15 +5309,21 @@ func _refresh_battle_ui() -> void:
 					sub_s += " +Surge"
 				var cap_id := hid
 				var cap_amt := hamt
+				var cap_full := is_full_p
+				var cap_name := str(hmeta.get("name", hid))
 				bag_items.append({
 					"id": hid,
-					"label": str(hmeta.get("name", hid)),
+					"label": cap_name,
 					"sub": sub_s,
 					"col": Color(0.42, 0.24, 0.10) if bool(hmeta.get("cooked_food", false)) else (Color(0.12, 0.36, 0.22) if str(hmeta.get("kind", "")) == "heal" else Color(0.36, 0.24, 0.12)),
-					"cb": func(): _battle_use_heal_item(cap_id, cap_amt),
+					"cb": func():
+						if not cap_full and GameState.party.size() > 1:
+							_open_wildkin_target_picker("Use %s on which Wildkin?" % cap_name, "Heal", func(t_idx: int): _battle_use_heal_item(cap_id, cap_amt, t_idx), false, false)
+						else:
+							_battle_use_heal_item(cap_id, cap_amt, _battle_active_party_idx),
 				})
 				added_heals += 1
-				if added_heals >= 3:
+				if added_heals >= 4:
 					break
 		for bi in bag_items:
 			var qty := int(GameState.inventory.get(str(bi["id"]), 0))
@@ -5314,18 +5566,22 @@ func _battle_throw_prism() -> void:
 	if not _battle_active: return
 	await _battle_enemy_turn()
 
-func _battle_use_heal_item(item_id: String, amt: int) -> void:
+func _battle_use_heal_item(item_id: String, amt: int, target_idx: int = -1) -> void:
 	if not _battle_active or _battle_busy:
+		return
+	var t_idx: int = _battle_active_party_idx if target_idx < 0 else clampi(target_idx, 0, GameState.party.size() - 1)
+	var meta: Dictionary = GameState.ITEMS_DB.get(item_id, {})
+	var pwk: Dictionary = GameState.party[t_idx]
+	var is_full_p := bool(meta.get("full_party_heal", false))
+	var has_bf := not str(meta.get("buff_type", "")).is_empty()
+	if not is_full_p and not has_bf and int(pwk["hp"]) >= int(pwk["max_hp"]):
+		_battle_log.text = "%s is already at full HP!" % str(pwk["name"])
 		return
 	if not GameState.consume_item(item_id, 1):
 		_battle_log.text = "None left in your satchel!"
 		return
 	_battle_busy = true
 	_battle_menu_tab = "skills"
-	var meta: Dictionary = GameState.ITEMS_DB.get(item_id, {})
-	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
-	var is_full_p := bool(meta.get("full_party_heal", false))
-	var has_bf := not str(meta.get("buff_type", "")).is_empty()
 	var gained := 0
 	if is_full_p:
 		GameState.heal_party_full()
@@ -5348,8 +5604,10 @@ func _battle_use_heal_item(item_id: String, amt: int) -> void:
 		_battle_flash_vfx(false, "+%d%% SURGE!" % surge_add, Color(0.38, 0.88, 1.0))
 		_battle_log.text = "%s drank %s — Aether Resonance surged by +%d%%!" % [pwk["name"], str(meta.get("name", "Elixir")), surge_add]
 	else:
-		_battle_flash_vfx(false, "+%d HP" % gained, Color(0.34, 0.94, 0.56))
-		_battle_log.text = "%s enjoyed %s and recovered +%d HP%s!" % [pwk["name"], str(meta.get("name", "Meal")), gained, (" (+%d%% Surge)" % surge_add) if surge_add > 0 else ""]
+		if t_idx == _battle_active_party_idx:
+			_battle_flash_vfx(false, "+%d HP" % gained, Color(0.34, 0.94, 0.56))
+		_battle_log.text = "Used %s on %s (+%d HP%s)!" % [str(meta.get("name", "Meal")), pwk["name"], gained, (" • +%d%% Surge" % surge_add) if surge_add > 0 else ""]
+	GameState.save_game()
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.65).timeout
 	if not _battle_active: return
@@ -5414,13 +5672,18 @@ func _battle_enemy_turn() -> void:
 	_battle_flash_vfx(false, "-%d" % dmg, ec["border"])
 	_battle_log.text = "%s used %s for %d damage!" % [enemy_title, emv["name"], dmg]
 
-	# Auto-eat held berry if HP drops below 50%!
+	# Auto-eat held battle snack or berry if HP drops to <= 50% (FREE — does NOT cost your turn!)
 	var held: String = str(pwk.get("held_item", ""))
 	if int(pwk["hp"]) > 0 and float(pwk["hp"]) <= float(pwk["max_hp"]) * 0.5 and not held.is_empty() and GameState.ITEMS_DB.has(held):
 		var heal_amt := int(GameState.ITEMS_DB[held].get("heal", 18))
-		pwk["hp"] = mini(int(pwk["max_hp"]), int(pwk["hp"]) + heal_amt)
+		var before_h := int(pwk["hp"])
+		pwk["hp"] = mini(int(pwk["max_hp"]), before_h + heal_amt)
+		var gained_h := int(pwk["hp"]) - before_h
 		pwk["held_item"] = ""
-		_battle_log.text += " %s ate its %s (+%d HP)!" % [pwk["name"], GameState.ITEMS_DB[held]["name"], heal_amt]
+		AudioManager.heal()
+		_battle_flash_vfx(false, "+%d HP (HELD!)" % gained_h, Color(0.36, 0.98, 0.62))
+		_battle_log.text += " ★ %s ate its held %s (+%d HP)!" % [pwk["name"], GameState.ITEMS_DB[held]["name"], gained_h]
+		GameState.save_game()
 
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.55).timeout
@@ -5577,7 +5840,7 @@ func _process(delta: float) -> void:
 					_fish_reel_timer = 0.78
 					_fish_progress_bar.value = 100.0
 					_style_bar(_fish_progress_bar, Color(0.98, 0.80, 0.24))
-					_fish_status.text = "BITE! Reeling in your catch..."
+					_fish_status.text = "BITE! Reeling in..."
 					_play_xp_chime(true)
 					AudioManager.splash()
 					fishing_state_changed.emit(true, "reeling", true)
@@ -5590,9 +5853,9 @@ func _process(delta: float) -> void:
 					if active_b != "none" and int(GameState.inventory.get(active_b, 0)) <= 0:
 						active_b = "none"
 					if active_b == "none":
-						_fish_status.text = "Nothing bit your bare hook... (%d%% snag odds — add bait!)" % int(round(bite_odds * 100.0))
+						_fish_status.text = "No snag (%d%%) — try bait!" % int(round(bite_odds * 100.0))
 					else:
-						_fish_status.text = "A nibble passed the bobber... line stays cast (%d%% bite odds)" % int(round(bite_odds * 100.0))
+						_fish_status.text = "Nibble missed... waiting..."
 		elif _fish_phase == "reeling":
 			_fish_reel_timer -= delta
 			if _fish_reel_timer <= 0.0:
@@ -5615,7 +5878,7 @@ func _process(delta: float) -> void:
 				_fish_wait_timer = _fish_cycle_dur
 				_fish_progress_bar.value = 0.0
 				_style_bar(_fish_progress_bar, Color(0.24, 0.72, 0.94))
-				_fish_status.text = "Line cast in the ripples • Waiting for your next bite..."
+				_fish_status.text = "Waiting for bite..."
 				fishing_state_changed.emit(true, "waiting", false)
 
 func _toggle_fullscreen_mode() -> void:
