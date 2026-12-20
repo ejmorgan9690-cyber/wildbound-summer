@@ -19,8 +19,10 @@ var walk_max_x: float = 43.5
 var walk_min_z: float = -37.5
 var walk_max_z: float = 35.5
 
-# Water geometry mode: "river" (Sunmeadow River + stone bridges) | "pond" (Woodland Pond + pier) | "none"
+# Water geometry mode: "river" (Sunmeadow River + stone bridges OR custom route river + wooden bridges) | "pond" (Woodland Pond + pier) | "none"
 var water_kind: String = "river"
+var river_points: Array[Vector2] = []
+var bridge_specs: Array[Dictionary] = []
 var pond_center: Vector2 = Vector2(-18.5, 13.5)
 var pond_rx: float = 7.8
 var pond_rz: float = 6.2
@@ -40,11 +42,13 @@ func build_from_scene(village_root: Node3D) -> void:
 	world_h = 80.0
 	grid_w = 192
 	grid_h = 160
-	walk_min_x = -43.5
-	walk_max_x = 43.5
+	walk_min_x = -44.2
+	walk_max_x = 44.2
 	walk_min_z = -37.5
 	walk_max_z = 35.5
 	water_kind = "river"
+	river_points = []
+	bridge_specs = []
 	pier_rect = Rect2()
 	pier_half_len = 0.0
 	pier_half_w = 0.0
@@ -109,6 +113,8 @@ func build_from_scene(village_root: Node3D) -> void:
 	for b in GameState.FOUNTAIN_BENCHES:
 		_unblock_circle(b["front_xz"], 0.75)
 	_unblock_circle(Vector2(-0.6, -35.8), 2.2)
+	_unblock_circle(Vector2(-41.8, 1.7), 2.4)
+	_unblock_circle(Vector2(42.4, 1.8), 2.4)
 
 	_ready_flag = true
 
@@ -129,6 +135,14 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 	walk_max_z = wb_max.y
 
 	water_kind = str(cfg.get("water_kind", "pond"))
+	river_points = []
+	for rp in cfg.get("river_points", []):
+		if rp is Vector2:
+			river_points.append(rp)
+	bridge_specs = []
+	for bs in cfg.get("bridge_specs", []):
+		if bs is Dictionary:
+			bridge_specs.append(bs)
 	pond_center = cfg.get("pond_center", Vector2(-18.5, 13.5))
 	pond_rx = float(cfg.get("pond_rx", 7.8))
 	pond_rz = float(cfg.get("pond_rz", 6.2))
@@ -190,6 +204,15 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 			_mark_obstacles_recursive(grp)
 
 	_apply_obstacle_proximity_halo()
+
+	# Carve any custom route river bridges cleanly across the water channel!
+	for br in bridge_specs:
+		_carve_bridge_deck(
+			br.get("c", Vector2.ZERO),
+			float(br.get("a", 0.0)),
+			float(br.get("span", 10.6)),
+			float(br.get("half_w", 2.0))
+		)
 
 	# Carve clean walkable wooden fishing pier deck (oriented OR axis-aligned) + dry shoreline ramp apron!
 	if pier_half_len > 0.1 and pier_half_w > 0.1:
@@ -496,12 +519,14 @@ func is_water_xz(wx: float, wz: float) -> bool:
 	return false
 
 func _river_z_at(x: float) -> float:
-	var pts: Array[Vector2] = [
-		Vector2(-52.0, 17.5), Vector2(-38.0, 15.2), Vector2(-24.0, 11.4),
-		Vector2(-15.5, 9.0), Vector2(-11.2, 10.4), Vector2(-6.8, 13.6),
-		Vector2(0.0, 15.0), Vector2(6.8, 13.6), Vector2(11.2, 10.4),
-		Vector2(15.5, 9.0), Vector2(24.0, 10.6), Vector2(38.0, 11.4), Vector2(52.0, 12.2),
-	]
+	var pts: Array[Vector2] = river_points
+	if pts.is_empty():
+		pts = [
+			Vector2(-52.0, 17.5), Vector2(-38.0, 15.2), Vector2(-24.0, 11.4),
+			Vector2(-15.5, 9.0), Vector2(-11.2, 10.4), Vector2(-6.8, 13.6),
+			Vector2(0.0, 15.0), Vector2(6.8, 13.6), Vector2(11.2, 10.4),
+			Vector2(15.5, 9.0), Vector2(24.0, 10.6), Vector2(38.0, 11.4), Vector2(52.0, 12.2),
+		]
 	if x <= pts[0].x: return pts[0].y
 	for i in range(pts.size() - 1):
 		if x <= pts[i + 1].x:
@@ -526,14 +551,19 @@ func is_river_water(x: float, z: float) -> bool:
 func _is_on_bridge_xz(wx: float, wz: float) -> bool:
 	if water_kind != "river":
 		return false
-	for b in [{"c": Vector2(-11.2, 10.4), "a": deg_to_rad(42.0)}, {"c": Vector2(11.2, 10.4), "a": deg_to_rad(-42.0)}]:
+	var blist: Array = bridge_specs
+	if blist.is_empty():
+		blist = [{"c": Vector2(-11.2, 10.4), "a": deg_to_rad(42.0), "span": 10.8, "half_w": 2.15}, {"c": Vector2(11.2, 10.4), "a": deg_to_rad(-42.0), "span": 10.8, "half_w": 2.15}]
+	for b in blist:
 		var c: Vector2 = b["c"]
 		var ang: float = float(b["a"])
+		var half_len: float = float(b.get("span", 10.8)) * 0.5
+		var half_w: float = float(b.get("half_w", 2.15))
 		var dx := wx - c.x
 		var dz := wz - c.y
-		var lx := dx * cos(ang) + dz * sin(ang)
-		var lz := -dx * sin(ang) + dz * cos(ang)
-		if absf(lx) <= 5.4 and absf(lz) <= 2.15:
+		var lx := dx * cos(ang) - dz * sin(ang)
+		var lz := dx * sin(ang) + dz * cos(ang)
+		if absf(lx) <= half_len and absf(lz) <= half_w:
 			return true
 	return false
 

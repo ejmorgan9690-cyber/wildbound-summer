@@ -1,0 +1,991 @@
+extends "res://scripts/sunmeadow_gameplay.gd"
+
+# Route 3: Amberleaf Foothills — Sunlit Rocky Forestry Foothills East of Sunmeadow Village
+# Features:
+#  - 96m x 96m rolling sunlit foothill terrain with main East-West timber road, North Quarry Spur & South Meadow Loop
+#  - Dense Lv.1 Meadow Birches (~34) + sparse Lv.15 Oaks (4) & Lv.30 Highland Pines (4)
+#  - North Foothill Quarry Mining Pocket (8 off-road & 100% camera-visible Copper, Tin, Iron & rare Silver veins)
+#  - Woodcutter's Rest Camp (6.0, -3.5) with Forester Leo, permanent cooking campfire & working East-facing bench
+#  - Off-road & 100% camera-visible Foraging Glades (Sunapple & Blossom Peach trees, Berries, Mushrooms, Silvermint, Lavender)
+#  - Abundant off-road Wildkin Tall-Grass Glades (Lv. 2-5 Gale, Normal, Verdant & rare Aether Wildkin)
+#  - Hybrid Option 4 West/East Side-Angled Gatehouse Archways + Layered Mossy Cliff Ridges (Quest-Gate-Ready!)
+
+const R3_WORLD_MIN := Vector2(-48.0, -48.0)
+const R3_WORLD_SIZE := Vector2(96.0, 96.0)
+const R3_SPLAT_PATH := "res://assets/textures/route3_splat.png"
+
+var _r3_splat_img: Image = null
+var _r3_splat_w: int = 1
+var _r3_splat_h: int = 1
+
+func _is_sunmeadow_village() -> bool:
+	return false
+
+func _get_zone_id() -> String:
+	return "route3_amberleaf_foothills"
+
+func _get_zone_title() -> String:
+	return "Amberleaf Foothills"
+
+func _get_zone_bgm() -> String:
+	return "route"
+
+func _get_default_spawn_pos() -> Vector3:
+	return Vector3(-37.6, 0.0, 1.8)
+
+func _get_bgm_zone_for_pos(_pos: Vector3) -> String:
+	return "route"
+
+func _get_minimap_config() -> Dictionary:
+	return {
+		"world_min": R3_WORLD_MIN,
+		"world_size": R3_WORLD_SIZE,
+		"splat_path": R3_SPLAT_PATH,
+		"water_kind": "none",
+		"has_bridges": false,
+		"has_fountain": false,
+		"has_doors": false,
+		"is_forest": true,
+		"gate_markers": [
+			{"pos": Vector2(-41.2, 1.8), "label": "West: Sunmeadow Village"},
+			{"pos": Vector2(41.2, -1.5), "label": "East: Embercrest Outpost"},
+		],
+	}
+
+func _get_wild_encounter_table() -> Array[Dictionary]:
+	# Route 3: Amberleaf Foothills Wildkin table (Lv. 2-5 sunlit foothill species!)
+	return [
+		{"id": "peepchick",  "w": 24, "min_l": 2, "max_l": 5},
+		{"id": "pipmouse",   "w": 22, "min_l": 2, "max_l": 4},
+		{"id": "twigsprout", "w": 20, "min_l": 2, "max_l": 5},
+		{"id": "cottontuft", "w": 16, "min_l": 2, "max_l": 4},
+		{"id": "fluffseed",  "w": 14, "min_l": 2, "max_l": 4},
+		{"id": "morphkin",   "w": 4,  "min_l": 3, "max_l": 5},
+	]
+
+func _check_zone_gate_transitions() -> void:
+	if player == null or _zone_transitioning or _zone_gate_grace > 0.0:
+		return
+	if hud != null and hud._battle_active:
+		return
+	# Walk West right through the West Gatehouse Archway -> Return smoothly to Sunmeadow Village!
+	if player.global_position.x <= -40.8 and absf(player.global_position.z - 1.8) <= 3.5:
+		_transition_to_zone("sunmeadow_village", Vector3(38.6, 0.0, 1.8), "west")
+
+func _load_r3_splat() -> void:
+	if _r3_splat_img != null:
+		return
+	var abs_p := ProjectSettings.globalize_path(R3_SPLAT_PATH)
+	if FileAccess.file_exists(abs_p):
+		_r3_splat_img = Image.load_from_file(abs_p)
+		if _r3_splat_img != null:
+			_r3_splat_w = maxi(1, _r3_splat_img.get_width())
+			_r3_splat_h = maxi(1, _r3_splat_img.get_height())
+
+func _sample_r3_splat(wx: float, wz: float) -> Color:
+	if _r3_splat_img == null:
+		return Color(0, 0, 0, 1)
+	var sx := clampi(int((wx - R3_WORLD_MIN.x) / R3_WORLD_SIZE.x * float(_r3_splat_w)), 0, _r3_splat_w - 1)
+	var sy := clampi(int((wz - R3_WORLD_MIN.y) / R3_WORLD_SIZE.y * float(_r3_splat_h)), 0, _r3_splat_h - 1)
+	return _r3_splat_img.get_pixel(sx, sy)
+
+func _is_r3_clear_of_roads(wx: float, wz: float, margin: float = 1.25) -> bool:
+	var c0 := _sample_r3_splat(wx, wz)
+	if c0.g > 0.14 or c0.r > 0.14:
+		return false
+	if margin > 0.1:
+		for ang_i in range(8):
+			var a := float(ang_i) * (TAU / 8.0)
+			var c1 := _sample_r3_splat(wx + cos(a) * margin, wz + sin(a) * margin)
+			if c1.g > 0.14 or c1.r > 0.14:
+				return false
+	return true
+
+func _ensure_r3_off_road(pos_xz: Vector2, margin: float = 1.45) -> Vector2:
+	if _is_r3_clear_of_roads(pos_xz.x, pos_xz.y, margin):
+		return pos_xz
+	var radii: Array[float] = [1.0, 1.9, 2.9, 4.0, 5.2, 6.4]
+	for r_step in radii:
+		for ang_i in range(12):
+			var a := float(ang_i) * (TAU / 12.0)
+			var cand := pos_xz + Vector2(cos(a) * r_step, sin(a) * r_step)
+			if cand.x < -39.5 or cand.x > 39.5 or cand.y < -39.5 or cand.y > 39.5:
+				continue
+			if _is_r3_clear_of_roads(cand.x, cand.y, margin):
+				return cand
+	return pos_xz
+
+func _ensure_r3_clear_and_visible(pos_xz: Vector2, margin: float = 1.35, is_tree_node: bool = false) -> Vector2:
+	if _is_r3_clear_of_roads(pos_xz.x, pos_xz.y, margin) and not _is_visually_occluded_by_tall_prop(pos_xz, is_tree_node):
+		return pos_xz
+	var angles: Array[float] = [90.0, 60.0, 120.0, 30.0, 150.0, 0.0, 180.0, -35.0, -145.0, -90.0]
+	var radii: Array[float] = [1.0, 1.9, 2.9, 4.0, 5.2, 6.4]
+	for r_step in radii:
+		for deg in angles:
+			var a := deg_to_rad(deg)
+			var cand := pos_xz + Vector2(cos(a) * r_step, sin(a) * r_step)
+			if cand.x < -39.0 or cand.x > 39.0 or cand.y < -39.0 or cand.y > 39.0:
+				continue
+			if _is_r3_clear_of_roads(cand.x, cand.y, margin) and not _is_visually_occluded_by_tall_prop(cand, is_tree_node):
+				return cand
+	return _ensure_r3_off_road(pos_xz, margin)
+
+func _sample_ground_y(x: float, z: float) -> float:
+	# Gentle sunlit foothills climbing toward the North Quarry Ridge & eastern flanks!
+	var edge_x := smoothstep(24.0, 46.0, absf(x))
+	var edge_z := smoothstep(24.0, 46.0, absf(z))
+	var north_hill := smoothstep(-6.0, -34.0, z) * smoothstep(-10.0, 26.0, x) * 1.45
+	var roll := 0.30 * sin(x * 0.085 - 0.3) * cos(z * 0.08 + 0.5) + 0.24 * cos(x * 0.055 + z * 0.065)
+	var h := roll * 0.50 + (edge_x * 1.10 + edge_z * 1.15) * (0.76 + 0.24 * sin(x * 0.12 + z * 0.13)) + north_hill
+
+	# Gently level roads & Woodcutter's Rest Clearing so paths feel crisp & natural!
+	var sp := _sample_r3_splat(x, z)
+	var road_t := clampf((sp.g + sp.r) * 1.25, 0.0, 1.0)
+	h = lerpf(h, clampf(h * 0.40, 0.0, 0.58), road_t)
+	return maxf(0.0, h)
+
+# ==============================================================================
+# 1. PROCEDURAL 3D ROLLING FOOTHILLS TERRAIN
+# ==============================================================================
+func _build_zone_geometry() -> void:
+	_load_r3_splat()
+	if get_node_or_null("VillageProps") == null:
+		var vp := Node3D.new()
+		vp.name = "VillageProps"
+		add_child(vp)
+
+	_build_r3_terrain_mesh()
+
+func _build_r3_terrain_mesh() -> void:
+	const MESH_MIN := -66.0
+	const MESH_SIZE := 132.0
+	const SUBDIV := 120
+	var step_x := MESH_SIZE / float(SUBDIV)
+	var step_z := MESH_SIZE / float(SUBDIV)
+
+	var heights := PackedFloat32Array()
+	heights.resize((SUBDIV + 1) * (SUBDIV + 1))
+	for iz in range(SUBDIV + 1):
+		var wz := MESH_MIN + float(iz) * step_z
+		for ix in range(SUBDIV + 1):
+			var wx := MESH_MIN + float(ix) * step_x
+			heights[iz * (SUBDIV + 1) + ix] = _sample_ground_y(wx, wz)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iz in range(SUBDIV):
+		for ix in range(SUBDIV):
+			var p00 := Vector3(MESH_MIN + float(ix) * step_x, heights[iz * (SUBDIV + 1) + ix], MESH_MIN + float(iz) * step_z)
+			var p10 := Vector3(MESH_MIN + float(ix + 1) * step_x, heights[iz * (SUBDIV + 1) + (ix + 1)], MESH_MIN + float(iz) * step_z)
+			var p01 := Vector3(MESH_MIN + float(ix) * step_x, heights[(iz + 1) * (SUBDIV + 1) + ix], MESH_MIN + float(iz + 1) * step_z)
+			var p11 := Vector3(MESH_MIN + float(ix + 1) * step_x, heights[(iz + 1) * (SUBDIV + 1) + (ix + 1)], MESH_MIN + float(iz + 1) * step_z)
+
+			var n00 := _r3_grid_normal(heights, SUBDIV, ix, iz, step_x, step_z)
+			var n10 := _r3_grid_normal(heights, SUBDIV, ix + 1, iz, step_x, step_z)
+			var n01 := _r3_grid_normal(heights, SUBDIV, ix, iz + 1, step_x, step_z)
+			var n11 := _r3_grid_normal(heights, SUBDIV, ix + 1, iz + 1, step_x, step_z)
+
+			var uv00 := Vector2(float(ix) / float(SUBDIV), float(iz) / float(SUBDIV))
+			var uv10 := Vector2(float(ix + 1) / float(SUBDIV), float(iz) / float(SUBDIV))
+			var uv01 := Vector2(float(ix) / float(SUBDIV), float(iz + 1) / float(SUBDIV))
+			var uv11 := Vector2(float(ix + 1) / float(SUBDIV), float(iz + 1) / float(SUBDIV))
+
+			st.set_normal(n00); st.set_uv(uv00); st.add_vertex(p00)
+			st.set_normal(n10); st.set_uv(uv10); st.add_vertex(p10)
+			st.set_normal(n11); st.set_uv(uv11); st.add_vertex(p11)
+			st.set_normal(n00); st.set_uv(uv00); st.add_vertex(p00)
+			st.set_normal(n11); st.set_uv(uv11); st.add_vertex(p11)
+			st.set_normal(n01); st.set_uv(uv01); st.add_vertex(p01)
+
+	var mesh := st.commit()
+	var terrain_mi := MeshInstance3D.new()
+	terrain_mi.name = "GroundTerrain"
+	terrain_mi.mesh = mesh
+
+	var sh := load("res://shaders/terrain_concept1.gdshader") as Shader
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("splat_map", GameState.load_tex(R3_SPLAT_PATH))
+	mat.set_shader_parameter("tex_grass", GameState.load_tex("res://assets/textures/tex-meadow-grass.jpg"))
+	mat.set_shader_parameter("tex_cobble", GameState.load_tex("res://assets/textures/tex-cobble.jpg"))
+	mat.set_shader_parameter("tex_dirt", GameState.load_tex("res://assets/textures/tex-trodden-earth.jpg"))
+	mat.set_shader_parameter("tex_bank", GameState.load_tex("res://assets/textures/tex-forest-moss.jpg"))
+	mat.set_shader_parameter("world_min", R3_WORLD_MIN)
+	mat.set_shader_parameter("world_size", R3_WORLD_SIZE)
+	terrain_mi.material_override = mat
+	terrain_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(terrain_mi)
+
+	var sb := StaticBody3D.new()
+	sb.name = "GroundCollider"
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = mesh.create_trimesh_shape()
+	sb.add_child(cs)
+	terrain_mi.add_child(sb)
+
+func _r3_grid_normal(heights: PackedFloat32Array, subdiv: int, ix: int, iz: int, sx: float, sz: float) -> Vector3:
+	var xm := maxi(0, ix - 1)
+	var xp := mini(subdiv, ix + 1)
+	var zm := maxi(0, iz - 1)
+	var zp := mini(subdiv, iz + 1)
+	var hl := heights[iz * (subdiv + 1) + xm]
+	var hr := heights[iz * (subdiv + 1) + xp]
+	var hd := heights[zm * (subdiv + 1) + ix]
+	var hu := heights[zp * (subdiv + 1) + ix]
+	var dx := (hr - hl) / maxf(0.01, float(xp - xm) * sx)
+	var dz := (hu - hd) / maxf(0.01, float(zp - zm) * sz)
+	return Vector3(-dx, 1.0, -dz).normalized()
+
+# ==============================================================================
+# 2. PATHFINDER & ZONE CONTENT POPULATION
+# ==============================================================================
+func _build_zone_pathfinder() -> void:
+	pathfinder.build_from_route_config(self, {
+		"world_min": R3_WORLD_MIN,
+		"world_size": R3_WORLD_SIZE,
+		"walk_min": Vector2(-42.5, -42.5),
+		"walk_max": Vector2(42.5, 42.5),
+		"splat_path": R3_SPLAT_PATH,
+		"water_kind": "none",
+		"obstacle_groups": ["VillageProps"],
+		"clear_circles": [
+			{"pos": Vector2(-41.2, 1.8), "r": 2.4},
+			{"pos": Vector2(-37.6, 1.8), "r": 2.2},
+			{"pos": Vector2(41.2, -1.5), "r": 2.4},
+			{"pos": Vector2(6.0, -3.5),  "r": 2.4},
+			{"pos": Vector2(5.2, -6.2),  "r": 1.3},
+		],
+	})
+
+func _populate_zone_content() -> void:
+	_spawn_r3_landmarks_and_gates()
+	_spawn_r3_forester_npc()
+	# Spawn Timber Trees FIRST so every Harvest Plant & Ore Vein checks real tree canopies for 100% visibility!
+	_spawn_r3_timber_forest()
+	_spawn_r3_harvest_nodes()
+	_spawn_r3_mining_pocket()
+	_spawn_r3_tall_grass_glades()
+	_spawn_r3_forest_floor_details()
+	_init_r3_ambient_wildlife()
+	_cache_occluders_and_lamps()
+	_build_zone_pathfinder()
+
+func _spawn_r3_prop_sprite(parent: Node3D, node_name: String, tex_path: String, pos_xz: Vector2, world_h: float, flip_h: bool = false, col_radius: float = 0.0, y_bias: float = -0.05) -> Node3D:
+	var tex := GameState.load_crisp_tex(tex_path)
+	if tex == null:
+		return null
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = tex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
+	sp.position = Vector3(0.0, y_bias, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.38
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if world_h >= 1.1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(sp)
+
+	if col_radius > 0.05:
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 2
+		sb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = col_radius
+		cyl.height = 2.6
+		cs.shape = cyl
+		cs.position = Vector3(0.0, 1.3, 0.0)
+		sb.add_child(cs)
+		holder.add_child(sb)
+	if "outcrop" in tex_path.to_lower() or "boulder" in tex_path.to_lower():
+		_ground_hillside_prop_node(holder, "outcrop" in tex_path.to_lower() or world_h >= 1.45)
+	return holder
+
+func _spawn_r3_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2) -> void:
+	var holder := _spawn_r3_prop_sprite(parent, node_name, "res://assets/sprites/prop-lamp-25d.png", pos_xz, 2.85, false, 0.30, -0.05)
+	if holder == null:
+		return
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(1.0, 0.80, 0.42)
+	lt.light_energy = 0.0
+	lt.omni_range = 8.8
+	lt.position = Vector3(0.0, 2.35, 0.65)
+	lt.shadow_enabled = false
+	holder.add_child(lt)
+
+	var halo := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.22
+	sm.height = 0.44
+	halo.mesh = sm
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_color = Color(1.0, 0.88, 0.48, 0.78)
+	hmat.emission_enabled = true
+	hmat.emission = Color(1.0, 0.78, 0.36)
+	hmat.emission_energy_multiplier = 2.1
+	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo.material_override = hmat
+	halo.position = Vector3(0.0, 2.32, 0.12)
+	halo.visible = false
+	holder.add_child(halo)
+
+	_street_lamps.append({
+		"light": lt,
+		"halo": halo,
+		"dusk_e": 1.75,
+		"night_e": 3.25,
+		"phase": pos_xz.x * 0.41 + pos_xz.y * 0.29,
+	})
+
+func _spawn_r3_landmarks_and_gates() -> void:
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	# 1. West Gatehouse Archway (Return to Sunmeadow Village!) + Signpost + Lantern
+	var west_gate_xz := Vector2(-41.2, 1.8)
+	_spawn_side_gatehouse_arch(props_root, "R3WestGatehouse", west_gate_xz, 9.0, true)
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "r3_west_gate_arch",
+		"label": "Pass Through West Gate -> Sunmeadow Village",
+		"pos_xz": west_gate_xz,
+		"walk_xz": Vector2(-39.6, 1.8),
+		"ring_xz": west_gate_xz,
+		"click_radius": 3.5,
+		"target_zone": "sunmeadow_village",
+		"spawn_pos": Vector3(38.6, 0.0, 1.8),
+		"facing": "west",
+	})
+	var west_sign_xz := Vector2(-36.8, -1.6)
+	_spawn_r3_prop_sprite(props_root, "R3WestSignpost", "res://assets/sprites/prop-signpost.png", west_sign_xz, 2.05, true, 0.35)
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "r3_west_gate_sign",
+		"label": "Travel West -> Sunmeadow Village",
+		"pos_xz": west_sign_xz,
+		"walk_xz": Vector2(-36.8, 0.6),
+		"ring_xz": west_sign_xz,
+		"click_radius": 2.0,
+		"target_zone": "sunmeadow_village",
+		"spawn_pos": Vector3(38.6, 0.0, 1.8),
+		"facing": "west",
+	})
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", Vector2(-36.2, 5.2))
+
+	# 2. East Frontier Gatehouse Archway (Future Onward Town — Quest-Gate-Ready!) + Signpost + Lantern
+	var east_gate_xz := Vector2(41.2, -1.5)
+	_spawn_side_gatehouse_arch(props_root, "R3EastGatehouse", east_gate_xz, 9.0, false)
+	var east_sign_xz := Vector2(36.6, -4.8)
+	_spawn_r3_prop_sprite(props_root, "R3EastSignpost", "res://assets/sprites/prop-signpost.png", east_sign_xz, 2.05, false, 0.35)
+	for g_pair in [
+		["r3_east_frontier_arch", east_gate_xz, Vector2(39.4, -1.5), 3.5],
+		["r3_east_frontier_sign", east_sign_xz, Vector2(36.6, -2.4), 2.0],
+	]:
+		player.interactables.append({
+			"kind": "zone_gate",
+			"id": str(g_pair[0]),
+			"label": "Eastern Gatehouse -> Embercrest Outpost",
+			"pos_xz": g_pair[1],
+			"walk_xz": g_pair[2],
+			"ring_xz": g_pair[1],
+			"click_radius": float(g_pair[3]),
+			"preview_only": true,
+			"preview_title": "Eastern Gatehouse • Embercrest Outpost",
+			"preview_lines": [
+				"EAST: Embercrest Outpost & Sunstone Ridge (Coming in a future chapter — some gates will unlock after completing quests or defeating gatekeepers!)",
+				"WEST: Sunmeadow Village  •  NORTH: Foothill Mining Pocket  •  SOUTH: Sunlit Meadow Loop",
+			],
+		})
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_East", Vector2(36.0, 1.9))
+
+	# 3. Woodcutter's Rest Camp (6.0, -3.5): Bench, Woodpile, Lanterns & Permanent Campfire!
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_Camp", _ensure_r3_off_road(Vector2(10.2, -6.2), 0.75))
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_Quarry", _ensure_r3_off_road(Vector2(-2.5, -14.8), 0.75))
+	_spawn_r3_prop_sprite(props_root, "R3CampWoodpile", "res://assets/sprites/prop-woodpile.png", _ensure_r3_off_road(Vector2(10.4, -0.4), 0.75), 1.48, false, 0.72)
+
+	# Cozy South-facing Woodcutter's Bench tucked cleanly on the grassy north rim of camp (zero road overlap!)
+	var bench_xz := Vector2(5.2, -7.4)
+	var b_gy := _sample_ground_y(bench_xz.x, bench_xz.y)
+	_spawn_r3_prop_sprite(props_root, "R3CampBench", "res://assets/sprites/prop-bench.png", bench_xz, 1.48, false, 0.55, -0.06)
+	var b_front_xz := bench_xz + Vector2(0.0, 1.30)
+	var b_seat_pos := Vector3(bench_xz.x, b_gy + 0.08, bench_xz.y + 0.16)
+	var b_wk_pos := Vector3(bench_xz.x - 1.55, b_gy + 0.04, bench_xz.y + 0.55)
+	player.interactables.append({
+		"kind": "bench",
+		"id": "r3_camp_bench",
+		"label": "Rest on Woodcutter's Bench",
+		"pos_xz": bench_xz,
+		"walk_xz": b_front_xz,
+		"ring_xz": bench_xz,
+		"click_radius": 1.65,
+		"bench_data": {
+			"id": "r3_camp_bench",
+			"name": "Woodcutter's Rest Bench",
+			"pos_xz": bench_xz,
+			"front_xz": b_front_xz,
+			"face_dir": "down",
+			"seat_player": b_seat_pos,
+			"seat_wk": b_wk_pos,
+			"wk_stand": b_wk_pos,
+		},
+	})
+
+	_spawn_campfire_instance("r3_woodcutter_campfire", Vector2(7.8, -3.8), "oak_logs", true)
+
+func _spawn_r3_forester_npc() -> void:
+	var npc_root := Node3D.new()
+	npc_root.name = "VillageNPCs"
+	add_child(npc_root)
+
+	var nd := {
+		"id": "forester_leo",
+		"name": "Forester Leo",
+		"sprite": "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png",
+		"pos_xz": Vector2(4.8, -1.2),
+		"height": 2.22,
+		"lines": [
+			"Welcome to Amberleaf Foothills, %s! Carpenter Rowan sends me out here every week to haul birch timber and scout the northern mineral ridge." % GameState.player_name,
+			"If you brought your Pickaxe, follow the northern spur right up into the rocky pocket — it's loaded with Copper, Tin, Iron, and even a glint of Silver!",
+			"And the southern meadow loop is bursting with wild berries, silvermint, and feisty Wildkin up to Level 5. Feel free to warm up by our campfire anytime!",
+		],
+	}
+
+	var holder := Node3D.new()
+	holder.name = str(nd["id"])
+	var xz: Vector2 = nd["pos_xz"]
+	holder.position = Vector3(xz.x, _sample_ground_y(xz.x, xz.y), xz.y)
+	npc_root.add_child(holder)
+
+	var sp := Sprite3D.new()
+	var tex := GameState.load_crisp_tex(str(nd["sprite"]))
+	if tex != null:
+		sp.texture = tex
+		sp.pixel_size = float(nd["height"]) / maxf(1.0, float(tex.get_height()))
+		sp.centered = false
+		sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.position = Vector3(0.0, -0.04, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.45
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var cmat := ShaderMaterial.new()
+	cmat.shader = CrispCharShader
+	cmat.set_shader_parameter("sprite_tex", tex)
+	cmat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+	sp.material_override = cmat
+	holder.add_child(sp)
+
+	var ao := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(0.95, 0.56)
+	ao.mesh = pm
+	var smat := StandardMaterial3D.new()
+	smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ao.material_override = smat
+	ao.position = Vector3(0.0, 0.025, 0.0)
+	ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ao)
+
+	var inter_entry := {
+		"kind": "npc",
+		"id": nd["id"],
+		"label": "Talk to %s" % nd["name"],
+		"pos_xz": xz,
+		"walk_xz": xz + Vector2(0.0, 1.55),
+		"ring_xz": xz,
+		"click_radius": 1.65,
+		"npc_data": nd,
+		"is_npc": true,
+	}
+	player.interactables.append(inter_entry)
+
+	_npc_agents.append({
+		"id": str(nd["id"]),
+		"node": holder,
+		"sprite": sp,
+		"mat": cmat,
+		"home": xz,
+		"base_height": float(nd["height"]),
+		"base_tint": Color(1.0, 0.96, 0.89, 1.0),
+		"stationary": true,
+		"waypoints": [],
+		"wp_idx": 0,
+		"wait_timer": 0.0,
+		"has_4dir": false,
+		"walk_tex": null,
+		"idle_tex": tex,
+		"interactable": inter_entry,
+		"state": "idle",
+		"timer": 4.0,
+		"target": xz,
+		"walk_phase": 0.0,
+		"dir4": "down",
+		"phase": 0.6,
+	})
+
+func _spawn_r3_timber_forest() -> void:
+	_timber_trees.clear()
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+	var stump_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-stump.png")
+
+	# Dense Lv.1 Meadow Birches (~34) + 4 sparse Lv.15 Oaks + 4 sparse Lv.30 Highland Pines on upper foothill ridges!
+	var tree_specs: Array = [
+		# --- West Sunmeadow Approach & NW Birch Slope ---
+		["meadow_birch",   Vector2(-33.5, -7.5),  6.8, false],
+		["meadow_birch",   Vector2(-25.5, -8.5),  6.7, true],
+		["meadow_birch",   Vector2(-32.5, 10.5),  6.9, false],
+		["meadow_birch",   Vector2(-24.5, 11.2),  6.6, true],
+		["meadow_birch",   Vector2(-34.0, -19.5), 7.0, true],
+		["sunmeadow_oak",  Vector2(-24.5, -22.0), 7.7, false],
+		["meadow_birch",   Vector2(-15.5, -16.5), 6.8, false],
+		["meadow_birch",   Vector2(-14.5, -28.5), 7.0, true],
+		["highland_pine",  Vector2(-26.5, -33.5), 8.2, false],
+		["meadow_birch",   Vector2(-35.5, -32.0), 6.9, true],
+
+		# --- Central Foothill Woods & North Quarry Fringe ---
+		["meadow_birch",   Vector2(-10.5, -9.5),  6.6, false],
+		["meadow_birch",   Vector2(-7.5, 6.2),    6.7, true],
+		["meadow_birch",   Vector2(2.5, 7.5),     6.8, false],
+		["sunmeadow_oak",  Vector2(10.5, 8.2),    7.6, true],
+		["meadow_birch",   Vector2(16.5, -10.5),  6.9, false],
+		["highland_pine",  Vector2(26.5, -14.5),  8.3, true],
+		["highland_pine",  Vector2(33.5, -24.5),  8.4, false],
+		["meadow_birch",   Vector2(34.5, -12.0),  7.0, true],
+		["meadow_birch",   Vector2(-6.5, -34.5),  7.0, false],
+		["highland_pine",  Vector2(6.5, -35.5),   8.3, true],
+		["meadow_birch",   Vector2(22.5, -35.0),  7.1, false],
+		["meadow_birch",   Vector2(33.5, -34.5),  6.9, true],
+
+		# --- South Sunlit Meadow Loop & Southern Timber ---
+		["meadow_birch",   Vector2(-34.5, 22.5),  7.0, false],
+		["meadow_birch",   Vector2(-25.5, 24.5),  6.9, true],
+		["sunmeadow_oak",  Vector2(-14.5, 29.5),  7.7, false],
+		["meadow_birch",   Vector2(-4.5, 29.5),   6.8, true],
+		["meadow_birch",   Vector2(6.5, 28.5),    7.0, false],
+		["meadow_birch",   Vector2(16.5, 27.5),   6.9, true],
+		["meadow_birch",   Vector2(26.5, 23.5),   7.0, false],
+		["meadow_birch",   Vector2(34.5, 19.5),   6.9, true],
+		["meadow_birch",   Vector2(-29.5, 34.5),  6.8, false],
+		["meadow_birch",   Vector2(-19.5, 35.5),  6.9, true],
+		["meadow_birch",   Vector2(2.5, 35.5),    7.0, false],
+		["meadow_birch",   Vector2(14.5, 35.0),   6.8, true],
+		["meadow_birch",   Vector2(27.5, 34.5),   7.0, false],
+		["meadow_birch",   Vector2(35.5, 31.5),   6.9, true],
+
+		# --- East Gatehouse Approach ---
+		["meadow_birch",   Vector2(28.5, 9.5),    6.8, false],
+		["meadow_birch",   Vector2(35.0, 8.2),    6.7, true],
+		["sunmeadow_oak",  Vector2(26.5, -8.5),   7.6, false],
+		["meadow_birch",   Vector2(31.5, -7.2),   6.6, true],
+		["meadow_birch",   Vector2(-20.5, 19.5),  6.7, false],
+		["meadow_birch",   Vector2(13.5, 12.5),   6.6, true],
+	]
+
+	var t_idx := 0
+	for spec in tree_specs:
+		var sp_id: String = str(spec[0])
+		var pxz: Vector2 = _ensure_r3_off_road(spec[1], 1.65)
+		if not _is_r3_clear_of_roads(pxz.x, pxz.y, 1.35):
+			continue
+		var holder := _spawn_extra_timber_tree(props_root, "R3_Timber_%02d" % t_idx, sp_id, pxz, float(spec[2]), bool(spec[3]))
+		if holder != null:
+			var spr := holder.get_node_or_null("Sprite") as Sprite3D
+			if spr != null:
+				_register_timber_tree_node("r3_tree_%02d" % t_idx, holder, spr, sp_id, stump_tex)
+				t_idx += 1
+
+	# HYBRID OPTION 4: Layered Mossy Stone Cliff Ridges framing ALL 4 borders (leaving ONLY West & East Gatehouse passes open!)
+	var rim_root := Node3D.new()
+	rim_root.name = "PerimeterCliffRidges"
+	add_child(rim_root)
+
+	var ns_zs: Array[float] = [-42.2, 43.2]
+	for ns_z in ns_zs:
+		var is_north: bool = (ns_z < 0.0)
+		var xs: Array[float] = [-44.0, -33.0, -22.0, -11.0, 0.0, 11.0, 22.0, 33.0, 44.0]
+		for xi in range(xs.size()):
+			var cx: float = xs[xi]
+			var cz: float = ns_z + (0.7 if (xi % 2 == 0) else -0.5)
+			_spawn_cliff_ridge_segment(rim_root, "R3Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), 6.2 if is_north else 5.8, (xi % 2 == 1), Color(0.98, 0.96, 0.90, 1.0))
+		if is_north:
+			var back_xs: Array[float] = [-38.0, -25.0, -12.0, 1.0, 14.0, 27.0, 40.0]
+			for bx in back_xs:
+				_spawn_cliff_ridge_segment(rim_root, "R3CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -47.8), 7.0, (int(bx) % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
+
+	# West & East Cliff Walls (hug both Gatehouses cleanly while leaving East/West road passes open!)
+	var w_zs: Array[float] = [-35.0, -23.0, -9.2, 10.5, 21.0, 31.5, 39.0]
+	for wi in range(w_zs.size()):
+		_spawn_cliff_ridge_segment(rim_root, "R3Cliff_W_%02d" % wi, Vector2(-46.0 + (0.6 if (wi % 2 == 0) else -0.5), w_zs[wi]), 5.8, (wi % 2 == 1), Color(0.96, 0.94, 0.88, 1.0))
+	var e_zs: Array[float] = [-35.0, -24.0, -11.5, 8.2, 19.0, 29.8, 38.5]
+	for ei in range(e_zs.size()):
+		_spawn_cliff_ridge_segment(rim_root, "R3Cliff_E_%02d" % ei, Vector2(46.0 + (-0.6 if (ei % 2 == 0) else 0.5), e_zs[ei]), 5.8, (ei % 2 == 0), Color(0.96, 0.94, 0.88, 1.0))
+
+func _spawn_r3_harvest_nodes() -> void:
+	_harvest_nodes.clear()
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	var patch_specs: Array = [
+		# Fruit Trees in sunlit foothill clearings
+		["sunapple_tree",      Vector2(-19.5, -8.5),  false],
+		["blossom_peach_tree", Vector2(22.5, 14.5),   true],
+
+		# Wild Berry Bushes (Lv.1)
+		["wild_berry_bush",    Vector2(-29.5, 5.8),   false],
+		["wild_berry_bush",    Vector2(-10.5, 10.2),  true],
+		["wild_berry_bush",    Vector2(15.5, 4.2),    false],
+		["wild_berry_bush",    Vector2(29.5, 3.8),    true],
+
+		# Meadow Mushroom Patches (Lv.12)
+		["meadow_mushroom",    Vector2(-18.5, -22.5), false],
+		["meadow_mushroom",    Vector2(-3.5, 12.2),   true],
+		["meadow_mushroom",    Vector2(23.5, -9.8),   false],
+
+		# Silvermint Herbs (Lv.25)
+		["silvermint_herb",    Vector2(-22.0, 15.5),  false],
+		["silvermint_herb",    Vector2(5.5, 12.2),    true],
+		["silvermint_herb",    Vector2(-7.5, -17.5),  false],
+
+		# Golden Lavender (Lv.40) on sunlit southern & western ridges
+		["golden_lavender",    Vector2(-28.5, 18.5),  false],
+		["golden_lavender",    Vector2(13.5, 22.5),   true],
+		["golden_lavender",    Vector2(-30.5, -13.5), false],
+
+		# Twilight Glowcap Mushrooms (Lv.55)
+		["glowcap_mushroom",   Vector2(-21.5, -31.5), false],
+		["glowcap_mushroom",   Vector2(29.5, 28.5),   true],
+	]
+
+	var h_idx := 0
+	for ps in patch_specs:
+		var sp_id: String = str(ps[0])
+		var is_t := ("tree" in sp_id)
+		var margin := 1.95 if is_t else 1.35
+		var pxz: Vector2 = _ensure_r3_clear_and_visible(ps[1], margin, is_t)
+		if not _is_r3_clear_of_roads(pxz.x, pxz.y, 1.0) or _is_visually_occluded_by_tall_prop(pxz, is_t):
+			continue
+		var spawned := _spawn_harvest_patch(props_root, "R3_Harvest_%02d" % h_idx, sp_id, pxz, bool(ps[2]))
+		if not spawned.is_empty():
+			_register_harvest_node("r3_harvest_%02d" % h_idx, spawned["holder"], spawned["sprite"], spawned["depleted"], sp_id, spawned["glow"])
+			h_idx += 1
+
+func _spawn_r3_mining_pocket() -> void:
+	_mining_spots.clear()
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	# Rocky Hillside Outcrops framing the North Foothill Mining Pocket!
+	var rock_specs: Array = [
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(4.2, -29.5),  3.6, false, 1.45],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(14.5, -31.2), 4.0, true,  1.55],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(25.8, -28.5), 3.8, false, 1.50],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(28.5, -19.5), 3.4, true,  1.35],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(-4.5, -24.5), 3.2, false, 1.30],
+		["res://assets/sprites/prop-boulder.png",          Vector2(8.5, -16.2),  1.65, false, 0.75],
+		["res://assets/sprites/prop-boulder.png",          Vector2(22.2, -16.8), 1.80, true,  0.80],
+	]
+	for ri in range(rock_specs.size()):
+		var rs: Array = rock_specs[ri]
+		var rpos: Vector2 = _ensure_r3_off_road(rs[1], 1.75)
+		_spawn_r3_prop_sprite(props_root, "R3_QuarryRock_%02d" % ri, str(rs[0]), rpos, float(rs[2]), bool(rs[3]), float(rs[4]))
+
+	# 8 Weighted Ore Vein Spots strictly OFF-ROAD & 100% camera-visible in the North Foothill Mining Pocket!
+	var spots: Array[Dictionary] = [
+		{"id": "r3_quarry_copper_0", "pos_xz": Vector2(4.8, -15.2),  "ores": [{"species": "copper_vein", "weight": 85}, {"species": "tin_vein", "weight": 15}]},
+		{"id": "r3_quarry_copper_1", "pos_xz": Vector2(11.8, -17.5), "ores": [{"species": "copper_vein", "weight": 80}, {"species": "tin_vein", "weight": 20}]},
+		{"id": "r3_quarry_tin_0",    "pos_xz": Vector2(18.5, -17.2), "ores": [{"species": "tin_vein", "weight": 75}, {"species": "copper_vein", "weight": 25}]},
+		{"id": "r3_quarry_tin_1",    "pos_xz": Vector2(24.2, -21.8), "ores": [{"species": "tin_vein", "weight": 70}, {"species": "iron_vein", "weight": 30}]},
+		{"id": "r3_quarry_iron_0",   "pos_xz": Vector2(9.2, -26.2),  "ores": [{"species": "iron_vein", "weight": 75}, {"species": "tin_vein", "weight": 25}]},
+		{"id": "r3_quarry_iron_1",   "pos_xz": Vector2(16.8, -26.8), "ores": [{"species": "iron_vein", "weight": 70}, {"species": "silver_vein", "weight": 30}]},
+		{"id": "r3_quarry_rich_0",   "pos_xz": Vector2(22.8, -25.8), "ores": [{"species": "silver_vein", "weight": 45}, {"species": "iron_vein", "weight": 40}, {"species": "tin_vein", "weight": 15}]},
+		{"id": "r3_quarry_west_0",   "pos_xz": Vector2(-5.8, -19.2), "ores": [{"species": "copper_vein", "weight": 60}, {"species": "tin_vein", "weight": 40}]},
+	]
+	for sp_cfg in spots:
+		var safe_ore_xz := _ensure_r3_clear_and_visible(sp_cfg["pos_xz"], 1.45, false)
+		_register_mining_spot(props_root, str(sp_cfg["id"]), safe_ore_xz, sp_cfg["ores"])
+
+func _spawn_r3_tall_grass_glades() -> void:
+	var tex_lush := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass.png")
+	var tex_gold := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass-gold.png")
+	var tex_flower := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass-wildflower.png")
+	if tex_lush == null:
+		return
+	var tex_pool: Array[Texture2D] = [
+		tex_lush,
+		tex_gold if tex_gold != null else tex_lush,
+		tex_flower if tex_flower != null else tex_lush,
+	]
+
+	var root_g := Node3D.new()
+	root_g.name = "WildTallGrassMeadows"
+	add_child(root_g)
+
+	# 12 Abundant Sunlit Foothill Wildkin Glades (strictly OFF roads & harvest/ore spots!)
+	var glades: Array = [
+		[-29.5, -13.5, 9.2, 7.6, 1.2],   # NW Entry Meadow
+		[-29.5, 13.5,  9.5, 7.8, 2.0],   # SW Entry Meadow
+		[-16.5, -26.5, 9.2, 7.4, 2.8],   # North-West Ridge Glade
+		[-11.5, -12.5, 7.2, 6.2, 3.5],   # Mid-West Birch Glade
+		[-1.5, 9.2,    10.2, 6.8, 4.3],  # Heart of the South Meadow Loop
+		[-25.5, 29.5,  9.5, 7.5, 5.1],   # Far SW Foothill Clearing
+		[-6.5, 29.5,   10.2, 7.8, 5.9],  # South Foothill Meadow
+		[11.5, 28.5,   10.0, 7.8, 6.7],  # SE Foothill Meadow
+		[28.5, 24.5,   8.8, 7.6, 7.5],   # Far SE Glade
+		[29.5, 9.5,    8.5, 7.2, 8.3],   # East Foothill Glade
+		[29.5, -12.5,  8.5, 7.2, 9.1],   # NE Pine Glade
+		[12.5, -10.5,  7.5, 5.5, 9.8],   # Central North Meadow
+	]
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91823
+	var idx := 0
+	var step_x := 1.12
+	var step_z := 0.94
+	var row_i := 0
+	var gz := -40.0
+	while gz <= 40.0:
+		var x_off := (step_x * 0.5) if (row_i % 2 == 1) else 0.0
+		var gx := -40.0 + x_off
+		while gx <= 40.0:
+			var jx := gx + rng.randf_range(-0.44, 0.44)
+			var jz := gz + rng.randf_range(-0.36, 0.36)
+			var best_norm := 999.0
+			for gl in glades:
+				var dx := (jx - float(gl[0])) / float(gl[2])
+				var dz := (jz - float(gl[1])) / float(gl[3])
+				var ang := atan2(dz, dx)
+				var sd := float(gl[4])
+				var wave := 1.0 + 0.16 * sin(ang * 3.0 + sd) + 0.10 * cos(ang * 5.0 - sd * 1.3)
+				var nd := sqrt(dx * dx + dz * dz) / wave
+				if nd < best_norm:
+					best_norm = nd
+			if best_norm > 1.0 or (best_norm > 0.82 and rng.randf() > (1.0 - best_norm) / 0.18):
+				gx += step_x; continue
+			if not _is_r3_clear_of_roads(jx, jz, 0.85):
+				gx += step_x; continue
+			var near_node := false
+			for hn in _harvest_nodes.values():
+				if Vector2(jx, jz).distance_to(hn["pos_xz"]) < 1.25:
+					near_node = true; break
+			if not near_node:
+				for ms in _mining_spots.values():
+					if Vector2(jx, jz).distance_to(ms["pos_xz"]) < 1.35:
+						near_node = true; break
+			if near_node:
+				gx += step_x; continue
+
+			var gy := _sample_ground_y(jx, jz)
+			var roll := rng.randf()
+			# Warm golden-sunlit Amberleaf Foothills grass mix (slightly more golden tufts!)
+			var chosen_tex: Texture2D = tex_pool[0] if roll < 0.46 else (tex_pool[1] if roll < 0.82 else tex_pool[2])
+			var tuft_h := rng.randf_range(0.95, 1.34)
+
+			var sp := Sprite3D.new()
+			sp.name = "R3TallGrass_%04d" % idx
+			sp.texture = chosen_tex
+			sp.centered = false
+			sp.pixel_size = tuft_h / maxf(1.0, float(chosen_tex.get_height()))
+			sp.offset = Vector2(-float(chosen_tex.get_width()) * 0.5, 0.0)
+			sp.flip_h = rng.randf() < 0.5
+			sp.position = Vector3(jx, gy - 0.05, jz)
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.shaded = true
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.alpha_scissor_threshold = 0.38
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			var tint_v := rng.randf_range(0.93, 1.05)
+			sp.modulate = Color(tint_v * 1.02, tint_v * 0.98, tint_v * 0.89, 1.0)
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root_g.add_child(sp)
+
+			_tall_grass_tufts.append({
+				"sprite": sp,
+				"x": jx,
+				"z": jz,
+				"pos_xz": Vector2(jx, jz),
+				"phase": rng.randf_range(0.0, TAU),
+				"wind_amp": rng.randf_range(1.6, 3.0),
+				"rustle": 0.0,
+				"rustle_dir": 1.0,
+			})
+			idx += 1
+			gx += step_x
+		gz += step_z
+		row_i += 1
+
+	player.tall_grass_zones.clear()
+	for gl in glades:
+		var cx := float(gl[0]); var cz := float(gl[1])
+		var rx := float(gl[2]) * 0.92; var rz := float(gl[3]) * 0.92
+		player.tall_grass_zones.append(Rect2(cx - rx, cz - rz, rx * 2.0, rz * 2.0))
+
+func _spawn_r3_forest_floor_details() -> void:
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+	var floor_root := Node3D.new()
+	floor_root.name = "ForestFloorDetails"
+	add_child(floor_root)
+
+	var landmarks: Array = [
+		["res://assets/sprites/prop-wild-hollow-log.png", Vector2(-24.0, -3.5),  1.38, false, 0.72],
+		["res://assets/sprites/prop-wild-hollow-log.png", Vector2(18.5, 20.5),   1.36, true,  0.72],
+		["res://assets/sprites/prop-wild-stump.png",      Vector2(-11.2, 23.5),  1.10, false, 0.50],
+		["res://assets/sprites/prop-wild-stump.png",      Vector2(21.5, -6.5),   1.12, true,  0.50],
+		["res://assets/sprites/prop-mossy-stones.png",    Vector2(-2.5, -10.5),  1.15, false, 0.55],
+		["res://assets/sprites/prop-mossy-stones.png",    Vector2(14.5, 16.5),   1.12, true,  0.55],
+		["res://assets/sprites/prop-boulder.png",         Vector2(-31.5, -24.5), 1.75, false, 0.78],
+		["res://assets/sprites/prop-boulder.png",         Vector2(31.2, 14.5),   1.68, true,  0.75],
+	]
+	for li in range(landmarks.size()):
+		var lm: Array = landmarks[li]
+		var safe_lm := _ensure_r3_off_road(lm[1], 1.45)
+		_spawn_r3_prop_sprite(props_root, "R3_Landmark_%02d" % li, str(lm[0]), safe_lm, float(lm[2]), bool(lm[3]), float(lm[4]))
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 64219
+	var decor_pool: Array = [
+		["res://assets/sprites/prop-wild-ferns.png",        0.95, 1.25],
+		["res://assets/sprites/prop-wildflowers.png",       0.78, 1.05],
+		["res://assets/sprites/prop-flower-buttercup.png",  0.62, 0.82],
+		["res://assets/sprites/prop-flower-clover.png",     0.58, 0.78],
+		["res://assets/sprites/prop-flower-forgetmenot.png", 0.62, 0.84],
+		["res://assets/sprites/prop-weed-tuft.png",         0.68, 0.92],
+		["res://assets/sprites/prop-fallen-branch.png",     0.72, 0.98],
+		["res://assets/sprites/prop-town-rock-a.png",       0.55, 0.78],
+		["res://assets/sprites/prop-town-rock-b.png",       0.55, 0.78],
+	]
+	_village_flower_spots.clear()
+	for i in range(155):
+		var rx := rng.randf_range(-40.0, 40.0)
+		var rz := rng.randf_range(-40.0, 40.0)
+		var spc := _sample_r3_splat(rx, rz)
+		if spc.g > 0.16 or spc.r > 0.16:
+			continue
+		var entry: Array = decor_pool[rng.randi() % decor_pool.size()]
+		var path_s: String = str(entry[0])
+		var wh := rng.randf_range(float(entry[1]), float(entry[2]))
+		var h_node := _spawn_r3_prop_sprite(floor_root, "R3_Floor_%03d" % i, path_s, Vector2(rx, rz), wh, rng.randf() < 0.5, 0.0, -0.04)
+		if h_node != null and ("flower" in path_s):
+			_village_flower_spots.append(Vector3(rx, _sample_ground_y(rx, rz), rz))
+
+func _init_r3_ambient_wildlife() -> void:
+	_ambient_butterflies.clear()
+	_ambient_songbirds.clear()
+	_ambient_frogs.clear()
+	_ambient_jump_fish.clear()
+	_ambient_water_ripples.clear()
+
+	var wildlife_root := Node3D.new()
+	wildlife_root.name = "AmbientWildlife"
+	add_child(wildlife_root)
+	_wildlife_root = wildlife_root
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 83411
+
+	# 1. Sunlit Foothill Butterflies
+	var b_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-butterfly-sheet.png")
+	if b_tex != null and not _village_flower_spots.is_empty():
+		var b_tints: Array[Color] = [
+			Color(1.0, 0.86, 0.32), Color(1.0, 0.64, 0.36),
+			Color(0.98, 0.96, 0.86), Color(0.62, 0.88, 1.0),
+		]
+		for bi in range(10):
+			var home: Vector3 = _village_flower_spots[rng.randi() % _village_flower_spots.size()]
+			var bsp := Sprite3D.new()
+			bsp.name = "R3Butterfly_%d" % bi
+			bsp.texture = b_tex
+			bsp.region_enabled = true
+			bsp.region_rect = Rect2(0, 0, 256, 256)
+			bsp.centered = true
+			bsp.pixel_size = 0.44 / 256.0
+			bsp.position = home + Vector3(0.0, 1.05, 0.0)
+			bsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			bsp.shaded = false
+			bsp.double_sided = true
+			bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			bsp.alpha_scissor_threshold = 0.38
+			bsp.modulate = b_tints[bi % b_tints.size()]
+			bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			wildlife_root.add_child(bsp)
+			_ambient_butterflies.append({
+				"sprite": bsp,
+				"home": home,
+				"target": home + Vector3(rng.randf_range(-2.5, 2.5), rng.randf_range(0.7, 1.5), rng.randf_range(-2.5, 2.5)),
+				"state": "fly",
+				"timer": rng.randf_range(2.0, 5.0),
+				"phase": rng.randf_range(0.0, TAU),
+				"speed": rng.randf_range(1.15, 1.75),
+			})
+
+	# 2. Foothill Songbirds
+	var bird_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-songbird-sheet.png")
+	var tree_ids := _timber_trees.keys()
+	if bird_tex != null and not tree_ids.is_empty():
+		var bird_tints: Array[Color] = [
+			Color(0.98, 0.76, 0.40), Color(0.92, 0.56, 0.44),
+			Color(0.98, 0.88, 0.48), Color(0.62, 0.84, 1.0),
+		]
+		for si in range(mini(7, tree_ids.size())):
+			var tid: String = str(tree_ids[(si * 5) % tree_ids.size()])
+			var perch := _get_tree_canopy_pos(tid)
+			var ssp := Sprite3D.new()
+			ssp.name = "R3Songbird_%d" % si
+			ssp.texture = bird_tex
+			ssp.region_enabled = true
+			ssp.region_rect = Rect2(0, 0, 256, 256)
+			ssp.centered = true
+			ssp.pixel_size = 0.50 / 256.0
+			ssp.position = perch
+			ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			ssp.shaded = false
+			ssp.double_sided = true
+			ssp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			ssp.alpha_scissor_threshold = 0.38
+			ssp.modulate = bird_tints[si % bird_tints.size()]
+			ssp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			wildlife_root.add_child(ssp)
+			_ambient_songbirds.append({
+				"sprite": ssp,
+				"tree_id": tid,
+				"perch_pos": perch,
+				"start_pos": perch,
+				"end_pos": perch,
+				"state": "perched",
+				"timer": rng.randf_range(4.0, 12.0),
+				"flight_t": 0.0,
+				"flight_dur": 2.6,
+				"arc_h": 3.4,
+				"phase": rng.randf_range(0.0, TAU),
+			})

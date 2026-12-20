@@ -242,19 +242,28 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 				var edge_p := (wx - pier_rect.position.x < 0.25) or (pier_rect.end.x - wx < 0.25) or (wz - pier_rect.position.y < 0.25) or (pier_rect.end.y - wz < 0.25)
 				col = Color(0.44, 0.29, 0.16, 1.0) if edge_p else Color(0.68, 0.49, 0.30, 1.0)
 
-			# Arched Stone Bridges cleanly drawn over the river!
+	# Arched Stone or Wooden Bridges cleanly drawn over the river!
 			if has_bridges:
-				for br in [{"c": Vector2(-11.2, 10.4), "a": deg_to_rad(42.0)}, {"c": Vector2(11.2, 10.4), "a": deg_to_rad(-42.0)}]:
+				var map_bridges: Array = map_cfg.get("bridges", [])
+				if map_bridges.is_empty():
+					map_bridges = [
+						{"c": Vector2(-11.2, 10.4), "a": deg_to_rad(42.0), "half_len": 5.4, "half_w": 1.75, "wood": false},
+						{"c": Vector2(11.2, 10.4), "a": deg_to_rad(-42.0), "half_len": 5.4, "half_w": 1.75, "wood": false},
+					]
+				for br in map_bridges:
 					var bc: Vector2 = br["c"]
 					var bang: float = float(br["a"])
+					var bhl: float = float(br.get("half_len", 5.4))
+					var bhw: float = float(br.get("half_w", 1.75))
+					var is_wood: bool = bool(br.get("wood", false))
 					var rel := Vector2(wx, wz) - bc
 					var lx := rel.x * cos(bang) - rel.y * sin(bang)
 					var lz := rel.x * sin(bang) + rel.y * cos(bang)
-					if absf(lx) <= 5.4 and absf(lz) <= 1.75:
-						if absf(lz) >= 1.28:
-							col = Color(0.40, 0.36, 0.31, 1.0) # Stone parapet rails
+					if absf(lx) <= bhl and absf(lz) <= bhw:
+						if absf(lz) >= bhw - 0.44:
+							col = Color(0.42, 0.27, 0.14, 1.0) if is_wood else Color(0.40, 0.36, 0.31, 1.0)
 						else:
-							col = Color(0.79, 0.74, 0.64, 1.0) # Bridge stone deck
+							col = Color(0.69, 0.50, 0.30, 1.0) if is_wood else Color(0.79, 0.74, 0.64, 1.0)
 
 			# Central Village Fountain in the heart of the Cobblestone Plaza
 			if has_fountain:

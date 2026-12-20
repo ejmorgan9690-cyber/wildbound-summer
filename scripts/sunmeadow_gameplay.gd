@@ -152,7 +152,9 @@ func _get_minimap_config() -> Dictionary:
 		"has_fountain": true,
 		"has_doors": true,
 		"gate_markers": [
-			{"pos": Vector2(0.8, -36.2), "label": "North: Route 1"},
+			{"pos": Vector2(-0.2, -36.4), "label": "North: Route 1"},
+			{"pos": Vector2(-41.8, 1.7), "label": "West: Route 2"},
+			{"pos": Vector2(42.4, 1.8), "label": "East: Route 3"},
 		],
 	}
 
@@ -168,6 +170,7 @@ func _populate_zone_content() -> void:
 	_spawn_village_npcs()
 	_register_world_interactables()
 	_spawn_sunmeadow_north_trailhead()
+	_spawn_sunmeadow_east_west_trailheads()
 	_cache_ambient_animals()
 	_cache_occluders_and_lamps()
 	_spawn_north_tall_grass()
@@ -181,6 +184,26 @@ func _upgrade_world_prop_grounding_and_cleanup() -> void:
 	_hide_legacy_triangle_grass_recursive(self)
 	# 1B. Fix mipmap + anisotropic filtering & wood-grain UV scale on ALL farmland fences & bridges (eliminates wavy moire blur!)
 	_upgrade_farmland_and_bridge_materials()
+
+	# 1C. Clear legacy props/outcrops/outer-edge trees in the West & East Gatehouse road corridors BEFORE woodcutting/harvest init!
+	var props_pre := get_node_or_null("VillageProps")
+	if props_pre != null and _is_sunmeadow_village():
+		var to_strip: Array[Node] = []
+		for child in props_pre.get_children():
+			if not (child is Node3D):
+				continue
+			var n3 := child as Node3D
+			var nm := n3.name
+			var px := n3.position.x
+			var pz := n3.position.z
+			var in_west_gate_corridor := (px <= -36.8 and pz >= -5.2 and pz <= 8.2)
+			var in_east_gate_corridor := (px >= 37.2 and pz >= -5.2 and pz <= 8.2)
+			var is_outer_edge_tree := (absf(px) >= 40.5 and (nm.begins_with("Tree") or nm.begins_with("WildOutcrop") or nm.begins_with("WildProp") or nm.begins_with("GroundScatter")))
+			if in_west_gate_corridor or in_east_gate_corridor or is_outer_edge_tree:
+				to_strip.append(n3)
+		for rm in to_strip:
+			props_pre.remove_child(rm)
+			rm.queue_free()
 
 	# 2. Upgrade legacy low-res scene sprites (Oak, Pine, Sunapple, Boulder) to crisp HD while preserving exact world meters!
 	var legacy_heights := {
@@ -355,6 +378,41 @@ func _check_zone_gate_transitions() -> void:
 	# Walk North right through the Sunmeadow North Gatehouse Archway -> Route 1: Whispering Timberland!
 	if player.global_position.z <= -36.6 and absf(player.global_position.x + 0.2) <= 3.4:
 		_transition_to_zone("route1_timberland", Vector3(0.0, 0.0, 38.6), "north")
+		return
+	# Walk West right through the Sunmeadow West Gatehouse Archway -> Route 2: Willowmist Riverway!
+	if player.global_position.x <= -41.4 and absf(player.global_position.z - 1.7) <= 3.5:
+		_transition_to_zone("route2_willowmist_riverway", Vector3(37.6, 0.0, 1.8), "west")
+		return
+	# Walk East right through the Sunmeadow East Gatehouse Archway -> Route 3: Amberleaf Foothills!
+	if player.global_position.x >= 42.0 and absf(player.global_position.z - 1.8) <= 3.5:
+		_transition_to_zone("route3_amberleaf_foothills", Vector3(-37.6, 0.0, 1.8), "east")
+		return
+
+func _can_pass_zone_gate(gate_info: Dictionary) -> bool:
+	# Data-driven Quest-Gate Lock Hook for Wildbound's future story chapters, quests & gatekeeper rivals!
+	var req_flag := str(gate_info.get("required_flag", ""))
+	if not req_flag.is_empty() and not bool(GameState.flags.get(req_flag, false)):
+		var ltitle := str(gate_info.get("locked_title", "Route Gate Locked"))
+		var llines_raw: Array = gate_info.get("locked_lines", [])
+		var llines: Array[String] = []
+		for ln in llines_raw:
+			llines.append(str(ln))
+		if llines.is_empty():
+			llines.append(str(gate_info.get("locked_msg", "This passage is currently sealed. Complete the required quest or challenge first!")))
+		if hud != null:
+			hud.open_dialogue(ltitle, llines)
+		AudioManager.blip()
+		return false
+	if bool(gate_info.get("preview_only", false)):
+		var ptitle := str(gate_info.get("preview_title", "Onward Frontier Gatehouse"))
+		var plines_raw: Array = gate_info.get("preview_lines", ["The road beyond this gatehouse leads deeper into Solara's unexplored frontier."])
+		var plines: Array[String] = []
+		for ln in plines_raw:
+			plines.append(str(ln))
+		if hud != null:
+			hud.open_dialogue(ptitle, plines)
+		return false
+	return true
 
 func _transition_to_zone(target_zone_id: String, spawn_pos: Vector3, facing: String = "north") -> void:
 	if _zone_transitioning:
@@ -495,6 +553,104 @@ func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 		})
 	return holder
 
+func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float = 9.0, flip_h: bool = false) -> Node3D:
+	var gtex := GameState.load_crisp_tex("res://assets/sprites/prop-village-gatehouse-side.png")
+	if gtex == null:
+		return null
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = gtex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(gtex.get_height()))
+	sp.offset = Vector2(-float(gtex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
+	# Shift sprite slightly south (+1.85 Z) so the lower south stone pillar sits squarely on the SOUTH grass rim
+	# while the upper north pillar sits on the NORTH grass rim — keeping the dirt road 100% centered through the open arch!
+	sp.position = Vector3(0.0, -0.35, 1.85)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.40
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.90, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	# Solid colliders strictly on the NORTH and SOUTH stone pillars — keeping the wide East-West road center 100% open & walkable!
+	var sx_dir: float = -1.0 if flip_h else 1.0
+	var pillar_offsets: Array[Vector2] = [
+		Vector2(-1.45 * sx_dir, -2.35), # Upper North stone pillar (north grass rim)
+		Vector2(1.45 * sx_dir,   2.45), # Lower South stone pillar (south grass rim)
+	]
+	for pi in range(pillar_offsets.size()):
+		var po: Vector2 = pillar_offsets[pi]
+		var sb := StaticBody3D.new()
+		sb.name = "SideGatePillarCol_%s" % ("N" if pi == 0 else "S")
+		sb.collision_layer = 2
+		sb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.85
+		cyl.height = 4.0
+		cs.shape = cyl
+		cs.position = Vector3(po.x, 2.0, po.y)
+		sb.add_child(cs)
+		holder.add_child(sb)
+
+	# Twin warm Dusk/Night glowing hanging iron lanterns tucked inside the side arch!
+	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
+	var lantern_uvs: Array[Vector2] = [Vector2(0.320, 0.495), Vector2(0.585, 0.595)]
+	for luv in lantern_uvs:
+		var lu_f: float = (1.0 - luv.x) if flip_h else luv.x
+		var lv_f: float = luv.y
+		var lx_px: float = lu_f * float(gtex.get_width())
+		var ly_px: float = (1.0 - lv_f) * float(gtex.get_height())
+		var local_pt := Vector3((sp.offset.x + lx_px) * sp.pixel_size, (sp.offset.y + ly_px) * sp.pixel_size, 0.0)
+		var world_pt := sp.to_global(local_pt) + cam_ray * 0.16
+		var local_h := holder.to_local(world_pt)
+
+		var halo := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.24
+		sm.height = 0.48
+		halo.mesh = sm
+		var hmat := StandardMaterial3D.new()
+		hmat.albedo_color = Color(1.0, 0.88, 0.48, 0.78)
+		hmat.emission_enabled = true
+		hmat.emission = Color(1.0, 0.78, 0.34)
+		hmat.emission_energy_multiplier = 2.0
+		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		halo.material_override = hmat
+		halo.position = local_h
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		halo.visible = false
+		holder.add_child(halo)
+
+		var lt := OmniLight3D.new()
+		lt.light_color = Color(1.0, 0.78, 0.40)
+		lt.light_energy = 0.0
+		lt.omni_range = 9.5
+		lt.position = local_h + Vector3(0.0, 0.15, 0.75)
+		lt.shadow_enabled = false
+		holder.add_child(lt)
+
+		_street_lamps.append({
+			"light": lt,
+			"halo": halo,
+			"dusk_e": 1.85,
+			"night_e": 3.40,
+			"phase": pos_xz.y * 0.31 + lu_f * 9.0,
+		})
+	return holder
+
 func _spawn_sunmeadow_north_trailhead() -> void:
 	var props_root := get_node_or_null("VillageProps")
 	if props_root == null:
@@ -598,6 +754,163 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 		"target_zone": "route1_timberland",
 		"spawn_pos": Vector3(0.0, 0.0, 38.6),
 		"facing": "north",
+	})
+
+func _spawn_sunmeadow_east_west_trailheads() -> void:
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	var border_root := Node3D.new()
+	border_root.name = "EastWestCliffGateBorders"
+	add_child(border_root)
+
+	# Continuous lush meadow skirts + continuing dirt road strips tucked cleanly past Sunmeadow's +-48 terrain rim
+	# so the dirt road flows naturally out through BOTH West & East Gatehouses with ZERO abrupt cutoff edge!
+	var sk_mat := StandardMaterial3D.new()
+	sk_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-meadow-grass.jpg")
+	sk_mat.albedo_color = Color(0.86, 0.90, 0.72)
+	sk_mat.uv1_scale = Vector3(5.0, 14.0, 1.0)
+	sk_mat.roughness = 0.96
+	sk_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var road_ext_mat := StandardMaterial3D.new()
+	road_ext_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-trodden-earth.jpg")
+	road_ext_mat.albedo_color = Color(0.76, 0.66, 0.54)
+	road_ext_mat.uv1_scale = Vector3(3.2, 1.0, 1.0)
+	road_ext_mat.roughness = 0.95
+	road_ext_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	for side_dir in [-1.0, 1.0]:
+		var sdir: float = float(side_dir)
+		var skirt := MeshInstance3D.new()
+		var sk_pm := PlaneMesh.new()
+		sk_pm.size = Vector2(36.0, 118.0)
+		skirt.mesh = sk_pm
+		skirt.material_override = sk_mat
+		skirt.position = Vector3(sdir * 65.8, -0.03, -2.0)
+		skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		border_root.add_child(skirt)
+
+		var rd_ext := MeshInstance3D.new()
+		var rd_pm := PlaneMesh.new()
+		rd_pm.size = Vector2(22.0, 4.4)
+		rd_ext.mesh = rd_pm
+		rd_ext.material_override = road_ext_mat
+		rd_ext.position = Vector3(sdir * 58.6, -0.01, 1.75)
+		rd_ext.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		border_root.add_child(rd_ext)
+
+	# 2. West Gatehouse Archway (-> Route 2: Willowmist Riverway) + Rustic Trailhead Signpost
+	var west_gate_xz := Vector2(-41.8, 1.7)
+	_spawn_side_gatehouse_arch(props_root, "SunmeadowWestGatehouse", west_gate_xz, 9.0, true)
+	var sign_tex := GameState.load_crisp_tex("res://assets/sprites/prop-signpost.png")
+	if sign_tex != null:
+		var wsign_xz := Vector2(-38.0, -1.4)
+		var wh := Node3D.new()
+		wh.name = "WestTrailheadSignpost"
+		wh.position = Vector3(wsign_xz.x, _sample_ground_y(wsign_xz.x, wsign_xz.y), wsign_xz.y)
+		props_root.add_child(wh)
+		var wsp := Sprite3D.new()
+		wsp.texture = sign_tex
+		wsp.centered = false
+		wsp.pixel_size = 2.0 / maxf(1.0, float(sign_tex.get_height()))
+		wsp.offset = Vector2(-float(sign_tex.get_width()) * 0.5, 0.0)
+		wsp.flip_h = true
+		wsp.position = Vector3(0.0, -0.05, 0.0)
+		wsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		wsp.shaded = true
+		wsp.double_sided = true
+		wsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		wsp.alpha_scissor_threshold = 0.38
+		wsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		wsp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+		wsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		wh.add_child(wsp)
+
+		var esign_xz := Vector2(38.6, -1.4)
+		var eh := Node3D.new()
+		eh.name = "EastTrailheadSignpost"
+		eh.position = Vector3(esign_xz.x, _sample_ground_y(esign_xz.x, esign_xz.y), esign_xz.y)
+		props_root.add_child(eh)
+		var esp := Sprite3D.new()
+		esp.texture = sign_tex
+		esp.centered = false
+		esp.pixel_size = 2.0 / maxf(1.0, float(sign_tex.get_height()))
+		esp.offset = Vector2(-float(sign_tex.get_width()) * 0.5, 0.0)
+		esp.position = Vector3(0.0, -0.05, 0.0)
+		esp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		esp.shaded = true
+		esp.double_sided = true
+		esp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		esp.alpha_scissor_threshold = 0.38
+		esp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		esp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+		esp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		eh.add_child(esp)
+
+	# 3. East Gatehouse Archway (-> Route 3: Amberleaf Foothills) — cleanly east of Pip's & Fern's cottages!
+	var east_gate_xz := Vector2(42.4, 1.8)
+	_spawn_side_gatehouse_arch(props_root, "SunmeadowEastGatehouse", east_gate_xz, 9.0, false)
+
+	# 4. Double-layered Natural Mossy Stone Cliff Ridges along BOTH West & East borders (completely disguising the +-48 terrain rim!)
+	var west_cliff_zs: Array[float] = [-31.0, -20.5, -9.5, 9.8, 30.5]
+	for wi in range(west_cliff_zs.size()):
+		var wz: float = west_cliff_zs[wi]
+		_spawn_cliff_ridge_segment(border_root, "SunmeadowWestCliff_%02d" % wi, Vector2(-46.5 + (0.5 if (wi % 2 == 0) else -0.5), wz), 6.0, (wi % 2 == 1), Color(0.97, 0.95, 0.89, 1.0))
+		_spawn_cliff_ridge_segment(border_root, "SunmeadowWestCliffBack_%02d" % wi, Vector2(-50.5, wz - 3.0), 6.6, (wi % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
+	var east_cliff_zs: Array[float] = [-31.0, -20.5, -9.5, 9.5, 29.5]
+	for ei in range(east_cliff_zs.size()):
+		var ez: float = east_cliff_zs[ei]
+		_spawn_cliff_ridge_segment(border_root, "SunmeadowEastCliff_%02d" % ei, Vector2(46.8 + (-0.5 if (ei % 2 == 0) else 0.5), ez), 6.0, (ei % 2 == 0), Color(0.97, 0.95, 0.89, 1.0))
+		_spawn_cliff_ridge_segment(border_root, "SunmeadowEastCliffBack_%02d" % ei, Vector2(50.8, ez - 3.0), 6.6, (ei % 2 == 1), Color(0.91, 0.92, 0.86, 1.0))
+
+	# 5. Register clickable West & East Gatehouses + Trailhead Signposts (Quest-Gate-Ready!)
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "sunmeadow_west_gate_arch",
+		"label": "Pass Through West Gate -> Route 2: Willowmist Riverway",
+		"pos_xz": west_gate_xz,
+		"walk_xz": Vector2(-40.2, 1.7),
+		"ring_xz": west_gate_xz,
+		"click_radius": 3.5,
+		"target_zone": "route2_willowmist_riverway",
+		"spawn_pos": Vector3(37.6, 0.0, 1.8),
+		"facing": "west",
+	})
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "sunmeadow_west_gate_sign",
+		"label": "Travel West -> Route 2: Willowmist Riverway",
+		"pos_xz": Vector2(-38.0, -1.4),
+		"walk_xz": Vector2(-38.0, 0.7),
+		"ring_xz": Vector2(-38.0, -1.4),
+		"click_radius": 2.0,
+		"target_zone": "route2_willowmist_riverway",
+		"spawn_pos": Vector3(37.6, 0.0, 1.8),
+		"facing": "west",
+	})
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "sunmeadow_east_gate_arch",
+		"label": "Pass Through East Gate -> Route 3: Amberleaf Foothills",
+		"pos_xz": east_gate_xz,
+		"walk_xz": Vector2(40.8, 1.8),
+		"ring_xz": east_gate_xz,
+		"click_radius": 3.5,
+		"target_zone": "route3_amberleaf_foothills",
+		"spawn_pos": Vector3(-37.6, 0.0, 1.8),
+		"facing": "east",
+	})
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "sunmeadow_east_gate_sign",
+		"label": "Travel East -> Route 3: Amberleaf Foothills",
+		"pos_xz": Vector2(38.6, -1.4),
+		"walk_xz": Vector2(38.6, 0.7),
+		"ring_xz": Vector2(38.6, -1.4),
+		"click_radius": 2.0,
+		"target_zone": "route3_amberleaf_foothills",
+		"spawn_pos": Vector3(-37.6, 0.0, 1.8),
+		"facing": "east",
 	})
 
 func _ready() -> void:
@@ -2005,6 +2318,8 @@ func _on_player_interact(target: Dictionary) -> void:
 			_start_woodcutting_tree(str(target.get("id", "")))
 
 		"zone_gate":
+			if not _can_pass_zone_gate(target):
+				return
 			var tz := str(target.get("target_zone", "route1_timberland"))
 			var sp: Vector3 = target.get("spawn_pos", Vector3(0.2, 0.0, 41.2))
 			var fc := str(target.get("facing", "north"))
@@ -5184,7 +5499,10 @@ func _spawn_water_splash_ripple(pos_xz: Vector2, is_big: bool = false, play_soun
 func _spawn_leaping_river_fish(forced_x: float = 9999.0, forced_species: String = "") -> void:
 	if _wildlife_root == null or pathfinder == null:
 		return
-	var is_pond := (str(pathfinder.get("water_kind")) == "pond")
+	var wkind := str(pathfinder.get("water_kind"))
+	if wkind == "none":
+		return
+	var is_pond := (wkind == "pond")
 	var habitat := "pond" if is_pond else "river"
 	var x0 := 0.0
 	var z0 := 0.0

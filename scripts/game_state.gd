@@ -24,6 +24,27 @@ var outfit_bottom_name: String = "Classic"
 const ZONE_SCENES: Dictionary = {
 	"sunmeadow_village": "res://scenes/sunmeadow_playable.tscn",
 	"route1_timberland": "res://scenes/route1_whispering_timberland.tscn",
+	"route2_willowmist_riverway": "res://scenes/route2_willowmist_riverway.tscn",
+	"route3_amberleaf_foothills": "res://scenes/route3_amberleaf_foothills.tscn",
+}
+
+const ZONE_LOADING_COPY: Dictionary = {
+	"sunmeadow_village": {
+		"enter": "Returning to Sunmeadow Village...",
+		"prep": "Preparing cottages, river & Market Square...",
+	},
+	"route1_timberland": {
+		"enter": "Entering Route 1: Whispering Timberland...",
+		"prep": "Preparing forest trails, woodland pond & Wildkin glades...",
+	},
+	"route2_willowmist_riverway": {
+		"enter": "Entering Route 2: Willowmist Riverway...",
+		"prep": "Preparing willow riverbanks, wooden bridge & fishing eddies...",
+	},
+	"route3_amberleaf_foothills": {
+		"enter": "Entering Route 3: Amberleaf Foothills...",
+		"prep": "Preparing birch foothills, mining pockets & sunlit trails...",
+	},
 }
 
 var gold: int = 120
@@ -1039,7 +1060,8 @@ func transition_to_zone_with_loading(target_zone_id: String, spawn_pos: Vector3,
 	_zone_load_root.modulate.a = 1.0
 	_zone_load_root.visible = true
 	_zone_load_bar.value = 10.0
-	_zone_load_status.text = "Entering Whispering Timberland..." if target_zone_id == "route1_timberland" else "Returning to Sunmeadow Village..."
+	var zcopy: Dictionary = ZONE_LOADING_COPY.get(target_zone_id, ZONE_LOADING_COPY["sunmeadow_village"])
+	_zone_load_status.text = str(zcopy.get("enter", "Traveling across Solara..."))
 	ResourceLoader.load_threaded_request(_zone_load_scene_path)
 
 func _process(delta: float) -> void:
@@ -1055,11 +1077,11 @@ func _process(delta: float) -> void:
 	if _zone_load_bar != null:
 		_zone_load_bar.value = lerpf(_zone_load_bar.value, maxf(10.0, shown_p * 100.0), clampf(delta * 14.0, 0.0, 1.0))
 	if _zone_load_status != null:
-		var is_r1 := (_zone_load_target_id == "route1_timberland")
+		var zcopy: Dictionary = ZONE_LOADING_COPY.get(_zone_load_target_id, ZONE_LOADING_COPY["sunmeadow_village"])
 		if shown_p < 0.55:
-			_zone_load_status.text = "Entering Whispering Timberland..." if is_r1 else "Returning to Sunmeadow Village..."
+			_zone_load_status.text = str(zcopy.get("enter", "Traveling across Solara..."))
 		else:
-			_zone_load_status.text = "Preparing forest trails, woodland pond & Wildkin glades..." if is_r1 else "Preparing cottages, river & Market Square..."
+			_zone_load_status.text = str(zcopy.get("prep", "Preparing trails & Wildkin glades..."))
 	if st == ResourceLoader.THREAD_LOAD_LOADED and _zone_load_elapsed >= min_dur:
 		_zone_load_active = false
 		var packed := ResourceLoader.load_threaded_get(_zone_load_scene_path) as PackedScene
