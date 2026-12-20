@@ -489,6 +489,105 @@ func _create_soft_lantern_glow_sprite(parent: Node3D, local_pos: Vector3, world_
 	parent.add_child(sp)
 	return sp
 
+func _sample_splat_road_strength(splat_img: Image, pos_xz: Vector2, world_min: Vector2, world_size: Vector2) -> float:
+	if splat_img == null:
+		return 0.0
+	var sw := maxi(1, splat_img.get_width())
+	var sh := maxi(1, splat_img.get_height())
+	var sx := clampi(int((pos_xz.x - world_min.x) / world_size.x * float(sw)), 0, sw - 1)
+	var sy := clampi(int((pos_xz.y - world_min.y) / world_size.y * float(sh)), 0, sh - 1)
+	var c := splat_img.get_pixel(sx, sy)
+	return maxf(c.g, c.r)
+
+func _snap_to_road_edge(pos_xz: Vector2, dir_into_grass: Vector2, grass_margin_m: float, splat_img: Image, world_min: Vector2, world_size: Vector2) -> Vector2:
+	if splat_img == null or dir_into_grass.length() < 0.01:
+		return pos_xz
+	var d := dir_into_grass.normalized()
+	var cur := pos_xz
+	# If already deep in pure grass, walk back toward the road first so we hug the actual road edge!
+	if _sample_splat_road_strength(splat_img, cur, world_min, world_size) < 0.05:
+		var probe := cur
+		for _b in range(28):
+			var nxt := probe - d * 0.25
+			if _sample_splat_road_strength(splat_img, nxt, world_min, world_size) >= 0.35:
+				cur = nxt
+				break
+			probe = nxt
+	# Walk outward in dir_into_grass until the entire lamp base footprint (0.45m radius) is 100% pure grass!
+	for _i in range(44):
+		var on_road := false
+		for off in [Vector2.ZERO, Vector2(0.42, 0.0), Vector2(-0.42, 0.0), Vector2(0.0, 0.42), Vector2(0.0, -0.42)]:
+			if _sample_splat_road_strength(splat_img, cur + off, world_min, world_size) > 0.06:
+				on_road = true
+				break
+		if not on_road:
+			return cur + d * grass_margin_m
+		cur += d * 0.22
+	return cur
+
+func _snap_waypoints_to_road_center(raw_wps: Array[Vector2], splat_img: Image, world_min: Vector2, world_size: Vector2, keep_first_exact: bool = false) -> Array[Vector2]:
+	if splat_img == null or raw_wps.size() < 2:
+		return raw_wps
+	# 1. Subdivide segments > 3.6m so curved dirt trails are followed smoothly without cutting across grass!
+	var dense: Array[Vector2] = []
+	for i in range(raw_wps.size() - 1):
+		var a: Vector2 = raw_wps[i]
+		var b: Vector2 = raw_wps[i + 1]
+		var dist := a.distance_to(b)
+		var steps := maxi(1, int(ceilf(dist / 3.6)))
+		for si in range(steps):
+			dense.append(a.lerp(b, float(si) / float(steps)))
+	dense.append(raw_wps[raw_wps.size() - 1])
+
+	# 2. For every road point, scan perpendicular to the local travel direction across the painted road and snap to exact centerline!
+	var out: Array[Vector2] = []
+	for i in range(dense.size()):
+		var pt: Vector2 = dense[i]
+		if keep_first_exact and i == 0:
+			out.append(pt)
+			continue
+		var prev_p: Vector2 = dense[maxi(0, i - 1)]
+		var next_p: Vector2 = dense[mini(dense.size() - 1, i + 1)]
+		var tang := (next_p - prev_p)
+		if tang.length() < 0.05:
+			out.append(pt)
+			continue
+		tang = tang.normalized()
+		var perp := Vector2(-tang.y, tang.x)
+
+		# First locate the nearest painted road pixel along perp (up to ±5.5m)
+		var seed_t := 0.0
+		var found := false
+		if _sample_splat_road_strength(splat_img, pt, world_min, world_size) >= 0.45:
+			found = true
+		else:
+			for step_i in range(1, 28):
+				var off_d := float(step_i) * 0.20
+				if _sample_splat_road_strength(splat_img, pt + perp * off_d, world_min, world_size) >= 0.45:
+					seed_t = off_d; found = true; break
+				if _sample_splat_road_strength(splat_img, pt - perp * off_d, world_min, world_size) >= 0.45:
+					seed_t = -off_d; found = true; break
+		if not found:
+			out.append(pt)
+			continue
+
+		# Expand symmetrically from seed_t to both road edges (capped at ±3.2m so T-junctions never pull the center off-axis!)
+		var lo_t := seed_t
+		var hi_t := seed_t
+		for _k in range(16):
+			if _sample_splat_road_strength(splat_img, pt + perp * (lo_t - 0.20), world_min, world_size) >= 0.42:
+				lo_t -= 0.20
+			else:
+				break
+		for _k in range(16):
+			if _sample_splat_road_strength(splat_img, pt + perp * (hi_t + 0.20), world_min, world_size) >= 0.42:
+				hi_t += 0.20
+			else:
+				break
+		var mid_t := (lo_t + hi_t) * 0.5
+		out.append(pt + perp * mid_t)
+	return out
+
 func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false, facing_dir: String = "") -> Node3D:
 	var tex_path := "res://assets/sprites/prop-lamp-25d.png"
 	var uv_x := 0.800

@@ -508,7 +508,7 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		"spawn_pos": Vector3(39.5, 0.0, -0.90),
 		"facing": "west",
 	})
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", _ensure_r3_off_road(Vector2(-36.0, 5.4), 0.90), false, "north")
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", _snap_to_road_edge(Vector2(-36.0, 3.8), Vector2(0.0, 1.0), 0.35, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE), false, "north")
 
 	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on East (toward future Embercrest Outpost!)
 	var east_gate_xz := Vector2(41.2, -1.5)
@@ -534,11 +534,11 @@ func _spawn_r3_landmarks_and_gates() -> void:
 				"WEST: Sunmeadow Village  •  NORTH: Foothill Mining Pocket  •  SOUTH: Sunlit Meadow Loop",
 			],
 		})
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_East", Vector2(33.4, -4.6), false, "south")
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_East", _snap_to_road_edge(Vector2(33.4, -3.5), Vector2(0.0, -1.0), 0.35, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE), false, "south")
 
-	# 3. Foothill Trail Lanterns (angled INWARD toward the dirt roads — no repetitive cobblestone camp circle or campfire here!)
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_Camp", _ensure_r3_off_road(Vector2(10.2, -6.2), 0.75), true)
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_Quarry", _ensure_r3_off_road(Vector2(-2.5, -14.8), 0.75), false)
+	# 3. Foothill Trail Lanterns (auto-snapped onto pure grass beside the dirt roads!)
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_Camp", _snap_to_road_edge(Vector2(10.2, -6.2), Vector2(0.0, -1.0), 0.15, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE), false, "south")
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_Quarry", _snap_to_road_edge(Vector2(-2.5, -14.8), Vector2(-1.0, 0.0), 0.40, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE), false)
 
 func _spawn_r3_forester_npc() -> void:
 	var npc_root := Node3D.new()
@@ -618,13 +618,18 @@ func _spawn_r3_forester_npc() -> void:
 	}
 	player.interactables.append(inter_entry)
 
-	var leo_waypoints: Array[Vector2] = [
-		Vector2(-26.0, 1.4),
-		Vector2(-12.0, 0.4),
-		Vector2(4.0, -1.2),
-		Vector2(18.0, -1.5),
-		Vector2(30.0, -1.5),
+	var leo_raw_wps: Array[Vector2] = [
+		Vector2(-30.0, 1.5),
+		Vector2(-22.0, 0.3),
+		Vector2(-14.0, -1.2),
+		Vector2(-6.0, -2.2),
+		Vector2(2.0, -3.1),
+		Vector2(10.0, -3.0),
+		Vector2(18.0, -2.2),
+		Vector2(26.0, -1.7),
+		Vector2(32.0, -1.6),
 	]
+	var leo_waypoints: Array[Vector2] = _snap_waypoints_to_road_center(leo_raw_wps, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE, false)
 	_npc_agents.append({
 		"id": str(nd["id"]),
 		"node": holder,
@@ -655,18 +660,24 @@ func _spawn_r3_forester_npc() -> void:
 		"highlight_timer": 0.0,
 	})
 
-	# Spawn NEW wandering trail traveler Wayfarer Galen strolling Route 3's southern meadow loop & north quarry trail!
-	var galen_r3_wps: Array[Vector2] = [
-		Vector2(-14.0, 0.8),
-		Vector2(-11.2, 11.8),
-		Vector2(-1.0, 18.0),
-		Vector2(12.2, 16.5),
-		Vector2(18.2, 6.0),
-		Vector2(16.0, -1.5),
-		Vector2(2.0, -1.5),
-		Vector2(0.0, -11.5),
-		Vector2(9.0, -18.0),
+	# Spawn NEW wandering trail traveler Wayfarer Galen strolling DEAD-CENTER along Route 3's southern meadow loop & north quarry spur!
+	var galen_r3_raw: Array[Vector2] = [
+		Vector2(-14.5, -1.0),
+		Vector2(-15.5, 6.0),
+		Vector2(-13.5, 13.5),
+		Vector2(-4.0, 17.5),
+		Vector2(7.0, 17.0),
+		Vector2(15.5, 11.5),
+		Vector2(18.0, 4.0),
+		Vector2(16.0, -2.2),
+		Vector2(6.0, -3.0),
+		Vector2(-2.2, -4.5),
+		Vector2(-2.2, -8.5),
+		Vector2(-0.6, -12.5),
+		Vector2(2.9, -16.0),
+		Vector2(9.4, -20.0),
 	]
+	var galen_r3_wps: Array[Vector2] = _snap_waypoints_to_road_center(galen_r3_raw, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE, false)
 	_spawn_route_traveler_galen(npc_root, galen_r3_wps, [
 		"Hey there, %s! Walking the Amberleaf Foothills loop is my favorite stretch of road — you get sunlit wildflowers to the south and cool copper cliffs to the north." % GameState.player_name,
 		"Keep an ear out for deer rustling between the pines off the trail. One day I'm sure hunters from Sunmeadow will track these ridges!",

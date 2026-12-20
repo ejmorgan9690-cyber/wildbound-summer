@@ -603,7 +603,7 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		"spawn_pos": Vector3(-39.5, 0.0, -0.75),
 		"facing": "east",
 	})
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_East", Vector2(36.2, 5.2), false, "north")
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_East", _snap_to_road_edge(Vector2(36.2, 4.2), Vector2(0.0, 1.0), 0.35, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE), false, "north")
 
 	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on West (toward future Willowbrook Crossing!)
 	var west_gate_xz := Vector2(-41.2, -2.0)
@@ -629,11 +629,11 @@ func _spawn_r2_landmarks_and_gates() -> void:
 				"EAST: Sunmeadow Village  •  CENTER: Willowmist Wooden Bridge & River Fishing Spots",
 			],
 		})
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_West", Vector2(-33.4, -4.8), false, "south")
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_West", _snap_to_road_edge(Vector2(-33.4, -3.5), Vector2(0.0, -1.0), 0.35, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE), false, "south")
 
-	# 3. Bridge Approaches (lanterns angled cleanly OVER the road!) & Scout Lena's Off-Path Grass Meadow Camp!
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", Vector2(5.2, -4.45), false, "south")
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeS", _ensure_r2_off_road(Vector2(-5.8, 8.2), 0.75), true)
+	# 3. Bridge Approaches (every lamp auto-snapped to exact pure-grass road edge via splat map!) & Scout Lena's Off-Path Grass Meadow Camp!
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", _snap_to_road_edge(Vector2(5.2, -3.0), Vector2(0.0, -1.0), 0.08, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE), false, "south")
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeS", _snap_to_road_edge(Vector2(-6.2, 8.8), Vector2(0.45, 0.89), 0.42, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE), true)
 
 	# Scout Lena's Off-Path Riverside Meadow Camp (tucked cleanly off the dirt road in the grass at (-19.5, 16.5) with her Tent + Campfire + Woodpile + Camp Chair!)
 	var camp_tent_xz := Vector2(-23.2, 14.6)
@@ -748,13 +748,15 @@ func _spawn_r2_ranger_npc() -> void:
 	}
 	player.interactables.append(inter_entry)
 
-	var lena_waypoints: Array[Vector2] = [
-		Vector2(-18.2, 17.0),
-		Vector2(-15.5, 13.5),
-		Vector2(-13.2, 11.2),
-		Vector2(-21.8, 6.8),
-		Vector2(-29.5, -0.4),
+	var lena_raw_wps: Array[Vector2] = [
+		Vector2(-18.2, 16.2),
+		Vector2(-15.0, 11.2),
+		Vector2(-18.0, 9.2),
+		Vector2(-22.0, 7.2),
+		Vector2(-26.0, 4.2),
+		Vector2(-30.0, 1.6),
 	]
+	var lena_waypoints: Array[Vector2] = _snap_waypoints_to_road_center(lena_raw_wps, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE, true)
 	_npc_agents.append({
 		"id": str(nd["id"]),
 		"node": holder,
@@ -785,15 +787,20 @@ func _spawn_r2_ranger_npc() -> void:
 		"highlight_timer": 0.0,
 	})
 
-	# Spawn NEW wandering trail traveler Wayfarer Galen strolling long distances along Route 2's East riverbank & North spur road!
-	var galen_r2_wps: Array[Vector2] = [
-		Vector2(32.0, 1.8),
-		Vector2(20.0, 1.4),
-		Vector2(11.5, -0.4),
-		Vector2(11.0, -7.5),
-		Vector2(5.5, -16.5),
-		Vector2(-3.0, -21.2),
+	# Spawn NEW wandering trail traveler Wayfarer Galen strolling DEAD-CENTER along Route 2's East road & North spur!
+	var galen_r2_raw: Array[Vector2] = [
+		Vector2(32.0, 1.7),
+		Vector2(24.0, 0.8),
+		Vector2(16.0, -1.2),
+		Vector2(14.0, -3.5),
+		Vector2(13.4, -6.5),
+		Vector2(12.2, -10.0),
+		Vector2(10.0, -13.5),
+		Vector2(7.0, -16.5),
+		Vector2(3.5, -19.2),
+		Vector2(-2.2, -22.2),
 	]
+	var galen_r2_wps: Array[Vector2] = _snap_waypoints_to_road_center(galen_r2_raw, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE, false)
 	_spawn_route_traveler_galen(npc_root, galen_r2_wps, [
 		"Well met, %s! I'm Galen — I spend my days wandering the trails between Sunmeadow and the outer riverways, sketching landmarks and watching the Wildkin." % GameState.player_name,
 		"River Scout Lena pitched her camp in the grassy clearing just past the bridge. You can smell her cedar campfire clear across the water at dusk!",
