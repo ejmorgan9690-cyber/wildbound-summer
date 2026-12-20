@@ -19,6 +19,10 @@ var _bgm_cache: Dictionary = {}
 var _sfx_voices: Array[AudioStreamPlayer] = []
 var _sfx_voice_idx: int = 0
 var _bgm_player: AudioStreamPlayer = null
+var _rain_player: AudioStreamPlayer = null
+var _rain_stream_light: AudioStreamWAV = null
+var _rain_stream_heavy: AudioStreamWAV = null
+var _current_rain_mode: String = "clear"
 var _current_track: String = ""
 var _overworld_track_memory: String = "village"
 var _noise_seed: int = 48271
@@ -29,6 +33,11 @@ func _ready() -> void:
 	_bgm_player.name = "BGMPlayer"
 	_bgm_player.volume_db = music_volume_db
 	add_child(_bgm_player)
+
+	_rain_player = AudioStreamPlayer.new()
+	_rain_player.name = "AmbientRainPlayer"
+	_rain_player.volume_db = -18.0
+	add_child(_rain_player)
 
 	for i in range(SFX_VOICE_COUNT):
 		var p := AudioStreamPlayer.new()
@@ -53,9 +62,82 @@ func toggle_music() -> bool:
 
 func toggle_sfx() -> bool:
 	sfx_enabled = not sfx_enabled
-	if sfx_enabled:
+	if not sfx_enabled and _rain_player != null:
+		_rain_player.stop()
+	elif sfx_enabled:
+		if _current_rain_mode != "clear":
+			var rm := _current_rain_mode
+			_current_rain_mode = ""
+			set_weather_audio(rm, false)
 		confirm()
 	return sfx_enabled
+
+func set_weather_audio(weather_mode: String, indoor: bool = false) -> void:
+	if _rain_player == null:
+		return
+	var target_mode := weather_mode if weather_mode in ["light_rain", "heavy_rain"] else "clear"
+	if target_mode == "clear" or not sfx_enabled:
+		_current_rain_mode = target_mode
+		if _rain_player.playing:
+			_rain_player.stop()
+		return
+	var target_db := (-19.5 if target_mode == "light_rain" else -12.5) + (-9.5 if indoor else 0.0)
+	_rain_player.volume_db = target_db
+	if _current_rain_mode != target_mode or not _rain_player.playing:
+		_current_rain_mode = target_mode
+		var stream := _get_rain_loop_stream(target_mode == "heavy_rain")
+		_rain_player.stream = stream
+		_rain_player.play()
+
+func _get_rain_loop_stream(heavy: bool) -> AudioStreamWAV:
+	if heavy and _rain_stream_heavy != null:
+		return _rain_stream_heavy
+	if not heavy and _rain_stream_light != null:
+		return _rain_stream_light
+	var dur := 2.6
+	var n := int(dur * float(MIX_RATE))
+	var pcm := PackedByteArray()
+	pcm.resize(n * 2)
+	var lp_s := 0.0
+	var lp_s2 := 0.0
+	var lp_a := 0.24 if heavy else 0.14
+	var gain := 0.24 if heavy else 0.13
+	for i in range(n):
+		var raw := _next_noise()
+		lp_s += (raw - lp_s) * lp_a
+		lp_s2 += (lp_s - lp_s2) * (lp_a * 0.75)
+		# Gentle crossfade at loop endpoints for seamless zero-click ambient rainfall!
+		var edge := 1.0
+		if i < 600:
+			edge = float(i) / 600.0
+		elif i > n - 600:
+			edge = float(n - i) / 600.0
+		var v := clampf((lp_s * 0.55 + lp_s2 * 0.45) * gain * edge, -0.95, 0.95)
+		var sv := int(round(v * 32767.0))
+		pcm[i * 2] = sv & 0xFF
+		pcm[i * 2 + 1] = (sv >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 600
+	wav.loop_end = n - 600
+	wav.data = pcm
+	if heavy:
+		_rain_stream_heavy = wav
+	else:
+		_rain_stream_light = wav
+	return wav
+
+func distant_thunder() -> void:
+	_play_cached_sfx("distant_thunder", func():
+		return _build_sfx_mix([
+			{"kind": "noise", "dur": 1.65, "delay": 0.0,  "vol": 0.34, "lp": 0.038},
+			{"kind": "tone",  "f0": 72.0, "f1": 34.0, "dur": 1.40, "delay": 0.04, "wave": "sine", "vol": 0.28},
+			{"kind": "noise", "dur": 1.15, "delay": 0.42, "vol": 0.24, "lp": 0.028},
+		])
+	)
 
 func play_music(track_name: String) -> void:
 	if track_name.is_empty():

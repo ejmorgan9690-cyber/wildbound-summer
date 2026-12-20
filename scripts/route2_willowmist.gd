@@ -518,6 +518,8 @@ func _build_zone_pathfinder() -> void:
 			{"pos": Vector2(-41.2, -2.0), "r": 2.4},
 			{"pos": Vector2(-13.5, 11.5), "r": 2.4},
 			{"pos": Vector2(-14.2, 8.8),  "r": 1.3},
+			{"pos": Vector2(-19.5, 15.0), "r": 1.6},
+			{"pos": Vector2(-18.2, 17.0), "r": 1.8},
 		],
 	})
 
@@ -578,8 +580,8 @@ func _spawn_r2_prop_sprite(parent: Node3D, node_name: String, tex_path: String, 
 		_ground_hillside_prop_node(holder, "outcrop" in tex_path.to_lower() or world_h >= 1.45)
 	return holder
 
-func _spawn_r2_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2) -> void:
-	_spawn_hd_trail_lantern(parent, node_name, pos_xz)
+func _spawn_r2_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false) -> void:
+	_spawn_hd_trail_lantern(parent, node_name, pos_xz, flip_h)
 
 func _spawn_r2_landmarks_and_gates() -> void:
 	var props_root := get_node_or_null("VillageProps")
@@ -620,7 +622,7 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		"spawn_pos": Vector3(-39.5, 0.0, -0.75),
 		"facing": "east",
 	})
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_East", Vector2(36.2, 5.2))
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_East", Vector2(36.2, 5.2), true)
 
 	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on West (toward future Willowbrook Crossing!)
 	var west_gate_xz := Vector2(-41.2, -2.0)
@@ -646,15 +648,19 @@ func _spawn_r2_landmarks_and_gates() -> void:
 				"EAST: Sunmeadow Village  •  CENTER: Willowmist Wooden Bridge & River Fishing Spots",
 			],
 		})
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_West", Vector2(-33.4, -4.8))
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_West", Vector2(-33.4, -4.8), true)
 
-	# 3. Bridge Approaches & Cozy Riverside Rest Camp (-13.5, 11.5)
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", _ensure_r2_off_road(Vector2(5.6, -5.2), 0.75))
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeS", _ensure_r2_off_road(Vector2(-6.2, 8.6), 0.75))
-	_spawn_r2_prop_sprite(props_root, "R2CampWoodpile", "res://assets/sprites/prop-woodpile.png", _ensure_r2_off_road(Vector2(-10.2, 13.8), 0.75), 1.42, false, 0.70)
+	# 3. Bridge Approaches (lanterns angled cleanly INWARD over the bridge & road!) & Scout Lena's Off-Path Grass Meadow Camp!
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", _ensure_r2_off_road(Vector2(5.4, -4.8), 0.75), true)
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeS", _ensure_r2_off_road(Vector2(-5.8, 8.2), 0.75), true)
 
-	# Cozy South-facing Riverside Bench tucked cleanly on the grassy north rim of the camp (zero road overlap!)
-	var bench_xz := Vector2(-14.2, 7.6)
+	# Scout Lena's Off-Path Riverside Meadow Camp (tucked cleanly off the dirt road in the grass at (-19.5, 16.5) with her Tent + Campfire + Woodpile + Bench!)
+	var camp_tent_xz := Vector2(-23.2, 14.6)
+	_spawn_r2_prop_sprite(props_root, "R2LenaCampTent", "res://assets/sprites/prop-camp-tent-a.png", camp_tent_xz, 3.25, false, 1.55, -0.10)
+	_spawn_r2_prop_sprite(props_root, "R2CampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(-16.8, 17.8), 1.42, false, 0.70)
+
+	# Cozy South-facing Camp Bench right on the grassy north rim of Lena's off-path campfire!
+	var bench_xz := Vector2(-19.5, 13.6)
 	var b_gy := _sample_ground_y(bench_xz.x, bench_xz.y)
 	_spawn_r2_prop_sprite(props_root, "R2CampBench", "res://assets/sprites/prop-bench.png", bench_xz, 1.48, false, 0.55, -0.06)
 	var b_front_xz := bench_xz + Vector2(0.0, 1.30)
@@ -663,14 +669,14 @@ func _spawn_r2_landmarks_and_gates() -> void:
 	player.interactables.append({
 		"kind": "bench",
 		"id": "r2_camp_bench",
-		"label": "Rest on Riverside Bench",
+		"label": "Rest on Riverside Camp Bench",
 		"pos_xz": bench_xz,
 		"walk_xz": b_front_xz,
 		"ring_xz": bench_xz,
 		"click_radius": 1.65,
 		"bench_data": {
 			"id": "r2_camp_bench",
-			"name": "Riverside Rest Bench",
+			"name": "Riverside Camp Bench",
 			"pos_xz": bench_xz,
 			"front_xz": b_front_xz,
 			"face_dir": "down",
@@ -680,8 +686,8 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		},
 	})
 
-	# Permanent warm Riverside Campfire so players can cook freshly caught Willowmist river fish!
-	_spawn_campfire_instance("r2_riverside_campfire", Vector2(-12.6, 10.6), "oak_logs", true)
+	# Permanent warm Riverside Campfire tucked cleanly OFF the path in the grassy meadow beside Lena's tent!
+	_spawn_campfire_instance("r2_riverside_campfire", Vector2(-19.5, 16.4), "oak_logs", true)
 
 func _spawn_r2_ranger_npc() -> void:
 	var npc_root := Node3D.new()
@@ -762,10 +768,11 @@ func _spawn_r2_ranger_npc() -> void:
 	player.interactables.append(inter_entry)
 
 	var lena_waypoints: Array[Vector2] = [
-		Vector2(-14.6, 13.4),
-		Vector2(-16.2, 11.2),
-		Vector2(-13.8, 9.6),
-		Vector2(-11.2, 12.6),
+		Vector2(-18.2, 17.0),
+		Vector2(-15.5, 13.5),
+		Vector2(-13.2, 11.2),
+		Vector2(-21.8, 6.8),
+		Vector2(-29.5, -0.4),
 	]
 	_npc_agents.append({
 		"id": str(nd["id"]),
@@ -779,8 +786,11 @@ func _spawn_r2_ranger_npc() -> void:
 		"stationary": false,
 		"waypoints": lena_waypoints,
 		"wp_idx": 1,
-		"wait_timer": 1.6,
-		"move_speed": 1.38,
+		"wp_step": 1,
+		"ping_pong": true,
+		"wait_timer": 1.8,
+		"look_timer": 2.0,
+		"move_speed": 1.42,
 		"has_4dir": true,
 		"walk_tex": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-scout-lena.png"),
 		"idle_tex": tex,
@@ -793,6 +803,20 @@ func _spawn_r2_ranger_npc() -> void:
 		"phase": 0.9,
 		"highlight_timer": 0.0,
 	})
+
+	# Spawn NEW wandering trail traveler Wayfarer Galen strolling long distances along Route 2's East riverbank & North spur road!
+	var galen_r2_wps: Array[Vector2] = [
+		Vector2(32.0, 1.8),
+		Vector2(20.0, 1.4),
+		Vector2(11.5, -0.4),
+		Vector2(11.0, -7.5),
+		Vector2(5.5, -16.5),
+		Vector2(-3.0, -21.2),
+	]
+	_spawn_route_traveler_galen(npc_root, galen_r2_wps, [
+		"Well met, %s! I'm Galen — I spend my days wandering the trails between Sunmeadow and the outer riverways, sketching landmarks and watching the Wildkin." % GameState.player_name,
+		"River Scout Lena pitched her camp in the grassy clearing just past the bridge. You can smell her cedar campfire clear across the water at dusk!",
+	])
 
 func _spawn_r2_timber_forest() -> void:
 	_timber_trees.clear()
@@ -836,7 +860,7 @@ func _spawn_r2_timber_forest() -> void:
 		["sunmeadow_oak",  Vector2(-17.5, 28.5), 7.7, true],
 		["meadow_birch",   Vector2(-27.5, 26.5), 6.9, false],
 		["meadow_birch",   Vector2(-34.5, 21.5), 7.0, true],
-		["meadow_birch",   Vector2(-23.5, 18.5), 6.8, false],
+		["meadow_birch",   Vector2(-28.8, 21.0), 6.8, false],
 
 		# --- West Gatehouse Approach & Willow Grove ---
 		["silver_willow",  Vector2(-25.5, -4.5), 7.3, false],
@@ -919,7 +943,7 @@ func _spawn_r2_harvest_nodes() -> void:
 	var patch_specs: Array = [
 		# Fruit Trees in sunny riverside clearings
 		["sunapple_tree",      Vector2(18.5, -14.5), false],
-		["blossom_peach_tree", Vector2(-24.0, 14.5), true],
+		["blossom_peach_tree", Vector2(-29.8, 15.2), true],
 
 		# Wild Berry Bushes (Lv.1)
 		["wild_berry_bush",    Vector2(28.5, 4.8),   false],
@@ -1116,7 +1140,7 @@ func _spawn_r2_tall_grass_glades() -> void:
 			if not _is_r2_clear_of_roads(jx, jz, 0.85):
 				gx += step_x; continue
 			var pt_xz := Vector2(jx, jz)
-			if pt_xz.distance_to(Vector2(41.2, 1.8)) < 6.4 or pt_xz.distance_to(Vector2(-41.2, -2.0)) < 6.4:
+			if pt_xz.distance_to(Vector2(41.2, 1.8)) < 6.4 or pt_xz.distance_to(Vector2(-41.2, -2.0)) < 6.4 or pt_xz.distance_to(Vector2(-20.2, 15.4)) < 5.6:
 				gx += step_x; continue
 			var near_node := false
 			for hn in _harvest_nodes.values():

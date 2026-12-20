@@ -464,8 +464,8 @@ func _spawn_r3_prop_sprite(parent: Node3D, node_name: String, tex_path: String, 
 		_ground_hillside_prop_node(holder, "outcrop" in tex_path.to_lower() or world_h >= 1.45)
 	return holder
 
-func _spawn_r3_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2) -> void:
-	_spawn_hd_trail_lantern(parent, node_name, pos_xz)
+func _spawn_r3_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false) -> void:
+	_spawn_hd_trail_lantern(parent, node_name, pos_xz, flip_h)
 
 func _spawn_r3_landmarks_and_gates() -> void:
 	var props_root := get_node_or_null("VillageProps")
@@ -508,7 +508,7 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		"spawn_pos": Vector3(39.5, 0.0, -0.90),
 		"facing": "west",
 	})
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", _ensure_r3_off_road(Vector2(-36.0, 5.4), 0.90))
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", _ensure_r3_off_road(Vector2(-36.0, 5.4), 0.90), false)
 
 	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on East (toward future Embercrest Outpost!)
 	var east_gate_xz := Vector2(41.2, -1.5)
@@ -534,41 +534,11 @@ func _spawn_r3_landmarks_and_gates() -> void:
 				"WEST: Sunmeadow Village  •  NORTH: Foothill Mining Pocket  •  SOUTH: Sunlit Meadow Loop",
 			],
 		})
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_East", Vector2(33.4, -4.6))
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_East", Vector2(33.4, -4.6), true)
 
-	# 3. Woodcutter's Rest Camp (6.0, -3.5): Bench, Woodpile, Lanterns & Permanent Campfire!
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_Camp", _ensure_r3_off_road(Vector2(10.2, -6.2), 0.75))
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_Quarry", _ensure_r3_off_road(Vector2(-2.5, -14.8), 0.75))
-	_spawn_r3_prop_sprite(props_root, "R3CampWoodpile", "res://assets/sprites/prop-woodpile.png", _ensure_r3_off_road(Vector2(10.4, -0.4), 0.75), 1.48, false, 0.72)
-
-	# Cozy South-facing Woodcutter's Bench tucked cleanly on the grassy north rim of camp (zero road overlap!)
-	var bench_xz := Vector2(5.2, -7.4)
-	var b_gy := _sample_ground_y(bench_xz.x, bench_xz.y)
-	_spawn_r3_prop_sprite(props_root, "R3CampBench", "res://assets/sprites/prop-bench.png", bench_xz, 1.48, false, 0.55, -0.06)
-	var b_front_xz := bench_xz + Vector2(0.0, 1.30)
-	var b_seat_pos := Vector3(bench_xz.x, b_gy + 0.08, bench_xz.y + 0.16)
-	var b_wk_pos := Vector3(bench_xz.x - 1.55, b_gy + 0.04, bench_xz.y + 0.55)
-	player.interactables.append({
-		"kind": "bench",
-		"id": "r3_camp_bench",
-		"label": "Rest on Woodcutter's Bench",
-		"pos_xz": bench_xz,
-		"walk_xz": b_front_xz,
-		"ring_xz": bench_xz,
-		"click_radius": 1.65,
-		"bench_data": {
-			"id": "r3_camp_bench",
-			"name": "Woodcutter's Rest Bench",
-			"pos_xz": bench_xz,
-			"front_xz": b_front_xz,
-			"face_dir": "down",
-			"seat_player": b_seat_pos,
-			"seat_wk": b_wk_pos,
-			"wk_stand": b_wk_pos,
-		},
-	})
-
-	_spawn_campfire_instance("r3_woodcutter_campfire", Vector2(7.8, -3.8), "oak_logs", true)
+	# 3. Foothill Trail Lanterns (angled INWARD toward the dirt roads — no repetitive cobblestone camp circle or campfire here!)
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_Camp", _ensure_r3_off_road(Vector2(10.2, -6.2), 0.75), true)
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_Quarry", _ensure_r3_off_road(Vector2(-2.5, -14.8), 0.75), false)
 
 func _spawn_r3_forester_npc() -> void:
 	var npc_root := Node3D.new()
@@ -585,7 +555,7 @@ func _spawn_r3_forester_npc() -> void:
 		"lines": [
 			"Welcome to Amberleaf Foothills, %s! Carpenter Rowan sends me out here every week to haul birch timber and scout the northern mineral ridge." % GameState.player_name,
 			"If you brought your Pickaxe, follow the northern spur right up into the rocky pocket — it's loaded with Copper, Tin, Iron, and even a glint of Silver!",
-			"And the southern meadow loop is bursting with wild berries, silvermint, and feisty Wildkin up to Level 5. Feel free to warm up by our campfire anytime!",
+			"And the southern meadow loop is bursting with wild berries, silvermint, and feisty Wildkin up to Level 5. You can light your own campfire right out here whenever you want to cook!",
 		],
 	}
 
@@ -649,10 +619,11 @@ func _spawn_r3_forester_npc() -> void:
 	player.interactables.append(inter_entry)
 
 	var leo_waypoints: Array[Vector2] = [
-		Vector2(4.8, -1.2),
-		Vector2(3.4, -3.5),
-		Vector2(5.4, -5.2),
-		Vector2(8.0, -1.6),
+		Vector2(-26.0, 1.4),
+		Vector2(-12.0, 0.4),
+		Vector2(4.0, -1.2),
+		Vector2(18.0, -1.5),
+		Vector2(30.0, -1.5),
 	]
 	_npc_agents.append({
 		"id": str(nd["id"]),
@@ -665,9 +636,12 @@ func _spawn_r3_forester_npc() -> void:
 		"base_tint": Color(1.0, 0.96, 0.89, 1.0),
 		"stationary": false,
 		"waypoints": leo_waypoints,
-		"wp_idx": 1,
-		"wait_timer": 1.6,
-		"move_speed": 1.38,
+		"wp_idx": 3,
+		"wp_step": 1,
+		"ping_pong": true,
+		"wait_timer": 1.8,
+		"look_timer": 2.1,
+		"move_speed": 1.48,
 		"has_4dir": true,
 		"walk_tex": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-apprentice-leo.png"),
 		"idle_tex": tex,
@@ -680,6 +654,23 @@ func _spawn_r3_forester_npc() -> void:
 		"phase": 0.6,
 		"highlight_timer": 0.0,
 	})
+
+	# Spawn NEW wandering trail traveler Wayfarer Galen strolling Route 3's southern meadow loop & north quarry trail!
+	var galen_r3_wps: Array[Vector2] = [
+		Vector2(-14.0, 0.8),
+		Vector2(-11.2, 11.8),
+		Vector2(-1.0, 18.0),
+		Vector2(12.2, 16.5),
+		Vector2(18.2, 6.0),
+		Vector2(16.0, -1.5),
+		Vector2(2.0, -1.5),
+		Vector2(0.0, -11.5),
+		Vector2(9.0, -18.0),
+	]
+	_spawn_route_traveler_galen(npc_root, galen_r3_wps, [
+		"Hey there, %s! Walking the Amberleaf Foothills loop is my favorite stretch of road — you get sunlit wildflowers to the south and cool copper cliffs to the north." % GameState.player_name,
+		"Keep an ear out for deer rustling between the pines off the trail. One day I'm sure hunters from Sunmeadow will track these ridges!",
+	])
 
 func _spawn_r3_timber_forest() -> void:
 	_timber_trees.clear()

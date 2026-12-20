@@ -79,6 +79,7 @@ func _ready() -> void:
 		AudioManager.play_music("mystic")
 	else:
 		AudioManager.play_music("village")
+	AudioManager.set_weather_audio(GameState.weather, true)
 
 	# Trigger Chapter 1 Guildhall Bonding Rite Cutscene (Solara Heartshard + Commander Vex Holo-Transmission!) on first visit!
 	if _int_id == "wayfarer_lab" and not bool(GameState.flags.get("seen_guildhall_cutscene", false)):

@@ -10,6 +10,7 @@ signal modal_state_changed(is_open: bool)
 signal fishing_state_changed(is_active: bool, phase: String, on_target: bool)
 signal fishing_catch_visual(item_or_species_id: String, is_wildkin: bool, is_trophy: bool)
 signal time_cycle_requested
+signal weather_cycle_requested
 signal zoom_delta_requested(delta_zoom: float)
 signal mobile_vector_changed(vec: Vector2)
 signal mobile_interact_pressed
@@ -31,6 +32,9 @@ var _top_name_label: Label
 var _top_sky_btn: Button
 var _top_sky_icon: TextureRect
 var _top_sky_lbl: Label
+var _top_weather_btn: Button
+var _top_weather_icon: TextureRect
+var _top_weather_lbl: Label
 var _top_tool_btn: Button = null
 var _top_tool_icon: TextureRect = null
 var _top_tool_lbl: Label = null
@@ -450,6 +454,38 @@ func _get_hud_icon(icon_id: String) -> ImageTexture:
 				for dy in range(2):
 					for x in range(5, 19):
 						img.set_pixel(x, row_y + dy, Color(0.98, 0.84, 0.52))
+		"weather_clear":
+			# Bright golden sun with soft sky cloud
+			for y in range(4, 16):
+				for x in range(4, 16):
+					var d := (x - 9.5) * (x - 9.5) + (y - 9.5) * (y - 9.5)
+					if d <= 20.0:
+						img.set_pixel(x, y, Color(1.0, 0.88, 0.34))
+			for y in range(13, 19):
+				for x in range(9, 20):
+					if ((x - 14.5) * (x - 14.5)) / 30.0 + ((y - 16.0) * (y - 16.0)) / 9.0 <= 1.0:
+						img.set_pixel(x, y, Color(0.92, 0.96, 1.0))
+		"weather_light_rain":
+			# Soft blue-grey rain cloud with gentle diagonal drizzle drops
+			for y in range(5, 13):
+				for x in range(4, 20):
+					if ((x - 12.0) * (x - 12.0)) / 56.0 + ((y - 9.5) * (y - 9.5)) / 14.0 <= 1.0:
+						img.set_pixel(x, y, Color(0.76, 0.84, 0.94))
+			for drop_x in [7, 12, 17]:
+				img.set_pixel(drop_x, 15, Color(0.54, 0.82, 1.0))
+				img.set_pixel(drop_x - 1, 16, Color(0.54, 0.82, 1.0))
+				img.set_pixel(drop_x - 1, 18, Color(0.54, 0.82, 1.0))
+		"weather_heavy_rain":
+			# Deep slate storm cloud with steady rain streaks & tiny golden lightning glint
+			for y in range(4, 12):
+				for x in range(4, 20):
+					if ((x - 12.0) * (x - 12.0)) / 58.0 + ((y - 8.5) * (y - 8.5)) / 15.0 <= 1.0:
+						img.set_pixel(x, y, Color(0.46, 0.54, 0.68))
+			for drop_x in [6, 10, 15, 19]:
+				for dy in range(4):
+					var px := clampi(drop_x - dy / 2, 0, 23)
+					img.set_pixel(px, 13 + dy, Color(0.48, 0.78, 1.0))
+			img.set_pixel(12, 13, Color(1.0, 0.90, 0.36)); img.set_pixel(11, 14, Color(1.0, 0.90, 0.36)); img.set_pixel(12, 15, Color(1.0, 0.90, 0.36)); img.set_pixel(11, 16, Color(1.0, 0.90, 0.36))
 		"coin":
 			# Gleaming Solara gold coin
 			for y in range(4, 20):
@@ -545,8 +581,15 @@ func _build_top_bar() -> void:
 	_top_sky_btn = sky_t["btn"]
 	_top_sky_icon = sky_t["icon"]
 	_top_sky_lbl = sky_t["label"]
-	_top_sky_btn.tooltip_text = "Cycle Time of Day (Day / Dusk / Night)"
+	_top_sky_btn.tooltip_text = "Time of Day (60m Day / 5m Dusk / 20m Night — Click to cycle)"
 	tab_row.add_child(_top_sky_btn)
+
+	var wx_t := _make_icon_tab("Clear", "weather_clear", Color(0.16, 0.25, 0.32), Color(0.56, 0.82, 0.96), func(): weather_cycle_requested.emit())
+	_top_weather_btn = wx_t["btn"]
+	_top_weather_icon = wx_t["icon"]
+	_top_weather_lbl = wx_t["label"]
+	_top_weather_btn.tooltip_text = "Weather (Clear / Light Rain / Heavy Rain — Click to cycle)"
+	tab_row.add_child(_top_weather_btn)
 
 	var pad_t := _make_icon_tab("Pad", "pad", Color(0.22, 0.18, 0.14), Color(0.68, 0.58, 0.44), _toggle_touch_pad)
 	(pad_t["btn"] as Button).tooltip_text = "Toggle Touch Controls (Android / Mobile)"
@@ -580,6 +623,10 @@ func _refresh_top_bar() -> void:
 		_top_sky_lbl.text = GameState.time_of_day.capitalize()
 	if _top_sky_icon != null:
 		_top_sky_icon.texture = _get_hud_icon(GameState.time_of_day)
+	if _top_weather_lbl != null:
+		_top_weather_lbl.text = "Clear" if GameState.weather == "clear" else ("Rain" if GameState.weather == "light_rain" else "Storm")
+	if _top_weather_icon != null:
+		_top_weather_icon.texture = _get_hud_icon("weather_" + GameState.weather)
 	_refresh_food_buff_pill()
 	if _xp_tracker_panel != null:
 		var xp_y := 86.0

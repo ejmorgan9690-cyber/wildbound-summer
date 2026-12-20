@@ -508,8 +508,8 @@ func _spawn_r1_prop_sprite(parent: Node3D, node_name: String, tex_path: String, 
 
 	return holder
 
-func _spawn_r1_trail_lantern(parent: Node3D, lname: String, pos_xz: Vector2) -> void:
-	_spawn_hd_trail_lantern(parent, lname, pos_xz)
+func _spawn_r1_trail_lantern(parent: Node3D, lname: String, pos_xz: Vector2, flip_h: bool = false) -> void:
+	_spawn_hd_trail_lantern(parent, lname, pos_xz, flip_h)
 
 func _spawn_r1_landmarks_and_gates() -> void:
 	var props_root := get_node_or_null("VillageProps")
@@ -572,9 +572,9 @@ func _spawn_r1_landmarks_and_gates() -> void:
 		})
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_North", Vector2(-3.6, -35.8))
 
-	# 3. Traveler's Clearing Landmark (6.8, -2.5): Rest Bench (off-road on NW grass edge!), Trail Lanterns, Woodpile & Cozy Campfire!
-	_spawn_r1_trail_lantern(props_root, "TrailLamp_Clearing", _ensure_r1_off_road(Vector2(10.6, -5.2), 0.7))
-	_spawn_r1_trail_lantern(props_root, "TrailLamp_Pier", _ensure_r1_off_road(Vector2(-8.8, 12.0), 0.75))
+	# 3. Traveler's Clearing Landmark (6.8, -2.5): Rest Bench (off-road on NW grass edge!), Trail Lanterns (angled INWARD toward clearing & pier!), Woodpile & Cozy Campfire!
+	_spawn_r1_trail_lantern(props_root, "TrailLamp_Clearing", _ensure_r1_off_road(Vector2(10.6, -5.2), 0.7), true)
+	_spawn_r1_trail_lantern(props_root, "TrailLamp_Pier", _ensure_r1_off_road(Vector2(-8.8, 12.0), 0.75), true)
 	_spawn_r1_prop_sprite(props_root, "ClearingWoodpile", "res://assets/sprites/prop-woodpile.png", _ensure_r1_off_road(Vector2(10.6, -1.0), 0.85), 1.45, false, 0.72)
 	_spawn_r1_prop_sprite(props_root, "PierMooringStone", "res://assets/sprites/prop-mooring-stone.png", _ensure_r1_off_road(Vector2(-10.8, 17.5), 0.75), 1.05, false, 0.45)
 

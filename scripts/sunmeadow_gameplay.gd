@@ -2081,6 +2081,7 @@ func _ready() -> void:
 			_talking_npc_id = ""
 	)
 	hud.time_cycle_requested.connect(_cycle_time_of_day)
+	hud.weather_cycle_requested.connect(_cycle_weather)
 	hud.zoom_delta_requested.connect(func(dz: float): player.adjust_zoom(dz))
 	hud.mobile_vector_changed.connect(func(v: Vector2): player.mobile_move_vec = v)
 	hud.mobile_interact_pressed.connect(func():
@@ -2135,6 +2136,7 @@ func _ready() -> void:
 	_populate_zone_content()
 	hud.init_minimap(self, pathfinder, _get_minimap_config())
 	_apply_time_of_day()
+	_init_weather_fx()
 	_bgm_zone = _get_zone_bgm()
 	AudioManager.play_music(_bgm_zone)
 
@@ -2273,6 +2275,8 @@ func _cache_occluders_and_lamps() -> void:
 					lsp.centered = false
 					lsp.pixel_size = 3.0 / maxf(1.0, float(hd_lamp_tex.get_height()))
 					lsp.offset = Vector2(-float(hd_lamp_tex.get_width()) * 0.5, 0.0)
+					# Face every Market Square lamp arm INWARD toward the plaza road!
+					lsp.flip_h = (lnode.position.x > 0.0)
 					lsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 				var old_halo := lnode.get_node_or_null("LampFlameHalo") as MeshInstance3D
 				if old_halo != null:
@@ -3382,6 +3386,7 @@ func _on_player_interact(target: Dictionary) -> void:
 						"Match your Bait to rivers, ponds, lakes, or future ocean waters for extra synergy — and upgrade your Rod as you level up for faster bites and much stronger odds of hooking higher-level fish & ★ Trophies!",
 					]
 					btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", barnaby_stock)})
+				_prepend_rain_dialogue("angler_barnaby", lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 				return
 
@@ -3412,6 +3417,7 @@ func _on_player_interact(target: Dictionary) -> void:
 						pick_stock.append(pid)
 				btns.append({"label": "Rowan's Axes & Timber", "callback": func(): hud.open_shop_modal("Rowan's Timber & Axe Workshop", axe_stock)})
 				btns.append({"label": "Rowan's Pickaxes & Ore Forge", "callback": func(): hud.open_shop_modal("Rowan's Pickaxes & Ore Forge", pick_stock)})
+			_prepend_rain_dialogue(str(nd["id"]), lines_arr)
 			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 
 		"brass_reel_pickup":
@@ -3996,16 +4002,280 @@ func resume_from_interior() -> void:
 	_bgm_zone = "village"
 	AudioManager.play_music("village")
 
+var _rain_rig: Node3D = null
+var _rain_drops_light: CPUParticles3D = null
+var _rain_drops_heavy: CPUParticles3D = null
+var _rain_splashes: CPUParticles3D = null
+var _thunder_timer: float = 18.0
+var _lightning_flash: float = 0.0
+
+func _cycle_weather() -> void:
+	GameState.cycle_weather_manual()
+	_apply_time_of_day()
+	_apply_weather_fx()
+
+func _init_weather_fx() -> void:
+	if _rain_rig != null and is_instance_valid(_rain_rig):
+		return
+	_rain_rig = Node3D.new()
+	_rain_rig.name = "WeatherRainRig"
+	add_child(_rain_rig)
+
+	# 1. Light Rain — delicate slanted silver-blue drizzle streaks across the full viewport
+	_rain_drops_light = _make_rain_emitter(150, 0.95, 16.5, Vector3(0.022, 0.56, 0.022), Color(0.80, 0.90, 1.0, 0.42), Vector3(26.0, 2.0, 22.0))
+	_rain_drops_light.name = "LightRainParticles"
+	_rain_drops_light.position = Vector3(0.0, 15.0, 0.0)
+	_rain_rig.add_child(_rain_drops_light)
+
+	# 2. Heavy Rain — dense fast wind-slanted rainstorm sheets!
+	_rain_drops_heavy = _make_rain_emitter(420, 0.72, 23.5, Vector3(0.028, 0.84, 0.028), Color(0.76, 0.87, 1.0, 0.56), Vector3(28.0, 2.5, 24.0))
+	_rain_drops_heavy.name = "HeavyRainParticles"
+	_rain_drops_heavy.position = Vector3(0.0, 15.5, 0.0)
+	_rain_rig.add_child(_rain_drops_heavy)
+
+	# 3. Ground & Water Raindrop Splash Rings (subtle translucent ripples across grass, roads & rivers!)
+	_rain_splashes = CPUParticles3D.new()
+	_rain_splashes.name = "RainSplashRings"
+	_rain_splashes.amount = 70
+	_rain_splashes.lifetime = 0.34
+	_rain_splashes.preprocess = 0.4
+	_rain_splashes.local_coords = false
+	_rain_splashes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_rain_splashes.emission_box_extents = Vector3(20.0, 0.2, 16.0)
+	_rain_splashes.direction = Vector3(0.0, 1.0, 0.0)
+	_rain_splashes.spread = 8.0
+	_rain_splashes.initial_velocity_min = 0.02
+	_rain_splashes.initial_velocity_max = 0.08
+	_rain_splashes.gravity = Vector3.ZERO
+	_rain_splashes.scale_amount_min = 0.55
+	_rain_splashes.scale_amount_max = 1.25
+	var s_mesh := TorusMesh.new()
+	s_mesh.inner_radius = 0.08
+	s_mesh.outer_radius = 0.13
+	s_mesh.rings = 10
+	s_mesh.ring_segments = 4
+	var s_mat := StandardMaterial3D.new()
+	s_mat.albedo_color = Color(0.84, 0.93, 1.0, 0.40)
+	s_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	s_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	s_mesh.material = s_mat
+	_rain_splashes.mesh = s_mesh
+	_rain_splashes.position = Vector3(0.0, 0.12, 0.0)
+	_rain_splashes.emitting = false
+	_rain_splashes.visible = false
+	_rain_rig.add_child(_rain_splashes)
+
+	_apply_weather_fx()
+
+func _make_rain_emitter(p_amount: int, p_life: float, p_speed: float, drop_sz: Vector3, col: Color, box_ext: Vector3) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = p_amount
+	p.lifetime = p_life
+	p.preprocess = 0.8
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = box_ext
+	p.direction = Vector3(-0.20, -1.0, 0.05).normalized()
+	p.spread = 2.5
+	p.initial_velocity_min = p_speed * 0.90
+	p.initial_velocity_max = p_speed * 1.12
+	p.gravity = Vector3(-0.8, -6.5, 0.0)
+	var bm := BoxMesh.new()
+	bm.size = drop_sz
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bm.material = mat
+	p.mesh = bm
+	p.rotation_degrees = Vector3(0.0, 0.0, -11.0)
+	p.emitting = false
+	p.visible = false
+	return p
+
+func _apply_weather_fx() -> void:
+	var w := GameState.weather
+	var is_light := (w == "light_rain")
+	var is_heavy := (w == "heavy_rain")
+	if _rain_drops_light != null and is_instance_valid(_rain_drops_light):
+		_rain_drops_light.visible = is_light
+		_rain_drops_light.emitting = is_light
+	if _rain_drops_heavy != null and is_instance_valid(_rain_drops_heavy):
+		_rain_drops_heavy.visible = is_heavy
+		_rain_drops_heavy.emitting = is_heavy
+	if _rain_splashes != null and is_instance_valid(_rain_splashes):
+		_rain_splashes.visible = is_light or is_heavy
+		_rain_splashes.emitting = is_light or is_heavy
+		_rain_splashes.amount = 110 if is_heavy else 46
+	AudioManager.set_weather_audio(w, false)
+	if hud != null:
+		hud._refresh_top_bar()
+
+func _update_weather_fx(delta: float) -> void:
+	if _rain_rig != null and is_instance_valid(_rain_rig) and player != null:
+		var gy := _sample_ground_y(player.global_position.x, player.global_position.z)
+		_rain_rig.position = Vector3(player.global_position.x, gy, player.global_position.z)
+	if GameState.weather == "heavy_rain":
+		_thunder_timer -= delta
+		if _thunder_timer <= 0.0:
+			_thunder_timer = randf_range(26.0, 52.0)
+			_lightning_flash = 0.28
+			AudioManager.distant_thunder()
+	if _lightning_flash > 0.0:
+		_lightning_flash = maxf(0.0, _lightning_flash - delta * 1.45)
+		var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
+		if we != null and we.environment != null:
+			var base_exp := 0.74 if GameState.time_of_day == "night" else (0.82 if GameState.time_of_day == "dusk" else 0.84)
+			we.environment.tonemap_exposure = base_exp + _lightning_flash * 0.42
+
+func _prepend_rain_dialogue(npc_id: String, lines_arr: Array[String]) -> void:
+	if GameState.weather == "clear":
+		return
+	var heavy := (GameState.weather == "heavy_rain")
+	var rain_line := ""
+	match npc_id:
+		"angler_barnaby":
+			rain_line = "Ha! Nothing wakes up the river trout like a real downpour — the ripples hide our line and the big ones bite hard!" if heavy else "Lovely little drizzle today, eh? Soft rain like this gets the trout rising right near the surface."
+		"carpenter_rowan":
+			rain_line = "Better haul the dry birch under the eaves before this storm soaks it through! Wet timber's a pain to split." if heavy else "A light shower keeps the dust down on the road, though I'm keeping a tarp over my fresh-cut lumber."
+		"herbalist_bram":
+			rain_line = "Listen to that rain! Tomorrow morning every mushroom glade and sunberry bush in Solara is going to burst with fresh growth." if heavy else "Gentle rain is the finest tonic nature brews — the valley herbs smell twice as sweet in this drizzle."
+		"baker_talia":
+			rain_line = "Oh, what a storm out there! Step near the hearth anytime if you want to warm up with a fresh sunberry tart." if heavy else "A cozy bit of rain always makes the bakery smell extra warm, doesn't it?"
+		"river_scout_lena":
+			rain_line = "Good thing I pitched my tent off the muddy trail! That downpour's got the Willowmist River rushing fast today." if heavy else "Nothing beats a soft rain by the river — just watch your footing on the wooden bridge planks."
+		"forester_leo":
+			rain_line = "Whew, heavy rain in the foothills! Good thing the pine canopy breaks the worst of it while I'm patrolling the trails." if heavy else "Light drizzle like this makes the amberleaf woods smell incredible, doesn't it?"
+		"wayfarer_galen":
+			rain_line = "Glad I brought my oiled traveler's cape today! Walking the Solara roads in a heavy rainstorm sure makes the village lanterns look welcoming." if heavy else "A gentle rain never slows a true wayfarer down — the quiet trails feel peaceful in the mist."
+		"trailwarden_bram":
+			rain_line = "Keep your boots steady in this downpour, traveler! Heavy rain makes the forest tracks slick, though the pond fish love it." if heavy else "A light woodland shower keeps the timberland cool and green."
+		"camp_cook_mina":
+			rain_line = "Trying to keep the stew kettle bubbling through a heavy rainstorm is an art form! Grab a warm bowl if you're soaked." if heavy else "A little drizzle just makes campfire stew taste twice as good!"
+		"camp_scout_kestrel":
+			rain_line = "Rain like this washes away deer tracks fast — tough weather for scouting, great weather for staying dry by a fire." if heavy else "Soft mist through the pines... quietest patrol all week."
+		"camp_prospector_dain":
+			rain_line = "Hmph! Rainwater's streaming right off the quarry boulders, washing fresh copper seams clean enough to spot from ten paces!" if heavy else "A bit of drizzle keeps the rock dust out of my beard while I prospect."
+		_:
+			rain_line = "Whew, it's really coming down out here today! Hope you're staying dry between trails, %s." % GameState.player_name if heavy else "Nice gentle rain we're getting today — makes the whole meadow smell fresh."
+	if not rain_line.is_empty():
+		lines_arr.insert(0, rain_line)
+
+func _spawn_route_traveler_galen(npc_root: Node3D, waypoints: Array[Vector2], zone_lines: Array[String]) -> void:
+	# Brand-new 4-directional wandering route traveler (Wayfarer Galen) with long ping-pong trail walks & natural look-around stops!
+	if npc_root == null or waypoints.is_empty():
+		return
+	var start_xz: Vector2 = waypoints[0]
+	var tex := GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png")
+	var walk_tex := GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-wayfarer-galen.png")
+	var nd := {
+		"id": "wayfarer_galen",
+		"name": "Wayfarer Galen",
+		"sprite": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png",
+		"pos_xz": start_xz,
+		"height": 2.24,
+		"lines": zone_lines,
+	}
+	var holder := Node3D.new()
+	holder.name = "wayfarer_galen"
+	holder.position = Vector3(start_xz.x, _sample_ground_y(start_xz.x, start_xz.y), start_xz.y)
+	npc_root.add_child(holder)
+
+	var sp := Sprite3D.new()
+	if tex != null:
+		sp.texture = tex
+		sp.pixel_size = 2.24 / maxf(1.0, float(tex.get_height()))
+		sp.centered = false
+		sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.position = Vector3(0.0, -0.04, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.45
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var cmat := ShaderMaterial.new()
+	cmat.shader = CrispCharShader
+	cmat.set_shader_parameter("sprite_tex", tex)
+	cmat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+	sp.material_override = cmat
+	holder.add_child(sp)
+
+	var ao := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(0.95, 0.56)
+	ao.mesh = pm
+	var smat := StandardMaterial3D.new()
+	smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ao.material_override = smat
+	ao.position = Vector3(0.0, 0.025, 0.0)
+	ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ao)
+
+	var inter_entry := {
+		"kind": "npc",
+		"id": "wayfarer_galen",
+		"label": "Talk to Wayfarer Galen",
+		"pos_xz": start_xz,
+		"pos_y": holder.position.y,
+		"walk_xz": start_xz + Vector2(0.0, 1.55),
+		"ring_xz": start_xz,
+		"click_radius": 1.65,
+		"has_4dir": true,
+		"npc_data": nd,
+		"is_npc": true,
+	}
+	player.interactables.append(inter_entry)
+
+	_npc_agents.append({
+		"id": "wayfarer_galen",
+		"node": holder,
+		"sprite": sp,
+		"mat": cmat,
+		"home": start_xz,
+		"height": 2.24,
+		"base_height": 2.24,
+		"base_tint": Color(1.0, 0.96, 0.89, 1.0),
+		"stationary": false,
+		"waypoints": waypoints,
+		"wp_idx": 1 if waypoints.size() > 1 else 0,
+		"wp_step": 1,
+		"ping_pong": true,
+		"wait_timer": 1.4,
+		"look_timer": 2.2,
+		"move_speed": 1.55,
+		"has_4dir": true,
+		"walk_tex": walk_tex,
+		"idle_tex": tex,
+		"interactable": inter_entry,
+		"state": "idle",
+		"timer": 2.5,
+		"target": start_xz,
+		"walk_phase": 0.0,
+		"dir4": "down",
+		"phase": 1.4,
+		"highlight_timer": 0.0,
+	})
+
 # ==============================================================================
 # DAY / DUSK / NIGHT LIGHTING CYCLE & SUBTLE AMBIENT MOTION
 # ==============================================================================
 func _cycle_time_of_day() -> void:
 	if GameState.time_of_day == "day":
-		GameState.time_of_day = "dusk"
+		GameState.set_time_phase_manual("dusk")
 	elif GameState.time_of_day == "dusk":
-		GameState.time_of_day = "night"
+		GameState.set_time_phase_manual("night")
 	else:
-		GameState.time_of_day = "day"
+		GameState.set_time_phase_manual("day")
 	_apply_time_of_day()
 	hud.show_toast("Time of Day: %s" % GameState.time_of_day.capitalize())
 
@@ -4039,8 +4309,20 @@ func _apply_time_of_day() -> void:
 			env.ambient_light_energy = 0.36
 			env.tonemap_exposure = 0.80
 
-	# Illuminate all Market Square streetlamps + exterior hanging house & stall lanterns warmly at Dusk & Night!
-	var lamp_on := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night")
+	# Natural overcast atmospheric shift during Light Rain & Heavy Rain (layered cleanly over Day / Dusk / Night!)
+	if GameState.weather == "light_rain":
+		sun.light_color = sun.light_color.lerp(Color(0.74, 0.80, 0.88), 0.36)
+		sun.light_energy *= 0.82
+		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.56, 0.63, 0.72), 0.34)
+		env.tonemap_exposure -= 0.03
+	elif GameState.weather == "heavy_rain":
+		sun.light_color = sun.light_color.lerp(Color(0.58, 0.66, 0.78), 0.58)
+		sun.light_energy *= 0.64
+		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.42, 0.49, 0.60), 0.48)
+		env.tonemap_exposure -= 0.06
+
+	# Illuminate all Market Square streetlamps + exterior hanging house & stall lanterns warmly at Dusk, Night & Heavy Storms!
+	var lamp_on := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night" or GameState.weather == "heavy_rain")
 	for ldata in _street_lamps:
 		var lt: OmniLight3D = ldata["light"]
 		var hl: Node3D = ldata["halo"]
@@ -4050,6 +4332,8 @@ func _apply_time_of_day() -> void:
 			target_e = float(ldata.get("dusk_e", 1.65))
 		elif GameState.time_of_day == "night":
 			target_e = float(ldata.get("night_e", 3.10))
+		elif GameState.weather == "heavy_rain":
+			target_e = float(ldata.get("dusk_e", 1.65)) * 0.75
 		if lt:
 			lt.light_energy = target_e
 		if hl:
@@ -4080,6 +4364,13 @@ func _apply_time_of_day() -> void:
 
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
+	var clock_ev := GameState.advance_world_clock(delta)
+	if bool(clock_ev.get("time_changed", false)) or bool(clock_ev.get("weather_changed", false)):
+		_apply_time_of_day()
+		if bool(clock_ev.get("weather_changed", false)):
+			_apply_weather_fx()
+	_update_weather_fx(delta)
+
 	if _no_starter_grass_toast_cd > 0.0:
 		_no_starter_grass_toast_cd = maxf(0.0, _no_starter_grass_toast_cd - delta)
 	if _zone_gate_grace > 0.0:
@@ -4453,18 +4744,41 @@ func _update_living_npcs(delta: float, t: float) -> void:
 
 		if float(ag["wait_timer"]) > 0.0:
 			ag["wait_timer"] = float(ag["wait_timer"]) - delta
+			# Natural look-around pause: while resting along a route, periodically glance around smoothly!
 			if ag["walk_tex"] != null:
+				var lt_v := float(ag.get("look_timer", 2.4)) - delta
+				if lt_v <= 0.0:
+					lt_v = randf_range(1.6, 3.0)
+					var look_dirs: Array[String] = ["down", "left", "right", "up"]
+					var next_d: String = look_dirs[randi() % look_dirs.size()]
+					ag["dir4"] = next_d
+				ag["look_timer"] = lt_v
 				_set_npc_walk_frame(ag, str(ag["dir4"]), 1)
 			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
 			continue
 
-		var wp_idx: int = int(ag["wp_idx"]) % wps.size()
+		var wp_idx: int = clampi(int(ag["wp_idx"]), 0, wps.size() - 1)
 		var tgt: Vector2 = wps[wp_idx]
 		var cur := Vector2(node.position.x, node.position.z)
 		var diff := tgt - cur
-		if diff.length() < 0.28:
-			ag["wp_idx"] = (wp_idx + 1) % wps.size()
-			ag["wait_timer"] = randf_range(2.8, 6.0)
+		if diff.length() < 0.35:
+			if bool(ag.get("ping_pong", false)):
+				var step_dir: int = int(ag.get("wp_step", 1))
+				var nxt := wp_idx + step_dir
+				if nxt >= wps.size() or nxt < 0:
+					step_dir = -step_dir
+					ag["wp_step"] = step_dir
+					nxt = clampi(wp_idx + step_dir, 0, wps.size() - 1)
+					# Longer scenic look-around pause at route endpoints before strolling back!
+					ag["wait_timer"] = randf_range(4.5, 8.5)
+				else:
+					# Short natural pause (or keep strolling smoothly along mid-trail bends!)
+					ag["wait_timer"] = randf_range(2.2, 5.2) if (randf() < 0.45) else 0.0
+				ag["wp_idx"] = nxt
+			else:
+				ag["wp_idx"] = (wp_idx + 1) % wps.size()
+				ag["wait_timer"] = randf_range(2.8, 6.0)
+			ag["look_timer"] = randf_range(1.2, 2.4)
 			# Naturally keep facing the exact direction the NPC walked instead of snapping south!
 			if ag["walk_tex"] != null:
 				_set_npc_walk_frame(ag, str(ag["dir4"]), 1)

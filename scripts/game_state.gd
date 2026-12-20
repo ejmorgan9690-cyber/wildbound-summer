@@ -57,7 +57,72 @@ var current_zone_id: String = "sunmeadow_village"
 var pending_spawn_facing: String = "" # "north" | "south" | "east" | "west" | ""
 var current_interior_id: String = ""
 var return_world_pos: Vector3 = Vector3(-2.4, 0.0, 7.6) # All new players spawn beside the Sunmeadow Waystone!
+const DAY_DURATION_S: float = 3600.0   # 60 minutes of Daylight
+const DUSK_DURATION_S: float = 300.0   # 5 minutes of Dusk
+const NIGHT_DURATION_S: float = 1200.0 # 20 minutes of Dark / Night
+const FULL_CYCLE_S: float = DAY_DURATION_S + DUSK_DURATION_S + NIGHT_DURATION_S
+
 var time_of_day: String = "day" # "day" | "dusk" | "night"
+var day_cycle_elapsed: float = 0.0 # Advances continuously in real time: 60m Day -> 5m Dusk -> 20m Night -> repeat!
+var weather: String = "clear" # "clear" | "light_rain" | "heavy_rain"
+var weather_timer: float = 540.0 # Seconds until next natural weather shift (rolls every 7-16 min)
+
+func get_time_phase_for_elapsed(sec: float) -> String:
+	var s := fposmod(sec, FULL_CYCLE_S)
+	if s < DAY_DURATION_S:
+		return "day"
+	if s < DAY_DURATION_S + DUSK_DURATION_S:
+		return "dusk"
+	return "night"
+
+func set_time_phase_manual(phase: String) -> void:
+	time_of_day = phase
+	if phase == "day":
+		day_cycle_elapsed = 0.0
+	elif phase == "dusk":
+		day_cycle_elapsed = DAY_DURATION_S + 1.0
+	else:
+		day_cycle_elapsed = DAY_DURATION_S + DUSK_DURATION_S + 1.0
+
+func cycle_weather_manual() -> String:
+	if weather == "clear":
+		weather = "light_rain"
+		weather_timer = randf_range(420.0, 780.0)
+	elif weather == "light_rain":
+		weather = "heavy_rain"
+		weather_timer = randf_range(360.0, 660.0)
+	else:
+		weather = "clear"
+		weather_timer = randf_range(540.0, 960.0)
+	return weather
+
+func advance_world_clock(delta: float) -> Dictionary:
+	var out := {"time_changed": false, "weather_changed": false}
+	if delta <= 0.0:
+		return out
+	day_cycle_elapsed = fposmod(day_cycle_elapsed + delta, FULL_CYCLE_S)
+	var next_phase := get_time_phase_for_elapsed(day_cycle_elapsed)
+	if next_phase != time_of_day:
+		time_of_day = next_phase
+		out["time_changed"] = true
+	weather_timer -= delta
+	if weather_timer <= 0.0:
+		var r := randf()
+		var next_w := "clear"
+		if weather == "clear":
+			# Natural clear-day break: 56% stay clear, 30% gentle light rain, 14% heavy rainstorm
+			next_w = "clear" if r < 0.56 else ("light_rain" if r < 0.86 else "heavy_rain")
+		elif weather == "light_rain":
+			# Light rain naturally clears up (52%), builds to heavy rain (24%), or continues softly (24%)
+			next_w = "clear" if r < 0.52 else ("heavy_rain" if r < 0.76 else "light_rain")
+		else:
+			# Heavy rain eases into light rain (55%) or clears out (45%)
+			next_w = "light_rain" if r < 0.55 else "clear"
+		weather_timer = randf_range(480.0, 960.0) if next_w == "clear" else (randf_range(360.0, 720.0) if next_w == "light_rain" else randf_range(270.0, 540.0))
+		if next_w != weather:
+			weather = next_w
+			out["weather_changed"] = true
+	return out
 
 func get_zone_scene_path(zone_id: String = "") -> String:
 	var zid := zone_id if not zone_id.is_empty() else current_zone_id
