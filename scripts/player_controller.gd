@@ -20,6 +20,9 @@ const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 
 const MOVE_SPEED := 4.65
 const RUN_SPEED := 6.15
+const SNEAK_SPEED := 2.45
+var is_sneaking: bool = false
+var is_sprinting_now: bool = false
 const HERO_WORLD_SCALE := 1.00
 const INTERIOR_HERO_SCALE := 1.45
 const INTERIOR_FOLLOWER_SCALE := 1.36
@@ -1592,14 +1595,17 @@ func _physics_process(delta: float) -> void:
 	if move_dir.length() > 1.0:
 		move_dir = move_dir.normalized()
 
-	var is_sprinting := Input.is_key_pressed(KEY_SHIFT)
-	if not is_sprinting and _has_click_target and not _path_waypoints.is_empty():
+	var sneaking := (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_C)) and not is_interior_mode
+	var is_sprinting := Input.is_key_pressed(KEY_SHIFT) and not sneaking
+	if not is_sprinting and not sneaking and _has_click_target and not _path_waypoints.is_empty():
 		var final_wp: Vector3 = _path_waypoints[_path_waypoints.size() - 1]
 		var rem_dist := Vector2(final_wp.x - global_position.x, final_wp.z - global_position.z).length()
 		if rem_dist > 5.5 and not is_interior_mode:
 			is_sprinting = true
 
-	var active_speed := RUN_SPEED if is_sprinting else MOVE_SPEED
+	is_sneaking = sneaking
+	is_sprinting_now = is_sprinting and move_dir.length() > 0.1
+	var active_speed := SNEAK_SPEED if sneaking else (RUN_SPEED if is_sprinting else MOVE_SPEED)
 	var prev_pos := global_position
 	velocity.x = move_dir.x * active_speed
 	velocity.z = move_dir.y * active_speed

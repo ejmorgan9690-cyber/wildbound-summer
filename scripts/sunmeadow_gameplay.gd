@@ -89,7 +89,9 @@ var _ambient_songbirds: Array[Dictionary] = []
 var _ambient_frogs: Array[Dictionary] = []
 var _ambient_jump_fish: Array[Dictionary] = []
 var _ambient_water_ripples: Array[Dictionary] = []
-var _woodland_fauna: Array[Dictionary] = [] # Natural wandering Rabbits & Deer on wilderness routes (Hunting-ready!)
+var _woodland_fauna: Array[Dictionary] = [] # Natural wandering Rabbits & Deer on wilderness routes (8-Dir + Skittish Hunting AI!)
+var _tex_rabbit_8dir: Texture2D = null
+var _tex_deer_8dir: Texture2D = null
 var _tex_rabbit_idle: Texture2D = null
 var _tex_rabbit_hop: Texture2D = null
 var _tex_deer_stand: Texture2D = null
@@ -6994,6 +6996,8 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 	fauna_root.name = "WoodlandFauna"
 	add_child(fauna_root)
 
+	_tex_rabbit_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-8dir-sheet.png")
+	_tex_deer_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-8dir-sheet.png")
 	_tex_rabbit_idle = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-idle.png")
 	_tex_rabbit_hop = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-hop-sheet.png")
 	_tex_deer_stand = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-stand.png")
@@ -7004,8 +7008,8 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 94107 + _get_zone_id().hash()
 
-	# 1. Spawn Wild Cottontail Rabbits (sparse, natural woodland warrens!)
-	if _tex_rabbit_idle != null:
+	# 1. Spawn Wild Cottontail Rabbits (8-directional skittish woodland warrens!)
+	if _tex_rabbit_8dir != null or _tex_rabbit_idle != null:
 		for ri in range(rabbit_homes.size()):
 			var home: Vector2 = rabbit_homes[ri]
 			var gy := _sample_ground_y(home.x, home.y)
@@ -7016,13 +7020,12 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 
 			var sp := Sprite3D.new()
 			sp.name = "Sprite"
-			sp.texture = _tex_rabbit_idle
+			sp.texture = _tex_rabbit_8dir if _tex_rabbit_8dir != null else _tex_rabbit_idle
 			sp.centered = false
 			sp.pixel_size = 0.86 / 256.0
 			sp.offset = Vector2(-128.0, 0.0)
 			sp.position = Vector3(0.0, -0.02, 0.0)
 			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-			sp.flip_h = (rng.randf() < 0.5)
 			sp.shaded = true
 			sp.double_sided = true
 			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -7047,7 +7050,9 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 				ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				holder.add_child(ao)
 
-			_woodland_fauna.append({
+			var init_r_row: int = rng.randi_range(0, 4)
+			var init_r_flip: bool = (rng.randf() < 0.5) if (init_r_row >= 1 and init_r_row <= 3) else false
+			var r_entry := {
 				"id": "%s_rabbit_%02d" % [_get_zone_id(), ri],
 				"species": "rabbit",
 				"node": holder,
@@ -7055,17 +7060,21 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 				"home": home,
 				"pos": home,
 				"target": home,
-				"roam_r": 7.5,
+				"path": [] as Array[Vector2],
+				"roam_r": 8.5,
 				"state": "idle",
-				"timer": rng.randf_range(1.8, 5.5),
+				"timer": rng.randf_range(1.6, 5.0),
 				"walk_phase": rng.randf_range(0.0, 4.0),
-				"facing_left": sp.flip_h,
+				"dir_row": init_r_row,
+				"facing_left": init_r_flip,
 				"flee_cd": 0.0,
 				"base_h": 0.86,
-			})
+			}
+			_fauna_apply_pose(r_entry, "idle", 0)
+			_woodland_fauna.append(r_entry)
 
-	# 2. Spawn Woodland White-Tailed Deer (sparse, calm grazers!)
-	if _tex_deer_stand != null:
+	# 2. Spawn Woodland White-Tailed Deer (8-directional alert grazers & fast bolters!)
+	if _tex_deer_8dir != null or _tex_deer_stand != null:
 		for di in range(deer_homes.size()):
 			var home: Vector2 = deer_homes[di]
 			var gy := _sample_ground_y(home.x, home.y)
@@ -7076,13 +7085,12 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 
 			var sp := Sprite3D.new()
 			sp.name = "Sprite"
-			sp.texture = _tex_deer_stand
+			sp.texture = _tex_deer_8dir if _tex_deer_8dir != null else _tex_deer_stand
 			sp.centered = false
 			sp.pixel_size = 2.28 / 384.0
 			sp.offset = Vector2(-192.0, 0.0)
 			sp.position = Vector3(0.0, -0.04, 0.0)
 			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-			sp.flip_h = (rng.randf() < 0.5)
 			sp.shaded = true
 			sp.double_sided = true
 			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -7107,7 +7115,9 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 				ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				holder.add_child(ao)
 
-			var init_st := "graze" if (di % 2 == 1 and _tex_deer_graze != null) else "stand"
+			var init_d_row: int = rng.randi_range(0, 4)
+			var init_d_flip: bool = (rng.randf() < 0.5) if (init_d_row >= 1 and init_d_row <= 3) else false
+			var init_st := "graze" if (di % 2 == 1 and init_d_row == 2 and _tex_deer_graze != null) else "stand"
 			var entry := {
 				"id": "%s_deer_%02d" % [_get_zone_id(), di],
 				"species": "deer",
@@ -7116,16 +7126,35 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 				"home": home,
 				"pos": home,
 				"target": home,
-				"roam_r": 10.5,
+				"path": [] as Array[Vector2],
+				"roam_r": 12.0,
 				"state": init_st,
-				"timer": rng.randf_range(3.5, 7.5),
+				"timer": rng.randf_range(3.0, 7.0),
 				"walk_phase": rng.randf_range(0.0, 4.0),
-				"facing_left": sp.flip_h,
+				"dir_row": init_d_row,
+				"facing_left": init_d_flip,
 				"flee_cd": 0.0,
 				"base_h": 2.28,
 			}
-			_fauna_apply_pose(entry, init_st, 0)
+			_fauna_apply_pose(entry, init_st, 1)
 			_woodland_fauna.append(entry)
+
+func _fauna_dir8_from_vec(v: Vector2) -> Dictionary:
+	# Maps XZ heading (x = +East/-West, y = +South/-North) to our 4x5 8-dir wildlife sheets:
+	# Row 0 = S, Row 1 = SE (flip->SW), Row 2 = E (flip->W), Row 3 = NE (flip->NW), Row 4 = N
+	if v.length_squared() < 0.0001:
+		return {"row": 2, "flip": false}
+	var oct: int = posmod(int(round(atan2(v.y, v.x) / (PI * 0.25))), 8)
+	match oct:
+		0: return {"row": 2, "flip": false} # East
+		1: return {"row": 1, "flip": false} # Southeast
+		2: return {"row": 0, "flip": false} # South
+		3: return {"row": 1, "flip": true}  # Southwest
+		4: return {"row": 2, "flip": true}  # West
+		5: return {"row": 3, "flip": true}  # Northwest
+		6: return {"row": 4, "flip": false} # North
+		7: return {"row": 3, "flip": false} # Northeast
+		_: return {"row": 2, "flip": false}
 
 func _fauna_apply_pose(f: Dictionary, pose: String, frame_idx: int) -> void:
 	var sp: Sprite3D = f["sprite"]
@@ -7134,10 +7163,22 @@ func _fauna_apply_pose(f: Dictionary, pose: String, frame_idx: int) -> void:
 	var is_rabbit: bool = (str(f["species"]) == "rabbit")
 	var cell: float = 256.0 if is_rabbit else 384.0
 	var base_h: float = float(f["base_h"])
+	var dir_row: int = clampi(int(f.get("dir_row", 2)), 0, 4)
 	sp.flip_h = bool(f["facing_left"])
 
 	if is_rabbit:
-		if (pose == "hop" or pose == "flee") and _tex_rabbit_hop != null:
+		if _tex_rabbit_8dir != null:
+			if sp.texture != _tex_rabbit_8dir:
+				sp.texture = _tex_rabbit_8dir
+			sp.region_enabled = true
+			var col: int = (frame_idx % 4) if (pose == "hop" or pose == "flee") else 0
+			sp.region_rect = Rect2(float(col) * cell, float(dir_row) * cell, cell, cell)
+			sp.pixel_size = base_h / cell
+			sp.offset = Vector2(-cell * 0.5, 0.0)
+			# Springy vertical arc during mid-hop frames (col 1 & 2) so scurrying looks lively & organic!
+			var hop_lift := (0.11 if pose == "flee" else 0.05) if (pose in ["hop", "flee"] and (col == 1 or col == 2)) else 0.0
+			sp.position.y = -0.02 + hop_lift
+		elif (pose == "hop" or pose == "flee") and _tex_rabbit_hop != null:
 			if sp.texture != _tex_rabbit_hop:
 				sp.texture = _tex_rabbit_hop
 			sp.region_enabled = true
@@ -7151,17 +7192,29 @@ func _fauna_apply_pose(f: Dictionary, pose: String, frame_idx: int) -> void:
 			sp.pixel_size = base_h / cell
 			sp.offset = Vector2(-cell * 0.5, 0.0)
 	else:
-		if (pose == "walk" or pose == "flee") and _tex_deer_walk != null:
+		# Deer: use dedicated grazing pose when resting horizontally, otherwise full 8-direction sheet for ALL angles!
+		if pose == "graze" and dir_row == 2 and _tex_deer_graze != null:
+			if sp.texture != _tex_deer_graze:
+				sp.texture = _tex_deer_graze
+			sp.region_enabled = false
+			sp.pixel_size = base_h / cell
+			sp.offset = Vector2(-cell * 0.5, 0.0)
+			sp.position.y = -0.04
+		elif _tex_deer_8dir != null:
+			if sp.texture != _tex_deer_8dir:
+				sp.texture = _tex_deer_8dir
+			sp.region_enabled = true
+			var col: int = (frame_idx % 4) if (pose == "walk" or pose == "flee") else 1
+			sp.region_rect = Rect2(float(col) * cell, float(dir_row) * cell, cell, cell)
+			sp.pixel_size = base_h / cell
+			sp.offset = Vector2(-cell * 0.5, 0.0)
+			var bound_lift := 0.10 if (pose == "flee" and (col == 1 or col == 2)) else 0.0
+			sp.position.y = -0.04 + bound_lift
+		elif (pose == "walk" or pose == "flee") and _tex_deer_walk != null:
 			if sp.texture != _tex_deer_walk:
 				sp.texture = _tex_deer_walk
 			sp.region_enabled = true
 			sp.region_rect = Rect2(float(frame_idx % 4) * cell, 0.0, cell, cell)
-			sp.pixel_size = base_h / cell
-			sp.offset = Vector2(-cell * 0.5, 0.0)
-		elif pose == "graze" and _tex_deer_graze != null:
-			if sp.texture != _tex_deer_graze:
-				sp.texture = _tex_deer_graze
-			sp.region_enabled = false
 			sp.pixel_size = base_h / cell
 			sp.offset = Vector2(-cell * 0.5, 0.0)
 		else:
@@ -7174,28 +7227,72 @@ func _fauna_apply_pose(f: Dictionary, pose: String, frame_idx: int) -> void:
 func _pick_safe_fauna_target(origin: Vector2, home: Vector2, roam_r: float, flee_from: Vector2 = Vector2(9999.0, 9999.0)) -> Vector2:
 	var best := origin
 	var best_score := -1e9
-	for _try in range(14):
-		var ang := randf_range(0.0, TAU)
-		var dist := randf_range(3.2, roam_r)
-		var cand := (origin if flee_from.x < 9000.0 else home) + Vector2(cos(ang) * dist, sin(ang) * dist)
+	var is_fleeing := flee_from.x < 9000.0
+	var away_dir := (origin - flee_from).normalized() if (is_fleeing and origin.distance_to(flee_from) > 0.1) else Vector2(1.0, 0.0)
+	var base_ang := atan2(away_dir.y, away_dir.x)
+	var tries := 26 if is_fleeing else 16
+	for t_i in range(tries):
+		var ang: float
+		var dist: float
+		if is_fleeing:
+			# Fan cleanly across a wide escape cone away from the player (falling back to 360 if cornered by cliffs/water!)
+			var spread := 1.15 if t_i < 16 else PI
+			ang = base_ang + randf_range(-spread, spread)
+			dist = randf_range(roam_r * 0.72, roam_r)
+		else:
+			ang = randf_range(0.0, TAU)
+			dist = randf_range(3.5, roam_r)
+		var cand := (origin if is_fleeing else home) + Vector2(cos(ang) * dist, sin(ang) * dist)
 		cand.x = clampf(cand.x, -38.5, 38.5)
 		cand.y = clampf(cand.y, -38.5, 38.5)
-		if pathfinder != null and pathfinder.has_method("is_walkable_xz") and not pathfinder.is_walkable_xz(cand.x, cand.y):
-			continue
-		var score := -cand.distance_to(home) * 0.35
-		if flee_from.x < 9000.0:
-			score += cand.distance_to(flee_from) * 2.2
+		if pathfinder != null and pathfinder.has_method("is_walkable_xz"):
+			if not pathfinder.is_walkable_xz(cand.x, cand.y):
+				continue
+			# Also verify midpoint isn't across a pond/river/cliff so wildlife runs cleanly through open woods!
+			var mid := origin.lerp(cand, 0.5)
+			if pathfinder.has_method("is_water_xz") and pathfinder.is_water_xz(mid.x, mid.y):
+				continue
+		var score := 0.0
+		if is_fleeing:
+			var d_from_p := cand.distance_to(flee_from)
+			var d_travel := origin.distance_to(cand)
+			score = d_from_p * 2.8 + d_travel * 1.1 - cand.distance_to(home) * 0.08
+		else:
+			score = -cand.distance_to(home) * 0.30 + origin.distance_to(cand) * 0.25
 		if score > best_score:
 			best_score = score
 			best = cand
 	return best
 
+func _fauna_set_path(f: Dictionary, goal_xz: Vector2, avoid_xz: Vector2 = Vector2(9999.0, 9999.0)) -> void:
+	var pos: Vector2 = f["pos"]
+	var pts: Array[Vector2] = []
+	if pathfinder != null and pathfinder.has_method("find_path"):
+		var raw: Array[Vector3]
+		if avoid_xz.x < 9000.0 and pathfinder.has_method("find_path_avoiding"):
+			raw = pathfinder.find_path_avoiding(Vector3(pos.x, 0.0, pos.y), Vector3(goal_xz.x, 0.0, goal_xz.y), avoid_xz, 2.0)
+		else:
+			raw = pathfinder.find_path(Vector3(pos.x, 0.0, pos.y), Vector3(goal_xz.x, 0.0, goal_xz.y))
+		for wp3 in raw:
+			var wp2 := Vector2(wp3.x, wp3.z)
+			if pts.is_empty() and wp2.distance_to(pos) < 0.35:
+				continue
+			pts.append(wp2)
+	if pts.is_empty():
+		pts.append(goal_xz)
+	f["path"] = pts
+	f["target"] = pts[0]
+
 func _update_woodland_fauna(delta: float, _t: float) -> void:
 	if _woodland_fauna.is_empty():
 		return
 	var p_xz := Vector2(9999.0, 9999.0)
+	var p_sneaking := false
+	var p_sprinting := false
 	if player != null and is_instance_valid(player):
 		p_xz = Vector2(player.global_position.x, player.global_position.z)
+		p_sneaking = bool(player.get("is_sneaking"))
+		p_sprinting = bool(player.get("is_sprinting_now"))
 
 	for f in _woodland_fauna:
 		var holder: Node3D = f["node"]
@@ -7208,72 +7305,94 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 		var flee_cd: float = maxf(0.0, float(f["flee_cd"]) - delta)
 		f["flee_cd"] = flee_cd
 
-		# Natural gentle shyness: if the hero walks close, rabbits scamper & deer trot away gracefully!
-		var spook_r := 4.0 if is_rabbit else 5.2
-		if st != "flee" and flee_cd <= 0.0 and pos.distance_to(p_xz) < spook_r:
+		# True hunting-ready skittishness:
+		# - Sprinting spooks deer at 9.8m & rabbits at 7.4m
+		# - Normal walking spooks deer at 7.2m & rabbits at 5.6m
+		# - Holding Ctrl / C to Sneak lets you stalk much closer (deer 3.8m, rabbit 2.8m)!
+		var spook_r: float
+		if is_rabbit:
+			spook_r = 2.8 if p_sneaking else (7.4 if p_sprinting else 5.6)
+		else:
+			spook_r = 3.8 if p_sneaking else (9.8 if p_sprinting else 7.2)
+
+		var dist_to_p := pos.distance_to(p_xz)
+		if dist_to_p < spook_r and (st != "flee" or (flee_cd <= 0.0 and dist_to_p < spook_r * 0.72)):
+			var escape_dist := 18.0 if is_rabbit else 26.0
+			var esc_tgt := _pick_safe_fauna_target(pos, home, escape_dist, p_xz)
 			f["state"] = "flee"
-			f["target"] = _pick_safe_fauna_target(pos, home, 8.5 if is_rabbit else 11.5, p_xz)
-			f["timer"] = 3.2
-			f["flee_cd"] = 6.5
+			_fauna_set_path(f, esc_tgt, p_xz)
+			f["home"] = esc_tgt # Settle in the new woodland clearing far away so you must stalk back up!
+			f["timer"] = 4.0 if is_rabbit else 4.8
+			f["flee_cd"] = 0.85
 			st = "flee"
 
 		if st == "hop" or st == "walk" or st == "flee":
-			var tgt: Vector2 = f["target"]
-			var to_t := tgt - pos
-			var dist := to_t.length()
-			var spd := (4.3 if st == "flee" else 2.25) if is_rabbit else (3.75 if st == "flee" else 1.40)
-			if dist < 0.25 or float(f["timer"]) <= 0.0:
-				var next_st := "idle" if is_rabbit else ("graze" if randf() < 0.60 else "stand")
-				f["state"] = next_st
-				f["timer"] = randf_range(2.6, 6.2) if is_rabbit else randf_range(4.2, 8.8)
-				_fauna_apply_pose(f, next_st, 0)
-			else:
-				var dir := to_t / dist
-				var step := minf(dist, spd * delta)
-				var cand := pos + dir * step
-				if pathfinder != null and pathfinder.has_method("is_water_xz") and pathfinder.is_water_xz(cand.x, cand.y):
-					f["state"] = "idle" if is_rabbit else "stand"
-					f["timer"] = 2.0
-					_fauna_apply_pose(f, str(f["state"]), 0)
+			var wpath: Array = f.get("path", [])
+			while not wpath.is_empty() and pos.distance_to(wpath[0]) < 0.35:
+				wpath.remove_at(0)
+			var spd := (7.2 if st == "flee" else 2.40) if is_rabbit else (8.4 if st == "flee" else 1.55)
+			if wpath.is_empty() or float(f["timer"]) <= 0.0:
+				if st == "flee":
+					var next_st := "idle" if is_rabbit else "stand"
+					f["state"] = next_st
+					f["timer"] = randf_range(2.2, 4.2) if is_rabbit else randf_range(2.8, 5.2)
+					_fauna_apply_pose(f, next_st, 0 if is_rabbit else 1)
 				else:
-					pos = cand
-					f["pos"] = pos
-					if absf(dir.x) > 0.08:
-						f["facing_left"] = (dir.x < 0.0)
-					var anim_fps := (10.5 if st == "flee" else 7.5) if is_rabbit else (9.0 if st == "flee" else 5.4)
-					var wph := float(f["walk_phase"]) + delta * anim_fps
-					f["walk_phase"] = wph
-					f["timer"] = float(f["timer"]) - delta
-					_fauna_apply_pose(f, st, int(wph) % 4)
+					var next_st := "idle" if is_rabbit else ("graze" if (int(f.get("dir_row", 2)) == 2 and randf() < 0.55) else "stand")
+					f["state"] = next_st
+					f["timer"] = randf_range(2.4, 5.8) if is_rabbit else randf_range(3.8, 8.2)
+					_fauna_apply_pose(f, next_st, 0 if is_rabbit else 1)
+			else:
+				var tgt: Vector2 = wpath[0]
+				var to_t := tgt - pos
+				var dist := to_t.length()
+				var dir := to_t / maxf(0.001, dist)
+				var step := minf(dist, spd * delta)
+				pos += dir * step
+				f["pos"] = pos
+				var d8 := _fauna_dir8_from_vec(dir)
+				f["dir_row"] = int(d8["row"])
+				f["facing_left"] = bool(d8["flip"])
+				var anim_fps := (13.5 if st == "flee" else 8.0) if is_rabbit else (12.0 if st == "flee" else 5.8)
+				var wph := float(f["walk_phase"]) + delta * anim_fps
+				f["walk_phase"] = wph
+				f["timer"] = float(f["timer"]) - delta
+				_fauna_apply_pose(f, st, int(wph) % 4)
 		else:
 			f["timer"] = float(f["timer"]) - delta
 			if float(f["timer"]) <= 0.0:
 				var roll := randf()
 				if is_rabbit:
-					if roll < 0.65:
+					if roll < 0.68:
 						f["state"] = "hop"
-						f["target"] = _pick_safe_fauna_target(pos, home, float(f["roam_r"]))
-						f["timer"] = 4.5
+						var rtgt := _pick_safe_fauna_target(pos, home, float(f["roam_r"]))
+						_fauna_set_path(f, rtgt)
+						f["timer"] = 4.8
 					else:
-						# Cute natural ear-perk / turn around while resting
-						f["facing_left"] = not bool(f["facing_left"])
+						var nr := randi_range(0, 4)
+						f["dir_row"] = nr
+						f["facing_left"] = (randf() < 0.5) if (nr >= 1 and nr <= 3) else false
 						f["timer"] = randf_range(2.0, 4.5)
 						_fauna_apply_pose(f, "idle", 0)
 				else:
-					if roll < 0.42:
+					if roll < 0.45:
 						f["state"] = "walk"
-						f["target"] = _pick_safe_fauna_target(pos, home, float(f["roam_r"]))
-						f["timer"] = 6.5
-					elif roll < 0.78:
+						var dtgt := _pick_safe_fauna_target(pos, home, float(f["roam_r"]))
+						_fauna_set_path(f, dtgt)
+						f["timer"] = 7.0
+					elif roll < 0.76 and _tex_deer_graze != null:
 						f["state"] = "graze"
-						f["timer"] = randf_range(5.0, 9.5)
-						_fauna_apply_pose(f, "graze", 0)
+						f["dir_row"] = 2
+						f["facing_left"] = (randf() < 0.5)
+						f["timer"] = randf_range(4.5, 8.8)
+						_fauna_apply_pose(f, "graze", 1)
 					else:
 						f["state"] = "stand"
-						if randf() < 0.5:
-							f["facing_left"] = not bool(f["facing_left"])
-						f["timer"] = randf_range(3.0, 6.0)
-						_fauna_apply_pose(f, "stand", 0)
+						var nr := randi_range(0, 4)
+						f["dir_row"] = nr
+						f["facing_left"] = (randf() < 0.5) if (nr >= 1 and nr <= 3) else false
+						f["timer"] = randf_range(2.8, 5.6)
+						_fauna_apply_pose(f, "stand", 1)
 
 		var gy := _sample_ground_y(pos.x, pos.y)
 		holder.position = Vector3(pos.x, gy, pos.y)
