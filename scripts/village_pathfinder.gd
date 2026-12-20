@@ -42,9 +42,9 @@ func build_from_scene(village_root: Node3D) -> void:
 	world_h = 80.0
 	grid_w = 192
 	grid_h = 160
-	walk_min_x = -44.2
-	walk_max_x = 44.2
-	walk_min_z = -37.5
+	walk_min_x = -47.2
+	walk_max_x = 47.2
+	walk_min_z = -38.5
 	walk_max_z = 35.5
 	water_kind = "river"
 	river_points = []

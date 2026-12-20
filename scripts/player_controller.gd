@@ -46,8 +46,8 @@ var is_harvesting: bool = false
 var is_mining: bool = false
 var is_cooking: bool = false
 var current_bench: Dictionary = {}
-var world_bounds_min: Vector2 = Vector2(-43.5, -41.5)
-var world_bounds_max: Vector2 = Vector2(43.5, 37.5)
+var world_bounds_min: Vector2 = Vector2(-47.0, -41.5)
+var world_bounds_max: Vector2 = Vector2(47.0, 37.5)
 var _dist_accum: float = 0.0
 var _walk_frame_idx: int = 0 # 0=idle/pass, 1=walk1/contact, 2=idle/pass, 3=walk2/contact
 var _is_walking: bool = false
