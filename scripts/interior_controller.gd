@@ -1492,6 +1492,7 @@ func _on_interact(target: Dictionary) -> void:
 			hud.show_toast("Walked back downstairs.")
 
 		"rival_kael":
+			_face_interior_npc_toward_player("rival_kael")
 			if not GameState.starter_chosen:
 				hud.open_dialogue(
 					"Kael",
@@ -1505,6 +1506,7 @@ func _on_interact(target: Dictionary) -> void:
 				_trigger_kael_lab_challenge(false)
 
 		"aldric":
+			_face_interior_npc_toward_player("aldric")
 			if not GameState.starter_chosen:
 				var choices: Array[Dictionary] = [
 					{"label": "Bond with Bramblet (Verdant)", "color": Color(0.18, 0.44, 0.22), "callback": func(): _complete_bonding("bramblet")},
@@ -1552,6 +1554,7 @@ func _on_interact(target: Dictionary) -> void:
 			)
 
 		"healer":
+			_face_interior_npc_toward_player("healer_mira")
 			if GameState.party.is_empty():
 				hud.open_dialogue(
 					"Healer Mira",
@@ -1589,10 +1592,31 @@ func _on_interact(target: Dictionary) -> void:
 				hud.show_toast("Rested warmly in your cozy bed — your Wildkin are fully healed and your adventure is saved!")
 
 		"resident":
+			_face_interior_npc_toward_player(str(target.get("id", "")))
 			var lns: Array[String] = []
 			for ln in target["lines"]:
 				lns.append(str(ln))
 			hud.open_dialogue(str(target["speaker"]), lns, str(target.get("portrait", "")))
+
+func _face_interior_npc_toward_player(npc_id: String) -> void:
+	if player == null:
+		return
+	var entry: Dictionary = _interior_npcs.get(npc_id, {})
+	if entry.is_empty():
+		for k in _interior_npcs.keys():
+			if str(k).to_lower().contains(npc_id.to_lower()) or npc_id.to_lower().contains(str(k).to_lower()):
+				entry = _interior_npcs[k]
+				break
+	if entry.is_empty():
+		return
+	var n_node: Node3D = entry.get("node", null)
+	var sp: Sprite3D = entry.get("sprite", null)
+	if n_node == null or sp == null or not is_instance_valid(sp):
+		return
+	var dx := player.global_position.x - n_node.position.x
+	var dz := player.global_position.z - n_node.position.z
+	sp.rotation_degrees.y = clampf(rad_to_deg(atan2(dx, maxf(dz, 0.35))) * 0.45, -24.0, 24.0)
+	player.face_toward_xz(Vector2(n_node.position.x, n_node.position.z))
 
 func _complete_bonding(sp_id: String) -> void:
 	AudioManager.capture_success()

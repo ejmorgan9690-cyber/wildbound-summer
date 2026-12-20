@@ -591,6 +591,198 @@ func _snap_waypoints_to_road_center(raw_wps: Array[Vector2], splat_img: Image, w
 		out.append(pt + perp * mid_t)
 	return out
 
+func _spawn_woodland_shack(parent: Node3D, node_name: String, tex_path: String, pos_xz: Vector2, world_h: float, flip_h: bool, door_id: String, door_title: String, door_lines: Array[String], chimney_uv: Vector2 = Vector2(0.62, 0.16), lantern_uv: Vector2 = Vector2(0.28, 0.64)) -> Node3D:
+	var tex := GameState.load_crisp_tex(tex_path)
+	if tex == null or parent == null:
+		return null
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = tex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
+	sp.position = Vector3(0.0, -0.14, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.38
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	# Ground contact AO shadow under the shack
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if ao_tex != null:
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new(); pm.size = Vector2(world_h * 1.15, world_h * 0.72)
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = ao_tex
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = smat
+		ao.position = Vector3(0.0, 0.03, -0.35)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(ao)
+
+	# Solid cabin footprint collider so players & wildlife walk cleanly around the shack
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 2
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(world_h * 0.78, 3.6, world_h * 0.54)
+	cs.shape = bx
+	cs.position = Vector3(0.0, 1.8, -0.45)
+	sb.add_child(cs)
+	holder.add_child(sb)
+
+	# Cozy Dusk/Night porch lantern glow
+	var lu := (1.0 - lantern_uv.x) if flip_h else lantern_uv.x
+	var l_local := Vector3((sp.offset.x + lu * float(tex.get_width())) * sp.pixel_size, (1.0 - lantern_uv.y) * float(tex.get_height()) * sp.pixel_size, 0.0)
+	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
+	var glow_local := holder.to_local(sp.to_global(l_local) + cam_ray * 0.14)
+	var halo := _create_soft_lantern_glow_sprite(holder, glow_local, 0.86)
+	halo.visible = false
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(1.0, 0.76, 0.38)
+	lt.light_energy = 0.0
+	lt.omni_range = 8.2
+	lt.position = glow_local + Vector3(0.0, 0.08, 0.75)
+	lt.shadow_enabled = false
+	holder.add_child(lt)
+	_street_lamps.append({
+		"light": lt,
+		"halo": halo,
+		"dusk_e": 1.60,
+		"night_e": 3.00,
+		"phase": pos_xz.x * 0.37 + pos_xz.y * 0.23,
+	})
+
+	# Gentle nighttime chimney smoke rising from the shack's stone chimney!
+	var cu := (1.0 - chimney_uv.x) if flip_h else chimney_uv.x
+	var c_local := Vector3((sp.offset.x + cu * float(tex.get_width())) * sp.pixel_size, (1.0 - chimney_uv.y) * float(tex.get_height()) * sp.pixel_size, 0.0)
+	var smoke := CPUParticles3D.new()
+	smoke.name = "ShackChimneySmoke"
+	smoke.amount = 14
+	smoke.lifetime = 3.2
+	smoke.preprocess = 1.5
+	smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	smoke.emission_sphere_radius = 0.14
+	smoke.direction = Vector3(0.18, 1.0, -0.08).normalized()
+	smoke.spread = 14.0
+	smoke.initial_velocity_min = 0.52
+	smoke.initial_velocity_max = 0.85
+	smoke.gravity = Vector3(0.08, 0.06, 0.0)
+	var sm_mesh := SphereMesh.new(); sm_mesh.radius = 0.20; sm_mesh.height = 0.34; sm_mesh.radial_segments = 10; sm_mesh.rings = 6
+	var sm_mat := StandardMaterial3D.new()
+	sm_mat.albedo_color = Color(0.84, 0.82, 0.86, 0.34)
+	sm_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm_mesh.material = sm_mat
+	smoke.mesh = sm_mesh
+	smoke.position = holder.to_local(sp.to_global(c_local)) + Vector3(0.0, 0.08, 0.0)
+	smoke.emitting = false
+	smoke.visible = false
+	holder.add_child(smoke)
+	_chimney_smoke_nodes.append(smoke)
+
+	# Interactive latched front door (ready for future story NPCs & interiors!)
+	if not door_id.is_empty():
+		var door_xz := pos_xz + Vector2(-world_h * 0.18 if not flip_h else world_h * 0.18, world_h * 0.24)
+		player.interactables.append({
+			"kind": "route_sign",
+			"id": door_id,
+			"label": "Inspect %s" % door_title,
+			"pos_xz": door_xz,
+			"walk_xz": door_xz + Vector2(0.0, 1.35),
+			"ring_xz": door_xz,
+			"click_radius": 1.85,
+			"sign_title": door_title,
+			"sign_lines": door_lines,
+		})
+	return holder
+
+func _spawn_roadside_wagon(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float, flip_h: bool, inspect_id: String, inspect_title: String, inspect_lines: Array[String]) -> Node3D:
+	var tex := GameState.load_crisp_tex("res://assets/sprites/prop-roadside-wagon.png")
+	if tex == null or parent == null:
+		return null
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = tex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
+	sp.position = Vector3(0.0, -0.08, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.38
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if ao_tex != null:
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new(); pm.size = Vector2(world_h * 1.45, world_h * 0.78)
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = ao_tex
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = smat
+		ao.position = Vector3(0.0, 0.025, 0.0)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(ao)
+
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 2
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(world_h * 1.15, 2.0, world_h * 0.58)
+	cs.shape = bx
+	cs.position = Vector3(0.0, 1.0, 0.0)
+	sb.add_child(cs)
+	holder.add_child(sb)
+
+	if not inspect_id.is_empty():
+		player.interactables.append({
+			"kind": "route_sign",
+			"id": inspect_id,
+			"label": "Inspect %s" % inspect_title,
+			"pos_xz": pos_xz,
+			"walk_xz": pos_xz + Vector2(0.0, 1.65),
+			"ring_xz": pos_xz,
+			"click_radius": 2.0,
+			"sign_title": inspect_title,
+			"sign_lines": inspect_lines,
+		})
+	return holder
+
 func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false, facing_dir: String = "") -> Node3D:
 	var tex_path := "res://assets/sprites/prop-lamp-25d.png"
 	var uv_x := 0.800
@@ -5006,8 +5198,8 @@ func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 	var sp: Sprite3D = ag["sprite"]
 	if sp == null:
 		return
-	# Keep Angler Barnaby holding his long fishing rod angled out over the river!
-	if str(ag["id"]) == "angler_barnaby":
+	# Keep fishing-rod anglers holding their long rods steady over the water!
+	if str(ag["id"]) in ["angler_barnaby", "river_angler_hal"]:
 		return
 	if ag["walk_tex"] != null:
 		var d4 := "down"

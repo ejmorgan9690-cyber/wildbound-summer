@@ -640,12 +640,12 @@ func _spawn_r2_landmarks_and_gates() -> void:
 	_spawn_r2_prop_sprite(props_root, "R2LenaCampTent", "res://assets/sprites/prop-camp-tent-a.png", camp_tent_xz, 3.25, false, 1.55, -0.10)
 	_spawn_r2_prop_sprite(props_root, "R2CampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(-16.8, 17.8), 1.42, false, 0.70)
 
-	# Cozy South-facing Wooden & Canvas Folding Camp Chair tucked right beside Lena's campfire!
+	# Cozy South-facing Wooden & Canvas Folding Camp Chair tucked right beside Lena's campfire (sized & seated cleanly!)
 	var chair_xz := Vector2(-19.5, 14.0)
 	var b_gy := _sample_ground_y(chair_xz.x, chair_xz.y)
-	_spawn_r2_prop_sprite(props_root, "R2CampChair", "res://assets/sprites/prop-camp-chair.png", chair_xz, 1.44, false, 0.45, -0.05)
+	_spawn_r2_prop_sprite(props_root, "R2CampChair", "res://assets/sprites/prop-camp-chair.png", chair_xz, 1.68, false, 0.45, -0.05)
 	var b_front_xz := chair_xz + Vector2(0.0, 1.25)
-	var b_seat_pos := Vector3(chair_xz.x, b_gy + 0.08, chair_xz.y + 0.14)
+	var b_seat_pos := Vector3(chair_xz.x, b_gy - 0.14, chair_xz.y + 0.12)
 	var b_wk_pos := Vector3(chair_xz.x - 1.45, b_gy + 0.04, chair_xz.y + 0.55)
 	player.interactables.append({
 		"kind": "bench",
@@ -658,6 +658,7 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		"bench_data": {
 			"id": "r2_camp_chair",
 			"name": "Camp Chair",
+			"seat_label": "Camp Chair",
 			"pos_xz": chair_xz,
 			"front_xz": b_front_xz,
 			"face_dir": "down",
@@ -669,6 +670,56 @@ func _spawn_r2_landmarks_and_gates() -> void:
 
 	# Permanent warm Riverside Campfire tucked cleanly OFF the path in the grassy meadow beside Lena's tent!
 	_spawn_campfire_instance("r2_riverside_campfire", Vector2(-19.5, 16.4), "oak_logs", true)
+
+	# 4. Weathered Wooden Woodland Shacks at BOTH dead-end trail spurs (future story-character homes!)
+	_spawn_woodland_shack(
+		props_root,
+		"R2NorthWoodlandShack",
+		"res://assets/sprites/prop-woodland-shack-a.png",
+		Vector2(-6.5, -25.8),
+		6.2,
+		false,
+		"r2_north_shack_door",
+		"Weathered Woodland Shack",
+		[
+			"A sturdy old timber shack tucked beneath the northern cliffs, with fresh split firewood stacked neatly beneath the eaves.",
+			"The wooden door is latched from the inside — whoever lives out here must be deep in the woods right now.",
+		],
+		Vector2(0.61, 0.17),
+		Vector2(0.30, 0.65)
+	)
+	_spawn_woodland_shack(
+		props_root,
+		"R2SouthWoodlandShack",
+		"res://assets/sprites/prop-woodland-shack-b.png",
+		Vector2(2.6, 21.8),
+		6.2,
+		false,
+		"r2_south_shack_door",
+		"Riverside Log Shack",
+		[
+			"An old log-and-shingle woodsman's shack sitting peacefully at the end of the southern meadow lane, a coil of hemp rope resting on the porch.",
+			"Warm embers faintly scent the air, though the latched door stays quiet for now.",
+		],
+		Vector2(0.68, 0.10),
+		Vector2(0.14, 0.69)
+	)
+
+	# 5. Weathered Roadside Wooden Horse Wagon parked off the East approach road (quest-ready landmark!)
+	var r2_wagon_xz := _snap_to_road_edge(Vector2(23.5, -2.0), Vector2(0.0, -1.0), 1.05, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE)
+	_spawn_roadside_wagon(
+		props_root,
+		"R2RoadsideWagon",
+		r2_wagon_xz,
+		2.68,
+		false,
+		"r2_roadside_wagon",
+		"Roadside Supply Wagon",
+		[
+			"An unhitched wooden supply wagon parked cleanly on the grassy shoulder beside the Willowmist trail.",
+			"A folded burlap tarp and a couple of weathered crates sit in the open back bed, leaving plenty of room for cargo.",
+		]
+	)
 
 func _spawn_r2_ranger_npc() -> void:
 	var npc_root := Node3D.new()
@@ -864,7 +915,7 @@ func _spawn_r2_timber_forest() -> void:
 		["silver_willow",  Vector2(9.2, 16.2),   7.4, false],
 		["meadow_birch",   Vector2(14.5, 24.5),  6.8, true],
 		["meadow_birch",   Vector2(4.5, 28.5),   6.9, false],
-		["meadow_birch",   Vector2(2.5, 16.5),   6.6, true],
+		["meadow_birch",   Vector2(8.2, 19.5),   6.6, true],
 		["meadow_birch",   Vector2(-4.5, 31.5),  7.0, false],
 		["sunmeadow_oak",  Vector2(-17.5, 28.5), 7.7, true],
 		["meadow_birch",   Vector2(-27.5, 26.5), 6.9, false],
@@ -1004,7 +1055,7 @@ func _spawn_r2_river_fishing_spots() -> void:
 		{"id": "r2_river_east_bend",  "label": "Rippling River Spot (East Willow Bend)",  "x": 16.5,  "north_bank": true},
 		{"id": "r2_river_bridge_s",   "label": "Rippling River Spot (Below Wooden Bridge)", "x": 6.2,   "north_bank": false},
 		{"id": "r2_river_west_eddy",  "label": "Rippling River Spot (Misty Eddy)",        "x": -13.5, "north_bank": false},
-		{"id": "r2_river_far_west",   "label": "Rippling River Spot (Willow Reach)",      "x": -28.0, "north_bank": false},
+		{"id": "r2_river_far_west",   "label": "Rippling River Spot (Willow Reach)",      "x": -30.0, "north_bank": false},
 	]
 
 	for i in range(candidates.size()):
@@ -1149,7 +1200,7 @@ func _spawn_r2_tall_grass_glades() -> void:
 			if not _is_r2_clear_of_roads(jx, jz, 0.85):
 				gx += step_x; continue
 			var pt_xz := Vector2(jx, jz)
-			if pt_xz.distance_to(Vector2(41.2, 1.8)) < 6.4 or pt_xz.distance_to(Vector2(-41.2, -2.0)) < 6.4 or pt_xz.distance_to(Vector2(-20.2, 15.4)) < 5.6:
+			if pt_xz.distance_to(Vector2(41.2, 1.8)) < 6.4 or pt_xz.distance_to(Vector2(-41.2, -2.0)) < 6.4 or pt_xz.distance_to(Vector2(-20.2, 15.4)) < 5.6 or pt_xz.distance_to(Vector2(-6.5, -25.0)) < 6.4 or pt_xz.distance_to(Vector2(2.6, 21.8)) < 6.4 or pt_xz.distance_to(Vector2(23.5, -3.8)) < 4.2:
 				gx += step_x; continue
 			var near_node := false
 			for hn in _harvest_nodes.values():
@@ -1212,7 +1263,7 @@ func _spawn_r2_forest_floor_details() -> void:
 	add_child(floor_root)
 
 	var landmarks: Array = [
-		["res://assets/sprites/prop-wild-hollow-log.png", Vector2(22.0, -7.2),   1.38, false, 0.72],
+		["res://assets/sprites/prop-wild-hollow-log.png", Vector2(29.5, -10.5),  1.38, false, 0.72],
 		["res://assets/sprites/prop-wild-hollow-log.png", Vector2(-19.5, 22.0),  1.35, true,  0.72],
 		["res://assets/sprites/prop-wild-stump.png",      Vector2(14.5, -18.5),  1.10, false, 0.50],
 		["res://assets/sprites/prop-wild-stump.png",      Vector2(-26.5, 4.5),   1.12, true,  0.50],

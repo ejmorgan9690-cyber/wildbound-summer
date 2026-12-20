@@ -540,6 +540,22 @@ func _spawn_r3_landmarks_and_gates() -> void:
 	_spawn_r3_trail_lantern(props_root, "R3Lamp_Camp", _snap_to_road_edge(Vector2(10.2, -6.2), Vector2(0.0, -1.0), 0.15, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE), false, "south")
 	_spawn_r3_trail_lantern(props_root, "R3Lamp_Quarry", _snap_to_road_edge(Vector2(-2.5, -14.8), Vector2(-1.0, 0.0), 0.40, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE), false)
 
+	# 4. Weathered Roadside Wooden Horse Wagon parked off Route 3's West-Center foothill trail (quest-ready landmark!)
+	var r3_wagon_xz := _snap_to_road_edge(Vector2(-22.5, 2.5), Vector2(0.0, 1.0), 1.15, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE)
+	_spawn_roadside_wagon(
+		props_root,
+		"R3RoadsideWagon",
+		r3_wagon_xz,
+		2.68,
+		true,
+		"r3_roadside_wagon",
+		"Foothill Timber Wagon",
+		[
+			"A sturdy weathered supply wagon resting off the Amberleaf trail, its iron-rimmed wheels dusted with foothill clay.",
+			"There's open space in the wooden cargo bed behind a couple of lashed crates and a folded canvas tarp.",
+		]
+	)
+
 func _spawn_r3_forester_npc() -> void:
 	var npc_root := Node3D.new()
 	npc_root.name = "VillageNPCs"
