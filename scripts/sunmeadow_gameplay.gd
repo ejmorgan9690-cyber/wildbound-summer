@@ -93,6 +93,9 @@ var _ambient_water_ripples: Array[Dictionary] = []
 var _woodland_fauna: Array[Dictionary] = [] # Natural wandering Rabbits & Deer on wilderness routes (8-Dir + Skittish Hunting AI!)
 var _tex_rabbit_8dir: Texture2D = null
 var _tex_deer_8dir: Texture2D = null
+var _tex_bear_8dir: Texture2D = null
+var _tex_wolf_8dir: Texture2D = null
+var _extra_angler_rigs: Array[Dictionary] = []
 var _tex_rabbit_idle: Texture2D = null
 var _tex_rabbit_hop: Texture2D = null
 var _tex_deer_stand: Texture2D = null
@@ -3293,7 +3296,179 @@ func _build_barnaby_fishing_rig(parent: Node3D) -> void:
 	_barnaby_ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(_barnaby_ripple)
 
+func _spawn_river_angler_npc(npc_root: Node3D, cfg: Dictionary) -> void:
+	if npc_root == null:
+		return
+	var xz: Vector2 = cfg["pos_xz"]
+	var tex := GameState.load_crisp_tex(str(cfg["sprite"]))
+	var holder := Node3D.new()
+	holder.name = str(cfg["id"])
+	holder.position = Vector3(xz.x, _sample_ground_y(xz.x, xz.y), xz.y)
+	npc_root.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	var world_h: float = float(cfg.get("height", 2.28))
+	var foot_cx: float = float(cfg.get("foot_cx", 100.0))
+	if tex != null:
+		sp.texture = tex
+		sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+		sp.centered = false
+		sp.offset = Vector2(-foot_cx, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.position = Vector3(0.0, -0.04, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.42
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var cmat := ShaderMaterial.new()
+	cmat.shader = CrispCharShader
+	cmat.set_shader_parameter("sprite_tex", tex)
+	cmat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+	sp.material_override = cmat
+	holder.add_child(sp)
+
+	var ao := MeshInstance3D.new()
+	var pm := PlaneMesh.new(); pm.size = Vector2(1.02, 0.58)
+	ao.mesh = pm
+	var smat := StandardMaterial3D.new()
+	smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ao.material_override = smat
+	ao.position = Vector3(0.0, 0.025, 0.0)
+	ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ao)
+
+	var inter_entry := {
+		"kind": "npc",
+		"id": str(cfg["id"]),
+		"label": "Talk to %s" % str(cfg["name"]),
+		"pos_xz": xz,
+		"pos_y": holder.position.y,
+		"walk_xz": cfg.get("walk_xz", xz + Vector2(-1.45, -0.45)),
+		"ring_xz": xz,
+		"click_radius": 1.75,
+		"npc_data": cfg,
+		"is_npc": true,
+	}
+	player.interactables.append(inter_entry)
+
+	_npc_agents.append({
+		"id": str(cfg["id"]),
+		"node": holder,
+		"sprite": sp,
+		"mat": cmat,
+		"idle_tex": tex,
+		"walk_tex": null,
+		"height": world_h,
+		"interactable": inter_entry,
+		"waypoints": [] as Array[Vector2],
+		"wp_idx": 0,
+		"wait_timer": 99.0,
+		"move_speed": 0.0,
+		"walk_phase": 0.0,
+		"dir4": "right",
+		"stationary": true,
+		"phase": 1.4,
+		"highlight_timer": 0.0,
+	})
+
+	# Build animated fishing line + bobbing red-and-white cork bobber + expanding water ripple!
+	var line_mesh := ImmediateMesh.new()
+	var line_mi := MeshInstance3D.new()
+	line_mi.name = "%s_FishingLine" % str(cfg["id"])
+	line_mi.mesh = line_mesh
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color(0.95, 0.98, 1.0, 0.88)
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	line_mi.material_override = lmat
+	line_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	npc_root.add_child(line_mi)
+
+	var bob_base: Vector3 = cfg["bobber_pos"]
+	var bobber := Node3D.new()
+	bobber.name = "%s_Bobber" % str(cfg["id"])
+	bobber.position = bob_base
+	npc_root.add_child(bobber)
+
+	var top_sp := MeshInstance3D.new()
+	var sm_top := SphereMesh.new(); sm_top.radius = 0.085; sm_top.height = 0.14; sm_top.radial_segments = 12; sm_top.rings = 8
+	top_sp.mesh = sm_top; top_sp.position = Vector3(0.0, 0.05, 0.0)
+	var red_mat := StandardMaterial3D.new(); red_mat.albedo_color = Color(0.92, 0.18, 0.14); red_mat.roughness = 0.35
+	top_sp.material_override = red_mat
+	bobber.add_child(top_sp)
+
+	var bot_sp := MeshInstance3D.new()
+	var sm_bot := SphereMesh.new(); sm_bot.radius = 0.082; sm_bot.height = 0.12; sm_bot.radial_segments = 12; sm_bot.rings = 8
+	bot_sp.mesh = sm_bot; bot_sp.position = Vector3(0.0, -0.02, 0.0)
+	var wht_mat := StandardMaterial3D.new(); wht_mat.albedo_color = Color(0.98, 0.96, 0.92); wht_mat.roughness = 0.40
+	bot_sp.material_override = wht_mat
+	bobber.add_child(bot_sp)
+
+	var ripple := MeshInstance3D.new()
+	ripple.name = "%s_Ripple" % str(cfg["id"])
+	var rip_t := TorusMesh.new(); rip_t.inner_radius = 0.16; rip_t.outer_radius = 0.21; rip_t.rings = 20; rip_t.ring_segments = 6
+	ripple.mesh = rip_t; ripple.scale = Vector3(1.0, 0.18, 1.0)
+	ripple.position = Vector3(bob_base.x, bob_base.y - 0.02, bob_base.z)
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.92, 0.98, 1.0, 0.55)
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ripple.material_override = rmat
+	ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	npc_root.add_child(ripple)
+
+	_extra_angler_rigs.append({
+		"sprite": sp,
+		"line_mesh": line_mesh,
+		"bobber": bobber,
+		"ripple": ripple,
+		"bob_base": bob_base,
+		"tip_dx_px": float(cfg.get("tip_x_px", 732.0)) - foot_cx,
+		"tip_from_bottom_px": float(tex.get_height() if tex != null else 480) - float(cfg.get("tip_y_px", 337.0)),
+		"phase": float(cfg.get("phase", 1.7)),
+	})
+
 func _update_barnaby_fishing_rig(t: float) -> void:
+	for rig in _extra_angler_rigs:
+		var rsp: Sprite3D = rig["sprite"]
+		var rlm: ImmediateMesh = rig["line_mesh"]
+		var rbob: Node3D = rig["bobber"]
+		var rrip: MeshInstance3D = rig["ripple"]
+		if rsp == null or not is_instance_valid(rsp) or rlm == null or rbob == null:
+			continue
+		var rpx := rsp.pixel_size
+		var rtip_w := rsp.to_global(Vector3(float(rig["tip_dx_px"]) * rpx, float(rig["tip_from_bottom_px"]) * rpx, 0.0))
+		var rph := t + float(rig["phase"])
+		var rnib := maxf(0.0, sin(rph * 0.68)) * maxf(0.0, sin(rph * 9.2)) * 0.05
+		var rb_base: Vector3 = rig["bob_base"]
+		var rb_pos := Vector3(rb_base.x + sin(rph * 1.15) * 0.04, rb_base.y + sin(rph * 2.5) * 0.025 - rnib, rb_base.z + cos(rph * 1.35) * 0.03)
+		rbob.global_position = rb_pos
+		rlm.clear_surfaces()
+		rlm.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for si in range(9):
+			var u := float(si) / 8.0
+			var pt := rtip_w.lerp(rb_pos + Vector3(0.0, 0.07, 0.0), u)
+			pt.y -= sin(u * PI) * 0.08
+			rlm.surface_add_vertex(pt + Vector3(-0.011, 0.0, 0.0))
+			rlm.surface_add_vertex(pt + Vector3(0.011, 0.0, 0.0))
+		rlm.surface_end()
+		if rrip != null and is_instance_valid(rrip):
+			var rc := fposmod(rph * 0.62, 1.0)
+			var rs := 0.65 + rc * 1.65
+			rrip.global_position = Vector3(rb_pos.x, rb_base.y - 0.015, rb_pos.z)
+			rrip.scale = Vector3(rs, 0.16, rs)
+			var rrmat := rrip.material_override as StandardMaterial3D
+			if rrmat != null:
+				rrmat.albedo_color.a = (1.0 - rc) * 0.58
 	if _barnaby_sprite == null or _barnaby_line_mesh == null or _barnaby_bobber == null:
 		return
 	# Exact rod tip pixel (812, 370) in 819x512 sprite (from_bottom=142, foot_cx=98.3) -> 3D world space!
@@ -4290,6 +4465,8 @@ func _prepend_rain_dialogue(npc_id: String, lines_arr: Array[String]) -> void:
 	match npc_id:
 		"angler_barnaby":
 			rain_line = "Ha! Nothing wakes up the river trout like a real downpour — the ripples hide our line and the big ones bite hard!" if heavy else "Lovely little drizzle today, eh? Soft rain like this gets the trout rising right near the surface."
+		"river_angler_hal":
+			rain_line = "Whew, what a downpour! Good thing I wore my oiled bucket hat and river waders — the salmon below this wooden bridge go wild in a storm!" if heavy else "A soft river drizzle like this is pure gold for angling — the silver trout rise right up to the surface."
 		"carpenter_rowan":
 			rain_line = "Better haul the dry birch under the eaves before this storm soaks it through! Wet timber's a pain to split." if heavy else "A light shower keeps the dust down on the road, though I'm keeping a tarp over my fresh-cut lumber."
 		"herbalist_bram":
@@ -7985,7 +8162,7 @@ func _spawn_cooking_burst_fx(pos_xz: Vector2, tint_col: Color, is_smoke: bool) -
 # ==============================================================================
 # NATURAL WOODLAND WILDLIFE (Wandering Rabbits & Deer on Routes — Hunting-Ready!)
 # ==============================================================================
-func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[Vector2]) -> void:
+func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[Vector2], bear_homes: Array[Vector2] = [], wolf_homes: Array[Vector2] = []) -> void:
 	_woodland_fauna.clear()
 	if _is_sunmeadow_village():
 		return
@@ -7995,6 +8172,8 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 
 	_tex_rabbit_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-8dir-sheet.png")
 	_tex_deer_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-8dir-sheet.png")
+	_tex_bear_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-bear-8dir-sheet.png")
+	_tex_wolf_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-wolf-8dir-sheet.png")
 	_tex_rabbit_idle = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-idle.png")
 	_tex_rabbit_hop = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-hop-sheet.png")
 	_tex_deer_stand = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-stand.png")
@@ -8136,6 +8315,132 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 			_fauna_apply_pose(entry, init_st, 1)
 			_woodland_fauna.append(entry)
 
+	# 3. Spawn Rare Wild Brown Bears (8-directional lumbering forest giants — rare in starter zones, more common deeper inland!)
+	if _tex_bear_8dir != null:
+		for bi in range(bear_homes.size()):
+			var bhome: Vector2 = bear_homes[bi]
+			var bgy := _sample_ground_y(bhome.x, bhome.y)
+			var bholder := Node3D.new()
+			bholder.name = "WoodlandBear_%02d" % bi
+			bholder.position = Vector3(bhome.x, bgy, bhome.y)
+			fauna_root.add_child(bholder)
+
+			var bsp := Sprite3D.new()
+			bsp.name = "Sprite"
+			bsp.texture = _tex_bear_8dir
+			bsp.centered = false
+			bsp.pixel_size = 2.45 / 384.0
+			bsp.offset = Vector2(-192.0, 0.0)
+			bsp.position = Vector3(0.0, -0.05, 0.0)
+			bsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			bsp.shaded = true
+			bsp.double_sided = true
+			bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			bsp.alpha_scissor_threshold = 0.38
+			bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			bsp.modulate = Color(1.0, 0.97, 0.92, 1.0)
+			bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			bholder.add_child(bsp)
+
+			if ao_tex != null:
+				var bao := MeshInstance3D.new()
+				var bpm := PlaneMesh.new(); bpm.size = Vector2(1.90, 0.98)
+				bao.mesh = bpm
+				var bsmat := StandardMaterial3D.new()
+				bsmat.albedo_texture = ao_tex
+				bsmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				bsmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				bsmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				bsmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+				bao.material_override = bsmat
+				bao.position = Vector3(0.0, 0.025, 0.0)
+				bao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				bholder.add_child(bao)
+
+			var b_entry := {
+				"id": "%s_bear_%02d" % [_get_zone_id(), bi],
+				"species": "bear",
+				"node": bholder,
+				"sprite": bsp,
+				"home": bhome,
+				"pos": bhome,
+				"target": bhome,
+				"path": [] as Array[Vector2],
+				"roam_r": 11.5,
+				"state": "stand",
+				"timer": rng.randf_range(2.2, 5.0),
+				"walk_phase": 0.0,
+				"dir_row": 1,
+				"facing_left": false,
+				"flee_cd": 0.0,
+				"base_h": 2.45,
+			}
+			_fauna_apply_pose(b_entry, "stand", 0)
+			_woodland_fauna.append(b_entry)
+
+	# 4. Spawn Rare Wild Gray Wolves (8-directional swift timber wolves — rare in starter zones, more common deeper inland!)
+	if _tex_wolf_8dir != null:
+		for wi in range(wolf_homes.size()):
+			var whome: Vector2 = wolf_homes[wi]
+			var wgy := _sample_ground_y(whome.x, whome.y)
+			var wholder := Node3D.new()
+			wholder.name = "WoodlandWolf_%02d" % wi
+			wholder.position = Vector3(whome.x, wgy, whome.y)
+			fauna_root.add_child(wholder)
+
+			var wsp := Sprite3D.new()
+			wsp.name = "Sprite"
+			wsp.texture = _tex_wolf_8dir
+			wsp.centered = false
+			wsp.pixel_size = 1.88 / 384.0
+			wsp.offset = Vector2(-192.0, 0.0)
+			wsp.position = Vector3(0.0, -0.04, 0.0)
+			wsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			wsp.shaded = true
+			wsp.double_sided = true
+			wsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			wsp.alpha_scissor_threshold = 0.38
+			wsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			wsp.modulate = Color(1.0, 0.97, 0.92, 1.0)
+			wsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			wholder.add_child(wsp)
+
+			if ao_tex != null:
+				var wao := MeshInstance3D.new()
+				var wpm := PlaneMesh.new(); wpm.size = Vector2(1.30, 0.64)
+				wao.mesh = wpm
+				var wsmat := StandardMaterial3D.new()
+				wsmat.albedo_texture = ao_tex
+				wsmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				wsmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				wsmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				wsmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+				wao.material_override = wsmat
+				wao.position = Vector3(0.0, 0.025, 0.0)
+				wao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				wholder.add_child(wao)
+
+			var w_entry := {
+				"id": "%s_wolf_%02d" % [_get_zone_id(), wi],
+				"species": "wolf",
+				"node": wholder,
+				"sprite": wsp,
+				"home": whome,
+				"pos": whome,
+				"target": whome,
+				"path": [] as Array[Vector2],
+				"roam_r": 13.5,
+				"state": "stand",
+				"timer": rng.randf_range(1.8, 4.2),
+				"walk_phase": 0.0,
+				"dir_row": 1,
+				"facing_left": false,
+				"flee_cd": 0.0,
+				"base_h": 1.88,
+			}
+			_fauna_apply_pose(w_entry, "stand", 0)
+			_woodland_fauna.append(w_entry)
+
 func _fauna_dir8_from_vec(v: Vector2) -> Dictionary:
 	# Maps XZ heading (x = +East/-West, y = +South/-North) to our 4x5 8-dir wildlife sheets:
 	# Row 0 = S, Row 1 = SE (flip->SW), Row 2 = E (flip->W), Row 3 = NE (flip->NW), Row 4 = N
@@ -8157,11 +8462,26 @@ func _fauna_apply_pose(f: Dictionary, pose: String, frame_idx: int) -> void:
 	var sp: Sprite3D = f["sprite"]
 	if sp == null or not is_instance_valid(sp):
 		return
-	var is_rabbit: bool = (str(f["species"]) == "rabbit")
+	var sp_id: String = str(f["species"])
+	var is_rabbit: bool = (sp_id == "rabbit")
 	var cell: float = 256.0 if is_rabbit else 384.0
 	var base_h: float = float(f["base_h"])
 	var dir_row: int = clampi(int(f.get("dir_row", 2)), 0, 4)
 	sp.flip_h = bool(f["facing_left"])
+
+	if sp_id == "bear" or sp_id == "wolf":
+		var sheet: Texture2D = _tex_bear_8dir if sp_id == "bear" else _tex_wolf_8dir
+		if sheet != null:
+			if sp.texture != sheet:
+				sp.texture = sheet
+			sp.region_enabled = true
+			var col: int = (frame_idx % 4) if (pose == "walk" or pose == "flee") else 0
+			sp.region_rect = Rect2(float(col) * cell, float(dir_row) * cell, cell, cell)
+			sp.pixel_size = base_h / cell
+			sp.offset = Vector2(-cell * 0.5, 0.0)
+			var lift := (0.04 if sp_id == "bear" else 0.09) if (pose == "flee" and (col == 1 or col == 2)) else 0.0
+			sp.position.y = (-0.05 if sp_id == "bear" else -0.04) + lift
+		return
 
 	if is_rabbit:
 		if _tex_rabbit_8dir != null:
@@ -8295,26 +8615,30 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 		var holder: Node3D = f["node"]
 		if holder == null or not is_instance_valid(holder):
 			continue
-		var is_rabbit: bool = (str(f["species"]) == "rabbit")
+		var sp_id: String = str(f["species"])
+		var is_rabbit: bool = (sp_id == "rabbit")
+		var is_bear: bool = (sp_id == "bear")
+		var is_wolf: bool = (sp_id == "wolf")
 		var pos: Vector2 = f["pos"]
 		var home: Vector2 = f["home"]
 		var st: String = str(f["state"])
 		var flee_cd: float = maxf(0.0, float(f["flee_cd"]) - delta)
 		f["flee_cd"] = flee_cd
 
-		# True hunting-ready skittishness:
-		# - Sprinting spooks deer at 9.8m & rabbits at 7.4m
-		# - Normal walking spooks deer at 7.2m & rabbits at 5.6m
-		# - Holding Ctrl / C to Sneak lets you stalk much closer (deer 3.8m, rabbit 2.8m)!
+		# True hunting-ready skittishness across all 4 wild species!
 		var spook_r: float
 		if is_rabbit:
 			spook_r = 2.8 if p_sneaking else (7.4 if p_sprinting else 5.6)
+		elif is_bear:
+			spook_r = 3.4 if p_sneaking else (9.0 if p_sprinting else 6.5)
+		elif is_wolf:
+			spook_r = 4.2 if p_sneaking else (10.8 if p_sprinting else 8.0)
 		else:
 			spook_r = 3.8 if p_sneaking else (9.8 if p_sprinting else 7.2)
 
 		var dist_to_p := pos.distance_to(p_xz)
 		if dist_to_p < spook_r and (st != "flee" or (flee_cd <= 0.0 and dist_to_p < spook_r * 0.72)):
-			var escape_dist := 18.0 if is_rabbit else 26.0
+			var escape_dist := 18.0 if is_rabbit else (22.0 if is_bear else (28.0 if is_wolf else 26.0))
 			var esc_tgt := _pick_safe_fauna_target(pos, home, escape_dist, p_xz)
 			f["state"] = "flee"
 			_fauna_set_path(f, esc_tgt, p_xz)
@@ -8327,18 +8651,26 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 			var wpath: Array = f.get("path", [])
 			while not wpath.is_empty() and pos.distance_to(wpath[0]) < 0.35:
 				wpath.remove_at(0)
-			var spd := (7.2 if st == "flee" else 2.40) if is_rabbit else (8.4 if st == "flee" else 1.55)
+			var spd: float
+			if is_rabbit:
+				spd = 7.2 if st == "flee" else 2.40
+			elif is_bear:
+				spd = 6.4 if st == "flee" else 1.38
+			elif is_wolf:
+				spd = 9.2 if st == "flee" else 1.92
+			else:
+				spd = 8.4 if st == "flee" else 1.55
 			if wpath.is_empty() or float(f["timer"]) <= 0.0:
 				if st == "flee":
 					var next_st := "idle" if is_rabbit else "stand"
 					f["state"] = next_st
 					f["timer"] = randf_range(2.2, 4.2) if is_rabbit else randf_range(2.8, 5.2)
-					_fauna_apply_pose(f, next_st, 0 if is_rabbit else 1)
+					_fauna_apply_pose(f, next_st, 0 if (is_rabbit or is_bear or is_wolf) else 1)
 				else:
-					var next_st := "idle" if is_rabbit else ("graze" if (int(f.get("dir_row", 2)) == 2 and randf() < 0.55) else "stand")
+					var next_st := "idle" if is_rabbit else ("graze" if ((not is_bear and not is_wolf) and int(f.get("dir_row", 2)) == 2 and randf() < 0.55) else "stand")
 					f["state"] = next_st
 					f["timer"] = randf_range(2.4, 5.8) if is_rabbit else randf_range(3.8, 8.2)
-					_fauna_apply_pose(f, next_st, 0 if is_rabbit else 1)
+					_fauna_apply_pose(f, next_st, 0 if (is_rabbit or is_bear or is_wolf) else 1)
 			else:
 				var tgt: Vector2 = wpath[0]
 				var to_t := tgt - pos
@@ -8350,7 +8682,15 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 				var d8 := _fauna_dir8_from_vec(dir)
 				f["dir_row"] = int(d8["row"])
 				f["facing_left"] = bool(d8["flip"])
-				var anim_fps := (13.5 if st == "flee" else 8.0) if is_rabbit else (12.0 if st == "flee" else 5.8)
+				var anim_fps: float
+				if is_rabbit:
+					anim_fps = 13.5 if st == "flee" else 8.0
+				elif is_bear:
+					anim_fps = 10.5 if st == "flee" else 5.2
+				elif is_wolf:
+					anim_fps = 13.2 if st == "flee" else 7.2
+				else:
+					anim_fps = 12.0 if st == "flee" else 5.8
 				var wph := float(f["walk_phase"]) + delta * anim_fps
 				f["walk_phase"] = wph
 				f["timer"] = float(f["timer"]) - delta
@@ -8371,6 +8711,18 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 						f["facing_left"] = (randf() < 0.5) if (nr >= 1 and nr <= 3) else false
 						f["timer"] = randf_range(2.0, 4.5)
 						_fauna_apply_pose(f, "idle", 0)
+				elif is_bear or is_wolf:
+					if roll < 0.62:
+						f["state"] = "walk"
+						var btgt := _pick_safe_fauna_target(pos, home, float(f["roam_r"]))
+						_fauna_set_path(f, btgt)
+						f["timer"] = 7.4 if is_bear else 6.2
+					else:
+						var nr := randi_range(0, 4)
+						f["dir_row"] = nr
+						f["facing_left"] = (randf() < 0.5) if (nr >= 1 and nr <= 3) else false
+						f["timer"] = randf_range(2.8, 6.2)
+						_fauna_apply_pose(f, "stand", 0)
 				else:
 					if roll < 0.45:
 						f["state"] = "walk"

@@ -787,24 +787,45 @@ func _spawn_r2_ranger_npc() -> void:
 		"highlight_timer": 0.0,
 	})
 
-	# Spawn NEW wandering trail traveler Wayfarer Galen strolling DEAD-CENTER along Route 2's East road & North spur!
+	# Spawn wandering trail traveler Wayfarer Galen strolling cleanly back-and-forth along Route 2's straight East-West road
+	# (stopping to look around naturally near the bridge and East approach — pure cardinal walking, zero diagonal sliding!)
 	var galen_r2_raw: Array[Vector2] = [
-		Vector2(32.0, 1.7),
-		Vector2(24.0, 0.8),
-		Vector2(16.0, -1.2),
-		Vector2(14.0, -3.5),
-		Vector2(13.4, -6.5),
-		Vector2(12.2, -10.0),
-		Vector2(10.0, -13.5),
-		Vector2(7.0, -16.5),
-		Vector2(3.5, -19.2),
-		Vector2(-2.2, -22.2),
+		Vector2(32.5, 1.7),
+		Vector2(25.0, 1.0),
+		Vector2(17.5, -0.8),
+		Vector2(11.5, -2.0),
+		Vector2(7.5, -2.2),
 	]
 	var galen_r2_wps: Array[Vector2] = _snap_waypoints_to_road_center(galen_r2_raw, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE, false)
 	_spawn_route_traveler_galen(npc_root, galen_r2_wps, [
 		"Well met, %s! I'm Galen — I spend my days wandering the trails between Sunmeadow and the outer riverways, sketching landmarks and watching the Wildkin." % GameState.player_name,
 		"River Scout Lena pitched her camp in the grassy clearing just past the bridge. You can smell her cedar campfire clear across the water at dusk!",
 	])
+
+	# Spawn NEW Fisherman character ("River Angler Hal") fishing peacefully right beside the Willowmist Wooden Bridge!
+	var hal_x := -7.2
+	var hal_river_z := _r2_river_z_at(hal_x)
+	var hal_pos := Vector2(hal_x, hal_river_z - 3.85)
+	var hal_bobber := Vector3(hal_x + 2.75, -0.50, _r2_river_z_at(hal_x + 2.75) - 0.25)
+	_spawn_river_angler_npc(npc_root, {
+		"id": "river_angler_hal",
+		"name": "River Angler Hal",
+		"sprite": "res://assets/sprites/npc_hd2d/npc-angler-hal-fishing.png",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-angler-hal.png",
+		"pos_xz": hal_pos,
+		"walk_xz": hal_pos + Vector2(-1.4, -0.8),
+		"height": 2.26,
+		"foot_cx": 100.0,
+		"tip_x_px": 732.0,
+		"tip_y_px": 337.0,
+		"bobber_pos": hal_bobber,
+		"phase": 1.6,
+		"lines": [
+			"Hey there, %s! Name's Hal — Barnaby taught me how to read the river currents, and this bend right by the wooden bridge is my favorite spot in all of Willowmist." % GameState.player_name,
+			"Trout and silver salmon love resting in the cool eddies just downstream of those bridge pilings. Cast into the rippling rings whenever you see 'em!",
+			"Keep an eye on the deep woods up north and south, too — folks say a wild brown bear and a lone gray wolf have been spotted wandering out here lately!",
+		],
+	})
 
 func _spawn_r2_timber_forest() -> void:
 	_timber_trees.clear()
@@ -935,7 +956,7 @@ func _spawn_r2_harvest_nodes() -> void:
 
 		# Wild Berry Bushes (Lv.1)
 		["wild_berry_bush",    Vector2(28.5, 4.8),   false],
-		["wild_berry_bush",    Vector2(12.2, 4.2),   true],
+		["wild_berry_bush",    Vector2(18.5, 5.2),   true],
 		["wild_berry_bush",    Vector2(-19.2, 4.8),  false],
 		["wild_berry_bush",    Vector2(-31.2, 5.2),  true],
 
@@ -1384,4 +1405,11 @@ func _init_r2_ambient_wildlife() -> void:
 		Vector2(11.5, -26.5),
 		Vector2(-25.5, -26.0),
 	]
-	_init_route_woodland_fauna(r2_rabbits, r2_deer)
+	# Rare wilderness predators (normally rare in starter routes, placed in Route 2 right now for testing & design review!)
+	var r2_bears: Array[Vector2] = [
+		Vector2(13.0, -20.5),
+	]
+	var r2_wolves: Array[Vector2] = [
+		Vector2(-8.0, 23.5),
+	]
+	_init_route_woodland_fauna(r2_rabbits, r2_deer, r2_bears, r2_wolves)
