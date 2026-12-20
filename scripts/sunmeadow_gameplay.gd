@@ -1345,13 +1345,13 @@ func _build_sunmeadow_seamless_horizon() -> void:
 			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			horizon_root.add_child(rmi)
 
-	# Populate lush distant continuing forest & meadow vista outside Sunmeadow's cliffs (off roads & off river!)
+	# Populate lush distant continuing forest & meadow vista outside Sunmeadow's borders (dense wooded hills on East & West!)
 	_spawn_distant_horizon_woods(horizon_root, {
 		"seed": 41029,
 		"inner_rect": Rect2(-47.5, -42.5, 95.0, 81.5),
-		"outer_rect": Rect2(-74.0, -68.0, 148.0, 132.0),
+		"outer_rect": Rect2(-82.0, -72.0, 164.0, 140.0),
 		"clear_x_roads": [Vector2(0.75, 5.2)], # Keep North road (x=-1.1..2.6) wide open!
-		"clear_z_roads": [Vector2(-0.82, 8.2)], # Keep West & East continuing dirt roads wide open & visible past the archways!
+		"clear_z_roads": [Vector2(-0.82, 5.4)], # Asymmetric road clearance below keeps canopies off road while lush trees hug the hills!
 		"west_river_z": 17.1,
 		"east_river_z": 12.0,
 		"height_fn": Callable(self, "_sample_sunmeadow_horizon_y"),
@@ -1486,81 +1486,97 @@ func _spawn_distant_horizon_woods(parent: Node3D, cfg: Dictionary) -> void:
 	rng.seed = int(cfg.get("seed", 55101))
 	var placed: Array[Vector2] = []
 
-	# 1. Natural Distant Woodland Trees (Birch-dominant with Oaks, Pines & riverside Willows!)
-	for _attempt in range(340):
-		var rx := rng.randf_range(outer_r.position.x, outer_r.end.x)
-		var rz := rng.randf_range(outer_r.position.y, outer_r.end.y)
-		if inner_r.has_point(Vector2(rx, rz)):
-			continue
-		# Keep continuing North/South & East/West dirt road corridors 100% open & scenic!
-		var blocked := false
-		for cx_info in clear_x:
-			var cv: Vector2 = cx_info
-			if absf(rx - cv.x) < cv.y and (rz < inner_r.position.y or rz > inner_r.end.y):
-				blocked = true; break
-		if blocked:
-			continue
-		for cz_info in clear_z:
-			var cv: Vector2 = cz_info
-			if absf(rz - cv.x) < cv.y and (rx < inner_r.position.x or rx > inner_r.end.x):
-				blocked = true; break
-		if blocked:
-			continue
-		# Keep distant continuing river channel clear!
-		var near_river := false
-		if rx < inner_r.position.x and w_rz > -9000.0:
-			var rd := absf(rz - w_rz)
-			if rd < 5.0:
+	# 1. Lush Natural Distant Woodland Trees (dense rolling-hill woods visible beyond East, West, North & South borders!)
+	# Pass A: Rich focused groves in the visible East & West beyond-border corridors so the next zone looks full & forested!
+	# Pass B: Broad outer horizon fill across all 4 sides.
+	for pass_i in range(2):
+		var attempts := 420 if pass_i == 0 else 520
+		var min_spacing := 3.7 if pass_i == 0 else 4.1
+		for _attempt in range(attempts):
+			var rx: float
+			var rz: float
+			if pass_i == 0:
+				var pick_west := (rng.randf() < 0.5)
+				rx = rng.randf_range(outer_r.position.x + 2.0, inner_r.position.x - 1.2) if pick_west else rng.randf_range(inner_r.end.x + 1.2, outer_r.end.x - 2.0)
+				rz = rng.randf_range(inner_r.position.y - 6.0, inner_r.end.y + 6.0)
+			else:
+				rx = rng.randf_range(outer_r.position.x, outer_r.end.x)
+				rz = rng.randf_range(outer_r.position.y, outer_r.end.y)
+			if inner_r.has_point(Vector2(rx, rz)):
 				continue
-			near_river = (rd < 9.5)
-		elif rx > inner_r.end.x and e_rz > -9000.0:
-			var rd := absf(rz - e_rz)
-			if rd < 5.0:
+			# Keep continuing North/South & East/West dirt road corridors 100% open & scenic!
+			# South-of-road trees get extra clearance (+2.4m) so their upper canopy never covers the dirt road!
+			var blocked := false
+			for cx_info in clear_x:
+				var cv: Vector2 = cx_info
+				if absf(rx - cv.x) < cv.y and (rz < inner_r.position.y or rz > inner_r.end.y):
+					blocked = true; break
+			if blocked:
 				continue
-			near_river = (rd < 9.5)
+			for cz_info in clear_z:
+				var cv: Vector2 = cz_info
+				var dz_s := rz - cv.x
+				var cz_clear := (cv.y + 2.4) if dz_s > 0.0 else cv.y
+				if absf(dz_s) < cz_clear and (rx < inner_r.position.x or rx > inner_r.end.x):
+					blocked = true; break
+			if blocked:
+				continue
+			# Keep distant continuing river channel clear!
+			var near_river := false
+			if rx < inner_r.position.x and w_rz > -9000.0:
+				var rd := absf(rz - w_rz)
+				if rd < 4.8:
+					continue
+				near_river = (rd < 7.8)
+			elif rx > inner_r.end.x and e_rz > -9000.0:
+				var rd := absf(rz - e_rz)
+				if rd < 4.8:
+					continue
+				near_river = (rd < 7.8)
 
-		var pos2 := Vector2(rx, rz)
-		var too_close := false
-		for prev in placed:
-			if pos2.distance_to(prev) < 5.2:
-				too_close = true; break
-		if too_close:
-			continue
-		placed.append(pos2)
+			var pos2 := Vector2(rx, rz)
+			var too_close := false
+			for prev in placed:
+				if pos2.distance_to(prev) < min_spacing:
+					too_close = true; break
+			if too_close:
+				continue
+			placed.append(pos2)
 
-		var roll := rng.randf()
-		var ttex: Texture2D = tex_birch
-		var wh := rng.randf_range(6.4, 7.6)
-		if near_river and tex_willow != null and roll < 0.45:
-			ttex = tex_willow; wh = rng.randf_range(7.0, 7.8)
-		elif roll < 0.62:
-			ttex = tex_birch; wh = rng.randf_range(6.4, 7.4)
-		elif roll < 0.82 and tex_oak != null:
-			ttex = tex_oak; wh = rng.randf_range(7.2, 8.2)
-		elif tex_pine != null:
-			ttex = tex_pine; wh = rng.randf_range(7.6, 8.8)
+			var roll := rng.randf()
+			var ttex: Texture2D = tex_birch
+			var wh := rng.randf_range(6.4, 7.6)
+			if near_river and tex_willow != null and roll < 0.45:
+				ttex = tex_willow; wh = rng.randf_range(7.0, 7.8)
+			elif roll < 0.56:
+				ttex = tex_birch; wh = rng.randf_range(6.4, 7.5)
+			elif roll < 0.80 and tex_oak != null:
+				ttex = tex_oak; wh = rng.randf_range(7.2, 8.2)
+			elif tex_pine != null:
+				ttex = tex_pine; wh = rng.randf_range(7.6, 8.8)
 
-		var gy: float = maxf(float(h_fn.call(rx, rz)), float(h_fn.call(rx, rz + 0.9)))
-		var sp := Sprite3D.new()
-		sp.texture = ttex
-		sp.centered = false
-		sp.pixel_size = wh / maxf(1.0, float(ttex.get_height()))
-		sp.offset = Vector2(-float(ttex.get_width()) * 0.5, 0.0)
-		sp.flip_h = (rng.randf() < 0.5)
-		sp.position = Vector3(rx, gy - 0.06, rz)
-		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-		sp.shaded = true
-		sp.double_sided = true
-		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		sp.alpha_scissor_threshold = 0.40
-		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		var dim := rng.randf_range(0.88, 0.98)
-		sp.modulate = Color(dim, dim * 0.97, dim * 0.90, 1.0)
-		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		parent.add_child(sp)
+			var gy: float = maxf(float(h_fn.call(rx, rz)), float(h_fn.call(rx, rz + 0.9)))
+			var sp := Sprite3D.new()
+			sp.texture = ttex
+			sp.centered = false
+			sp.pixel_size = wh / maxf(1.0, float(ttex.get_height()))
+			sp.offset = Vector2(-float(ttex.get_width()) * 0.5, 0.0)
+			sp.flip_h = (rng.randf() < 0.5)
+			sp.position = Vector3(rx, gy - 0.06, rz)
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.shaded = true
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.alpha_scissor_threshold = 0.40
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			var dim := rng.randf_range(0.88, 0.98)
+			sp.modulate = Color(dim, dim * 0.97, dim * 0.90, 1.0)
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			parent.add_child(sp)
 
-	# 2. Natural Distant Ground Scatter (Grass tufts, Ferns & Mossy Rocks along the distant continuing roads!)
-	for _gi in range(180):
+	# 2. Natural Distant Ground Scatter (Grass tufts, Ferns, Bushes & Mossy Rocks along the distant continuing hills & roads!)
+	var tex_bush := GameState.load_crisp_tex("res://assets/sprites/prop-wild-berry-bush.png")
+	for _gi in range(320):
 		var rx := rng.randf_range(outer_r.position.x + 2.0, outer_r.end.x - 2.0)
 		var rz := rng.randf_range(outer_r.position.y + 2.0, outer_r.end.y - 2.0)
 		if inner_r.has_point(Vector2(rx, rz)):
@@ -1579,11 +1595,11 @@ func _spawn_distant_horizon_woods(parent: Node3D, cfg: Dictionary) -> void:
 		if (rx < inner_r.position.x and w_rz > -9000.0 and absf(rz - w_rz) < 4.5) or (rx > inner_r.end.x and e_rz > -9000.0 and absf(rz - e_rz) < 4.5):
 			continue
 		var r2 := rng.randf()
-		var dtex: Texture2D = tex_grass if (r2 < 0.55 and tex_grass != null) else (tex_fern if (r2 < 0.85 and tex_fern != null) else tex_boulder)
+		var dtex: Texture2D = tex_grass if (r2 < 0.42 and tex_grass != null) else (tex_fern if (r2 < 0.68 and tex_fern != null) else (tex_bush if (r2 < 0.85 and tex_bush != null) else tex_boulder))
 		if dtex == null:
 			continue
-		var gy: float = float(h_fn.call(rx, rz))
-		var dh := rng.randf_range(0.95, 1.45)
+		var gy: float = maxf(float(h_fn.call(rx, rz)), float(h_fn.call(rx, rz + 0.5)))
+		var dh := rng.randf_range(0.95, 1.48)
 		var dsp := Sprite3D.new()
 		dsp.texture = dtex
 		dsp.centered = false
@@ -1771,9 +1787,9 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		"id": "sunmeadow_west_gate_arch",
 		"label": "Follow West Trail -> Route 2: Willowmist Riverway",
 		"pos_xz": west_pass_xz,
-		"walk_xz": Vector2(-44.0, -0.75),
+		"walk_xz": Vector2(-44.8, -0.75),
 		"ring_xz": west_pass_xz,
-		"click_radius": 3.8,
+		"click_radius": 4.2,
 		"target_zone": "route2_willowmist_riverway",
 		"spawn_pos": Vector3(37.6, 0.0, 1.8),
 		"facing": "west",
@@ -1795,9 +1811,9 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		"id": "sunmeadow_east_gate_arch",
 		"label": "Follow East Trail -> Route 3: Amberleaf Foothills",
 		"pos_xz": east_pass_xz,
-		"walk_xz": Vector2(44.2, -0.90),
+		"walk_xz": Vector2(45.0, -0.90),
 		"ring_xz": east_pass_xz,
-		"click_radius": 3.8,
+		"click_radius": 4.2,
 		"target_zone": "route3_amberleaf_foothills",
 		"spawn_pos": Vector3(-37.6, 0.0, 1.8),
 		"facing": "east",

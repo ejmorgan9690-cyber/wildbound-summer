@@ -870,8 +870,8 @@ func _spawn_r2_timber_forest() -> void:
 	_spawn_distant_horizon_woods(rim_root, {
 		"seed": 62041,
 		"inner_rect": Rect2(-46.5, -45.5, 93.0, 91.5),
-		"outer_rect": Rect2(-74.0, -72.0, 148.0, 144.0),
-		"clear_z_roads": [Vector2(1.8, 7.8), Vector2(-2.0, 7.8)],
+		"outer_rect": Rect2(-80.0, -72.0, 160.0, 144.0),
+		"clear_z_roads": [Vector2(1.8, 5.4), Vector2(-2.0, 5.4)],
 		"west_river_z": -16.0,
 		"east_river_z": 21.5,
 	})

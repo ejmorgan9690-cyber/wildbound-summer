@@ -771,9 +771,17 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		query.exclude = [get_rid()]
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():
-			return
-		hit_pos = hit["position"]
+			if is_interior_mode or absf(ray_dir.y) < 0.001:
+				return
+			var plane_t := (global_position.y - ray_from.y) / ray_dir.y
+			if plane_t <= 0.0 or plane_t > 260.0:
+				return
+			hit_pos = ray_from + ray_dir * plane_t
+		else:
+			hit_pos = hit["position"]
 		clicked_obj = _find_clicked_interactable(hit_pos)
+		if clicked_obj.is_empty() and not is_interior_mode:
+			clicked_obj = _find_beyond_border_zone_gate(hit_pos)
 
 	if not clicked_obj.is_empty():
 		interactable_clicked.emit(clicked_obj)
@@ -951,6 +959,10 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			return
 
 	# Normal ground click-to-move with road-aware A* pathfinding!
+	# If the player clicked out on the distant horizon terrain beyond playable bounds, clamp cleanly to the nearest walkable border.
+	if not is_interior_mode:
+		hit_pos.x = clampf(hit_pos.x, world_bounds_min.x + 0.4, world_bounds_max.x - 0.4)
+		hit_pos.z = clampf(hit_pos.z, world_bounds_min.y + 0.4, world_bounds_max.y - 0.4)
 	_pending_interact = {}
 	if _door_ring != null:
 		_door_ring.visible = false
@@ -1413,6 +1425,44 @@ func _find_clicked_interactable(hit_pos: Vector3) -> Dictionary:
 		var d := hp_xz.distance_to(pos_xz)
 		if d <= click_r and d < best_d:
 			best_d = d
+			best = item
+	return best
+
+func _find_beyond_border_zone_gate(hit_pos: Vector3) -> Dictionary:
+	# Lets the player click ANYWHERE out along the far West/East/North/South side of the screen (even on the
+	# continuing road/hills past the border!) and smoothly walk straight down the trail into the zone load screen!
+	var best: Dictionary = {}
+	var best_score := 99999.0
+	for item in interactables:
+		if not bool(item.get("active", true)):
+			continue
+		if str(item.get("kind", "")) != "zone_gate":
+			continue
+		if bool(item.get("preview_only", false)):
+			continue
+		var iid := str(item.get("id", ""))
+		# Prefer the main trailhead pass over the roadside signpost duplicate!
+		if iid.ends_with("_sign"):
+			continue
+		var gpos: Vector2 = item["pos_xz"]
+		var matched := false
+		var lateral_err := 999.0
+		if absf(gpos.x) >= absf(gpos.y):
+			if gpos.x <= -34.0 and hit_pos.x <= gpos.x + 3.2 and absf(hit_pos.z - gpos.y) <= 11.5:
+				matched = true
+				lateral_err = absf(hit_pos.z - gpos.y)
+			elif gpos.x >= 34.0 and hit_pos.x >= gpos.x - 3.2 and absf(hit_pos.z - gpos.y) <= 11.5:
+				matched = true
+				lateral_err = absf(hit_pos.z - gpos.y)
+		else:
+			if gpos.y <= -34.0 and hit_pos.z <= gpos.y + 3.2 and absf(hit_pos.x - gpos.x) <= 9.5:
+				matched = true
+				lateral_err = absf(hit_pos.x - gpos.x)
+			elif gpos.y >= 34.0 and hit_pos.z >= gpos.y - 3.2 and absf(hit_pos.x - gpos.x) <= 9.5:
+				matched = true
+				lateral_err = absf(hit_pos.x - gpos.x)
+		if matched and lateral_err < best_score:
+			best_score = lateral_err
 			best = item
 	return best
 
