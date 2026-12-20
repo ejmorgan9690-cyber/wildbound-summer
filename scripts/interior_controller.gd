@@ -72,7 +72,13 @@ func _ready() -> void:
 		hud.show_toast("Step outside to light a campfire on the ground with your wood!")
 	)
 
-	_load_floor(1, Vector2(-1.0, -1.0))
+	var init_floor := GameState.saved_interior_floor if GameState.has_saved_interior_pos else 1
+	_load_floor(init_floor, Vector2(-1.0, -1.0))
+	if GameState.has_saved_interior_pos:
+		player.position = GameState.saved_interior_pos
+		if player.has_method("set_facing_yaw_direct"):
+			player.set_facing_yaw_direct(GameState.saved_facing_yaw)
+	GameState.register_active_player(player, true, func(): return _floor_idx)
 
 	# Play serene mystic chimes in Guildhall & Sanctuary, cozy village theme in cottages/shops!
 	if _int_id in ["wayfarer_lab", "sanctuary_lodge"]:
@@ -1455,7 +1461,11 @@ func _on_interact(target: Dictionary) -> void:
 				_trigger_kael_lab_challenge(true)
 				return
 			AudioManager.door_creak()
+			GameState.clear_active_player()
 			GameState.current_interior_id = ""
+			GameState.has_saved_interior_pos = false
+			GameState.saved_interior_floor = 1
+			GameState.saved_facing_yaw = 0.0
 			GameState.save_game()
 			if is_instance_valid(GameState.cached_overworld):
 				GameState.play_quick_door_fade(0.20)

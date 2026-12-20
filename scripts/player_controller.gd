@@ -1410,6 +1410,17 @@ func get_click_target_info() -> Dictionary:
 func get_facing_yaw() -> float:
 	return _facing_yaw
 
+func set_facing_yaw_direct(yaw: float) -> void:
+	_facing_yaw = yaw
+	var dx := sin(yaw)
+	var dz := cos(yaw)
+	if absf(dx) > absf(dz):
+		facing_dir = "right" if dx > 0.0 else "left"
+	else:
+		facing_dir = "down" if dz >= 0.0 else "up"
+	if _hero_model != null and _hero_model.has_method("set_facing_yaw"):
+		_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
+
 func _find_clicked_interactable(hit_pos: Vector3) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := 999.0

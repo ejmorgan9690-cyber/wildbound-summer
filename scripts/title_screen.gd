@@ -967,7 +967,10 @@ func _build_loading_overlay() -> void:
 func _start_loading_world() -> void:
 	if _is_loading_world:
 		return
-	_load_scene_path = GameState.get_zone_scene_path(GameState.current_zone_id)
+	if not GameState.current_interior_id.is_empty() and GameState.has_saved_interior_pos:
+		_load_scene_path = "res://scenes/interior_room.tscn"
+	else:
+		_load_scene_path = GameState.get_zone_scene_path(GameState.current_zone_id)
 	_is_loading_world = true
 	_load_elapsed = 0.0
 	if _loading_overlay != null:

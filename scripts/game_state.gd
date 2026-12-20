@@ -55,8 +55,16 @@ var starter_chosen: bool = false
 var starter_species: String = ""
 var current_zone_id: String = "sunmeadow_village"
 var pending_spawn_facing: String = "" # "north" | "south" | "east" | "west" | ""
+var saved_facing_yaw: float = 0.0 # Exact 360-degree yaw saved & restored on login!
 var current_interior_id: String = ""
-var return_world_pos: Vector3 = Vector3(-2.4, 0.0, 7.6) # All new players spawn beside the Sunmeadow Waystone!
+var return_world_pos: Vector3 = Vector3(-2.4, 0.0, 7.6) # Exact outdoor world (X, Y, Z) saved & restored on login!
+var has_saved_world_pos: bool = false
+var saved_interior_pos: Vector3 = Vector3.ZERO # Exact indoor (X, Y, Z) when saved inside a building!
+var saved_interior_floor: int = 1
+var has_saved_interior_pos: bool = false
+var _active_player_node: Node3D = null
+var _active_player_is_interior: bool = false
+var _active_interior_floor_cb: Callable = Callable()
 const DAY_DURATION_S: float = 3600.0   # 60 minutes of Daylight
 const DUSK_DURATION_S: float = 300.0   # 5 minutes of Dusk
 const NIGHT_DURATION_S: float = 1200.0 # 20 minutes of Dark / Night
@@ -825,8 +833,14 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	starter_species = ""
 	current_zone_id = "sunmeadow_village"
 	pending_spawn_facing = ""
+	saved_facing_yaw = 0.0
 	current_interior_id = ""
 	return_world_pos = Vector3(-2.4, 0.0, 7.6) # All new players spawn beside the Sunmeadow Waystone!
+	has_saved_world_pos = false
+	saved_interior_pos = Vector3.ZERO
+	saved_interior_floor = 1
+	has_saved_interior_pos = false
+	clear_active_player()
 	party.clear()
 	inventory = {
 		"aether_prism": 5,
@@ -1120,9 +1134,22 @@ func transition_to_zone_with_loading(target_zone_id: String, spawn_pos: Vector3,
 	_zone_load_scene_path = get_zone_scene_path(target_zone_id)
 
 	clear_cached_overworld()
+	clear_active_player()
 	current_zone_id = target_zone_id
+	current_interior_id = ""
+	has_saved_interior_pos = false
+	saved_interior_floor = 1
 	return_world_pos = spawn_pos
+	has_saved_world_pos = true
 	pending_spawn_facing = facing
+	if facing == "north":
+		saved_facing_yaw = PI
+	elif facing == "south":
+		saved_facing_yaw = 0.0
+	elif facing == "east":
+		saved_facing_yaw = PI * 0.5
+	elif facing == "west":
+		saved_facing_yaw = -PI * 0.5
 	save_game()
 
 	_zone_load_root.modulate.a = 1.0
@@ -2704,9 +2731,36 @@ func has_save() -> bool:
 	var dev_path := _get_dev_sync_abs_path()
 	return not dev_path.is_empty() and FileAccess.file_exists(dev_path)
 
+func register_active_player(p: Node3D, is_interior: bool, floor_cb: Callable = Callable()) -> void:
+	_active_player_node = p
+	_active_player_is_interior = is_interior
+	_active_interior_floor_cb = floor_cb
+
+func clear_active_player() -> void:
+	_active_player_node = null
+	_active_player_is_interior = false
+	_active_interior_floor_cb = Callable()
+
+func sync_live_player_transform() -> void:
+	if _active_player_node == null or not is_instance_valid(_active_player_node):
+		return
+	if _active_player_node.has_method("get_facing_yaw"):
+		saved_facing_yaw = float(_active_player_node.call("get_facing_yaw"))
+	if _active_player_is_interior:
+		saved_interior_pos = _active_player_node.global_position
+		has_saved_interior_pos = true
+		if _active_interior_floor_cb.is_valid():
+			saved_interior_floor = maxi(1, int(_active_interior_floor_cb.call()))
+	else:
+		return_world_pos = _active_player_node.global_position
+		has_saved_world_pos = true
+		current_interior_id = ""
+		has_saved_interior_pos = false
+
 func save_game() -> void:
 	if suppress_saving or not _save_session_initialized:
 		return
+	sync_live_player_transform()
 	var data := {
 		"version": SAVE_VERSION,
 		"saved_at_unix": Time.get_unix_time_from_system(),
@@ -2721,6 +2775,15 @@ func save_game() -> void:
 		"starter_species": starter_species,
 		"current_zone_id": current_zone_id,
 		"return_world_pos": var_to_str(return_world_pos),
+		"has_saved_world_pos": has_saved_world_pos,
+		"saved_facing_yaw": saved_facing_yaw,
+		"current_interior_id": current_interior_id,
+		"saved_interior_pos": var_to_str(saved_interior_pos),
+		"saved_interior_floor": saved_interior_floor,
+		"has_saved_interior_pos": has_saved_interior_pos,
+		"day_cycle_elapsed": day_cycle_elapsed,
+		"time_of_day": time_of_day,
+		"weather": weather,
 		"party": party,
 		"inventory": inventory,
 		"item_recent_seq": item_recent_seq,
@@ -2778,9 +2841,25 @@ func load_game() -> bool:
 	current_zone_id = str(d.get("current_zone_id", "sunmeadow_village"))
 	if not ZONE_SCENES.has(current_zone_id):
 		current_zone_id = "sunmeadow_village"
-	var pos_v: Variant = str_to_var(str(d.get("return_world_pos", "Vector3(0, 0, 4.2)")))
+	var pos_v: Variant = str_to_var(str(d.get("return_world_pos", "Vector3(-2.4, 0, 7.6)")))
 	if pos_v is Vector3:
 		return_world_pos = pos_v
+	has_saved_world_pos = bool(d.get("has_saved_world_pos", d.has("return_world_pos")))
+	saved_facing_yaw = float(d.get("saved_facing_yaw", 0.0))
+	current_interior_id = str(d.get("current_interior_id", ""))
+	var ipos_v: Variant = str_to_var(str(d.get("saved_interior_pos", "Vector3(0, 0, 0)")))
+	if ipos_v is Vector3:
+		saved_interior_pos = ipos_v
+	saved_interior_floor = maxi(1, int(d.get("saved_interior_floor", 1)))
+	has_saved_interior_pos = bool(d.get("has_saved_interior_pos", false)) and not current_interior_id.is_empty()
+	if d.has("day_cycle_elapsed"):
+		day_cycle_elapsed = fposmod(float(d.get("day_cycle_elapsed", 0.0)), FULL_CYCLE_S)
+		time_of_day = get_time_phase_for_elapsed(day_cycle_elapsed)
+	elif d.has("time_of_day"):
+		set_time_phase_manual(str(d.get("time_of_day", "day")))
+	var w_str: String = str(d.get("weather", "clear"))
+	if w_str in ["clear", "light_rain", "heavy_rain"]:
+		weather = w_str
 	party.clear()
 	for wk in d.get("party", []):
 		if typeof(wk) == TYPE_DICTIONARY:

@@ -1650,6 +1650,7 @@ func open_game_menu_modal() -> void:
 	title_btn.custom_minimum_size = Vector2(0, 42)
 	title_btn.pressed.connect(func():
 		GameState.save_game()
+		GameState.clear_active_player()
 		AudioManager.stop_music()
 		GameState.clear_cached_overworld()
 		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")

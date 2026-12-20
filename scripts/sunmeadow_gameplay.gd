@@ -2155,21 +2155,25 @@ func _ready() -> void:
 	add_child(hud)
 	hud.set_location_name(_get_zone_title())
 
-	# Spawn Player at saved position or zone default spawn
+	# Spawn Player at EXACT saved world coordinates (or zone default spawn for brand-new saves)
 	player = PlayerScript.new()
 	player.is_interior_mode = false
 	var start_pos := GameState.return_world_pos
-	if start_pos.length() < 0.01:
+	if not GameState.has_saved_world_pos and start_pos.length() < 0.01:
 		start_pos = _get_default_spawn_pos()
-	player.position = Vector3(start_pos.x, _sample_ground_y(start_pos.x, start_pos.z) + 0.15, start_pos.z)
+	var ground_y := _sample_ground_y(start_pos.x, start_pos.z)
+	# Preserve elevated Y when saved on top of a bridge or wooden pier so you NEVER drop underneath it!
+	var spawn_y := maxf(start_pos.y, ground_y + 0.08) if GameState.has_saved_world_pos else (ground_y + 0.15)
+	player.position = Vector3(start_pos.x, spawn_y, start_pos.z)
 	add_child(player)
+	GameState.register_active_player(player, false)
 
 	# Build Road-Aware A* Pathfinder over trails, plazas, obstacles, bridges/piers!
 	pathfinder = PathfinderScript.new()
 	_build_zone_pathfinder()
 	player.pathfinder = pathfinder
 
-	# Apply requested spawn facing direction (e.g. walking north into Route 1 or south back into Sunmeadow)
+	# Apply requested zone-transition facing OR restore exact saved facing yaw on login!
 	var req_face := GameState.pending_spawn_facing
 	GameState.pending_spawn_facing = ""
 	if req_face == "north":
@@ -2180,6 +2184,8 @@ func _ready() -> void:
 		player.face_toward_xz(Vector2(start_pos.x + 4.0, start_pos.z))
 	elif req_face == "west":
 		player.face_toward_xz(Vector2(start_pos.x - 4.0, start_pos.z))
+	elif player.has_method("set_facing_yaw_direct"):
+		player.set_facing_yaw_direct(GameState.saved_facing_yaw)
 
 	# Switch from static overview camera to live 3/4 Gameplay Follow Camera
 	var overview_cam := get_node_or_null("Concept1OverviewCamera") as Camera3D
@@ -3639,9 +3645,13 @@ func _on_player_interact(target: Dictionary) -> void:
 				_stop_cooking()
 			AudioManager.door_creak()
 			var d: Dictionary = target["door_data"]
+			GameState.clear_active_player()
 			GameState.current_interior_id = str(d["id"])
 			var ex: Vector2 = d["exit_xz"]
-			GameState.return_world_pos = Vector3(ex.x, 0.0, ex.y)
+			GameState.return_world_pos = Vector3(ex.x, _sample_ground_y(ex.x, ex.y) + 0.12, ex.y)
+			GameState.has_saved_world_pos = true
+			GameState.has_saved_interior_pos = false
+			GameState.saved_interior_floor = 1
 			GameState.save_game()
 			_enter_interior_instant()
 
@@ -4318,6 +4328,7 @@ func resume_from_interior() -> void:
 	player.input_locked = false
 	player.global_position = Vector3(ret.x, _sample_ground_y(ret.x, ret.z) + 0.15, ret.z)
 	player.face_toward_xz(Vector2(ret.x, ret.z + 2.0))
+	GameState.register_active_player(player, false)
 	player._refresh_follower_visuals()
 	player.snap_follower_beside(Vector3(-0.95, 0.0, 0.45))
 	var play_cam := get_node_or_null("GameplayCamera") as Camera3D
