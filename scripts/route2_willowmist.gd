@@ -632,7 +632,7 @@ func _spawn_r2_landmarks_and_gates() -> void:
 	_spawn_r2_trail_lantern(props_root, "R2Lamp_West", Vector2(-33.4, -4.8), false, "south")
 
 	# 3. Bridge Approaches (lanterns angled cleanly OVER the road!) & Scout Lena's Off-Path Grass Meadow Camp!
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", Vector2(5.2, -2.35), false, "south")
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", Vector2(5.2, -4.45), false, "south")
 	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeS", _ensure_r2_off_road(Vector2(-5.8, 8.2), 0.75), true)
 
 	# Scout Lena's Off-Path Riverside Meadow Camp (tucked cleanly off the dirt road in the grass at (-19.5, 16.5) with her Tent + Campfire + Woodpile + Camp Chair!)
