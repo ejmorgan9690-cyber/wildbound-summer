@@ -510,8 +510,8 @@ func _spawn_r3_forester_npc() -> void:
 		"base_tint": Color(1.0, 0.96, 0.89, 1.0),
 		"stationary": false,
 		"waypoints": leo_waypoints,
-		"wp_idx": 0,
-		"wait_timer": 2.0,
+		"wp_idx": 1,
+		"wait_timer": 1.6,
 		"move_speed": 1.38,
 		"has_4dir": true,
 		"walk_tex": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-apprentice-leo.png"),
@@ -797,6 +797,9 @@ func _spawn_r3_tall_grass_glades() -> void:
 			if best_norm > 1.0 or (best_norm > 0.82 and rng.randf() > (1.0 - best_norm) / 0.18):
 				gx += step_x; continue
 			if not _is_r3_clear_of_roads(jx, jz, 0.85):
+				gx += step_x; continue
+			var pt_xz := Vector2(jx, jz)
+			if pt_xz.distance_to(Vector2(-41.2, 1.8)) < 6.4 or pt_xz.distance_to(Vector2(41.2, -1.5)) < 6.4:
 				gx += step_x; continue
 			var near_node := false
 			for hn in _harvest_nodes.values():

@@ -1064,8 +1064,11 @@ func _spawn_r1_tall_grass_glades() -> void:
 					best_norm = nd
 			if best_norm > 1.0 or (best_norm > 0.82 and rng.randf() > (1.0 - best_norm) / 0.18):
 				gx += step_x; continue
-			# Strictly NEVER grow tall grass on dirt trails, cobblestone clearing, pond, or covering harvestable plants/ore!
+			# Strictly NEVER grow tall grass on dirt trails, cobblestone clearing, pond, gatehouse stonework, or covering harvestable plants/ore!
 			if not _is_r1_clear_of_roads(jx, jz, 0.85):
+				gx += step_x; continue
+			var pt_xz := Vector2(jx, jz)
+			if pt_xz.distance_to(Vector2(0.0, 41.4)) < 6.4 or pt_xz.distance_to(Vector2(0.0, -40.8)) < 6.4:
 				gx += step_x; continue
 			var near_node := false
 			for hn in _harvest_nodes.values():
