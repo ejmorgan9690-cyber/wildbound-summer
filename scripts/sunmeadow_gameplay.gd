@@ -4409,6 +4409,14 @@ func _update_magical_tree_fx(t: float) -> void:
 			var alpha_scale := clampf(pulse * (1.0 if is_aether else 0.85) * (1.15 if GameState.time_of_day != "day" else 0.95), 0.0, 1.0)
 			fmat.albedo_color = Color(bc.r, bc.g, bc.b, alpha_scale)
 
+func _fmt_respawn_duration(secs: int) -> String:
+	var s := maxi(1, secs)
+	if s < 60:
+		return "%ds" % s
+	var m := s / 60
+	var r := s % 60
+	return ("%dm" % m) if r == 0 else ("%dm %ds" % [m, r])
+
 func _start_woodcutting_tree(tree_id: String) -> void:
 	if not _timber_trees.has(tree_id):
 		return
@@ -4418,7 +4426,7 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 
 	if bool(tr["felled"]):
 		var rem := maxi(1, int(ceil(float(tr["respawn_at"]) - now_s)))
-		hud.show_toast("This %s stump is regrowing (%ds remaining) — try another tree nearby!" % [str(def["name"]), rem])
+		hud.show_toast("This %s stump is regrowing (%s remaining) — try another tree nearby!" % [str(def["name"]), _fmt_respawn_duration(rem)])
 		return
 
 	if not GameState.has_any_woodcutting_axe():
@@ -4629,7 +4637,7 @@ func _fell_timber_tree(tr: Dictionary, cache_item_name: String = "") -> void:
 	_play_tree_shake_fx(str(tr["id"]), pos_xz, def.get("leaf_col", Color(0.38, 0.76, 0.26)))
 	var log_name := str(GameState.ITEMS_DB.get(str(def["log_id"]), {}).get("name", "Logs"))
 	var cache_tag := (" (+ Forest Cache: %s!)" % cache_item_name) if not cache_item_name.is_empty() else ""
-	var felled_msg := "Felled %s — chopped %d× %s!%s Regrows in %ds." % [str(def["name"]), maxi(1, _chop_session_logs), log_name, cache_tag, int(def["respawn_s"])]
+	var felled_msg := "Felled %s — chopped %d× %s!%s Regrows in %s." % [str(def["name"]), maxi(1, _chop_session_logs), log_name, cache_tag, _fmt_respawn_duration(int(def["respawn_s"]))]
 	_stop_woodcutting(felled_msg)
 
 	if stump_sp != null and is_instance_valid(stump_sp):
