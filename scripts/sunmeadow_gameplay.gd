@@ -678,13 +678,15 @@ func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 		})
 	return holder
 
-func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float = 9.2, flip_h: bool = false, north_span: float = 28.0, south_span: float = 12.0, taper_north: bool = false, taper_south: bool = false) -> Node3D:
-	# OPTION B CURVED VALLEY-BOWL LIMESTONE SIDE ARCHWAY & THICK ELEVATED PLATEAU CLIFF WALL!
-	# - Uses our EXACT cool-limestone high-brow prop-cliff-arch-north.png rotated cleanly in 3D (+/-62 deg Y)
-	#   so the dressed stone arch, oak timber lintel, twin glowing sconces, and tall grassy brow sit DEAD-CENTER
-	#   on the East/West road and face warmly into the village!
-	# - Flanked by thick, chunky, slope-matched cool-limestone prop-cliff-ridge-ns.png walls (8.2m wide with
-	#   feathered grassy plateau tops) holding up the real raised +5.5m highland plateau behind the border!
+func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, _world_h: float = 9.2, flip_h: bool = false, north_span: float = 28.0, south_span: float = 12.0, taper_north: bool = false, taper_south: bool = false) -> Node3D:
+	# OPTION B STRAIGHT 3D LIMESTONE-AND-TIMBER SIDE ARCHWAY + SEAMLESS HAND-PAINTED CLIFF WALLS!
+	# - Zero paper-thin sideways sprites & zero crooked diagonals:
+	#   1. Twin solid 3D dressed pale-limestone archway jamb pillars embedded straight North-South (only a gentle
+	#      6-deg toe-in toward the camera so the stone masonry & hanging lanterns read warmly without looking crooked!)
+	#   2. Heavy dark weathered oak timber lintel beam + 4 forged-iron straps + angled wooden knee braces +
+	#      twin warm glowing wrought-iron hanging sconce lanterns spanning straight over the wide open dirt road!
+	#   3. Thick, chunky hand-painted cool-limestone cliff walls (prop-cliff-ridge-ns.png) running straight & flush
+	#      into BOTH stone jambs, plus a continuous hand-painted cliff-top brow arching smoothly overhead!
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
 	var holder := Node3D.new()
 	holder.name = node_name
@@ -693,67 +695,170 @@ func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 
 	# Outward normal along X: West border faces outward to -X (flip_h = true); East border faces outward to +X (flip_h = false)
 	var out_x: float = -1.0 if flip_h else 1.0
-	var arch_tex := GameState.load_crisp_tex("res://assets/sprites/prop-cliff-arch-north.png")
 	var ridge_tex := GameState.load_crisp_tex("res://assets/sprites/prop-cliff-ridge-ns.png")
 	var moss_stones_tex := GameState.load_crisp_tex("res://assets/sprites/prop-mossy-stones.png")
 	var rock_tex_a := GameState.load_crisp_tex("res://assets/sprites/prop-town-rock-a.png")
 	var fern_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-ferns.png")
 
-	var arch_h := maxf(8.8, world_h)
+	# Exact pale cool-limestone, weathered dark-oak, and wrought-iron materials matching prop-cliff-arch-north.png!
+	var jamb_mat := StandardMaterial3D.new()
+	jamb_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-cobble.jpg")
+	jamb_mat.albedo_color = Color(0.86, 0.83, 0.75)
+	jamb_mat.uv1_triplanar = true
+	jamb_mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
+	jamb_mat.roughness = 0.88
+	jamb_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-	# --- 1. DEAD-CENTERED COOL-LIMESTONE CARVED ARCHWAY (Rotated +/-56 deg Y & tilted -20 deg into the hillside!) ---
-	if arch_tex != null:
-		var sp := Sprite3D.new()
-		sp.name = "SideCliffArchSprite"
-		sp.texture = arch_tex
-		sp.centered = false
-		sp.pixel_size = arch_h / maxf(1.0, float(arch_tex.get_height()))
-		sp.offset = Vector2(-float(arch_tex.get_width()) * 0.5, 0.0)
-		sp.position = Vector3(out_x * 1.15, -0.35, 0.0)
-		# West gate (flip_h = true): +56 deg Y faces ESE cleanly into village; tilted -20 deg X into the rising slope!
-		# East gate (flip_h = false): -56 deg Y faces WSW cleanly into village; tilted -20 deg X into the rising slope!
-		sp.rotation_degrees = Vector3(-20.0, 56.0 if flip_h else -56.0, 0.0)
-		sp.shaded = true
-		sp.double_sided = true
-		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		sp.alpha_scissor_threshold = 0.40
-		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		sp.modulate = Color(1.0, 0.98, 0.94, 1.0)
-		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		holder.add_child(sp)
+	var plinth_mat := StandardMaterial3D.new()
+	plinth_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-fieldstone.jpg")
+	plinth_mat.albedo_color = Color(0.76, 0.74, 0.68)
+	plinth_mat.uv1_triplanar = true
+	plinth_mat.uv1_scale = Vector3(0.45, 0.45, 0.45)
+	plinth_mat.roughness = 0.92
+	plinth_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-		# Twin Warm Dusk/Night Hanging Wrought-Iron Sconce Lanterns aligned via sp.to_global() to exact 3D flame spots!
-		var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
-		for lu in [0.358, 0.642]:
-			var lu_f: float = float(lu)
-			var lx_px: float = lu_f * float(arch_tex.get_width())
-			var ly_px: float = (1.0 - 0.715) * float(arch_tex.get_height())
-			var local_pt := Vector3((sp.offset.x + lx_px) * sp.pixel_size, (sp.offset.y + ly_px) * sp.pixel_size, 0.0)
-			var world_pt := sp.to_global(local_pt) + cam_ray * 0.16
-			var local_h := holder.to_local(world_pt)
+	var timber_mat := StandardMaterial3D.new()
+	timber_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
+	timber_mat.albedo_color = Color(0.56, 0.41, 0.27)
+	timber_mat.uv1_triplanar = true
+	timber_mat.uv1_scale = Vector3(0.60, 0.60, 0.60)
+	timber_mat.roughness = 0.86
+	timber_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-			var halo := _create_soft_lantern_glow_sprite(holder, local_h, 0.90)
-			halo.visible = false
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color(0.16, 0.16, 0.17)
+	iron_mat.roughness = 0.46
+	iron_mat.metallic = 0.74
 
-			var lt := OmniLight3D.new()
-			lt.light_color = Color(1.0, 0.78, 0.40)
-			lt.light_energy = 0.0
-			lt.omni_range = 10.5
-			lt.position = local_h + Vector3(-out_x * 0.55, 0.08, 0.45)
-			lt.shadow_enabled = false
-			holder.add_child(lt)
+	# Gentle 14-degree turn toward the village/camera so the archway looks straight & solid while clearly displaying
+	# BOTH dressed-stone jambs, the dark-oak timber lintel & braces, and BOTH hanging lanterns!
+	var arch_frame := Node3D.new()
+	arch_frame.name = "StraightArchFrame"
+	arch_frame.position = Vector3(out_x * 0.15, 0.0, 0.0)
+	arch_frame.rotation_degrees = Vector3(0.0, -14.0 if flip_h else 14.0, 0.0)
+	holder.add_child(arch_frame)
 
-			_street_lamps.append({
-				"light": lt,
-				"halo": halo,
-				"dusk_e": 1.85,
-				"night_e": 3.45,
-				"phase": pos_xz.y * 0.31 + lu_f * 9.0,
-			})
+	const JAMB_Z := 2.70 # 5.4m center-to-center -> wide 4.3m open roadway dead-centered on the dirt road!
 
-	# --- 2. THICK, CHUNKY, SLOPE-MATCHED COOL-LIMESTONE CLIFF WALLS RUNNING DEAD-CENTER INTO THE ARCHWAY! ---
-	# Wide 8.2m limestone cliff escarpment with feathered grassy plateau top, heavy vertical overlap (ZERO gaps!),
-	# and per-tile terrain slope pitching so it climbs smoothly up the NW/NE hills & down to the riverbank!
+	# --- 1. SOLID 3D DRESSED LIMESTONE JAMBS + WEATHERED OAK LINTEL + BRACES + TWIN GLOWING LANTERNS ---
+	for ji in range(2):
+		var z_sign: float = -1.0 if ji == 0 else 1.0
+		var pz: float = z_sign * JAMB_Z
+
+		# Stepped limestone base plinth
+		var plinth := MeshInstance3D.new()
+		var pbm := BoxMesh.new(); pbm.size = Vector3(2.25, 0.46, 1.32)
+		plinth.mesh = pbm; plinth.material_override = plinth_mat
+		plinth.position = Vector3(0.0, 0.15, pz)
+		plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		arch_frame.add_child(plinth)
+
+		# Solid dressed limestone jamb pillar embedded cleanly into the cliff shoulder
+		var jamb := MeshInstance3D.new()
+		var jbm := BoxMesh.new(); jbm.size = Vector3(1.85, 3.25, 1.06)
+		jamb.mesh = jbm; jamb.material_override = jamb_mat
+		jamb.position = Vector3(0.0, 1.92, pz)
+		jamb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		arch_frame.add_child(jamb)
+
+		# Carved stone cornice ledge capping each stone jamb cleanly under the timber lintel
+		var jcap := MeshInstance3D.new()
+		var jcm := BoxMesh.new(); jcm.size = Vector3(2.12, 0.22, 1.24)
+		jcap.mesh = jcm; jcap.material_override = plinth_mat
+		jcap.position = Vector3(0.0, 3.46, pz)
+		jcap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		arch_frame.add_child(jcap)
+
+		# Heavy vertical oak timber framing post inset along the inner village-facing edge of each stone jamb
+		var post := MeshInstance3D.new()
+		var pom := BoxMesh.new(); pom.size = Vector3(0.32, 3.30, 0.32)
+		post.mesh = pom; post.material_override = timber_mat
+		post.position = Vector3(-out_x * 0.88, 1.94, pz - z_sign * 0.42)
+		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		arch_frame.add_child(post)
+
+		# Angled dark-oak knee brace supporting the overhead lintel beam
+		var brace := MeshInstance3D.new()
+		var brm := BoxMesh.new(); brm.size = Vector3(0.28, 1.48, 0.28)
+		brace.mesh = brm; brace.material_override = timber_mat
+		brace.position = Vector3(-out_x * 0.84, 2.94, pz - z_sign * 0.96)
+		brace.rotation_degrees = Vector3(z_sign * 44.0, 0.0, 0.0)
+		brace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		arch_frame.add_child(brace)
+
+		# Twin hanging wrought-iron sconce lanterns mounted cleanly on the inner jambs (facing the village!)
+		var lz := pz - z_sign * 0.88
+		var ly := 2.48
+		var bracket := MeshInstance3D.new()
+		var bkm := BoxMesh.new(); bkm.size = Vector3(0.10, 0.10, 0.44)
+		bracket.mesh = bkm; bracket.material_override = iron_mat
+		bracket.position = Vector3(-out_x * 1.06, ly + 0.30, pz - z_sign * 0.66)
+		arch_frame.add_child(bracket)
+
+		var cage := MeshInstance3D.new()
+		var cgm := BoxMesh.new(); cgm.size = Vector3(0.24, 0.36, 0.24)
+		cage.mesh = cgm; cage.material_override = iron_mat
+		cage.position = Vector3(-out_x * 1.10, ly + 0.04, lz)
+		arch_frame.add_child(cage)
+
+		var halo_local := Vector3(-out_x * 1.18, ly + 0.02, lz)
+		var halo := _create_soft_lantern_glow_sprite(arch_frame, halo_local, 0.92)
+		halo.visible = false
+
+		var lt := OmniLight3D.new()
+		lt.light_color = Color(1.0, 0.78, 0.40)
+		lt.light_energy = 0.0
+		lt.omni_range = 10.5
+		lt.position = halo_local + Vector3(-out_x * 0.25, -0.06, 0.0)
+		lt.shadow_enabled = false
+		arch_frame.add_child(lt)
+
+		_street_lamps.append({
+			"light": lt,
+			"halo": halo,
+			"dusk_e": 1.85,
+			"night_e": 3.45,
+			"phase": pos_xz.y * 0.31 + float(ji) * 4.5,
+		})
+
+	# Heavy Weathered Dark-Oak Overhead Timber Lintel Beam (crisp 1.35m beam width, NOT a wide slab!) + 4 Forged-Iron Straps!
+	var lintel := MeshInstance3D.new()
+	var ltm := BoxMesh.new(); ltm.size = Vector3(1.38, 0.50, JAMB_Z * 2.0 + 1.45)
+	lintel.mesh = ltm; lintel.material_override = timber_mat
+	lintel.position = Vector3(-out_x * 0.22, 3.68, 0.0)
+	lintel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	arch_frame.add_child(lintel)
+
+	for sz_f in [-2.25, -1.25, 1.25, 2.25]:
+		var strap := MeshInstance3D.new()
+		var stm := BoxMesh.new(); stm.size = Vector3(1.48, 0.56, 0.18)
+		strap.mesh = stm; strap.material_override = iron_mat
+		strap.position = Vector3(-out_x * 0.22, 3.68, float(sz_f))
+		arch_frame.add_child(strap)
+
+	# --- 2. HAND-PAINTED COOL-LIMESTONE CLIFF BROW RESTING CLEANLY BEHIND THE OAK LINTEL ---
+	if ridge_tex != null:
+		var brow := Sprite3D.new()
+		brow.name = "ArchwayOverheadCliffBrow"
+		brow.texture = ridge_tex
+		brow.centered = true
+		brow.flip_h = flip_h
+		var brow_w := 5.60
+		brow.pixel_size = brow_w / maxf(1.0, float(ridge_tex.get_width()))
+		var brow_raw_h := float(ridge_tex.get_height()) * brow.pixel_size
+		brow.scale = Vector3(1.0, 6.40 / maxf(0.1, brow_raw_h), 1.0)
+		brow.position = Vector3(out_x * 2.25, 3.94, 0.15)
+		brow.rotation_degrees = Vector3(-90.0, 0.0, 12.0 * out_x)
+		brow.shaded = true
+		brow.double_sided = true
+		brow.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		brow.alpha_scissor_threshold = 0.36
+		brow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		brow.modulate = Color(0.99, 0.98, 0.94, 1.0)
+		brow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(brow)
+
+	# --- 3. THICK, CHUNKY, SLOPE-MATCHED COOL-LIMESTONE CLIFF WALLS LINED UP DEAD-STRAIGHT WITH BOTH JAMBS! ---
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(absf(pos_xz.x * 173.0 + pos_xz.y * 91.0)) + 409
 	const RIDGE_WORLD_W := 8.60
@@ -761,8 +866,8 @@ func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 	const STRIDE_Z := 5.20
 
 	var wings: Array = [
-		{"dir": -1.0, "span": north_span, "taper": taper_north, "tag": "N", "start_z": -4.60},
-		{"dir":  1.0, "span": south_span, "taper": taper_south, "tag": "S", "start_z":  4.10},
+		{"dir": -1.0, "span": north_span, "taper": taper_north, "tag": "N", "start_z": -4.00},
+		{"dir":  1.0, "span": south_span, "taper": taper_south, "tag": "S", "start_z":  4.00},
 	]
 	for w_cfg in wings:
 		var z_dir: float = float(w_cfg["dir"])
@@ -781,9 +886,9 @@ func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 				var seg_z_len := minf(SEG_Z_LEN, maxf(actual_stride * 1.45, minf(span + 1.4, SEG_Z_LEN)))
 				var dist_center := (float(si) + 0.5) * actual_stride
 				var lz := start_z + z_dir * dist_center
-				# Keep cliff ridge dead-centered on the archway's outer shoulder, curving smoothly inward at the NW/NE corner!
+				# Dead-straight alignment with BOTH stone jambs, curving gently inward only at the far NW/NE valley corner!
 				var corner_curve := smoothstep(18.0, 30.0, dist_center) * (-out_x * 3.0) if (z_dir < 0.0 and north_span > 22.0) else 0.0
-				var x_off := out_x * 1.85 + corner_curve + rng.randf_range(-0.18, 0.18)
+				var x_off := out_x * 1.95 + corner_curve + rng.randf_range(-0.14, 0.14)
 				var wx := pos_xz.x + x_off
 				var wz := pos_xz.y + lz
 				var local_gy := _sample_ground_y(wx, clampf(wz, -44.0, 44.0)) - gy
@@ -796,7 +901,6 @@ func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 				rsp.pixel_size = RIDGE_WORLD_W / maxf(1.0, float(ridge_tex.get_width()))
 				var raw_h_m := float(ridge_tex.get_height()) * rsp.pixel_size
 				rsp.scale = Vector3(1.0, seg_z_len / maxf(0.1, raw_h_m), 1.0)
-				# Lift gently & roll outward (+22 deg toward plateau!) so the outer grassy edge rides cleanly ABOVE the rising plateau!
 				var y_lift := 0.88 + float(si) * 0.020
 				rsp.position = Vector3(x_off, local_gy + y_lift, lz)
 				rsp.rotation_degrees = Vector3(-90.0, 0.0, 22.0 * out_x)
@@ -1078,8 +1182,8 @@ func _build_sunmeadow_seamless_horizon() -> void:
 		"seed": 41029,
 		"inner_rect": Rect2(-47.5, -42.5, 95.0, 81.5),
 		"outer_rect": Rect2(-74.0, -68.0, 148.0, 132.0),
-		"clear_x_roads": [Vector2(0.75, 4.8)], # Keep North road (x=-1.1..2.6) wide open!
-		"clear_z_roads": [Vector2(-0.82, 4.8)], # Keep West & East roads (z=-2.6..1.1) wide open!
+		"clear_x_roads": [Vector2(0.75, 5.2)], # Keep North road (x=-1.1..2.6) wide open!
+		"clear_z_roads": [Vector2(-0.82, 8.2)], # Keep West & East continuing dirt roads wide open & visible past the archways!
 		"west_river_z": 17.1,
 		"east_river_z": 12.0,
 		"height_fn": Callable(self, "_sample_sunmeadow_horizon_y"),
@@ -1368,26 +1472,26 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 	var gate_xz := Vector2(-0.2, -38.4)
 	_spawn_zone_gatehouse_arch(props_root, "SunmeadowNorthGatehouse", gate_xz, 9.6)
 
-	# Sweeping Multi-Tier Limestone Cliff Ridges curving smoothly around BOTH NW & NE corners into the West & East walls!
+	# Sweeping Multi-Tier Limestone Cliff Ridges connecting FLUSH into BOTH upper rock shoulders of the North Archway (ZERO green gap!)
 	var cliff_specs: Array = [
-		# Front curved valley rim — flush & level with the tall North Archway brow, curving gently south at NW & NE corners!
-		[Vector2(-12.6, -38.4), 6.4, false, Color(1.00, 0.98, 0.94, 1.0)],
-		[Vector2(-23.2, -38.1), 6.6, true,  Color(0.98, 0.96, 0.92, 1.0)],
-		[Vector2(-33.4, -36.4), 6.6, false, Color(0.97, 0.95, 0.91, 1.0)],
-		[Vector2(-41.8, -32.4), 6.6, true,  Color(0.96, 0.95, 0.90, 1.0)],
-		[Vector2(12.2, -38.4),  6.4, true,  Color(1.00, 0.98, 0.94, 1.0)],
-		[Vector2(22.8, -38.1),  6.6, false, Color(0.98, 0.96, 0.92, 1.0)],
-		[Vector2(33.0, -36.4),  6.6, true,  Color(0.97, 0.95, 0.91, 1.0)],
-		[Vector2(41.6, -32.4),  6.6, false, Color(0.96, 0.95, 0.90, 1.0)],
+		# Innermost cliff walls tucked 0.45m behind (z = -38.85) at x = -10.0 / +9.6 so upper rock faces lock seamlessly into the arch!
+		[Vector2(-10.0, -38.85), 6.6, false, Color(1.00, 0.98, 0.94, 1.0)],
+		[Vector2(-21.2, -38.3),  6.6, true,  Color(0.98, 0.96, 0.92, 1.0)],
+		[Vector2(-32.2, -36.5),  6.6, false, Color(0.97, 0.95, 0.91, 1.0)],
+		[Vector2(-41.4, -32.4),  6.6, true,  Color(0.96, 0.95, 0.90, 1.0)],
+		[Vector2(9.6, -38.85),   6.6, true,  Color(1.00, 0.98, 0.94, 1.0)],
+		[Vector2(20.8, -38.3),   6.6, false, Color(0.98, 0.96, 0.92, 1.0)],
+		[Vector2(31.8, -36.5),   6.6, true,  Color(0.97, 0.95, 0.91, 1.0)],
+		[Vector2(41.2, -32.4),   6.6, false, Color(0.96, 0.95, 0.90, 1.0)],
 		# Upper terraced highland cliff tier curving dramatically behind the front ridge & corners!
-		[Vector2(-15.5, -43.8), 7.2, false, Color(0.92, 0.93, 0.89, 1.0)],
-		[Vector2(-27.8, -43.4), 7.4, true,  Color(0.91, 0.92, 0.88, 1.0)],
-		[Vector2(-39.2, -40.8), 7.2, false, Color(0.90, 0.92, 0.88, 1.0)],
-		[Vector2(-48.4, -35.8), 7.2, true,  Color(0.90, 0.92, 0.88, 1.0)],
-		[Vector2(15.2, -43.8),  7.2, true,  Color(0.92, 0.93, 0.89, 1.0)],
-		[Vector2(27.6, -43.4),  7.4, false, Color(0.91, 0.92, 0.88, 1.0)],
-		[Vector2(39.0, -40.8),  7.2, true,  Color(0.90, 0.92, 0.88, 1.0)],
-		[Vector2(48.2, -35.8),  7.2, false, Color(0.90, 0.92, 0.88, 1.0)],
+		[Vector2(-13.8, -43.8), 7.2, false, Color(0.92, 0.93, 0.89, 1.0)],
+		[Vector2(-26.5, -43.4), 7.4, true,  Color(0.91, 0.92, 0.88, 1.0)],
+		[Vector2(-38.6, -40.8), 7.2, false, Color(0.90, 0.92, 0.88, 1.0)],
+		[Vector2(-48.0, -35.8), 7.2, true,  Color(0.90, 0.92, 0.88, 1.0)],
+		[Vector2(13.4, -43.8),  7.2, true,  Color(0.92, 0.93, 0.89, 1.0)],
+		[Vector2(26.2, -43.4),  7.4, false, Color(0.91, 0.92, 0.88, 1.0)],
+		[Vector2(38.4, -40.8),  7.2, true,  Color(0.90, 0.92, 0.88, 1.0)],
+		[Vector2(47.8, -35.8),  7.2, false, Color(0.90, 0.92, 0.88, 1.0)],
 	]
 	for ci in range(cliff_specs.size()):
 		var cs: Array = cliff_specs[ci]
