@@ -1466,12 +1466,14 @@ func _find_beyond_border_zone_gate(hit_pos: Vector3) -> Dictionary:
 			best = item
 	return best
 
-func _find_nearest_interactable(world_pos: Vector3, max_dist: float) -> Dictionary:
+func _find_nearest_interactable(world_pos: Vector3, max_dist: float, skip_zone_gates: bool = false) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := max_dist
 	var p_xz := Vector2(world_pos.x, world_pos.z)
 	for item in interactables:
 		if not bool(item.get("active", true)):
+			continue
+		if skip_zone_gates and str(item.get("kind", "")) in ["zone_gate", "route_sign"]:
 			continue
 		var pos_xz: Vector2 = item.get("walk_xz", item["pos_xz"])
 		var d := p_xz.distance_to(pos_xz)
@@ -1827,8 +1829,8 @@ func _physics_process(delta: float) -> void:
 	# Update Camera
 	_update_camera(delta)
 
-	# Update Context Interaction Prompt
-	var near := _find_nearest_interactable(global_position, 2.75)
+	# Update Context Interaction Prompt (never clutter the screen with "Press E or Click: Travel..." prompts near zone borders!)
+	var near := _find_nearest_interactable(global_position, 2.75, true)
 	if not near.is_empty():
 		_emit_prompt("Press E or Click: %s" % str(near.get("label", "Interact")))
 	else:
