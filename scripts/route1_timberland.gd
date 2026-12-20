@@ -196,9 +196,9 @@ func _build_zone_geometry() -> void:
 func _build_r1_terrain_mesh() -> void:
 	# Extend visual terrain skirt 18m beyond the 96x96 playable zone on all sides (-66..+66)
 	# so the camera NEVER sees a bare terrain edge at the South or North trailheads!
-	const MESH_MIN := -66.0
-	const MESH_SIZE := 132.0
-	const SUBDIV := 120 # 1.1m resolution across 132m x 132m
+	const MESH_MIN := -82.0
+	const MESH_SIZE := 164.0
+	const SUBDIV := 148 # ~1.1m resolution across 164m x 164m continuous horizon!
 	var step_x := MESH_SIZE / float(SUBDIV)
 	var step_z := MESH_SIZE / float(SUBDIV)
 
@@ -836,6 +836,14 @@ func _spawn_r1_timber_forest() -> void:
 		for zi in range(zs.size()):
 			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % [sname, zi], Vector2(side_x + (0.8 if (zi % 2 == 0) else -0.6), zs[zi]), 5.8, (side_x > 0.0) != (zi % 2 == 0), Color(0.96, 0.94, 0.88, 1.0))
 
+	# Lush distant woodland backdrop beyond ALL 4 borders so the forest & north/south roads continue naturally!
+	_spawn_distant_horizon_woods(rim_root, {
+		"seed": 51091,
+		"inner_rect": Rect2(-46.5, -45.5, 93.0, 91.5),
+		"outer_rect": Rect2(-74.0, -72.0, 148.0, 144.0),
+		"clear_x_roads": [Vector2(0.0, 5.2)],
+	})
+
 func _spawn_r1_harvest_nodes() -> void:
 	_harvest_nodes.clear()
 	var props_root := get_node_or_null("VillageProps")
@@ -1336,3 +1344,17 @@ func _init_r1_ambient_wildlife() -> void:
 
 	# 4. Habitat-Authentic Leaping Pond Fish!
 	_fish_jump_timer = 2.2
+
+	# 5. Natural Wandering Woodland Rabbits & Deer (Wilderness-only — Hunting-ready!)
+	var r1_rabbits: Array[Vector2] = [
+		Vector2(-12.5, 31.0),
+		Vector2(15.5, 16.5),
+		Vector2(-24.5, -14.5),
+		Vector2(14.0, -29.5),
+	]
+	var r1_deer: Array[Vector2] = [
+		Vector2(-28.5, 27.5),
+		Vector2(-12.0, -29.5),
+		Vector2(26.0, 26.5),
+	]
+	_init_route_woodland_fauna(r1_rabbits, r1_deer)

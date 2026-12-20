@@ -113,8 +113,8 @@ func build_from_scene(village_root: Node3D) -> void:
 	for b in GameState.FOUNTAIN_BENCHES:
 		_unblock_circle(b["front_xz"], 0.75)
 	_unblock_circle(Vector2(-0.6, -35.8), 2.2)
-	_unblock_circle(Vector2(-41.8, 1.7), 2.4)
-	_unblock_circle(Vector2(42.4, 1.8), 2.4)
+	_unblock_circle(Vector2(-41.6, -0.75), 2.5)
+	_unblock_circle(Vector2(42.0, -0.90), 2.5)
 
 	_ready_flag = true
 

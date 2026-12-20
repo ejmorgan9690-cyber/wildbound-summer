@@ -70,7 +70,7 @@ func _check_zone_gate_transitions() -> void:
 		return
 	# Walk West right through the West Gatehouse Archway -> Return smoothly to Sunmeadow Village!
 	if player.global_position.x <= -40.8 and absf(player.global_position.z - 1.8) <= 3.5:
-		_transition_to_zone("sunmeadow_village", Vector3(38.6, 0.0, 1.8), "west")
+		_transition_to_zone("sunmeadow_village", Vector3(38.2, 0.0, -0.90), "west")
 
 func _load_r3_splat() -> void:
 	if _r3_splat_img != null:
@@ -157,9 +157,9 @@ func _build_zone_geometry() -> void:
 	_build_r3_terrain_mesh()
 
 func _build_r3_terrain_mesh() -> void:
-	const MESH_MIN := -66.0
-	const MESH_SIZE := 132.0
-	const SUBDIV := 120
+	const MESH_MIN := -82.0
+	const MESH_SIZE := 164.0
+	const SUBDIV := 148
 	var step_x := MESH_SIZE / float(SUBDIV)
 	var step_z := MESH_SIZE / float(SUBDIV)
 
@@ -370,7 +370,7 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		"ring_xz": west_gate_xz,
 		"click_radius": 3.5,
 		"target_zone": "sunmeadow_village",
-		"spawn_pos": Vector3(38.6, 0.0, 1.8),
+		"spawn_pos": Vector3(38.2, 0.0, -0.90),
 		"facing": "west",
 	})
 	var west_sign_xz := Vector2(-36.8, -1.6)
@@ -384,7 +384,7 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		"ring_xz": west_sign_xz,
 		"click_radius": 2.0,
 		"target_zone": "sunmeadow_village",
-		"spawn_pos": Vector3(38.6, 0.0, 1.8),
+		"spawn_pos": Vector3(38.2, 0.0, -0.90),
 		"facing": "west",
 	})
 	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", Vector2(-36.2, 5.2))
@@ -640,13 +640,21 @@ func _spawn_r3_timber_forest() -> void:
 			for bx in back_xs:
 				_spawn_cliff_ridge_segment(rim_root, "R3CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -47.8), 7.0, (int(bx) % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
 
-	# West & East Cliff Walls (hug both Gatehouses cleanly while leaving East/West road passes open!)
-	var w_zs: Array[float] = [-35.0, -23.0, -9.2, 10.5, 21.0, 31.5, 39.0]
+	# West & East Cliff Walls (pulled cleanly back from both Gatehouse passages!)
+	var w_zs: Array[float] = [-35.5, -23.5, -10.2, 11.2, 21.8, 32.0, 39.0]
 	for wi in range(w_zs.size()):
-		_spawn_cliff_ridge_segment(rim_root, "R3Cliff_W_%02d" % wi, Vector2(-46.0 + (0.6 if (wi % 2 == 0) else -0.5), w_zs[wi]), 5.8, (wi % 2 == 1), Color(0.96, 0.94, 0.88, 1.0))
-	var e_zs: Array[float] = [-35.0, -24.0, -11.5, 8.2, 19.0, 29.8, 38.5]
+		_spawn_cliff_ridge_segment(rim_root, "R3Cliff_W_%02d" % wi, Vector2(-46.8 + (0.6 if (wi % 2 == 0) else -0.5), w_zs[wi]), 5.8, (wi % 2 == 1), Color(0.96, 0.94, 0.88, 1.0))
+	var e_zs: Array[float] = [-35.5, -24.0, -11.5, 9.2, 19.8, 30.2, 38.5]
 	for ei in range(e_zs.size()):
-		_spawn_cliff_ridge_segment(rim_root, "R3Cliff_E_%02d" % ei, Vector2(46.0 + (-0.6 if (ei % 2 == 0) else 0.5), e_zs[ei]), 5.8, (ei % 2 == 0), Color(0.96, 0.94, 0.88, 1.0))
+		_spawn_cliff_ridge_segment(rim_root, "R3Cliff_E_%02d" % ei, Vector2(46.8 + (-0.6 if (ei % 2 == 0) else 0.5), e_zs[ei]), 5.8, (ei % 2 == 0), Color(0.96, 0.94, 0.88, 1.0))
+
+	# Lush distant foothill forest backdrop beyond ALL 4 borders!
+	_spawn_distant_horizon_woods(rim_root, {
+		"seed": 73019,
+		"inner_rect": Rect2(-46.5, -45.5, 93.0, 91.5),
+		"outer_rect": Rect2(-74.0, -72.0, 148.0, 144.0),
+		"clear_z_roads": [Vector2(1.8, 5.2), Vector2(-1.5, 5.2)],
+	})
 
 func _spawn_r3_harvest_nodes() -> void:
 	_harvest_nodes.clear()
@@ -989,3 +997,18 @@ func _init_r3_ambient_wildlife() -> void:
 				"arc_h": 3.4,
 				"phase": rng.randf_range(0.0, TAU),
 			})
+
+	# 3. Natural Wandering Foothill Rabbits & Deer (Wilderness-only — Hunting-ready!)
+	var r3_rabbits: Array[Vector2] = [
+		Vector2(-27.5, -12.0),
+		Vector2(-26.5, 14.5),
+		Vector2(-1.5, 10.5),
+		Vector2(26.5, 10.5),
+		Vector2(27.5, -11.5),
+	]
+	var r3_deer: Array[Vector2] = [
+		Vector2(-16.5, -25.5),
+		Vector2(-6.5, 28.5),
+		Vector2(25.5, 23.5),
+	]
+	_init_route_woodland_fauna(r3_rabbits, r3_deer)

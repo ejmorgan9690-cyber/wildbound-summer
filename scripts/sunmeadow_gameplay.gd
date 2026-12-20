@@ -89,6 +89,12 @@ var _ambient_songbirds: Array[Dictionary] = []
 var _ambient_frogs: Array[Dictionary] = []
 var _ambient_jump_fish: Array[Dictionary] = []
 var _ambient_water_ripples: Array[Dictionary] = []
+var _woodland_fauna: Array[Dictionary] = [] # Natural wandering Rabbits & Deer on wilderness routes (Hunting-ready!)
+var _tex_rabbit_idle: Texture2D = null
+var _tex_rabbit_hop: Texture2D = null
+var _tex_deer_stand: Texture2D = null
+var _tex_deer_graze: Texture2D = null
+var _tex_deer_walk: Texture2D = null
 var _tree_magic_fx: Array[Dictionary] = []
 var _chimney_smoke_nodes: Array[CPUParticles3D] = []
 var _firefly_glow_tex: ImageTexture = null
@@ -153,8 +159,8 @@ func _get_minimap_config() -> Dictionary:
 		"has_doors": true,
 		"gate_markers": [
 			{"pos": Vector2(-0.2, -36.4), "label": "North: Route 1"},
-			{"pos": Vector2(-41.8, 1.7), "label": "West: Route 2"},
-			{"pos": Vector2(42.4, 1.8), "label": "East: Route 3"},
+			{"pos": Vector2(-41.6, -0.75), "label": "West: Route 2"},
+			{"pos": Vector2(42.0, -0.90), "label": "East: Route 3"},
 		],
 	}
 
@@ -380,11 +386,11 @@ func _check_zone_gate_transitions() -> void:
 		_transition_to_zone("route1_timberland", Vector3(0.0, 0.0, 38.6), "north")
 		return
 	# Walk West right through the Sunmeadow West Gatehouse Archway -> Route 2: Willowmist Riverway!
-	if player.global_position.x <= -41.4 and absf(player.global_position.z - 1.7) <= 3.5:
+	if player.global_position.x <= -41.2 and absf(player.global_position.z + 0.75) <= 3.5:
 		_transition_to_zone("route2_willowmist_riverway", Vector3(37.6, 0.0, 1.8), "west")
 		return
 	# Walk East right through the Sunmeadow East Gatehouse Archway -> Route 3: Amberleaf Foothills!
-	if player.global_position.x >= 42.0 and absf(player.global_position.z - 1.8) <= 3.5:
+	if player.global_position.x >= 41.6 and absf(player.global_position.z + 0.90) <= 3.5:
 		_transition_to_zone("route3_amberleaf_foothills", Vector3(-37.6, 0.0, 1.8), "east")
 		return
 
@@ -553,83 +559,198 @@ func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 		})
 	return holder
 
-func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float = 9.0, flip_h: bool = false) -> Node3D:
-	var gtex := GameState.load_crisp_tex("res://assets/sprites/prop-village-gatehouse-side.png")
-	if gtex == null:
-		return null
+func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, _world_h: float = 9.0, _flip_h: bool = false) -> Node3D:
+	# TRUE 3D STRAIGHT EAST-WEST STONE GATEHOUSE TOWERS + OPEN TIMBER ARCHWAY!
+	# Designed specifically for our 2.5D top-down camera:
+	#  - Twin mossy fieldstone gate towers with individual terracotta hipped roof caps straddle the road straight North-to-South!
+	#  - BOTH towers AND the entire East-West dirt road between them stay 100% visible (no tall opaque roof blocking the North tower!)
+	#  - Open dark-oak timber archway beam, curved knee braces, gilded crest plaque & twin Dusk/Night glowing lanterns span overhead!
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
 	var holder := Node3D.new()
 	holder.name = node_name
 	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
 	parent.add_child(holder)
 
-	var sp := Sprite3D.new()
-	sp.name = "Sprite"
-	sp.texture = gtex
-	sp.centered = false
-	sp.pixel_size = world_h / maxf(1.0, float(gtex.get_height()))
-	sp.offset = Vector2(-float(gtex.get_width()) * 0.5, 0.0)
-	sp.flip_h = flip_h
-	# Shift sprite slightly south (+1.85 Z) so the lower south stone pillar sits squarely on the SOUTH grass rim
-	# while the upper north pillar sits on the NORTH grass rim — keeping the dirt road 100% centered through the open arch!
-	sp.position = Vector3(0.0, -0.35, 1.85)
-	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-	sp.shaded = true
-	sp.double_sided = true
-	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	sp.alpha_scissor_threshold = 0.40
-	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	sp.modulate = Color(1.0, 0.96, 0.90, 1.0)
-	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	holder.add_child(sp)
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-fieldstone.jpg")
+	stone_mat.albedo_color = Color(0.92, 0.89, 0.82)
+	stone_mat.uv1_scale = Vector3(1.1, 1.8, 1.1)
+	stone_mat.roughness = 0.90
+	stone_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-	# Solid colliders strictly on the NORTH and SOUTH stone pillars — keeping the wide East-West road center 100% open & walkable!
-	var sx_dir: float = -1.0 if flip_h else 1.0
-	var pillar_offsets: Array[Vector2] = [
-		Vector2(-1.45 * sx_dir, -2.35), # Upper North stone pillar (north grass rim)
-		Vector2(1.45 * sx_dir,   2.45), # Lower South stone pillar (south grass rim)
-	]
-	for pi in range(pillar_offsets.size()):
-		var po: Vector2 = pillar_offsets[pi]
+	var plinth_mat := StandardMaterial3D.new()
+	plinth_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-cobble.jpg")
+	plinth_mat.albedo_color = Color(0.76, 0.75, 0.66)
+	plinth_mat.uv1_scale = Vector3(0.9, 0.9, 0.9)
+	plinth_mat.roughness = 0.92
+	plinth_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+	var timber_mat := StandardMaterial3D.new()
+	timber_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
+	timber_mat.albedo_color = Color(0.70, 0.54, 0.38)
+	timber_mat.uv1_scale = Vector3(1.0, 1.0, 1.0)
+	timber_mat.roughness = 0.86
+	timber_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+	var roof_mat := StandardMaterial3D.new()
+	roof_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-roof-red.jpg")
+	roof_mat.albedo_color = Color(0.95, 0.72, 0.56)
+	roof_mat.uv1_scale = Vector3(1.2, 1.2, 1.0)
+	roof_mat.roughness = 0.84
+	roof_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+	var banner_mat := StandardMaterial3D.new()
+	banner_mat.albedo_color = Color(0.28, 0.54, 0.34)
+	banner_mat.roughness = 0.90
+	banner_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var gold_mat := StandardMaterial3D.new()
+	gold_mat.albedo_color = Color(0.94, 0.78, 0.34)
+	gold_mat.metallic = 0.55
+	gold_mat.roughness = 0.38
+
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color(0.18, 0.17, 0.16)
+	iron_mat.roughness = 0.55
+	iron_mat.metallic = 0.65
+
+	const PILLAR_Z := 3.10 # 6.2m center-to-center -> 4.6m wide open roadway clearly visible between BOTH stone towers!
+	var pillar_zs: Array[float] = [-PILLAR_Z, PILLAR_Z]
+	var fern_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-ferns.png")
+
+	for pi in range(pillar_zs.size()):
+		var pz: float = pillar_zs[pi]
+		var z_sign: float = -1.0 if pi == 0 else 1.0
+		var shaft_h: float = 3.35 if pi == 0 else 2.85 # Slightly lower South tower keeps the entire road & arch wide open to view!
+
+		# Stepped mossy cobblestone plinth base
+		var plinth := MeshInstance3D.new()
+		var pbm := BoxMesh.new(); pbm.size = Vector3(1.78, 0.54, 1.78)
+		plinth.mesh = pbm; plinth.material_override = plinth_mat
+		plinth.position = Vector3(0.0, 0.18, pz)
+		plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(plinth)
+
+		# Sturdy mossy fieldstone gate tower shaft
+		var col := MeshInstance3D.new()
+		var cbm := BoxMesh.new(); cbm.size = Vector3(1.40, shaft_h, 1.40)
+		col.mesh = cbm; col.material_override = stone_mat
+		col.position = Vector3(0.0, 0.38 + shaft_h * 0.5, pz)
+		col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(col)
+
+		# Carved stone cornice ledge
+		var top_y := 0.38 + shaft_h
+		var cap := MeshInstance3D.new()
+		var capm := BoxMesh.new(); capm.size = Vector3(1.66, 0.24, 1.66)
+		cap.mesh = capm; cap.material_override = plinth_mat
+		cap.position = Vector3(0.0, top_y + 0.08, pz)
+		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(cap)
+
+		# Crisp terracotta hipped pyramid turret cap on EACH stone tower (matching the village roofs!)
+		var turret := MeshInstance3D.new()
+		var tm := CylinderMesh.new()
+		tm.top_radius = 0.08
+		tm.bottom_radius = 1.38
+		tm.height = 1.08
+		tm.radial_segments = 4
+		turret.mesh = tm
+		turret.material_override = roof_mat
+		turret.position = Vector3(0.0, top_y + 0.72, pz)
+		turret.rotation_degrees = Vector3(0.0, 45.0, 0.0)
+		turret.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(turret)
+
+		# Gilded timber finial atop each tower cap
+		var fin := MeshInstance3D.new()
+		var fnm := SphereMesh.new(); fnm.radius = 0.15; fnm.height = 0.30
+		fin.mesh = fnm; fin.material_override = gold_mat
+		fin.position = Vector3(0.0, top_y + 1.32, pz)
+		holder.add_child(fin)
+
+		# Angled timber arch brace reaching inward toward the overhead lintel beam
+		var brace := MeshInstance3D.new()
+		var brm := BoxMesh.new(); brm.size = Vector3(0.28, 1.20, 0.28)
+		brace.mesh = brm; brace.material_override = timber_mat
+		brace.position = Vector3(0.0, 2.75, pz - z_sign * 1.02)
+		brace.rotation_degrees = Vector3(z_sign * 44.0, 0.0, 0.0)
+		brace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(brace)
+
+		# Sage-green cloth village banner with gold trim bar hanging cleanly on the outer face of each tower!
+		var pole := MeshInstance3D.new()
+		var pom := BoxMesh.new(); pom.size = Vector3(0.10, 0.10, 0.92)
+		pole.mesh = pom; pole.material_override = timber_mat
+		pole.position = Vector3(0.0, 2.55, pz + z_sign * 0.85)
+		holder.add_child(pole)
+
+		var flag := MeshInstance3D.new()
+		var flm := BoxMesh.new(); flm.size = Vector3(0.06, 1.08, 0.56)
+		flag.mesh = flm; flag.material_override = banner_mat
+		flag.position = Vector3(0.0, 2.00, pz + z_sign * 1.02)
+		flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(flag)
+
+		# Lush hand-painted fern/moss tuft tucked naturally at each stone base
+		if fern_tex != null:
+			var fsp := Sprite3D.new()
+			fsp.texture = fern_tex
+			fsp.centered = false
+			fsp.pixel_size = 0.98 / maxf(1.0, float(fern_tex.get_height()))
+			fsp.offset = Vector2(-float(fern_tex.get_width()) * 0.5, 0.0)
+			fsp.flip_h = (pi == 1)
+			fsp.position = Vector3(0.0, -0.04, pz + z_sign * 0.88)
+			fsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			fsp.shaded = true
+			fsp.double_sided = true
+			fsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			fsp.alpha_scissor_threshold = 0.38
+			fsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			fsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(fsp)
+
+		# Solid cylinder collider STRICTLY on the North & South stone towers (wide 4.6m center roadway 100% open!)
 		var sb := StaticBody3D.new()
 		sb.name = "SideGatePillarCol_%s" % ("N" if pi == 0 else "S")
 		sb.collision_layer = 2
 		sb.collision_mask = 0
 		var cs := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
-		cyl.radius = 0.85
-		cyl.height = 4.0
+		cyl.radius = 0.88
+		cyl.height = 4.2
 		cs.shape = cyl
-		cs.position = Vector3(po.x, 2.0, po.y)
+		cs.position = Vector3(0.0, 2.1, pz)
 		sb.add_child(cs)
 		holder.add_child(sb)
 
-	# Twin warm Dusk/Night glowing hanging iron lanterns tucked inside the side arch!
-	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
-	var lantern_uvs: Array[Vector2] = [Vector2(0.320, 0.495), Vector2(0.585, 0.595)]
-	for luv in lantern_uvs:
-		var lu_f: float = (1.0 - luv.x) if flip_h else luv.x
-		var lv_f: float = luv.y
-		var lx_px: float = lu_f * float(gtex.get_width())
-		var ly_px: float = (1.0 - lv_f) * float(gtex.get_height())
-		var local_pt := Vector3((sp.offset.x + lx_px) * sp.pixel_size, (sp.offset.y + ly_px) * sp.pixel_size, 0.0)
-		var world_pt := sp.to_global(local_pt) + cam_ray * 0.16
-		var local_h := holder.to_local(world_pt)
+		# Hanging wrought-iron lantern tucked cleanly under each inner arch bracket!
+		var lz := pz - z_sign * 1.12
+		var ly := 2.48
+		var hook := MeshInstance3D.new()
+		var hkm := BoxMesh.new(); hkm.size = Vector3(0.08, 0.08, 0.52)
+		hook.mesh = hkm; hook.material_override = iron_mat
+		hook.position = Vector3(0.0, ly + 0.34, pz - z_sign * 0.92)
+		holder.add_child(hook)
+
+		var cage := MeshInstance3D.new()
+		var cgm := BoxMesh.new(); cgm.size = Vector3(0.24, 0.36, 0.24)
+		cage.mesh = cgm; cage.material_override = iron_mat
+		cage.position = Vector3(0.0, ly + 0.08, lz)
+		holder.add_child(cage)
 
 		var halo := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.24
-		sm.height = 0.48
+		var sm := SphereMesh.new(); sm.radius = 0.22; sm.height = 0.44
 		halo.mesh = sm
 		var hmat := StandardMaterial3D.new()
-		hmat.albedo_color = Color(1.0, 0.88, 0.48, 0.78)
+		hmat.albedo_color = Color(1.0, 0.88, 0.48, 0.86)
 		hmat.emission_enabled = true
 		hmat.emission = Color(1.0, 0.78, 0.34)
-		hmat.emission_energy_multiplier = 2.0
+		hmat.emission_energy_multiplier = 2.2
 		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		halo.material_override = hmat
-		halo.position = local_h
+		halo.position = Vector3(0.0, ly + 0.06, lz)
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		halo.visible = false
 		holder.add_child(halo)
@@ -637,8 +758,8 @@ func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 		var lt := OmniLight3D.new()
 		lt.light_color = Color(1.0, 0.78, 0.40)
 		lt.light_energy = 0.0
-		lt.omni_range = 9.5
-		lt.position = local_h + Vector3(0.0, 0.15, 0.75)
+		lt.omni_range = 10.5
+		lt.position = Vector3(0.0, ly - 0.10, lz)
 		lt.shadow_enabled = false
 		holder.add_child(lt)
 
@@ -646,10 +767,393 @@ func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 			"light": lt,
 			"halo": halo,
 			"dusk_e": 1.85,
-			"night_e": 3.40,
-			"phase": pos_xz.y * 0.31 + lu_f * 9.0,
+			"night_e": 3.45,
+			"phase": pos_xz.y * 0.31 + float(pi) * 4.5,
 		})
+
+	# Open Overhead Dark-Oak Timber Arch Lintel + Decorative Central Crest Plaque (keeps BOTH towers & roadway wide open!)
+	var beam_lo := MeshInstance3D.new()
+	var blm := BoxMesh.new(); blm.size = Vector3(0.42, 0.34, PILLAR_Z * 2.0 - 0.2)
+	beam_lo.mesh = blm; beam_lo.material_override = timber_mat
+	beam_lo.position = Vector3(0.0, 3.22, 0.0)
+	beam_lo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(beam_lo)
+
+	var beam_hi := MeshInstance3D.new()
+	var bhm := BoxMesh.new(); bhm.size = Vector3(0.56, 0.22, PILLAR_Z * 2.0 - 0.5)
+	beam_hi.mesh = bhm; beam_hi.material_override = timber_mat
+	beam_hi.position = Vector3(0.0, 3.68, 0.0)
+	beam_hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(beam_hi)
+
+	# Vertical lattice balusters between upper & lower overhead beams (open timber truss look!)
+	var bal_zs: Array[float] = [-1.6, -0.8, 0.0, 0.8, 1.6]
+	for bz in bal_zs:
+		var bal := MeshInstance3D.new()
+		var bam := BoxMesh.new(); bam.size = Vector3(0.18, 0.44, 0.18)
+		bal.mesh = bam; bal.material_override = timber_mat
+		bal.position = Vector3(0.0, 3.45, bz)
+		holder.add_child(bal)
+
+	# Gilded Solara Sun-Crest Medallion centered cleanly atop the open timber arch!
+	var crest := MeshInstance3D.new()
+	var crm := CylinderMesh.new(); crm.top_radius = 0.36; crm.bottom_radius = 0.36; crm.height = 0.14
+	crest.mesh = crm; crest.material_override = gold_mat
+	crest.position = Vector3(0.0, 3.48, 0.0)
+	crest.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	holder.add_child(crest)
+
 	return holder
+
+func _build_sunmeadow_seamless_horizon() -> void:
+	# Replaces disjoint flat skirts with ONE continuous outer terrain ring sharing TerrainMesh's exact terrain_concept1.gdshader
+	# + sunmeadow_splat.png (edge-clamped!) AND continuous RiverWater extensions West & East so roads, hills, grass & river
+	# flow naturally past every border with ZERO straight cutoff seams and ZERO blue sky corners!
+	var horizon_root := Node3D.new()
+	horizon_root.name = "SunmeadowSeamlessHorizon"
+	add_child(horizon_root)
+
+	var tm := get_node_or_null("TerrainMesh") as MeshInstance3D
+	var tmat: Material = tm.material_override if tm != null else null
+	if tmat != null and tm.mesh != null:
+		# Read Sunmeadow's EXACT baked TerrainMesh boundary heights & normals so the extended horizon joins at 0.000m with ZERO seam!
+		var west_edge_h: Dictionary = {}  # round(z) -> y
+		var east_edge_h: Dictionary = {}  # round(z) -> y
+		var north_edge_h: Dictionary = {} # round(x) -> y
+		var south_edge_h: Dictionary = {} # round(x) -> y
+		var arrs := tm.mesh.surface_get_arrays(0)
+		if arrs.size() > Mesh.ARRAY_VERTEX:
+			var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				if v.x <= -47.4:
+					west_edge_h[int(round(v.z))] = v.y
+				elif v.x >= 47.4:
+					east_edge_h[int(round(v.z))] = v.y
+				if v.z <= -41.4:
+					north_edge_h[int(round(v.x))] = v.y
+				elif v.z >= 37.4:
+					south_edge_h[int(round(v.x))] = v.y
+
+		# Build 172m x 156m outer terrain ring (-86..+86 in X, -78..+78 in Z) skipping strictly the interior [-48..+48, -42..+38]
+		const STEP := 2.0
+		const X_MIN := -86.0
+		const X_MAX := 86.0
+		const Z_MIN := -78.0
+		const Z_MAX := 78.0
+		var nx := int((X_MAX - X_MIN) / STEP)
+		var nz := int((Z_MAX - Z_MIN) / STEP)
+
+		var heights := PackedFloat32Array()
+		heights.resize((nx + 1) * (nz + 1))
+		for iz in range(nz + 1):
+			var wz := Z_MIN + float(iz) * STEP
+			for ix in range(nx + 1):
+				var wx := X_MIN + float(ix) * STEP
+				var h := _sample_sunmeadow_horizon_y_exact(wx, wz, west_edge_h, east_edge_h, north_edge_h, south_edge_h)
+				heights[iz * (nx + 1) + ix] = h
+
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for iz in range(nz):
+			var z0 := Z_MIN + float(iz) * STEP
+			var z1 := z0 + STEP
+			for ix in range(nx):
+				var x0 := X_MIN + float(ix) * STEP
+				var x1 := x0 + STEP
+				# Skip cells strictly inside Sunmeadow's existing 96x80 TerrainMesh!
+				if x0 >= -48.0 and x1 <= 48.0 and z0 >= -42.0 and z1 <= 38.0:
+					continue
+				var p00 := Vector3(x0, heights[iz * (nx + 1) + ix], z0)
+				var p10 := Vector3(x1, heights[iz * (nx + 1) + (ix + 1)], z0)
+				var p01 := Vector3(x0, heights[(iz + 1) * (nx + 1) + ix], z1)
+				var p11 := Vector3(x1, heights[(iz + 1) * (nx + 1) + (ix + 1)], z1)
+
+				var n00 := _horizon_grid_normal(heights, nx, nz, ix, iz, STEP)
+				var n10 := _horizon_grid_normal(heights, nx, nz, ix + 1, iz, STEP)
+				var n01 := _horizon_grid_normal(heights, nx, nz, ix, iz + 1, STEP)
+				var n11 := _horizon_grid_normal(heights, nx, nz, ix + 1, iz + 1, STEP)
+
+				st.set_normal(n00); st.add_vertex(p00)
+				st.set_normal(n10); st.add_vertex(p10)
+				st.set_normal(n11); st.add_vertex(p11)
+				st.set_normal(n00); st.add_vertex(p00)
+				st.set_normal(n11); st.add_vertex(p11)
+				st.set_normal(n01); st.add_vertex(p01)
+
+		var ring_mi := MeshInstance3D.new()
+		ring_mi.name = "HorizonTerrainRing"
+		ring_mi.mesh = st.commit()
+		ring_mi.material_override = tmat
+		ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		horizon_root.add_child(ring_mi)
+
+	# Continuous West & East River Extensions using Sunmeadow's EXACT RiverWater ShaderMaterial!
+	var rw := get_node_or_null("RiverWater") as MeshInstance3D
+	var wmat: Material = rw.material_override if rw != null else null
+	if wmat != null:
+		for side_cfg in [
+			{"name": "RiverExtWest", "x0": -86.0, "x1": -47.6, "z_edge": 16.9, "z_far": 17.5},
+			{"name": "RiverExtEast", "x0": 47.6,  "x1": 86.0,  "z_edge": 11.9, "z_far": 12.2},
+		]:
+			var x_start := float(side_cfg["x0"])
+			var x_end := float(side_cfg["x1"])
+			var z_edge := float(side_cfg["z_edge"])
+			var z_far := float(side_cfg["z_far"])
+			var is_w := (x_start < 0.0)
+			var rst := SurfaceTool.new()
+			rst.begin(Mesh.PRIMITIVE_TRIANGLES)
+			const RSEGS := 24
+			const RHALF := 3.65
+			for ri in range(RSEGS):
+				var t0 := float(ri) / float(RSEGS)
+				var t1 := float(ri + 1) / float(RSEGS)
+				var rx0 := lerpf(x_start, x_end, t0)
+				var rx1 := lerpf(x_start, x_end, t1)
+				var rz0 := lerpf(z_far, z_edge, t0) if is_w else lerpf(z_edge, z_far, t0)
+				var rz1 := lerpf(z_far, z_edge, t1) if is_w else lerpf(z_edge, z_far, t1)
+				var u0 := rx0 * 0.12
+				var u1 := rx1 * 0.12
+				var l0 := Vector3(rx0, -0.52, rz0 - RHALF)
+				var r0 := Vector3(rx0, -0.52, rz0 + RHALF)
+				var l1 := Vector3(rx1, -0.52, rz1 - RHALF)
+				var r1 := Vector3(rx1, -0.52, rz1 + RHALF)
+				rst.set_normal(Vector3.UP); rst.set_uv(Vector2(u0, 0.0)); rst.add_vertex(l0)
+				rst.set_normal(Vector3.UP); rst.set_uv(Vector2(u1, 0.0)); rst.add_vertex(l1)
+				rst.set_normal(Vector3.UP); rst.set_uv(Vector2(u1, 1.0)); rst.add_vertex(r1)
+				rst.set_normal(Vector3.UP); rst.set_uv(Vector2(u0, 0.0)); rst.add_vertex(l0)
+				rst.set_normal(Vector3.UP); rst.set_uv(Vector2(u1, 1.0)); rst.add_vertex(r1)
+				rst.set_normal(Vector3.UP); rst.set_uv(Vector2(u0, 1.0)); rst.add_vertex(r0)
+			var rmi := MeshInstance3D.new()
+			rmi.name = str(side_cfg["name"])
+			rmi.mesh = rst.commit()
+			rmi.material_override = wmat
+			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			horizon_root.add_child(rmi)
+
+	# Populate lush distant continuing forest & meadow vista outside Sunmeadow's cliffs (off roads & off river!)
+	_spawn_distant_horizon_woods(horizon_root, {
+		"seed": 41029,
+		"inner_rect": Rect2(-47.5, -42.5, 95.0, 81.5),
+		"outer_rect": Rect2(-74.0, -68.0, 148.0, 132.0),
+		"clear_x_roads": [Vector2(0.75, 4.8)], # Keep North road (x=-1.1..2.6) wide open!
+		"clear_z_roads": [Vector2(-0.82, 4.8)], # Keep West & East roads (z=-2.6..1.1) wide open!
+		"west_river_z": 17.1,
+		"east_river_z": 12.0,
+		"height_fn": Callable(self, "_sample_sunmeadow_horizon_y"),
+	})
+
+func _lookup_edge_h(tbl: Dictionary, coord: float, fallback: float) -> float:
+	var k := int(round(coord))
+	if tbl.has(k):
+		return float(tbl[k])
+	for d in [1, -1, 2, -2]:
+		if tbl.has(k + d):
+			return float(tbl[k + d])
+	return fallback
+
+func _sample_sunmeadow_horizon_y_exact(wx: float, wz: float, west_h: Dictionary, east_h: Dictionary, north_h: Dictionary, south_h: Dictionary) -> float:
+	var clamped_x := clampf(wx, -48.0, 48.0)
+	var clamped_z := clampf(wz, -42.0, 38.0)
+	var base_h := _sample_ground_y(clamped_x, clamped_z)
+	if wx <= -46.0 and wz >= -42.0 and wz <= 38.0:
+		base_h = _lookup_edge_h(west_h, wz, base_h)
+	elif wx >= 46.0 and wz >= -42.0 and wz <= 38.0:
+		base_h = _lookup_edge_h(east_h, wz, base_h)
+	elif wz <= -40.0 and wx >= -48.0 and wx <= 48.0:
+		base_h = _lookup_edge_h(north_h, wx, base_h)
+	elif wz >= 36.0 and wx >= -48.0 and wx <= 48.0:
+		base_h = _lookup_edge_h(south_h, wx, base_h)
+	elif wx < -48.0 and wz < -42.0:
+		base_h = _lookup_edge_h(west_h, -42.0, base_h)
+	elif wx > 48.0 and wz < -42.0:
+		base_h = _lookup_edge_h(east_h, -42.0, base_h)
+	elif wx < -48.0 and wz > 38.0:
+		base_h = _lookup_edge_h(west_h, 38.0, base_h)
+	elif wx > 48.0 and wz > 38.0:
+		base_h = _lookup_edge_h(east_h, 38.0, base_h)
+
+	if wx < -48.0:
+		var rdist_w := absf(wz - lerpf(16.9, 17.5, clampf((-48.0 - wx) / 38.0, 0.0, 1.0)))
+		if rdist_w < 3.6:
+			base_h = lerpf(base_h, -1.35, smoothstep(3.6, 2.0, rdist_w))
+	elif wx > 48.0:
+		var rdist_e := absf(wz - lerpf(11.9, 12.2, clampf((wx - 48.0) / 38.0, 0.0, 1.0)))
+		if rdist_e < 3.6:
+			base_h = lerpf(base_h, -1.35, smoothstep(3.6, 2.0, rdist_e))
+	return base_h
+
+func _sample_sunmeadow_horizon_y(wx: float, wz: float) -> float:
+	# Matches Sunmeadow's exact north hillside at z <= -42 while continuing smoothly into distant rolling land & carving the E/W riverbed!
+	var clamped_x := clampf(wx, -48.0, 48.0)
+	var clamped_z := clampf(wz, -42.0, 38.0)
+	var base_h := _sample_ground_y(clamped_x, clamped_z)
+	if wz < -42.0:
+		# Continue the northern valley gently beyond -42 (keeping the northern road corridor level & natural!)
+		var beyond_n := clampf((-42.0 - wz) / 28.0, 0.0, 1.0)
+		var road_carve := smoothstep(3.2, 11.5, absf(wx - 0.75))
+		base_h = maxf(0.0, base_h - beyond_n * 0.45 * (1.0 - road_carve) + sin(wx * 0.09 + wz * 0.08) * 0.45 * beyond_n)
+	if wx < -48.0:
+		var rdist_w := absf(wz - lerpf(16.9, 17.5, clampf((-48.0 - wx) / 38.0, 0.0, 1.0)))
+		if rdist_w < 3.6:
+			base_h = lerpf(base_h, -1.35, smoothstep(3.6, 2.0, rdist_w))
+	elif wx > 48.0:
+		var rdist_e := absf(wz - lerpf(11.9, 12.2, clampf((wx - 48.0) / 38.0, 0.0, 1.0)))
+		if rdist_e < 3.6:
+			base_h = lerpf(base_h, -1.35, smoothstep(3.6, 2.0, rdist_e))
+	return base_h
+
+func _horizon_grid_normal(heights: PackedFloat32Array, nx: int, nz: int, ix: int, iz: int, step: float) -> Vector3:
+	var xm := maxi(0, ix - 1)
+	var xp := mini(nx, ix + 1)
+	var zm := maxi(0, iz - 1)
+	var zp := mini(nz, iz + 1)
+	var hl := heights[iz * (nx + 1) + xm]
+	var hr := heights[iz * (nx + 1) + xp]
+	var hd := heights[zm * (nx + 1) + ix]
+	var hu := heights[zp * (nx + 1) + ix]
+	var dx := (hr - hl) / maxf(0.01, float(xp - xm) * step)
+	var dz := (hu - hd) / maxf(0.01, float(zp - zm) * step)
+	return Vector3(-dx, 1.0, -dz).normalized()
+
+func _spawn_distant_horizon_woods(parent: Node3D, cfg: Dictionary) -> void:
+	# Reusable visual-only distant woodland backdrop placed BEYOND the playable cliff borders & gatehouses
+	# so every zone looks like natural continuous land stretching seamlessly into the next route!
+	var inner_r: Rect2 = cfg.get("inner_rect", Rect2(-46.0, -46.0, 92.0, 92.0))
+	var outer_r: Rect2 = cfg.get("outer_rect", Rect2(-74.0, -72.0, 148.0, 144.0))
+	var clear_x: Array = cfg.get("clear_x_roads", [])
+	var clear_z: Array = cfg.get("clear_z_roads", [])
+	var w_rz: float = float(cfg.get("west_river_z", -9999.0))
+	var e_rz: float = float(cfg.get("east_river_z", -9999.0))
+	var h_fn: Callable = cfg.get("height_fn", Callable(self, "_sample_ground_y"))
+
+	var tex_birch := GameState.load_crisp_tex("res://assets/sprites/prop-tree-birch-25d.png")
+	var tex_oak := GameState.load_crisp_tex("res://assets/sprites/prop-oak-25d.png")
+	var tex_pine := GameState.load_crisp_tex("res://assets/sprites/prop-pine-25d.png")
+	var tex_willow := GameState.load_crisp_tex("res://assets/sprites/prop-tree-willow-25d.png")
+	var tex_grass := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass.png")
+	var tex_fern := GameState.load_crisp_tex("res://assets/sprites/prop-wild-ferns.png")
+	var tex_boulder := GameState.load_crisp_tex("res://assets/sprites/prop-boulder.png")
+	if tex_birch == null:
+		return
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(cfg.get("seed", 55101))
+	var placed: Array[Vector2] = []
+
+	# 1. Natural Distant Woodland Trees (Birch-dominant with Oaks, Pines & riverside Willows!)
+	for _attempt in range(340):
+		var rx := rng.randf_range(outer_r.position.x, outer_r.end.x)
+		var rz := rng.randf_range(outer_r.position.y, outer_r.end.y)
+		if inner_r.has_point(Vector2(rx, rz)):
+			continue
+		# Keep continuing North/South & East/West dirt road corridors 100% open & scenic!
+		var blocked := false
+		for cx_info in clear_x:
+			var cv: Vector2 = cx_info
+			if absf(rx - cv.x) < cv.y and (rz < inner_r.position.y or rz > inner_r.end.y):
+				blocked = true; break
+		if blocked:
+			continue
+		for cz_info in clear_z:
+			var cv: Vector2 = cz_info
+			if absf(rz - cv.x) < cv.y and (rx < inner_r.position.x or rx > inner_r.end.x):
+				blocked = true; break
+		if blocked:
+			continue
+		# Keep distant continuing river channel clear!
+		var near_river := false
+		if rx < inner_r.position.x and w_rz > -9000.0:
+			var rd := absf(rz - w_rz)
+			if rd < 5.0:
+				continue
+			near_river = (rd < 9.5)
+		elif rx > inner_r.end.x and e_rz > -9000.0:
+			var rd := absf(rz - e_rz)
+			if rd < 5.0:
+				continue
+			near_river = (rd < 9.5)
+
+		var pos2 := Vector2(rx, rz)
+		var too_close := false
+		for prev in placed:
+			if pos2.distance_to(prev) < 5.2:
+				too_close = true; break
+		if too_close:
+			continue
+		placed.append(pos2)
+
+		var roll := rng.randf()
+		var ttex: Texture2D = tex_birch
+		var wh := rng.randf_range(6.4, 7.6)
+		if near_river and tex_willow != null and roll < 0.45:
+			ttex = tex_willow; wh = rng.randf_range(7.0, 7.8)
+		elif roll < 0.62:
+			ttex = tex_birch; wh = rng.randf_range(6.4, 7.4)
+		elif roll < 0.82 and tex_oak != null:
+			ttex = tex_oak; wh = rng.randf_range(7.2, 8.2)
+		elif tex_pine != null:
+			ttex = tex_pine; wh = rng.randf_range(7.6, 8.8)
+
+		var gy: float = float(h_fn.call(rx, rz))
+		var sp := Sprite3D.new()
+		sp.texture = ttex
+		sp.centered = false
+		sp.pixel_size = wh / maxf(1.0, float(ttex.get_height()))
+		sp.offset = Vector2(-float(ttex.get_width()) * 0.5, 0.0)
+		sp.flip_h = (rng.randf() < 0.5)
+		sp.position = Vector3(rx, gy - 0.20, rz)
+		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		sp.shaded = true
+		sp.double_sided = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.alpha_scissor_threshold = 0.40
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		var dim := rng.randf_range(0.88, 0.98)
+		sp.modulate = Color(dim, dim * 0.97, dim * 0.90, 1.0)
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		parent.add_child(sp)
+
+	# 2. Natural Distant Ground Scatter (Grass tufts, Ferns & Mossy Rocks along the distant continuing roads!)
+	for _gi in range(180):
+		var rx := rng.randf_range(outer_r.position.x + 2.0, outer_r.end.x - 2.0)
+		var rz := rng.randf_range(outer_r.position.y + 2.0, outer_r.end.y - 2.0)
+		if inner_r.has_point(Vector2(rx, rz)):
+			continue
+		var on_road := false
+		for cx_info in clear_x:
+			var cv: Vector2 = cx_info
+			if absf(rx - cv.x) < (cv.y - 1.2) and (rz < inner_r.position.y or rz > inner_r.end.y):
+				on_road = true; break
+		for cz_info in clear_z:
+			var cv: Vector2 = cz_info
+			if absf(rz - cv.x) < (cv.y - 1.2) and (rx < inner_r.position.x or rx > inner_r.end.x):
+				on_road = true; break
+		if on_road:
+			continue
+		if (rx < inner_r.position.x and w_rz > -9000.0 and absf(rz - w_rz) < 4.5) or (rx > inner_r.end.x and e_rz > -9000.0 and absf(rz - e_rz) < 4.5):
+			continue
+		var r2 := rng.randf()
+		var dtex: Texture2D = tex_grass if (r2 < 0.55 and tex_grass != null) else (tex_fern if (r2 < 0.85 and tex_fern != null) else tex_boulder)
+		if dtex == null:
+			continue
+		var gy: float = float(h_fn.call(rx, rz))
+		var dh := rng.randf_range(0.95, 1.45)
+		var dsp := Sprite3D.new()
+		dsp.texture = dtex
+		dsp.centered = false
+		dsp.pixel_size = dh / maxf(1.0, float(dtex.get_height()))
+		dsp.offset = Vector2(-float(dtex.get_width()) * 0.5, 0.0)
+		dsp.flip_h = (rng.randf() < 0.5)
+		dsp.position = Vector3(rx, gy - 0.05, rz)
+		dsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		dsp.shaded = true
+		dsp.double_sided = true
+		dsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		dsp.alpha_scissor_threshold = 0.38
+		dsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		dsp.modulate = Color(0.92, 0.94, 0.86, 1.0)
+		dsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(dsp)
 
 func _spawn_sunmeadow_north_trailhead() -> void:
 	var props_root := get_node_or_null("VillageProps")
@@ -681,27 +1185,10 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 		holder.add_child(sp)
 
 	# HYBRID OPTION 4: Grand Stone-and-Timber Village Gatehouse Archway + Natural Layered Mossy Stone Cliff Ridges!
-	# Zero unchoppable vista trees & zero mismatched road seams — Sunmeadow sits nestled in a cozy rocky valley!
+	# Continuous terrain, continuing dirt road & lush distant woodland beyond the cliffs handled seamlessly by _build_sunmeadow_seamless_horizon()!
 	var border_root := Node3D.new()
 	border_root.name = "NorthCliffGateBorder"
 	add_child(border_root)
-
-	# Continuous lush meadow skirt tucked cleanly behind the cliff walls so no blue void ever peeks above the ridge!
-	var skirt := MeshInstance3D.new()
-	var sk_pm := PlaneMesh.new()
-	sk_pm.size = Vector2(124.0, 32.0)
-	skirt.mesh = sk_pm
-	var sk_mat := StandardMaterial3D.new()
-	sk_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-meadow-grass.jpg")
-	sk_mat.albedo_color = Color(0.62, 0.74, 0.46)
-	sk_mat.uv1_scale = Vector3(15.0, 4.5, 1.0)
-	sk_mat.roughness = 0.96
-	sk_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	skirt.material_override = sk_mat
-	skirt.position = Vector3(0.0, _sample_ground_y(0.0, -42.0) - 0.15, -54.0)
-	skirt.rotation_degrees = Vector3(5.0, 0.0, 0.0)
-	skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	border_root.add_child(skirt)
 
 	# Grand Sunmeadow North Gatehouse Archway straddling the northern dirt road dead-center at (-0.2, -36.4)!
 	var gate_xz := Vector2(-0.2, -36.4)
@@ -761,50 +1248,19 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 	if props_root == null:
 		return
 
+	# 1. Build Sunmeadow's continuous extended terrain ring, extended river & lush distant woodland on ALL 4 sides!
+	_build_sunmeadow_seamless_horizon()
+
 	var border_root := Node3D.new()
 	border_root.name = "EastWestCliffGateBorders"
 	add_child(border_root)
 
-	# Continuous lush meadow skirts + continuing dirt road strips tucked cleanly past Sunmeadow's +-48 terrain rim
-	# so the dirt road flows naturally out through BOTH West & East Gatehouses with ZERO abrupt cutoff edge!
-	var sk_mat := StandardMaterial3D.new()
-	sk_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-meadow-grass.jpg")
-	sk_mat.albedo_color = Color(0.86, 0.90, 0.72)
-	sk_mat.uv1_scale = Vector3(5.0, 14.0, 1.0)
-	sk_mat.roughness = 0.96
-	sk_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var road_ext_mat := StandardMaterial3D.new()
-	road_ext_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-trodden-earth.jpg")
-	road_ext_mat.albedo_color = Color(0.76, 0.66, 0.54)
-	road_ext_mat.uv1_scale = Vector3(3.2, 1.0, 1.0)
-	road_ext_mat.roughness = 0.95
-	road_ext_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	for side_dir in [-1.0, 1.0]:
-		var sdir: float = float(side_dir)
-		var skirt := MeshInstance3D.new()
-		var sk_pm := PlaneMesh.new()
-		sk_pm.size = Vector2(36.0, 118.0)
-		skirt.mesh = sk_pm
-		skirt.material_override = sk_mat
-		skirt.position = Vector3(sdir * 65.8, -0.03, -2.0)
-		skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		border_root.add_child(skirt)
-
-		var rd_ext := MeshInstance3D.new()
-		var rd_pm := PlaneMesh.new()
-		rd_pm.size = Vector2(22.0, 4.4)
-		rd_ext.mesh = rd_pm
-		rd_ext.material_override = road_ext_mat
-		rd_ext.position = Vector3(sdir * 58.6, -0.01, 1.75)
-		rd_ext.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		border_root.add_child(rd_ext)
-
-	# 2. West Gatehouse Archway (-> Route 2: Willowmist Riverway) + Rustic Trailhead Signpost
-	var west_gate_xz := Vector2(-41.8, 1.7)
+	# 2. True 3D Straight West Gatehouse Archway dead-center on Sunmeadow's West road (z = -0.75) -> Route 2!
+	var west_gate_xz := Vector2(-41.6, -0.75)
 	_spawn_side_gatehouse_arch(props_root, "SunmeadowWestGatehouse", west_gate_xz, 9.0, true)
 	var sign_tex := GameState.load_crisp_tex("res://assets/sprites/prop-signpost.png")
 	if sign_tex != null:
-		var wsign_xz := Vector2(-38.0, -1.4)
+		var wsign_xz := Vector2(-37.6, -3.6)
 		var wh := Node3D.new()
 		wh.name = "WestTrailheadSignpost"
 		wh.position = Vector3(wsign_xz.x, _sample_ground_y(wsign_xz.x, wsign_xz.y), wsign_xz.y)
@@ -826,7 +1282,7 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		wsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		wh.add_child(wsp)
 
-		var esign_xz := Vector2(38.6, -1.4)
+		var esign_xz := Vector2(38.0, -3.7)
 		var eh := Node3D.new()
 		eh.name = "EastTrailheadSignpost"
 		eh.position = Vector3(esign_xz.x, _sample_ground_y(esign_xz.x, esign_xz.y), esign_xz.y)
@@ -847,21 +1303,19 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		esp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		eh.add_child(esp)
 
-	# 3. East Gatehouse Archway (-> Route 3: Amberleaf Foothills) — cleanly east of Pip's & Fern's cottages!
-	var east_gate_xz := Vector2(42.4, 1.8)
+	# 3. True 3D Straight East Gatehouse Archway dead-center on Sunmeadow's East road (z = -0.90) -> Route 3!
+	var east_gate_xz := Vector2(42.0, -0.90)
 	_spawn_side_gatehouse_arch(props_root, "SunmeadowEastGatehouse", east_gate_xz, 9.0, false)
 
-	# 4. Double-layered Natural Mossy Stone Cliff Ridges along BOTH West & East borders (completely disguising the +-48 terrain rim!)
-	var west_cliff_zs: Array[float] = [-31.0, -20.5, -9.5, 9.8, 30.5]
+	# 4. Natural Mossy Cliff Bluffs flanking West & East borders — pulled well clear of both roads AND riverbanks!
+	var west_cliff_zs: Array[float] = [-31.0, -20.5, -10.5, 8.2, 27.5]
 	for wi in range(west_cliff_zs.size()):
 		var wz: float = west_cliff_zs[wi]
-		_spawn_cliff_ridge_segment(border_root, "SunmeadowWestCliff_%02d" % wi, Vector2(-46.5 + (0.5 if (wi % 2 == 0) else -0.5), wz), 6.0, (wi % 2 == 1), Color(0.97, 0.95, 0.89, 1.0))
-		_spawn_cliff_ridge_segment(border_root, "SunmeadowWestCliffBack_%02d" % wi, Vector2(-50.5, wz - 3.0), 6.6, (wi % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
-	var east_cliff_zs: Array[float] = [-31.0, -20.5, -9.5, 9.5, 29.5]
+		_spawn_cliff_ridge_segment(border_root, "SunmeadowWestCliff_%02d" % wi, Vector2(-47.2 + (0.6 if (wi % 2 == 0) else -0.5), wz), 5.8, (wi % 2 == 1), Color(0.97, 0.95, 0.89, 1.0))
+	var east_cliff_zs: Array[float] = [-31.0, -20.5, -10.5, 22.8, 32.0]
 	for ei in range(east_cliff_zs.size()):
 		var ez: float = east_cliff_zs[ei]
-		_spawn_cliff_ridge_segment(border_root, "SunmeadowEastCliff_%02d" % ei, Vector2(46.8 + (-0.5 if (ei % 2 == 0) else 0.5), ez), 6.0, (ei % 2 == 0), Color(0.97, 0.95, 0.89, 1.0))
-		_spawn_cliff_ridge_segment(border_root, "SunmeadowEastCliffBack_%02d" % ei, Vector2(50.8, ez - 3.0), 6.6, (ei % 2 == 1), Color(0.91, 0.92, 0.86, 1.0))
+		_spawn_cliff_ridge_segment(border_root, "SunmeadowEastCliff_%02d" % ei, Vector2(47.2 + (-0.6 if (ei % 2 == 0) else 0.5), ez), 5.8, (ei % 2 == 0), Color(0.97, 0.95, 0.89, 1.0))
 
 	# 5. Register clickable West & East Gatehouses + Trailhead Signposts (Quest-Gate-Ready!)
 	player.interactables.append({
@@ -869,9 +1323,9 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		"id": "sunmeadow_west_gate_arch",
 		"label": "Pass Through West Gate -> Route 2: Willowmist Riverway",
 		"pos_xz": west_gate_xz,
-		"walk_xz": Vector2(-40.2, 1.7),
+		"walk_xz": Vector2(-39.8, -0.75),
 		"ring_xz": west_gate_xz,
-		"click_radius": 3.5,
+		"click_radius": 3.6,
 		"target_zone": "route2_willowmist_riverway",
 		"spawn_pos": Vector3(37.6, 0.0, 1.8),
 		"facing": "west",
@@ -880,9 +1334,9 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		"kind": "zone_gate",
 		"id": "sunmeadow_west_gate_sign",
 		"label": "Travel West -> Route 2: Willowmist Riverway",
-		"pos_xz": Vector2(-38.0, -1.4),
-		"walk_xz": Vector2(-38.0, 0.7),
-		"ring_xz": Vector2(-38.0, -1.4),
+		"pos_xz": Vector2(-37.6, -3.6),
+		"walk_xz": Vector2(-37.6, -1.2),
+		"ring_xz": Vector2(-37.6, -3.6),
 		"click_radius": 2.0,
 		"target_zone": "route2_willowmist_riverway",
 		"spawn_pos": Vector3(37.6, 0.0, 1.8),
@@ -893,9 +1347,9 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		"id": "sunmeadow_east_gate_arch",
 		"label": "Pass Through East Gate -> Route 3: Amberleaf Foothills",
 		"pos_xz": east_gate_xz,
-		"walk_xz": Vector2(40.8, 1.8),
+		"walk_xz": Vector2(40.2, -0.90),
 		"ring_xz": east_gate_xz,
-		"click_radius": 3.5,
+		"click_radius": 3.6,
 		"target_zone": "route3_amberleaf_foothills",
 		"spawn_pos": Vector3(-37.6, 0.0, 1.8),
 		"facing": "east",
@@ -904,9 +1358,9 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		"kind": "zone_gate",
 		"id": "sunmeadow_east_gate_sign",
 		"label": "Travel East -> Route 3: Amberleaf Foothills",
-		"pos_xz": Vector2(38.6, -1.4),
-		"walk_xz": Vector2(38.6, 0.7),
-		"ring_xz": Vector2(38.6, -1.4),
+		"pos_xz": Vector2(38.0, -3.7),
+		"walk_xz": Vector2(38.0, -1.3),
+		"ring_xz": Vector2(38.0, -3.7),
 		"click_radius": 2.0,
 		"target_zone": "route3_amberleaf_foothills",
 		"spawn_pos": Vector3(-37.6, 0.0, 1.8),
@@ -2960,6 +3414,7 @@ func _process(delta: float) -> void:
 	_update_occlusion_fade(delta)
 	_update_tall_grass_sway(delta, t)
 	_update_ambient_wildlife(delta, t)
+	_update_woodland_fauna(delta, t)
 	_update_magical_tree_fx(t)
 
 	# Seamless Village <-> Wilderness BGM transition + occasional daytime birdsong!
@@ -6389,3 +6844,298 @@ func _spawn_cooking_burst_fx(pos_xz: Vector2, tint_col: Color, is_smoke: bool) -
 		if is_instance_valid(p):
 			p.queue_free()
 	)
+
+# ==============================================================================
+# NATURAL WOODLAND WILDLIFE (Wandering Rabbits & Deer on Routes — Hunting-Ready!)
+# ==============================================================================
+func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[Vector2]) -> void:
+	_woodland_fauna.clear()
+	if _is_sunmeadow_village():
+		return
+	var fauna_root := Node3D.new()
+	fauna_root.name = "WoodlandFauna"
+	add_child(fauna_root)
+
+	_tex_rabbit_idle = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-idle.png")
+	_tex_rabbit_hop = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-hop-sheet.png")
+	_tex_deer_stand = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-stand.png")
+	_tex_deer_graze = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-graze.png")
+	_tex_deer_walk = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-walk-sheet.png")
+
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 94107 + _get_zone_id().hash()
+
+	# 1. Spawn Wild Cottontail Rabbits (sparse, natural woodland warrens!)
+	if _tex_rabbit_idle != null:
+		for ri in range(rabbit_homes.size()):
+			var home: Vector2 = rabbit_homes[ri]
+			var gy := _sample_ground_y(home.x, home.y)
+			var holder := Node3D.new()
+			holder.name = "WoodlandRabbit_%02d" % ri
+			holder.position = Vector3(home.x, gy, home.y)
+			fauna_root.add_child(holder)
+
+			var sp := Sprite3D.new()
+			sp.name = "Sprite"
+			sp.texture = _tex_rabbit_idle
+			sp.centered = false
+			sp.pixel_size = 0.86 / 256.0
+			sp.offset = Vector2(-128.0, 0.0)
+			sp.position = Vector3(0.0, -0.02, 0.0)
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.flip_h = (rng.randf() < 0.5)
+			sp.shaded = true
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.alpha_scissor_threshold = 0.38
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			sp.modulate = Color(1.0, 0.97, 0.92, 1.0)
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			holder.add_child(sp)
+
+			if ao_tex != null:
+				var ao := MeshInstance3D.new()
+				var pm := PlaneMesh.new(); pm.size = Vector2(0.58, 0.34)
+				ao.mesh = pm
+				var smat := StandardMaterial3D.new()
+				smat.albedo_texture = ao_tex
+				smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+				ao.material_override = smat
+				ao.position = Vector3(0.0, 0.02, 0.0)
+				ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(ao)
+
+			_woodland_fauna.append({
+				"id": "%s_rabbit_%02d" % [_get_zone_id(), ri],
+				"species": "rabbit",
+				"node": holder,
+				"sprite": sp,
+				"home": home,
+				"pos": home,
+				"target": home,
+				"roam_r": 7.5,
+				"state": "idle",
+				"timer": rng.randf_range(1.8, 5.5),
+				"walk_phase": rng.randf_range(0.0, 4.0),
+				"facing_left": sp.flip_h,
+				"flee_cd": 0.0,
+				"base_h": 0.86,
+			})
+
+	# 2. Spawn Woodland White-Tailed Deer (sparse, calm grazers!)
+	if _tex_deer_stand != null:
+		for di in range(deer_homes.size()):
+			var home: Vector2 = deer_homes[di]
+			var gy := _sample_ground_y(home.x, home.y)
+			var holder := Node3D.new()
+			holder.name = "WoodlandDeer_%02d" % di
+			holder.position = Vector3(home.x, gy, home.y)
+			fauna_root.add_child(holder)
+
+			var sp := Sprite3D.new()
+			sp.name = "Sprite"
+			sp.texture = _tex_deer_stand
+			sp.centered = false
+			sp.pixel_size = 2.28 / 384.0
+			sp.offset = Vector2(-192.0, 0.0)
+			sp.position = Vector3(0.0, -0.04, 0.0)
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.flip_h = (rng.randf() < 0.5)
+			sp.shaded = true
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.alpha_scissor_threshold = 0.38
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			sp.modulate = Color(1.0, 0.97, 0.92, 1.0)
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			holder.add_child(sp)
+
+			if ao_tex != null:
+				var ao := MeshInstance3D.new()
+				var pm := PlaneMesh.new(); pm.size = Vector2(1.45, 0.72)
+				ao.mesh = pm
+				var smat := StandardMaterial3D.new()
+				smat.albedo_texture = ao_tex
+				smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+				ao.material_override = smat
+				ao.position = Vector3(0.0, 0.025, 0.0)
+				ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(ao)
+
+			var init_st := "graze" if (di % 2 == 1 and _tex_deer_graze != null) else "stand"
+			var entry := {
+				"id": "%s_deer_%02d" % [_get_zone_id(), di],
+				"species": "deer",
+				"node": holder,
+				"sprite": sp,
+				"home": home,
+				"pos": home,
+				"target": home,
+				"roam_r": 10.5,
+				"state": init_st,
+				"timer": rng.randf_range(3.5, 7.5),
+				"walk_phase": rng.randf_range(0.0, 4.0),
+				"facing_left": sp.flip_h,
+				"flee_cd": 0.0,
+				"base_h": 2.28,
+			}
+			_fauna_apply_pose(entry, init_st, 0)
+			_woodland_fauna.append(entry)
+
+func _fauna_apply_pose(f: Dictionary, pose: String, frame_idx: int) -> void:
+	var sp: Sprite3D = f["sprite"]
+	if sp == null or not is_instance_valid(sp):
+		return
+	var is_rabbit: bool = (str(f["species"]) == "rabbit")
+	var cell: float = 256.0 if is_rabbit else 384.0
+	var base_h: float = float(f["base_h"])
+	sp.flip_h = bool(f["facing_left"])
+
+	if is_rabbit:
+		if (pose == "hop" or pose == "flee") and _tex_rabbit_hop != null:
+			if sp.texture != _tex_rabbit_hop:
+				sp.texture = _tex_rabbit_hop
+			sp.region_enabled = true
+			sp.region_rect = Rect2(float(frame_idx % 4) * cell, 0.0, cell, cell)
+			sp.pixel_size = base_h / cell
+			sp.offset = Vector2(-cell * 0.5, 0.0)
+		else:
+			if sp.texture != _tex_rabbit_idle and _tex_rabbit_idle != null:
+				sp.texture = _tex_rabbit_idle
+			sp.region_enabled = false
+			sp.pixel_size = base_h / cell
+			sp.offset = Vector2(-cell * 0.5, 0.0)
+	else:
+		if (pose == "walk" or pose == "flee") and _tex_deer_walk != null:
+			if sp.texture != _tex_deer_walk:
+				sp.texture = _tex_deer_walk
+			sp.region_enabled = true
+			sp.region_rect = Rect2(float(frame_idx % 4) * cell, 0.0, cell, cell)
+			sp.pixel_size = base_h / cell
+			sp.offset = Vector2(-cell * 0.5, 0.0)
+		elif pose == "graze" and _tex_deer_graze != null:
+			if sp.texture != _tex_deer_graze:
+				sp.texture = _tex_deer_graze
+			sp.region_enabled = false
+			sp.pixel_size = base_h / cell
+			sp.offset = Vector2(-cell * 0.5, 0.0)
+		else:
+			if sp.texture != _tex_deer_stand and _tex_deer_stand != null:
+				sp.texture = _tex_deer_stand
+			sp.region_enabled = false
+			sp.pixel_size = base_h / cell
+			sp.offset = Vector2(-cell * 0.5, 0.0)
+
+func _pick_safe_fauna_target(origin: Vector2, home: Vector2, roam_r: float, flee_from: Vector2 = Vector2(9999.0, 9999.0)) -> Vector2:
+	var best := origin
+	var best_score := -1e9
+	for _try in range(14):
+		var ang := randf_range(0.0, TAU)
+		var dist := randf_range(3.2, roam_r)
+		var cand := (origin if flee_from.x < 9000.0 else home) + Vector2(cos(ang) * dist, sin(ang) * dist)
+		cand.x = clampf(cand.x, -38.5, 38.5)
+		cand.y = clampf(cand.y, -38.5, 38.5)
+		if pathfinder != null and pathfinder.has_method("is_walkable_xz") and not pathfinder.is_walkable_xz(cand.x, cand.y):
+			continue
+		var score := -cand.distance_to(home) * 0.35
+		if flee_from.x < 9000.0:
+			score += cand.distance_to(flee_from) * 2.2
+		if score > best_score:
+			best_score = score
+			best = cand
+	return best
+
+func _update_woodland_fauna(delta: float, _t: float) -> void:
+	if _woodland_fauna.is_empty():
+		return
+	var p_xz := Vector2(9999.0, 9999.0)
+	if player != null and is_instance_valid(player):
+		p_xz = Vector2(player.global_position.x, player.global_position.z)
+
+	for f in _woodland_fauna:
+		var holder: Node3D = f["node"]
+		if holder == null or not is_instance_valid(holder):
+			continue
+		var is_rabbit: bool = (str(f["species"]) == "rabbit")
+		var pos: Vector2 = f["pos"]
+		var home: Vector2 = f["home"]
+		var st: String = str(f["state"])
+		var flee_cd: float = maxf(0.0, float(f["flee_cd"]) - delta)
+		f["flee_cd"] = flee_cd
+
+		# Natural gentle shyness: if the hero walks close, rabbits scamper & deer trot away gracefully!
+		var spook_r := 4.0 if is_rabbit else 5.2
+		if st != "flee" and flee_cd <= 0.0 and pos.distance_to(p_xz) < spook_r:
+			f["state"] = "flee"
+			f["target"] = _pick_safe_fauna_target(pos, home, 8.5 if is_rabbit else 11.5, p_xz)
+			f["timer"] = 3.2
+			f["flee_cd"] = 6.5
+			st = "flee"
+
+		if st == "hop" or st == "walk" or st == "flee":
+			var tgt: Vector2 = f["target"]
+			var to_t := tgt - pos
+			var dist := to_t.length()
+			var spd := (4.3 if st == "flee" else 2.25) if is_rabbit else (3.75 if st == "flee" else 1.40)
+			if dist < 0.25 or float(f["timer"]) <= 0.0:
+				var next_st := "idle" if is_rabbit else ("graze" if randf() < 0.60 else "stand")
+				f["state"] = next_st
+				f["timer"] = randf_range(2.6, 6.2) if is_rabbit else randf_range(4.2, 8.8)
+				_fauna_apply_pose(f, next_st, 0)
+			else:
+				var dir := to_t / dist
+				var step := minf(dist, spd * delta)
+				var cand := pos + dir * step
+				if pathfinder != null and pathfinder.has_method("is_water_xz") and pathfinder.is_water_xz(cand.x, cand.y):
+					f["state"] = "idle" if is_rabbit else "stand"
+					f["timer"] = 2.0
+					_fauna_apply_pose(f, str(f["state"]), 0)
+				else:
+					pos = cand
+					f["pos"] = pos
+					if absf(dir.x) > 0.08:
+						f["facing_left"] = (dir.x < 0.0)
+					var anim_fps := (10.5 if st == "flee" else 7.5) if is_rabbit else (9.0 if st == "flee" else 5.4)
+					var wph := float(f["walk_phase"]) + delta * anim_fps
+					f["walk_phase"] = wph
+					f["timer"] = float(f["timer"]) - delta
+					_fauna_apply_pose(f, st, int(wph) % 4)
+		else:
+			f["timer"] = float(f["timer"]) - delta
+			if float(f["timer"]) <= 0.0:
+				var roll := randf()
+				if is_rabbit:
+					if roll < 0.65:
+						f["state"] = "hop"
+						f["target"] = _pick_safe_fauna_target(pos, home, float(f["roam_r"]))
+						f["timer"] = 4.5
+					else:
+						# Cute natural ear-perk / turn around while resting
+						f["facing_left"] = not bool(f["facing_left"])
+						f["timer"] = randf_range(2.0, 4.5)
+						_fauna_apply_pose(f, "idle", 0)
+				else:
+					if roll < 0.42:
+						f["state"] = "walk"
+						f["target"] = _pick_safe_fauna_target(pos, home, float(f["roam_r"]))
+						f["timer"] = 6.5
+					elif roll < 0.78:
+						f["state"] = "graze"
+						f["timer"] = randf_range(5.0, 9.5)
+						_fauna_apply_pose(f, "graze", 0)
+					else:
+						f["state"] = "stand"
+						if randf() < 0.5:
+							f["facing_left"] = not bool(f["facing_left"])
+						f["timer"] = randf_range(3.0, 6.0)
+						_fauna_apply_pose(f, "stand", 0)
+
+		var gy := _sample_ground_y(pos.x, pos.y)
+		holder.position = Vector3(pos.x, gy, pos.y)

@@ -17,7 +17,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 splat_uv = clamp((v_world_pos.xz - world_min) / world_size, vec2(0.001), vec2(0.999));
+	vec2 splat_uv = clamp((v_world_pos.xz - world_min) / world_size, vec2(0.014), vec2(0.986));
 	vec4 splat = texture(splat_map, splat_uv);
 
 	vec2 uv_grass = v_world_pos.xz * 0.13;

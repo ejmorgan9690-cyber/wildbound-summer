@@ -91,7 +91,7 @@ func _check_zone_gate_transitions() -> void:
 		return
 	# Walk East right through the East Gatehouse Archway -> Return smoothly to Sunmeadow Village!
 	if player.global_position.x >= 40.8 and absf(player.global_position.z - 1.8) <= 3.5:
-		_transition_to_zone("sunmeadow_village", Vector3(-38.0, 0.0, 1.7), "east")
+		_transition_to_zone("sunmeadow_village", Vector3(-37.8, 0.0, -0.75), "east")
 
 func _load_r2_splat() -> void:
 	if _r2_splat_img != null:
@@ -217,9 +217,9 @@ func _build_zone_geometry() -> void:
 	_build_r2_river_and_bridge()
 
 func _build_r2_terrain_mesh() -> void:
-	const MESH_MIN := -66.0
-	const MESH_SIZE := 132.0
-	const SUBDIV := 120
+	const MESH_MIN := -82.0
+	const MESH_SIZE := 164.0
+	const SUBDIV := 148
 	var step_x := MESH_SIZE / float(SUBDIV)
 	var step_z := MESH_SIZE / float(SUBDIV)
 
@@ -302,10 +302,10 @@ func _build_r2_river_and_bridge() -> void:
 	# 1. Animated Winding Willowmist River Surface Mesh following R2_RIVER_POINTS!
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const SEGS := 130
+	const SEGS := 168
 	const HALF_W := 3.85
-	var x_min := -60.0
-	var x_max := 60.0
+	var x_min := -84.0
+	var x_max := 84.0
 	var u_accum := 0.0
 	var prev_c := Vector2(x_min, _r2_river_z_at(x_min))
 
@@ -614,7 +614,7 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		"ring_xz": east_gate_xz,
 		"click_radius": 3.5,
 		"target_zone": "sunmeadow_village",
-		"spawn_pos": Vector3(-38.0, 0.0, 1.7),
+		"spawn_pos": Vector3(-37.8, 0.0, -0.75),
 		"facing": "east",
 	})
 	var east_sign_xz := Vector2(36.8, -1.6)
@@ -628,7 +628,7 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		"ring_xz": east_sign_xz,
 		"click_radius": 2.0,
 		"target_zone": "sunmeadow_village",
-		"spawn_pos": Vector3(-38.0, 0.0, 1.7),
+		"spawn_pos": Vector3(-37.8, 0.0, -0.75),
 		"facing": "east",
 	})
 	_spawn_r2_trail_lantern(props_root, "R2Lamp_East", Vector2(36.2, 5.2))
@@ -882,13 +882,23 @@ func _spawn_r2_timber_forest() -> void:
 			for bx in back_xs:
 				_spawn_cliff_ridge_segment(rim_root, "R2CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -47.8), 7.0, (int(bx) % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
 
-	# West & East Cliff Walls (hug both Gatehouses cleanly while leaving river channels open!)
-	var w_zs: Array[float] = [-35.0, -25.5, 8.0, 18.5, 29.0, 37.5]
+	# West & East Cliff Walls (pulled cleanly back from both Gatehouses & river openings!)
+	var w_zs: Array[float] = [-35.5, -26.5, 8.8, 19.2, 29.5, 38.0]
 	for wi in range(w_zs.size()):
-		_spawn_cliff_ridge_segment(rim_root, "R2Cliff_W_%02d" % wi, Vector2(-46.0 + (0.6 if (wi % 2 == 0) else -0.5), w_zs[wi]), 5.8, (wi % 2 == 1), Color(0.96, 0.94, 0.88, 1.0))
-	var e_zs: Array[float] = [-35.0, -23.0, -9.2, 10.5, 31.5, 38.0]
+		_spawn_cliff_ridge_segment(rim_root, "R2Cliff_W_%02d" % wi, Vector2(-46.8 + (0.6 if (wi % 2 == 0) else -0.5), w_zs[wi]), 5.8, (wi % 2 == 1), Color(0.96, 0.94, 0.88, 1.0))
+	var e_zs: Array[float] = [-35.5, -23.5, -10.5, 11.2, 31.5, 38.5]
 	for ei in range(e_zs.size()):
-		_spawn_cliff_ridge_segment(rim_root, "R2Cliff_E_%02d" % ei, Vector2(46.0 + (-0.6 if (ei % 2 == 0) else 0.5), e_zs[ei]), 5.8, (ei % 2 == 0), Color(0.96, 0.94, 0.88, 1.0))
+		_spawn_cliff_ridge_segment(rim_root, "R2Cliff_E_%02d" % ei, Vector2(46.8 + (-0.6 if (ei % 2 == 0) else 0.5), e_zs[ei]), 5.8, (ei % 2 == 0), Color(0.96, 0.94, 0.88, 1.0))
+
+	# Lush distant woodland & willow riverbank backdrop beyond ALL 4 borders!
+	_spawn_distant_horizon_woods(rim_root, {
+		"seed": 62041,
+		"inner_rect": Rect2(-46.5, -45.5, 93.0, 91.5),
+		"outer_rect": Rect2(-74.0, -72.0, 148.0, 144.0),
+		"clear_z_roads": [Vector2(1.8, 5.2), Vector2(-2.0, 5.2)],
+		"west_river_z": -16.0,
+		"east_river_z": 21.5,
+	})
 
 func _spawn_r2_harvest_nodes() -> void:
 	_harvest_nodes.clear()
@@ -1337,3 +1347,16 @@ func _init_r2_ambient_wildlife() -> void:
 
 	# 4. Leaping River Fish (uses VillagePathfinder's custom R2 river spline automatically!)
 	_fish_jump_timer = 2.4
+
+	# 5. Natural Wandering Riverside Rabbits & Deer (Wilderness-only — Hunting-ready!)
+	var r2_rabbits: Array[Vector2] = [
+		Vector2(26.5, -12.5),
+		Vector2(-8.5, -24.5),
+		Vector2(14.5, 25.5),
+		Vector2(-26.5, 23.5),
+	]
+	var r2_deer: Array[Vector2] = [
+		Vector2(11.5, -26.5),
+		Vector2(-25.5, -26.0),
+	]
+	_init_route_woodland_fauna(r2_rabbits, r2_deer)
