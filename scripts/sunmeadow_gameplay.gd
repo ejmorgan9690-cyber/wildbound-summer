@@ -1763,13 +1763,13 @@ func _ready() -> void:
 	hud.cook_batch_requested.connect(_on_cook_batch_requested)
 	GameState.state_changed.connect(func():
 		if _player_fish_active and not GameState.is_fishing_rod_equipped():
-			hud.stop_fishing("Stowed your Fishing Rod.")
+			hud.stop_fishing()
 		if not _active_chop_tree_id.is_empty() and not GameState.is_woodcutting_axe_equipped():
-			_stop_woodcutting("Stowed your Woodcutting Axe.")
+			_stop_woodcutting()
 		if not _active_harvest_node_id.is_empty() and not GameState.is_harvesting_sickle_equipped():
-			_stop_harvesting("Stowed your Forager's Sickle.")
+			_stop_harvesting()
 		if not _active_mining_spot_id.is_empty() and not GameState.is_mining_pickaxe_equipped():
-			_stop_mining("Stowed your Mining Pickaxe.")
+			_stop_mining()
 	)
 
 	# Build player fishing rig & populate zone-specific NPCs, nodes, foliage & wildlife!
@@ -3480,7 +3480,9 @@ func _update_dynamic_fishing_spots(delta: float, t: float) -> void:
 					_set_fish_spot_active(sp, false)
 					active_count -= 1
 					if is_player_here:
-						hud.stop_fishing("The rippling fish school moved on! Look for another active spot along the river.")
+						hud.stop_fishing()
+						if hud != null and hud.has_method("show_overhead_note"):
+							hud.show_overhead_note("Fish school moved", Color(0.66, 0.90, 1.0))
 					continue
 			# Animate twin phased concentric water ripples smoothly across the river surface!
 			var off: float = float(sp["phase_offset"])
@@ -4626,7 +4628,8 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 
 	if bool(tr["felled"]):
 		var rem := maxi(1, int(ceil(float(tr["respawn_at"]) - now_s)))
-		hud.show_toast("This %s stump is regrowing (%s remaining) — try another tree nearby!" % [str(def["name"]), _fmt_respawn_duration(rem)])
+		if hud != null and hud.has_method("show_overhead_note"):
+			hud.show_overhead_note("Regrowing (%s)" % _fmt_respawn_duration(rem), Color(0.86, 0.82, 0.68))
 		return
 
 	if not GameState.has_any_woodcutting_axe():
@@ -4749,19 +4752,14 @@ func _process_woodcutting(delta: float) -> void:
 				GameState.add_item(bonus_id, 1)
 				AudioManager.pickup()
 				cache_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
+				if hud != null and hud.has_method("show_overhead_loot"):
+					hud.show_overhead_loot(bonus_id, 1, "Bonus: ")
 
 			var rem_logs := int(tr["logs_left"]) - 1
 			tr["logs_left"] = rem_logs
 			if rem_logs <= 0:
 				_fell_timber_tree(tr, cache_item_name)
 				return
-
-			if qty == 2 and not cache_item_name.is_empty():
-				hud.show_toast("Crisp Split (2x %s, +%d XP) & Forest Cache: %s!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty, cache_item_name])
-			elif not cache_item_name.is_empty():
-				hud.show_toast("Forest Cache! A %s tumbled from the %s branches!" % [cache_item_name, str(def["name"])])
-			elif qty == 2:
-				hud.show_toast("Crisp Split! Chopped 2x %s (+%d Woodcutting XP)!" % [str(GameState.ITEMS_DB[log_id]["name"]), xp_gain * qty])
 		else:
 			# Authentic OSRS rhythm: swing keeps going smoothly with zero nagging miss-toast!
 			_chop_dry_swings += 1
@@ -4835,10 +4833,7 @@ func _fell_timber_tree(tr: Dictionary, cache_item_name: String = "") -> void:
 
 	AudioManager.tree_fall()
 	_play_tree_shake_fx(str(tr["id"]), pos_xz, def.get("leaf_col", Color(0.38, 0.76, 0.26)))
-	var log_name := str(GameState.ITEMS_DB.get(str(def["log_id"]), {}).get("name", "Logs"))
-	var cache_tag := (" (+ Forest Cache: %s!)" % cache_item_name) if not cache_item_name.is_empty() else ""
-	var felled_msg := "Felled %s — chopped %d× %s!%s Regrows in %s." % [str(def["name"]), maxi(1, _chop_session_logs), log_name, cache_tag, _fmt_respawn_duration(int(def["respawn_s"]))]
-	_stop_woodcutting(felled_msg)
+	_stop_woodcutting()
 
 	if stump_sp != null and is_instance_valid(stump_sp):
 		stump_sp.visible = true
@@ -5177,7 +5172,8 @@ func _start_harvesting_node(node_id: String) -> void:
 
 	if bool(hn["depleted"]):
 		var rem := maxi(1, int(ceil(float(hn["respawn_at"]) - now_s)))
-		hud.show_toast("This %s is regrowing (%ds remaining) — try another patch nearby!" % [str(def["name"]), rem])
+		if hud != null and hud.has_method("show_overhead_note"):
+			hud.show_overhead_note("Regrowing (%ds)" % rem, Color(0.86, 0.92, 0.72))
 		return
 
 	if not GameState.has_any_harvesting_sickle():
@@ -5300,19 +5296,14 @@ func _process_harvesting(delta: float) -> void:
 				GameState.add_item(bonus_id, 1)
 				AudioManager.pickup()
 				rare_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
+				if hud != null and hud.has_method("show_overhead_loot"):
+					hud.show_overhead_loot(bonus_id, 1, "Bonus: ")
 
 			var rem_y := int(hn["yields_left"]) - 1
 			hn["yields_left"] = rem_y
 			if rem_y <= 0:
 				_deplete_harvest_node(hn, rare_item_name)
 				return
-
-			if qty == 2 and not rare_item_name.is_empty():
-				hud.show_toast("Bountiful Harvest (2x %s, +%d XP) & Rare Find: %s!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty, rare_item_name])
-			elif not rare_item_name.is_empty():
-				hud.show_toast("Rare Find! Uncovered a %s while harvesting %s!" % [rare_item_name, str(def["name"])])
-			elif qty == 2:
-				hud.show_toast("Bountiful Harvest! Gathered 2x %s (+%d Harvesting XP)!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty])
 		else:
 			# Authentic OSRS rhythm: keep foraging smoothly with zero nagging miss-toast!
 			_harvest_dry_swings += 1
@@ -5377,10 +5368,7 @@ func _deplete_harvest_node(hn: Dictionary, rare_item_name: String = "") -> void:
 	inter["is_depleted"] = true
 	inter["label"] = "%s (Regrowing...)" % str(def["name"])
 
-	var item_name := str(GameState.ITEMS_DB.get(str(def["item_id"]), {}).get("name", "Produce"))
-	var rare_tag := (" (+ Rare Find: %s!)" % rare_item_name) if not rare_item_name.is_empty() else ""
-	var done_msg := "Picked %s clean — gathered %d× %s!%s Regrows in %ds." % [str(def["name"]), maxi(1, _harvest_session_items), item_name, rare_tag, int(def["respawn_s"])]
-	_stop_harvesting(done_msg)
+	_stop_harvesting()
 
 	if glow_l != null and is_instance_valid(glow_l):
 		glow_l.visible = false
@@ -5723,19 +5711,14 @@ func _process_mining(delta: float) -> void:
 				GameState.add_item(bonus_id, 1)
 				AudioManager.pickup()
 				gem_name = str(GameState.ITEMS_DB[bonus_id]["name"])
+				if hud != null and hud.has_method("show_overhead_loot"):
+					hud.show_overhead_loot(bonus_id, 1, "Gem: ")
 
 			var rem_o := int(ms["ores_left"]) - 1
 			ms["ores_left"] = rem_o
 			if rem_o <= 0:
 				_deplete_mining_spot(ms, gem_name)
 				return
-
-			if qty == 2 and not gem_name.is_empty():
-				hud.show_toast("Rich Vein (2x %s, +%d XP) & Gem Find: %s!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty, gem_name])
-			elif not gem_name.is_empty():
-				hud.show_toast("Gem Find! Uncovered an %s inside the %s!" % [gem_name, str(def["name"])])
-			elif qty == 2:
-				hud.show_toast("Rich Vein! Mined 2x %s (+%d Mining XP)!" % [str(GameState.ITEMS_DB[item_id]["name"]), xp_gain * qty])
 		else:
 			_mine_dry_swings += 1
 
@@ -5804,10 +5787,7 @@ func _deplete_mining_spot(ms: Dictionary, gem_name: String = "") -> void:
 
 	AudioManager.rock_shatter()
 	_play_mining_fx(ms)
-	var item_name := str(GameState.ITEMS_DB.get(str(def["item_id"]), {}).get("name", "Ore"))
-	var gem_tag := (" (+ Gem Find: %s!)" % gem_name) if not gem_name.is_empty() else ""
-	var done_msg := "Depleted %s — mined %d× %s!%s Respawns in %ds." % [str(def["name"]), maxi(1, _mine_session_ores), item_name, gem_tag, int(def["respawn_s"])]
-	_stop_mining(done_msg)
+	_stop_mining()
 
 	if glow_l != null and is_instance_valid(glow_l):
 		glow_l.visible = false
@@ -6945,9 +6925,6 @@ func _on_light_fire_requested(log_id: String) -> void:
 	player.global_position = Vector3(step_xz.x, _sample_ground_y(step_xz.x, step_xz.y) + 0.12, step_xz.y)
 	player.face_toward_xz(pxz)
 	_spawn_cooking_burst_fx(pxz, fuel.get("flame_col", Color(1.0, 0.65, 0.22)), false)
-	var fire_title := str(new_cf["title"])
-	var art_w := "an" if fire_title.to_lower().begins_with("a") or fire_title.to_lower().begins_with("e") or fire_title.to_lower().begins_with("i") or fire_title.to_lower().begins_with("o") else "a"
-	hud.show_toast("Lit %s %s (+%d Cooking XP)! Click the fire to cook your fish, berries & herbs." % [art_w, fire_title, light_xp])
 
 func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 	if not _campfires.has(fire_id) or not GameState.CAMPFIRE_FUEL_DB.has(log_id):
@@ -6992,7 +6969,6 @@ func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 			flt.light_color = fuel.get("flame_col", Color(1.0, 0.62, 0.20))
 		flt.light_energy = 2.35
 	_spawn_cooking_burst_fx(cf["pos_xz"], fuel.get("flame_col", Color(1.0, 0.65, 0.22)), false)
-	hud.show_toast("Stoked the fire with %s (+%d%% cook mastery, %.2fx speed)!" % [str(GameState.ITEMS_DB[log_id]["name"]), int(round(float(cf["fuel_bonus"]) * 100.0)), float(cf["speed_mult"])])
 	_open_campfire_cooking(fire_id)
 
 func _open_campfire_cooking(fire_id: String) -> void:
@@ -7092,7 +7068,9 @@ func _process_cooking(delta: float, t: float) -> void:
 	for eid in expired_ids:
 		var cf: Dictionary = _campfires[eid]
 		if _cook_active and _cook_fire_id == eid:
-			_stop_cooking("Your campfire burned down to ash! Light another log from Bag -> Timber to keep cooking.")
+			_stop_cooking()
+			if hud != null and hud.has_method("show_overhead_note"):
+				hud.show_overhead_note("Fire burned out", Color(1.0, 0.72, 0.42))
 		var holder: Node3D = cf.get("holder", null)
 		if holder != null and is_instance_valid(holder):
 			holder.queue_free()
@@ -7110,7 +7088,7 @@ func _process_cooking(delta: float, t: float) -> void:
 	var cf: Dictionary = _campfires[_cook_fire_id]
 	var rec := GameState.get_cooking_recipe(_cook_recipe_id)
 	if rec.is_empty() or _cook_remaining <= 0 or GameState.get_max_cookable_count(_cook_recipe_id) <= 0:
-		_stop_cooking("Finished cooking %d %s!" % [_cook_session_ok, str(rec.get("name", "dishes"))] if _cook_session_ok > 0 else "")
+		_stop_cooking()
 		return
 
 	var cook_dur := maxf(0.85, float(rec.get("cook_s", 1.85)) / maxf(1.0, float(cf.get("speed_mult", 1.0))))
@@ -7132,20 +7110,16 @@ func _process_cooking(delta: float, t: float) -> void:
 			_cook_session_burnt += 1
 			AudioManager.cook_burn()
 			_spawn_cooking_burst_fx(cf["pos_xz"], Color(0.24, 0.24, 0.26), true)
-			hud.show_toast("Oops! Scorched the %s — keep practicing to master zero-burn!" % str(res["name"]))
+			if hud != null and hud.has_method("show_overhead_note"):
+				hud.show_overhead_note("Scorched %s" % str(res["name"]), Color(1.0, 0.56, 0.36))
 		else:
 			_cook_session_ok += int(res.get("qty", 1))
 			AudioManager.cook_success()
 			_spawn_cooking_burst_fx(cf["pos_xz"], Color(1.0, 0.88, 0.42), false)
-			if int(res.get("qty", 1)) > 1:
-				hud.show_toast("Chef's Double Batch! Cooked 2x %s (+%d Cooking XP)!" % [str(res["name"]), int(res["xp"])])
 		if hud != null and hud.has_method("refresh_open_idle_modal"):
 			hud.refresh_open_idle_modal()
 		if _cook_remaining <= 0 or GameState.get_max_cookable_count(_cook_recipe_id) <= 0:
-			var summary := "Finished cooking! %d cooked" % _cook_session_ok
-			if _cook_session_burnt > 0:
-				summary += " (%d scorched)" % _cook_session_burnt
-			_stop_cooking(summary)
+			_stop_cooking()
 			return
 
 	hud.set_cooking_dock(true, str(rec.get("name", "Dish")), str(cf["title"]), clampf(_cook_progress, 0.0, 1.0), _cook_remaining, _cook_session_ok, _cook_session_burnt)

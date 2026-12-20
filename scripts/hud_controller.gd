@@ -854,12 +854,8 @@ func _on_tool_belt_slot_activated(slot_idx: int) -> void:
 		stop_fishing()
 	var res := GameState.activate_tool_belt_slot(slot_idx)
 	AudioManager.confirm()
-	if bool(res.get("ok", false)):
-		var tname := str(GameState.ITEMS_DB.get(cur_id, {}).get("name", cur_id))
-		if bool(res.get("equipped", false)):
-			show_toast("Equipped %s from Tool Belt [%d]!" % [tname, slot_idx + 1])
-		else:
-			show_toast("Stowed %s." % tname)
+	if not bool(res.get("ok", false)):
+		return
 
 func _on_tool_belt_slot_right_clicked(slot_idx: int) -> void:
 	if _battle_active:
@@ -1205,6 +1201,20 @@ func _spawn_local_overhead_pop(screen_center: Vector2, icon_tex: Texture2D, text
 	tw.tween_property(holder, "scale", Vector2.ONE, 0.18).set_delay(0.16)
 	tw.tween_property(holder, "modulate:a", 0.0, 0.42).set_delay(1.02)
 	tw.chain().tween_callback(holder.queue_free)
+
+func show_overhead_loot(item_id: String, qty: int = 1, prefix: String = "") -> void:
+	if _xp_float_layer == null or item_id.is_empty() or not GameState.ITEMS_DB.has(item_id):
+		return
+	var head_s := _get_local_head_screen_pos()
+	var item_name: String = str(GameState.ITEMS_DB[item_id]["name"])
+	var txt := "%s+%d %s" % [prefix, maxi(1, qty), item_name]
+	_spawn_local_overhead_pop(head_s + Vector2(0.0, -42.0), GameState.get_item_icon(item_id), txt, Color(1.0, 0.90, 0.42), 15)
+
+func show_overhead_note(text_str: String, text_col: Color = Color(0.95, 0.90, 0.78)) -> void:
+	if _xp_float_layer == null or text_str.is_empty():
+		return
+	var head_s := _get_local_head_screen_pos()
+	_spawn_local_overhead_pop(head_s + Vector2(0.0, -30.0), null, text_str, text_col, 15)
 
 func _spawn_levelup_overhead_banner(screen_center: Vector2, icon_tex: Texture2D, skill_name: String, new_level: int) -> void:
 	if _xp_float_layer == null:
@@ -2436,19 +2446,8 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 			tool_btn.add_theme_font_size_override("font_size", 12)
 			tool_btn.disabled = tool_locked
 			tool_btn.pressed.connect(func():
-				var now_on := GameState.toggle_active_tool(tool_cap)
+				GameState.toggle_active_tool(tool_cap)
 				AudioManager.confirm()
-				if now_on:
-					if tool_is_pick:
-						show_toast("%s equipped! Click an ore vein boulder in the woods or caverns to mine." % tool_name)
-					elif tool_is_sickle:
-						show_toast("%s equipped! Click any fruit tree, berry bush, mushroom patch, or herb cluster to harvest." % tool_name)
-					elif tool_is_axe:
-						show_toast("%s equipped! Click any timber tree (Birch, Oak, Pine, Willow, Ironbark, Yew, Aetherwood) to chop." % tool_name)
-					else:
-						show_toast("%s equipped! Click an active rippling fishing spot in the river." % tool_name)
-				elif not tool_locked:
-					show_toast("Stowed %s back in your pack." % tool_name)
 				open_pack_modal(_pack_active_tab, true)
 			)
 			btn_col.add_child(tool_btn)
@@ -2464,11 +2463,8 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				AudioManager.confirm()
 				if GameState.is_tool_on_belt(tool_cap):
 					GameState.unassign_tool_from_belt(tool_cap)
-					show_toast("Removed %s from your Quick Tool Belt." % tool_name)
 				else:
-					var assigned_slot := GameState.assign_tool_to_belt(tool_cap)
-					if assigned_slot >= 0:
-						show_toast("Pinned %s to Tool Belt Slot [%d]!" % [tool_name, assigned_slot + 1])
+					GameState.assign_tool_to_belt(tool_cap)
 				open_pack_modal(_pack_active_tab, true)
 			)
 			btn_col.add_child(belt_btn)
@@ -2545,10 +2541,8 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 			bait_btn.pressed.connect(func():
 				if GameState.active_bait_id == bait_cap:
 					GameState.active_bait_id = "none"
-					show_toast("Unequipped bait (using Bare Hook).")
 				else:
 					GameState.active_bait_id = bait_cap
-					show_toast("Equipped %s for your next cast!" % meta["name"])
 				GameState.save_game()
 				GameState.state_changed.emit()
 				open_pack_modal(_pack_active_tab)
@@ -4409,9 +4403,9 @@ func _resolve_fishing_catch() -> void:
 		var rec_tag := "  •  NEW RECORD!" if is_new_rec else ""
 		AudioManager.fish_catch(is_trophy)
 		if is_trophy:
-			show_toast("★ TROPHY CATCH! Reeled in a massive %s (%.1f\") %s! (~%dG • +%d XP)" % [wt_str, len_in, str(catch_res["name"]), sell_g, xp_gain])
+			show_overhead_note("★ TROPHY CATCH!", Color(1.0, 0.88, 0.30))
 		elif not ran_out_bait_name.is_empty():
-			show_toast("Used your last %s — switched to Bare Hook! Pick another bait or visit Hook & Line Tackle." % ran_out_bait_name)
+			show_overhead_note("Out of %s (Bare Hook)" % ran_out_bait_name, Color(1.0, 0.78, 0.46))
 		fishing_catch_visual.emit(sp_id, false, is_trophy)
 		_refresh_fishing_bait_buttons()
 		_refresh_fishing_header()
@@ -5867,7 +5861,6 @@ func _process(delta: float) -> void:
 				var pw := _fish_pending_wildkin
 				stop_fishing()
 				if not pw.is_empty():
-					show_toast("Hooked a wild %s%s!" % [str(pw["name"]), str(pw.get("extra_g", ""))])
 					start_wild_battle(str(pw["species_id"]), int(pw["level"]), int(pw.get("bonus_gold", 0)), "water")
 				return
 		elif _fish_phase == "cooldown":
