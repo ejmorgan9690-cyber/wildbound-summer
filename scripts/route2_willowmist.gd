@@ -398,27 +398,19 @@ func _build_r2_river_and_bridge() -> void:
 	timber_mat.roughness = 0.88
 	timber_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-cobble.jpg")
-	stone_mat.albedo_color = Color(0.78, 0.75, 0.68)
-	stone_mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
-	stone_mat.roughness = 0.90
-	stone_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-
-	# Build smoothly arched bridge deck mesh + exact matching Layer-1 walkable collider!
+	# Build smoothly arched wooden bridge deck mesh running flush into the dirt road at both ends (no stone end blocks!)
 	var half_span := R2_BRIDGE_SPAN * 0.5
-	var deck_w := R2_BRIDGE_HALF_W * 2.0
-	var arch_h := 0.58
+	var arch_h := 0.68
 	var bst := SurfaceTool.new()
 	bst.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const B_SEGS := 14
+	const B_SEGS := 16
 	for i in range(B_SEGS):
 		var t0 := float(i) / float(B_SEGS)
 		var t1 := float(i + 1) / float(B_SEGS)
-		var x0 := lerpf(-half_span, half_span, t0)
-		var x1 := lerpf(-half_span, half_span, t1)
-		var y0 := 0.06 + sin(t0 * PI) * arch_h
-		var y1 := 0.06 + sin(t1 * PI) * arch_h
+		var x0 := lerpf(-half_span - 0.35, half_span + 0.35, t0)
+		var x1 := lerpf(-half_span - 0.35, half_span + 0.35, t1)
+		var y0 := -0.06 + sin(t0 * PI) * arch_h
+		var y1 := -0.06 + sin(t1 * PI) * arch_h
 		var p00 := Vector3(x0, y0, -R2_BRIDGE_HALF_W)
 		var p10 := Vector3(x1, y1, -R2_BRIDGE_HALF_W)
 		var p01 := Vector3(x0, y0,  R2_BRIDGE_HALF_W)
@@ -450,25 +442,14 @@ func _build_r2_river_and_bridge() -> void:
 	br_sb.add_child(br_cs)
 	br_root.add_child(br_sb)
 
-	# Solid stone abutments at both ends + sturdy timber posts & arched handrails along both edges!
-	var end_xs: Array[float] = [-half_span + 0.45, half_span - 0.45]
-	for ex in end_xs:
-		var abut := MeshInstance3D.new()
-		var ab_box := BoxMesh.new()
-		ab_box.size = Vector3(1.15, 0.95, deck_w + 0.35)
-		abut.mesh = ab_box
-		abut.material_override = stone_mat
-		abut.position = Vector3(ex, -0.34, 0.0)
-		abut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		br_root.add_child(abut)
-
-	var post_ts: Array[float] = [0.04, 0.22, 0.40, 0.60, 0.78, 0.96]
+	# Sturdy timber posts & arched handrails along both edges (planks descend straight into the earth — zero stone end blocks!)
+	var post_ts: Array[float] = [0.05, 0.23, 0.41, 0.59, 0.77, 0.95]
 	var rail_zs: Array[float] = [-R2_BRIDGE_HALF_W + 0.12, R2_BRIDGE_HALF_W - 0.12]
 	for rz in rail_zs:
 		for pi in range(post_ts.size()):
 			var pt: float = post_ts[pi]
-			var px := lerpf(-half_span, half_span, pt)
-			var py := 0.06 + sin(pt * PI) * arch_h
+			var px := lerpf(-half_span - 0.35, half_span + 0.35, pt)
+			var py := -0.06 + sin(pt * PI) * arch_h
 			var post := MeshInstance3D.new()
 			var pm := BoxMesh.new()
 			pm.size = Vector3(0.20, 1.25, 0.20)
@@ -480,8 +461,8 @@ func _build_r2_river_and_bridge() -> void:
 
 			if pi < post_ts.size() - 1:
 				var nt: float = post_ts[pi + 1]
-				var nx := lerpf(-half_span, half_span, nt)
-				var ny := 0.06 + sin(nt * PI) * arch_h
+				var nx := lerpf(-half_span - 0.35, half_span + 0.35, nt)
+				var ny := -0.06 + sin(nt * PI) * arch_h
 				var seg_len := Vector2(nx - px, ny - py).length()
 				var seg_ang := atan2(ny - py, nx - px)
 				for rail_h in [0.78, 0.42]:

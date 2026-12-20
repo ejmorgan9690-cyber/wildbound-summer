@@ -2341,6 +2341,16 @@ func _cache_occluders_and_lamps() -> void:
 				bsp.offset = Vector2(-float(btex.get_width()) * 0.5, 0.0)
 				bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
+	# Hide stone end piers on village bridges so wooden bridge decks descend cleanly straight into the ground!
+	var bridges_root := get_node_or_null("Bridges") as Node3D
+	if bridges_root != null:
+		for bchild in bridges_root.get_children():
+			for part in bchild.get_children():
+				if part is MeshInstance3D:
+					var mi := part as MeshInstance3D
+					if mi.name == "StonePier" or (mi.mesh is CylinderMesh and absf(mi.position.x) > 4.0):
+						mi.visible = false
+
 	# Depth-split BenchSouth (seat plank behind occupant, wooden backrest cleanly in front of occupant!)
 	_setup_south_bench_depth_split()
 
