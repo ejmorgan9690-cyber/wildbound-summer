@@ -131,16 +131,42 @@ func set_location_name(loc: String) -> void:
 	if _loc_label != null:
 		_loc_label.text = loc
 
+func _polyline_dist(pt: Vector2, pts: Array) -> float:
+	var best := 9999.0
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var ab := b - a
+		var l2 := ab.length_squared()
+		var t := clampf((pt - a).dot(ab) / maxf(0.0001, l2), 0.0, 1.0)
+		var d := pt.distance_to(a + ab * t)
+		if d < best:
+			best = d
+	return best
+
+func _paint_river_color(col: Color, rdist: float) -> Color:
+	if rdist < 3.15:
+		if rdist < 2.25:
+			var deep_t := clampf(1.0 - rdist / 2.25, 0.0, 1.0)
+			return Color(0.24, 0.62, 0.74, 1.0).lerp(Color(0.16, 0.47, 0.63, 1.0), deep_t)
+		elif rdist < 2.75:
+			return Color(0.42, 0.74, 0.78, 1.0)
+		else:
+			var bank_t := clampf((3.15 - rdist) / 0.40, 0.0, 1.0)
+			return col.lerp(Color(0.60, 0.56, 0.40, 1.0), bank_t * 0.55)
+	return col
+
 func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dictionary = {}) -> void:
 	_pathfinder = pathfinder
-	var wmin: Vector2 = map_cfg.get("world_min", Vector2(-48.0, -42.0))
-	var wsize: Vector2 = map_cfg.get("world_size", Vector2(96.0, 80.0))
-	_world_min_x = wmin.x
-	_world_min_z = wmin.y
-	_world_w = wsize.x
-	_world_h = wsize.y
-	var tex_w := int(round(_world_w * 4.0)) # 4 px / meter
-	var tex_h := int(round(_world_h * 4.0))
+	var orig_min: Vector2 = map_cfg.get("world_min", Vector2(-48.0, -42.0))
+	var orig_size: Vector2 = map_cfg.get("world_size", Vector2(96.0, 80.0))
+	const PAD_M := 30.0 # Render seamless neighbor-zone terrain, roads, rivers & cottages 30m past all borders!
+	_world_min_x = orig_min.x - PAD_M
+	_world_min_z = orig_min.y - PAD_M
+	_world_w = orig_size.x + PAD_M * 2.0
+	_world_h = orig_size.y + PAD_M * 2.0
+	var tex_w := int(round(_world_w * 3.0)) # 3 px / meter across full padded world + neighbor margins
+	var tex_h := int(round(_world_h * 3.0))
 	var img := Image.create(tex_w, tex_h, false, Image.FORMAT_RGBA8)
 
 	var splat_res := str(map_cfg.get("splat_path", "res://assets/textures/sunmeadow_splat.png"))
@@ -149,7 +175,21 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 	var sw := splat_img.get_width() if splat_img != null else 1
 	var sh := splat_img.get_height() if splat_img != null else 1
 
+	# Preload neighbor-zone splat maps so bordering zones appear seamlessly right on the circular minimap!
+	var neighbors: Array[Dictionary] = []
+	for raw_nb in map_cfg.get("neighbors", []):
+		if not (raw_nb is Dictionary):
+			continue
+		var nb: Dictionary = (raw_nb as Dictionary).duplicate()
+		var npath := ProjectSettings.globalize_path(str(nb.get("splat_path", "")))
+		var nimg: Image = Image.load_from_file(npath) if (not npath.is_empty() and FileAccess.file_exists(npath)) else null
+		nb["_img"] = nimg
+		nb["_w"] = nimg.get_width() if nimg != null else 1
+		nb["_h"] = nimg.get_height() if nimg != null else 1
+		neighbors.append(nb)
+
 	var water_kind := str(map_cfg.get("water_kind", "river"))
+	var own_river_pts: Array = map_cfg.get("river_points", [])
 	var has_bridges := bool(map_cfg.get("has_bridges", water_kind == "river"))
 	var has_fountain := bool(map_cfg.get("has_fountain", water_kind == "river"))
 	var has_doors := bool(map_cfg.get("has_doors", water_kind == "river"))
@@ -160,29 +200,62 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 	var pier_half_w: float = float(map_cfg.get("pier_half_w", 0.0))
 	var is_forest := bool(map_cfg.get("is_forest", false))
 
-	# Collect tall grass zones from player if available
 	var grass_zones: Array = []
 	if _player != null and _player.get("tall_grass_zones") != null:
 		grass_zones = _player.get("tall_grass_zones")
 
-	var half_w := _world_w * 0.5
-	var half_h := _world_h * 0.5
-	var center_x := _world_min_x + half_w
-	var center_z := _world_min_z + half_h
+	var orig_half_w := orig_size.x * 0.5
+	var orig_half_h := orig_size.y * 0.5
+	var center_x := orig_min.x + orig_half_w
+	var center_z := orig_min.y + orig_half_h
 
-	# 1. Base cartographic terrain pass (Meadow/Forest Grass, Tall Grass, Dirt Trails, Plaza, River/Pond, Bridges/Pier!)
+	# 1. Base cartographic terrain pass (active zone + seamless neighbor-zone splats, rivers & woodland borders!)
 	for py in range(tex_h):
 		var wz := _world_min_z + (float(py) + 0.5) / float(tex_h) * _world_h
 		for px in range(tex_w):
 			var wx := _world_min_x + (float(px) + 0.5) / float(tex_w) * _world_w
 
-			# Soft organic meadow/forest variation + gentle canopy darkening near edges
-			var edge_d := maxf(absf(wx - center_x) / maxf(1.0, half_w - 2.0), absf(wz - center_z) / maxf(1.0, half_h - 2.0))
+			# Check if this pixel belongs to an adjacent neighbor zone past its seam!
+			var active_nb: Dictionary = {}
+			for nb in neighbors:
+				var side := str(nb.get("side", ""))
+				var seam := float(nb.get("seam", 0.0))
+				if (side == "west" and wx < seam) or (side == "east" and wx > seam) or (side == "north" and wz < seam) or (side == "south" and wz > seam):
+					active_nb = nb
+					break
+
 			var grain := sin(wx * 0.75 + wz * 0.42) * 0.018 + cos(wx * 0.35 - wz * 0.85) * 0.014
-			var col := Color(0.32 + grain, 0.53 + grain * 1.1, 0.23 + grain * 0.5, 1.0) if is_forest else Color(0.36 + grain, 0.57 + grain * 1.2, 0.25 + grain * 0.5, 1.0)
-			if edge_d > 0.70:
-				var dark_t := clampf((edge_d - 0.70) / 0.30, 0.0, 1.0)
-				col = col.lerp(Color(0.18, 0.34, 0.16, 1.0), dark_t * 0.68)
+			var col: Color
+			if not active_nb.is_empty():
+				var nb_forest := bool(active_nb.get("is_forest", true))
+				col = Color(0.30 + grain, 0.50 + grain * 1.1, 0.22 + grain * 0.5, 1.0) if nb_forest else Color(0.35 + grain, 0.56 + grain * 1.2, 0.24 + grain * 0.5, 1.0)
+				var nimg: Image = active_nb.get("_img", null)
+				if nimg != null:
+					var nmin: Vector2 = active_nb.get("world_min", Vector2(-48.0, -48.0))
+					var nsize: Vector2 = active_nb.get("world_size", Vector2(96.0, 96.0))
+					var noff: Vector2 = active_nb.get("offset", Vector2.ZERO)
+					var nlocal := Vector2(wx, wz) - noff
+					var nsx := clampi(int((nlocal.x - nmin.x) / nsize.x * float(int(active_nb["_w"]))), 0, int(active_nb["_w"]) - 1)
+					var nsy := clampi(int((nlocal.y - nmin.y) / nsize.y * float(int(active_nb["_h"]))), 0, int(active_nb["_h"]) - 1)
+					var nspx := nimg.get_pixel(nsx, nsy)
+					if nspx.g > 0.06:
+						col = col.lerp(Color(0.67, 0.49, 0.30, 1.0), clampf(nspx.g * 1.15, 0.0, 1.0))
+					if nspx.r > 0.06:
+						col = col.lerp(Color(0.77, 0.73, 0.63, 1.0), clampf(nspx.r * 1.15, 0.0, 1.0))
+				var nb_rpts: Array = active_nb.get("river_points", [])
+				if not nb_rpts.is_empty():
+					col = _paint_river_color(col, _polyline_dist(Vector2(wx, wz), nb_rpts))
+				# Gentle subtle cartographic tint across neighbor border so you can still sense the zone boundary!
+				col = col.lerp(Color(0.18, 0.24, 0.16, 1.0), 0.14)
+				img.set_pixel(px, py, col)
+				continue
+
+			# Active zone pixel (or frontier woodland beyond borders with no built neighbor yet)
+			var edge_d := maxf(absf(wx - center_x) / maxf(1.0, orig_half_w - 2.0), absf(wz - center_z) / maxf(1.0, orig_half_h - 2.0))
+			col = Color(0.32 + grain, 0.53 + grain * 1.1, 0.23 + grain * 0.5, 1.0) if is_forest else Color(0.36 + grain, 0.57 + grain * 1.2, 0.25 + grain * 0.5, 1.0)
+			if edge_d > 0.88:
+				var dark_t := clampf((edge_d - 0.88) / 0.35, 0.0, 1.0)
+				col = col.lerp(Color(0.17, 0.33, 0.15, 1.0), dark_t * 0.62)
 
 			# Tall Grass Wilderness patches (rich olive-emerald meadow tufts)
 			for gz in grass_zones:
@@ -193,8 +266,8 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 
 			# Splat Roads (R = Cobblestone Plaza/Clearing, G = Dirt Trails & Paths!)
 			if splat_img != null:
-				var sx := clampi(int((wx - _world_min_x) / _world_w * float(sw)), 0, sw - 1)
-				var sy := clampi(int((wz - _world_min_z) / _world_h * float(sh)), 0, sh - 1)
+				var sx := clampi(int((wx - orig_min.x) / orig_size.x * float(sw)), 0, sw - 1)
+				var sy := clampi(int((wz - orig_min.y) / orig_size.y * float(sh)), 0, sh - 1)
 				var spx := splat_img.get_pixel(sx, sy)
 				if spx.g > 0.06:
 					var dt := clampf(spx.g * 1.15, 0.0, 1.0)
@@ -205,17 +278,10 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 					col = col.lerp(Color(0.79 + stone_var, 0.75 + stone_var, 0.65 + stone_var, 1.0), ct)
 
 			# Water rendering: River OR Woodland Pond!
-			if water_kind == "river" and pathfinder != null and pathfinder.has_method("_river_dist_at"):
-				var rdist: float = pathfinder._river_dist_at(wx, wz)
-				if rdist < 3.15:
-					if rdist < 2.25:
-						var deep_t := clampf(1.0 - rdist / 2.25, 0.0, 1.0)
-						col = Color(0.24, 0.62, 0.74, 1.0).lerp(Color(0.16, 0.47, 0.63, 1.0), deep_t)
-					elif rdist < 2.75:
-						col = Color(0.42, 0.74, 0.78, 1.0)
-					else:
-						var bank_t := clampf((3.15 - rdist) / 0.40, 0.0, 1.0)
-						col = col.lerp(Color(0.60, 0.56, 0.40, 1.0), bank_t * 0.55)
+			if not own_river_pts.is_empty():
+				col = _paint_river_color(col, _polyline_dist(Vector2(wx, wz), own_river_pts))
+			elif water_kind == "river" and pathfinder != null and pathfinder.has_method("_river_dist_at"):
+				col = _paint_river_color(col, float(pathfinder._river_dist_at(wx, wz)))
 			elif water_kind == "pond" and pathfinder != null and pathfinder.has_method("pond_norm_dist"):
 				var pd: float = pathfinder.pond_norm_dist(wx, wz)
 				if pd < 1.18:
@@ -242,7 +308,7 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 				var edge_p := (wx - pier_rect.position.x < 0.25) or (pier_rect.end.x - wx < 0.25) or (wz - pier_rect.position.y < 0.25) or (pier_rect.end.y - wz < 0.25)
 				col = Color(0.44, 0.29, 0.16, 1.0) if edge_p else Color(0.68, 0.49, 0.30, 1.0)
 
-	# Arched Stone or Wooden Bridges cleanly drawn over the river!
+			# Arched Stone or Wooden Bridges cleanly drawn over the river!
 			if has_bridges:
 				var map_bridges: Array = map_cfg.get("bridges", [])
 				if map_bridges.is_empty():
@@ -284,6 +350,18 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 		var m_grp := village_root.get_node_or_null("MarketSquare")
 		if m_grp != null:
 			_paint_group_boxes(img, m_grp, Color(0.76, 0.56, 0.28, 1.0), Color(0.34, 0.22, 0.10, 1.0), false)
+
+	# 2B. Paint extra route cabins/shacks AND mirrored neighboring village cottages right onto the minimap!
+	var extra_blds: Array = map_cfg.get("extra_buildings", [])
+	for nb in neighbors:
+		for nb_b in nb.get("buildings", []):
+			extra_blds.append(nb_b)
+	for eb in extra_blds:
+		if eb is Dictionary:
+			var ec: Vector2 = eb.get("pos", Vector2.ZERO)
+			var eh: Vector2 = eb.get("half", Vector2(2.4, 1.8))
+			var ecol: Color = eb.get("col", Color(0.60, 0.40, 0.24, 1.0))
+			_paint_oriented_box(img, Transform3D(Basis.IDENTITY, Vector3(ec.x, 0.0, ec.y)), eh.x, eh.y, ecol, Color(0.28, 0.16, 0.09, 1.0))
 
 	# 3. Paint subtle golden doorway notches for enterable buildings (Sunmeadow only)!
 	if has_doors:

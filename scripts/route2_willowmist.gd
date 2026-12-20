@@ -69,6 +69,25 @@ func _get_minimap_config() -> Dictionary:
 			{"pos": Vector2(41.2, 1.8), "label": "East: Sunmeadow Village"},
 			{"pos": Vector2(-41.2, -2.0), "label": "West: Willowbrook Crossing"},
 		],
+		"extra_buildings": [
+			{"pos": Vector2(-6.5, -25.8), "half": Vector2(2.6, 2.0), "col": Color(0.54, 0.38, 0.22, 1.0)},
+			{"pos": Vector2(2.6, 21.8),   "half": Vector2(2.6, 2.0), "col": Color(0.54, 0.38, 0.22, 1.0)},
+		],
+		"neighbors": [
+			{
+				"side": "east", "seam": 43.2,
+				"splat_path": "res://assets/textures/sunmeadow_splat.png",
+				"world_min": Vector2(-48.0, -42.0), "world_size": Vector2(96.0, 80.0),
+				"offset": Vector2(87.2, 2.55), "is_forest": false,
+				"river_points": [Vector2(36.0, 19.5), Vector2(52.0, 21.5), Vector2(68.0, 17.5), Vector2(76.0, 13.0)],
+				"buildings": [
+					{"pos": Vector2(52.6, -1.65),  "half": Vector2(3.2, 2.4), "col": Color(0.68, 0.33, 0.22, 1.0)},
+					{"pos": Vector2(56.0, 8.75),   "half": Vector2(3.1, 2.4), "col": Color(0.76, 0.56, 0.26, 1.0)},
+					{"pos": Vector2(60.4, -10.65), "half": Vector2(3.1, 2.4), "col": Color(0.76, 0.56, 0.26, 1.0)},
+					{"pos": Vector2(69.8, 0.75),   "half": Vector2(3.4, 2.5), "col": Color(0.32, 0.45, 0.60, 1.0)},
+				],
+			},
+		],
 	}
 
 func _get_wild_encounter_table() -> Array[Dictionary]:

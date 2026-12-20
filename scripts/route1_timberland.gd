@@ -66,6 +66,20 @@ func _get_minimap_config() -> Dictionary:
 			{"pos": Vector2(0.0, 42.5), "label": "South: Sunmeadow Village"},
 			{"pos": Vector2(0.0, -42.5), "label": "North: Verdant Highlands"},
 		],
+		"neighbors": [
+			{
+				"side": "south", "seam": 42.5,
+				"splat_path": "res://assets/textures/sunmeadow_splat.png",
+				"world_min": Vector2(-48.0, -42.0), "world_size": Vector2(96.0, 80.0),
+				"offset": Vector2(0.2, 79.8), "is_forest": false,
+				"buildings": [
+					{"pos": Vector2(-10.0, 58.0), "half": Vector2(4.4, 3.2), "col": Color(0.32, 0.45, 0.60, 1.0)},
+					{"pos": Vector2(10.6, 58.2),  "half": Vector2(4.2, 3.0), "col": Color(0.36, 0.52, 0.44, 1.0)},
+					{"pos": Vector2(-26.6, 66.6), "half": Vector2(3.2, 2.5), "col": Color(0.68, 0.33, 0.22, 1.0)},
+					{"pos": Vector2(26.8, 64.4),  "half": Vector2(3.2, 2.5), "col": Color(0.68, 0.33, 0.22, 1.0)},
+				],
+			},
+		],
 	}
 
 func _get_wild_encounter_table() -> Array[Dictionary]:

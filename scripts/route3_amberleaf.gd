@@ -55,6 +55,7 @@ func _get_minimap_config() -> Dictionary:
 		"world_size": R3_WORLD_SIZE,
 		"splat_path": R3_SPLAT_PATH,
 		"water_kind": "none",
+		"river_points": R3_RIVER_POINTS,
 		"has_bridges": false,
 		"has_fountain": false,
 		"has_doors": false,
@@ -62,6 +63,20 @@ func _get_minimap_config() -> Dictionary:
 		"gate_markers": [
 			{"pos": Vector2(-41.2, 1.8), "label": "West: Sunmeadow Village"},
 			{"pos": Vector2(41.2, -1.5), "label": "East: Embercrest Outpost"},
+		],
+		"neighbors": [
+			{
+				"side": "west", "seam": -43.2,
+				"splat_path": "res://assets/textures/sunmeadow_splat.png",
+				"world_min": Vector2(-48.0, -42.0), "world_size": Vector2(96.0, 80.0),
+				"offset": Vector2(-87.4, 2.70), "is_forest": false,
+				"river_points": [Vector2(-46.0, 14.6), Vector2(-62.0, 14.6), Vector2(-76.0, 13.1)],
+				"buildings": [
+					{"pos": Vector2(-52.4, -4.1),  "half": Vector2(3.2, 2.4), "col": Color(0.68, 0.33, 0.22, 1.0)},
+					{"pos": Vector2(-53.4, 7.9),   "half": Vector2(3.3, 2.5), "col": Color(0.78, 0.48, 0.24, 1.0)},
+					{"pos": Vector2(-60.8, -12.7), "half": Vector2(3.2, 2.4), "col": Color(0.68, 0.33, 0.22, 1.0)},
+				],
+			},
 		],
 	}
 

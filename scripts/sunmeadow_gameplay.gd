@@ -122,7 +122,6 @@ var _tex_hen_walk: Texture2D = null
 # Static circular obstacles in Market Square & village plazas so roaming NPCs NEVER walk through benches/fountains!
 const NPC_OBSTACLES: Array[Vector3] = [
 	Vector3(0.0, -0.8, 3.0),   # Central Fountain
-	Vector3(0.0, -5.0, 1.55),  # BenchNorth
 	Vector3(0.0, 2.7, 1.55),   # BenchSouth
 	Vector3(-4.2, -1.2, 1.45), # BenchWest
 	Vector3(4.2, -1.2, 1.45),  # BenchEast
@@ -169,6 +168,28 @@ func _get_minimap_config() -> Dictionary:
 			{"pos": Vector2(-46.0, -0.75), "label": "West: Route 2"},
 			{"pos": Vector2(46.2, -0.90), "label": "East: Route 3"},
 		],
+		"neighbors": [
+			{
+				"side": "north", "seam": -39.2,
+				"splat_path": "res://assets/textures/route1_splat.png",
+				"world_min": Vector2(-48.0, -48.0), "world_size": Vector2(96.0, 96.0),
+				"offset": Vector2(-0.2, -79.8), "is_forest": true,
+			},
+			{
+				"side": "west", "seam": -46.0,
+				"splat_path": "res://assets/textures/route2_splat.png",
+				"world_min": Vector2(-48.0, -48.0), "world_size": Vector2(96.0, 96.0),
+				"offset": Vector2(-87.2, -2.55), "is_forest": true,
+				"river_points": [Vector2(-35.2, 18.95), Vector2(-51.2, 16.95), Vector2(-65.2, 12.45), Vector2(-77.2, 6.45)],
+			},
+			{
+				"side": "east", "seam": 46.2,
+				"splat_path": "res://assets/textures/route3_splat.png",
+				"world_min": Vector2(-48.0, -48.0), "world_size": Vector2(96.0, 96.0),
+				"offset": Vector2(87.4, -2.70), "is_forest": true,
+				"river_points": [Vector2(41.4, 11.9), Vector2(50.4, 12.9), Vector2(57.4, 17.1), Vector2(61.4, 24.8), Vector2(63.2, 35.8)],
+			},
+		],
 	}
 
 func _build_zone_geometry() -> void:
@@ -213,11 +234,19 @@ func _upgrade_world_prop_grounding_and_cleanup() -> void:
 			var in_east_gate_corridor := (px >= 37.2 and pz >= -5.2 and pz <= 8.2)
 			var in_north_gate_corridor := (absf(px + 0.2) <= 7.4 and pz <= -32.2)
 			var is_outer_edge_tree := (absf(px) >= 40.5 and (nm.begins_with("Tree") or nm.begins_with("WildOutcrop") or nm.begins_with("WildProp") or nm.begins_with("GroundScatter")))
-			if in_west_gate_corridor or in_east_gate_corridor or in_north_gate_corridor or is_outer_edge_tree:
+			var is_south_cliff_shrub := (nm == "WildProp36" or nm == "WildProp58")
+			if in_west_gate_corridor or in_east_gate_corridor or in_north_gate_corridor or is_outer_edge_tree or is_south_cliff_shrub:
 				to_strip.append(n3)
 		for rm in to_strip:
 			props_pre.remove_child(rm)
 			rm.queue_free()
+
+	# 1D. Remove the BenchNorth directly behind the Market Square fountain so the plaza stays open & unobstructed!
+	if _is_sunmeadow_village():
+		var bench_n := get_node_or_null("MarketSquare/BenchNorth")
+		if bench_n != null:
+			bench_n.get_parent().remove_child(bench_n)
+			bench_n.queue_free()
 
 	# 2. Upgrade legacy low-res scene sprites (Oak, Pine, Sunapple, Boulder) to crisp HD while preserving exact world meters!
 	var legacy_heights := {
@@ -1780,7 +1809,7 @@ func _build_sunmeadow_seamless_horizon() -> void:
 	# Populate lush distant continuing forest & meadow vista outside Sunmeadow's borders (dense wooded hills on East & West!)
 	_spawn_distant_horizon_woods(horizon_root, {
 		"seed": 41029,
-		"inner_rect": Rect2(-47.5, -42.5, 95.0, 81.5),
+		"inner_rect": Rect2(-47.5, -42.5, 95.0, 86.5),
 		"outer_rect": Rect2(-82.0, -72.0, 164.0, 140.0),
 		"clear_x_roads": [Vector2(0.75, 5.2)], # Keep North road (x=-1.1..2.6) wide open!
 		"clear_z_roads": [Vector2(-0.82, 5.4)], # Asymmetric road clearance below keeps canopies off road while lush trees hug the hills!
@@ -2280,7 +2309,7 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 
 	# Warm HD wrought-iron street lamps lighting the southern bridge crossroads & south farmland road at Dusk/Night!
 	_spawn_hd_trail_lantern(props_root, "SouthLamp_SWBridge",    Vector2(-10.4, 21.3), false)
-	_spawn_hd_trail_lantern(props_root, "SouthLamp_CrossroadsE", Vector2(4.2, 21.3),   true)
+	_spawn_hd_trail_lantern(props_root, "SouthLamp_CrossroadsE", Vector2(3.3, 22.8),   true)
 	_spawn_hd_trail_lantern(props_root, "SouthLamp_RoadWest",    Vector2(-3.3, 32.5),  false)
 	_spawn_hd_trail_lantern(props_root, "SouthLamp_RoadEast",    Vector2(3.6, 33.8),   true)
 
@@ -2622,7 +2651,6 @@ func _cache_occluders_and_lamps() -> void:
 	# Normalize all 4 Market Square benches to crisp HD resolution at exact original world dimensions!
 	if plaza:
 		var bench_specs: Dictionary = {
-			"BenchNorth": {"tex": "res://assets/sprites/prop-bench.png",       "h": 1.85},
 			"BenchSouth": {"tex": "res://assets/sprites/prop-bench-north.png", "h": 1.85},
 			"BenchWest":  {"tex": "res://assets/sprites/prop-bench-east.png",  "h": 2.00},
 			"BenchEast":  {"tex": "res://assets/sprites/prop-bench-east.png",  "h": 2.00},

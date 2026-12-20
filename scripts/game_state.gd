@@ -1015,7 +1015,6 @@ const BUILDING_DOORS: Array[Dictionary] = [
 
 # Fountain benches around the Central Fountain (hero sits cleanly facing INWARD; Wildkin lounges & animates naturally beside the bench!)
 const FOUNTAIN_BENCHES: Array[Dictionary] = [
-	{"id": "bench_north", "name": "North Fountain Bench", "pos_xz": Vector2(0.0, -5.0), "front_xz": Vector2(-0.68, -3.7), "face_dir": "down", "seat_player": Vector3(-0.68, 0.08, -4.82), "seat_wk": Vector3(-2.15, 0.04, -4.40), "wk_stand": Vector3(-2.15, 0.04, -4.40)},
 	{"id": "bench_south", "name": "South Fountain Bench", "pos_xz": Vector2(0.0, 2.7), "front_xz": Vector2(0.0, 1.4), "face_dir": "up", "seat_player": Vector3(0.0, 0.30, 2.68), "seat_wk": Vector3(2.10, 0.04, 1.95), "wk_stand": Vector3(2.10, 0.04, 1.95)},
 	{"id": "bench_west", "name": "West Fountain Bench", "pos_xz": Vector2(-4.2, -1.2), "front_xz": Vector2(-2.9, -1.2), "face_dir": "right", "seat_player": Vector3(-4.04, 0.08, -1.10), "seat_wk": Vector3(-3.30, 0.04, 0.35), "wk_stand": Vector3(-3.30, 0.04, 0.35)},
 	{"id": "bench_east", "name": "East Fountain Bench", "pos_xz": Vector2(4.2, -1.2), "front_xz": Vector2(2.9, -1.2), "face_dir": "left", "seat_player": Vector3(4.04, 0.08, -1.10), "seat_wk": Vector3(3.30, 0.04, 0.35), "wk_stand": Vector3(3.30, 0.04, 0.35)},
