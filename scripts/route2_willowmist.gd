@@ -623,7 +623,7 @@ func _spawn_r2_landmarks_and_gates() -> void:
 				"EAST: Sunmeadow Village  •  CENTER: Willowmist Wooden Bridge & River Fishing Spots",
 			],
 		})
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_West", Vector2(-36.0, 1.4))
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_West", Vector2(-33.4, -4.8))
 
 	# 3. Bridge Approaches & Cozy Riverside Rest Camp (-13.5, 11.5)
 	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", _ensure_r2_off_road(Vector2(5.6, -5.2), 0.75))

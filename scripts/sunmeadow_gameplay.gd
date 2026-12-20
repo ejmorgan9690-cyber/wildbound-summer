@@ -1474,7 +1474,7 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 	# Warm HD wrought-iron street lamps lighting the southern bridge crossroads & south farmland road at Dusk/Night!
 	_spawn_hd_trail_lantern(props_root, "SouthLamp_SWBridge",    Vector2(-10.4, 21.3), false)
 	_spawn_hd_trail_lantern(props_root, "SouthLamp_CrossroadsE", Vector2(4.2, 21.3),   true)
-	_spawn_hd_trail_lantern(props_root, "SouthLamp_RoadWest",    Vector2(-3.3, 31.4),  false)
+	_spawn_hd_trail_lantern(props_root, "SouthLamp_RoadWest",    Vector2(-3.3, 32.5),  false)
 	_spawn_hd_trail_lantern(props_root, "SouthLamp_RoadEast",    Vector2(3.6, 33.8),   true)
 
 	# 5. Register clickable West & East Gatehouses + Trailhead Signposts (Quest-Gate-Ready!)

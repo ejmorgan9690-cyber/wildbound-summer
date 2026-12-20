@@ -965,7 +965,7 @@ func _spawn_r1_timber_forest() -> void:
 		["meadow_birch",   Vector2(-28.2, 8.2),  6.9, true],
 		["silver_willow",  Vector2(-16.8, 4.8),  7.0, false],
 		["meadow_birch",   Vector2(-24.8, 25.6), 6.6, true],
-		["meadow_birch",   Vector2(-11.8, 25.8), 6.4, false],
+		["meadow_birch",   Vector2(-7.0, 29.2),  6.4, false],
 
 		# --- Central Timberland Heart (Dense Lv.1 Meadow Birch + 1 Oak!) ---
 		["meadow_birch",   Vector2(-4.5, 11.5),  6.6, false],
@@ -1013,7 +1013,7 @@ func _spawn_r1_timber_forest() -> void:
 		if not _is_r1_clear_of_roads(pxz.x, pxz.y, 1.35):
 			continue
 		# Keep the scenic south front of the Wooden Fishing Pier & the NE Wayfarer Encampment 100% open!
-		if pxz.x > -17.5 and pxz.x < -8.5 and pxz.y > 12.5 and pxz.y < 21.5:
+		if pxz.x > -20.5 and pxz.x < -8.0 and pxz.y > 12.0 and pxz.y < 25.5:
 			continue
 		if pxz.distance_to(R1_CAMP_CENTER) < R1_CAMP_CLEAR_R:
 			continue

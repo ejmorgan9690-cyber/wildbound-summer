@@ -353,7 +353,7 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		"spawn_pos": Vector3(38.2, 0.0, -0.90),
 		"facing": "west",
 	})
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", Vector2(-36.2, 5.2))
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", _ensure_r3_off_road(Vector2(-36.0, 5.4), 0.90))
 
 	# 2. East Option B Continuous Carved-Rock Hillside Archway (runs continuously North Cliffs -> South Cliffs!)
 	var east_gate_xz := Vector2(41.2, -1.5)
@@ -379,7 +379,7 @@ func _spawn_r3_landmarks_and_gates() -> void:
 				"WEST: Sunmeadow Village  •  NORTH: Foothill Mining Pocket  •  SOUTH: Sunlit Meadow Loop",
 			],
 		})
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_East", Vector2(36.0, 1.9))
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_East", Vector2(33.4, -4.6))
 
 	# 3. Woodcutter's Rest Camp (6.0, -3.5): Bench, Woodpile, Lanterns & Permanent Campfire!
 	_spawn_r3_trail_lantern(props_root, "R3Lamp_Camp", _ensure_r3_off_road(Vector2(10.2, -6.2), 0.75))
