@@ -13,6 +13,19 @@ extends "res://scripts/sunmeadow_gameplay.gd"
 const R3_WORLD_MIN := Vector2(-48.0, -48.0)
 const R3_WORLD_SIZE := Vector2(96.0, 96.0)
 const R3_SPLAT_PATH := "res://assets/textures/route3_splat.png"
+# Continuous river flowing East out of Sunmeadow Village (z=11.9 -> Route 3 z=14.6), entering Route 3's SW corner
+# and curving gracefully South off-screen clear of all trails!
+const R3_RIVER_POINTS: Array[Vector2] = [
+	Vector2(-84.0, 14.6),
+	Vector2(-62.0, 14.6),
+	Vector2(-46.0, 14.6),
+	Vector2(-37.0, 15.6),
+	Vector2(-30.0, 19.8),
+	Vector2(-26.0, 27.5),
+	Vector2(-24.2, 38.5),
+	Vector2(-23.5, 54.0),
+	Vector2(-23.0, 82.0),
+]
 
 var _r3_splat_img: Image = null
 var _r3_splat_w: int = 1
@@ -89,7 +102,22 @@ func _sample_r3_splat(wx: float, wz: float) -> Color:
 	var sy := clampi(int((wz - R3_WORLD_MIN.y) / R3_WORLD_SIZE.y * float(_r3_splat_h)), 0, _r3_splat_h - 1)
 	return _r3_splat_img.get_pixel(sx, sy)
 
+func _r3_river_dist_at(wx: float, wz: float) -> float:
+	var p := Vector2(wx, wz)
+	var best_d := 9999.0
+	for i in range(R3_RIVER_POINTS.size() - 1):
+		var a: Vector2 = R3_RIVER_POINTS[i]
+		var b: Vector2 = R3_RIVER_POINTS[i + 1]
+		var ab := b - a
+		var len_sq := ab.length_squared()
+		var t := clampf((p - a).dot(ab) / maxf(0.001, len_sq), 0.0, 1.0)
+		var proj := a + ab * t
+		best_d = minf(best_d, p.distance_to(proj))
+	return best_d
+
 func _is_r3_clear_of_roads(wx: float, wz: float, margin: float = 1.25) -> bool:
+	if _r3_river_dist_at(wx, wz) < (3.9 + margin):
+		return false
 	var c0 := _sample_r3_splat(wx, wz)
 	if c0.g > 0.14 or c0.r > 0.14:
 		return false
@@ -151,10 +179,20 @@ func _sample_ground_y(x: float, z: float) -> float:
 	var sp := _sample_r3_splat(x, z)
 	var road_t := clampf((sp.g + sp.r) * 1.25, 0.0, 1.0)
 	h = lerpf(h, clampf(h * 0.40, 0.0, 0.58), road_t)
-	return maxf(0.0, h)
+	h = maxf(0.0, h)
+
+	# Smoothly bank & carve Route 3's SW river bend feeding directly in from Sunmeadow Village's East river!
+	var rdist := _r3_river_dist_at(x, z)
+	if rdist < 6.4:
+		var bank_t := smoothstep(6.4, 3.6, rdist)
+		h = lerpf(h, 0.04, bank_t)
+	if rdist < 3.55:
+		var bed_t := smoothstep(3.55, 2.05, rdist)
+		h = lerpf(h, -1.35, bed_t)
+	return h
 
 # ==============================================================================
-# 1. PROCEDURAL 3D ROLLING FOOTHILLS TERRAIN
+# 1. PROCEDURAL 3D ROLLING FOOTHILLS TERRAIN + SW SUNMEADOW RIVER BEND
 # ==============================================================================
 func _build_zone_geometry() -> void:
 	_load_r3_splat()
@@ -164,6 +202,7 @@ func _build_zone_geometry() -> void:
 		add_child(vp)
 
 	_build_r3_terrain_mesh()
+	_build_r3_sw_river()
 
 func _build_r3_terrain_mesh() -> void:
 	const MESH_MIN := -82.0
@@ -221,6 +260,14 @@ func _build_r3_terrain_mesh() -> void:
 	mat.set_shader_parameter("tex_bank", GameState.load_tex("res://assets/textures/tex-forest-moss.jpg"))
 	mat.set_shader_parameter("world_min", R3_WORLD_MIN)
 	mat.set_shader_parameter("world_size", R3_WORLD_SIZE)
+	var sm_sp := GameState.load_tex("res://assets/textures/sunmeadow_splat.png")
+	if sm_sp != null:
+		mat.set_shader_parameter("neighbor_splat_map", sm_sp)
+		mat.set_shader_parameter("neighbor_side", 2)
+		mat.set_shader_parameter("neighbor_world_min", Vector2(-48.0, -42.0))
+		mat.set_shader_parameter("neighbor_world_size", Vector2(96.0, 80.0))
+		mat.set_shader_parameter("neighbor_offset", Vector2(-87.4, 2.70))
+		mat.set_shader_parameter("neighbor_seam", -43.2)
 	terrain_mi.material_override = mat
 	terrain_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain_mi)
@@ -247,6 +294,87 @@ func _r3_grid_normal(heights: PackedFloat32Array, subdiv: int, ix: int, iz: int,
 	var dz := (hu - hd) / maxf(0.01, float(zp - zm) * sz)
 	return Vector3(-dx, 1.0, -dz).normalized()
 
+func _build_r3_sw_river() -> void:
+	# Smooth Catmull-Rom ribbon following R3_RIVER_POINTS using the exact storybook river shader as Sunmeadow & Route 2!
+	var sampled: Array[Vector2] = []
+	var n := R3_RIVER_POINTS.size()
+	const STEPS_PER_SEG := 16
+	for i in range(n - 1):
+		var p0: Vector2 = R3_RIVER_POINTS[maxi(0, i - 1)]
+		var p1: Vector2 = R3_RIVER_POINTS[i]
+		var p2: Vector2 = R3_RIVER_POINTS[i + 1]
+		var p3: Vector2 = R3_RIVER_POINTS[mini(n - 1, i + 2)]
+		for si in range(STEPS_PER_SEG):
+			var t := float(si) / float(STEPS_PER_SEG)
+			var t2 := t * t
+			var t3 := t2 * t
+			var pt := 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+			sampled.append(pt)
+	sampled.append(R3_RIVER_POINTS[n - 1])
+
+	const HALF_W := 3.75
+	var left_pts: Array[Vector3] = []
+	var right_pts: Array[Vector3] = []
+	var u_vals: Array[float] = []
+	var u_accum := 0.0
+	for i in range(sampled.size()):
+		var cur: Vector2 = sampled[i]
+		if i > 0:
+			u_accum += cur.distance_to(sampled[i - 1]) * 0.12
+		var prev_p: Vector2 = sampled[maxi(0, i - 1)]
+		var next_p: Vector2 = sampled[mini(sampled.size() - 1, i + 1)]
+		var tang := (next_p - prev_p).normalized()
+		var nrm := Vector2(-tang.y, tang.x)
+		var lp := cur - nrm * HALF_W
+		var rp := cur + nrm * HALF_W
+		left_pts.append(Vector3(lp.x, -0.52, lp.y))
+		right_pts.append(Vector3(rp.x, -0.52, rp.y))
+		u_vals.append(u_accum)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(sampled.size() - 1):
+		var l0: Vector3 = left_pts[i]; var r0: Vector3 = right_pts[i]
+		var l1: Vector3 = left_pts[i + 1]; var r1: Vector3 = right_pts[i + 1]
+		var u0: float = u_vals[i]; var u1: float = u_vals[i + 1]
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u0, 0.0)); st.add_vertex(l0)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u1, 0.0)); st.add_vertex(l1)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u1, 1.0)); st.add_vertex(r1)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u0, 0.0)); st.add_vertex(l0)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u1, 1.0)); st.add_vertex(r1)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u0, 1.0)); st.add_vertex(r0)
+
+	var river_mi := MeshInstance3D.new()
+	river_mi.name = "AmberleafSWRiver"
+	river_mi.mesh = st.commit()
+	var wsh := load("res://shaders/river_water.gdshader") as Shader
+	var wmat := ShaderMaterial.new()
+	wmat.shader = wsh
+	var wtex := GameState.load_tex("res://assets/textures/tex-water-storybook.jpg")
+	if wtex != null:
+		wmat.set_shader_parameter("tex_water", wtex)
+	river_mi.material_override = wmat
+	river_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(river_mi)
+
+	# Keep players out of the SW river bend with clean invisible riverbank colliders
+	var rcol := StaticBody3D.new()
+	rcol.name = "AmberleafSWRiverCollider"
+	rcol.collision_layer = 2
+	rcol.collision_mask = 0
+	for i in range(0, sampled.size(), 4):
+		var pt: Vector2 = sampled[i]
+		if pt.x < -46.0 or pt.y > 46.0:
+			continue
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 3.25
+		cyl.height = 5.0
+		cs.shape = cyl
+		cs.position = Vector3(pt.x, 1.5, pt.y)
+		rcol.add_child(cs)
+	add_child(rcol)
+
 # ==============================================================================
 # 2. PATHFINDER & ZONE CONTENT POPULATION
 # ==============================================================================
@@ -267,6 +395,17 @@ func _build_zone_pathfinder() -> void:
 			{"pos": Vector2(5.2, -6.2),  "r": 1.3},
 		],
 	})
+	# Mark Route 3's SW Sunmeadow river bend unwalkable in A* pathfinder so smart pathing routes neatly around the riverbank!
+	if pathfinder != null and pathfinder.has_method("mark_dynamic_circle"):
+		for i in range(R3_RIVER_POINTS.size() - 1):
+			var a: Vector2 = R3_RIVER_POINTS[i]
+			var b: Vector2 = R3_RIVER_POINTS[i + 1]
+			var seg_len := a.distance_to(b)
+			var steps := maxi(1, int(ceil(seg_len / 2.2)))
+			for si in range(steps + 1):
+				var pt := a.lerp(b, float(si) / float(steps))
+				if pt.x >= -44.0 and pt.x <= 44.0 and pt.y >= -44.0 and pt.y <= 44.0:
+					pathfinder.mark_dynamic_circle(pt, 3.5)
 
 func _populate_zone_content() -> void:
 	_spawn_r3_landmarks_and_gates()
@@ -339,8 +478,10 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		Vector3(-52.4, -4.1, 7.8),
 		Vector3(-53.4, 7.9, 8.2),
 		Vector3(-60.8, -12.7, 7.4),
+		Vector3(-42.0, 14.6, 6.2),
+		Vector3(-36.0, 16.2, 6.2),
 	]
-	_spawn_woodland_pass_border(props_root, "R3WestWoodlandPass", west_gate_xz, true, 40.0, 39.0, 4.6, -9999.0, Callable(), r3_cottage_excl)
+	_spawn_woodland_pass_border(props_root, "R3WestWoodlandPass", west_gate_xz, true, 40.0, 39.0, 4.6, 14.6, Callable(), r3_cottage_excl)
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "r3_west_gate_arch",
@@ -624,6 +765,9 @@ func _spawn_r3_timber_forest() -> void:
 		var xs: Array[float] = [-44.0, -33.0, -22.0, -11.0, 0.0, 11.0, 22.0, 33.0, 44.0]
 		for xi in range(xs.size()):
 			var cx: float = xs[xi]
+			# Leave a clean natural canyon channel on the South cliff where Route 3's SW river exits South!
+			if not is_north and absf(cx + 22.0) < 4.0:
+				continue
 			var cz: float = ns_z + (0.7 if (xi % 2 == 0) else -0.5)
 			_spawn_cliff_ridge_segment(rim_root, "R3Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), 6.2 if is_north else 5.8, (xi % 2 == 1), Color(0.98, 0.96, 0.90, 1.0))
 		if is_north:
@@ -649,6 +793,9 @@ func _spawn_r3_timber_forest() -> void:
 	r3_excl.append(Vector3(-60.8, -12.7, 7.4))
 	r3_excl.append(Vector3(-70.0, 0.9, 8.2))
 	r3_excl.append(Vector3(-58.5, 11.2, 4.5))
+	r3_excl.append(Vector3(-42.0, 14.6, 6.2))
+	r3_excl.append(Vector3(-36.0, 16.2, 6.2))
+	r3_excl.append(Vector3(-25.0, 48.0, 6.5))
 
 	# Lush distant foothill forest backdrop beyond ALL 4 borders (skipping Sunmeadow's mirrored cottages!)
 	_spawn_distant_horizon_woods(rim_root, {
@@ -656,6 +803,7 @@ func _spawn_r3_timber_forest() -> void:
 		"inner_rect": Rect2(-46.5, -45.5, 93.0, 91.5),
 		"outer_rect": Rect2(-80.0, -72.0, 160.0, 144.0),
 		"clear_z_roads": [Vector2(1.8, 5.4), Vector2(-1.5, 5.4)],
+		"west_river_z": 14.6,
 		"exclude_circles": r3_excl,
 	})
 

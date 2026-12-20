@@ -802,10 +802,50 @@ func _spawn_woodland_pass_border(parent: Node3D, node_name: String, pos_xz: Vect
 					sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 					sp.alpha_scissor_threshold = 0.40
 					sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-					var dim := rng.randf_range(0.90, 1.00) if band == 0 else rng.randf_range(0.84, 0.94)
-					sp.modulate = Color(dim, dim * 0.98, dim * 0.91, 1.0)
+					# IDEA #1: Subtle cooler deep-forest shadow shade on impassable border woods so sunlit choppable trees stand out naturally!
+					var dim := rng.randf_range(0.84, 0.91) if band == 0 else rng.randf_range(0.75, 0.83)
+					sp.modulate = Color(dim * 0.91, dim * 1.00, dim * 0.93, 1.0)
 					sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 					holder.add_child(sp)
+				# Dense natural undergrowth hedge (bushes, mossy rocks, fallen logs & ferns) tucked right along the impassable treeline base!
+				var ug_x := pos_xz.x + out_sign * rng.randf_range(-0.4, 2.6)
+				var ug_z := z_cur + rng.randf_range(-1.5, 1.5)
+				var ug_excl := false
+				for ec in excl_circles:
+					var ev: Vector3 = ec
+					if Vector2(ug_x - ev.x, ug_z - ev.y).length() < ev.z:
+						ug_excl = true; break
+				if not ug_excl and absf(ug_z - pos_xz.y) >= (road_half_clear + 0.6) and (river_z_skip <= -9000.0 or absf(ug_z - river_z_skip) >= 5.0):
+					var tex_log := GameState.load_crisp_tex("res://assets/sprites/prop-wild-hollow-log.png")
+					var tex_br := GameState.load_crisp_tex("res://assets/sprites/prop-fallen-branch.png")
+					for ui in range(2):
+						var ux := ug_x + rng.randf_range(-1.6, 1.6)
+						var uz := ug_z + rng.randf_range(-1.3, 1.3)
+						if absf(uz - pos_xz.y) < (road_half_clear + 0.4):
+							continue
+						var uroll := rng.randf()
+						var utex: Texture2D = tex_bush if (uroll < 0.36 and tex_bush != null) else (tex_boulder if (uroll < 0.56 and tex_boulder != null) else (tex_stones if (uroll < 0.72 and tex_stones != null) else (tex_log if (uroll < 0.84 and tex_log != null) else (tex_br if (uroll < 0.92 and tex_br != null) else tex_fern))))
+						if utex == null:
+							continue
+						var ugy := maxf(float(h_fn.call(ux, uz)), float(h_fn.call(ux, uz + 0.6)))
+						var uh := rng.randf_range(1.15, 1.62) if (utex == tex_bush or utex == tex_boulder) else rng.randf_range(0.95, 1.35)
+						var usp := Sprite3D.new()
+						usp.name = "PassUndergrowth_%02d_%d" % [idx, ui]
+						usp.texture = utex
+						usp.centered = false
+						usp.pixel_size = uh / maxf(1.0, float(utex.get_height()))
+						usp.offset = Vector2(-float(utex.get_width()) * 0.5, 0.0)
+						usp.flip_h = (rng.randf() < 0.5)
+						usp.position = Vector3(ux - pos_xz.x, ugy - 0.06, uz - pos_xz.y)
+						usp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+						usp.shaded = true
+						usp.double_sided = true
+						usp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+						usp.alpha_scissor_threshold = 0.38
+						usp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						usp.modulate = Color(0.82, 0.89, 0.80, 1.0)
+						usp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						holder.add_child(usp)
 		z_cur += z_step
 		idx += 1
 
@@ -1706,8 +1746,9 @@ func _spawn_distant_horizon_woods(parent: Node3D, cfg: Dictionary) -> void:
 			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 			sp.alpha_scissor_threshold = 0.40
 			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			var dim := rng.randf_range(0.88, 0.98)
-			sp.modulate = Color(dim, dim * 0.97, dim * 0.90, 1.0)
+			# Subtle deeper cool forest-shadow shade on distant outer woods so sunlit playable trees stand out unmistakably!
+			var dim := rng.randf_range(0.78, 0.88)
+			sp.modulate = Color(dim * 0.90, dim * 1.00, dim * 0.93, 1.0)
 			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			parent.add_child(sp)
 
@@ -2101,7 +2142,8 @@ func _ready() -> void:
 		if not bool(GameState.flags.get("seen_prologue_cutscene", false)):
 			player.face_toward_xz(Vector2(0.0, 4.0))
 			call_deferred("_trigger_opening_prologue")
-		elif not GameState.starter_chosen:
+		elif not GameState.starter_chosen and not bool(GameState.flags.get("seen_welcome_toast", false)):
+			GameState.flags["seen_welcome_toast"] = true
 			hud.show_toast("Welcome back to Sunmeadow Village, %s! Head to the NW Wildbound Guildhall to meet Guildmaster Aldric." % GameState.player_name)
 
 func _trigger_opening_prologue() -> void:

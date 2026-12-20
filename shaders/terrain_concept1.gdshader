@@ -10,6 +10,13 @@ uniform sampler2D tex_bank : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec2 world_min = vec2(-48.0, -42.0);
 uniform vec2 world_size = vec2(96.0, 80.0);
 
+uniform sampler2D neighbor_splat_map : filter_linear, repeat_disable;
+uniform int neighbor_side = 0; // 0=none, 1=east (x>seam), 2=west (x<seam), 3=south (z>seam)
+uniform vec2 neighbor_world_min = vec2(-48.0, -42.0);
+uniform vec2 neighbor_world_size = vec2(96.0, 80.0);
+uniform vec2 neighbor_offset = vec2(0.0, 0.0);
+uniform float neighbor_seam = 44.0;
+
 varying vec3 v_world_pos;
 
 void vertex() {
@@ -19,6 +26,22 @@ void vertex() {
 void fragment() {
 	vec2 splat_uv = clamp((v_world_pos.xz - world_min) / world_size, vec2(0.014), vec2(0.986));
 	vec4 splat = texture(splat_map, splat_uv);
+	if (neighbor_side != 0) {
+		float nb_blend = 0.0;
+		if (neighbor_side == 1) {
+			nb_blend = smoothstep(neighbor_seam - 2.2, neighbor_seam + 2.2, v_world_pos.x);
+		} else if (neighbor_side == 2) {
+			nb_blend = smoothstep(neighbor_seam + 2.2, neighbor_seam - 2.2, v_world_pos.x);
+		} else if (neighbor_side == 3) {
+			nb_blend = smoothstep(neighbor_seam - 1.6, neighbor_seam + 1.6, v_world_pos.z);
+		}
+		if (nb_blend > 0.001) {
+			vec2 nb_xz = v_world_pos.xz - neighbor_offset;
+			vec2 nb_uv = clamp((nb_xz - neighbor_world_min) / neighbor_world_size, vec2(0.014), vec2(0.986));
+			vec4 nb_splat = texture(neighbor_splat_map, nb_uv);
+			splat = mix(splat, nb_splat, nb_blend);
+		}
+	}
 
 	vec2 uv_grass = v_world_pos.xz * 0.13;
 	vec2 uv_cobble = v_world_pos.xz * 0.24;

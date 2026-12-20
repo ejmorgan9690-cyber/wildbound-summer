@@ -282,6 +282,14 @@ func _build_r2_terrain_mesh() -> void:
 	mat.set_shader_parameter("tex_bank", GameState.load_tex("res://assets/textures/tex-forest-moss.jpg"))
 	mat.set_shader_parameter("world_min", R2_WORLD_MIN)
 	mat.set_shader_parameter("world_size", R2_WORLD_SIZE)
+	var sm_sp := GameState.load_tex("res://assets/textures/sunmeadow_splat.png")
+	if sm_sp != null:
+		mat.set_shader_parameter("neighbor_splat_map", sm_sp)
+		mat.set_shader_parameter("neighbor_side", 1)
+		mat.set_shader_parameter("neighbor_world_min", Vector2(-48.0, -42.0))
+		mat.set_shader_parameter("neighbor_world_size", Vector2(96.0, 80.0))
+		mat.set_shader_parameter("neighbor_offset", Vector2(87.2, 2.55))
+		mat.set_shader_parameter("neighbor_seam", 43.2)
 	terrain_mi.material_override = mat
 	terrain_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain_mi)
