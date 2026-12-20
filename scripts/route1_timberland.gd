@@ -172,6 +172,9 @@ func _sample_ground_y(x: float, z: float) -> float:
 	if camp_d < 9.5:
 		var camp_flat := smoothstep(9.5, 5.5, camp_d)
 		h = lerpf(h, 0.24, camp_flat)
+	# Smoothly level the southern vista beyond the South Gatehouse (z > 44) so mirrored Sunmeadow Village sits on flat village meadow!
+	if z > 44.0:
+		h = lerpf(h, 0.10, smoothstep(44.0, 52.0, z))
 	h = maxf(0.0, h)
 
 	# Keep pond surround gently banked toward water level (y = 0.0) and carve smooth pond basin to y = -1.25!
@@ -505,9 +508,9 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	if props_root == null:
 		return
 
-	# 1. South Trailhead Option B Carved-Rock Archway (return to Sunmeadow Village!) + Signpost + Trail Lantern
+	# 1. South Trailhead Option B Carved-Rock Archway (EXACT 9.6m match to Sunmeadow North Gatehouse!) + Signpost + Trail Lantern
 	var south_gate_xz := Vector2(0.0, 41.4)
-	_spawn_zone_gatehouse_arch(props_root, "R1SouthGatehouse", south_gate_xz, 7.4)
+	_spawn_zone_gatehouse_arch(props_root, "R1SouthGatehouse", south_gate_xz, 9.6)
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "r1_south_gate_arch",
@@ -536,9 +539,9 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	})
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_South", Vector2(-3.6, 36.2))
 
-	# 2. North Trailhead Option B Carved-Rock Archway (future Verdant Highlands!) + Signpost + Trail Lantern
+	# 2. North Trailhead Option B Carved-Rock Archway (EXACT 9.6m tall carved-rock silhouette!) + Signpost + Trail Lantern
 	var north_gate_xz := Vector2(0.0, -40.8)
-	_spawn_zone_gatehouse_arch(props_root, "R1NorthGatehouse", north_gate_xz, 7.4)
+	_spawn_zone_gatehouse_arch(props_root, "R1NorthGatehouse", north_gate_xz, 9.6)
 	var north_sign_xz := Vector2(3.8, -37.2)
 	_spawn_r1_prop_sprite(props_root, "NorthGateSignpost", "res://assets/sprites/prop-signpost.png", north_sign_xz, 2.05, true, 0.35)
 	for g_pair in [
@@ -1030,21 +1033,27 @@ func _spawn_r1_timber_forest() -> void:
 	rim_root.name = "PerimeterCliffRidges"
 	add_child(rim_root)
 
-	# North & South natural mossy cliff bluffs connecting cleanly OUTSIDE BOTH Option B carved-rock archways!
-	var ns_zs: Array[float] = [-41.4, 42.0]
-	for ns_z in ns_zs:
-		var is_north: bool = (ns_z < 0.0)
-		var xs: Array[float] = [-44.5, -34.0, -23.2, -12.0, 12.0, 23.2, 34.0, 44.5]
+	# North & South limestone cliff ridges locking FLUSH into BOTH upper rock shoulders of the 9.6m carved-rock archways
+	# (identical silhouette & cliff height to Sunmeadow Village North — ZERO green gaps on either side!)
+	var ns_configs: Array = [
+		{"is_north": true,  "z_abut": -41.25, "z_base": -40.7},
+		{"is_north": false, "z_abut":  41.85, "z_base":  42.1},
+	]
+	for ncfg in ns_configs:
+		var is_north: bool = bool(ncfg["is_north"])
+		var z_abut: float = float(ncfg["z_abut"])
+		var z_base: float = float(ncfg["z_base"])
+		var xs: Array[float] = [-42.2, -31.8, -21.0, -9.8, 9.8, 21.0, 31.8, 42.2]
 		for xi in range(xs.size()):
 			var cx: float = xs[xi]
-			var is_abut: bool = absf(cx) < 13.0
-			var cz: float = ns_z if is_abut else (ns_z + (0.5 if (xi % 2 == 0) else -0.4))
-			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), 6.0 if is_north else 5.8, (xi % 2 == 1), Color(0.98, 0.96, 0.90, 1.0))
+			var is_abut: bool = absf(cx) < 11.5
+			var cz: float = z_abut if is_abut else (z_base + (0.45 if (xi % 2 == 0) else -0.35))
+			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), 6.6, (xi % 2 == 1), Color(1.00, 0.98, 0.94, 1.0) if is_abut else Color(0.98, 0.96, 0.92, 1.0))
 		# Second higher terraced ridge behind the North cliff wall for dramatic valley depth!
 		if is_north:
-			var back_xs: Array[float] = [-40.0, -27.0, -14.5, 14.5, 27.0, 40.0]
+			var back_xs: Array[float] = [-40.0, -27.0, -14.0, 14.0, 27.0, 40.0]
 			for bx in back_xs:
-				_spawn_cliff_ridge_segment(rim_root, "R1CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -47.8), 7.0, (int(bx) % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
+				_spawn_cliff_ridge_segment(rim_root, "R1CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -46.8), 7.2, (int(bx) % 2 == 0), Color(0.92, 0.93, 0.89, 1.0))
 
 	# West & East natural rocky bluffs framing the left and right edges of the woodland valley!
 	var side_xs: Array[float] = [-46.2, 46.2]
@@ -1054,12 +1063,51 @@ func _spawn_r1_timber_forest() -> void:
 		for zi in range(zs.size()):
 			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % [sname, zi], Vector2(side_x + (0.8 if (zi % 2 == 0) else -0.6), zs[zi]), 5.8, (side_x > 0.0) != (zi % 2 == 0), Color(0.96, 0.94, 0.88, 1.0))
 
-	# Lush distant woodland backdrop beyond ALL 4 borders so the forest & north/south roads continue naturally!
+	# OPTION A EXACT SOUTH BORDER MIRROR: Looking South past Route 1's South Gate literally shows Sunmeadow Village!
+	# Exact coordinate transform from Sunmeadow -> Route 1 South: delta = Vector2(+0.2, +79.8)
+	var mirror_root := Node3D.new()
+	mirror_root.name = "SunmeadowSouthBorderMirror"
+	rim_root.add_child(mirror_root)
+	var r1_excl: Array = []
+
+	# Sunmeadow North Signpost, Wildbound Guildhall, Sanctuary Lodge, Cottages, Peach & Sunapple Trees at exact world offsets!
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_NorthSign",   "res://assets/sprites/prop-signpost.png",           Vector2(3.8, 46.6),   0.0, 2.05, false, Callable(self, "_sample_ground_y"), -0.05)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_Guildhall",   "res://assets/sprites/prop-guildhall-c1.png",       Vector2(-12.4, 65.6), 0.019444445, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_Sanctuary",   "res://assets/sprites/prop-lodge-c1.png",           Vector2(12.8, 65.6),  0.019285715, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_PeachTree",   "res://assets/sprites/prop-tree-blossom.png",       Vector2(-20.2, 67.2), 0.0, 6.4, false, Callable(self, "_sample_ground_y"), -0.10)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_AppleTree",   "res://assets/sprites/prop-tree-sunapple.png",      Vector2(20.8, 66.8),  0.0, 6.5, false, Callable(self, "_sample_ground_y"), -0.10)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_YourHome",    "res://assets/sprites/prop-house-thatch-left.png",  Vector2(-26.6, 66.6), 0.030522088, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_OrinCottage", "res://assets/sprites/prop-house-thatch-left.png",  Vector2(26.8, 64.4),  0.030522088, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
+
+	# Keep mirrored village buildings, front yards & central village meadow clear of random distant trees!
+	r1_excl.append(Vector3(3.8, 46.6, 2.8))
+	r1_excl.append(Vector3(-12.4, 65.6, 8.8))
+	r1_excl.append(Vector3(12.8, 65.6, 8.8))
+	r1_excl.append(Vector3(-20.2, 67.2, 5.2))
+	r1_excl.append(Vector3(20.8, 66.8, 5.2))
+	r1_excl.append(Vector3(-26.6, 66.6, 7.2))
+	r1_excl.append(Vector3(26.8, 64.4, 7.2))
+	r1_excl.append(Vector3(0.0, 62.0, 9.5))
+
+	# Exact Sunmeadow northern meadow trees right south of the archway so the foliage silhouette matches Sunmeadow North!
+	for sm_tr in [
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(-8.6, 48.2),  7.0, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(9.2, 48.4),   7.1, true],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(-17.8, 49.4), 7.2, true],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(18.6, 49.6),  7.0, false],
+		["res://assets/sprites/prop-pine-25d.png",       Vector2(23.2, 56.5),  8.0, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(-24.0, 52.0), 7.0, false],
+	]:
+		_spawn_border_mirror_sprite(mirror_root, "MirrorSM_Tree_%d" % r1_excl.size(), str(sm_tr[0]), sm_tr[1], 0.0, float(sm_tr[2]), bool(sm_tr[3]), Callable(self, "_sample_ground_y"), -0.08)
+		r1_excl.append(Vector3(float(sm_tr[1].x), float(sm_tr[1].y), 4.2))
+
+	# Lush distant woodland backdrop beyond ALL 4 borders (skipping Sunmeadow's mirrored buildings & yards!)
 	_spawn_distant_horizon_woods(rim_root, {
 		"seed": 51091,
 		"inner_rect": Rect2(-46.5, -45.5, 93.0, 91.5),
 		"outer_rect": Rect2(-74.0, -72.0, 148.0, 144.0),
-		"clear_x_roads": [Vector2(0.0, 5.2)],
+		"clear_x_roads": [Vector2(0.0, 5.4)],
+		"exclude_circles": r1_excl,
 	})
 
 func _spawn_r1_harvest_nodes() -> void:

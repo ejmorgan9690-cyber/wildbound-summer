@@ -678,7 +678,7 @@ func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 		})
 	return holder
 
-func _spawn_woodland_pass_border(parent: Node3D, node_name: String, pos_xz: Vector2, is_west_edge: bool, north_span: float = 30.0, south_span: float = 12.0, road_half_clear: float = 4.5, river_z_skip: float = -9999.0, height_fn: Callable = Callable()) -> Node3D:
+func _spawn_woodland_pass_border(parent: Node3D, node_name: String, pos_xz: Vector2, is_west_edge: bool, north_span: float = 30.0, south_span: float = 12.0, road_half_clear: float = 4.5, river_z_skip: float = -9999.0, height_fn: Callable = Callable(), excl_circles: Array = []) -> Node3D:
 	# OPTION 1 NATURAL WOODLAND PASS (ZERO sideways rock walls, ZERO crooked archways!):
 	# Frames an open East/West dirt road exit with organic layered trees (Birch, Oak, Pine, riverside Willow),
 	# mossy boulders, wild bushes, ferns & wildflowers nestled into the rolling grassy hills flanking the trail!
@@ -758,6 +758,12 @@ func _spawn_woodland_pass_border(parent: Node3D, node_name: String, pos_xz: Vect
 						if p2.distance_to(prev) < 3.9:
 							clash = true
 							break
+					if not clash:
+						for ec in excl_circles:
+							var ev: Vector3 = ec
+							if Vector2(wx - ev.x, wz - ev.y).length() < ev.z:
+								clash = true
+								break
 					if clash:
 						continue
 					placed_trees.append(p2)
@@ -1345,6 +1351,49 @@ func _build_sunmeadow_seamless_horizon() -> void:
 			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			horizon_root.add_child(rmi)
 
+	# Populate exact visual-only Neighbor Border Mirrors (Route 1 North, Route 2 West, Route 3 East) + lush distant woods!
+	var mirror_root := Node3D.new()
+	mirror_root.name = "NeighborBorderMirrors"
+	horizon_root.add_child(mirror_root)
+	var sm_h_fn := Callable(self, "_sample_sunmeadow_horizon_y")
+	var sm_excl: Array = []
+
+	# A. North Border Mirror (Route 1: Whispering Timberland South Approach, exact offset delta = (-0.2, -79.8))
+	_spawn_border_mirror_sprite(mirror_root, "MirrorR1_SouthSign", "res://assets/sprites/prop-signpost.png", Vector2(3.6, -42.0), 0.0, 2.05, false, sm_h_fn, -0.02)
+	var r1_lamp := _spawn_hd_trail_lantern(mirror_root, "MirrorR1_SouthLamp", Vector2(-3.8, -43.6), false)
+	if r1_lamp != null:
+		r1_lamp.position.y = maxf(float(sm_h_fn.call(-3.8, -43.6)), float(sm_h_fn.call(-3.8, -42.4))) + 0.15
+	for r1_tr in [
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(-8.2, -46.2),  7.0, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(8.8, -46.8),   7.1, true],
+		["res://assets/sprites/prop-oak-25d.png",        Vector2(-15.5, -50.8), 7.8, true],
+		["res://assets/sprites/prop-pine-25d.png",       Vector2(15.2, -51.4),  8.2, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(-7.8, -55.4),  6.9, true],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(8.4, -56.0),   7.2, false],
+	]:
+		_spawn_border_mirror_sprite(mirror_root, "MirrorR1_Tree_%d" % sm_excl.size(), str(r1_tr[0]), r1_tr[1], 0.0, float(r1_tr[2]), bool(r1_tr[3]), sm_h_fn, -0.06)
+		sm_excl.append(Vector3(float(r1_tr[1].x), float(r1_tr[1].y), 3.6))
+
+	# B. West Border Mirror (Route 2: Willowmist Riverway East Approach, exact offset delta = (-87.2, -2.55))
+	# Keep ONE clean signpost on Sunmeadow's side and mirror Route 2's iconic trail lantern + willow riverside trees!
+	var r2_lamp := _spawn_hd_trail_lantern(mirror_root, "MirrorR2_EastLamp", Vector2(-51.0, 2.65), true)
+	if r2_lamp != null:
+		r2_lamp.position.y = maxf(float(sm_h_fn.call(-51.0, 2.65)), float(sm_h_fn.call(-51.0, 3.85))) + 0.15
+	sm_excl.append(Vector3(-51.0, 2.65, 2.8))
+
+	# C. East Border Mirror (Route 3: Amberleaf Foothills West Approach, exact offset delta = (+87.4, -2.70))
+	var r3_lamp := _spawn_hd_trail_lantern(mirror_root, "MirrorR3_WestLamp", Vector2(51.4, 2.7), false)
+	if r3_lamp != null:
+		r3_lamp.position.y = maxf(float(sm_h_fn.call(51.4, 2.7)), float(sm_h_fn.call(51.4, 3.9))) + 0.15
+	sm_excl.append(Vector3(51.4, 2.7, 2.8))
+	for r3_tr in [
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(56.4, -6.6), 7.0, false],
+		["res://assets/sprites/prop-oak-25d.png",        Vector2(61.5, 6.2),  7.6, true],
+		["res://assets/sprites/prop-pine-25d.png",       Vector2(63.8, -8.8), 8.2, false],
+	]:
+		_spawn_border_mirror_sprite(mirror_root, "MirrorR3_Tree_%d" % sm_excl.size(), str(r3_tr[0]), r3_tr[1], 0.0, float(r3_tr[2]), bool(r3_tr[3]), sm_h_fn, -0.06)
+		sm_excl.append(Vector3(float(r3_tr[1].x), float(r3_tr[1].y), 3.6))
+
 	# Populate lush distant continuing forest & meadow vista outside Sunmeadow's borders (dense wooded hills on East & West!)
 	_spawn_distant_horizon_woods(horizon_root, {
 		"seed": 41029,
@@ -1354,7 +1403,8 @@ func _build_sunmeadow_seamless_horizon() -> void:
 		"clear_z_roads": [Vector2(-0.82, 5.4)], # Asymmetric road clearance below keeps canopies off road while lush trees hug the hills!
 		"west_river_z": 17.1,
 		"east_river_z": 12.0,
-		"height_fn": Callable(self, "_sample_sunmeadow_horizon_y"),
+		"exclude_circles": sm_excl,
+		"height_fn": sm_h_fn,
 	})
 
 func _lookup_edge_h(tbl: Dictionary, coord: float, fallback: float) -> float:
@@ -1461,13 +1511,43 @@ func _horizon_grid_normal(heights: PackedFloat32Array, nx: int, nz: int, ix: int
 	var dz := (hu - hd) / maxf(0.01, float(zp - zm) * step)
 	return Vector3(-dx, 1.0, -dz).normalized()
 
+func _spawn_border_mirror_sprite(parent: Node3D, node_name: String, tex_path: String, pos_xz: Vector2, px_size: float = 0.0, world_h: float = 0.0, flip_h: bool = false, height_fn: Callable = Callable(), y_bias: float = -0.14) -> Sprite3D:
+	# Lightweight visual-only exact landmark mirror for neighboring zones (ZERO colliders/AI/scripts — blazing fast on PC & mobile!)
+	var tex := GameState.load_crisp_tex(tex_path)
+	if tex == null:
+		return null
+	var h_fn: Callable = height_fn if height_fn.is_valid() else Callable(self, "_sample_ground_y")
+	var gy := maxf(float(h_fn.call(pos_xz.x, pos_xz.y)), float(h_fn.call(pos_xz.x, pos_xz.y + 0.8)))
+	var sp := Sprite3D.new()
+	sp.name = node_name
+	sp.texture = tex
+	sp.centered = false
+	if px_size > 0.0:
+		sp.pixel_size = px_size
+	else:
+		sp.pixel_size = maxf(0.5, world_h) / maxf(1.0, float(tex.get_height()))
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
+	sp.position = Vector3(pos_xz.x, gy + y_bias, pos_xz.y)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.45
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(0.98, 0.96, 0.91, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	parent.add_child(sp)
+	return sp
+
 func _spawn_distant_horizon_woods(parent: Node3D, cfg: Dictionary) -> void:
-	# Reusable visual-only distant woodland backdrop placed BEYOND the playable cliff borders & gatehouses
+	# Reusable visual-only distant woodland backdrop placed BEYOND the playable borders & trailheads
 	# so every zone looks like natural continuous land stretching seamlessly into the next route!
 	var inner_r: Rect2 = cfg.get("inner_rect", Rect2(-46.0, -46.0, 92.0, 92.0))
 	var outer_r: Rect2 = cfg.get("outer_rect", Rect2(-74.0, -72.0, 148.0, 144.0))
 	var clear_x: Array = cfg.get("clear_x_roads", [])
 	var clear_z: Array = cfg.get("clear_z_roads", [])
+	var excl_circles: Array = cfg.get("exclude_circles", [])
 	var w_rz: float = float(cfg.get("west_river_z", -9999.0))
 	var e_rz: float = float(cfg.get("east_river_z", -9999.0))
 	var h_fn: Callable = cfg.get("height_fn", Callable(self, "_sample_ground_y"))
@@ -1518,6 +1598,12 @@ func _spawn_distant_horizon_woods(parent: Node3D, cfg: Dictionary) -> void:
 				var dz_s := rz - cv.x
 				var cz_clear := (cv.y + 2.4) if dz_s > 0.0 else cv.y
 				if absf(dz_s) < cz_clear and (rx < inner_r.position.x or rx > inner_r.end.x):
+					blocked = true; break
+			if blocked:
+				continue
+			for ec in excl_circles:
+				var ev: Vector3 = ec
+				if Vector2(rx - ev.x, rz - ev.y).length() < ev.z:
 					blocked = true; break
 			if blocked:
 				continue
@@ -1593,6 +1679,13 @@ func _spawn_distant_horizon_woods(parent: Node3D, cfg: Dictionary) -> void:
 		if on_road:
 			continue
 		if (rx < inner_r.position.x and w_rz > -9000.0 and absf(rz - w_rz) < 4.5) or (rx > inner_r.end.x and e_rz > -9000.0 and absf(rz - e_rz) < 4.5):
+			continue
+		var in_excl := false
+		for ec in excl_circles:
+			var ev: Vector3 = ec
+			if Vector2(rx - ev.x, rz - ev.y).length() < ev.z * 0.85:
+				in_excl = true; break
+		if in_excl:
 			continue
 		var r2 := rng.randf()
 		var dtex: Texture2D = tex_grass if (r2 < 0.42 and tex_grass != null) else (tex_fern if (r2 < 0.68 and tex_fern != null) else (tex_bush if (r2 < 0.85 and tex_bush != null) else tex_boulder))

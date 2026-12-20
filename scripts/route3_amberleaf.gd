@@ -138,12 +138,14 @@ func _sample_ground_y(x: float, z: float) -> float:
 	var roll := 0.30 * sin(x * 0.085 - 0.3) * cos(z * 0.08 + 0.5) + 0.24 * cos(x * 0.055 + z * 0.065)
 	var h := roll * 0.50 + (edge_x * 1.10 + edge_z * 1.15) * (0.76 + 0.24 * sin(x * 0.12 + z * 0.13)) + north_hill
 
-	# Soft rolling grassy foothills framing the West & East continuing dirt trails!
-	if absf(x) > 40.0:
-		var road_z := 1.8 if x < 0.0 else -1.5
+	# Soft rolling grassy foothills framing the East frontier trail, while keeping West village vista gently graded for Sunmeadow's cottages!
+	if x > 40.0:
 		var hill_t := smoothstep(40.0, 58.0, absf(x))
-		var road_saddle := smoothstep(2.4, 8.8, absf(z - road_z))
+		var road_saddle := smoothstep(2.4, 8.8, absf(z + 1.5))
 		h += hill_t * 2.65 * road_saddle * (0.86 + 0.18 * sin(x * 0.08 - z * 0.09))
+	elif x < -42.0:
+		var village_yard := smoothstep(-42.0, -50.0, x) * smoothstep(20.0, 12.0, absf(z - 0.5))
+		h = lerpf(h, 0.14, village_yard)
 
 	# Gently level roads & Woodcutter's Rest Clearing so paths feel crisp & natural!
 	var sp := _sample_r3_splat(x, z)
@@ -331,9 +333,14 @@ func _spawn_r3_landmarks_and_gates() -> void:
 	if props_root == null:
 		return
 
-	# 1. OPTION 1: Open Rolling Hills & Natural Woodland Pass on West (leads seamlessly back to Sunmeadow!)
+	# 1. OPTION 1: Open Rolling Hills & Natural Woodland Pass on West (keeping mirrored Sunmeadow cottage yards 100% open!)
 	var west_gate_xz := Vector2(-41.2, 1.8)
-	_spawn_woodland_pass_border(props_root, "R3WestWoodlandPass", west_gate_xz, true, 40.0, 39.0, 4.6)
+	var r3_cottage_excl: Array = [
+		Vector3(-52.4, -4.1, 7.8),
+		Vector3(-53.4, 7.9, 8.2),
+		Vector3(-60.8, -12.7, 7.4),
+	]
+	_spawn_woodland_pass_border(props_root, "R3WestWoodlandPass", west_gate_xz, true, 40.0, 39.0, 4.6, -9999.0, Callable(), r3_cottage_excl)
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "r3_west_gate_arch",
@@ -624,12 +631,32 @@ func _spawn_r3_timber_forest() -> void:
 			for bx in back_xs:
 				_spawn_cliff_ridge_segment(rim_root, "R3CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -47.8), 7.0, (int(bx) % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
 
-	# Lush distant foothill forest backdrop beyond ALL 4 borders (ZERO vertical side rock slabs!)
+	# OPTION A EXACT WEST BORDER MIRROR: Looking West past Route 3's woodland pass literally shows Sunmeadow Village's eastern cottages!
+	# Exact coordinate transform from Sunmeadow -> Route 3 West: delta = Vector2(-87.4, +2.70)
+	var mirror_root := Node3D.new()
+	mirror_root.name = "SunmeadowWestBorderMirror"
+	rim_root.add_child(mirror_root)
+	var r3_excl: Array = []
+
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_FernCottage", "res://assets/sprites/prop-house-thatch-left.png",   Vector2(-52.4, -4.1),  0.030522088, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_PipCottage",  "res://assets/sprites/prop-house-mossstone-left.png", Vector2(-53.4, 7.9), 0.031223629, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_OrinCottage", "res://assets/sprites/prop-house-thatch-left.png",   Vector2(-60.8, -12.7), 0.030522088, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_Bakery",      "res://assets/sprites/prop-house-redtile-front.png", Vector2(-70.0, 0.9),   0.017605635, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_Willow1",     "res://assets/sprites/prop-tree-willow-25d.png",     Vector2(-58.5, 11.2),  0.0, 7.2, false, Callable(self, "_sample_ground_y"), -0.08)
+
+	r3_excl.append(Vector3(-52.4, -4.1, 7.8))
+	r3_excl.append(Vector3(-53.4, 7.9, 8.2))
+	r3_excl.append(Vector3(-60.8, -12.7, 7.4))
+	r3_excl.append(Vector3(-70.0, 0.9, 8.2))
+	r3_excl.append(Vector3(-58.5, 11.2, 4.5))
+
+	# Lush distant foothill forest backdrop beyond ALL 4 borders (skipping Sunmeadow's mirrored cottages!)
 	_spawn_distant_horizon_woods(rim_root, {
 		"seed": 73019,
 		"inner_rect": Rect2(-46.5, -45.5, 93.0, 91.5),
 		"outer_rect": Rect2(-80.0, -72.0, 160.0, 144.0),
 		"clear_z_roads": [Vector2(1.8, 5.4), Vector2(-1.5, 5.4)],
+		"exclude_circles": r3_excl,
 	})
 
 func _spawn_r3_harvest_nodes() -> void:
