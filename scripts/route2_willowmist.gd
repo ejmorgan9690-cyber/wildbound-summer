@@ -580,8 +580,8 @@ func _spawn_r2_prop_sprite(parent: Node3D, node_name: String, tex_path: String, 
 		_ground_hillside_prop_node(holder, "outcrop" in tex_path.to_lower() or world_h >= 1.45)
 	return holder
 
-func _spawn_r2_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false) -> void:
-	_spawn_hd_trail_lantern(parent, node_name, pos_xz, flip_h)
+func _spawn_r2_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false, facing_dir: String = "") -> void:
+	_spawn_hd_trail_lantern(parent, node_name, pos_xz, flip_h, facing_dir)
 
 func _spawn_r2_landmarks_and_gates() -> void:
 	var props_root := get_node_or_null("VillageProps")
@@ -622,7 +622,7 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		"spawn_pos": Vector3(-39.5, 0.0, -0.75),
 		"facing": "east",
 	})
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_East", Vector2(36.2, 5.2), true)
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_East", Vector2(36.2, 5.2), false, "north")
 
 	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on West (toward future Willowbrook Crossing!)
 	var west_gate_xz := Vector2(-41.2, -2.0)
@@ -648,36 +648,36 @@ func _spawn_r2_landmarks_and_gates() -> void:
 				"EAST: Sunmeadow Village  •  CENTER: Willowmist Wooden Bridge & River Fishing Spots",
 			],
 		})
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_West", Vector2(-33.4, -4.8), true)
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_West", Vector2(-33.4, -4.8), false, "south")
 
-	# 3. Bridge Approaches (lanterns angled cleanly INWARD over the bridge & road!) & Scout Lena's Off-Path Grass Meadow Camp!
-	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", _ensure_r2_off_road(Vector2(6.8, -4.0), 0.75), false)
+	# 3. Bridge Approaches (lanterns angled cleanly OVER the road!) & Scout Lena's Off-Path Grass Meadow Camp!
+	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", Vector2(5.2, -2.35), false, "south")
 	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeS", _ensure_r2_off_road(Vector2(-5.8, 8.2), 0.75), true)
 
-	# Scout Lena's Off-Path Riverside Meadow Camp (tucked cleanly off the dirt road in the grass at (-19.5, 16.5) with her Tent + Campfire + Woodpile + Bench!)
+	# Scout Lena's Off-Path Riverside Meadow Camp (tucked cleanly off the dirt road in the grass at (-19.5, 16.5) with her Tent + Campfire + Woodpile + Camp Chair!)
 	var camp_tent_xz := Vector2(-23.2, 14.6)
 	_spawn_r2_prop_sprite(props_root, "R2LenaCampTent", "res://assets/sprites/prop-camp-tent-a.png", camp_tent_xz, 3.25, false, 1.55, -0.10)
 	_spawn_r2_prop_sprite(props_root, "R2CampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(-16.8, 17.8), 1.42, false, 0.70)
 
-	# Cozy South-facing Camp Bench right on the grassy north rim of Lena's off-path campfire!
-	var bench_xz := Vector2(-19.5, 13.6)
-	var b_gy := _sample_ground_y(bench_xz.x, bench_xz.y)
-	_spawn_r2_prop_sprite(props_root, "R2CampBench", "res://assets/sprites/prop-bench.png", bench_xz, 1.48, false, 0.55, -0.06)
-	var b_front_xz := bench_xz + Vector2(0.0, 1.30)
-	var b_seat_pos := Vector3(bench_xz.x, b_gy + 0.08, bench_xz.y + 0.16)
-	var b_wk_pos := Vector3(bench_xz.x - 1.55, b_gy + 0.04, bench_xz.y + 0.55)
+	# Cozy South-facing Wooden & Canvas Folding Camp Chair tucked right beside Lena's campfire!
+	var chair_xz := Vector2(-19.5, 14.0)
+	var b_gy := _sample_ground_y(chair_xz.x, chair_xz.y)
+	_spawn_r2_prop_sprite(props_root, "R2CampChair", "res://assets/sprites/prop-camp-chair.png", chair_xz, 1.44, false, 0.45, -0.05)
+	var b_front_xz := chair_xz + Vector2(0.0, 1.25)
+	var b_seat_pos := Vector3(chair_xz.x, b_gy + 0.08, chair_xz.y + 0.14)
+	var b_wk_pos := Vector3(chair_xz.x - 1.45, b_gy + 0.04, chair_xz.y + 0.55)
 	player.interactables.append({
 		"kind": "bench",
-		"id": "r2_camp_bench",
-		"label": "Rest on Riverside Camp Bench",
-		"pos_xz": bench_xz,
+		"id": "r2_camp_chair",
+		"label": "Rest in Camp Chair",
+		"pos_xz": chair_xz,
 		"walk_xz": b_front_xz,
-		"ring_xz": bench_xz,
-		"click_radius": 1.65,
+		"ring_xz": chair_xz,
+		"click_radius": 1.55,
 		"bench_data": {
-			"id": "r2_camp_bench",
-			"name": "Riverside Camp Bench",
-			"pos_xz": bench_xz,
+			"id": "r2_camp_chair",
+			"name": "Camp Chair",
+			"pos_xz": chair_xz,
 			"front_xz": b_front_xz,
 			"face_dir": "down",
 			"seat_player": b_seat_pos,

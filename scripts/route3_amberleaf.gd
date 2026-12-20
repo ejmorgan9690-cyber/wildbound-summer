@@ -464,8 +464,8 @@ func _spawn_r3_prop_sprite(parent: Node3D, node_name: String, tex_path: String, 
 		_ground_hillside_prop_node(holder, "outcrop" in tex_path.to_lower() or world_h >= 1.45)
 	return holder
 
-func _spawn_r3_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false) -> void:
-	_spawn_hd_trail_lantern(parent, node_name, pos_xz, flip_h)
+func _spawn_r3_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false, facing_dir: String = "") -> void:
+	_spawn_hd_trail_lantern(parent, node_name, pos_xz, flip_h, facing_dir)
 
 func _spawn_r3_landmarks_and_gates() -> void:
 	var props_root := get_node_or_null("VillageProps")
@@ -508,7 +508,7 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		"spawn_pos": Vector3(39.5, 0.0, -0.90),
 		"facing": "west",
 	})
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", _ensure_r3_off_road(Vector2(-36.0, 5.4), 0.90), false)
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", _ensure_r3_off_road(Vector2(-36.0, 5.4), 0.90), false, "north")
 
 	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on East (toward future Embercrest Outpost!)
 	var east_gate_xz := Vector2(41.2, -1.5)
@@ -534,7 +534,7 @@ func _spawn_r3_landmarks_and_gates() -> void:
 				"WEST: Sunmeadow Village  •  NORTH: Foothill Mining Pocket  •  SOUTH: Sunlit Meadow Loop",
 			],
 		})
-	_spawn_r3_trail_lantern(props_root, "R3Lamp_East", Vector2(33.4, -4.6), true)
+	_spawn_r3_trail_lantern(props_root, "R3Lamp_East", Vector2(33.4, -4.6), false, "south")
 
 	# 3. Foothill Trail Lanterns (angled INWARD toward the dirt roads — no repetitive cobblestone camp circle or campfire here!)
 	_spawn_r3_trail_lantern(props_root, "R3Lamp_Camp", _ensure_r3_off_road(Vector2(10.2, -6.2), 0.75), true)

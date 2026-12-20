@@ -489,8 +489,26 @@ func _create_soft_lantern_glow_sprite(parent: Node3D, local_pos: Vector3, world_
 	parent.add_child(sp)
 	return sp
 
-func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false) -> Node3D:
-	var tex := GameState.load_crisp_tex("res://assets/sprites/prop-lamp-25d.png")
+func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false, facing_dir: String = "") -> Node3D:
+	var tex_path := "res://assets/sprites/prop-lamp-25d.png"
+	var uv_x := 0.800
+	var uv_y := 0.281
+	var eff_flip := flip_h
+	if facing_dir == "south":
+		tex_path = "res://assets/sprites/prop-lamp-25d-south.png"
+		uv_x = 0.503
+		uv_y = 0.299
+		eff_flip = false
+	elif facing_dir == "north":
+		tex_path = "res://assets/sprites/prop-lamp-25d-north.png"
+		uv_x = 0.717
+		uv_y = 0.250
+		eff_flip = flip_h
+	elif facing_dir == "west":
+		eff_flip = true
+	elif facing_dir == "east":
+		eff_flip = false
+	var tex := GameState.load_crisp_tex(tex_path)
 	if tex == null:
 		return null
 	var world_h := 3.05
@@ -506,7 +524,7 @@ func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2,
 	sp.centered = false
 	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
 	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
-	sp.flip_h = flip_h
+	sp.flip_h = eff_flip
 	sp.position = Vector3(0.0, -0.05, 0.0)
 	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 	sp.shaded = true
@@ -530,10 +548,10 @@ func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2,
 	sb.add_child(cs)
 	holder.add_child(sb)
 
-	# Compute exact candle glass center in 3D space (candleUV = (0.800, 0.281) of prop-lamp-25d.png; mirrors cleanly when flip_h!)
-	var candle_u := (1.0 - 0.800) if flip_h else 0.800
+	# Compute exact candle glass center in 3D space (automatically matches directional lamp UV & flip_h!)
+	var candle_u := (1.0 - uv_x) if eff_flip else uv_x
 	var lx_px := candle_u * float(tex.get_width())
-	var ly_px := (1.0 - 0.281) * float(tex.get_height())
+	var ly_px := (1.0 - uv_y) * float(tex.get_height())
 	var local_pt := Vector3((sp.offset.x + lx_px) * sp.pixel_size, (sp.offset.y + ly_px) * sp.pixel_size, 0.0)
 	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
 	var glow_local := holder.to_local(sp.to_global(local_pt) + cam_ray * 0.14)
@@ -1426,7 +1444,7 @@ func _build_sunmeadow_seamless_horizon() -> void:
 	sm_excl.append(Vector3(0.0, -50.0, 14.5))
 
 	# B. West Border Mirror (Route 2: Willowmist Riverway REAL East approach, exact offset delta = (-87.2, -2.55))
-	var r2_lamp := _spawn_hd_trail_lantern(mirror_root, "MirrorR2_EastLamp", Vector2(-51.0, 2.65), true)
+	var r2_lamp := _spawn_hd_trail_lantern(mirror_root, "MirrorR2_EastLamp", Vector2(-51.0, 2.65), false, "north")
 	if r2_lamp != null:
 		r2_lamp.position.y = float(sm_h_fn.call(-51.0, 2.65)) + 0.04
 	for r2_tr in [
@@ -1447,7 +1465,7 @@ func _build_sunmeadow_seamless_horizon() -> void:
 	sm_excl.append(Vector3(-50.0, 7.0, 6.5))
 
 	# C. East Border Mirror (Route 3: Amberleaf Foothills REAL West approach, exact offset delta = (+87.4, -2.70))
-	var r3_lamp := _spawn_hd_trail_lantern(mirror_root, "MirrorR3_WestLamp", Vector2(51.4, 2.7), false)
+	var r3_lamp := _spawn_hd_trail_lantern(mirror_root, "MirrorR3_WestLamp", Vector2(51.4, 2.7), false, "north")
 	if r3_lamp != null:
 		r3_lamp.position.y = float(sm_h_fn.call(51.4, 2.7)) + 0.04
 	for r3_tr in [
@@ -2301,6 +2319,28 @@ func _cache_occluders_and_lamps() -> void:
 					"phase": float(i) * 1.17,
 				})
 
+	# Normalize all 4 Market Square benches to crisp HD resolution at exact original world dimensions!
+	if plaza:
+		var bench_specs: Dictionary = {
+			"BenchNorth": {"tex": "res://assets/sprites/prop-bench.png",       "h": 1.85},
+			"BenchSouth": {"tex": "res://assets/sprites/prop-bench-north.png", "h": 1.85},
+			"BenchWest":  {"tex": "res://assets/sprites/prop-bench-east.png",  "h": 2.00},
+			"BenchEast":  {"tex": "res://assets/sprites/prop-bench-east.png",  "h": 2.00},
+		}
+		for bname in bench_specs.keys():
+			var bnode := plaza.get_node_or_null(str(bname)) as Node3D
+			if bnode == null:
+				continue
+			var bsp := bnode.get_node_or_null("Sprite") as Sprite3D
+			var bspec: Dictionary = bench_specs[bname]
+			var btex := GameState.load_crisp_tex(str(bspec["tex"]))
+			if bsp != null and btex != null:
+				bsp.texture = btex
+				bsp.centered = false
+				bsp.pixel_size = float(bspec["h"]) / maxf(1.0, float(btex.get_height()))
+				bsp.offset = Vector2(-float(btex.get_width()) * 0.5, 0.0)
+				bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
 	# Depth-split BenchSouth (seat plank behind occupant, wooden backrest cleanly in front of occupant!)
 	_setup_south_bench_depth_split()
 
@@ -2340,8 +2380,11 @@ func _setup_south_bench_depth_split() -> void:
 	overlay.alpha_scissor_threshold = base_sp.alpha_scissor_threshold
 	overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	overlay.region_enabled = true
-	# Rows 0..8 of prop-bench-north.png (108x54) are the seat plank & far armrests; rows 9..53 are the wooden backrest & legs!
-	overlay.region_rect = Rect2(0.0, 9.0, 108.0, 45.0)
+	# Top ~17.5% of prop-bench-north.png is the seat plank & far armrests; lower ~82.5% is the wooden backrest & legs!
+	var b_tw := float(base_sp.texture.get_width())
+	var b_th := float(base_sp.texture.get_height())
+	var split_y: float = roundf(b_th * 0.175)
+	overlay.region_rect = Rect2(0.0, split_y, b_tw, b_th - split_y)
 	overlay.position = orig_pos + cam_ray * 0.55
 	bench_s.add_child(overlay)
 
