@@ -12,6 +12,8 @@ signal toast_requested(message: String)
 const SAVE_PATH := "user://wildbound_save_v1.json"
 const DEV_SYNC_SAVE_PATH := "res://dev_saves/ej_account_save.json"
 const SAVE_VERSION := 1
+var suppress_saving: bool = false
+var _save_session_initialized: bool = false
 
 # Character Customization (from Character Creator!)
 var player_name: String = "EJ"
@@ -744,6 +746,7 @@ const TOOL_BELT_SIZE: int = 4
 var tool_belt: Array[String] = ["", "flintstone_axe", "flint_sickle", "flint_pickaxe"]
 
 func reset_new_game(p_name: String, preset: String, top_name: String = "Classic", bottom_name: String = "Classic") -> void:
+	_save_session_initialized = true
 	player_name = p_name.strip_edges()
 	if player_name.is_empty():
 		player_name = "EJ"
@@ -2637,6 +2640,8 @@ func has_save() -> bool:
 	return not dev_path.is_empty() and FileAccess.file_exists(dev_path)
 
 func save_game() -> void:
+	if suppress_saving or not _save_session_initialized:
+		return
 	var data := {
 		"version": SAVE_VERSION,
 		"saved_at_unix": Time.get_unix_time_from_system(),
@@ -2677,6 +2682,7 @@ func save_game() -> void:
 			df.close()
 
 func load_game() -> bool:
+	_save_session_initialized = true
 	var local_d := _read_save_dict(SAVE_PATH)
 	var dev_path := _get_dev_sync_abs_path()
 	var dev_d := _read_save_dict(dev_path)
