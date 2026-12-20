@@ -882,8 +882,8 @@ func _spawn_r2_timber_forest() -> void:
 	var r2_excl: Array = []
 
 	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_RowanCottage", "res://assets/sprites/prop-house-shingle-right.png", Vector2(52.6, -1.65),  0.032340426, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
-	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_KaelCottage",  "res://assets/sprites/prop-house-thatch-left.png",   Vector2(56.0, 8.75),   0.030522088, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
-	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_YourHome",     "res://assets/sprites/prop-house-thatch-left.png",   Vector2(60.4, -10.65), 0.030522088, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_KaelCottage",  "res://assets/sprites/prop-house-thatch-left.png",   Vector2(56.0, 8.75),   0.030522088, 0.0, true,  Callable(self, "_sample_ground_y"), -0.22)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_YourHome",     "res://assets/sprites/prop-house-thatch-left.png",   Vector2(60.4, -10.65), 0.030522088, 0.0, true,  Callable(self, "_sample_ground_y"), -0.22)
 	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_Outfitter",    "res://assets/sprites/prop-cottage-blue-c1.png",     Vector2(69.8, 0.75),   0.016049383, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
 
 	r2_excl.append(Vector3(52.6, -1.65, 7.6))

@@ -1033,8 +1033,9 @@ func _spawn_r1_timber_forest() -> void:
 	rim_root.name = "PerimeterCliffRidges"
 	add_child(rim_root)
 
-	# North & South limestone cliff ridges locking FLUSH into BOTH upper rock shoulders of the 9.6m carved-rock archways
-	# (identical silhouette & cliff height to Sunmeadow Village North — ZERO green gaps on either side!)
+	# North & South limestone cliff ridges locking FLUSH into BOTH upper rock shoulders of the 9.6m carved-rock archways!
+	# Along the South border (facing Sunmeadow Village), add a raised upper cliff tier flanking the archway so the
+	# mountainside towers ABOVE the archway brow — matching Sunmeadow North's exact towering cliff silhouette!
 	var ns_configs: Array = [
 		{"is_north": true,  "z_abut": -41.25, "z_base": -40.7},
 		{"is_north": false, "z_abut":  41.85, "z_base":  42.1},
@@ -1044,16 +1045,24 @@ func _spawn_r1_timber_forest() -> void:
 		var z_abut: float = float(ncfg["z_abut"])
 		var z_base: float = float(ncfg["z_base"])
 		var xs: Array[float] = [-42.2, -31.8, -21.0, -9.8, 9.8, 21.0, 31.8, 42.2]
+		if not is_north:
+			xs = [-42.8, -32.4, -21.8, -11.0, 11.0, 21.8, 32.4, 42.8]
 		for xi in range(xs.size()):
 			var cx: float = xs[xi]
-			var is_abut: bool = absf(cx) < 11.5
+			var is_abut: bool = absf(cx) < 12.0
 			var cz: float = z_abut if is_abut else (z_base + (0.45 if (xi % 2 == 0) else -0.35))
-			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), 6.6, (xi % 2 == 1), Color(1.00, 0.98, 0.94, 1.0) if is_abut else Color(0.98, 0.96, 0.92, 1.0))
-		# Second higher terraced ridge behind the North cliff wall for dramatic valley depth!
-		if is_north:
-			var back_xs: Array[float] = [-40.0, -27.0, -14.0, 14.0, 27.0, 40.0]
-			for bx in back_xs:
-				_spawn_cliff_ridge_segment(rim_root, "R1CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -46.8), 7.2, (int(bx) % 2 == 0), Color(0.92, 0.93, 0.89, 1.0))
+			var seg_h := 6.6 if is_north else 7.4
+			var seg_n := _spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), seg_h, (xi % 2 == 1), Color(1.00, 0.98, 0.94, 1.0) if is_abut else Color(0.98, 0.96, 0.92, 1.0))
+			if not is_north and seg_n != null:
+				seg_n.position.y += 0.65
+		# Second higher terraced ridge rising ABOVE the front cliff & archway brow on BOTH North AND South borders!
+		var back_xs: Array[float] = [-40.0, -27.0, -13.8, 13.8, 27.0, 40.0]
+		var back_z := -46.8 if is_north else 39.8
+		var back_h := 7.2 if is_north else 7.6
+		for bx in back_xs:
+			var bn := _spawn_cliff_ridge_segment(rim_root, "R1CliffBack%s_%d" % ["N" if is_north else "S", int(bx + 50.0)], Vector2(bx, back_z), back_h, (int(bx) % 2 == 0), Color(0.93, 0.94, 0.90, 1.0))
+			if not is_north and bn != null:
+				bn.position.y += 1.65
 
 	# West & East natural rocky bluffs framing the left and right edges of the woodland valley!
 	var side_xs: Array[float] = [-46.2, 46.2]
@@ -1076,7 +1085,7 @@ func _spawn_r1_timber_forest() -> void:
 	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_Sanctuary",   "res://assets/sprites/prop-lodge-c1.png",           Vector2(12.8, 65.6),  0.019285715, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
 	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_PeachTree",   "res://assets/sprites/prop-tree-blossom.png",       Vector2(-20.2, 67.2), 0.0, 6.4, false, Callable(self, "_sample_ground_y"), -0.10)
 	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_AppleTree",   "res://assets/sprites/prop-tree-sunapple.png",      Vector2(20.8, 66.8),  0.0, 6.5, false, Callable(self, "_sample_ground_y"), -0.10)
-	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_YourHome",    "res://assets/sprites/prop-house-thatch-left.png",  Vector2(-26.6, 66.6), 0.030522088, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
+	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_YourHome",    "res://assets/sprites/prop-house-thatch-left.png",  Vector2(-26.6, 66.6), 0.030522088, 0.0, true, Callable(self, "_sample_ground_y"), -0.22)
 	_spawn_border_mirror_sprite(mirror_root, "MirrorSM_OrinCottage", "res://assets/sprites/prop-house-thatch-left.png",  Vector2(26.8, 64.4),  0.030522088, 0.0, false, Callable(self, "_sample_ground_y"), -0.22)
 
 	# Keep mirrored village buildings, front yards & central village meadow clear of random distant trees!

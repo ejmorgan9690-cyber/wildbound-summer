@@ -1220,6 +1220,10 @@ func _ground_side_cliffs_to_terrain() -> void:
 		else:
 			n3.global_position.y = float(sample_y.call(wx, wz)) + y_lift
 
+var _sm_horizon_heights: PackedFloat32Array = PackedFloat32Array()
+var _sm_horizon_nx: int = 0
+var _sm_horizon_nz: int = 0
+
 func _build_sunmeadow_seamless_horizon() -> void:
 	# Replaces disjoint flat skirts with ONE continuous outer terrain ring sharing TerrainMesh's exact terrain_concept1.gdshader
 	# + sunmeadow_splat.png (edge-clamped!) AND continuous RiverWater extensions West & East so roads, hills, grass & river
@@ -1272,6 +1276,9 @@ func _build_sunmeadow_seamless_horizon() -> void:
 				var wx := X_MIN + float(ix) * STEP
 				var h := _sample_sunmeadow_horizon_y_exact(wx, wz, west_edge_h, east_edge_h, north_edge_h, south_edge_h)
 				heights[iz * (nx + 1) + ix] = h
+		_sm_horizon_heights = heights
+		_sm_horizon_nx = nx
+		_sm_horizon_nz = nz
 
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1358,41 +1365,65 @@ func _build_sunmeadow_seamless_horizon() -> void:
 	var sm_h_fn := Callable(self, "_sample_sunmeadow_horizon_y")
 	var sm_excl: Array = []
 
-	# A. North Border Mirror (Route 1: Whispering Timberland South Approach, exact offset delta = (-0.2, -79.8))
+	# A. North Border Mirror (Route 1: Whispering Timberland REAL southern trees, exact offset delta = (-0.2, -79.8))
+	# ZERO phantom oaks — mirrors Route 1's actual Meadow Birches, South Signpost & South Trail Lantern!
 	_spawn_border_mirror_sprite(mirror_root, "MirrorR1_SouthSign", "res://assets/sprites/prop-signpost.png", Vector2(3.6, -42.0), 0.0, 2.05, false, sm_h_fn, -0.02)
 	var r1_lamp := _spawn_hd_trail_lantern(mirror_root, "MirrorR1_SouthLamp", Vector2(-3.8, -43.6), false)
 	if r1_lamp != null:
-		r1_lamp.position.y = maxf(float(sm_h_fn.call(-3.8, -43.6)), float(sm_h_fn.call(-3.8, -42.4))) + 0.15
+		r1_lamp.position.y = float(sm_h_fn.call(-3.8, -43.6)) + 0.04
 	for r1_tr in [
-		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(-8.2, -46.2),  7.0, false],
-		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(8.8, -46.8),   7.1, true],
-		["res://assets/sprites/prop-oak-25d.png",        Vector2(-15.5, -50.8), 7.8, true],
-		["res://assets/sprites/prop-pine-25d.png",       Vector2(15.2, -51.4),  8.2, false],
-		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(-7.8, -55.4),  6.9, true],
-		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(8.4, -56.0),   7.2, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(-8.0, -44.3),  6.6, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(8.3, -45.0),   6.8, true],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(-15.7, -45.8), 7.0, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(16.0, -46.6),  7.1, true],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(-7.0, -53.0),  6.5, true],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(9.0, -55.3),   6.9, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(18.3, -57.0),  7.0, false],
 	]:
-		_spawn_border_mirror_sprite(mirror_root, "MirrorR1_Tree_%d" % sm_excl.size(), str(r1_tr[0]), r1_tr[1], 0.0, float(r1_tr[2]), bool(r1_tr[3]), sm_h_fn, -0.06)
-		sm_excl.append(Vector3(float(r1_tr[1].x), float(r1_tr[1].y), 3.6))
+		_spawn_border_mirror_sprite(mirror_root, "MirrorR1_Tree_%d" % sm_excl.size(), str(r1_tr[0]), r1_tr[1], 0.0, float(r1_tr[2]), bool(r1_tr[3]), sm_h_fn, -0.04)
+		sm_excl.append(Vector3(float(r1_tr[1].x), float(r1_tr[1].y), 4.2))
+	# Keep the central Route 1 South clearing free of random horizon oaks/pines so it matches Route 1's actual entrance!
+	sm_excl.append(Vector3(0.0, -50.0, 14.5))
 
-	# B. West Border Mirror (Route 2: Willowmist Riverway East Approach, exact offset delta = (-87.2, -2.55))
-	# Keep ONE clean signpost on Sunmeadow's side and mirror Route 2's iconic trail lantern + willow riverside trees!
+	# B. West Border Mirror (Route 2: Willowmist Riverway REAL East approach, exact offset delta = (-87.2, -2.55))
 	var r2_lamp := _spawn_hd_trail_lantern(mirror_root, "MirrorR2_EastLamp", Vector2(-51.0, 2.65), true)
 	if r2_lamp != null:
-		r2_lamp.position.y = maxf(float(sm_h_fn.call(-51.0, 2.65)), float(sm_h_fn.call(-51.0, 3.85))) + 0.15
-	sm_excl.append(Vector3(-51.0, 2.65, 2.8))
+		r2_lamp.position.y = float(sm_h_fn.call(-51.0, 2.65)) + 0.04
+	for r2_tr in [
+		["res://assets/sprites/prop-tree-birch-25d.png",  Vector2(-53.7, -11.05), 6.8, false],
+		["res://assets/sprites/prop-tree-birch-25d.png",  Vector2(-61.2, -9.75),  6.6, true],
+		["res://assets/sprites/prop-tree-birch-25d.png",  Vector2(-55.7, 6.65),   6.9, false],
+		["res://assets/sprites/prop-tree-willow-25d.png", Vector2(-64.7, 7.05),   7.3, false],
+		["res://assets/sprites/prop-tree-birch-25d.png",  Vector2(-68.7, 4.65),   6.5, true],
+		["res://assets/sprites/prop-tree-birch-25d.png",  Vector2(-53.0, -22.05), 7.0, true],
+		["res://assets/sprites/prop-oak-25d.png",         Vector2(-61.7, -23.55), 7.7, false],
+	]:
+		_spawn_border_mirror_sprite(mirror_root, "MirrorR2_Tree_%d" % sm_excl.size(), str(r2_tr[0]), r2_tr[1], 0.0, float(r2_tr[2]), bool(r2_tr[3]), sm_h_fn, -0.04)
+		sm_excl.append(Vector3(float(r2_tr[1].x), float(r2_tr[1].y), 4.0))
+	# Mirror Route 2's iconic riverside tall-grass glades north & south of the West road!
+	_spawn_border_mirror_tall_grass_patch(mirror_root, "MirrorR2_GrassN", Vector2(-60.0, -9.5), Vector2(10.0, 4.2), 26, sm_h_fn, 7101)
+	_spawn_border_mirror_tall_grass_patch(mirror_root, "MirrorR2_GrassS", Vector2(-60.5, 7.8),  Vector2(9.0, 3.8),  24, sm_h_fn, 7102)
+	sm_excl.append(Vector3(-56.0, -1.0, 12.5))
+	sm_excl.append(Vector3(-50.0, 7.0, 6.5))
 
-	# C. East Border Mirror (Route 3: Amberleaf Foothills West Approach, exact offset delta = (+87.4, -2.70))
+	# C. East Border Mirror (Route 3: Amberleaf Foothills REAL West approach, exact offset delta = (+87.4, -2.70))
 	var r3_lamp := _spawn_hd_trail_lantern(mirror_root, "MirrorR3_WestLamp", Vector2(51.4, 2.7), false)
 	if r3_lamp != null:
-		r3_lamp.position.y = maxf(float(sm_h_fn.call(51.4, 2.7)), float(sm_h_fn.call(51.4, 3.9))) + 0.15
-	sm_excl.append(Vector3(51.4, 2.7, 2.8))
+		r3_lamp.position.y = float(sm_h_fn.call(51.4, 2.7)) + 0.04
 	for r3_tr in [
-		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(56.4, -6.6), 7.0, false],
-		["res://assets/sprites/prop-oak-25d.png",        Vector2(61.5, 6.2),  7.6, true],
-		["res://assets/sprites/prop-pine-25d.png",       Vector2(63.8, -8.8), 8.2, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(53.9, -10.2), 6.8, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(61.9, -11.2), 6.7, true],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(54.9, 7.8),   6.9, false],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(62.9, 8.5),   6.6, true],
+		["res://assets/sprites/prop-tree-birch-25d.png", Vector2(53.4, -22.2), 7.0, true],
+		["res://assets/sprites/prop-oak-25d.png",        Vector2(62.9, -24.7), 7.7, false],
 	]:
-		_spawn_border_mirror_sprite(mirror_root, "MirrorR3_Tree_%d" % sm_excl.size(), str(r3_tr[0]), r3_tr[1], 0.0, float(r3_tr[2]), bool(r3_tr[3]), sm_h_fn, -0.06)
-		sm_excl.append(Vector3(float(r3_tr[1].x), float(r3_tr[1].y), 3.6))
+		_spawn_border_mirror_sprite(mirror_root, "MirrorR3_Tree_%d" % sm_excl.size(), str(r3_tr[0]), r3_tr[1], 0.0, float(r3_tr[2]), bool(r3_tr[3]), sm_h_fn, -0.04)
+		sm_excl.append(Vector3(float(r3_tr[1].x), float(r3_tr[1].y), 4.0))
+	# Mirror Route 3's lush foothill tall-grass glades right alongside those birches!
+	_spawn_border_mirror_tall_grass_patch(mirror_root, "MirrorR3_GrassN", Vector2(60.0, -9.2), Vector2(10.0, 4.4), 28, sm_h_fn, 7201)
+	_spawn_border_mirror_tall_grass_patch(mirror_root, "MirrorR3_GrassS", Vector2(59.0, 7.8),  Vector2(9.5, 4.2),  26, sm_h_fn, 7202)
+	sm_excl.append(Vector3(57.0, -0.8, 12.5))
 
 	# Populate lush distant continuing forest & meadow vista outside Sunmeadow's borders (dense wooded hills on East & West!)
 	_spawn_distant_horizon_woods(horizon_root, {
@@ -1466,37 +1497,22 @@ func _sample_sunmeadow_horizon_y_exact(wx: float, wz: float, west_h: Dictionary,
 	return base_h
 
 func _sample_sunmeadow_horizon_y(wx: float, wz: float) -> float:
-	# Matches Sunmeadow's exact north hillside & soft rolling West/East woodland hills so hilltop trees sit on high ground!
-	var clamped_x := clampf(wx, -48.0, 48.0)
-	var clamped_z := clampf(wz, -42.0, 38.0)
-	var base_h := _sample_ground_y(clamped_x, clamped_z)
-	if wz < -42.0:
-		var beyond_n := clampf((-42.0 - wz) / 28.0, 0.0, 1.0)
-		var road_carve := smoothstep(3.2, 11.5, absf(wx - 0.75))
-		base_h = maxf(0.0, base_h - beyond_n * 0.45 * (1.0 - road_carve) + sin(wx * 0.09 + wz * 0.08) * 0.45 * beyond_n)
-	if wx < -48.0:
-		var hill_w := smoothstep(-49.8, -68.0, wx)
-		var road_carve_w := smoothstep(2.4, 9.2, absf(wz + 0.75))
-		var river_z_w := lerpf(16.9, 17.5, clampf((-48.0 - wx) / 38.0, 0.0, 1.0))
-		var rdist_w := absf(wz - river_z_w)
-		var river_carve_w := smoothstep(4.2, 9.6, rdist_w)
-		var south_fade_w := smoothstep(28.0, 10.0, wz)
-		var hill_roll := 0.86 + 0.18 * sin(wx * 0.085 + wz * 0.075) + 0.12 * cos(wz * 0.12 - 0.4)
-		base_h = maxf(base_h, base_h + hill_w * (3.1 * south_fade_w + 1.35) * road_carve_w * river_carve_w * hill_roll)
-		if rdist_w < 3.8:
-			base_h = lerpf(base_h, -1.35, smoothstep(3.8, 2.0, rdist_w))
-	elif wx > 48.0:
-		var hill_e := smoothstep(49.8, 68.0, wx)
-		var road_carve_e := smoothstep(2.4, 9.2, absf(wz + 0.90))
-		var river_z_e := lerpf(11.9, 12.2, clampf((wx - 48.0) / 38.0, 0.0, 1.0))
-		var rdist_e := absf(wz - river_z_e)
-		var river_carve_e := smoothstep(4.2, 9.6, rdist_e)
-		var south_fade_e := smoothstep(28.0, 10.0, wz)
-		var hill_roll := 0.86 + 0.18 * sin(wx * 0.085 - wz * 0.075) + 0.12 * cos(wz * 0.12 + 0.4)
-		base_h = maxf(base_h, base_h + hill_e * (3.1 * south_fade_e + 1.35) * road_carve_e * river_carve_e * hill_roll)
-		if rdist_e < 3.8:
-			base_h = lerpf(base_h, -1.35, smoothstep(3.8, 2.0, rdist_e))
-	return base_h
+	# Exact bilinear sample directly from the rendered HorizonTerrainRing vertex grid when outside TerrainMesh [-48..48, -42..38]!
+	# Guarantees 0.000m ground precision so mirrored lamp posts, trees & bushes NEVER sink into rising hills!
+	if not _sm_horizon_heights.is_empty() and (wx < -48.0 or wx > 48.0 or wz < -42.0 or wz > 38.0):
+		var gx := clampf((wx - (-86.0)) / 2.0, 0.0, float(_sm_horizon_nx) - 0.001)
+		var gz := clampf((wz - (-78.0)) / 2.0, 0.0, float(_sm_horizon_nz) - 0.001)
+		var ix := int(floor(gx))
+		var iz := int(floor(gz))
+		var fx := gx - float(ix)
+		var fz := gz - float(iz)
+		var stride := _sm_horizon_nx + 1
+		var h00 := _sm_horizon_heights[iz * stride + ix]
+		var h10 := _sm_horizon_heights[iz * stride + (ix + 1)]
+		var h01 := _sm_horizon_heights[(iz + 1) * stride + ix]
+		var h11 := _sm_horizon_heights[(iz + 1) * stride + (ix + 1)]
+		return lerpf(lerpf(h00, h10, fx), lerpf(h01, h11, fx), fz)
+	return _sample_ground_y(clampf(wx, -48.0, 48.0), clampf(wz, -42.0, 38.0))
 
 func _horizon_grid_normal(heights: PackedFloat32Array, nx: int, nz: int, ix: int, iz: int, step: float) -> Vector3:
 	var xm := maxi(0, ix - 1)
@@ -1539,6 +1555,41 @@ func _spawn_border_mirror_sprite(parent: Node3D, node_name: String, tex_path: St
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	parent.add_child(sp)
 	return sp
+
+func _spawn_border_mirror_tall_grass_patch(parent: Node3D, node_name: String, center_xz: Vector2, half_ext: Vector2, count: int, height_fn: Callable, seed_v: int) -> void:
+	# Lightweight visual-only tall-grass glade mirroring Route 2 & Route 3's lush wildflower meadows across the border!
+	var tex_g := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass.png")
+	var tex_gold := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass-gold.png")
+	var tex_wf := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass-wildflower.png")
+	if tex_g == null:
+		return
+	var holder := Node3D.new()
+	holder.name = node_name
+	parent.add_child(holder)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	for i in range(count):
+		var gx := center_xz.x + rng.randf_range(-half_ext.x, half_ext.x)
+		var gz := center_xz.y + rng.randf_range(-half_ext.y, half_ext.y)
+		var gy := float(height_fn.call(gx, gz))
+		var r := rng.randf()
+		var t: Texture2D = tex_g if r < 0.58 else (tex_gold if (r < 0.80 and tex_gold != null) else (tex_wf if tex_wf != null else tex_g))
+		var sp := Sprite3D.new()
+		sp.texture = t
+		sp.centered = false
+		sp.pixel_size = rng.randf_range(0.92, 1.25) / maxf(1.0, float(t.get_height()))
+		sp.offset = Vector2(-float(t.get_width()) * 0.5, 0.0)
+		sp.flip_h = (rng.randf() < 0.5)
+		sp.position = Vector3(gx, gy - 0.03, gz)
+		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		sp.shaded = true
+		sp.double_sided = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.alpha_scissor_threshold = 0.36
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		sp.modulate = Color(0.95, 0.96, 0.90, 1.0)
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(sp)
 
 func _spawn_distant_horizon_woods(parent: Node3D, cfg: Dictionary) -> void:
 	# Reusable visual-only distant woodland backdrop placed BEYOND the playable borders & trailheads
@@ -1811,9 +1862,12 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 	border_root.name = "EastWestCliffGateBorders"
 	add_child(border_root)
 
-	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on West & East (ZERO side rock cliffs, ZERO side archways!)
+	# 2. OPTION 1: Open Rolling Hills & Natural Woodland Pass on West (leaving Route 2's mirrored lamp, birches & willow 100% unobstructed!)
 	var west_pass_xz := Vector2(-46.0, -0.75)
-	_spawn_woodland_pass_border(props_root, "SunmeadowWestWoodlandPass", west_pass_xz, true, 33.5, 34.0, 4.6, 17.0, Callable(self, "_sample_sunmeadow_horizon_y"))
+	var sm_west_pass_excl: Array = [
+		Vector3(-52.0, -0.75, 16.5),
+	]
+	_spawn_woodland_pass_border(props_root, "SunmeadowWestWoodlandPass", west_pass_xz, true, 33.5, 34.0, 4.6, 17.0, Callable(self, "_sample_sunmeadow_horizon_y"), sm_west_pass_excl)
 	var sign_tex := GameState.load_crisp_tex("res://assets/sprites/prop-signpost.png")
 	if sign_tex != null:
 		var wsign_xz := Vector2(-41.2, -3.6)
@@ -1859,9 +1913,12 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		esp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		eh.add_child(esp)
 
-	# 3. Open Rolling Hills & Natural Woodland Pass on East (dirt road continues gracefully between green wooded hills!)
+	# 3. Open Rolling Hills & Natural Woodland Pass on East (leaving x=+46..+64, z=-14..+12 open for Route 3's exact mirror!)
 	var east_pass_xz := Vector2(46.2, -0.90)
-	_spawn_woodland_pass_border(props_root, "SunmeadowEastWoodlandPass", east_pass_xz, false, 33.5, 36.0, 4.6, 12.0, Callable(self, "_sample_sunmeadow_horizon_y"))
+	var sm_east_pass_excl: Array = [
+		Vector3(54.0, -0.90, 13.5),
+	]
+	_spawn_woodland_pass_border(props_root, "SunmeadowEastWoodlandPass", east_pass_xz, false, 33.5, 36.0, 4.6, 12.0, Callable(self, "_sample_sunmeadow_horizon_y"), sm_east_pass_excl)
 
 	# 4. Continue the horizontal mossy rock cliff cleanly along the unwalkable SE southern edge (leaving central-south open for the future South Route!)
 	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_00", Vector2(39.4, 38.6), 5.8, false, Color(0.96, 0.94, 0.88, 1.0))
