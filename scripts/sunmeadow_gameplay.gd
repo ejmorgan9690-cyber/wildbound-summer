@@ -579,6 +579,20 @@ func _spawn_cliff_ridge_segment(parent: Node3D, node_name: String, pos_xz: Vecto
 	sp.modulate = tint
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	holder.add_child(sp)
+
+	# Solid physics + A* pathfinder rock-wall collider so players NEVER clip inside cliffs or rock faces!
+	var world_w := float(ctex.get_width()) * sp.pixel_size
+	var sb := StaticBody3D.new()
+	sb.name = "CliffCollider"
+	sb.collision_layer = 2
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(world_w * 0.84, 4.8, maxf(2.8, world_h * 0.46))
+	cs.shape = bx
+	cs.position = Vector3(0.0, 2.2, 0.25)
+	sb.add_child(cs)
+	holder.add_child(sb)
 	return holder
 
 func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float = 8.4) -> Node3D:
@@ -898,6 +912,12 @@ func _build_sunmeadow_seamless_horizon() -> void:
 
 	var tm := get_node_or_null("TerrainMesh") as MeshInstance3D
 	var tmat: Material = tm.material_override if tm != null else null
+	if tmat is ShaderMaterial:
+		var sp_abs := ProjectSettings.globalize_path("res://assets/textures/sunmeadow_splat.png")
+		if FileAccess.file_exists(sp_abs):
+			var sp_img := Image.load_from_file(sp_abs)
+			if sp_img != null:
+				(tmat as ShaderMaterial).set_shader_parameter("splat_map", ImageTexture.create_from_image(sp_img))
 	if tmat != null and tm.mesh != null:
 		# Read Sunmeadow's EXACT baked TerrainMesh boundary heights & normals so the extended horizon joins at 0.000m with ZERO seam!
 		var west_edge_h: Dictionary = {}  # round(z) -> y
@@ -1395,10 +1415,14 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 	for wi in range(west_cliff_zs.size()):
 		var wz: float = west_cliff_zs[wi]
 		_spawn_cliff_ridge_segment(border_root, "SunmeadowWestCliff_%02d" % wi, Vector2(-47.2 + (0.6 if (wi % 2 == 0) else -0.5), wz), 5.8, (wi % 2 == 1), Color(0.97, 0.95, 0.89, 1.0))
-	var east_cliff_zs: Array[float] = [-31.0, -20.5, -10.5, 22.8, 32.0]
+	var east_cliff_zs: Array[float] = [-31.0, -20.5, -10.5, 22.8, 31.8, 39.2]
 	for ei in range(east_cliff_zs.size()):
 		var ez: float = east_cliff_zs[ei]
 		_spawn_cliff_ridge_segment(border_root, "SunmeadowEastCliff_%02d" % ei, Vector2(47.2 + (-0.6 if (ei % 2 == 0) else 0.5), ez), 5.8, (ei % 2 == 0), Color(0.97, 0.95, 0.89, 1.0))
+	# Continue the mossy rock cliff cleanly around the unwalkable SE corner (leaving central-south clear for the future South Route!)
+	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_00", Vector2(39.4, 38.6), 5.8, false, Color(0.96, 0.94, 0.88, 1.0))
+	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_01", Vector2(28.4, 39.4), 5.6, true,  Color(0.95, 0.93, 0.87, 1.0))
+	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_02", Vector2(17.6, 39.8), 5.5, false, Color(0.95, 0.93, 0.87, 1.0))
 
 	# 5. Register clickable West & East Gatehouses + Trailhead Signposts (Quest-Gate-Ready!)
 	player.interactables.append({

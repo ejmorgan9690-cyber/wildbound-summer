@@ -1,44 +1,21 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled;
 
+uniform sampler2D tex_water : filter_linear_mipmap, repeat_enable;
 uniform vec2 pond_center = vec2(-18.5, 13.5);
 uniform float pond_rx = 7.8;
 uniform float pond_rz = 6.2;
 
 varying vec3 v_world_pos;
 
-float hash21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-float fbm(vec2 p) {
-	float v = 0.0;
-	float a = 0.5;
-	mat2 rot = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80));
-	for (int i = 0; i < 4; i++) {
-		v += a * vnoise(p);
-		p = rot * p * 2.02 + vec2(7.3, 4.1);
-		a *= 0.5;
-	}
-	return v;
+vec3 srgb_to_lin(vec3 c) {
+	return pow(max(c, vec3(0.0)), vec3(2.2));
 }
 
 float pond_norm(vec2 xz) {
 	vec2 d = vec2((xz.x - pond_center.x) / max(0.1, pond_rx), (xz.y - pond_center.y) / max(0.1, pond_rz));
 	float r = length(d);
 	vec2 dir = d / max(0.001, r);
-	// Smooth branch-cut-free directional modulation (zero atan discontinuity!)
 	float c3 = dir.x * (4.0 * dir.x * dir.x - 3.0);
 	float s3 = dir.y * (3.0 - 4.0 * dir.y * dir.y);
 	float wave = 1.0 + 0.06 * (s3 * 0.825 + c3 * 0.565) + 0.04 * (dir.x * dir.x - dir.y * dir.y);
@@ -47,9 +24,9 @@ float pond_norm(vec2 xz) {
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// Ultra-gentle breathing pond surface — calm still woodland water (zero rushing current!)
+	// Calm, gentle pond surface breath — zero rushing current!
 	float r = length(v_world_pos.xz - pond_center);
-	VERTEX.y += sin(r * 1.4 - TIME * 0.85) * 0.008 + cos(v_world_pos.x * 0.9 + v_world_pos.z * 0.8 + TIME * 0.65) * 0.006;
+	VERTEX.y += sin(r * 1.3 - TIME * 0.9) * 0.009 + cos(v_world_pos.x * 0.8 + v_world_pos.z * 0.7 + TIME * 0.65) * 0.006;
 }
 
 void fragment() {
@@ -57,44 +34,42 @@ void fragment() {
 	float nd = pond_norm(wp);
 	float t = TIME;
 
-	// Soft isotropic slow-breathing pond caustics (two counter-drifting organic noise fields — NO directional river streaks!)
-	vec2 p1 = wp * 0.36 + vec2(sin(t * 0.14) * 0.35, cos(t * 0.11) * 0.30);
-	vec2 p2 = wp * 0.54 + vec2(-cos(t * 0.12) * 0.28, sin(t * 0.15) * 0.32);
-	float n1 = fbm(p1);
-	float n2 = fbm(p2 + vec2(n1 * 0.75, -n1 * 0.65));
-	float caustic_cell = abs(n1 - n2);
-	float caustic_web = 1.0 - smoothstep(0.03, 0.20, caustic_cell);
+	// Crisp hand-painted Studio Ghibli watercolor texture matching Sunmeadow River,
+	// animated with ultra-gentle circular calm pond sway (ZERO directional river flow & ZERO procedural blotches!)
+	vec2 base_uv = (wp - pond_center) * 0.095;
+	vec2 sway1 = vec2(sin(t * 0.28 + base_uv.y * 3.2), cos(t * 0.24 + base_uv.x * 3.0)) * 0.016;
+	vec2 sway2 = vec2(cos(t * 0.22 - base_uv.x * 2.6), sin(t * 0.26 - base_uv.y * 2.8)) * 0.012;
 
-	// Richer storybook pond depth: clear mossy-emerald shallows -> serene sapphire-teal mid -> deep tranquil woodland blue center
-	float depth_t = clamp(1.0 - smoothstep(0.08, 0.96, nd), 0.0, 1.0);
-	vec3 shallow_col = vec3(0.09, 0.30, 0.30);   // Translucent sunlit mossy-jade shallows
-	vec3 mid_col     = vec3(0.05, 0.23, 0.38);   // Serene storybook cerulean pond
-	vec3 deep_col    = vec3(0.025, 0.12, 0.25);  // Deep calm woodland blue heart
-	vec3 base_col = mix(shallow_col, mid_col, smoothstep(0.0, 0.52, depth_t));
-	base_col = mix(base_col, deep_col, smoothstep(0.45, 1.0, depth_t));
+	vec2 uv1 = base_uv + sway1 + vec2(sin(t * 0.07) * 0.04, cos(t * 0.06) * 0.04);
+	// Second layer rotated ~60 deg to break up any directional grain into natural isotropic calm pond water
+	mat2 rot60 = mat2(vec2(0.50, -0.866), vec2(0.866, 0.50));
+	vec2 uv2 = (rot60 * base_uv) * 1.18 + sway2 + vec2(0.37, 0.29);
 
-	// Subtle dappled sky & canopy watercolor mottling across the still pond
-	float sky_mottle = smoothstep(0.32, 0.74, n1 * 0.58 + n2 * 0.42);
-	vec3 sky_tint = vec3(0.11, 0.33, 0.46);
-	vec3 col = mix(base_col, sky_tint, sky_mottle * 0.32);
+	vec3 raw1 = texture(tex_water, uv1).rgb;
+	vec3 raw2 = texture(tex_water, uv2).rgb;
+	vec3 raw_blend = mix(raw1, raw2, 0.34);
 
-	// Delicate slow sunlit caustic lace & soft breathing shoreline ripple bands
-	vec3 gleam_col = vec3(0.38, 0.58, 0.62);
-	col = mix(col, gleam_col, caustic_web * (0.16 + 0.14 * (1.0 - depth_t)));
+	// Crisp painterly watercolor contrast matching river_water.gdshader
+	vec3 contrasted = smoothstep(vec3(0.10), vec3(0.90), raw_blend);
+	vec3 paint_lin = srgb_to_lin(contrasted);
 
-	float ring_wave = sin(nd * 19.0 - t * 0.78 + n1 * 3.8) * 0.5 + 0.5;
-	float subtle_ring = smoothstep(0.84, 0.97, ring_wave) * smoothstep(0.42, 0.95, nd) * (1.0 - smoothstep(0.95, 1.06, nd));
-	col = mix(col, gleam_col, subtle_ring * 0.30);
+	// Smooth linear-calibrated storybook depth: luminous sunlit turquoise shallows -> rich tranquil cerulean pond heart
+	float center_deep = 1.0 - smoothstep(0.14, 0.90, nd);
+	vec3 depth_mult = mix(vec3(0.24, 0.48, 0.54), vec3(0.08, 0.26, 0.44), center_deep);
+	vec3 col = paint_lin * depth_mult;
 
-	// Tiny scattered calm sun sparkles dancing slowly on the still water
-	float sp_n = vnoise(wp * 2.2 + vec2(t * 0.22, -t * 0.18)) * vnoise(wp * 3.1 - vec2(t * 0.16, t * 0.21));
-	float sparkle = smoothstep(0.55, 0.74, sp_n) * (1.0 - smoothstep(0.82, 1.02, nd));
-	col = mix(col, vec3(0.68, 0.80, 0.78), sparkle * 0.46);
+	// Delicate hand-painted cream wave crests & calm sunlit water glints
+	float luma = dot(raw_blend, vec3(0.30, 0.52, 0.18));
+	float crest = smoothstep(0.75, 0.90, luma);
+	float shimmer_wave = sin(wp.x * 1.5 - wp.y * 1.3 + t * 1.4) * cos(wp.x * 1.1 + wp.y * 1.7 - t * 1.1);
+	float sun_twinkle = smoothstep(0.82, 0.96, luma * 0.76 + (shimmer_wave * 0.5 + 0.5) * 0.26);
+	vec3 cream_lin = vec3(0.42, 0.55, 0.57);
+	col = mix(col, cream_lin, clamp(crest * 0.42 + sun_twinkle * 0.32, 0.0, 0.64));
 
-	// Soft mossy shoreline transition right where pond meets the grassy bank
-	float shore_wob = (n1 - 0.5) * 0.07;
-	float shore_edge = smoothstep(0.87, 0.98, nd + shore_wob) * (1.0 - smoothstep(1.00, 1.12, nd));
-	col = mix(col, vec3(0.30, 0.44, 0.36), shore_edge * 0.42);
+	// Gentle concentric shore-lap foam tucked neatly right along the grassy pond edge
+	float shore_wobble = sin(wp.x * 2.2 + wp.y * 2.1 - t * 1.1) * 0.018 + (luma - 0.5) * 0.045;
+	float shore_foam = smoothstep(0.86, 0.96, nd + shore_wobble) * (1.0 - smoothstep(0.99, 1.08, nd)) * 0.46;
+	col = mix(col, cream_lin, shore_foam);
 
 	ALBEDO = col;
 	ROUGHNESS = 1.0;

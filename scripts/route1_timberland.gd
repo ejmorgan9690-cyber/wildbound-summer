@@ -300,6 +300,7 @@ func _build_r1_pond_and_pier() -> void:
 	var wsh := load("res://shaders/pond_water.gdshader") as Shader
 	var wmat := ShaderMaterial.new()
 	wmat.shader = wsh
+	wmat.set_shader_parameter("tex_water", GameState.load_tex("res://assets/textures/tex-water-storybook.jpg"))
 	wmat.set_shader_parameter("pond_center", R1_POND_CENTER)
 	wmat.set_shader_parameter("pond_rx", R1_POND_RX)
 	wmat.set_shader_parameter("pond_rz", R1_POND_RZ)

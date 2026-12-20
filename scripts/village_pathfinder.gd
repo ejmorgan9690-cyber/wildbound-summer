@@ -94,8 +94,8 @@ func build_from_scene(village_root: Node3D) -> void:
 					w = 1.4
 			_astar.set_point_weight_scale(cell, w)
 
-	# 2. Mark EVERY StaticBody3D obstacle under Buildings, MarketSquare, Farmlands, VillageProps solid!
-	for group_name in ["Buildings", "MarketSquare", "Farmlands", "VillageProps"]:
+	# 2. Mark EVERY StaticBody3D obstacle under Buildings, MarketSquare, Farmlands, VillageProps & Cliff Borders solid!
+	for group_name in ["Buildings", "MarketSquare", "Farmlands", "VillageProps", "NorthCliffGateBorder", "EastWestCliffGateBorders"]:
 		var grp := village_root.get_node_or_null(group_name)
 		if grp:
 			_mark_obstacles_recursive(grp)
@@ -197,7 +197,10 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 					w = 1.45
 			_astar.set_point_weight_scale(cell, w)
 
-	var groups: Array = cfg.get("obstacle_groups", ["VillageProps", "RouteProps"])
+	var groups: Array = cfg.get("obstacle_groups", ["VillageProps", "RouteProps"]).duplicate()
+	for extra_cliff_grp in ["PerimeterCliffRidges", "NorthCliffGateBorder", "EastWestCliffGateBorders"]:
+		if not groups.has(extra_cliff_grp):
+			groups.append(extra_cliff_grp)
 	for gname in groups:
 		var grp := zone_root.get_node_or_null(str(gname))
 		if grp != null:
