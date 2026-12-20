@@ -489,7 +489,7 @@ func _create_soft_lantern_glow_sprite(parent: Node3D, local_pos: Vector3, world_
 	parent.add_child(sp)
 	return sp
 
-func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2) -> Node3D:
+func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false) -> Node3D:
 	var tex := GameState.load_crisp_tex("res://assets/sprites/prop-lamp-25d.png")
 	if tex == null:
 		return null
@@ -506,6 +506,7 @@ func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2)
 	sp.centered = false
 	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
 	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
 	sp.position = Vector3(0.0, -0.05, 0.0)
 	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 	sp.shaded = true
@@ -529,8 +530,9 @@ func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2)
 	sb.add_child(cs)
 	holder.add_child(sb)
 
-	# Compute exact candle glass center in 3D space (candleUV = (0.800, 0.281) of prop-lamp-25d.png!)
-	var lx_px := 0.800 * float(tex.get_width())
+	# Compute exact candle glass center in 3D space (candleUV = (0.800, 0.281) of prop-lamp-25d.png; mirrors cleanly when flip_h!)
+	var candle_u := (1.0 - 0.800) if flip_h else 0.800
+	var lx_px := candle_u * float(tex.get_width())
 	var ly_px := (1.0 - 0.281) * float(tex.get_height())
 	var local_pt := Vector3((sp.offset.x + lx_px) * sp.pixel_size, (sp.offset.y + ly_px) * sp.pixel_size, 0.0)
 	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
@@ -1468,6 +1470,12 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_00", Vector2(39.4, 38.6), 5.8, false, Color(0.96, 0.94, 0.88, 1.0))
 	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_01", Vector2(28.4, 39.4), 5.6, true,  Color(0.95, 0.93, 0.87, 1.0))
 	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_02", Vector2(17.6, 39.8), 5.5, false, Color(0.95, 0.93, 0.87, 1.0))
+
+	# Warm HD wrought-iron street lamps lighting the southern bridge crossroads & south farmland road at Dusk/Night!
+	_spawn_hd_trail_lantern(props_root, "SouthLamp_SWBridge",    Vector2(-10.4, 21.3), false)
+	_spawn_hd_trail_lantern(props_root, "SouthLamp_CrossroadsE", Vector2(4.2, 21.3),   true)
+	_spawn_hd_trail_lantern(props_root, "SouthLamp_RoadWest",    Vector2(-3.3, 31.4),  false)
+	_spawn_hd_trail_lantern(props_root, "SouthLamp_RoadEast",    Vector2(3.6, 33.8),   true)
 
 	# 5. Register clickable West & East Gatehouses + Trailhead Signposts (Quest-Gate-Ready!)
 	player.interactables.append({
