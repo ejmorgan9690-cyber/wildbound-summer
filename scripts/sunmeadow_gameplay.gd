@@ -2536,6 +2536,20 @@ func _cache_ambient_animals() -> void:
 	if farms == null:
 		return
 
+	# Normalize HD ChickenCoop sprite to exact original world height (~3.15m) with crisp mipmaps & clean grounding!
+	var coop_sp := farms.get_node_or_null("ChickenCoop/Sprite") as Sprite3D
+	if coop_sp != null:
+		var ctex := GameState.load_crisp_tex("res://assets/sprites/prop-chicken-coop-25d.png")
+		if ctex != null:
+			coop_sp.texture = ctex
+		if coop_sp.texture != null:
+			var cw := float(coop_sp.texture.get_width())
+			var ch := float(coop_sp.texture.get_height())
+			coop_sp.pixel_size = 3.15 / maxf(ch, 1.0)
+			coop_sp.offset = Vector2(-cw * 0.5, 0.0)
+			coop_sp.position.y = -0.08
+			coop_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
 	# 1 Horse gently roaming/grazing west pasture with real 4-frame stepping hooves!
 	var horse := farms.get_node_or_null("Horse1") as Node3D
 	if horse:
@@ -2558,15 +2572,38 @@ func _cache_ambient_animals() -> void:
 			})
 			cow_idx += 1
 
-	# 4 Lively Farm Chickens stepping with real 4-frame legs & pecking inside the coop yard (never overlapping!)
-	for i in range(4):
+	# Spawn 2 additional real living hens (Hen4 warm auburn-brown, Hen5 bright white) replacing the old static coop chickens!
+	var hen_tpl := farms.get_node_or_null("Hen0") as Node3D
+	if hen_tpl != null:
+		var extra_hens: Array[Dictionary] = [
+			{"name": "Hen4", "pos": Vector3(-10.8, 0.0, 27.6), "tint": Color(0.95, 0.72, 0.54, 1.0), "flip": false},
+			{"name": "Hen5", "pos": Vector3(-6.3, 0.0, 27.4), "tint": Color(1.04, 1.03, 1.00, 1.0), "flip": true},
+		]
+		for eh in extra_hens:
+			var ename: String = String(eh["name"])
+			if farms.get_node_or_null(ename) == null:
+				var nh := hen_tpl.duplicate() as Node3D
+				nh.name = ename
+				nh.position = eh["pos"]
+				var nsp := nh.get_node_or_null("Sprite") as Sprite3D
+				if nsp != null:
+					nsp.modulate = eh["tint"]
+					nsp.flip_h = bool(eh["flip"])
+				farms.add_child(nh)
+
+	# 6 Lively Farm Chickens stepping with real 4-frame legs & pecking inside the coop yard (never overlapping!)
+	for i in range(6):
 		var hn := farms.get_node_or_null("Hen%d" % i) as Node3D
 		if hn:
+			var hsp := hn.get_node_or_null("Sprite") as Sprite3D
+			if hsp != null and _tex_hen_walk != null:
+				_set_animal_walk_frame(hsp, _tex_hen_walk, 0, 0.66)
+				hsp.position.y = -0.04
 			_farm_animals.append({
-				"kind": "chicken", "node": hn, "sprite": hn.get_node_or_null("Sprite") as Sprite3D,
+				"kind": "chicken", "node": hn, "sprite": hsp,
 				"bounds": Rect2(-11.8, 25.8, 6.0, 5.8), "target": Vector2(hn.position.x, hn.position.z),
-				"state": "peck" if i % 2 == 0 else "idle", "timer": 1.2 + float(i) * 0.9,
-				"speed": 1.15, "base_h": 0.64, "walk_h": 0.66, "peck_h": 0.62, "walk_phase": 0.0, "sep_r": 0.95, "phase": float(i) * 1.4,
+				"state": "peck" if i % 2 == 0 else "idle", "timer": 1.1 + float(i) * 0.75,
+				"speed": 1.15, "base_h": 0.64, "walk_h": 0.66, "peck_h": 0.62, "walk_phase": 0.0, "sep_r": 0.90, "phase": float(i) * 1.4,
 			})
 
 func _cache_occluders_and_lamps() -> void:
@@ -7356,14 +7393,14 @@ func _init_ambient_wildlife() -> void:
 			var side: float = float(frog_specs[fi]["side"])
 			var rz: float = pathfinder._river_z_at(fx)
 			# Walk cleanly outward from river centerline until solidly on dry shoreline grass/dirt (NEVER floating over water!)
-			var bank_z: float = rz + side * 3.15
-			for _step in range(28):
+			var bank_z: float = rz + side * 3.35
+			for _step in range(32):
 				var rd: float = pathfinder._river_dist_at(fx, bank_z)
 				var gy_chk: float = _sample_ground_y(fx, bank_z)
-				if rd >= 3.55 and gy_chk >= -0.02 and not pathfinder.is_river_water(fx, bank_z):
+				if rd >= 4.05 and gy_chk >= -0.02 and not pathfinder.is_river_water(fx, bank_z):
 					break
 				bank_z += side * 0.16
-			bank_z += side * 0.22
+			bank_z += side * 0.42
 			var bank_y: float = _sample_ground_y(fx, bank_z)
 			# Dive target right inside the turquoise river channel!
 			var dive_dx: float = rng.randf_range(-0.95, 0.95)
