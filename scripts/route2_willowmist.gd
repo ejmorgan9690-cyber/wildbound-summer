@@ -654,9 +654,24 @@ func _spawn_r2_landmarks_and_gates() -> void:
 	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", _snap_to_road_edge(Vector2(5.2, -3.0), Vector2(0.0, -1.0), 0.08, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE), false, "south")
 	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeS", _snap_to_road_edge(Vector2(-6.2, 8.8), Vector2(0.45, 0.89), 0.42, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE), true)
 
-	# Scout Lena's Off-Path Riverside Meadow Camp (tucked cleanly off the dirt road in the grass at (-19.5, 16.5) with her Tent + Campfire + Woodpile + Camp Chair!)
+	# Scout Lena's Off-Path Riverside Meadow Camp (tucked cleanly off the dirt road in the grass at (-19.5, 16.5) with her firmly grounded Tent + Campfire + Woodpile + Camp Chair!)
 	var camp_tent_xz := Vector2(-23.2, 14.6)
-	_spawn_r2_prop_sprite(props_root, "R2LenaCampTent", "res://assets/sprites/prop-camp-tent-a.png", camp_tent_xz, 3.25, false, 1.55, -0.10)
+	var lena_tent := _spawn_r2_prop_sprite(props_root, "R2LenaCampTent", "res://assets/sprites/prop-camp-tent-a.png", camp_tent_xz, 3.25, false, 1.55, -0.48)
+	if lena_tent != null:
+		var l_ao := MeshInstance3D.new()
+		var l_pm := PlaneMesh.new(); l_pm.size = Vector2(3.85, 2.25)
+		l_ao.mesh = l_pm
+		var l_mat := StandardMaterial3D.new()
+		l_mat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+		l_mat.albedo_color = Color(0.10, 0.08, 0.06, 0.82)
+		l_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		l_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		l_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		l_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		l_ao.material_override = l_mat
+		l_ao.position = Vector3(0.0, 0.025, -0.18)
+		l_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lena_tent.add_child(l_ao)
 	_spawn_r2_prop_sprite(props_root, "R2CampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(-16.8, 17.8), 1.42, false, 0.70)
 
 	# Cozy South-facing Wooden & Canvas Folding Camp Chair tucked right beside Lena's campfire (sized & seated cleanly!)
@@ -704,8 +719,8 @@ func _spawn_r2_landmarks_and_gates() -> void:
 			"A sturdy old timber shack tucked beneath the northern cliffs, with fresh split firewood stacked neatly beneath the eaves.",
 			"The wooden door is latched from the inside — whoever lives out here must be deep in the woods right now.",
 		],
-		Vector2(0.61, 0.17),
-		Vector2(0.30, 0.65)
+		Vector2(0.65, 0.08),
+		Vector2(0.45, 0.67)
 	)
 	_spawn_woodland_shack(
 		props_root,
@@ -737,6 +752,32 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		[
 			"An unhitched wooden supply wagon parked cleanly on the grassy shoulder beside the Willowmist trail.",
 			"A folded burlap tarp and a couple of weathered crates sit in the open back bed, leaving plenty of room for cargo.",
+		]
+	)
+
+	# 6. Lived-In Willowmist Riverway Scenery Landmarks (Fish Rack near Hal, NW Mossy Stone Shrine, SE Broken Cart!)
+	var r2_fish_xz := _ensure_r2_off_road(Vector2(-10.5, -7.2), 1.25)
+	_spawn_scenery_landmark(
+		props_root, "R2HalFishRack", "res://assets/sprites/prop-fish-rack.png", r2_fish_xz, 1.90, true, 0.85, -0.06,
+		"r2_hal_fish_rack", "River Angler's Fish Rack",
+		[
+			"River Angler Hal's weathered timber drying rack along the Willowmist bank, freshly strung with silver trout and golden carp.",
+		]
+	)
+	var r2_shrine_xz := _ensure_r2_off_road(Vector2(-26.5, -24.5), 1.8)
+	_spawn_scenery_landmark(
+		props_root, "R2MossyShrine", "res://assets/sprites/prop-mossy-shrine.png", r2_shrine_xz, 3.60, true, 1.45, -0.10,
+		"r2_mossy_shrine", "Misty Riverway Shrine",
+		[
+			"An ancient moss-draped stone shrine overlooking the upper bend of Willowmist River, its carved sun-glyph still crisp beneath creeping woodland ivy.",
+		]
+	)
+	var r2_cart_xz := _ensure_r2_off_road(Vector2(18.5, 22.8), 1.6)
+	_spawn_scenery_landmark(
+		props_root, "R2BrokenCart", "res://assets/sprites/prop-broken-cart.png", r2_cart_xz, 2.25, true, 1.25, -0.08,
+		"r2_broken_cart", "Mossy Abandoned Cart",
+		[
+			"An old timber cart tilted into the meadow grass with a splintered spoked wheel and two moss-grown supply crates resting beside the axle.",
 		]
 	)
 

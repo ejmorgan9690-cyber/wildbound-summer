@@ -812,6 +812,81 @@ func _spawn_roadside_wagon(parent: Node3D, node_name: String, pos_xz: Vector2, w
 		})
 	return holder
 
+func _spawn_scenery_landmark(parent: Node3D, node_name: String, tex_path: String, pos_xz: Vector2, world_h: float, flip_h: bool = false, col_r: float = 0.85, y_offset: float = -0.08, inspect_id: String = "", inspect_title: String = "", inspect_lines: Array = []) -> Node3D:
+	var tex := GameState.load_crisp_tex(tex_path)
+	if tex == null or parent == null:
+		return null
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var aspect := float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+	var world_w := world_h * aspect
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = tex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
+	sp.position = Vector3(0.0, y_offset, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.36
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.97, 0.91, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if ao_tex != null:
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(clampf(world_w * 0.96, 1.15, 5.2), clampf(world_w * 0.52, 0.72, 2.8))
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = ao_tex
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = smat
+		ao.position = Vector3(0.0, 0.024, 0.04)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(ao)
+
+	if col_r > 0.05:
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 2
+		sb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = col_r
+		cyl.height = 2.0
+		cs.shape = cyl
+		cs.position = Vector3(0.0, 1.0, 0.0)
+		sb.add_child(cs)
+		holder.add_child(sb)
+
+	if not inspect_id.is_empty() and player != null:
+		player.interactables.append({
+			"kind": "route_sign",
+			"id": inspect_id,
+			"label": "Inspect %s" % inspect_title,
+			"pos_xz": pos_xz,
+			"walk_xz": pos_xz + Vector2(0.0, maxf(1.45, col_r + 0.75)),
+			"ring_xz": pos_xz,
+			"click_radius": maxf(1.65, world_w * 0.45),
+			"sign_title": inspect_title,
+			"sign_lines": inspect_lines,
+		})
+	return holder
+
 func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false, facing_dir: String = "") -> Node3D:
 	var tex_path := "res://assets/sprites/prop-lamp-25d.png"
 	var uv_x := 0.800
@@ -4597,10 +4672,11 @@ func resume_from_interior() -> void:
 	_bgm_zone = "village"
 	AudioManager.play_music("village")
 
-var _rain_rig: Node3D = null
-var _rain_drops_light: CPUParticles3D = null
-var _rain_drops_heavy: CPUParticles3D = null
-var _rain_splashes: CPUParticles3D = null
+var _rain_canvas: CanvasLayer = null
+var _rain_overlay_rect: ColorRect = null
+var _rain_shader_mat: ShaderMaterial = null
+var _rain_intensity_cur: float = 0.0
+var _rain_intensity_tgt: float = 0.0
 var _thunder_timer: float = 18.0
 var _lightning_flash: float = 0.0
 
@@ -4610,108 +4686,56 @@ func _cycle_weather() -> void:
 	_apply_weather_fx()
 
 func _init_weather_fx() -> void:
-	if _rain_rig != null and is_instance_valid(_rain_rig):
+	if _rain_canvas != null and is_instance_valid(_rain_canvas):
 		return
-	_rain_rig = Node3D.new()
-	_rain_rig.name = "WeatherRainRig"
-	add_child(_rain_rig)
+	# Cozy Storybook Multi-Layered Screen-Space Rain Overlay (soft wind-slanted parallax streaks + wet atmospheric mist!)
+	# Renders on Layer 2 — cleanly behind the HUD (Layer 10) with ZERO chunky 3D sticks or opaque white O rings on grass!
+	_rain_canvas = CanvasLayer.new()
+	_rain_canvas.name = "StorybookRainLayer"
+	_rain_canvas.layer = 2
+	add_child(_rain_canvas)
 
-	# 1. Light Rain — delicate slanted silver-blue drizzle streaks across the full viewport
-	_rain_drops_light = _make_rain_emitter(150, 0.95, 16.5, Vector3(0.022, 0.56, 0.022), Color(0.80, 0.90, 1.0, 0.42), Vector3(26.0, 2.0, 22.0))
-	_rain_drops_light.name = "LightRainParticles"
-	_rain_drops_light.position = Vector3(0.0, 15.0, 0.0)
-	_rain_rig.add_child(_rain_drops_light)
-
-	# 2. Heavy Rain — dense fast wind-slanted rainstorm sheets!
-	_rain_drops_heavy = _make_rain_emitter(420, 0.72, 23.5, Vector3(0.028, 0.84, 0.028), Color(0.76, 0.87, 1.0, 0.56), Vector3(28.0, 2.5, 24.0))
-	_rain_drops_heavy.name = "HeavyRainParticles"
-	_rain_drops_heavy.position = Vector3(0.0, 15.5, 0.0)
-	_rain_rig.add_child(_rain_drops_heavy)
-
-	# 3. Ground & Water Raindrop Splash Rings (subtle translucent ripples across grass, roads & rivers!)
-	_rain_splashes = CPUParticles3D.new()
-	_rain_splashes.name = "RainSplashRings"
-	_rain_splashes.amount = 70
-	_rain_splashes.lifetime = 0.34
-	_rain_splashes.preprocess = 0.4
-	_rain_splashes.local_coords = false
-	_rain_splashes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_rain_splashes.emission_box_extents = Vector3(20.0, 0.2, 16.0)
-	_rain_splashes.direction = Vector3(0.0, 1.0, 0.0)
-	_rain_splashes.spread = 8.0
-	_rain_splashes.initial_velocity_min = 0.02
-	_rain_splashes.initial_velocity_max = 0.08
-	_rain_splashes.gravity = Vector3.ZERO
-	_rain_splashes.scale_amount_min = 0.55
-	_rain_splashes.scale_amount_max = 1.25
-	var s_mesh := TorusMesh.new()
-	s_mesh.inner_radius = 0.08
-	s_mesh.outer_radius = 0.13
-	s_mesh.rings = 10
-	s_mesh.ring_segments = 4
-	var s_mat := StandardMaterial3D.new()
-	s_mat.albedo_color = Color(0.84, 0.93, 1.0, 0.40)
-	s_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	s_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	s_mesh.material = s_mat
-	_rain_splashes.mesh = s_mesh
-	_rain_splashes.position = Vector3(0.0, 0.12, 0.0)
-	_rain_splashes.emitting = false
-	_rain_splashes.visible = false
-	_rain_rig.add_child(_rain_splashes)
+	_rain_overlay_rect = ColorRect.new()
+	_rain_overlay_rect.name = "RainShaderRect"
+	_rain_overlay_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_rain_overlay_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rain_overlay_rect.color = Color(1, 1, 1, 1)
+	var sh := load("res://shaders/storybook_rain_2d.gdshader") as Shader
+	if sh != null:
+		_rain_shader_mat = ShaderMaterial.new()
+		_rain_shader_mat.shader = sh
+		_rain_shader_mat.set_shader_parameter("rain_intensity", 0.0)
+		_rain_shader_mat.set_shader_parameter("night_factor", 0.0)
+		_rain_shader_mat.set_shader_parameter("wind_slant", 0.19)
+		_rain_shader_mat.set_shader_parameter("cam_scroll", Vector2.ZERO)
+		_rain_overlay_rect.material = _rain_shader_mat
+	_rain_overlay_rect.visible = false
+	_rain_canvas.add_child(_rain_overlay_rect)
 
 	_apply_weather_fx()
 
-func _make_rain_emitter(p_amount: int, p_life: float, p_speed: float, drop_sz: Vector3, col: Color, box_ext: Vector3) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.amount = p_amount
-	p.lifetime = p_life
-	p.preprocess = 0.8
-	p.local_coords = false
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = box_ext
-	p.direction = Vector3(-0.20, -1.0, 0.05).normalized()
-	p.spread = 2.5
-	p.initial_velocity_min = p_speed * 0.90
-	p.initial_velocity_max = p_speed * 1.12
-	p.gravity = Vector3(-0.8, -6.5, 0.0)
-	var bm := BoxMesh.new()
-	bm.size = drop_sz
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	bm.material = mat
-	p.mesh = bm
-	p.rotation_degrees = Vector3(0.0, 0.0, -11.0)
-	p.emitting = false
-	p.visible = false
-	return p
-
 func _apply_weather_fx() -> void:
 	var w := GameState.weather
-	var is_light := (w == "light_rain")
-	var is_heavy := (w == "heavy_rain")
-	if _rain_drops_light != null and is_instance_valid(_rain_drops_light):
-		_rain_drops_light.visible = is_light
-		_rain_drops_light.emitting = is_light
-	if _rain_drops_heavy != null and is_instance_valid(_rain_drops_heavy):
-		_rain_drops_heavy.visible = is_heavy
-		_rain_drops_heavy.emitting = is_heavy
-	if _rain_splashes != null and is_instance_valid(_rain_splashes):
-		_rain_splashes.visible = is_light or is_heavy
-		_rain_splashes.emitting = is_light or is_heavy
-		_rain_splashes.amount = 110 if is_heavy else 46
+	_rain_intensity_tgt = 1.0 if w == "heavy_rain" else (0.48 if w == "light_rain" else 0.0)
+	if _rain_overlay_rect != null and is_instance_valid(_rain_overlay_rect):
+		if _rain_intensity_tgt > 0.005:
+			_rain_overlay_rect.visible = true
+	if _rain_shader_mat != null:
+		_rain_shader_mat.set_shader_parameter("wind_slant", 0.23 if w == "heavy_rain" else 0.16)
 	AudioManager.set_weather_audio(w, false)
 	if hud != null:
 		hud._refresh_top_bar()
 
 func _update_weather_fx(delta: float) -> void:
-	if _rain_rig != null and is_instance_valid(_rain_rig) and player != null:
-		var gy := _sample_ground_y(player.global_position.x, player.global_position.z)
-		_rain_rig.position = Vector3(player.global_position.x, gy, player.global_position.z)
+	_rain_intensity_cur = move_toward(_rain_intensity_cur, _rain_intensity_tgt, delta * 1.4)
+	if _rain_overlay_rect != null and is_instance_valid(_rain_overlay_rect):
+		_rain_overlay_rect.visible = (_rain_intensity_cur > 0.005)
+	if _rain_shader_mat != null:
+		_rain_shader_mat.set_shader_parameter("rain_intensity", _rain_intensity_cur)
+		var nf := 1.0 if GameState.time_of_day == "night" else (0.45 if GameState.time_of_day == "dusk" else 0.0)
+		_rain_shader_mat.set_shader_parameter("night_factor", nf)
+		if player != null:
+			_rain_shader_mat.set_shader_parameter("cam_scroll", Vector2(player.global_position.x, player.global_position.z))
 	if GameState.weather == "heavy_rain":
 		_thunder_timer -= delta
 		if _thunder_timer <= 0.0:
@@ -7176,6 +7200,51 @@ func _populate_town_yard_scenery() -> void:
 	var yard_root := Node3D.new()
 	yard_root.name = "VillageYardScenery"
 	add_child(yard_root)
+
+	# Lived-In Sunmeadow Village Landmarks: Old Stone Well, Farm Scarecrow, Orchard Beehive Boxes & Riverside Fish Rack!
+	var sm_landmarks: Array[Dictionary] = [
+		{
+			"name": "VillageStoneWell", "tex": "res://assets/sprites/prop-stone-well.png",
+			"pos": Vector2(10.8, -6.4), "h": 2.65, "flip": false, "col": 0.92, "y_off": -0.08,
+			"id": "sm_stone_well", "title": "Old Village Stone Well",
+			"lines": [
+				"A mossy cobblestone well fed by the cool underground springs of Sunmeadow Valley.",
+				"The wooden bucket still glistens with fresh water drawn by the townsfolk this morning.",
+			],
+		},
+		{
+			"name": "FarmlandScarecrow", "tex": "res://assets/sprites/prop-scarecrow.png",
+			"pos": Vector2(16.4, 26.8), "h": 2.28, "flip": false, "col": 0.55, "y_off": -0.06,
+			"id": "sm_scarecrow", "title": "Meadow Crop Scarecrow",
+			"lines": [
+				"A cheerful straw scarecrow stitched together by Farmhand Milo to keep hungry crows out of the cabbage and pumpkin rows.",
+				"Its straw sun hat tilts slightly in the valley breeze.",
+			],
+		},
+		{
+			"name": "OrchardBeehives", "tex": "res://assets/sprites/prop-beehive-boxes.png",
+			"pos": Vector2(28.0, -12.4), "h": 1.68, "flip": false, "col": 0.88, "y_off": -0.06,
+			"id": "sm_beehive_boxes", "title": "Sunapple Orchard Beehives",
+			"lines": [
+				"Two rustic wooden apiary boxes humming softly beside the Sunapple Orchard — Baker Talia uses their golden clover honey in her morning pastries.",
+			],
+		},
+		{
+			"name": "BarnabyFishRack", "tex": "res://assets/sprites/prop-fish-rack.png",
+			"pos": Vector2(-19.2, 4.7), "h": 1.92, "flip": false, "col": 0.90, "y_off": -0.06,
+			"id": "sm_fish_rack", "title": "Angler's Fish Drying Rack",
+			"lines": [
+				"Angler Barnaby's timber drying rack lined with fresh silver trout and golden carp caught right out of Sunmeadow River.",
+			],
+		},
+	]
+	for lm in sm_landmarks:
+		var lm_pos: Vector2 = lm["pos"]
+		_spawn_scenery_landmark(
+			yard_root, str(lm["name"]), str(lm["tex"]), lm_pos, float(lm["h"]), bool(lm["flip"]),
+			float(lm["col"]), float(lm["y_off"]), str(lm["id"]), str(lm["title"]), lm["lines"]
+		)
+		keep_clear.append(Vector3(lm_pos.x, lm_pos.y, float(lm["col"]) + 1.45))
 
 	# Curated house yards & cozy in-town grassy zones around ALL 10 cottages/halls + riverbank verges!
 	var house_yards: Array[Dictionary] = [

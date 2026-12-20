@@ -592,7 +592,7 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	_spawn_r1_prop_sprite(props_root, "ClearingWoodpile", "res://assets/sprites/prop-woodpile.png", _ensure_r1_off_road(Vector2(10.6, -1.0), 0.85), 1.45, false, 0.72)
 	_spawn_r1_prop_sprite(props_root, "PierMooringStone", "res://assets/sprites/prop-mooring-stone.png", _ensure_r1_off_road(Vector2(-10.8, 17.5), 0.75), 1.05, false, 0.45)
 
-	# Cozy East-facing wooden trailside bench tucked right beside the cobblestone campfire clearing (facing EAST directly into the warm fire!)
+	# Cozy East-facing wooden trailside bench tucked beside the clean dirt crossroads!
 	var bench_xz := Vector2(3.15, -3.35)
 	var b_gy := _sample_ground_y(bench_xz.x, bench_xz.y)
 	_spawn_r1_prop_sprite(props_root, "ClearingBench", "res://assets/sprites/prop-bench-east.png", bench_xz, 1.56, false, 0.55, -0.08)
@@ -602,14 +602,14 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	player.interactables.append({
 		"kind": "bench",
 		"id": "r1_clearing_bench",
-		"label": "Rest on Campfire Bench",
+		"label": "Rest on Trailside Bench",
 		"pos_xz": bench_xz,
 		"walk_xz": b_front_xz,
 		"ring_xz": bench_xz,
 		"click_radius": 1.65,
 		"bench_data": {
 			"id": "r1_clearing_bench",
-			"name": "Campfire Trail Bench",
+			"name": "Timberland Trail Bench",
 			"pos_xz": bench_xz,
 			"front_xz": b_front_xz,
 			"face_dir": "right",
@@ -619,8 +619,32 @@ func _spawn_r1_landmarks_and_gates() -> void:
 		},
 	})
 
-	# Permanent warm Trailwarden's Clearing Campfire so players can cook freshly caught Pond Fish right in the woods!
-	_spawn_campfire_instance("r1_clearing_campfire", Vector2(8.0, -3.2), "oak_logs", true)
+	# Lived-In Woodland Scenery Landmarks across Whispering Timberland (Mossy Shrine, Broken Cart & Lakeside Fish Rack!)
+	var r1_shrine_xz := _ensure_r1_off_road(Vector2(-13.8, -22.5), 1.8)
+	_spawn_scenery_landmark(
+		props_root, "R1MossyShrine", "res://assets/sprites/prop-mossy-shrine.png", r1_shrine_xz, 3.65, false, 1.45, -0.10,
+		"r1_mossy_shrine", "Mossy Sun-Glyph Shrine",
+		[
+			"An ancient carved limestone shrine half-wrapped in forest ivy and soft moss.",
+			"Cool rainwater rests inside the weathered stone offering basin beneath the old spiral sun emblem.",
+		]
+	)
+	var r1_cart_xz := _ensure_r1_off_road(Vector2(-20.4, 26.8), 1.6)
+	_spawn_scenery_landmark(
+		props_root, "R1BrokenCart", "res://assets/sprites/prop-broken-cart.png", r1_cart_xz, 2.25, false, 1.25, -0.08,
+		"r1_broken_cart", "Abandoned Broken Cart",
+		[
+			"A weathered merchant handcart left off the timber trail years ago, one spoked wheel snapped off in the moss beside two overgrown crates.",
+		]
+	)
+	var r1_fish_rack_xz := _ensure_r1_off_road(Vector2(-9.6, 13.8), 1.2)
+	_spawn_scenery_landmark(
+		props_root, "R1PondFishRack", "res://assets/sprites/prop-fish-rack.png", r1_fish_rack_xz, 1.88, false, 0.85, -0.06,
+		"r1_pond_fish_rack", "Pondside Fish Drying Rack",
+		[
+			"A lashed-timber drying rack tucked beside the Sunlit Woodland Pond pier, hung with fresh trout and golden carp.",
+		]
+	)
 
 func _spawn_r1_ranger_npc() -> void:
 	var npc_root := Node3D.new()
@@ -745,35 +769,43 @@ func _spawn_r1_ne_encampment() -> void:
 	# 1. Permanent Cookable Campfire & Kettle dead-center on the NE cobblestone camp pad!
 	_spawn_campfire_instance("r1_ne_camp_fire", R1_CAMP_CENTER, "pine_logs", true)
 
-	# 2. Three Hand-Painted Woodland Camp Tents framing the firepad in a cozy open semicircle!
+	# 2. Three Hand-Painted Woodland Camp Tents firmly grounded into the dirt clearing (stakes anchored, zero floating!)
 	var tent_specs: Array = [
-		["R1_CampTent_Pavilion", "res://assets/sprites/prop-camp-tent-b.png", Vector2(18.6, -18.5), 3.85, false, 1.65],
-		["R1_CampTent_West",     "res://assets/sprites/prop-camp-tent-a.png", Vector2(14.5, -14.2), 3.25, false, 1.35],
-		["R1_CampTent_East",     "res://assets/sprites/prop-camp-tent-a.png", Vector2(24.7, -15.4), 3.20, true,  1.35],
+		["R1_CampTent_Pavilion", "res://assets/sprites/prop-camp-tent-b.png", Vector2(18.6, -18.5), 3.85, false, 1.65, -0.44],
+		["R1_CampTent_West",     "res://assets/sprites/prop-camp-tent-a.png", Vector2(14.5, -14.2), 3.25, false, 1.35, -0.48],
+		["R1_CampTent_East",     "res://assets/sprites/prop-camp-tent-a.png", Vector2(24.7, -15.4), 3.20, true,  1.35, -0.48],
 	]
 	for ts in tent_specs:
 		var t_pos: Vector2 = ts[2]
-		var th := _spawn_r1_prop_sprite(props_root, str(ts[0]), str(ts[1]), t_pos, float(ts[3]), bool(ts[4]), float(ts[5]), -0.08)
+		var th := _spawn_r1_prop_sprite(props_root, str(ts[0]), str(ts[1]), t_pos, float(ts[3]), bool(ts[4]), float(ts[5]), float(ts[6]))
 		if th != null:
 			var ao := MeshInstance3D.new()
 			var pm := PlaneMesh.new()
-			var ao_w := float(ts[3]) * 1.15
-			pm.size = Vector2(ao_w, ao_w * 0.56)
+			var ao_w := float(ts[3]) * 1.18
+			pm.size = Vector2(ao_w, ao_w * 0.66)
 			ao.mesh = pm
 			var smat := StandardMaterial3D.new()
 			smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+			smat.albedo_color = Color(0.10, 0.08, 0.06, 0.82)
 			smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 			smat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			ao.material_override = smat
-			ao.position = Vector3(0.0, 0.03, 0.15)
+			ao.position = Vector3(0.0, 0.025, -0.18)
 			ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			th.add_child(ao)
 
-	# 3. Cozy Camp Accents: Trail Lantern, Stacked Firewood & Clickable Campfire Bench!
+	# 3. Cozy Hunter Camp Accents: Trail Lantern, Stacked Firewood, Hide & Herb Drying Frame & Clickable Campfire Bench!
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_NECamp", Vector2(16.2, -10.8))
-	_spawn_r1_prop_sprite(props_root, "NECampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(23.0, -11.6), 1.42, true, 0.68)
+	_spawn_r1_prop_sprite(props_root, "NECampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(22.4, -11.4), 1.42, true, 0.68)
+	_spawn_scenery_landmark(
+		props_root, "NECampDryingFrame", "res://assets/sprites/prop-drying-frame.png", Vector2(24.6, -11.8), 2.18, false, 0.92, -0.06,
+		"r1_camp_drying_frame", "Hunter's Hide & Herb Drying Frame",
+		[
+			"A sturdy lashed-pine drying frame built by the Hunters' Camp — tanned woodland hide stretched taut alongside hanging bundles of dried sage and lavender.",
+		]
+	)
 
 	var cbench_xz := Vector2(18.0, -10.3)
 	var cb_gy := _sample_ground_y(cbench_xz.x, cbench_xz.y)
@@ -825,31 +857,31 @@ func _spawn_r1_ne_encampment() -> void:
 		},
 		{
 			"id": "camp_prospector_dain",
-			"name": "Prospector Dain",
+			"name": "Huntsman Dain",
 			"sprite": "res://assets/sprites/npc_hd2d/npc-camp-dain.png",
 			"walk": "res://assets/sprites/npc_hd2d/walk-camp-dain.png",
 			"pos_xz": Vector2(22.5, -9.8),
-			"height": 2.22,
+			"height": 2.28,
 			"phase": 1.8,
 			"waypoints": [
 				Vector2(22.5, -9.8),
-				Vector2(24.8, -11.2),
+				Vector2(24.2, -10.4),
 				Vector2(20.4, -9.4),
-				Vector2(21.8, -12.4),
+				Vector2(21.4, -12.4),
 			],
 			"lines": [
-				"Good day, %s! We cleared the old loose rocks out of this glade so Mina and Kestrel could set up a proper camp." % GameState.player_name,
-				"If you're swinging a pickaxe, head just east and southeast of camp toward the rocky quarry ridge — rich veins of Copper, Tin, Iron, and even glints of Silver are clustered along the cliffs!",
-				"Always keep your sharpest pick on your quick belt. Nothing beats smelting ore after a long afternoon in the Timberland!",
+				"Easy footsteps out here, %s! Kestrel, Mina, and I pitched this hunter's camp right beside the northern timber trails to track stags and wild rabbits." % GameState.player_name,
+				"Keep your eyes peeled along the eastern quarry ridge too — plenty of Copper, Tin, and Iron veins glint right beside the game paths.",
+				"Once we finish stringing fresh yew bows and carving snare traps, I'll teach you every trick to proper woodland hunting!",
 			],
 		},
 		{
 			"id": "camp_cook_mina",
-			"name": "Mina the Camp Cook",
+			"name": "Ranger Mina",
 			"sprite": "res://assets/sprites/npc_hd2d/npc-camp-mina.png",
 			"walk": "res://assets/sprites/npc_hd2d/walk-camp-mina.png",
 			"pos_xz": Vector2(17.5, -14.2),
-			"height": 2.18,
+			"height": 2.22,
 			"phase": 3.1,
 			"waypoints": [
 				Vector2(17.5, -14.2),
@@ -1086,13 +1118,41 @@ func _spawn_r1_timber_forest() -> void:
 			if not is_north and bn != null:
 				bn.position.y += 1.65
 
-	# West & East natural rocky bluffs framing the left and right edges of the woodland valley!
-	var side_xs: Array[float] = [-46.2, 46.2]
-	for side_x in side_xs:
-		var sname: String = "W" if side_x < 0.0 else "E"
-		var zs: Array[float] = [-36.0, -25.5, -15.0, -4.5, 6.0, 16.5, 27.0, 36.5]
-		for zi in range(zs.size()):
-			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % [sname, zi], Vector2(side_x + (0.8 if (zi % 2 == 0) else -0.6), zs[zi]), 5.8, (side_x > 0.0) != (zi % 2 == 0), Color(0.96, 0.94, 0.88, 1.0))
+	# West & East Natural North-South Dense Woodland Forest Rim (replaces awkward E-W stacked cliff slabs!)
+	# Pairs deep forest shade, dense layered pines/birches, mossy boulders, and fallen hollow logs running naturally North-South!
+	var side_rng := RandomNumberGenerator.new()
+	side_rng.seed = 41927
+	var side_tree_texs: Array[String] = [
+		"res://assets/sprites/prop-tree-pine-25d.png",
+		"res://assets/sprites/prop-tree-birch-25d.png",
+		"res://assets/sprites/prop-tree-oak-25d.png",
+	]
+	for side_sign: float in [-1.0, 1.0]:
+		var sname: String = "W" if side_sign < 0.0 else "E"
+		var z_cur := -38.5
+		var si := 0
+		while z_cur <= 38.5:
+			# Front treeline row (dense, slightly deeper forest shade) + back depth row
+			for layer_i in range(2):
+				var sx := side_sign * (44.8 + float(layer_i) * 4.4 + side_rng.randf_range(-1.1, 1.2))
+				var sz := z_cur + side_rng.randf_range(-1.4, 1.4)
+				var t_path := side_tree_texs[(si + layer_i) % side_tree_texs.size()]
+				var t_h := side_rng.randf_range(6.4, 8.2) + float(layer_i) * 0.7
+				var t_tint := Color(0.84, 0.90, 0.82, 1.0) if layer_i == 0 else Color(0.70, 0.78, 0.70, 1.0)
+				var tsp := _spawn_border_mirror_sprite(rim_root, "R1SideWood_%s_%02d_%d" % [sname, si, layer_i], t_path, Vector2(sx, sz), 0.0, t_h, side_rng.randf() < 0.5, Callable(self, "_sample_ground_y"), -0.14)
+				if tsp != null:
+					tsp.modulate = t_tint
+			# Natural mossy boulder / fallen log undergrowth tucked organically along the N-S treeline edge!
+			if si % 2 == 0:
+				var bx := side_sign * (43.4 + side_rng.randf_range(-0.6, 0.9))
+				var bz := z_cur + side_rng.randf_range(-1.0, 1.0)
+				var b_tex := "res://assets/sprites/prop-wild-outcrop-25d.png" if (si % 4 == 0) else "res://assets/sprites/prop-wild-hollow-log.png"
+				var b_h := side_rng.randf_range(1.65, 2.35) if (si % 4 == 0) else side_rng.randf_range(1.25, 1.65)
+				var bsp := _spawn_border_mirror_sprite(rim_root, "R1SideEdge_%s_%02d" % [sname, si], b_tex, Vector2(bx, bz), 0.0, b_h, side_sign > 0.0, Callable(self, "_sample_ground_y"), -0.12)
+				if bsp != null:
+					bsp.modulate = Color(0.92, 0.94, 0.88, 1.0)
+			z_cur += 4.2
+			si += 1
 
 	# OPTION A EXACT SOUTH BORDER MIRROR: Looking South past Route 1's South Gate literally shows Sunmeadow Village!
 	# Exact coordinate transform from Sunmeadow -> Route 1 South: delta = Vector2(+0.2, +79.8)

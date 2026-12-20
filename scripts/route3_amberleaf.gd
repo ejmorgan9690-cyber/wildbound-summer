@@ -571,6 +571,32 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		]
 	)
 
+	# 5. Lived-In Amberleaf Foothills Landmarks (NE Mossy Stone Shrine, SW Broken Cart, SE Wildflower Beehives!)
+	var r3_shrine_xz := _ensure_r3_off_road(Vector2(24.5, -21.5), 1.8)
+	_spawn_scenery_landmark(
+		props_root, "R3MossyShrine", "res://assets/sprites/prop-mossy-shrine.png", r3_shrine_xz, 3.65, false, 1.45, -0.10,
+		"r3_mossy_shrine", "Amberleaf Ridge Shrine",
+		[
+			"A quiet ancient limestone shrine nestled beneath the amber foothills, its offering basin dusted with fallen golden leaves.",
+		]
+	)
+	var r3_cart_xz := _ensure_r3_off_road(Vector2(-15.5, 20.5), 1.6)
+	_spawn_scenery_landmark(
+		props_root, "R3BrokenCart", "res://assets/sprites/prop-broken-cart.png", r3_cart_xz, 2.25, false, 1.25, -0.08,
+		"r3_broken_cart", "Foothill Wrecked Cart",
+		[
+			"A broken wooden supply handcart half-reclaimed by ivy and moss along the southern wildflower ridge.",
+		]
+	)
+	var r3_hive_xz := _ensure_r3_off_road(Vector2(17.5, 16.5), 1.3)
+	_spawn_scenery_landmark(
+		props_root, "R3WildflowerBeehives", "res://assets/sprites/prop-beehive-boxes.png", r3_hive_xz, 1.65, true, 0.85, -0.06,
+		"r3_beehives", "Meadowland Beehives",
+		[
+			"Weathered honey-and-sage wooden beehive boxes tucked beside the sunlit southern clover meadows, buzzing softly in the foothill breeze.",
+		]
+	)
+
 func _spawn_r3_forester_npc() -> void:
 	var npc_root := Node3D.new()
 	npc_root.name = "VillageNPCs"
