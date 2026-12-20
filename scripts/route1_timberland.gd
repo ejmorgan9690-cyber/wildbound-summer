@@ -22,6 +22,8 @@ const R1_PIER_ROT_DEG := -11.0
 const R1_PIER_HALF_LEN := 2.75
 const R1_PIER_HALF_W := 1.20
 const R1_PIER_RECT := Rect2(-15.1, 13.3, 5.8, 3.0)
+const R1_CAMP_CENTER := Vector2(19.6, -13.6)
+const R1_CAMP_CLEAR_R := 7.8
 
 var _r1_splat_img: Image = null
 var _r1_splat_w: int = 1
@@ -162,10 +164,14 @@ func _sample_ground_y(x: float, z: float) -> float:
 	var roll := (0.28 * sin(x * 0.09 + 0.5) * cos(z * 0.08 - 0.3) + 0.22 * cos(x * 0.05 - z * 0.07))
 	var h := roll * 0.45 + (edge_x * 1.15 + edge_z * 0.95) * (0.72 + 0.28 * sin(x * 0.14 + z * 0.11)) + ridge_east * 1.10
 
-	# Flatten trails, clearing, and pond pier approach gently so paths look naturally graded!
+	# Flatten trails, clearing, NE Wayfarer Encampment shelf, and pond pier approach gently so paths & tents sit cleanly!
 	var sp := _sample_r1_splat(x, z)
 	var road_t := clampf((sp.g + sp.r) * 1.25, 0.0, 1.0)
 	h = lerpf(h, clampf(h * 0.42, 0.0, 0.65), road_t)
+	var camp_d := Vector2(x, z).distance_to(R1_CAMP_CENTER)
+	if camp_d < 9.5:
+		var camp_flat := smoothstep(9.5, 5.5, camp_d)
+		h = lerpf(h, 0.24, camp_flat)
 	h = maxf(0.0, h)
 
 	# Keep pond surround gently banked toward water level (y = 0.0) and carve smooth pond basin to y = -1.25!
@@ -246,7 +252,7 @@ func _build_r1_terrain_mesh() -> void:
 	var sh := load("res://shaders/terrain_concept1.gdshader") as Shader
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
-	mat.set_shader_parameter("splat_map", GameState.load_tex(R1_SPLAT_PATH))
+	mat.set_shader_parameter("splat_map", GameState.load_crisp_tex(R1_SPLAT_PATH))
 	mat.set_shader_parameter("tex_grass", GameState.load_tex("res://assets/textures/tex-meadow-grass.jpg"))
 	mat.set_shader_parameter("tex_cobble", GameState.load_tex("res://assets/textures/tex-cobble.jpg"))
 	mat.set_shader_parameter("tex_dirt", GameState.load_tex("res://assets/textures/tex-trodden-earth.jpg"))
@@ -425,6 +431,7 @@ func _build_zone_pathfinder() -> void:
 			{"pos": Vector2(0.2, 41.2), "r": 2.4},    # South Trailhead Gate
 			{"pos": Vector2(0.0, -41.0), "r": 2.4},   # North Trailhead
 			{"pos": Vector2(6.8, -2.5), "r": 2.6},    # Traveler's Clearing
+			{"pos": R1_CAMP_CENTER, "r": 2.6},        # NE Wayfarer Encampment Firepad
 			{"pos": Vector2(-9.2, 15.5), "r": 1.8},   # Angled Pier SE Entrance
 		],
 	})
@@ -435,6 +442,7 @@ func _build_zone_pathfinder() -> void:
 func _populate_zone_content() -> void:
 	_spawn_r1_landmarks_and_gates()
 	_spawn_r1_ranger_npc()
+	_spawn_r1_ne_encampment()
 	_spawn_r1_timber_forest()
 	_spawn_r1_harvest_nodes()
 	_spawn_r1_mining_ridge()
@@ -443,7 +451,7 @@ func _populate_zone_content() -> void:
 	_spawn_r1_forest_floor_details()
 	_upgrade_world_prop_grounding_and_cleanup()
 	_init_r1_ambient_wildlife()
-	# Rebuild pathfinder AFTER all trees, boulders, bench, ore veins & lanterns have StaticBody3D colliders!
+	# Rebuild pathfinder AFTER all trees, tents, boulders, bench, ore veins & lanterns have StaticBody3D colliders!
 	_build_zone_pathfinder()
 
 func _spawn_r1_prop_sprite(parent: Node3D, node_name: String, tex_path: String, pos_xz: Vector2, world_h: float, flip_h: bool = false, add_col_r: float = 0.0, y_sink: float = -0.05) -> Node3D:
@@ -497,9 +505,9 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	if props_root == null:
 		return
 
-	# 1. South Trailhead Gatehouse Archway (return to Sunmeadow Village!) + Signpost + Trail Lantern
+	# 1. South Trailhead Option B Carved-Rock Archway (return to Sunmeadow Village!) + Signpost + Trail Lantern
 	var south_gate_xz := Vector2(0.0, 41.4)
-	_spawn_zone_gatehouse_arch(props_root, "R1SouthGatehouse", south_gate_xz, 8.4)
+	_spawn_zone_gatehouse_arch(props_root, "R1SouthGatehouse", south_gate_xz, 7.4)
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "r1_south_gate_arch",
@@ -528,9 +536,9 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	})
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_South", Vector2(-3.6, 36.2))
 
-	# 2. North Trailhead Gatehouse Archway (future Route 2 / Verdant Highlands!) + Signpost + Trail Lantern
+	# 2. North Trailhead Option B Carved-Rock Archway (future Verdant Highlands!) + Signpost + Trail Lantern
 	var north_gate_xz := Vector2(0.0, -40.8)
-	_spawn_zone_gatehouse_arch(props_root, "R1NorthGatehouse", north_gate_xz, 8.4)
+	_spawn_zone_gatehouse_arch(props_root, "R1NorthGatehouse", north_gate_xz, 7.4)
 	var north_sign_xz := Vector2(3.8, -37.2)
 	_spawn_r1_prop_sprite(props_root, "NorthGateSignpost", "res://assets/sprites/prop-signpost.png", north_sign_xz, 2.05, true, 0.35)
 	for g_pair in [
@@ -700,6 +708,235 @@ func _spawn_r1_ranger_npc() -> void:
 		"highlight_timer": 0.0,
 	})
 
+func _spawn_r1_ne_encampment() -> void:
+	# Cozy Wayfarer Woodland Encampment nestled in Route 1's Northeast Clearing around (19.6, -13.6)!
+	# Features 3 hand-painted traveler tents, a 2nd cookable campfire & kettle, camp bench, firewood,
+	# trail lantern, and 3 animated 4-directional walking camp NPCs (Scout Kestrel, Prospector Dain & Mina)!
+	var props_root := get_node_or_null("VillageProps")
+	var npc_root := get_node_or_null("VillageNPCs")
+	if props_root == null or npc_root == null:
+		return
+
+	# 1. Permanent Cookable Campfire & Kettle dead-center on the NE cobblestone camp pad!
+	_spawn_campfire_instance("r1_ne_camp_fire", R1_CAMP_CENTER, "pine_logs", true)
+
+	# 2. Three Hand-Painted Woodland Camp Tents framing the firepad in a cozy open semicircle!
+	var tent_specs: Array = [
+		["R1_CampTent_Pavilion", "res://assets/sprites/prop-camp-tent-b.png", Vector2(18.6, -18.5), 3.85, false, 1.65],
+		["R1_CampTent_West",     "res://assets/sprites/prop-camp-tent-a.png", Vector2(14.5, -14.2), 3.25, false, 1.35],
+		["R1_CampTent_East",     "res://assets/sprites/prop-camp-tent-a.png", Vector2(24.7, -15.4), 3.20, true,  1.35],
+	]
+	for ts in tent_specs:
+		var t_pos: Vector2 = ts[2]
+		var th := _spawn_r1_prop_sprite(props_root, str(ts[0]), str(ts[1]), t_pos, float(ts[3]), bool(ts[4]), float(ts[5]), -0.08)
+		if th != null:
+			var ao := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			var ao_w := float(ts[3]) * 1.15
+			pm.size = Vector2(ao_w, ao_w * 0.56)
+			ao.mesh = pm
+			var smat := StandardMaterial3D.new()
+			smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+			smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			ao.material_override = smat
+			ao.position = Vector3(0.0, 0.03, 0.15)
+			ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			th.add_child(ao)
+
+	# 3. Cozy Camp Accents: Trail Lantern, Stacked Firewood & Clickable Campfire Bench!
+	_spawn_r1_trail_lantern(props_root, "TrailLamp_NECamp", Vector2(16.2, -10.8))
+	_spawn_r1_prop_sprite(props_root, "NECampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(23.0, -11.6), 1.42, true, 0.68)
+
+	var cbench_xz := Vector2(18.0, -10.3)
+	var cb_gy := _sample_ground_y(cbench_xz.x, cbench_xz.y)
+	_spawn_r1_prop_sprite(props_root, "NECampBench", "res://assets/sprites/prop-bench.png", cbench_xz, 1.46, false, 0.52, -0.06)
+	var cb_front_xz := cbench_xz + Vector2(0.0, 1.25)
+	var cb_seat_pos := Vector3(cbench_xz.x, cb_gy + 0.08, cbench_xz.y + 0.15)
+	var cb_wk_pos := Vector3(cbench_xz.x - 1.50, cb_gy + 0.04, cbench_xz.y + 0.55)
+	player.interactables.append({
+		"kind": "bench",
+		"id": "r1_ne_camp_bench",
+		"label": "Rest at Wayfarer Camp Bench",
+		"pos_xz": cbench_xz,
+		"walk_xz": cb_front_xz,
+		"ring_xz": cbench_xz,
+		"click_radius": 1.65,
+		"bench_data": {
+			"id": "r1_ne_camp_bench",
+			"name": "Wayfarer Camp Bench",
+			"pos_xz": cbench_xz,
+			"front_xz": cb_front_xz,
+			"face_dir": "down",
+			"seat_player": cb_seat_pos,
+			"seat_wk": cb_wk_pos,
+			"wk_stand": cb_wk_pos,
+		},
+	})
+
+	# 4. Three Brand-New Animated 4-Directional Walking Camp Characters!
+	var camp_npcs: Array[Dictionary] = [
+		{
+			"id": "camp_scout_kestrel",
+			"name": "Scout Kestrel",
+			"sprite": "res://assets/sprites/npc_hd2d/npc-camp-kestrel.png",
+			"walk": "res://assets/sprites/npc_hd2d/walk-camp-kestrel.png",
+			"pos_xz": Vector2(21.6, -15.8),
+			"height": 2.24,
+			"phase": 0.4,
+			"waypoints": [
+				Vector2(21.6, -15.8),
+				Vector2(22.2, -13.2),
+				Vector2(19.0, -15.9),
+				Vector2(21.0, -11.4),
+			],
+			"lines": [
+				"Easy step, %s — welcome to our Wayfarer Camp! We pitched tents in this sunny clearing to watch the deer trails up toward the Northern Pass." % GameState.player_name,
+				"Try crouching with Ctrl or C when you spot a stag or woodland rabbit in the glades — they'll bolt in a heartbeat if you charge straight up!",
+				"Before long we'll be crafting recurve bows and baited woodland traps right out here. Grab a seat by the fire whenever you need a breather!",
+			],
+		},
+		{
+			"id": "camp_prospector_dain",
+			"name": "Prospector Dain",
+			"sprite": "res://assets/sprites/npc_hd2d/npc-camp-dain.png",
+			"walk": "res://assets/sprites/npc_hd2d/walk-camp-dain.png",
+			"pos_xz": Vector2(22.5, -9.8),
+			"height": 2.22,
+			"phase": 1.8,
+			"waypoints": [
+				Vector2(22.5, -9.8),
+				Vector2(24.8, -11.2),
+				Vector2(20.4, -9.4),
+				Vector2(21.8, -12.4),
+			],
+			"lines": [
+				"Good day, %s! We cleared the old loose rocks out of this glade so Mina and Kestrel could set up a proper camp." % GameState.player_name,
+				"If you're swinging a pickaxe, head just east and southeast of camp toward the rocky quarry ridge — rich veins of Copper, Tin, Iron, and even glints of Silver are clustered along the cliffs!",
+				"Always keep your sharpest pick on your quick belt. Nothing beats smelting ore after a long afternoon in the Timberland!",
+			],
+		},
+		{
+			"id": "camp_cook_mina",
+			"name": "Mina the Camp Cook",
+			"sprite": "res://assets/sprites/npc_hd2d/npc-camp-mina.png",
+			"walk": "res://assets/sprites/npc_hd2d/walk-camp-mina.png",
+			"pos_xz": Vector2(17.5, -14.2),
+			"height": 2.18,
+			"phase": 3.1,
+			"waypoints": [
+				Vector2(17.5, -14.2),
+				Vector2(17.4, -12.2),
+				Vector2(19.6, -15.6),
+				Vector2(18.6, -12.1),
+			],
+			"lines": [
+				"Pull up close to the kettle, %s! Fresh pine logs keep our stew simmering hot from sunrise straight past dusk." % GameState.player_name,
+				"You're welcome to cook your Woodland Pond catch or forage herbs right on our campfire — click the fire any time to open the Cooking menu!",
+				"Don't forget you can pack hearty snacks for your Wildkin to hold during battle, or feed them warm skewers to patch up any partner in your party!",
+			],
+		},
+	]
+
+	for nd in camp_npcs:
+		var holder := Node3D.new()
+		holder.name = str(nd["id"])
+		var xz: Vector2 = nd["pos_xz"]
+		holder.position = Vector3(xz.x, _sample_ground_y(xz.x, xz.y), xz.y)
+		npc_root.add_child(holder)
+
+		var sp := Sprite3D.new()
+		var tex := GameState.load_crisp_tex(str(nd["sprite"]))
+		if tex != null:
+			sp.texture = tex
+			sp.pixel_size = float(nd["height"]) / maxf(1.0, float(tex.get_height()))
+			sp.centered = false
+			sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		sp.position = Vector3(0.0, -0.04, 0.0)
+		sp.shaded = true
+		sp.double_sided = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.alpha_scissor_threshold = 0.45
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var cmat := ShaderMaterial.new()
+		cmat.shader = CrispCharShader
+		cmat.set_shader_parameter("sprite_tex", tex)
+		cmat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+		sp.material_override = cmat
+		holder.add_child(sp)
+
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(0.95, 0.56)
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = smat
+		ao.position = Vector3(0.0, 0.025, 0.0)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(ao)
+
+		var npc_dialog := {
+			"id": nd["id"],
+			"name": nd["name"],
+			"portrait": nd["sprite"],
+			"lines": nd["lines"],
+		}
+		var inter_entry := {
+			"kind": "npc",
+			"id": nd["id"],
+			"label": "Talk to %s" % nd["name"],
+			"pos_xz": xz,
+			"pos_y": holder.position.y,
+			"walk_xz": xz + Vector2(0.0, 1.50),
+			"ring_xz": xz,
+			"click_radius": 1.65,
+			"has_4dir": true,
+			"npc_data": npc_dialog,
+			"is_npc": true,
+		}
+		player.interactables.append(inter_entry)
+
+		var wp_typed: Array[Vector2] = []
+		for wpt in nd["waypoints"]:
+			wp_typed.append(wpt as Vector2)
+
+		_npc_agents.append({
+			"id": str(nd["id"]),
+			"node": holder,
+			"sprite": sp,
+			"mat": cmat,
+			"home": xz,
+			"height": float(nd["height"]),
+			"base_height": float(nd["height"]),
+			"base_tint": Color(1.0, 0.96, 0.89, 1.0),
+			"stationary": false,
+			"waypoints": wp_typed,
+			"wp_idx": 1,
+			"wait_timer": 1.2 + float(nd["phase"]) * 0.4,
+			"move_speed": 1.32,
+			"has_4dir": true,
+			"walk_tex": GameState.load_crisp_tex(str(nd["walk"])),
+			"idle_tex": tex,
+			"interactable": inter_entry,
+			"state": "idle",
+			"timer": 2.4,
+			"target": xz,
+			"walk_phase": 0.0,
+			"dir4": "down",
+			"phase": float(nd["phase"]),
+			"highlight_timer": 0.0,
+		})
+
 func _spawn_r1_timber_forest() -> void:
 	_timber_trees.clear()
 	var props_root := get_node_or_null("VillageProps")
@@ -775,8 +1012,10 @@ func _spawn_r1_timber_forest() -> void:
 		var pxz: Vector2 = _ensure_r1_off_road(spec[1], 1.65)
 		if not _is_r1_clear_of_roads(pxz.x, pxz.y, 1.35):
 			continue
-		# Keep the scenic south front of the Wooden Fishing Pier 100% open so trees never block your angler view!
+		# Keep the scenic south front of the Wooden Fishing Pier & the NE Wayfarer Encampment 100% open!
 		if pxz.x > -17.5 and pxz.x < -8.5 and pxz.y > 12.5 and pxz.y < 21.5:
+			continue
+		if pxz.distance_to(R1_CAMP_CENTER) < R1_CAMP_CLEAR_R:
 			continue
 		var holder := _spawn_extra_timber_tree(props_root, "R1_Timber_%02d" % t_idx, sp_id, pxz, float(spec[2]), bool(spec[3]))
 		if holder != null:
@@ -791,15 +1030,15 @@ func _spawn_r1_timber_forest() -> void:
 	rim_root.name = "PerimeterCliffRidges"
 	add_child(rim_root)
 
-	# North & South natural mossy cliff bluffs built directly INTO BOTH Gatehouse Archway pillars (leaving road passes open!)
-	var ns_zs: Array[float] = [-41.0, 41.6]
+	# North & South natural mossy cliff bluffs connecting cleanly OUTSIDE BOTH Option B carved-rock archways!
+	var ns_zs: Array[float] = [-41.4, 42.0]
 	for ns_z in ns_zs:
 		var is_north: bool = (ns_z < 0.0)
-		var xs: Array[float] = [-43.8, -32.2, -20.4, -8.0, 8.0, 20.4, 32.2, 43.8]
+		var xs: Array[float] = [-44.5, -34.0, -23.2, -12.0, 12.0, 23.2, 34.0, 44.5]
 		for xi in range(xs.size()):
 			var cx: float = xs[xi]
-			var is_abut: bool = absf(cx) < 10.0
-			var cz: float = ns_z if is_abut else (ns_z + (0.6 if (xi % 2 == 0) else -0.4))
+			var is_abut: bool = absf(cx) < 13.0
+			var cz: float = ns_z if is_abut else (ns_z + (0.5 if (xi % 2 == 0) else -0.4))
 			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), 6.0 if is_north else 5.8, (xi % 2 == 1), Color(0.98, 0.96, 0.90, 1.0))
 		# Second higher terraced ridge behind the North cliff wall for dramatic valley depth!
 		if is_north:
@@ -844,7 +1083,7 @@ func _spawn_r1_harvest_nodes() -> void:
 		# Meadow Mushroom Patches (Lv.12) in shaded timber hollows
 		["meadow_mushroom",    Vector2(-9.5, 29.0),   false],
 		["meadow_mushroom",    Vector2(-25.8, 1.5),   true],
-		["meadow_mushroom",    Vector2(11.8, -14.2),  false],
+		["meadow_mushroom",    Vector2(9.2, -18.2),   false],
 		["meadow_mushroom",    Vector2(-6.8, -26.5),  true],
 
 		# Silvermint Herbs (Lv.25) near the Woodland Pond & West Loop
@@ -883,30 +1122,33 @@ func _spawn_r1_mining_ridge() -> void:
 	if props_root == null:
 		return
 
-	# Rocky Quarry Outcrops framing the East Quarry Mining Spur!
+	# Rocky Quarry Outcrops & Ore Veins relocated cleanly to the Far East & Southeast Quarry Ridge
+	# (completely clear of the new NE Wayfarer Encampment & smooth curved roads!)
 	var rock_specs: Array = [
-		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(21.5, 6.8),   3.2, false, 1.35],
-		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(31.8, 2.2),   3.8, true,  1.50],
-		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(33.2, -10.5), 4.0, false, 1.55],
-		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(31.2, -21.8), 3.6, true,  1.40],
-		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(18.5, -28.5), 3.1, false, 1.25],
-		["res://assets/sprites/prop-boulder.png",          Vector2(22.2, -10.2), 1.65, false, 0.75],
-		["res://assets/sprites/prop-boulder.png",          Vector2(29.8, -6.4),  1.85, true,  0.80],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(22.5, 9.8),   3.2, false, 1.35],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(33.4, 4.5),   3.8, true,  1.50],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(35.8, -7.8),  4.0, false, 1.55],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(34.5, -21.2), 3.6, true,  1.40],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(25.2, -31.8), 3.1, false, 1.25],
+		["res://assets/sprites/prop-boulder.png",          Vector2(30.2, 8.2),   1.65, false, 0.75],
+		["res://assets/sprites/prop-boulder.png",          Vector2(32.5, -14.2), 1.85, true,  0.80],
 	]
 	for ri in range(rock_specs.size()):
 		var rs: Array = rock_specs[ri]
 		var rpos: Vector2 = _ensure_r1_off_road(rs[1], 1.75)
+		if rpos.distance_to(R1_CAMP_CENTER) < R1_CAMP_CLEAR_R + 1.0:
+			continue
 		_spawn_r1_prop_sprite(props_root, "R1_QuarryRock_%02d" % ri, str(rs[0]), rpos, float(rs[2]), bool(rs[3]), float(rs[4]))
 
-	# 7 Weighted Ore Vein Spots strictly OFF-ROAD along the grassy East Quarry Mining Ridge!
+	# 7 Weighted Ore Vein Spots strictly OFF-ROAD & well clear of the NE Encampment along the Far East/SE Quarry Ridge!
 	var spots: Array[Dictionary] = [
-		{"id": "r1_quarry_copper_0", "pos_xz": Vector2(18.5, 4.6),   "ores": [{"species": "copper_vein", "weight": 85}, {"species": "tin_vein", "weight": 15}]},
-		{"id": "r1_quarry_copper_1", "pos_xz": Vector2(24.6, 4.2),   "ores": [{"species": "copper_vein", "weight": 80}, {"species": "tin_vein", "weight": 20}]},
-		{"id": "r1_quarry_tin_0",    "pos_xz": Vector2(31.8, -4.5),  "ores": [{"species": "tin_vein", "weight": 75}, {"species": "copper_vein", "weight": 25}]},
-		{"id": "r1_quarry_tin_1",    "pos_xz": Vector2(31.5, -14.8), "ores": [{"species": "tin_vein", "weight": 70}, {"species": "iron_vein", "weight": 30}]},
-		{"id": "r1_quarry_iron_0",   "pos_xz": Vector2(23.5, -17.5), "ores": [{"species": "iron_vein", "weight": 75}, {"species": "tin_vein", "weight": 25}]},
-		{"id": "r1_quarry_iron_1",   "pos_xz": Vector2(27.2, -23.8), "ores": [{"species": "iron_vein", "weight": 70}, {"species": "silver_vein", "weight": 30}]},
-		{"id": "r1_quarry_rich_0",   "pos_xz": Vector2(21.2, -26.8), "ores": [{"species": "silver_vein", "weight": 45}, {"species": "iron_vein", "weight": 40}, {"species": "tin_vein", "weight": 15}]},
+		{"id": "r1_quarry_copper_0", "pos_xz": Vector2(20.5, 6.2),   "ores": [{"species": "copper_vein", "weight": 85}, {"species": "tin_vein", "weight": 15}]},
+		{"id": "r1_quarry_copper_1", "pos_xz": Vector2(27.2, 5.4),   "ores": [{"species": "copper_vein", "weight": 80}, {"species": "tin_vein", "weight": 20}]},
+		{"id": "r1_quarry_tin_0",    "pos_xz": Vector2(33.2, -1.8),  "ores": [{"species": "tin_vein", "weight": 75}, {"species": "copper_vein", "weight": 25}]},
+		{"id": "r1_quarry_tin_1",    "pos_xz": Vector2(33.8, -11.8), "ores": [{"species": "tin_vein", "weight": 70}, {"species": "iron_vein", "weight": 30}]},
+		{"id": "r1_quarry_iron_0",   "pos_xz": Vector2(32.2, -18.5), "ores": [{"species": "iron_vein", "weight": 75}, {"species": "tin_vein", "weight": 25}]},
+		{"id": "r1_quarry_iron_1",   "pos_xz": Vector2(29.8, -25.8), "ores": [{"species": "iron_vein", "weight": 70}, {"species": "silver_vein", "weight": 30}]},
+		{"id": "r1_quarry_rich_0",   "pos_xz": Vector2(23.8, -29.2), "ores": [{"species": "silver_vein", "weight": 45}, {"species": "iron_vein", "weight": 40}, {"species": "tin_vein", "weight": 15}]},
 	]
 	for sp_cfg in spots:
 		var safe_ore_xz := _ensure_r1_clear_and_visible(sp_cfg["pos_xz"], 1.45, false)
@@ -1068,7 +1310,7 @@ func _spawn_r1_tall_grass_glades() -> void:
 			if not _is_r1_clear_of_roads(jx, jz, 0.85):
 				gx += step_x; continue
 			var pt_xz := Vector2(jx, jz)
-			if pt_xz.distance_to(Vector2(0.0, 41.4)) < 6.4 or pt_xz.distance_to(Vector2(0.0, -40.8)) < 6.4:
+			if pt_xz.distance_to(Vector2(0.0, 41.4)) < 6.4 or pt_xz.distance_to(Vector2(0.0, -40.8)) < 6.4 or pt_xz.distance_to(R1_CAMP_CENTER) < R1_CAMP_CLEAR_R:
 				gx += step_x; continue
 			var near_node := false
 			for hn in _harvest_nodes.values():
@@ -1176,7 +1418,7 @@ func _spawn_r1_forest_floor_details() -> void:
 		if _pond_norm_dist(rx, rz) < 1.12:
 			continue
 		var spc := _sample_r1_splat(rx, rz)
-		if spc.g > 0.16 or spc.r > 0.16:
+		if spc.g > 0.16 or spc.r > 0.16 or Vector2(rx, rz).distance_to(R1_CAMP_CENTER) < R1_CAMP_CLEAR_R:
 			continue
 		var entry: Array = decor_pool[rng.randi() % decor_pool.size()]
 		var path_s: String = str(entry[0])

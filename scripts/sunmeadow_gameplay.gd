@@ -22,6 +22,7 @@ var _occluders: Array[Dictionary] = []
 var _street_lamps: Array[Dictionary] = []
 var _window_glows: Array[Dictionary] = []
 var _tall_grass_tufts: Array[Dictionary] = []
+var _side_cliff_tiles: Array[Dictionary] = []
 var _no_starter_grass_toast_cd: float = 0.0
 var _bird_chirp_timer: float = 9.0
 var _bgm_zone: String = ""
@@ -598,8 +599,10 @@ func _spawn_cliff_ridge_segment(parent: Node3D, node_name: String, pos_xz: Vecto
 	holder.add_child(sb)
 	return holder
 
-func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float = 8.4) -> Node3D:
-	var gtex := GameState.load_crisp_tex("res://assets/sprites/prop-village-gatehouse-arch.png")
+func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float = 7.4) -> Node3D:
+	# OPTION B: Natural Carved-in-Rock Cliffside Archway with heavy iron-strapped weathered oak timber beam,
+	# dressed-stone jambs, mossy grass & vine brow overhead, and twin wrought-iron lanterns!
+	var gtex := GameState.load_crisp_tex("res://assets/sprites/prop-cliff-arch-north.png")
 	if gtex == null:
 		return null
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
@@ -614,52 +617,53 @@ func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 	sp.centered = false
 	sp.pixel_size = world_h / maxf(1.0, float(gtex.get_height()))
 	sp.offset = Vector2(-float(gtex.get_width()) * 0.5, 0.0)
-	sp.position = Vector3(0.0, -0.18, 0.0)
+	sp.position = Vector3(0.0, -0.26, 0.0)
 	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 	sp.shaded = true
 	sp.double_sided = true
 	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sp.alpha_scissor_threshold = 0.40
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	sp.modulate = Color(1.0, 0.96, 0.90, 1.0)
+	sp.modulate = Color(1.0, 0.97, 0.92, 1.0)
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	holder.add_child(sp)
 
-	# Solid colliders strictly on the LEFT and RIGHT stone pillars — leaving the wide 4.4m central archway 100% open & walkable!
+	# Solid rock-shoulder colliders strictly on the LEFT and RIGHT carved-cliff wings —
+	# leaving the central 4.5m open archway (x in [-2.25, +2.25]) 100% open & walkable!
 	var world_w := float(gtex.get_width()) * sp.pixel_size
-	var pillar_off := world_w * 0.345
+	var wing_w := maxf(3.6, world_w * 0.32)
+	var wing_cx := 2.25 + wing_w * 0.5
 	for side_s in [-1.0, 1.0]:
 		var sb := StaticBody3D.new()
 		sb.name = "GatePillarCol_%s" % ("L" if side_s < 0.0 else "R")
 		sb.collision_layer = 2
 		sb.collision_mask = 0
 		var cs := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = 0.85
-		cyl.height = 4.0
-		cs.shape = cyl
-		cs.position = Vector3(side_s * pillar_off, 2.0, 0.0)
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(wing_w, 4.8, 2.4)
+		cs.shape = bx
+		cs.position = Vector3(side_s * wing_cx, 2.2, 0.1)
 		sb.add_child(cs)
 		holder.add_child(sb)
 
-	# Warm Dusk/Night glowing hanging iron lanterns tucked right inside the stone arch!
+	# Warm Dusk/Night glowing hanging iron lanterns tucked right inside the stone jambs!
 	var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
-	for lu in [0.330, 0.670]:
+	for lu in [0.321, 0.679]:
 		var lu_f: float = float(lu)
 		var lx_px: float = lu_f * float(gtex.get_width())
-		var ly_px := (1.0 - 0.578) * float(gtex.get_height())
+		var ly_px := (1.0 - 0.562) * float(gtex.get_height())
 		var local_pt := Vector3((sp.offset.x + lx_px) * sp.pixel_size, (sp.offset.y + ly_px) * sp.pixel_size, 0.0)
 		var world_pt := sp.to_global(local_pt) + cam_ray * 0.16
 		var local_h := holder.to_local(world_pt)
 
-		var halo := _create_soft_lantern_glow_sprite(holder, local_h, 0.92)
+		var halo := _create_soft_lantern_glow_sprite(holder, local_h, 0.90)
 		halo.visible = false
 
 		var lt := OmniLight3D.new()
 		lt.light_color = Color(1.0, 0.78, 0.40)
 		lt.light_energy = 0.0
 		lt.omni_range = 9.5
-		lt.position = local_h + Vector3(0.0, 0.15, 0.75)
+		lt.position = local_h + Vector3(0.0, 0.12, 0.75)
 		lt.shadow_enabled = false
 		holder.add_child(lt)
 
@@ -668,242 +672,273 @@ func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 			"halo": halo,
 			"dusk_e": 1.85,
 			"night_e": 3.40,
-			"phase": pos_xz.x * 0.33 + lu * 9.0,
+			"phase": pos_xz.x * 0.33 + lu_f * 9.0,
 		})
 	return holder
 
-func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, _world_h: float = 9.0, _flip_h: bool = false) -> Node3D:
-	# TRUE 3D STRAIGHT EAST-WEST STONE GATEHOUSE TOWERS + OPEN TIMBER ARCHWAY!
-	# Designed specifically for our 2.5D top-down camera:
-	#  - Twin mossy fieldstone gate towers with individual terracotta hipped roof caps straddle the road straight North-to-South!
-	#  - BOTH towers AND the entire East-West dirt road between them stay 100% visible (no tall opaque roof blocking the North tower!)
-	#  - Open dark-oak timber archway beam, curved knee braces, gilded crest plaque & twin Dusk/Night glowing lanterns span overhead!
+func _spawn_side_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float = 8.4, flip_h: bool = false, north_span: float = 28.0, south_span: float = 12.0, taper_north: bool = false, taper_south: bool = false) -> Node3D:
+	# OPTION B HAND-PAINTED 2.5D CARVED-IN-ROCK NORTH-SOUTH HILLSIDE ARCHWAY!
+	# Uses our matching storybook hand-painted prop-cliff-arch-side.png & prop-cliff-ridge-ns.png sprites:
+	#  - Unbroken hand-painted mossy sandstone cliff ridge running North-to-South from the northern cliffs
+	#    straight into the carved archway AND all the way down into the riverbank (ZERO blocky 3D boxes!)
+	#  - Wide hollow carved archway opening so the player visibly walks UNDER the weathered oak timber beam & mossy cliff brow!
+	#  - Solid StaticBody3D CliffColliders on BOTH North & South cliff wings (wide 4.3m central roadway 100% open & walkable!)
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
 	var holder := Node3D.new()
 	holder.name = node_name
 	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
 	parent.add_child(holder)
 
-	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-fieldstone.jpg")
-	stone_mat.albedo_color = Color(0.92, 0.89, 0.82)
-	stone_mat.uv1_scale = Vector3(1.1, 1.8, 1.1)
-	stone_mat.roughness = 0.90
-	stone_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-
-	var plinth_mat := StandardMaterial3D.new()
-	plinth_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-cobble.jpg")
-	plinth_mat.albedo_color = Color(0.76, 0.75, 0.66)
-	plinth_mat.uv1_scale = Vector3(0.9, 0.9, 0.9)
-	plinth_mat.roughness = 0.92
-	plinth_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-
-	var timber_mat := StandardMaterial3D.new()
-	timber_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
-	timber_mat.albedo_color = Color(0.70, 0.54, 0.38)
-	timber_mat.uv1_scale = Vector3(1.0, 1.0, 1.0)
-	timber_mat.roughness = 0.86
-	timber_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-
-	var roof_mat := StandardMaterial3D.new()
-	roof_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-roof-red.jpg")
-	roof_mat.albedo_color = Color(0.95, 0.72, 0.56)
-	roof_mat.uv1_scale = Vector3(1.2, 1.2, 1.0)
-	roof_mat.roughness = 0.84
-	roof_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-
-	var banner_mat := StandardMaterial3D.new()
-	banner_mat.albedo_color = Color(0.28, 0.54, 0.34)
-	banner_mat.roughness = 0.90
-	banner_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	var gold_mat := StandardMaterial3D.new()
-	gold_mat.albedo_color = Color(0.94, 0.78, 0.34)
-	gold_mat.metallic = 0.55
-	gold_mat.roughness = 0.38
-
-	var iron_mat := StandardMaterial3D.new()
-	iron_mat.albedo_color = Color(0.18, 0.17, 0.16)
-	iron_mat.roughness = 0.55
-	iron_mat.metallic = 0.65
-
-	const PILLAR_Z := 3.10 # 6.2m center-to-center -> 4.6m wide open roadway clearly visible between BOTH stone towers!
-	var pillar_zs: Array[float] = [-PILLAR_Z, PILLAR_Z]
+	# Outward normal along X: West border faces outward to -X (flip_h = true); East border faces outward to +X (flip_h = false)
+	var out_x: float = -1.0 if flip_h else 1.0
+	var arch_tex := GameState.load_crisp_tex("res://assets/sprites/prop-cliff-arch-side.png")
+	var ridge_tex := GameState.load_crisp_tex("res://assets/sprites/prop-cliff-ridge-ns.png")
+	var moss_stones_tex := GameState.load_crisp_tex("res://assets/sprites/prop-mossy-stones.png")
+	var rock_tex_a := GameState.load_crisp_tex("res://assets/sprites/prop-town-rock-a.png")
 	var fern_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-ferns.png")
 
-	for pi in range(pillar_zs.size()):
-		var pz: float = pillar_zs[pi]
-		var z_sign: float = -1.0 if pi == 0 else 1.0
-		var shaft_h: float = 3.35 if pi == 0 else 2.85 # Slightly lower South tower keeps the entire road & arch wide open to view!
+	var arch_h := maxf(8.2, world_h)
+	var arch_z_anchor := 2.35
 
-		# Stepped mossy cobblestone plinth base
-		var plinth := MeshInstance3D.new()
-		var pbm := BoxMesh.new(); pbm.size = Vector3(1.78, 0.54, 1.78)
-		plinth.mesh = pbm; plinth.material_override = plinth_mat
-		plinth.position = Vector3(0.0, 0.18, pz)
-		plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		holder.add_child(plinth)
+	# --- 1. HAND-PAINTED CARVED-IN-ROCK SIDE ARCHWAY (Open Transparent Tunnel + Mossy Brow + Twin Lanterns) ---
+	if arch_tex != null:
+		var sp := Sprite3D.new()
+		sp.name = "SideCliffArchSprite"
+		sp.texture = arch_tex
+		sp.centered = false
+		sp.pixel_size = arch_h / maxf(1.0, float(arch_tex.get_height()))
+		sp.offset = Vector2(-float(arch_tex.get_width()) * 0.5, 0.0)
+		sp.flip_h = flip_h
+		sp.position = Vector3(out_x * 0.25, -0.22, arch_z_anchor)
+		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		sp.shaded = true
+		sp.double_sided = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.alpha_scissor_threshold = 0.40
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		sp.modulate = Color(1.0, 0.97, 0.92, 1.0)
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(sp)
 
-		# Sturdy mossy fieldstone gate tower shaft
-		var col := MeshInstance3D.new()
-		var cbm := BoxMesh.new(); cbm.size = Vector3(1.40, shaft_h, 1.40)
-		col.mesh = cbm; col.material_override = stone_mat
-		col.position = Vector3(0.0, 0.38 + shaft_h * 0.5, pz)
-		col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		holder.add_child(col)
+		# Twin Warm Dusk/Night Hanging Wrought-Iron Sconce Lanterns aligned to the exact lantern flames in prop-cliff-arch-side.png!
+		var cam_ray := (PlayerScript.ORTHO_CAM_OFFSET - Vector3(0.0, 0.95, -0.4)).normalized()
+		var lantern_uvs: Array = [
+			Vector2(0.215, 0.522),
+			Vector2(0.700, 0.652),
+		]
+		for li in range(lantern_uvs.size()):
+			var uv: Vector2 = lantern_uvs[li]
+			var lu_f: float = (1.0 - uv.x) if flip_h else uv.x
+			var lx_px: float = lu_f * float(arch_tex.get_width())
+			var ly_px: float = (1.0 - uv.y) * float(arch_tex.get_height())
+			var local_pt := Vector3((sp.offset.x + lx_px) * sp.pixel_size, (sp.offset.y + ly_px) * sp.pixel_size, 0.0)
+			var world_pt := sp.to_global(local_pt) + cam_ray * 0.16
+			var local_h := holder.to_local(world_pt)
 
-		# Carved stone cornice ledge
-		var top_y := 0.38 + shaft_h
-		var cap := MeshInstance3D.new()
-		var capm := BoxMesh.new(); capm.size = Vector3(1.66, 0.24, 1.66)
-		cap.mesh = capm; cap.material_override = plinth_mat
-		cap.position = Vector3(0.0, top_y + 0.08, pz)
-		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		holder.add_child(cap)
+			var halo := _create_soft_lantern_glow_sprite(holder, local_h, 0.88)
+			halo.visible = false
 
-		# Crisp terracotta hipped pyramid turret cap on EACH stone tower (matching the village roofs!)
-		var turret := MeshInstance3D.new()
-		var tm := CylinderMesh.new()
-		tm.top_radius = 0.08
-		tm.bottom_radius = 1.38
-		tm.height = 1.08
-		tm.radial_segments = 4
-		turret.mesh = tm
-		turret.material_override = roof_mat
-		turret.position = Vector3(0.0, top_y + 0.72, pz)
-		turret.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-		turret.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		holder.add_child(turret)
+			var lt := OmniLight3D.new()
+			lt.light_color = Color(1.0, 0.78, 0.40)
+			lt.light_energy = 0.0
+			lt.omni_range = 10.5
+			lt.position = local_h + Vector3(-out_x * 0.45, 0.05, 0.55)
+			lt.shadow_enabled = false
+			holder.add_child(lt)
 
-		# Gilded timber finial atop each tower cap
-		var fin := MeshInstance3D.new()
-		var fnm := SphereMesh.new(); fnm.radius = 0.15; fnm.height = 0.30
-		fin.mesh = fnm; fin.material_override = gold_mat
-		fin.position = Vector3(0.0, top_y + 1.32, pz)
-		holder.add_child(fin)
+			_street_lamps.append({
+				"light": lt,
+				"halo": halo,
+				"dusk_e": 1.85,
+				"night_e": 3.45,
+				"phase": pos_xz.y * 0.31 + float(li) * 4.5,
+			})
 
-		# Angled timber arch brace reaching inward toward the overhead lintel beam
-		var brace := MeshInstance3D.new()
-		var brm := BoxMesh.new(); brm.size = Vector3(0.28, 1.20, 0.28)
-		brace.mesh = brm; brace.material_override = timber_mat
-		brace.position = Vector3(0.0, 2.75, pz - z_sign * 1.02)
-		brace.rotation_degrees = Vector3(z_sign * 44.0, 0.0, 0.0)
-		brace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		holder.add_child(brace)
+	# --- 2. CONTINUOUS HAND-PAINTED NORTH & SOUTH MOSSY SANDSTONE CLIFF RIDGES ---
+	# Tilted flat parallel to the ground (-90 deg X) with 1/sin(53.8 deg) = 1.24 Z-scale so the hand-painted
+	# 3/4 top-down sandstone cliff ridge renders with EXACT 1:1 painterly proportions & ZERO gaps down to the river!
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(pos_xz.x * 173.0 + pos_xz.y * 91.0)) + 409
+	const RIDGE_WORLD_W := 4.85
+	const CAM_Z_COMP := 1.24
 
-		# Sage-green cloth village banner with gold trim bar hanging cleanly on the outer face of each tower!
-		var pole := MeshInstance3D.new()
-		var pom := BoxMesh.new(); pom.size = Vector3(0.10, 0.10, 0.92)
-		pole.mesh = pom; pole.material_override = timber_mat
-		pole.position = Vector3(0.0, 2.55, pz + z_sign * 0.85)
-		holder.add_child(pole)
+	var wings: Array = [
+		{"dir": -1.0, "span": north_span, "taper": taper_north, "tag": "N", "x_off": -out_x * 0.55, "start_z": -2.60},
+		{"dir":  1.0, "span": south_span, "taper": taper_south, "tag": "S", "x_off":  out_x * 1.15, "start_z":  1.35},
+	]
+	for w_cfg in wings:
+		var z_dir: float = float(w_cfg["dir"])
+		var span: float = float(w_cfg["span"])
+		var do_taper: bool = bool(w_cfg["taper"])
+		var tag: String = str(w_cfg["tag"])
+		var base_x_off: float = float(w_cfg["x_off"])
+		var start_z: float = float(w_cfg["start_z"])
+		if span < 1.2:
+			continue
 
-		var flag := MeshInstance3D.new()
-		var flm := BoxMesh.new(); flm.size = Vector3(0.06, 1.08, 0.56)
-		flag.mesh = flm; flag.material_override = banner_mat
-		flag.position = Vector3(0.0, 2.00, pz + z_sign * 1.02)
-		flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		holder.add_child(flag)
+		if ridge_tex != null:
+			var r_aspect := float(ridge_tex.get_height()) / maxf(1.0, float(ridge_tex.get_width()))
+			var natural_seg_z := RIDGE_WORLD_W * r_aspect * CAM_Z_COMP
+			# Tile overlapping hand-painted vertical cliff segments smoothly to cover the entire North or South span!
+			var stride_z := minf(natural_seg_z * 0.78, maxf(6.5, span))
+			var seg_count := maxi(1, int(ceil(span / stride_z)))
+			var actual_stride := span / float(seg_count)
 
-		# Lush hand-painted fern/moss tuft tucked naturally at each stone base
-		if fern_tex != null:
-			var fsp := Sprite3D.new()
-			fsp.texture = fern_tex
-			fsp.centered = false
-			fsp.pixel_size = 0.98 / maxf(1.0, float(fern_tex.get_height()))
-			fsp.offset = Vector2(-float(fern_tex.get_width()) * 0.5, 0.0)
-			fsp.flip_h = (pi == 1)
-			fsp.position = Vector3(0.0, -0.04, pz + z_sign * 0.88)
-			fsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-			fsp.shaded = true
-			fsp.double_sided = true
-			fsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-			fsp.alpha_scissor_threshold = 0.38
-			fsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			fsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			holder.add_child(fsp)
+			for si in range(seg_count):
+				var seg_z_len := minf(natural_seg_z, maxf(actual_stride * 1.28, minf(span + 1.4, natural_seg_z)))
+				var dist_center := (float(si) + 0.5) * actual_stride
+				var lz := start_z + z_dir * dist_center
+				# Gently curve the ridge slightly outward as it runs away from the arch so it aligns with the perimeter border!
+				var blend_t := clampf(dist_center / 10.0, 0.0, 1.0)
+				var x_off := lerpf(base_x_off, out_x * 1.15, blend_t) + rng.randf_range(-0.18, 0.18)
+				var wx := pos_xz.x + x_off
+				var wz := pos_xz.y + lz
+				var local_gy := _sample_ground_y(wx, clampf(wz, -44.0, 44.0)) - gy
 
-		# Solid cylinder collider STRICTLY on the North & South stone towers (wide 4.6m center roadway 100% open!)
+				var rsp := Sprite3D.new()
+				rsp.name = "SideCliffRidge_%s_%02d" % [tag, si]
+				rsp.texture = ridge_tex
+				rsp.centered = true
+				rsp.flip_h = flip_h
+				rsp.pixel_size = RIDGE_WORLD_W / maxf(1.0, float(ridge_tex.get_width()))
+				# Scale local Y (which maps to World -Z when rotated -90 deg X!) to exact seg_z_len
+				var raw_h_m := float(ridge_tex.get_height()) * rsp.pixel_size
+				rsp.scale = Vector3(1.0, seg_z_len / maxf(0.1, raw_h_m), 1.0)
+				# Slight 1.5cm Y-stagger per tile prevents any Z-fighting where overlapping tiles blend seamlessly!
+				var y_lift := 0.24 + float(si) * 0.015
+				rsp.position = Vector3(x_off, local_gy + y_lift, lz)
+				rsp.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+				rsp.shaded = true
+				rsp.double_sided = true
+				rsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				rsp.alpha_scissor_threshold = 0.38
+				rsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				rsp.modulate = Color(0.98, 0.96, 0.91, 1.0)
+				rsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(rsp)
+				_side_cliff_tiles.append({
+					"node": rsp,
+					"wx": wx,
+					"wz": wz,
+					"half_z": seg_z_len * 0.45,
+					"y_lift": y_lift,
+					"is_flat": true,
+				})
+
+				# Natural meadow rocks & ferns tucked along the inner cliff foot to ground the rocky base into grass!
+				var foot_tex: Texture2D = rock_tex_a if (si % 2 == 0) else fern_tex
+				if foot_tex != null:
+					var fsp := Sprite3D.new()
+					fsp.texture = foot_tex
+					fsp.centered = false
+					fsp.pixel_size = 1.12 / maxf(1.0, float(foot_tex.get_height()))
+					fsp.offset = Vector2(-float(foot_tex.get_width()) * 0.5, 0.0)
+					fsp.flip_h = rng.randf() < 0.5
+					var fx := x_off - out_x * (RIDGE_WORLD_W * 0.46)
+					fsp.position = Vector3(fx, local_gy - 0.04, lz)
+					fsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+					fsp.shaded = true
+					fsp.double_sided = true
+					fsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+					fsp.alpha_scissor_threshold = 0.38
+					fsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					fsp.modulate = Color(0.98, 0.96, 0.90, 1.0)
+					fsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					holder.add_child(fsp)
+					_side_cliff_tiles.append({
+						"node": fsp,
+						"wx": pos_xz.x + fx,
+						"wz": wz,
+						"half_z": 0.0,
+						"y_lift": -0.04,
+						"is_flat": false,
+					})
+
+			# Riverbank rocky boulder cap right where a tapered cliff wing meets the water's edge!
+			if do_taper and moss_stones_tex != null:
+				var tip_z := start_z + z_dir * (span + 0.35)
+				var tip_x := out_x * 0.95
+				var tip_gy := _sample_ground_y(pos_xz.x + tip_x, clampf(pos_xz.y + tip_z, -44.0, 44.0)) - gy
+				var bsp := Sprite3D.new()
+				bsp.name = "SideCliffRiverRocks_%s" % tag
+				bsp.texture = moss_stones_tex
+				bsp.centered = false
+				bsp.pixel_size = 2.05 / maxf(1.0, float(moss_stones_tex.get_height()))
+				bsp.offset = Vector2(-float(moss_stones_tex.get_width()) * 0.5, 0.0)
+				bsp.flip_h = flip_h
+				bsp.position = Vector3(tip_x, tip_gy - 0.14, tip_z)
+				bsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+				bsp.shaded = true
+				bsp.double_sided = true
+				bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				bsp.alpha_scissor_threshold = 0.38
+				bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				bsp.modulate = Color(0.96, 0.95, 0.90, 1.0)
+				bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				holder.add_child(bsp)
+				_side_cliff_tiles.append({
+					"node": bsp,
+					"wx": pos_xz.x + tip_x,
+					"wz": pos_xz.y + tip_z,
+					"half_z": 0.0,
+					"y_lift": -0.10,
+					"is_flat": false,
+				})
+
+		# Solid StaticBody3D CliffCollider covering the ENTIRE North or South cliff wing + stone jamb!
+		# Leaves the wide 4.3m central roadway (z in [-2.15, +2.15]) 100% open & walkable!
+		var col_len := span + 1.20
+		var col_cz := z_dir * (2.15 + col_len * 0.5)
 		var sb := StaticBody3D.new()
-		sb.name = "SideGatePillarCol_%s" % ("N" if pi == 0 else "S")
+		sb.name = "CliffCollider_SideWing_%s" % tag
 		sb.collision_layer = 2
 		sb.collision_mask = 0
 		var cs := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = 0.88
-		cyl.height = 4.2
-		cs.shape = cyl
-		cs.position = Vector3(0.0, 2.1, pz)
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(4.2, 5.2, col_len)
+		cs.shape = bx
+		cs.position = Vector3(out_x * 0.75, 2.4, col_cz)
 		sb.add_child(cs)
 		holder.add_child(sb)
 
-		# Hanging wrought-iron lantern tucked cleanly under each inner arch bracket!
-		var lz := pz - z_sign * 1.12
-		var ly := 2.48
-		var hook := MeshInstance3D.new()
-		var hkm := BoxMesh.new(); hkm.size = Vector3(0.08, 0.08, 0.52)
-		hook.mesh = hkm; hook.material_override = iron_mat
-		hook.position = Vector3(0.0, ly + 0.34, pz - z_sign * 0.92)
-		holder.add_child(hook)
-
-		var cage := MeshInstance3D.new()
-		var cgm := BoxMesh.new(); cgm.size = Vector3(0.24, 0.36, 0.24)
-		cage.mesh = cgm; cage.material_override = iron_mat
-		cage.position = Vector3(0.0, ly + 0.08, lz)
-		holder.add_child(cage)
-
-		var halo := _create_soft_lantern_glow_sprite(holder, Vector3(0.0, ly + 0.06, lz), 0.86)
-		halo.visible = false
-
-		var lt := OmniLight3D.new()
-		lt.light_color = Color(1.0, 0.78, 0.40)
-		lt.light_energy = 0.0
-		lt.omni_range = 10.5
-		lt.position = Vector3(0.0, ly - 0.10, lz)
-		lt.shadow_enabled = false
-		holder.add_child(lt)
-
-		_street_lamps.append({
-			"light": lt,
-			"halo": halo,
-			"dusk_e": 1.85,
-			"night_e": 3.45,
-			"phase": pos_xz.y * 0.31 + float(pi) * 4.5,
-		})
-
-	# Open Overhead Dark-Oak Timber Arch Lintel + Decorative Central Crest Plaque (keeps BOTH towers & roadway wide open!)
-	var beam_lo := MeshInstance3D.new()
-	var blm := BoxMesh.new(); blm.size = Vector3(0.42, 0.34, PILLAR_Z * 2.0 - 0.2)
-	beam_lo.mesh = blm; beam_lo.material_override = timber_mat
-	beam_lo.position = Vector3(0.0, 3.22, 0.0)
-	beam_lo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	holder.add_child(beam_lo)
-
-	var beam_hi := MeshInstance3D.new()
-	var bhm := BoxMesh.new(); bhm.size = Vector3(0.56, 0.22, PILLAR_Z * 2.0 - 0.5)
-	beam_hi.mesh = bhm; beam_hi.material_override = timber_mat
-	beam_hi.position = Vector3(0.0, 3.68, 0.0)
-	beam_hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	holder.add_child(beam_hi)
-
-	# Vertical lattice balusters between upper & lower overhead beams (open timber truss look!)
-	var bal_zs: Array[float] = [-1.6, -0.8, 0.0, 0.8, 1.6]
-	for bz in bal_zs:
-		var bal := MeshInstance3D.new()
-		var bam := BoxMesh.new(); bam.size = Vector3(0.18, 0.44, 0.18)
-		bal.mesh = bam; bal.material_override = timber_mat
-		bal.position = Vector3(0.0, 3.45, bz)
-		holder.add_child(bal)
-
-	# Gilded Solara Sun-Crest Medallion centered cleanly atop the open timber arch!
-	var crest := MeshInstance3D.new()
-	var crm := CylinderMesh.new(); crm.top_radius = 0.36; crm.bottom_radius = 0.36; crm.height = 0.14
-	crest.mesh = crm; crest.material_override = gold_mat
-	crest.position = Vector3(0.0, 3.48, 0.0)
-	crest.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	holder.add_child(crest)
-
+	call_deferred("_ground_side_cliffs_to_terrain")
 	return holder
+
+func _ground_side_cliffs_to_terrain() -> void:
+	# Snaps every hand-painted N-S side cliff ridge & riverbank boulder cleanly onto the ACTUAL 3D TerrainMesh
+	# height (Layer 1 only!) so rolling hills in Sunmeadow NEVER swallow or clip the continuous cliff wall!
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return
+	var excl: Array[RID] = []
+	if player != null:
+		excl.append(player.get_rid())
+	for entry in _side_cliff_tiles:
+		var n3: Node3D = entry["node"]
+		if n3 == null or not is_instance_valid(n3):
+			continue
+		var wx: float = float(entry["wx"])
+		var wz: float = float(entry["wz"])
+		var hz: float = float(entry["half_z"])
+		var y_lift: float = float(entry["y_lift"])
+		var is_flat: bool = bool(entry["is_flat"])
+		var best_y := _sample_ground_y(wx, clampf(wz, -44.0, 44.0))
+		var sample_pts: Array[Vector2] = [Vector2(wx, wz)]
+		if is_flat and hz > 0.2:
+			sample_pts.append(Vector2(wx, wz - hz))
+			sample_pts.append(Vector2(wx, wz + hz))
+			sample_pts.append(Vector2(wx - 1.6, wz))
+			sample_pts.append(Vector2(wx + 1.6, wz))
+		for sp_pt in sample_pts:
+			var q := PhysicsRayQueryParameters3D.create(Vector3(sp_pt.x, 26.0, sp_pt.y), Vector3(sp_pt.x, -6.0, sp_pt.y))
+			q.collision_mask = 1 # STRICTLY Layer 1 terrain mesh — NEVER cliff/prop colliders!
+			q.exclude = excl
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty():
+				var hy := float((hit["position"] as Vector3).y)
+				if hy > best_y:
+					best_y = hy
+		n3.global_position.y = best_y + y_lift
 
 func _build_sunmeadow_seamless_horizon() -> void:
 	# Replaces disjoint flat skirts with ONE continuous outer terrain ring sharing TerrainMesh's exact terrain_concept1.gdshader
@@ -1296,28 +1331,28 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 	border_root.name = "NorthCliffGateBorder"
 	add_child(border_root)
 
-	# Grand Sunmeadow North Gatehouse Archway built flush INTO the northern mossy cliff ridge at (-0.2, -37.8)!
+	# Option B Natural Carved-in-Rock North Archway at (-0.2, -37.8), flanked cleanly outside its rock shoulders!
 	var gate_xz := Vector2(-0.2, -37.8)
-	_spawn_zone_gatehouse_arch(props_root, "SunmeadowNorthGatehouse", gate_xz, 8.4)
+	_spawn_zone_gatehouse_arch(props_root, "SunmeadowNorthGatehouse", gate_xz, 7.4)
 
-	# Sweeping Layered Mossy Stone Cliff Ridges tightly abutting BOTH left & right stone pillars of the Gatehouse!
+	# Sweeping Layered Mossy Stone Cliff Ridges connecting cleanly outside the arch's rock shoulders (ZERO overlap!)
 	var cliff_specs: Array = [
-		# Front natural cliff ridge directly built into the Gatehouse stone pillars!
-		[Vector2(-8.2, -37.8),  5.8, false, Color(1.00, 0.97, 0.91, 1.0)],
-		[Vector2(-19.8, -38.4), 6.2, true,  Color(0.98, 0.95, 0.89, 1.0)],
-		[Vector2(-31.6, -38.1), 6.0, false, Color(0.97, 0.94, 0.88, 1.0)],
-		[Vector2(-42.8, -37.4), 5.8, true,  Color(0.96, 0.93, 0.87, 1.0)],
-		[Vector2(7.8, -37.8),   5.8, true,  Color(1.00, 0.97, 0.91, 1.0)],
-		[Vector2(19.4, -38.4),  6.2, false, Color(0.98, 0.95, 0.89, 1.0)],
-		[Vector2(31.2, -38.1),  6.0, true,  Color(0.97, 0.94, 0.88, 1.0)],
-		[Vector2(42.4, -37.4),  5.8, false, Color(0.96, 0.93, 0.87, 1.0)],
+		# Front natural cliff ridge stepped slightly behind (z = -38.4) so the carved arch shoulders overlap naturally in front!
+		[Vector2(-12.4, -38.4), 6.0, false, Color(1.00, 0.97, 0.91, 1.0)],
+		[Vector2(-23.6, -38.5), 6.2, true,  Color(0.98, 0.95, 0.89, 1.0)],
+		[Vector2(-34.8, -38.1), 6.0, false, Color(0.97, 0.94, 0.88, 1.0)],
+		[Vector2(-44.6, -37.6), 5.8, true,  Color(0.96, 0.93, 0.87, 1.0)],
+		[Vector2(12.0, -38.4),  6.0, true,  Color(1.00, 0.97, 0.91, 1.0)],
+		[Vector2(23.2, -38.5),  6.2, false, Color(0.98, 0.95, 0.89, 1.0)],
+		[Vector2(34.4, -38.1),  6.0, true,  Color(0.97, 0.94, 0.88, 1.0)],
+		[Vector2(44.2, -37.6),  5.8, false, Color(0.96, 0.93, 0.87, 1.0)],
 		# Upper terraced highland cliff tier rising naturally behind the first ridge (frames horizon richly!)
-		[Vector2(-14.5, -43.5), 6.8, false, Color(0.92, 0.92, 0.86, 1.0)],
-		[Vector2(-27.5, -44.0), 7.0, true,  Color(0.90, 0.91, 0.85, 1.0)],
-		[Vector2(-40.5, -43.2), 6.6, false, Color(0.90, 0.91, 0.85, 1.0)],
-		[Vector2(14.2, -43.5),  6.8, true,  Color(0.92, 0.92, 0.86, 1.0)],
-		[Vector2(27.2, -44.0),  7.0, false, Color(0.90, 0.91, 0.85, 1.0)],
-		[Vector2(40.2, -43.2),  6.6, true,  Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(-15.5, -43.8), 6.8, false, Color(0.92, 0.92, 0.86, 1.0)],
+		[Vector2(-28.0, -44.2), 7.0, true,  Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(-40.5, -43.4), 6.6, false, Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(15.2, -43.8),  6.8, true,  Color(0.92, 0.92, 0.86, 1.0)],
+		[Vector2(27.8, -44.2),  7.0, false, Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(40.2, -43.4),  6.6, true,  Color(0.90, 0.91, 0.85, 1.0)],
 	]
 	for ci in range(cliff_specs.size()):
 		var cs: Array = cliff_specs[ci]
@@ -1361,9 +1396,9 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 	border_root.name = "EastWestCliffGateBorders"
 	add_child(border_root)
 
-	# 2. True 3D Straight West Gatehouse Archway dead-center on Sunmeadow's West road (z = -0.75) -> Route 2!
+	# 2. Option B Continuous Carved-in-Rock West Hillside Archway (runs seamlessly from North Cliffs ALL THE WAY DOWN to West Riverbank!)
 	var west_gate_xz := Vector2(-41.6, -0.75)
-	_spawn_side_gatehouse_arch(props_root, "SunmeadowWestGatehouse", west_gate_xz, 9.0, true)
+	_spawn_side_gatehouse_arch(props_root, "SunmeadowWestGatehouse", west_gate_xz, 7.4, true, 35.8, 12.6, false, true)
 	var sign_tex := GameState.load_crisp_tex("res://assets/sprites/prop-signpost.png")
 	if sign_tex != null:
 		var wsign_xz := Vector2(-37.6, -3.6)
@@ -1409,17 +1444,12 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		esp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		eh.add_child(esp)
 
-	# 3. True 3D Straight East Gatehouse Archway dead-center on Sunmeadow's East road (z = -0.90) -> Route 3!
+	# 3. Option B Continuous Carved-in-Rock East Hillside Archway (runs seamlessly from North Cliffs ALL THE WAY DOWN to East Riverbank!)
 	var east_gate_xz := Vector2(42.0, -0.90)
-	_spawn_side_gatehouse_arch(props_root, "SunmeadowEastGatehouse", east_gate_xz, 9.0, false)
+	_spawn_side_gatehouse_arch(props_root, "SunmeadowEastGatehouse", east_gate_xz, 7.4, false, 35.8, 8.6, false, true)
 
-	# 4. Natural Mossy Cliff Bluffs built directly INTO the North & South towers of BOTH West & East Gatehouses!
+	# 4. South-of-River Perimeter Cliffs (North-of-River West & East cliffs are now seamlessly built into the Option B side archways!)
 	var west_cliffs: Array = [
-		[Vector2(-46.8, -32.2), 5.8, false],
-		[Vector2(-46.2, -23.2), 5.9, true],
-		[Vector2(-44.6, -14.8), 5.8, false],
-		[Vector2(-42.4, -6.8),  5.6, true],   # Directly built into West Gatehouse NORTH tower!
-		[Vector2(-45.4, 4.8),   3.5, false],  # Lower rock bluff flanking West Gatehouse SOUTH tower cleanly (no occlusion!)
 		[Vector2(-46.8, 27.5),  5.8, true],
 	]
 	for wi in range(west_cliffs.size()):
@@ -1427,11 +1457,6 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 		_spawn_cliff_ridge_segment(border_root, "SunmeadowWestCliff_%02d" % wi, wc[0], float(wc[1]), bool(wc[2]), Color(0.97, 0.95, 0.89, 1.0))
 
 	var east_cliffs: Array = [
-		[Vector2(46.8, -32.2), 5.8, true],
-		[Vector2(46.2, -23.2), 5.9, false],
-		[Vector2(44.8, -14.8), 5.8, true],
-		[Vector2(42.8, -7.0),  5.6, false],   # Directly built into East Gatehouse NORTH tower!
-		[Vector2(45.8, 4.6),   3.5, true],    # Lower rock bluff flanking East Gatehouse SOUTH tower cleanly (no occlusion!)
 		[Vector2(47.2, 22.8),  5.8, false],
 		[Vector2(46.6, 31.8),  5.8, true],
 		[Vector2(46.8, 39.2),  5.8, false],
@@ -2274,8 +2299,10 @@ func _spawn_north_tall_grass() -> void:
 			# SE Crop Plots & Farmer Paths
 			if jx > 5.8 and jx < 32.0 and jz > 21.0 and jz < 33.4:
 				gx += step_x; continue
-			# Village center plaza & cottage yards
+			# Village center plaza, outer side cliff ridges & cottage yards
 			if jx > -31.5 and jx < 31.5 and jz > -17.2 and jz < 21.5:
+				gx += step_x; continue
+			if absf(jx) > 38.6:
 				gx += step_x; continue
 
 			var blocked := false
@@ -2351,7 +2378,7 @@ func _ground_tall_grass_to_terrain() -> void:
 		var gx := float(g["x"])
 		var gz := float(g["z"])
 		var q := PhysicsRayQueryParameters3D.create(Vector3(gx, 24.0, gz), Vector3(gx, -4.0, gz))
-		q.collision_mask = 3 # Catch terrain collider regardless of layer 1 or 2!
+		q.collision_mask = 1 # STRICTLY Layer 1 terrain collider — NEVER snap grass onto Layer 2 cliff boxes!
 		q.exclude = excl
 		var hit := space.intersect_ray(q)
 		var gy := _sample_ground_y(gx, gz) - 0.06

@@ -324,9 +324,9 @@ func _spawn_r3_landmarks_and_gates() -> void:
 	if props_root == null:
 		return
 
-	# 1. West Gatehouse Archway (Return to Sunmeadow Village!) + Signpost + Lantern
+	# 1. West Option B Continuous Carved-Rock Hillside Archway (runs continuously North Cliffs -> South Cliffs!)
 	var west_gate_xz := Vector2(-41.2, 1.8)
-	_spawn_side_gatehouse_arch(props_root, "R3WestGatehouse", west_gate_xz, 9.0, true)
+	_spawn_side_gatehouse_arch(props_root, "R3WestGatehouse", west_gate_xz, 7.4, true, 41.2, 38.8, false, false)
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "r3_west_gate_arch",
@@ -355,9 +355,9 @@ func _spawn_r3_landmarks_and_gates() -> void:
 	})
 	_spawn_r3_trail_lantern(props_root, "R3Lamp_West", Vector2(-36.2, 5.2))
 
-	# 2. East Frontier Gatehouse Archway (Future Onward Town — Quest-Gate-Ready!) + Signpost + Lantern
+	# 2. East Option B Continuous Carved-Rock Hillside Archway (runs continuously North Cliffs -> South Cliffs!)
 	var east_gate_xz := Vector2(41.2, -1.5)
-	_spawn_side_gatehouse_arch(props_root, "R3EastGatehouse", east_gate_xz, 9.0, false)
+	_spawn_side_gatehouse_arch(props_root, "R3EastGatehouse", east_gate_xz, 7.4, false, 38.2, 42.0, false, false)
 	var east_sign_xz := Vector2(36.6, -4.8)
 	_spawn_r3_prop_sprite(props_root, "R3EastSignpost", "res://assets/sprites/prop-signpost.png", east_sign_xz, 2.05, false, 0.35)
 	for g_pair in [
@@ -617,33 +617,7 @@ func _spawn_r3_timber_forest() -> void:
 			for bx in back_xs:
 				_spawn_cliff_ridge_segment(rim_root, "R3CliffBackN_%d" % int(bx + 50.0), Vector2(bx, -47.8), 7.0, (int(bx) % 2 == 0), Color(0.91, 0.92, 0.86, 1.0))
 
-	# West & East Cliff Walls built directly INTO BOTH West & East Gatehouse towers!
-	var w_cliffs: Array = [
-		[Vector2(-46.8, -35.5), 5.8, false],
-		[Vector2(-46.2, -23.5), 5.8, true],
-		[Vector2(-44.8, -13.5), 5.8, false],
-		[Vector2(-42.6, -4.4),  5.6, true],   # Directly built into West Gatehouse NORTH tower!
-		[Vector2(-45.2, 8.6),   4.0, false],  # Flanks West Gatehouse SOUTH tower cleanly!
-		[Vector2(-45.8, 17.5),  5.8, true],
-		[Vector2(-46.8, 28.5),  5.8, false],
-		[Vector2(-46.8, 38.5),  5.8, true],
-	]
-	for wi in range(w_cliffs.size()):
-		var wc: Array = w_cliffs[wi]
-		_spawn_cliff_ridge_segment(rim_root, "R3Cliff_W_%02d" % wi, wc[0], float(wc[1]), bool(wc[2]), Color(0.96, 0.94, 0.88, 1.0))
-	var e_cliffs: Array = [
-		[Vector2(46.8, -35.5), 5.8, true],
-		[Vector2(46.2, -24.0), 5.8, false],
-		[Vector2(44.8, -15.0), 5.8, true],
-		[Vector2(42.6, -7.8),  5.6, false],  # Directly built into East Gatehouse NORTH tower!
-		[Vector2(45.2, 5.4),   3.8, true],   # Flanks East Gatehouse SOUTH tower cleanly!
-		[Vector2(45.8, 15.2),  5.8, false],
-		[Vector2(46.8, 26.5),  5.8, true],
-		[Vector2(46.8, 37.5),  5.8, false],
-	]
-	for ei in range(e_cliffs.size()):
-		var ec: Array = e_cliffs[ei]
-		_spawn_cliff_ridge_segment(rim_root, "R3Cliff_E_%02d" % ei, ec[0], float(ec[1]), bool(ec[2]), Color(0.96, 0.94, 0.88, 1.0))
+	# West & East continuous rocky cliff walls are now seamlessly built into BOTH Option B side archways!
 
 	# Lush distant foothill forest backdrop beyond ALL 4 borders!
 	_spawn_distant_horizon_woods(rim_root, {
