@@ -791,15 +791,16 @@ func _spawn_r1_timber_forest() -> void:
 	rim_root.name = "PerimeterCliffRidges"
 	add_child(rim_root)
 
-	# North & South natural mossy cliff bluffs abutting BOTH Gatehouse Archways cleanly (leaving road passes open!)
-	var ns_zs: Array[float] = [-42.2, 43.2]
+	# North & South natural mossy cliff bluffs built directly INTO BOTH Gatehouse Archway pillars (leaving road passes open!)
+	var ns_zs: Array[float] = [-41.0, 41.6]
 	for ns_z in ns_zs:
 		var is_north: bool = (ns_z < 0.0)
-		var xs: Array[float] = [-44.5, -33.0, -21.5, -9.8, 9.8, 21.5, 33.0, 44.5]
+		var xs: Array[float] = [-43.8, -32.2, -20.4, -8.0, 8.0, 20.4, 32.2, 43.8]
 		for xi in range(xs.size()):
 			var cx: float = xs[xi]
-			var cz: float = ns_z + (0.7 if (xi % 2 == 0) else -0.5)
-			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), 6.2 if is_north else 5.8, (xi % 2 == 1), Color(0.98, 0.96, 0.90, 1.0))
+			var is_abut: bool = absf(cx) < 10.0
+			var cz: float = ns_z if is_abut else (ns_z + (0.6 if (xi % 2 == 0) else -0.4))
+			_spawn_cliff_ridge_segment(rim_root, "R1Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), 6.0 if is_north else 5.8, (xi % 2 == 1), Color(0.98, 0.96, 0.90, 1.0))
 		# Second higher terraced ridge behind the North cliff wall for dramatic valley depth!
 		if is_north:
 			var back_xs: Array[float] = [-40.0, -27.0, -14.5, 14.5, 27.0, 40.0]

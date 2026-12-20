@@ -161,7 +161,7 @@ func _get_minimap_config() -> Dictionary:
 		"has_fountain": true,
 		"has_doors": true,
 		"gate_markers": [
-			{"pos": Vector2(-0.2, -36.4), "label": "North: Route 1"},
+			{"pos": Vector2(-0.2, -37.8), "label": "North: Route 1"},
 			{"pos": Vector2(-41.6, -0.75), "label": "West: Route 2"},
 			{"pos": Vector2(42.0, -0.90), "label": "East: Route 3"},
 		],
@@ -207,8 +207,9 @@ func _upgrade_world_prop_grounding_and_cleanup() -> void:
 			var pz := n3.position.z
 			var in_west_gate_corridor := (px <= -36.8 and pz >= -5.2 and pz <= 8.2)
 			var in_east_gate_corridor := (px >= 37.2 and pz >= -5.2 and pz <= 8.2)
+			var in_north_gate_corridor := (absf(px + 0.2) <= 7.4 and pz <= -32.2)
 			var is_outer_edge_tree := (absf(px) >= 40.5 and (nm.begins_with("Tree") or nm.begins_with("WildOutcrop") or nm.begins_with("WildProp") or nm.begins_with("GroundScatter")))
-			if in_west_gate_corridor or in_east_gate_corridor or is_outer_edge_tree:
+			if in_west_gate_corridor or in_east_gate_corridor or in_north_gate_corridor or is_outer_edge_tree:
 				to_strip.append(n3)
 		for rm in to_strip:
 			props_pre.remove_child(rm)
@@ -385,7 +386,7 @@ func _check_zone_gate_transitions() -> void:
 	if hud != null and hud._battle_active:
 		return
 	# Walk North right through the Sunmeadow North Gatehouse Archway -> Route 1: Whispering Timberland!
-	if player.global_position.z <= -36.6 and absf(player.global_position.x + 0.2) <= 3.4:
+	if player.global_position.z <= -37.2 and absf(player.global_position.x + 0.2) <= 3.4:
 		_transition_to_zone("route1_timberland", Vector3(0.0, 0.0, 38.6), "north")
 		return
 	# Walk West right through the Sunmeadow West Gatehouse Archway -> Route 2: Willowmist Riverway!
@@ -1295,28 +1296,28 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 	border_root.name = "NorthCliffGateBorder"
 	add_child(border_root)
 
-	# Grand Sunmeadow North Gatehouse Archway straddling the northern dirt road dead-center at (-0.2, -36.4)!
-	var gate_xz := Vector2(-0.2, -36.4)
+	# Grand Sunmeadow North Gatehouse Archway built flush INTO the northern mossy cliff ridge at (-0.2, -37.8)!
+	var gate_xz := Vector2(-0.2, -37.8)
 	_spawn_zone_gatehouse_arch(props_root, "SunmeadowNorthGatehouse", gate_xz, 8.4)
 
-	# Sweeping Layered Mossy Stone Cliff Ridges flanking BOTH left & right of the Gatehouse Pass!
+	# Sweeping Layered Mossy Stone Cliff Ridges tightly abutting BOTH left & right stone pillars of the Gatehouse!
 	var cliff_specs: Array = [
-		# Front natural cliff ridge directly abutting the Gatehouse stone pillars!
-		[Vector2(-9.6, -37.8),  5.8, false, Color(1.00, 0.97, 0.91, 1.0)],
-		[Vector2(-21.0, -38.6), 6.2, true,  Color(0.98, 0.95, 0.89, 1.0)],
-		[Vector2(-32.8, -38.2), 6.0, false, Color(0.97, 0.94, 0.88, 1.0)],
-		[Vector2(-43.5, -37.5), 5.8, true,  Color(0.96, 0.93, 0.87, 1.0)],
-		[Vector2(9.2, -37.8),   5.8, true,  Color(1.00, 0.97, 0.91, 1.0)],
-		[Vector2(20.6, -38.5),  6.2, false, Color(0.98, 0.95, 0.89, 1.0)],
-		[Vector2(32.4, -38.2),  6.0, true,  Color(0.97, 0.94, 0.88, 1.0)],
-		[Vector2(43.2, -37.5),  5.8, false, Color(0.96, 0.93, 0.87, 1.0)],
+		# Front natural cliff ridge directly built into the Gatehouse stone pillars!
+		[Vector2(-8.2, -37.8),  5.8, false, Color(1.00, 0.97, 0.91, 1.0)],
+		[Vector2(-19.8, -38.4), 6.2, true,  Color(0.98, 0.95, 0.89, 1.0)],
+		[Vector2(-31.6, -38.1), 6.0, false, Color(0.97, 0.94, 0.88, 1.0)],
+		[Vector2(-42.8, -37.4), 5.8, true,  Color(0.96, 0.93, 0.87, 1.0)],
+		[Vector2(7.8, -37.8),   5.8, true,  Color(1.00, 0.97, 0.91, 1.0)],
+		[Vector2(19.4, -38.4),  6.2, false, Color(0.98, 0.95, 0.89, 1.0)],
+		[Vector2(31.2, -38.1),  6.0, true,  Color(0.97, 0.94, 0.88, 1.0)],
+		[Vector2(42.4, -37.4),  5.8, false, Color(0.96, 0.93, 0.87, 1.0)],
 		# Upper terraced highland cliff tier rising naturally behind the first ridge (frames horizon richly!)
-		[Vector2(-15.5, -43.5), 6.8, false, Color(0.92, 0.92, 0.86, 1.0)],
-		[Vector2(-28.5, -44.0), 7.0, true,  Color(0.90, 0.91, 0.85, 1.0)],
-		[Vector2(-41.0, -43.2), 6.6, false, Color(0.90, 0.91, 0.85, 1.0)],
-		[Vector2(15.2, -43.5),  6.8, true,  Color(0.92, 0.92, 0.86, 1.0)],
-		[Vector2(28.2, -44.0),  7.0, false, Color(0.90, 0.91, 0.85, 1.0)],
-		[Vector2(40.8, -43.2),  6.6, true,  Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(-14.5, -43.5), 6.8, false, Color(0.92, 0.92, 0.86, 1.0)],
+		[Vector2(-27.5, -44.0), 7.0, true,  Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(-40.5, -43.2), 6.6, false, Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(14.2, -43.5),  6.8, true,  Color(0.92, 0.92, 0.86, 1.0)],
+		[Vector2(27.2, -44.0),  7.0, false, Color(0.90, 0.91, 0.85, 1.0)],
+		[Vector2(40.2, -43.2),  6.6, true,  Color(0.90, 0.91, 0.85, 1.0)],
 	]
 	for ci in range(cliff_specs.size()):
 		var cs: Array = cliff_specs[ci]
@@ -1328,7 +1329,7 @@ func _spawn_sunmeadow_north_trailhead() -> void:
 		"id": "sunmeadow_north_gate_arch",
 		"label": "Pass Through North Gate -> Route 1: Whispering Timberland",
 		"pos_xz": gate_xz,
-		"walk_xz": Vector2(-0.2, -35.8),
+		"walk_xz": Vector2(-0.2, -36.2),
 		"ring_xz": gate_xz,
 		"click_radius": 3.4,
 		"target_zone": "route1_timberland",
@@ -1412,15 +1413,32 @@ func _spawn_sunmeadow_east_west_trailheads() -> void:
 	var east_gate_xz := Vector2(42.0, -0.90)
 	_spawn_side_gatehouse_arch(props_root, "SunmeadowEastGatehouse", east_gate_xz, 9.0, false)
 
-	# 4. Natural Mossy Cliff Bluffs flanking West & East borders — pulled well clear of both roads AND riverbanks!
-	var west_cliff_zs: Array[float] = [-31.0, -20.5, -10.5, 8.2, 27.5]
-	for wi in range(west_cliff_zs.size()):
-		var wz: float = west_cliff_zs[wi]
-		_spawn_cliff_ridge_segment(border_root, "SunmeadowWestCliff_%02d" % wi, Vector2(-47.2 + (0.6 if (wi % 2 == 0) else -0.5), wz), 5.8, (wi % 2 == 1), Color(0.97, 0.95, 0.89, 1.0))
-	var east_cliff_zs: Array[float] = [-31.0, -20.5, -10.5, 22.8, 31.8, 39.2]
-	for ei in range(east_cliff_zs.size()):
-		var ez: float = east_cliff_zs[ei]
-		_spawn_cliff_ridge_segment(border_root, "SunmeadowEastCliff_%02d" % ei, Vector2(47.2 + (-0.6 if (ei % 2 == 0) else 0.5), ez), 5.8, (ei % 2 == 0), Color(0.97, 0.95, 0.89, 1.0))
+	# 4. Natural Mossy Cliff Bluffs built directly INTO the North & South towers of BOTH West & East Gatehouses!
+	var west_cliffs: Array = [
+		[Vector2(-46.8, -32.2), 5.8, false],
+		[Vector2(-46.2, -23.2), 5.9, true],
+		[Vector2(-44.6, -14.8), 5.8, false],
+		[Vector2(-42.4, -6.8),  5.6, true],   # Directly built into West Gatehouse NORTH tower!
+		[Vector2(-45.4, 4.8),   3.5, false],  # Lower rock bluff flanking West Gatehouse SOUTH tower cleanly (no occlusion!)
+		[Vector2(-46.8, 27.5),  5.8, true],
+	]
+	for wi in range(west_cliffs.size()):
+		var wc: Array = west_cliffs[wi]
+		_spawn_cliff_ridge_segment(border_root, "SunmeadowWestCliff_%02d" % wi, wc[0], float(wc[1]), bool(wc[2]), Color(0.97, 0.95, 0.89, 1.0))
+
+	var east_cliffs: Array = [
+		[Vector2(46.8, -32.2), 5.8, true],
+		[Vector2(46.2, -23.2), 5.9, false],
+		[Vector2(44.8, -14.8), 5.8, true],
+		[Vector2(42.8, -7.0),  5.6, false],   # Directly built into East Gatehouse NORTH tower!
+		[Vector2(45.8, 4.6),   3.5, true],    # Lower rock bluff flanking East Gatehouse SOUTH tower cleanly (no occlusion!)
+		[Vector2(47.2, 22.8),  5.8, false],
+		[Vector2(46.6, 31.8),  5.8, true],
+		[Vector2(46.8, 39.2),  5.8, false],
+	]
+	for ei in range(east_cliffs.size()):
+		var ec: Array = east_cliffs[ei]
+		_spawn_cliff_ridge_segment(border_root, "SunmeadowEastCliff_%02d" % ei, ec[0], float(ec[1]), bool(ec[2]), Color(0.97, 0.95, 0.89, 1.0))
 	# Continue the mossy rock cliff cleanly around the unwalkable SE corner (leaving central-south clear for the future South Route!)
 	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_00", Vector2(39.4, 38.6), 5.8, false, Color(0.96, 0.94, 0.88, 1.0))
 	_spawn_cliff_ridge_segment(border_root, "SunmeadowSECliff_01", Vector2(28.4, 39.4), 5.6, true,  Color(0.95, 0.93, 0.87, 1.0))
@@ -2165,7 +2183,7 @@ func _spawn_north_tall_grass() -> void:
 	var sm_sw := sm_splat_img.get_width() if sm_splat_img != null else 1
 	var sm_sh := sm_splat_img.get_height() if sm_splat_img != null else 1
 
-	# Automatically gather EVERY tree trunk, rock outcrop, wild log/stump/bush, and building footprint to keep clear!
+	# Automatically gather EVERY tree trunk, rock outcrop, wild log/stump/bush, gatehouse, and building footprint to keep clear!
 	var avoid_pts: Array[Vector3] = [
 		# Buildings (generous yard & doorstep clearance)
 		Vector3(-12.6, -14.2, 6.2), Vector3(12.6, -14.2, 6.2),
@@ -2174,6 +2192,10 @@ func _spawn_north_tall_grass() -> void:
 		Vector3(-31.2, 6.2, 5.4),   Vector3(26.6, -15.4, 5.6),
 		Vector3(35.0, -6.8, 5.4),   Vector3(34.0, 5.2, 5.4),
 		Vector3(-18.5, 22.8, 6.4),  Vector3(22.2, 18.2, 4.8),
+		# Gatehouses & Archways (ZERO weeds or tall grass touching stone brickwork!)
+		Vector3(-0.2, -37.8, 6.8),
+		Vector3(-41.6, -0.75, 5.8),
+		Vector3(42.0, -0.90, 5.8),
 	]
 	var vp := get_node_or_null("VillageProps")
 	if vp != null:
@@ -2189,6 +2211,10 @@ func _spawn_north_tall_grass() -> void:
 					avoid_pts.append(Vector3(p3.x, p3.z, 1.35))
 				elif cn.begins_with("HarvestNode") or cn.begins_with("OreVein"):
 					avoid_pts.append(Vector3(p3.x, p3.z, 1.25))
+				elif cn.contains("Gatehouse"):
+					avoid_pts.append(Vector3(p3.x, p3.z, 6.2))
+				elif cn.contains("Signpost"):
+					avoid_pts.append(Vector3(p3.x, p3.z, 2.0))
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 94821
