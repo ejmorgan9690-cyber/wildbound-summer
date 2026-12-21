@@ -858,10 +858,10 @@ func _spawn_r1_ne_encampment() -> void:
 		]
 	)
 	_spawn_scenery_landmark(
-		props_root, "NECampArcheryTarget", "res://assets/sprites/prop-archery-target.png", Vector2(26.9, -13.6), 1.66, false, 0.62, -0.06,
+		props_root, "NECampArcheryTarget", "res://assets/sprites/prop-archery-target.png", Vector2(29.8, -14.8), 1.66, false, 0.62, -0.06,
 		"r1_camp_archery_target", "Rustic Straw Archery Target",
 		[
-			"A braided straw practice target lashed onto a pine tripod beside the Hunters' Camp — three red-fletched arrows sit clustered tight around the bullseye.",
+			"A braided straw practice target lashed onto a pine tripod east of the Hunters' Camp — three red-fletched arrows sit clustered tight around the bullseye.",
 		]
 	)
 
