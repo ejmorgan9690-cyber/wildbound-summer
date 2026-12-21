@@ -118,7 +118,6 @@ var _tex_horse_walk: Texture2D = null
 var _tex_hen_stand: Texture2D = null
 var _tex_hen_peck: Texture2D = null
 var _tex_hen_walk: Texture2D = null
-var _tex_npc_umbrella: Texture2D = null
 var _chicken_feed_target: Vector2 = Vector2.ZERO
 var _chicken_feed_timer: float = 0.0
 var _micro_particles: Array[Dictionary] = []
@@ -5736,81 +5735,11 @@ func _update_micro_particles(delta: float) -> void:
 			mi.scale = Vector3(sz, sz, sz)
 		idx -= 1
 
-func _ensure_npc_rain_umbrella(ag: Dictionary) -> Sprite3D:
-	var umb: Sprite3D = ag.get("umbrella_sprite", null)
-	if umb != null and is_instance_valid(umb):
-		return umb
-	var nid := str(ag.get("id", ""))
-	if nid in ["angler_barnaby", "river_angler_hal"]:
-		return null
-	if _tex_npc_umbrella == null:
-		_tex_npc_umbrella = GameState.load_crisp_tex("res://assets/sprites/prop-npc-umbrella.png")
-	if _tex_npc_umbrella == null:
-		return null
-	var node: Node3D = ag["node"]
-	if node == null:
-		return null
-	umb = Sprite3D.new()
-	umb.name = "RainUmbrella"
-	umb.texture = _tex_npc_umbrella
-	var umb_h := 1.48
-	umb.pixel_size = umb_h / maxf(1.0, float(_tex_npc_umbrella.get_height()))
-	umb.centered = false
-	umb.offset = Vector2(-float(_tex_npc_umbrella.get_width()) * 0.5, 0.0)
-	umb.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-	umb.shaded = true
-	umb.double_sided = true
-	umb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	umb.alpha_scissor_threshold = 0.45
-	umb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	umb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	# Gentle per-villager canvas tint variety so the village feels organic in rain!
-	var umb_tint := Color(1.0, 0.98, 0.94, 1.0)
-	if nid == "baker_talia":
-		umb_tint = Color(1.08, 0.88, 0.86, 1.0)
-	elif nid == "carpenter_rowan":
-		umb_tint = Color(0.88, 0.94, 1.05, 1.0)
-	elif nid in ["farmhand_milo", "keeper_orin", "grocer_claire"]:
-		umb_tint = Color(1.06, 0.98, 0.84, 1.0)
-	elif nid in ["wayfarer_galen", "camp_scout_kestrel", "camp_prospector_dain", "camp_cook_mina"]:
-		umb_tint = Color(0.92, 1.00, 0.90, 1.0)
-	umb.modulate = umb_tint
-	umb.visible = false
-	umb.scale = Vector3(0.01, 0.01, 0.01)
-	node.add_child(umb)
-	ag["umbrella_sprite"] = umb
-	ag["umbrella_open"] = 0.0
-	return umb
+func _ensure_npc_rain_umbrella(_ag: Dictionary) -> Sprite3D:
+	return null
 
-func _update_npc_rain_umbrella(ag: Dictionary, delta: float, t: float, hands_busy: bool) -> void:
-	var umb := _ensure_npc_rain_umbrella(ag)
-	if umb == null:
-		return
-	var raining := (GameState.weather == "light_rain" or GameState.weather == "heavy_rain")
-	var want_open := raining and (not hands_busy)
-	var cur_open := float(ag.get("umbrella_open", 0.0))
-	cur_open = move_toward(cur_open, 1.0 if want_open else 0.0, delta * 3.8)
-	ag["umbrella_open"] = cur_open
-	if cur_open <= 0.01:
-		umb.visible = false
-		return
-	umb.visible = true
-	var h := float(ag.get("height", 2.2))
-	var d8 := str(ag.get("dir8", "down"))
-	var x_off := 0.14
-	var z_off := 0.09
-	if d8 in ["left", "down_left", "up_left"]:
-		x_off = -0.14
-	elif d8 == "up":
-		x_off = 0.12
-		z_off = -0.05
-	var ph := float(ag.get("phase", 0.0))
-	var bob := sin(t * 3.2 + ph) * 0.022
-	var wind_tilt := -6.5 if GameState.weather == "heavy_rain" else -3.5
-	umb.position = Vector3(x_off, h * 0.56 + bob, z_off)
-	umb.rotation_degrees = Vector3(-18.0, 0.0, wind_tilt + sin(t * 2.4 + ph) * 1.4)
-	var sc := lerpf(0.25, 1.0, cur_open)
-	umb.scale = Vector3(sc, sc, sc)
+func _update_npc_rain_umbrella(_ag: Dictionary, _delta: float, _t: float, _hands_busy: bool) -> void:
+	pass
 
 func _update_stage_routine(ag: Dictionary, ag_idx: int, delta: float, t: float) -> bool:
 	# Returns true if the NPC's hands are actively busy with a two-handed chore (stows umbrella cleanly).
@@ -5980,12 +5909,12 @@ func _update_stage_routine(ag: Dictionary, ag_idx: int, delta: float, t: float) 
 			_set_npc_action_frame(ag, atex, f_idx, 2, bool(stg.get("flip_h", false)), 1.0)
 			sp.position.y = -0.04
 			sp.rotation_degrees.z = (-1.1 if f_idx == 1 else 0.4)
-		elif aid == "stir" and atex != null:
+		elif aid == "sit_fire" and atex != null:
 			hands_busy = true
-			var f_idx := int(floor(ap * 2.35)) % 4
-			_set_npc_action_frame(ag, atex, f_idx, 4, bool(stg.get("flip_h", false)), 1.0)
-			sp.position.y = -0.04
-			sp.rotation_degrees.z = sin(ap * 2.6 + ph) * 0.8
+			var f_idx := int(floor(ap / 3.4)) % 2
+			_set_npc_action_frame(ag, atex, f_idx, 2, bool(stg.get("flip_h", false)), float(stg.get("height_mult", 0.64)))
+			sp.position.y = -0.06
+			sp.rotation_degrees.z = 0.0
 		elif aid == "hide" and atex != null:
 			hands_busy = true
 			var f_idx := int(floor(ap / 1.55)) % 2
@@ -6205,26 +6134,19 @@ func _update_living_npcs(delta: float, t: float) -> void:
 			player.face_toward_xz(Vector2(node.position.x, node.position.z))
 			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
 			sp.rotation_degrees.z = 0.0
-			_update_npc_rain_umbrella(ag, delta, t, false)
 			continue
 
 		# Dedicated Living Daily Routine (Pond Angler Silas: Fish -> Stow Rod -> Walk to Rack -> Tend Fish -> Walk Back!)
 		if str(ag.get("routine", "")) == "pond_angler":
 			if not player.input_locked:
 				_update_pond_angler_routine(ag, delta, t)
-			var silas_busy := (str(ag.get("routine_state", "fishing")) != "walk_to_rack" and str(ag.get("routine_state", "fishing")) != "walk_to_fish")
-			_update_npc_rain_umbrella(ag, delta, t, silas_busy)
 			continue
 
 		# Dedicated Multi-Stage Living Routines (Rowan Chopping, Talia Sweeping, Milo Feeding/Kneeling, Hunter Camp Trio!)
 		if str(ag.get("routine", "")) == "stages":
-			var busy_now := false
 			if not player.input_locked:
-				busy_now = _update_stage_routine(ag, i, delta, t)
-			_update_npc_rain_umbrella(ag, delta, t, busy_now)
+				_update_stage_routine(ag, i, delta, t)
 			continue
-
-		_update_npc_rain_umbrella(ag, delta, t, false)
 
 		if bool(ag["stationary"]) or player.input_locked:
 			if not (str(ag["id"]) in ["angler_barnaby", "river_angler_hal"]):

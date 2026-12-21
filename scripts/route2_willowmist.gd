@@ -715,25 +715,40 @@ func _spawn_r2_landmarks_and_gates() -> void:
 	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeN", _snap_to_road_edge(Vector2(5.2, -3.0), Vector2(0.0, -1.0), 0.08, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE), false, "south")
 	_spawn_r2_trail_lantern(props_root, "R2Lamp_BridgeS", _snap_to_road_edge(Vector2(-6.2, 8.8), Vector2(0.45, 0.89), 0.42, _r2_splat_img, R2_WORLD_MIN, R2_WORLD_SIZE), true)
 
-	# Scout Lena's Off-Path Riverside Meadow Camp (tucked cleanly off the dirt road in the grass at (-19.5, 16.5) with her firmly grounded Tent + Campfire + Woodpile + Camp Chair!)
+	# Scout Lena's Off-Path Riverside Meadow Camp (cleanly grounded Tent with zero buried corner + Campfire + Grounded Woodpile + Camp Chair!)
 	var camp_tent_xz := Vector2(-23.2, 14.6)
-	var lena_tent := _spawn_r2_prop_sprite(props_root, "R2LenaCampTent", "res://assets/sprites/prop-camp-tent-a.png", camp_tent_xz, 3.25, false, 1.55, -0.48)
+	var lena_tent := _spawn_r2_prop_sprite(props_root, "R2LenaCampTent", "res://assets/sprites/prop-camp-tent-a.png", camp_tent_xz, 3.25, false, 1.55, -0.10)
 	if lena_tent != null:
 		var l_ao := MeshInstance3D.new()
-		var l_pm := PlaneMesh.new(); l_pm.size = Vector2(3.85, 2.25)
+		var l_pm := PlaneMesh.new(); l_pm.size = Vector2(3.75, 2.05)
 		l_ao.mesh = l_pm
 		var l_mat := StandardMaterial3D.new()
 		l_mat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
-		l_mat.albedo_color = Color(0.10, 0.08, 0.06, 0.82)
+		l_mat.albedo_color = Color(0.10, 0.08, 0.06, 0.78)
 		l_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		l_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		l_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		l_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		l_ao.material_override = l_mat
-		l_ao.position = Vector3(0.0, 0.025, -0.18)
+		l_ao.position = Vector3(0.0, 0.025, 0.06)
 		l_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lena_tent.add_child(l_ao)
-	_spawn_r2_prop_sprite(props_root, "R2CampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(-16.8, 17.8), 1.42, false, 0.70)
+	var r2_wp := _spawn_r2_prop_sprite(props_root, "R2CampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(-16.8, 17.8), 1.42, false, 0.70, -0.10)
+	if r2_wp != null:
+		var w_ao := MeshInstance3D.new()
+		var w_pm := PlaneMesh.new(); w_pm.size = Vector2(1.95, 1.05)
+		w_ao.mesh = w_pm
+		var w_mat := StandardMaterial3D.new()
+		w_mat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+		w_mat.albedo_color = Color(0.10, 0.08, 0.06, 0.76)
+		w_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		w_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		w_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		w_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		w_ao.material_override = w_mat
+		w_ao.position = Vector3(0.0, 0.022, 0.04)
+		w_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r2_wp.add_child(w_ao)
 
 	# Cozy South-facing Wooden & Canvas Folding Camp Chair tucked right beside Lena's campfire (sized & seated cleanly!)
 	var chair_xz := Vector2(-19.5, 14.0)

@@ -514,6 +514,28 @@ func _spawn_r1_prop_sprite(parent: Node3D, node_name: String, tex_path: String, 
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	holder.add_child(sp)
 
+	# Soft elliptical ground contact AO so every grounded prop sits naturally on dirt & grass (never hovering!)
+	if not node_name.begins_with("R1_CampTent") and not node_name.begins_with("TrailSign"):
+		var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+		if ao_tex != null:
+			var aspect := float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+			var ww := world_h * aspect
+			var ao := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			pm.size = Vector2(clampf(ww * 0.94, 0.95, 3.6), clampf(ww * 0.48, 0.55, 1.9))
+			ao.mesh = pm
+			var smat := StandardMaterial3D.new()
+			smat.albedo_texture = ao_tex
+			smat.albedo_color = Color(0.10, 0.08, 0.06, 0.76)
+			smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			ao.material_override = smat
+			ao.position = Vector3(0.0, 0.022, 0.04)
+			ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(ao)
+
 	if add_col_r > 0.05:
 		var sb := StaticBody3D.new()
 		sb.collision_layer = 2
@@ -596,30 +618,31 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	# 3. Traveler's Clearing Landmark (6.8, -2.5): Rest Bench (off-road on NW grass edge!), Trail Lanterns (angled INWARD toward clearing & pier!), Woodpile & Cozy Campfire!
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_Clearing", _ensure_r1_off_road(Vector2(10.6, -5.2), 0.7), true)
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_Pier", _ensure_r1_off_road(Vector2(-8.8, 12.0), 0.75), true)
-	_spawn_r1_prop_sprite(props_root, "ClearingWoodpile", "res://assets/sprites/prop-woodpile.png", _ensure_r1_off_road(Vector2(10.6, -1.0), 0.85), 1.45, false, 0.72)
-	_spawn_r1_prop_sprite(props_root, "PierMooringStone", "res://assets/sprites/prop-mooring-stone.png", _ensure_r1_off_road(Vector2(-10.8, 17.5), 0.75), 1.05, false, 0.45)
+	_spawn_r1_prop_sprite(props_root, "ClearingWoodpile", "res://assets/sprites/prop-woodpile.png", _ensure_r1_off_road(Vector2(10.6, -1.0), 0.85), 1.45, false, 0.72, -0.10)
+	_spawn_r1_prop_sprite(props_root, "PierMooringStone", "res://assets/sprites/prop-mooring-stone.png", _ensure_r1_off_road(Vector2(-10.8, 17.5), 0.75), 1.05, false, 0.45, -0.08)
 
-	# Cozy East-facing wooden trailside bench tucked beside the clean dirt crossroads!
+	# Cozy woodland folding camp chair tucked beside the clean dirt crossroads (fits the wild woods — zero city park benches!)
 	var bench_xz := Vector2(3.15, -3.35)
 	var b_gy := _sample_ground_y(bench_xz.x, bench_xz.y)
-	_spawn_r1_prop_sprite(props_root, "ClearingBench", "res://assets/sprites/prop-bench-east.png", bench_xz, 1.56, false, 0.55, -0.08)
-	var b_front_xz := bench_xz + Vector2(1.25, 0.0)
-	var b_seat_pos := Vector3(bench_xz.x + 0.16, b_gy + 0.08, bench_xz.y + 0.10)
-	var b_wk_pos := Vector3(bench_xz.x + 0.85, b_gy + 0.04, bench_xz.y + 1.45)
+	_spawn_r1_prop_sprite(props_root, "ClearingBench", "res://assets/sprites/prop-camp-chair.png", bench_xz, 1.66, false, 0.48, -0.06)
+	var b_front_xz := bench_xz + Vector2(0.0, 1.25)
+	var b_seat_pos := Vector3(bench_xz.x, b_gy - 0.14, bench_xz.y + 0.12)
+	var b_wk_pos := Vector3(bench_xz.x + 1.35, b_gy + 0.04, bench_xz.y + 0.65)
 	player.interactables.append({
 		"kind": "bench",
 		"id": "r1_clearing_bench",
-		"label": "Rest on Trailside Bench",
+		"label": "Rest in Camp Chair",
 		"pos_xz": bench_xz,
 		"walk_xz": b_front_xz,
 		"ring_xz": bench_xz,
-		"click_radius": 1.65,
+		"click_radius": 1.55,
 		"bench_data": {
 			"id": "r1_clearing_bench",
-			"name": "Timberland Trail Bench",
+			"name": "Trailside Camp Chair",
+			"seat_label": "Camp Chair",
 			"pos_xz": bench_xz,
 			"front_xz": b_front_xz,
-			"face_dir": "right",
+			"face_dir": "down",
 			"seat_player": b_seat_pos,
 			"seat_wk": b_wk_pos,
 			"wk_stand": b_wk_pos,
@@ -770,7 +793,7 @@ func _spawn_r1_ranger_npc() -> void:
 	# Spawn Living-Routine Woodland Pond Fisherman ("Pond Angler Silas"):
 	# Fishes naturally into Woodland Pond -> stows pole -> walks to the fish drying rack -> inspects & reaches to adjust hanging fish -> walks back to fish!
 	var silas_fish_xz := Vector2(-10.8, 11.2)
-	var silas_rack_stand_xz := Vector2(-11.35, 8.35)
+	var silas_rack_stand_xz := Vector2(-10.72, 8.05) # Centered cleanly directly in front of the 5 hanging fish!
 	var silas_bobber := Vector3(-14.65, -0.48, 11.85)
 	var silas_ag := _spawn_river_angler_npc(npc_root, {
 		"id": "pond_angler_silas",
@@ -815,11 +838,11 @@ func _spawn_r1_ne_encampment() -> void:
 	# 1. Permanent Cookable Campfire & Kettle dead-center on the NE cobblestone camp pad!
 	_spawn_campfire_instance("r1_ne_camp_fire", R1_CAMP_CENTER, "pine_logs", true)
 
-	# 2. Three Hand-Painted Woodland Camp Tents firmly grounded into the dirt clearing (stakes anchored, zero floating!)
+	# 2. Three Hand-Painted Woodland Camp Tents resting cleanly on the dirt clearing (zero buried corners, soft grounded AO!)
 	var tent_specs: Array = [
-		["R1_CampTent_Pavilion", "res://assets/sprites/prop-camp-tent-b.png", Vector2(18.6, -18.5), 3.85, false, 1.65, -0.44],
-		["R1_CampTent_West",     "res://assets/sprites/prop-camp-tent-a.png", Vector2(14.5, -14.2), 3.25, false, 1.35, -0.48],
-		["R1_CampTent_East",     "res://assets/sprites/prop-camp-tent-a.png", Vector2(24.7, -15.4), 3.20, true,  1.35, -0.48],
+		["R1_CampTent_Pavilion", "res://assets/sprites/prop-camp-tent-b.png", Vector2(18.6, -18.5), 3.85, false, 1.65, -0.10],
+		["R1_CampTent_West",     "res://assets/sprites/prop-camp-tent-a.png", Vector2(14.5, -14.2), 3.25, false, 1.35, -0.10],
+		["R1_CampTent_East",     "res://assets/sprites/prop-camp-tent-a.png", Vector2(24.7, -15.4), 3.20, true,  1.35, -0.10],
 	]
 	for ts in tent_specs:
 		var t_pos: Vector2 = ts[2]
@@ -827,49 +850,50 @@ func _spawn_r1_ne_encampment() -> void:
 		if th != null:
 			var ao := MeshInstance3D.new()
 			var pm := PlaneMesh.new()
-			var ao_w := float(ts[3]) * 1.18
-			pm.size = Vector2(ao_w, ao_w * 0.66)
+			var ao_w := float(ts[3]) * 1.14
+			pm.size = Vector2(ao_w, ao_w * 0.58)
 			ao.mesh = pm
 			var smat := StandardMaterial3D.new()
 			smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
-			smat.albedo_color = Color(0.10, 0.08, 0.06, 0.82)
+			smat.albedo_color = Color(0.10, 0.08, 0.06, 0.78)
 			smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 			smat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			ao.material_override = smat
-			ao.position = Vector3(0.0, 0.025, -0.18)
+			ao.position = Vector3(0.0, 0.025, 0.06)
 			ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			th.add_child(ao)
 
-	# 3. Cozy Hunter Camp Accents: Trail Lantern, Stacked Firewood, Hide & Herb Drying Frame & Clickable Campfire Bench!
+	# 3. Cozy Hunter Camp Accents: Trail Lantern, Grounded Firewood (clear of Kestrel!), Flipped Hide Drying Frame & Rustic Camp Log Seat!
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_NECamp", Vector2(16.2, -10.8))
-	_spawn_r1_prop_sprite(props_root, "NECampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(22.4, -11.4), 1.42, true, 0.68)
+	_spawn_r1_prop_sprite(props_root, "NECampWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(21.8, -16.8), 1.42, true, 0.68, -0.10)
 	_spawn_scenery_landmark(
-		props_root, "NECampDryingFrame", "res://assets/sprites/prop-drying-frame.png", Vector2(24.6, -11.8), 2.18, false, 0.92, -0.06,
+		props_root, "NECampDryingFrame", "res://assets/sprites/prop-drying-frame.png", Vector2(24.6, -11.8), 2.18, true, 0.92, -0.06,
 		"r1_camp_drying_frame", "Hunter's Hide & Herb Drying Frame",
 		[
 			"A sturdy lashed-pine drying frame built by the Hunters' Camp — tanned woodland hide stretched taut alongside hanging bundles of dried sage and lavender.",
 		]
 	)
 
-	var cbench_xz := Vector2(18.0, -10.3)
+	var cbench_xz := Vector2(18.0, -10.4)
 	var cb_gy := _sample_ground_y(cbench_xz.x, cbench_xz.y)
-	_spawn_r1_prop_sprite(props_root, "NECampBench", "res://assets/sprites/prop-bench.png", cbench_xz, 1.46, false, 0.52, -0.06)
-	var cb_front_xz := cbench_xz + Vector2(0.0, 1.25)
-	var cb_seat_pos := Vector3(cbench_xz.x, cb_gy + 0.08, cbench_xz.y + 0.15)
+	_spawn_r1_prop_sprite(props_root, "NECampBench", "res://assets/sprites/prop-camp-log-seat.png", cbench_xz, 0.96, false, 0.56, -0.06)
+	var cb_front_xz := cbench_xz + Vector2(0.0, 1.20)
+	var cb_seat_pos := Vector3(cbench_xz.x - 0.15, cb_gy - 0.06, cbench_xz.y + 0.14)
 	var cb_wk_pos := Vector3(cbench_xz.x - 1.50, cb_gy + 0.04, cbench_xz.y + 0.55)
 	player.interactables.append({
 		"kind": "bench",
 		"id": "r1_ne_camp_bench",
-		"label": "Rest at Wayfarer Camp Bench",
+		"label": "Rest on Camp Log Seat",
 		"pos_xz": cbench_xz,
 		"walk_xz": cb_front_xz,
 		"ring_xz": cbench_xz,
 		"click_radius": 1.65,
 		"bench_data": {
 			"id": "r1_ne_camp_bench",
-			"name": "Wayfarer Camp Bench",
+			"name": "Camp Log Seat",
+			"seat_label": "Camp Log Seat",
 			"pos_xz": cbench_xz,
 			"front_xz": cb_front_xz,
 			"face_dir": "down",
@@ -1015,39 +1039,41 @@ func _spawn_r1_ne_encampment() -> void:
 
 		var camp_action_texs: Dictionary = {}
 		var camp_stages: Array = []
+		var init_stage_timer := 22.0 + float(nd["phase"]) * 2.5
 		match str(nd["id"]):
 			"camp_cook_mina":
-				camp_action_texs["stir"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-camp-mina-stir.png")
-				holder.position = Vector3(18.18, _sample_ground_y(18.18, -13.55), -13.55)
-				inter_entry["pos_xz"] = Vector2(18.18, -13.55)
-				inter_entry["ring_xz"] = Vector2(18.18, -13.55)
+				camp_action_texs["sit_fire"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-camp-mina-sit.png")
+				holder.position = Vector3(18.22, _sample_ground_y(18.22, -13.38), -13.38)
+				inter_entry["pos_xz"] = Vector2(18.22, -13.38)
+				inter_entry["ring_xz"] = Vector2(18.22, -13.38)
+				init_stage_timer = 12.5
 				camp_stages = [
-					{"kind": "action", "action_id": "stir", "tex_key": "stir", "frames": 4, "height_mult": 1.0, "flip_h": false, "dur_min": 22.0, "dur_max": 36.0},
+					{"kind": "action", "action_id": "sit_fire", "tex_key": "sit_fire", "frames": 2, "height_mult": 0.64, "flip_h": false, "dur_min": 10.0, "dur_max": 15.0},
 					{"kind": "walk", "path": [Vector2(17.35, -14.25), Vector2(18.55, -12.15)], "speed": 1.28},
-					{"kind": "action", "action_id": "inspect", "face_dir": "down_right", "alt_dir": "right", "dur_min": 8.0, "dur_max": 14.0},
-					{"kind": "walk", "path": [Vector2(17.45, -13.55), Vector2(18.18, -13.55)], "speed": 1.28},
+					{"kind": "action", "action_id": "inspect", "face_dir": "down_right", "alt_dir": "right", "dur_min": 7.0, "dur_max": 12.0},
+					{"kind": "walk", "path": [Vector2(17.45, -13.55), Vector2(18.22, -13.38)], "speed": 1.28},
 				]
 			"camp_scout_kestrel":
 				camp_action_texs["hide"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-camp-kestrel-hide.png")
-				holder.position = Vector3(23.38, _sample_ground_y(23.38, -11.75), -11.75)
-				inter_entry["pos_xz"] = Vector2(23.38, -11.75)
-				inter_entry["ring_xz"] = Vector2(23.38, -11.75)
+				holder.position = Vector3(23.82, _sample_ground_y(23.82, -11.35), -11.35)
+				inter_entry["pos_xz"] = Vector2(23.82, -11.35)
+				inter_entry["ring_xz"] = Vector2(23.82, -11.35)
 				camp_stages = [
 					{"kind": "action", "action_id": "hide", "tex_key": "hide", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 20.0, "dur_max": 32.0},
 					{"kind": "walk", "path": [Vector2(22.25, -13.55), Vector2(21.65, -15.80), Vector2(19.25, -15.85)], "speed": 1.34},
 					{"kind": "action", "action_id": "inspect", "face_dir": "up", "alt_dir": "up_right", "dur_min": 8.0, "dur_max": 14.0},
-					{"kind": "walk", "path": [Vector2(21.75, -15.30), Vector2(22.55, -13.05), Vector2(23.38, -11.75)], "speed": 1.34},
+					{"kind": "walk", "path": [Vector2(21.75, -15.30), Vector2(22.85, -12.65), Vector2(23.82, -11.35)], "speed": 1.34},
 				]
 			"camp_prospector_dain":
 				camp_action_texs["warm"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-camp-dain-warm.png")
-				holder.position = Vector3(20.92, _sample_ground_y(20.92, -13.55), -13.55)
-				inter_entry["pos_xz"] = Vector2(20.92, -13.55)
-				inter_entry["ring_xz"] = Vector2(20.92, -13.55)
+				holder.position = Vector3(20.32, _sample_ground_y(20.32, -14.32), -14.32)
+				inter_entry["pos_xz"] = Vector2(20.32, -14.32)
+				inter_entry["ring_xz"] = Vector2(20.32, -14.32)
 				camp_stages = [
 					{"kind": "action", "action_id": "warm", "tex_key": "warm", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 22.0, "dur_max": 34.0},
-					{"kind": "walk", "path": [Vector2(21.25, -10.85), Vector2(22.60, -9.40), Vector2(20.40, -9.40)], "speed": 1.32},
+					{"kind": "walk", "path": [Vector2(21.25, -11.65), Vector2(22.20, -9.80), Vector2(20.40, -9.80)], "speed": 1.32},
 					{"kind": "action", "action_id": "inspect", "face_dir": "down", "alt_dir": "down_left", "dur_min": 8.0, "dur_max": 14.0},
-					{"kind": "walk", "path": [Vector2(21.15, -11.20), Vector2(20.92, -13.55)], "speed": 1.32},
+					{"kind": "walk", "path": [Vector2(21.15, -12.10), Vector2(20.32, -14.32)], "speed": 1.32},
 				]
 
 		_npc_agents.append({
@@ -1064,7 +1090,7 @@ func _spawn_r1_ne_encampment() -> void:
 			"stages": camp_stages,
 			"stage_idx": 0,
 			"stage_wp_idx": 0,
-			"stage_timer": 22.0 + float(nd["phase"]) * 2.5,
+			"stage_timer": init_stage_timer,
 			"action_phase": float(nd["phase"]),
 			"action_last_pulse": -1,
 			"action_textures": camp_action_texs,
