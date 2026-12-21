@@ -118,6 +118,29 @@ var _tex_horse_walk: Texture2D = null
 var _tex_hen_stand: Texture2D = null
 var _tex_hen_peck: Texture2D = null
 var _tex_hen_walk: Texture2D = null
+var _tex_npc_umbrella: Texture2D = null
+var _chicken_feed_target: Vector2 = Vector2.ZERO
+var _chicken_feed_timer: float = 0.0
+var _micro_particles: Array[Dictionary] = []
+var _micro_particle_root: Node3D = null
+var _micro_particle_mesh: QuadMesh = null
+var _soft_dot_tex: ImageTexture = null
+var _prev_time_of_day: String = ""
+var _dusk_ignite_elapsed: float = 99.0
+var _world_life_root: Node3D = null
+var _ambient_fireflies: Array[Dictionary] = []
+var _ambient_lamp_moths: Array[Dictionary] = []
+var _ambient_drifters: Array[Dictionary] = []
+var _storm_puddles: Array[Dictionary] = []
+var _puddle_wetness: float = 0.0
+var _rain_ripple_timer: float = 0.45
+var _ambient_dragonflies: Array[Dictionary] = []
+var _village_pets: Array[Dictionary] = []
+var _pond_rowboat: Dictionary = {}
+var _ambient_squirrels: Array[Dictionary] = []
+var _ambient_turtles: Array[Dictionary] = []
+var _lily_pad_nodes: Array[Dictionary] = []
+var _night_owl_timer: float = 22.0
 
 # Static circular obstacles in Market Square & village plazas so roaming NPCs NEVER walk through benches/fountains!
 const NPC_OBSTACLES: Array[Vector3] = [
@@ -2536,6 +2559,7 @@ func _ready() -> void:
 	player.interactable_clicked.connect(_on_interactable_clicked)
 	player.water_clicked.connect(_on_plain_water_clicked)
 	player.wild_grass_step.connect(_on_wild_grass_encounter)
+	player.footstep_planted.connect(_on_player_footstep_planted)
 	player.fishing_cancelled.connect(func():
 		if _player_fish_active:
 			hud.stop_fishing()
@@ -2575,6 +2599,7 @@ func _ready() -> void:
 	# Build player fishing rig & populate zone-specific NPCs, nodes, foliage & wildlife!
 	_build_player_fishing_rig()
 	_populate_zone_content()
+	_init_world_life_atmosphere()
 	hud.init_minimap(self, pathfinder, _get_minimap_config())
 	_apply_time_of_day()
 	_init_weather_fx()
@@ -3539,7 +3564,7 @@ func _spawn_village_npcs() -> void:
 		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(ao)
 
-		var has_4dir := str(nd["id"]) in ["scout_lena", "apprentice_leo", "keeper_orin", "farmhand_milo"]
+		var has_4dir := str(nd["id"]) in ["scout_lena", "apprentice_leo", "keeper_orin", "farmhand_milo", "baker_talia", "carpenter_rowan"]
 		var inter_entry := {
 			"kind": "npc",
 			"id": nd["id"],
@@ -3554,10 +3579,13 @@ func _spawn_village_npcs() -> void:
 		}
 		player.interactables.append(inter_entry)
 
-		# Clean obstacle-free neighborhood stroll routes (4 animated roamers + 5 comfortable post-keepers!)
+		# Clean obstacle-free neighborhood stroll routes & living multi-stage daily routines!
 		var waypoints: Array[Vector2] = [xz]
 		var stationary := true
 		var walk_sheet_path := ""
+		var routine_name := ""
+		var routine_stages: Array = []
+		var action_textures: Dictionary = {}
 		match str(nd["id"]):
 			"scout_lena":
 				stationary = false
@@ -3571,10 +3599,75 @@ func _spawn_village_npcs() -> void:
 				stationary = false
 				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-keeper-orin.png"
 				waypoints = [Vector2(18.6, -12.6), Vector2(22.2, -12.4), Vector2(22.6, -9.8), Vector2(18.8, -10.0)]
+			"carpenter_rowan":
+				stationary = false
+				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-carpenter-rowan.png"
+				routine_name = "stages"
+				action_textures["chop"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-carpenter-rowan-chop.png")
+				# Spawn Rowan's seasoned wood-chopping block right beside his yard (clear of TimberStack & Shed!)
+				if npc_root.get_node_or_null("RowanChoppingBlock") == null:
+					var blk := Node3D.new()
+					blk.name = "RowanChoppingBlock"
+					var blk_xz := Vector2(18.00, 20.35)
+					blk.position = Vector3(blk_xz.x, _sample_ground_y(blk_xz.x, blk_xz.y), blk_xz.y)
+					npc_root.add_child(blk)
+					var btex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-stump.png")
+					if btex != null:
+						var bsp := Sprite3D.new()
+						bsp.texture = btex
+						bsp.pixel_size = 0.88 / maxf(1.0, float(btex.get_height()))
+						bsp.centered = false
+						bsp.offset = Vector2(-float(btex.get_width()) * 0.5, 0.0)
+						bsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+						bsp.position = Vector3(0.0, -0.05, 0.0)
+						bsp.shaded = true
+						bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+						bsp.alpha_scissor_threshold = 0.45
+						bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+						blk.add_child(bsp)
+				holder.position = Vector3(18.88, _sample_ground_y(18.88, 20.35), 20.35)
+				inter_entry["pos_xz"] = Vector2(18.88, 20.35)
+				inter_entry["ring_xz"] = Vector2(18.88, 20.35)
+				inter_entry["walk_xz"] = Vector2(18.88, 21.75)
+				routine_stages = [
+					{"kind": "action", "action_id": "chop", "tex_key": "chop", "frames": 4, "height_mult": 1.125, "flip_h": false, "dur_min": 18.0, "dur_max": 28.0, "fx_xz": Vector2(18.08, 20.35)},
+					{"kind": "walk", "path": [Vector2(19.65, 19.05)], "speed": 1.32},
+					{"kind": "action", "action_id": "inspect", "face_dir": "up_right", "alt_dir": "right", "dur_min": 12.0, "dur_max": 18.0},
+					{"kind": "walk", "path": [Vector2(18.88, 20.35)], "speed": 1.32},
+				]
+			"baker_talia":
+				stationary = false
+				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-baker-talia.png"
+				routine_name = "stages"
+				action_textures["sweep"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-baker-talia-sweep.png")
+				holder.position = Vector3(15.48, _sample_ground_y(15.48, 0.38), 0.38)
+				inter_entry["pos_xz"] = Vector2(15.48, 0.38)
+				inter_entry["ring_xz"] = Vector2(15.48, 0.38)
+				inter_entry["walk_xz"] = Vector2(15.48, 1.80)
+				routine_stages = [
+					{"kind": "action", "action_id": "sweep", "tex_key": "sweep", "frames": 4, "height_mult": 1.0, "flip_h": false, "dur_min": 16.0, "dur_max": 24.0, "fx_xz": Vector2(15.62, 0.50)},
+					{"kind": "walk", "path": [Vector2(13.65, 0.25)], "speed": 1.28},
+					{"kind": "action", "action_id": "inspect", "face_dir": "down", "alt_dir": "down_left", "dur_min": 16.0, "dur_max": 26.0},
+					{"kind": "walk", "path": [Vector2(15.48, 0.38)], "speed": 1.28},
+				]
 			"farmhand_milo":
 				stationary = false
 				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-farmhand-milo.png"
-				waypoints = [Vector2(-12.5, 19.6), Vector2(-7.8, 19.2), Vector2(-11.4, 17.8), Vector2(-14.2, 18.8)]
+				routine_name = "stages"
+				action_textures["kneel"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-farmhand-milo-kneel.png")
+				action_textures["feed"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-farmhand-milo-feed.png")
+				# Stand cleanly inside the sunny pasture grass beside the chicken yard tossing golden grain to the hens (100% clear of fence rails!)
+				holder.position = Vector3(-11.35, _sample_ground_y(-11.35, 25.05), 25.05)
+				inter_entry["pos_xz"] = Vector2(-11.35, 25.05)
+				inter_entry["ring_xz"] = Vector2(-11.35, 25.05)
+				inter_entry["walk_xz"] = Vector2(-12.75, 25.05)
+				routine_stages = [
+					{"kind": "action", "action_id": "feed", "tex_key": "feed", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 15.0, "dur_max": 22.0, "fx_xz": Vector2(-9.20, 26.25)},
+					{"kind": "walk", "path": [Vector2(-12.2, 23.0), Vector2(-6.2, 22.4), Vector2(4.2, 22.1), Vector2(16.2, 22.8), Vector2(16.2, 24.4), Vector2(14.5, 24.4), Vector2(7.65, 24.85)], "speed": 1.38},
+					{"kind": "action", "action_id": "kneel", "tex_key": "kneel", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 18.0, "dur_max": 26.0, "fx_xz": Vector2(8.15, 25.00)},
+					{"kind": "walk", "path": [Vector2(14.5, 24.4), Vector2(16.2, 24.4), Vector2(16.2, 22.8), Vector2(4.2, 22.1), Vector2(-6.2, 22.4), Vector2(-12.2, 23.0), Vector2(-11.35, 25.05)], "speed": 1.38},
+				]
 
 		var walk_tex_loaded: Texture2D = GameState.load_crisp_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
 		var walk_diag_loaded: Texture2D = _load_npc_diag_walk_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
@@ -3585,6 +3678,14 @@ func _spawn_village_npcs() -> void:
 			"idle_tex": tex,
 			"walk_tex": walk_tex_loaded,
 			"walk_diag_tex": walk_diag_loaded,
+			"action_textures": action_textures,
+			"routine": routine_name,
+			"stages": routine_stages,
+			"stage_idx": 0,
+			"stage_wp_idx": 0,
+			"stage_timer": 18.0,
+			"action_phase": 0.0,
+			"action_last_pulse": -1,
 			"height": float(nd["height"]),
 			"interactable": inter_entry,
 			"waypoints": waypoints,
@@ -4223,6 +4324,24 @@ func _on_player_interact(target: Dictionary) -> void:
 			var fc := str(target.get("facing", "north"))
 			_transition_to_zone(tz, sp, fc)
 
+		"village_pet":
+			var pid := str(target.get("id", ""))
+			for pet in _village_pets:
+				if str(pet["id"]) == pid:
+					pet["petted_timer"] = 10.0
+					pet["state"] = "happy"
+					if pid == "village_porch_cat":
+						AudioManager.pet_purr()
+						hud.open_dialogue("Cinnamon the Bakery Cat", [
+							"Mrrrow~ Cinnamon stretches happily against the warm stone porch and leans right into your hand, purring like a tiny hearth fire!",
+						])
+					else:
+						AudioManager.pet_bark()
+						hud.open_dialogue("Barley the Barn Dog", [
+							"Woof! Barley sits straight up, ears perked and tail thumping happily against the grass as you scratch behind his ears!",
+						])
+					break
+
 		"route_sign":
 			var title := str(target.get("sign_title", "Trailhead Signpost"))
 			var lines_raw: Array = target.get("sign_lines", ["Follow the winding forest road."])
@@ -4729,6 +4848,7 @@ func _enter_interior_instant() -> void:
 		hud.visible = false
 	if _rain_canvas != null and is_instance_valid(_rain_canvas):
 		_rain_canvas.visible = false
+	AudioManager.update_ambient_soundscapes(0.0, 0.0, false, false, true, false)
 	visible = false
 	process_mode = Node.PROCESS_MODE_DISABLED
 	GameState.cached_overworld = self
@@ -5040,8 +5160,21 @@ func _apply_time_of_day() -> void:
 	_base_tonemap_exposure = env.tonemap_exposure
 
 	# Illuminate all Market Square streetlamps + exterior hanging house & stall lanterns warmly at Dusk, Night & Heavy Storms!
+	# At Dusk (when transitioning from Day), cascade lamps organically on one-by-one over ~4.8 seconds!
 	var lamp_on := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night" or GameState.weather == "heavy_rain")
-	for ldata in _street_lamps:
+	var entering_dusk := (GameState.time_of_day == "dusk" and _prev_time_of_day == "day")
+	_prev_time_of_day = GameState.time_of_day
+	if entering_dusk:
+		_dusk_ignite_elapsed = 0.0
+	else:
+		_dusk_ignite_elapsed = 99.0
+	var lamp_count := maxi(1, _street_lamps.size())
+	for li in range(_street_lamps.size()):
+		var ldata: Dictionary = _street_lamps[li]
+		if not ldata.has("ignite_delay"):
+			# Deterministic organic stagger order spread cleanly across 0.0..4.6s!
+			var frac := fposmod(float(li) * 0.61803398875, 1.0)
+			ldata["ignite_delay"] = frac * 4.6
 		var lt: OmniLight3D = ldata["light"]
 		var hl: Node3D = ldata["halo"]
 		var lf: Node3D = ldata.get("fire", null)
@@ -5052,12 +5185,15 @@ func _apply_time_of_day() -> void:
 			target_e = float(ldata.get("night_e", 3.10))
 		elif GameState.weather == "heavy_rain":
 			target_e = float(ldata.get("dusk_e", 1.65)) * 0.75
+		var lit_now := lamp_on and (not entering_dusk or float(ldata["ignite_delay"]) <= 0.05)
 		if lt:
-			lt.light_energy = target_e
+			lt.light_energy = target_e if lit_now else 0.0
 		if hl:
-			hl.visible = lamp_on
+			hl.visible = lit_now
 		if lf:
-			lf.visible = lamp_on
+			lf.visible = lit_now
+	if lamp_count == 0:
+		pass
 
 	# Cozy warm glowing home windows at Dusk & Night (subtle candlelit warmth, OFF during Day!)
 	var win_on := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night")
@@ -5108,6 +5244,8 @@ func _process(delta: float) -> void:
 	_update_ambient_wildlife(delta, t)
 	_update_woodland_fauna(delta, t)
 	_update_magical_tree_fx(t)
+	_update_micro_particles(delta)
+	_update_world_life_atmosphere(delta, t)
 
 	# Seamless Village <-> Wilderness BGM transition + occasional daytime birdsong!
 	if player != null and (hud == null or not hud._battle_active):
@@ -5120,26 +5258,74 @@ func _process(delta: float) -> void:
 			if _bird_chirp_timer <= 0.0:
 				_bird_chirp_timer = randf_range(16.0, 28.0)
 				AudioManager.village_bird()
+		elif GameState.time_of_day == "night" and GameState.weather != "heavy_rain":
+			_night_owl_timer -= delta
+			if _night_owl_timer <= 0.0:
+				_night_owl_timer = randf_range(26.0, 48.0)
+				AudioManager.night_owl()
 
-	# Subtle living lantern flame & cozy hearth-lit window flicker at Dusk & Night
-	if GameState.time_of_day != "day":
+		# Proximity Ambient Soundscapes: gentle water lapping near rivers/pond, warm campfire crackle near lit fires, & night crickets!
+		var pxz_a := Vector2(player.global_position.x, player.global_position.z)
+		var water_prox := 0.0
+		if pathfinder != null:
+			var wk := str(pathfinder.get("water_kind"))
+			if wk == "pond":
+				var pc: Vector2 = pathfinder.get("pond_center")
+				var pr := maxf(float(pathfinder.get("pond_rx")), float(pathfinder.get("pond_rz")))
+				var edge_d := maxf(0.0, pxz_a.distance_to(pc) - pr)
+				water_prox = clampf(1.0 - (edge_d / 16.0), 0.0, 1.0)
+			elif wk == "river" and pathfinder.has_method("_river_dist_at"):
+				var rd := maxf(0.0, float(pathfinder._river_dist_at(pxz_a.x, pxz_a.y)) - 3.2)
+				water_prox = clampf(1.0 - (rd / 15.0), 0.0, 1.0)
+		var fire_prox := 0.0
+		for cf_v in _campfires.values():
+			if bool(cf_v.get("lit", false)):
+				var fd := pxz_a.distance_to(cf_v.get("pos_xz", Vector2(999, 999)))
+				fire_prox = maxf(fire_prox, clampf(1.0 - maxf(0.0, fd - 2.0) / 11.5, 0.0, 1.0))
+		AudioManager.update_ambient_soundscapes(
+			water_prox, fire_prox,
+			GameState.time_of_day == "night",
+			GameState.weather in ["light_rain", "heavy_rain"],
+			false,
+			false
+		)
+	else:
+		AudioManager.update_ambient_soundscapes(0.0, 0.0, false, false, false, true)
+
+	# Subtle living lantern flame, staggered Dusk ignition cascade & cozy hearth-lit window flicker!
+	if GameState.time_of_day != "day" or GameState.weather == "heavy_rain":
+		if _dusk_ignite_elapsed < 12.0:
+			_dusk_ignite_elapsed += delta
 		var is_dusk := (GameState.time_of_day == "dusk")
+		var is_storm_day := (GameState.time_of_day == "day" and GameState.weather == "heavy_rain")
 		for ldata in _street_lamps:
+			var delay_s := float(ldata.get("ignite_delay", 0.0))
+			var ramp := 1.0
+			if is_dusk and _dusk_ignite_elapsed < 10.0:
+				ramp = clampf((_dusk_ignite_elapsed - delay_s) / 0.65, 0.0, 1.0)
+			var lit_now := (ramp > 0.04)
+			var hl: Node3D = ldata.get("halo", null)
+			var lf: Node3D = ldata.get("fire", null)
+			if hl != null and is_instance_valid(hl):
+				hl.visible = lit_now
+			if lf != null and is_instance_valid(lf):
+				lf.visible = lit_now
 			var lt: OmniLight3D = ldata["light"]
 			if lt:
-				var base_e := float(ldata.get("dusk_e", 1.65)) if is_dusk else float(ldata.get("night_e", 3.10))
+				var base_e := (float(ldata.get("dusk_e", 1.65)) * 0.75) if is_storm_day else (float(ldata.get("dusk_e", 1.65)) if is_dusk else float(ldata.get("night_e", 3.10)))
 				var flick_amp := base_e * 0.09
-				lt.light_energy = base_e + sin(t * 7.2 + float(ldata["phase"])) * flick_amp + cos(t * 11.5 + float(ldata["phase"])) * (flick_amp * 0.45)
-		var base_wa := 0.22 if is_dusk else 0.42
-		var base_wl := 0.28 if is_dusk else 0.55
-		for wg in _window_glows:
-			var ph := float(wg["phase"])
-			var shimmer := sin(t * 3.4 + ph) * 0.032 + cos(t * 6.1 + ph * 1.4) * 0.018
-			for mt in wg["mats"]:
-				(mt as StandardMaterial3D).albedo_color.a = clampf(base_wa + shimmer, 0.10, 0.56)
-			var wlt: OmniLight3D = wg["light"]
-			if wlt:
-				wlt.light_energy = float(wg["night_e"]) * base_wl * (1.0 + shimmer * 1.1)
+				lt.light_energy = ramp * (base_e + sin(t * 7.2 + float(ldata["phase"])) * flick_amp + cos(t * 11.5 + float(ldata["phase"])) * (flick_amp * 0.45))
+		if GameState.time_of_day != "day":
+			var base_wa := 0.22 if is_dusk else 0.42
+			var base_wl := 0.28 if is_dusk else 0.55
+			for wg in _window_glows:
+				var ph := float(wg["phase"])
+				var shimmer := sin(t * 3.4 + ph) * 0.032 + cos(t * 6.1 + ph * 1.4) * 0.018
+				for mt in wg["mats"]:
+					(mt as StandardMaterial3D).albedo_color.a = clampf(base_wa + shimmer, 0.10, 0.56)
+				var wlt: OmniLight3D = wg["light"]
+				if wlt:
+					wlt.light_energy = float(wg["night_e"]) * base_wl * (1.0 + shimmer * 1.1)
 
 func _update_tall_grass_sway(delta: float, t: float) -> void:
 	if _tall_grass_tufts.is_empty():
@@ -5210,6 +5396,8 @@ func _stop_animal_naturally(a: Dictionary, sp: Sprite3D) -> void:
 	sp.rotation_degrees.z = 0.0
 
 func _update_farm_animals(delta: float, _t: float) -> void:
+	if _chicken_feed_timer > 0.0:
+		_chicken_feed_timer = maxf(0.0, _chicken_feed_timer - delta)
 	var coop_pos := Vector2(-8.6, 27.0)
 	for i in range(_farm_animals.size()):
 		var a: Dictionary = _farm_animals[i]
@@ -5221,6 +5409,19 @@ func _update_farm_animals(delta: float, _t: float) -> void:
 		var state: String = str(a["state"])
 		var bounds: Rect2 = a["bounds"]
 		a["timer"] = float(a["timer"]) - delta
+
+		# When Farmhand Milo tosses grain at the coop yard edge, nearby hens excitedly walk over to peck!
+		if kind == "chicken" and _chicken_feed_timer > 0.0 and state != "walk":
+			var cur_c := Vector2(node.position.x, node.position.z)
+			var feed_tgt := Vector2(
+				clampf(_chicken_feed_target.x + randf_range(-1.35, 1.35), bounds.position.x + 0.35, bounds.end.x - 0.35),
+				clampf(_chicken_feed_target.y + randf_range(-0.35, 0.95), bounds.position.y + 0.25, bounds.end.y - 0.45)
+			)
+			if cur_c.distance_to(_chicken_feed_target) > 1.45 and float(a["timer"]) < 1.2:
+				a["target"] = feed_tgt
+				a["state"] = "walk"
+				a["timer"] = randf_range(3.2, 5.2)
+				state = "walk"
 
 		# Ensure standing hens always use crisp right-facing frame 0 (prop-chicken-25d faces opposite & is low-res!)
 		if kind == "chicken" and state == "idle" and sp.texture == _tex_hen_stand and _tex_hen_walk != null:
@@ -5443,6 +5644,384 @@ func _set_npc_tend_frame(ag: Dictionary, frame_idx: int, flip_h: bool = false) -
 	if cmat != null:
 		cmat.set_shader_parameter("sprite_tex", ttex)
 
+func _set_npc_action_frame(ag: Dictionary, tex: Texture2D, frame_idx: int, n_frames: int, flip_h: bool = false, height_mult: float = 1.0) -> void:
+	var sp: Sprite3D = ag["sprite"]
+	if sp == null or tex == null:
+		return
+	var nf := maxi(1, n_frames)
+	var cw := float(tex.get_width()) / float(nf)
+	var ch := float(tex.get_height())
+	sp.texture = tex
+	sp.region_enabled = true
+	sp.region_rect = Rect2(float(frame_idx % nf) * cw, 0.0, cw, ch)
+	sp.pixel_size = (float(ag["height"]) * height_mult) / maxf(1.0, ch)
+	sp.offset = Vector2(-cw * 0.5, 0.0)
+	sp.flip_h = flip_h
+	var cmat := sp.material_override as ShaderMaterial
+	if cmat != null:
+		cmat.set_shader_parameter("sprite_tex", tex)
+
+func _get_soft_dot_tex() -> ImageTexture:
+	if _soft_dot_tex != null:
+		return _soft_dot_tex
+	var sz := 32
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	for y in range(sz):
+		for x in range(sz):
+			var nx := (float(x) + 0.5) / float(sz) * 2.0 - 1.0
+			var ny := (float(y) + 0.5) / float(sz) * 2.0 - 1.0
+			var d := sqrt(nx * nx + ny * ny)
+			var a := clampf(1.0 - smoothstep(0.45, 0.98, d), 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	_soft_dot_tex = ImageTexture.create_from_image(img)
+	return _soft_dot_tex
+
+func _spawn_micro_particle(pos: Vector3, vel: Vector3, col: Color, size: float, life: float, grav: float = 4.2) -> void:
+	if _micro_particles.size() >= 110:
+		return
+	if _micro_particle_root == null or not is_instance_valid(_micro_particle_root):
+		_micro_particle_root = Node3D.new()
+		_micro_particle_root.name = "WorldMicroParticles"
+		add_child(_micro_particle_root)
+	if _micro_particle_mesh == null:
+		_micro_particle_mesh = QuadMesh.new()
+		_micro_particle_mesh.size = Vector2(1.0, 1.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _micro_particle_mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _get_soft_dot_tex()
+	mat.albedo_color = col
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.no_depth_test = false
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	mi.scale = Vector3(size, size, size)
+	_micro_particle_root.add_child(mi)
+	_micro_particles.append({
+		"node": mi,
+		"mat": mat,
+		"vel": vel,
+		"life": life,
+		"max_life": life,
+		"grav": grav,
+		"base_a": col.a,
+		"base_size": size,
+	})
+
+func _update_micro_particles(delta: float) -> void:
+	var idx := _micro_particles.size() - 1
+	while idx >= 0:
+		var p: Dictionary = _micro_particles[idx]
+		var life := float(p["life"]) - delta
+		var mi: MeshInstance3D = p["node"]
+		if life <= 0.0 or mi == null or not is_instance_valid(mi):
+			if mi != null and is_instance_valid(mi):
+				mi.queue_free()
+			_micro_particles.remove_at(idx)
+		else:
+			p["life"] = life
+			var vel: Vector3 = p["vel"]
+			vel.y -= float(p["grav"]) * delta
+			p["vel"] = vel
+			mi.position += vel * delta
+			var frac := clampf(life / maxf(0.05, float(p["max_life"])), 0.0, 1.0)
+			var mat: StandardMaterial3D = p["mat"]
+			mat.albedo_color.a = float(p["base_a"]) * frac
+			var sz := float(p["base_size"]) * (0.65 + 0.35 * frac)
+			mi.scale = Vector3(sz, sz, sz)
+		idx -= 1
+
+func _ensure_npc_rain_umbrella(ag: Dictionary) -> Sprite3D:
+	var umb: Sprite3D = ag.get("umbrella_sprite", null)
+	if umb != null and is_instance_valid(umb):
+		return umb
+	var nid := str(ag.get("id", ""))
+	if nid in ["angler_barnaby", "river_angler_hal"]:
+		return null
+	if _tex_npc_umbrella == null:
+		_tex_npc_umbrella = GameState.load_crisp_tex("res://assets/sprites/prop-npc-umbrella.png")
+	if _tex_npc_umbrella == null:
+		return null
+	var node: Node3D = ag["node"]
+	if node == null:
+		return null
+	umb = Sprite3D.new()
+	umb.name = "RainUmbrella"
+	umb.texture = _tex_npc_umbrella
+	var umb_h := 1.48
+	umb.pixel_size = umb_h / maxf(1.0, float(_tex_npc_umbrella.get_height()))
+	umb.centered = false
+	umb.offset = Vector2(-float(_tex_npc_umbrella.get_width()) * 0.5, 0.0)
+	umb.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	umb.shaded = true
+	umb.double_sided = true
+	umb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	umb.alpha_scissor_threshold = 0.45
+	umb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	umb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# Gentle per-villager canvas tint variety so the village feels organic in rain!
+	var umb_tint := Color(1.0, 0.98, 0.94, 1.0)
+	if nid == "baker_talia":
+		umb_tint = Color(1.08, 0.88, 0.86, 1.0)
+	elif nid == "carpenter_rowan":
+		umb_tint = Color(0.88, 0.94, 1.05, 1.0)
+	elif nid in ["farmhand_milo", "keeper_orin", "grocer_claire"]:
+		umb_tint = Color(1.06, 0.98, 0.84, 1.0)
+	elif nid in ["wayfarer_galen", "camp_scout_kestrel", "camp_prospector_dain", "camp_cook_mina"]:
+		umb_tint = Color(0.92, 1.00, 0.90, 1.0)
+	umb.modulate = umb_tint
+	umb.visible = false
+	umb.scale = Vector3(0.01, 0.01, 0.01)
+	node.add_child(umb)
+	ag["umbrella_sprite"] = umb
+	ag["umbrella_open"] = 0.0
+	return umb
+
+func _update_npc_rain_umbrella(ag: Dictionary, delta: float, t: float, hands_busy: bool) -> void:
+	var umb := _ensure_npc_rain_umbrella(ag)
+	if umb == null:
+		return
+	var raining := (GameState.weather == "light_rain" or GameState.weather == "heavy_rain")
+	var want_open := raining and (not hands_busy)
+	var cur_open := float(ag.get("umbrella_open", 0.0))
+	cur_open = move_toward(cur_open, 1.0 if want_open else 0.0, delta * 3.8)
+	ag["umbrella_open"] = cur_open
+	if cur_open <= 0.01:
+		umb.visible = false
+		return
+	umb.visible = true
+	var h := float(ag.get("height", 2.2))
+	var d8 := str(ag.get("dir8", "down"))
+	var x_off := 0.14
+	var z_off := 0.09
+	if d8 in ["left", "down_left", "up_left"]:
+		x_off = -0.14
+	elif d8 == "up":
+		x_off = 0.12
+		z_off = -0.05
+	var ph := float(ag.get("phase", 0.0))
+	var bob := sin(t * 3.2 + ph) * 0.022
+	var wind_tilt := -6.5 if GameState.weather == "heavy_rain" else -3.5
+	umb.position = Vector3(x_off, h * 0.56 + bob, z_off)
+	umb.rotation_degrees = Vector3(-18.0, 0.0, wind_tilt + sin(t * 2.4 + ph) * 1.4)
+	var sc := lerpf(0.25, 1.0, cur_open)
+	umb.scale = Vector3(sc, sc, sc)
+
+func _update_stage_routine(ag: Dictionary, ag_idx: int, delta: float, t: float) -> bool:
+	# Returns true if the NPC's hands are actively busy with a two-handed chore (stows umbrella cleanly).
+	var stages: Array = ag.get("stages", [])
+	if stages.is_empty():
+		return false
+	var node: Node3D = ag["node"]
+	var sp: Sprite3D = ag["sprite"]
+	var inter: Dictionary = ag["interactable"]
+	var sidx := clampi(int(ag.get("stage_idx", 0)), 0, stages.size() - 1)
+	var stg: Dictionary = stages[sidx]
+	var kind := str(stg.get("kind", "action"))
+	var ph := float(ag.get("phase", 0.0))
+	var hands_busy := false
+
+	if kind == "walk":
+		var path: Array = stg.get("path", [])
+		var wp_i := clampi(int(ag.get("stage_wp_idx", 0)), 0, maxi(0, path.size() - 1))
+		if path.is_empty():
+			ag["stage_idx"] = (sidx + 1) % stages.size()
+			return false
+		var tgt: Vector2 = path[wp_i]
+		var cur := Vector2(node.position.x, node.position.z)
+		var diff := tgt - cur
+		if diff.length() <= 0.18:
+			node.position.x = tgt.x
+			node.position.z = tgt.y
+			node.position.y = _sample_ground_y(tgt.x, tgt.y)
+			sp.position.y = -0.04
+			sp.rotation_degrees.z = 0.0
+			wp_i += 1
+			if wp_i >= path.size():
+				ag["stage_wp_idx"] = 0
+				var next_i := (sidx + 1) % stages.size()
+				ag["stage_idx"] = next_i
+				var nstg: Dictionary = stages[next_i]
+				var dmin := float(nstg.get("dur_min", 14.0))
+				var dmax := float(nstg.get("dur_max", 24.0))
+				# Huntsman Dain lingers even longer warming hands by the fire at Dusk & Night!
+				if str(nstg.get("action_id", "")) == "warm" and GameState.time_of_day != "day":
+					dmin *= 1.45; dmax *= 1.45
+				ag["stage_timer"] = randf_range(dmin, dmax)
+				ag["action_phase"] = 0.0
+				ag["action_last_pulse"] = -1
+			else:
+				ag["stage_wp_idx"] = wp_i
+		else:
+			var steer := diff.normalized()
+			if _is_sunmeadow_village():
+				for obs in NPC_OBSTACLES:
+					var op := Vector2(obs.x, obs.y)
+					var dv := cur - op
+					var dl := dv.length()
+					if dl < obs.z and dl > 0.001:
+						steer += (dv / dl) * ((obs.z - dl) / obs.z) * 2.2
+			for cf_key in _campfires.keys():
+				var cf: Dictionary = _campfires[cf_key]
+				var cf_pos: Vector2 = cf.get("pos_xz", Vector2.ZERO)
+				var dvf := cur - cf_pos
+				var dlf := dvf.length()
+				if dlf < 1.35 and dlf > 0.001:
+					steer += (dvf / dlf) * ((1.35 - dlf) / 1.35) * 2.4
+			for j in range(_npc_agents.size()):
+				if ag_idx == j:
+					continue
+				var on: Node3D = _npc_agents[j]["node"]
+				if on == null:
+					continue
+				var dv2 := cur - Vector2(on.position.x, on.position.z)
+				var dl2 := dv2.length()
+				if dl2 < 1.30 and dl2 > 0.001:
+					steer += (dv2 / dl2) * ((1.30 - dl2) / 1.30) * 1.8
+			if steer.length() > 0.05:
+				steer = steer.normalized()
+			var spd := float(stg.get("speed", 1.32))
+			var step_dist := minf(diff.length(), spd * delta)
+			node.position.x += steer.x * step_dist
+			node.position.z += steer.y * step_dist
+			node.position.y = _sample_ground_y(node.position.x, node.position.z)
+			var prev_d8 := str(ag.get("dir8", "down"))
+			var d8 := _vec_to_dir8(steer.x, steer.y, prev_d8, ag.get("walk_diag_tex", null) != null)
+			ag["dir4"] = d8
+			ag["dir8"] = d8
+			var wp := fposmod(float(ag["walk_phase"]) + (step_dist / 1.48) * 4.0, 4.0)
+			ag["walk_phase"] = wp
+			_set_npc_walk_frame(ag, d8, int(floor(wp)) % 4)
+			sp.position.y = -0.04 + absf(sin(wp * PI * 0.5)) * 0.030
+			sp.rotation_degrees.z = clampf(-steer.x * 1.4, -1.6, 1.6)
+	else:
+		var aid := str(stg.get("action_id", "inspect"))
+		var rem := float(ag.get("stage_timer", 16.0)) - delta
+		ag["stage_timer"] = rem
+		var ap := float(ag.get("action_phase", 0.0)) + delta
+		ag["action_phase"] = ap
+		var atexs: Dictionary = ag.get("action_textures", {})
+		var tkey := str(stg.get("tex_key", ""))
+		var atex: Texture2D = atexs.get(tkey, null)
+		var fx_xz: Vector2 = stg.get("fx_xz", Vector2(node.position.x, node.position.z))
+		var fx_gy := _sample_ground_y(fx_xz.x, fx_xz.y)
+
+		if aid == "chop" and atex != null:
+			hands_busy = true
+			# Natural firewood chopping cadence: 0.65s ready -> 0.42s windup -> 0.24s brisk strike -> 0.55s recovery (cycle = 1.86s!)
+			var cyc := 1.86
+			var c_num := int(floor(ap / cyc))
+			var ct := fposmod(ap, cyc)
+			var f_idx := 0
+			if ct < 0.62:
+				f_idx = 0
+			elif ct < 1.05:
+				f_idx = 1
+			elif ct < 1.32:
+				f_idx = 2
+				if int(ag.get("action_last_pulse", -1)) != c_num:
+					ag["action_last_pulse"] = c_num
+					for _k in range(5):
+						_spawn_micro_particle(
+							Vector3(fx_xz.x + randf_range(-0.14, 0.14), fx_gy + 0.44, fx_xz.y + randf_range(-0.10, 0.10)),
+							Vector3(randf_range(-1.4, 1.2), randf_range(1.6, 2.8), randf_range(-0.8, 0.8)),
+							Color(0.84, 0.66, 0.42, 0.95), randf_range(0.055, 0.085), randf_range(0.42, 0.68), 6.2
+						)
+					if player != null and Vector2(player.global_position.x, player.global_position.z).distance_to(fx_xz) < 15.0:
+						AudioManager.wood_chop_soft()
+			else:
+				f_idx = 3
+			_set_npc_action_frame(ag, atex, f_idx, 4, bool(stg.get("flip_h", false)), float(stg.get("height_mult", 1.125)))
+			sp.position.y = -0.04
+			sp.rotation_degrees.z = 0.0
+		elif aid == "sweep" and atex != null:
+			hands_busy = true
+			var cyc := 1.48
+			var c_num := int(floor(ap / cyc))
+			var f_idx := int(floor(fposmod(ap, cyc) / (cyc * 0.25))) % 4
+			if f_idx == 2 and int(ag.get("action_last_pulse", -1)) != c_num:
+				ag["action_last_pulse"] = c_num
+				for _k in range(3):
+					_spawn_micro_particle(
+						Vector3(fx_xz.x + randf_range(-0.22, 0.22), fx_gy + 0.08, fx_xz.y + randf_range(-0.12, 0.12)),
+						Vector3(randf_range(-0.45, 0.15), randf_range(0.28, 0.55), randf_range(-0.2, 0.2)),
+						Color(0.86, 0.80, 0.68, 0.42), randf_range(0.08, 0.13), randf_range(0.55, 0.85), 0.35
+					)
+			_set_npc_action_frame(ag, atex, f_idx, 4, bool(stg.get("flip_h", false)), 1.0)
+			sp.position.y = -0.04
+			sp.rotation_degrees.z = sin(ap * 4.2 + ph) * 0.9
+		elif aid == "kneel" and atex != null:
+			hands_busy = true
+			var f_idx := int(floor(ap / 1.45)) % 2
+			_set_npc_action_frame(ag, atex, f_idx, 2, bool(stg.get("flip_h", false)), 1.0)
+			sp.position.y = -0.04
+			sp.rotation_degrees.z = sin(t * 1.4 + ph) * 0.7
+		elif aid == "feed" and atex != null:
+			hands_busy = true
+			var cyc := 2.15
+			var c_num := int(floor(ap / cyc))
+			var ct := fposmod(ap, cyc)
+			var f_idx := 1 if (ct >= 0.85 and ct < 1.55) else 0
+			if f_idx == 1 and int(ag.get("action_last_pulse", -1)) != c_num:
+				ag["action_last_pulse"] = c_num
+				_chicken_feed_target = fx_xz
+				_chicken_feed_timer = 5.5
+				for _k in range(8):
+					_spawn_micro_particle(
+						Vector3(node.position.x + 0.38, node.position.y + 1.05, node.position.z + 0.20),
+						Vector3(randf_range(0.45, 1.35), randf_range(0.85, 1.55), randf_range(0.85, 1.75)),
+						Color(0.98, 0.84, 0.36, 0.95), randf_range(0.045, 0.065), randf_range(0.65, 0.95), 4.6
+					)
+			_set_npc_action_frame(ag, atex, f_idx, 2, bool(stg.get("flip_h", false)), 1.0)
+			sp.position.y = -0.04
+			sp.rotation_degrees.z = (-1.1 if f_idx == 1 else 0.4)
+		elif aid == "stir" and atex != null:
+			hands_busy = true
+			var f_idx := int(floor(ap * 2.35)) % 4
+			_set_npc_action_frame(ag, atex, f_idx, 4, bool(stg.get("flip_h", false)), 1.0)
+			sp.position.y = -0.04
+			sp.rotation_degrees.z = sin(ap * 2.6 + ph) * 0.8
+		elif aid == "hide" and atex != null:
+			hands_busy = true
+			var f_idx := int(floor(ap / 1.55)) % 2
+			_set_npc_action_frame(ag, atex, f_idx, 2, bool(stg.get("flip_h", false)), 1.0)
+			sp.position.y = -0.04
+			sp.rotation_degrees.z = (-1.1 + sin(t * 2.8 + ph) * 0.7) if f_idx == 1 else (sin(t * 1.1 + ph) * 0.5)
+		elif aid == "warm" and atex != null:
+			hands_busy = true
+			var f_idx := int(floor(ap / 2.2)) % 2
+			_set_npc_action_frame(ag, atex, f_idx, 2, bool(stg.get("flip_h", false)), 1.0)
+			sp.position.y = -0.04
+			sp.rotation_degrees.z = sin(t * 1.2 + ph) * 0.65
+		else:
+			var fdir := str(stg.get("face_dir", "down"))
+			var adir := str(stg.get("alt_dir", fdir))
+			var use_d := adir if (int(floor(ap / 3.4)) % 2 == 1) else fdir
+			ag["dir4"] = use_d
+			ag["dir8"] = use_d
+			_set_npc_walk_frame(ag, use_d, 1)
+			sp.position.y = -0.04
+			sp.rotation_degrees.z = 0.0
+
+		if rem <= 0.0:
+			ag["stage_idx"] = (sidx + 1) % stages.size()
+			ag["stage_wp_idx"] = 0
+			ag["walk_phase"] = 0.0
+			sp.rotation_degrees.z = 0.0
+			sp.position.y = -0.04
+
+	var live_xz := Vector2(node.position.x, node.position.z)
+	inter["pos_xz"] = live_xz
+	inter["pos_y"] = node.position.y
+	inter["ring_xz"] = live_xz
+	inter["walk_xz"] = live_xz + Vector2(0.0, 1.42)
+	return hands_busy
+
 func _set_npc_fishing_sprite(ag: Dictionary) -> void:
 	var sp: Sprite3D = ag["sprite"]
 	var ftex: Texture2D = ag.get("fish_tex", null)
@@ -5626,13 +6205,26 @@ func _update_living_npcs(delta: float, t: float) -> void:
 			player.face_toward_xz(Vector2(node.position.x, node.position.z))
 			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
 			sp.rotation_degrees.z = 0.0
+			_update_npc_rain_umbrella(ag, delta, t, false)
 			continue
 
 		# Dedicated Living Daily Routine (Pond Angler Silas: Fish -> Stow Rod -> Walk to Rack -> Tend Fish -> Walk Back!)
 		if str(ag.get("routine", "")) == "pond_angler":
 			if not player.input_locked:
 				_update_pond_angler_routine(ag, delta, t)
+			var silas_busy := (str(ag.get("routine_state", "fishing")) != "walk_to_rack" and str(ag.get("routine_state", "fishing")) != "walk_to_fish")
+			_update_npc_rain_umbrella(ag, delta, t, silas_busy)
 			continue
+
+		# Dedicated Multi-Stage Living Routines (Rowan Chopping, Talia Sweeping, Milo Feeding/Kneeling, Hunter Camp Trio!)
+		if str(ag.get("routine", "")) == "stages":
+			var busy_now := false
+			if not player.input_locked:
+				busy_now = _update_stage_routine(ag, i, delta, t)
+			_update_npc_rain_umbrella(ag, delta, t, busy_now)
+			continue
+
+		_update_npc_rain_umbrella(ag, delta, t, false)
 
 		if bool(ag["stationary"]) or player.input_locked:
 			if not (str(ag["id"]) in ["angler_barnaby", "river_angler_hal"]):
@@ -9407,3 +9999,738 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 
 		var gy := _sample_ground_y(pos.x, pos.y)
 		holder.position = Vector3(pos.x, gy, pos.y)
+
+# ==============================================================================
+# LIVED-IN WORLD ATMOSPHERE: FIREFLIES, MOTHS, PETALS/LEAVES/POLLEN, STORM PUDDLES,
+# RAINDROP RINGS, DRAGONFLIES, VILLAGE PETS, ROWBOAT, SQUIRRELS & RIVER TURTLES!
+# ==============================================================================
+func _init_world_life_atmosphere() -> void:
+	if _world_life_root != null and is_instance_valid(_world_life_root):
+		_world_life_root.queue_free()
+	_world_life_root = Node3D.new()
+	_world_life_root.name = "WorldLifeAtmosphere"
+	add_child(_world_life_root)
+
+	_ambient_fireflies.clear()
+	_ambient_lamp_moths.clear()
+	_ambient_drifters.clear()
+	_storm_puddles.clear()
+	_ambient_dragonflies.clear()
+	_village_pets.clear()
+	_puddle_wetness = 0.0
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(_get_zone_id()) ^ 0x51A9F3
+	var zid := _get_zone_id()
+
+	# 1. Softly Pulsing Dusk & Night Fireflies over tall grass glades, riverbanks, pond & mushroom groves!
+	var ff_tex := _get_firefly_glow_tex()
+	var ff_spots: Array[Vector2] = []
+	if zid == "sunmeadow_village":
+		ff_spots = [
+			Vector2(-20.4, -12.2), Vector2(-14.5, 6.8), Vector2(-6.5, 11.4),
+			Vector2(11.5, 11.8), Vector2(21.5, 10.6), Vector2(-24.2, -4.5),
+			Vector2(22.4, -11.6), Vector2(-10.2, 23.8), Vector2(12.6, 26.2),
+			Vector2(28.0, 14.5), Vector2(-28.5, 15.2), Vector2(4.2, -16.8),
+			Vector2(-18.2, 14.6), Vector2(16.8, -6.2),
+		]
+	elif zid.begins_with("route1"):
+		ff_spots = [
+			Vector2(-14.5, 11.2), Vector2(-21.2, 16.5), Vector2(-17.8, 7.5),
+			Vector2(17.5, -13.2), Vector2(11.2, -6.4), Vector2(-8.5, 28.5),
+			Vector2(14.5, 22.0), Vector2(-22.5, -12.0), Vector2(12.4, -24.5),
+			Vector2(-6.2, -22.5), Vector2(24.5, 14.2), Vector2(-25.0, 24.0),
+		]
+	elif zid.begins_with("route2"):
+		ff_spots = [
+			Vector2(-15.5, -6.2), Vector2(-6.5, 6.2), Vector2(8.5, 4.8),
+			Vector2(18.5, -3.5), Vector2(-22.0, 16.5), Vector2(14.5, 18.2),
+			Vector2(-11.5, -18.5), Vector2(12.2, -16.5), Vector2(26.5, -8.5),
+			Vector2(-24.5, -15.5), Vector2(22.0, 21.5), Vector2(-14.5, 22.0),
+		]
+	else:
+		ff_spots = [
+			Vector2(-24.5, -12.0), Vector2(-14.5, 12.5), Vector2(2.5, 11.5),
+			Vector2(14.5, -15.5), Vector2(22.5, 14.5), Vector2(-12.5, -22.5),
+			Vector2(16.5, 24.5), Vector2(-22.0, 24.5), Vector2(26.5, -12.5),
+			Vector2(-6.5, 25.5), Vector2(8.5, -12.5), Vector2(-26.5, 8.5),
+		]
+	for fi in range(ff_spots.size()):
+		var fxz: Vector2 = ff_spots[fi]
+		var fsp := Sprite3D.new()
+		fsp.name = "Firefly_%d" % fi
+		fsp.texture = ff_tex
+		fsp.pixel_size = 0.24 / maxf(1.0, float(ff_tex.get_height()))
+		fsp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		fsp.shaded = false
+		fsp.no_depth_test = false
+		var fmat := StandardMaterial3D.new()
+		fmat.albedo_texture = ff_tex
+		fmat.albedo_color = Color(0.95, 1.0, 0.56, 0.92)
+		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		fmat.billboard_keep_scale = true
+		fmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		fsp.material_override = fmat
+		fsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fsp.visible = false
+		var fy := _sample_ground_y(fxz.x, fxz.y) + rng.randf_range(0.55, 1.45)
+		fsp.position = Vector3(fxz.x, fy, fxz.y)
+		_world_life_root.add_child(fsp)
+		_ambient_fireflies.append({
+			"sprite": fsp,
+			"mat": fmat,
+			"home": Vector3(fxz.x, fy, fxz.y),
+			"phase": rng.randf_range(0.0, TAU),
+			"speed": rng.randf_range(0.55, 1.05),
+			"pulse_spd": rng.randf_range(1.7, 3.1),
+		})
+
+	# 2. Tiny Fluttering Moths orbiting lit streetlamps & camp lanterns at Dusk/Night!
+	var moth_qm := QuadMesh.new()
+	moth_qm.size = Vector2(0.085, 0.065)
+	var max_moth_lamps := mini(14, _street_lamps.size())
+	for li in range(max_moth_lamps):
+		var ldata: Dictionary = _street_lamps[li]
+		var lnode: Node3D = ldata.get("halo", ldata.get("light", null))
+		if lnode == null or not is_instance_valid(lnode):
+			continue
+		for mi_k in range(2):
+			var mm := MeshInstance3D.new()
+			mm.name = "LampMoth_%d_%d" % [li, mi_k]
+			mm.mesh = moth_qm
+			var mmat := StandardMaterial3D.new()
+			mmat.albedo_texture = _get_soft_dot_tex()
+			mmat.albedo_color = Color(0.98, 0.94, 0.80, 0.85)
+			mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			mmat.billboard_keep_scale = true
+			mmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mm.material_override = mmat
+			mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mm.visible = false
+			_world_life_root.add_child(mm)
+			_ambient_lamp_moths.append({
+				"node": mm,
+				"anchor": lnode,
+				"lamp": ldata,
+				"radius": rng.randf_range(0.24, 0.44),
+				"speed": rng.randf_range(2.6, 4.2) * (1.0 if mi_k == 0 else -1.0),
+				"phase": rng.randf_range(0.0, TAU),
+				"y_off": rng.randf_range(-0.10, 0.14),
+			})
+
+	# 3. Drifting Blossom Petals (Sunmeadow Peach Tree), Golden Autumn Leaves (Route 3) & Clear-Day Sunlit Pollen!
+	var drift_qm := QuadMesh.new()
+	drift_qm.size = Vector2(1.0, 0.72)
+	if zid == "sunmeadow_village":
+		for pi in range(10):
+			_add_drifter(drift_qm, "petal", Vector2(-20.4, -12.6), 4.6, Color(1.0, 0.78, 0.88, 0.86), rng.randf_range(0.085, 0.125), rng)
+	if zid.begins_with("route3"):
+		for li in range(16):
+			var leaf_col := Color(0.96, 0.64, 0.18, 0.88) if (li % 3 != 0) else Color(0.88, 0.42, 0.16, 0.86)
+			_add_drifter(drift_qm, "leaf", Vector2(0.0, 0.0), 16.0, leaf_col, rng.randf_range(0.11, 0.16), rng)
+	for di in range(10):
+		_add_drifter(drift_qm, "pollen", Vector2(0.0, 0.0), 13.5, Color(1.0, 0.96, 0.76, 0.52), rng.randf_range(0.055, 0.082), rng)
+
+	# 4. Shimmering Storm Rain Puddles on flat dirt paths & plaza (fade softly in during rain, evaporate cleanly afterward!)
+	var puddle_spots: Array = []
+	if zid == "sunmeadow_village":
+		puddle_spots = [
+			[Vector2(-3.2, 1.8), Vector2(1.8, 1.15), 14.0],
+			[Vector2(3.6, 4.4), Vector2(1.6, 1.05), -22.0],
+			[Vector2(-1.4, -8.6), Vector2(1.9, 1.10), 8.0],
+			[Vector2(10.8, 0.6), Vector2(1.5, 0.95), 30.0],
+			[Vector2(-10.8, 1.2), Vector2(1.6, 1.00), -16.0],
+			[Vector2(0.4, 18.8), Vector2(1.7, 1.10), 18.0],
+			[Vector2(-11.4, 21.8), Vector2(1.5, 0.95), -10.0],
+		]
+	elif zid.begins_with("route1"):
+		puddle_spots = [
+			[Vector2(-0.6, 28.5), Vector2(1.7, 1.10), 18.0],
+			[Vector2(2.4, 12.2), Vector2(1.6, 1.00), -12.0],
+			[Vector2(5.8, -1.8), Vector2(1.8, 1.15), 24.0],
+			[Vector2(-1.2, -16.5), Vector2(1.6, 1.00), -18.0],
+			[Vector2(-7.8, 15.2), Vector2(1.5, 0.95), 8.0],
+		]
+	elif zid.begins_with("route2"):
+		puddle_spots = [
+			[Vector2(22.5, 1.6), Vector2(1.7, 1.05), 12.0],
+			[Vector2(11.4, 2.2), Vector2(1.6, 1.00), -20.0],
+			[Vector2(-11.2, 2.4), Vector2(1.7, 1.05), 16.0],
+			[Vector2(-23.5, 1.8), Vector2(1.6, 0.98), -14.0],
+		]
+	else:
+		puddle_spots = [
+			[Vector2(-21.5, 1.2), Vector2(1.7, 1.05), 14.0],
+			[Vector2(-8.2, 1.8), Vector2(1.6, 1.00), -18.0],
+			[Vector2(6.5, -4.2), Vector2(1.7, 1.08), 22.0],
+			[Vector2(18.5, 2.4), Vector2(1.5, 0.95), -12.0],
+		]
+	var puddle_tex := _get_soft_puddle_tex()
+	for pi in range(puddle_spots.size()):
+		var ps: Array = puddle_spots[pi]
+		var pxz: Vector2 = ps[0]
+		var psz: Vector2 = ps[1]
+		var pm := PlaneMesh.new()
+		pm.size = psz
+		var pmi := MeshInstance3D.new()
+		pmi.name = "StormPuddle_%d" % pi
+		pmi.mesh = pm
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_texture = puddle_tex
+		pmat.albedo_color = Color(0.62, 0.74, 0.86, 0.0)
+		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pmat.roughness = 0.08
+		pmat.metallic = 0.25
+		pmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		pmi.material_override = pmat
+		pmi.position = Vector3(pxz.x, _sample_ground_y(pxz.x, pxz.y) + 0.032, pxz.y)
+		pmi.rotation_degrees.y = float(ps[2])
+		pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pmi.visible = false
+		_world_life_root.add_child(pmi)
+		_storm_puddles.append({
+			"node": pmi,
+			"mat": pmat,
+			"pos_xz": pxz,
+			"radius": maxf(psz.x, psz.y) * 0.48,
+			"phase": float(pi) * 1.3,
+		})
+
+	# 5. Skimming Turquoise-Amber Dragonflies darting low over rivers & Woodland Pond on sunny days!
+	var df_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-dragonfly-sheet.png")
+	if df_tex != null and (zid == "sunmeadow_village" or zid.begins_with("route1") or zid.begins_with("route2")):
+		var df_homes: Array[Vector2] = []
+		if zid == "sunmeadow_village":
+			df_homes = [Vector2(-15.5, 11.2), Vector2(11.5, 12.0)]
+		elif zid.begins_with("route1"):
+			df_homes = [Vector2(-17.8, 12.2), Vector2(-21.2, 15.2), Vector2(-15.5, 16.0)]
+		else:
+			df_homes = [Vector2(-12.5, 2.2), Vector2(12.0, -0.8)]
+		for di in range(df_homes.size()):
+			var dh: Vector2 = df_homes[di]
+			var dsp := Sprite3D.new()
+			dsp.name = "Dragonfly_%d" % di
+			dsp.texture = df_tex
+			dsp.region_enabled = true
+			dsp.region_rect = Rect2(0.0, 0.0, 128.0, 128.0)
+			dsp.centered = true
+			dsp.pixel_size = 0.34 / 128.0
+			dsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			dsp.shaded = false
+			dsp.double_sided = true
+			dsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			dsp.alpha_scissor_threshold = 0.35
+			dsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			dsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var dpos := Vector3(dh.x, -0.05, dh.y)
+			dsp.position = dpos
+			_world_life_root.add_child(dsp)
+			_ambient_dragonflies.append({
+				"sprite": dsp,
+				"home": dh,
+				"pos": dpos,
+				"target": dpos + Vector3(1.2, 0.08, 0.5),
+				"state": "hover", # "hover" | "dart"
+				"timer": rng.randf_range(0.8, 2.2),
+				"flap": rng.randf_range(0.0, 4.0),
+				"phase": rng.randf_range(0.0, TAU),
+			})
+
+	# 6. Sleepy Interactive Village Pets in Sunmeadow (Bakery Porch Cat "Cinnamon" & Red Barn Dog "Barley"!)
+	if zid == "sunmeadow_village":
+		var cat_tex := GameState.load_crisp_tex("res://assets/sprites/npc-village-cat-sheet.png")
+		if cat_tex != null:
+			var cat_xz := Vector2(18.55, 0.08)
+			var cy := _sample_ground_y(cat_xz.x, cat_xz.y)
+			var csp := Sprite3D.new()
+			csp.name = "VillagePorchCat"
+			csp.texture = cat_tex
+			csp.region_enabled = true
+			csp.region_rect = Rect2(0.0, 0.0, 192.0, 192.0)
+			csp.centered = false
+			csp.pixel_size = 0.64 / 192.0
+			csp.offset = Vector2(-96.0, 0.0)
+			csp.position = Vector3(cat_xz.x, cy - 0.02, cat_xz.y)
+			csp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			csp.shaded = true
+			csp.double_sided = true
+			csp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			csp.alpha_scissor_threshold = 0.40
+			csp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			csp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_world_life_root.add_child(csp)
+			_village_pets.append({
+				"id": "village_porch_cat",
+				"sprite": csp,
+				"cell_w": 192.0,
+				"cell_h": 192.0,
+				"pos_xz": cat_xz,
+				"state": "nap",
+				"petted_timer": 0.0,
+				"phase": 0.6,
+			})
+			player.interactables.append({
+				"kind": "village_pet",
+				"id": "village_porch_cat",
+				"label": "Pet Cinnamon the Bakery Cat",
+				"pos_xz": cat_xz,
+				"walk_xz": Vector2(17.95, 1.35),
+				"ring_xz": cat_xz,
+				"click_radius": 1.25,
+			})
+
+		var dog_tex := GameState.load_crisp_tex("res://assets/sprites/npc-farm-dog-sheet.png")
+		if dog_tex != null:
+			var dog_xz := Vector2(-14.65, 22.95)
+			var dy := _sample_ground_y(dog_xz.x, dog_xz.y)
+			var dsp2 := Sprite3D.new()
+			dsp2.name = "VillageBarnDog"
+			dsp2.texture = dog_tex
+			dsp2.region_enabled = true
+			dsp2.region_rect = Rect2(0.0, 0.0, 224.0, 224.0)
+			dsp2.centered = false
+			dsp2.pixel_size = 0.96 / 224.0
+			dsp2.offset = Vector2(-112.0, 0.0)
+			dsp2.position = Vector3(dog_xz.x, dy - 0.03, dog_xz.y)
+			dsp2.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			dsp2.shaded = true
+			dsp2.double_sided = true
+			dsp2.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			dsp2.alpha_scissor_threshold = 0.40
+			dsp2.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			dsp2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_world_life_root.add_child(dsp2)
+			_village_pets.append({
+				"id": "village_barn_dog",
+				"sprite": dsp2,
+				"cell_w": 224.0,
+				"cell_h": 224.0,
+				"pos_xz": dog_xz,
+				"state": "nap",
+				"petted_timer": 0.0,
+				"phase": 2.1,
+			})
+			player.interactables.append({
+				"kind": "village_pet",
+				"id": "village_barn_dog",
+				"label": "Pet Barley the Barn Dog",
+				"pos_xz": dog_xz,
+				"walk_xz": Vector2(-13.45, 23.45),
+				"ring_xz": dog_xz,
+				"click_radius": 1.35,
+			})
+
+func _get_soft_puddle_tex() -> ImageTexture:
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	for y in range(sz):
+		for x in range(sz):
+			var nx := (float(x) + 0.5) / float(sz) * 2.0 - 1.0
+			var ny := (float(y) + 0.5) / float(sz) * 2.0 - 1.0
+			var ang := atan2(ny, nx)
+			var wob := 1.0 + 0.12 * sin(ang * 3.0 + 0.7) + 0.07 * cos(ang * 5.0 - 0.4)
+			var d := sqrt(nx * nx + ny * ny) / wob
+			var a := clampf(1.0 - smoothstep(0.56, 0.96, d), 0.0, 1.0)
+			# Subtle rim sheen so puddle reads as gentle glistening water on wet dirt/cobble!
+			var sheen := clampf(1.0 - absf(d - 0.65) * 3.2, 0.0, 1.0) * 0.22
+			img.set_pixel(x, y, Color(0.86 + sheen, 0.93 + sheen * 0.6, 1.0, a))
+	return ImageTexture.create_from_image(img)
+
+func _add_drifter(qm: QuadMesh, kind: String, home: Vector2, spread: float, col: Color, sz: float, rng: RandomNumberGenerator) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = qm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _get_soft_dot_tex()
+	mat.albedo_color = col
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if kind == "pollen":
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.scale = Vector3(sz, sz, sz)
+	var sx := home.x + rng.randf_range(-spread, spread)
+	var szp := home.y + rng.randf_range(-spread, spread)
+	var sy := _sample_ground_y(sx, szp) + rng.randf_range(0.6, 4.2)
+	mi.position = Vector3(sx, sy, szp)
+	_world_life_root.add_child(mi)
+	_ambient_drifters.append({
+		"node": mi,
+		"kind": kind,
+		"home": home,
+		"spread": spread,
+		"pos": Vector3(sx, sy, szp),
+		"fall_spd": rng.randf_range(0.35, 0.62) if kind != "pollen" else rng.randf_range(-0.08, 0.08),
+		"drift_x": rng.randf_range(0.32, 0.68),
+		"phase": rng.randf_range(0.0, TAU),
+	})
+
+func is_pos_in_storm_puddle(pos_xz: Vector2) -> bool:
+	if _puddle_wetness < 0.14:
+		return false
+	for pd in _storm_puddles:
+		if pos_xz.distance_to(pd["pos_xz"]) <= float(pd["radius"]):
+			return true
+	return false
+
+func _on_player_footstep_planted(world_pos: Vector3) -> void:
+	var pxz := Vector2(world_pos.x, world_pos.z)
+	var in_puddle := is_pos_in_storm_puddle(pxz)
+	var is_raining := (GameState.weather == "light_rain" or GameState.weather == "heavy_rain")
+	if in_puddle or is_raining:
+		var count := 5 if (in_puddle or GameState.weather == "heavy_rain") else 3
+		for _i in range(count):
+			_spawn_micro_particle(
+				Vector3(world_pos.x + randf_range(-0.18, 0.18), world_pos.y + 0.06, world_pos.z + randf_range(-0.14, 0.14)),
+				Vector3(randf_range(-0.85, 0.85), randf_range(0.75, 1.55), randf_range(-0.75, 0.75)),
+				Color(0.86, 0.94, 1.0, 0.85), randf_range(0.042, 0.065), randf_range(0.24, 0.42), 5.6
+			)
+		if in_puddle or GameState.weather == "heavy_rain":
+			AudioManager.puddle_step()
+	elif player != null and bool(player.get("is_sprinting_now")):
+		for _i in range(3):
+			_spawn_micro_particle(
+				Vector3(world_pos.x + randf_range(-0.16, 0.16), world_pos.y + 0.05, world_pos.z + randf_range(-0.14, 0.14)),
+				Vector3(randf_range(-0.45, 0.45), randf_range(0.25, 0.65), randf_range(-0.45, 0.45)),
+				Color(0.74, 0.62, 0.46, 0.48), randf_range(0.065, 0.105), randf_range(0.35, 0.55), 0.5
+			)
+
+func _update_world_life_atmosphere(delta: float, t: float) -> void:
+	var is_dusk_or_night := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night")
+	var is_raining := (GameState.weather == "light_rain" or GameState.weather == "heavy_rain")
+	var is_clear_day := (GameState.time_of_day == "day" and not is_raining)
+	var p_xz := Vector2(player.global_position.x, player.global_position.z) if player != null else Vector2.ZERO
+	var p_sneak := (player != null and bool(player.get("is_sneaking")))
+
+	# 1. Dusk & Night Fireflies
+	var ff_vis := is_dusk_or_night and (GameState.weather != "heavy_rain")
+	for ff in _ambient_fireflies:
+		var sp: Sprite3D = ff["sprite"]
+		if sp == null or not is_instance_valid(sp):
+			continue
+		sp.visible = ff_vis
+		if not ff_vis:
+			continue
+		var ph := float(ff["phase"])
+		var spd := float(ff["speed"])
+		var hm: Vector3 = ff["home"]
+		sp.position = hm + Vector3(sin(t * spd + ph) * 1.15, sin(t * spd * 1.3 + ph * 1.7) * 0.34, cos(t * spd * 0.85 + ph * 0.9) * 0.95)
+		var pulse := 0.30 + 0.70 * pow(0.5 + 0.5 * sin(t * float(ff["pulse_spd"]) + ph), 1.6)
+		if GameState.time_of_day == "dusk":
+			pulse *= 0.72
+		var fmat: StandardMaterial3D = ff["mat"]
+		fmat.albedo_color.a = clampf(pulse, 0.12, 0.95)
+		var sc := 0.75 + 0.45 * pulse
+		sp.scale = Vector3(sc, sc, sc)
+
+	# 2. Orbiting Lamp Moths (only around currently lit lamps at Dusk/Night!)
+	for mt in _ambient_lamp_moths:
+		var mn: MeshInstance3D = mt["node"]
+		var anch: Node3D = mt["anchor"]
+		if mn == null or not is_instance_valid(mn) or anch == null or not is_instance_valid(anch):
+			continue
+		var show_m := is_dusk_or_night and anch.visible and (GameState.weather != "heavy_rain")
+		mn.visible = show_m
+		if not show_m:
+			continue
+		var ph := float(mt["phase"])
+		var ang := t * float(mt["speed"]) + ph
+		var rad := float(mt["radius"]) * (0.85 + 0.18 * sin(t * 2.3 + ph))
+		var base_p := anch.global_position
+		mn.global_position = base_p + Vector3(cos(ang) * rad, float(mt["y_off"]) + sin(t * 5.8 + ph) * 0.08, sin(ang) * rad)
+
+	# 3. Drifting Petals, Autumn Leaves & Sunlit Pollen
+	for dr in _ambient_drifters:
+		var dn: MeshInstance3D = dr["node"]
+		if dn == null or not is_instance_valid(dn):
+			continue
+		var kind := str(dr["kind"])
+		var show_d := is_clear_day if kind == "pollen" else (not is_raining or kind == "leaf")
+		dn.visible = show_d
+		if not show_d:
+			continue
+		var pos: Vector3 = dr["pos"]
+		var ph := float(dr["phase"])
+		if kind == "pollen":
+			pos.x += (float(dr["drift_x"]) * 0.45 + sin(t * 0.9 + ph) * 0.25) * delta
+			pos.y += sin(t * 1.4 + ph) * 0.14 * delta
+			pos.z += cos(t * 0.7 + ph) * 0.22 * delta
+			if Vector2(pos.x, pos.z).distance_to(p_xz) > float(dr["spread"]) + 2.0:
+				var ang := randf_range(0.0, TAU)
+				var rr := randf_range(3.0, float(dr["spread"]))
+				pos = Vector3(p_xz.x + cos(ang) * rr, _sample_ground_y(p_xz.x, p_xz.y) + randf_range(0.7, 2.8), p_xz.y + sin(ang) * rr)
+		else:
+			pos.x += (float(dr["drift_x"]) + sin(t * 1.9 + ph) * 0.38) * delta
+			pos.y -= float(dr["fall_spd"]) * delta
+			pos.z += cos(t * 1.5 + ph * 1.3) * 0.24 * delta
+			dn.rotation_degrees = Vector3(sin(t * 3.1 + ph) * 45.0, t * 52.0 + ph * 30.0, cos(t * 2.6 + ph) * 55.0)
+			var gy := _sample_ground_y(pos.x, pos.z)
+			if pos.y <= gy + 0.08:
+				var hm: Vector2 = dr["home"] if kind == "petal" else p_xz
+				var sp_r := float(dr["spread"])
+				var nx := hm.x + randf_range(-sp_r, sp_r)
+				var nz := hm.y + randf_range(-sp_r, sp_r)
+				pos = Vector3(nx, _sample_ground_y(nx, nz) + randf_range(3.2, 5.2), nz)
+		dr["pos"] = pos
+		dn.position = pos
+
+	# 4. Storm Puddles (fade smoothly in during rain, evaporate slowly once skies clear!)
+	var target_wet := 1.0 if GameState.weather == "heavy_rain" else (0.58 if GameState.weather == "light_rain" else 0.0)
+	var wet_rate := 0.22 if target_wet > _puddle_wetness else 0.045
+	_puddle_wetness = move_toward(_puddle_wetness, target_wet, delta * wet_rate)
+	for pd in _storm_puddles:
+		var pmi: MeshInstance3D = pd["node"]
+		var pmat: StandardMaterial3D = pd["mat"]
+		if pmi == null or not is_instance_valid(pmi):
+			continue
+		pmi.visible = (_puddle_wetness > 0.015)
+		if pmi.visible:
+			var shimmer := sin(t * 2.2 + float(pd["phase"])) * 0.025
+			pmat.albedo_color.a = clampf(_puddle_wetness * 0.34 + shimmer, 0.0, 0.42)
+
+	# 5. Raindrop Rings speckling Rivers & Woodland Pond during Light/Heavy Rain!
+	if is_raining and pathfinder != null and _wildlife_root != null:
+		var wkind := str(pathfinder.get("water_kind"))
+		if wkind != "none":
+			_rain_ripple_timer -= delta
+			if _rain_ripple_timer <= 0.0:
+				_rain_ripple_timer = randf_range(0.14, 0.30) if GameState.weather == "heavy_rain" else randf_range(0.32, 0.65)
+				var rx := p_xz.x + randf_range(-16.0, 16.0)
+				var rz := p_xz.y + randf_range(-12.0, 12.0)
+				if wkind == "pond":
+					var pc: Vector2 = pathfinder.get("pond_center")
+					var ang := randf_range(0.0, TAU)
+					var rr := randf_range(0.12, 0.85)
+					rx = pc.x + cos(ang) * float(pathfinder.get("pond_rx")) * rr
+					rz = pc.y + sin(ang) * float(pathfinder.get("pond_rz")) * rr
+				elif pathfinder.has_method("_river_z_at"):
+					rx = clampf(p_xz.x + randf_range(-16.0, 16.0), -34.0, 34.0)
+					rz = float(pathfinder._river_z_at(rx)) + randf_range(-2.3, 2.3)
+				if Vector2(rx, rz).distance_to(p_xz) < 26.0:
+					_spawn_raindrop_ring(Vector2(rx, rz))
+
+	# 6. Skimming Dragonflies over sunny water!
+	for df in _ambient_dragonflies:
+		var dsp: Sprite3D = df["sprite"]
+		if dsp == null or not is_instance_valid(dsp):
+			continue
+		dsp.visible = is_clear_day
+		if not is_clear_day:
+			continue
+		df["flap"] = float(df["flap"]) + delta * 26.0
+		var fi := int(floor(float(df["flap"]))) % 4
+		dsp.region_rect = Rect2(float(fi) * 128.0, 0.0, 128.0, 128.0)
+		df["timer"] = float(df["timer"]) - delta
+		var pos: Vector3 = df["pos"]
+		var st := str(df["state"])
+		var ph := float(df["phase"])
+		if st == "hover":
+			dsp.position = pos + Vector3(0.0, sin(t * 7.5 + ph) * 0.045, 0.0)
+			if float(df["timer"]) <= 0.0:
+				var hm: Vector2 = df["home"]
+				df["target"] = Vector3(hm.x + randf_range(-3.6, 3.6), randf_range(-0.18, 0.25), hm.y + randf_range(-2.2, 2.2))
+				df["state"] = "dart"
+				df["timer"] = randf_range(0.65, 1.35)
+		else:
+			var tgt: Vector3 = df["target"]
+			var to_t := tgt - pos
+			var d := to_t.length()
+			if d <= 0.14 or float(df["timer"]) <= 0.0:
+				df["state"] = "hover"
+				df["timer"] = randf_range(1.2, 2.8)
+			else:
+				var dir := to_t / d
+				pos += dir * 4.8 * delta
+				df["pos"] = pos
+				dsp.position = pos
+				if absf(dir.x) > 0.08:
+					dsp.flip_h = (dir.x < 0.0)
+
+	# 7. Gentle Wave Bob on Lily Pads & Moored Pond Rowboat!
+	for lp in _lily_pad_nodes:
+		var ln: Sprite3D = lp["node"]
+		if ln != null and is_instance_valid(ln):
+			ln.position.y = float(lp["base_y"]) + sin(t * 1.45 + float(lp["phase"])) * 0.014
+	if not _pond_rowboat.is_empty():
+		var bn: Node3D = _pond_rowboat.get("node", null)
+		var bsp: Sprite3D = _pond_rowboat.get("sprite", null)
+		if bn != null and is_instance_valid(bn) and bsp != null:
+			var bp: Vector3 = _pond_rowboat["base_pos"]
+			bn.position = bp + Vector3(sin(t * 0.75) * 0.06, sin(t * 1.35) * 0.032, cos(t * 0.65) * 0.05)
+			bsp.rotation_degrees.z = sin(t * 1.15 + 0.5) * 2.2
+			var rm: ImmediateMesh = _pond_rowboat.get("rope_mesh", null)
+			if rm != null:
+				rm.clear_surfaces()
+				var p0: Vector3 = _pond_rowboat["post_pos"]
+				var p1: Vector3 = bn.position + Vector3(0.55, 0.24, -0.18)
+				rm.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+				var up_w := Vector3(0.0, 0.022, 0.0)
+				for seg in range(6):
+					var f0 := float(seg) / 6.0
+					var f1 := float(seg + 1) / 6.0
+					var a := p0.lerp(p1, f0) - Vector3(0, sin(f0 * PI) * 0.12, 0)
+					var b := p0.lerp(p1, f1) - Vector3(0, sin(f1 * PI) * 0.12, 0)
+					rm.surface_add_vertex(a - up_w); rm.surface_add_vertex(b - up_w); rm.surface_add_vertex(b + up_w)
+					rm.surface_add_vertex(a - up_w); rm.surface_add_vertex(b + up_w); rm.surface_add_vertex(a + up_w)
+				rm.surface_end()
+
+	# 8. Sleepy Interactive Village Pets (Bakery Porch Cat "Cinnamon" & Red Barn Dog "Barley"!)
+	for pet in _village_pets:
+		var psp: Sprite3D = pet["sprite"]
+		if psp == null or not is_instance_valid(psp):
+			continue
+		var cw := float(pet["cell_w"]); var ch := float(pet["cell_h"])
+		var pt := float(pet["petted_timer"])
+		var near_p := (p_xz.distance_to(pet["pos_xz"]) < 3.6)
+		var ph := float(pet["phase"])
+		if pt > 0.0:
+			pt = maxf(0.0, pt - delta)
+			pet["petted_timer"] = pt
+			if str(pet["id"]) == "village_porch_cat":
+				var cf := 1 if pt > 5.5 else 2
+				psp.region_rect = Rect2(float(cf) * cw, 0.0, cw, ch)
+				psp.scale.y = 1.0 + sin(t * 5.2 + ph) * 0.022
+			else:
+				# Cheerful rapid tail-wag loop between Frame 1 and Frame 2!
+				var df_i := 1 if (int(floor(t * 7.5)) % 2 == 0) else 2
+				psp.region_rect = Rect2(float(df_i) * cw, 0.0, cw, ch)
+				psp.scale.y = 1.0 + absf(sin(t * 7.5)) * 0.025
+		elif near_p and GameState.time_of_day != "night":
+			var f_wake := 2 if str(pet["id"]) == "village_porch_cat" else (1 if int(floor(t * 3.8)) % 2 == 0 else 2)
+			psp.region_rect = Rect2(float(f_wake) * cw, 0.0, cw, ch)
+			psp.scale.y = 1.0 + sin(t * 2.4 + ph) * 0.012
+		else:
+			psp.region_rect = Rect2(0.0, 0.0, cw, ch)
+			psp.scale.y = 1.0 + sin(t * 1.4 + ph) * 0.018
+
+	# 9. Forest Squirrels (Route 1): nibble acorns -> perk alert -> scamper up the Oak/Birch trunk into canopy!
+	for sq in _ambient_squirrels:
+		var ssp: Sprite3D = sq["sprite"]
+		if ssp == null or not is_instance_valid(ssp):
+			continue
+		var st := str(sq["state"])
+		var txz: Vector2 = sq["tree_xz"]
+		var fxz: Vector2 = sq["forage_xz"]
+		var ph := float(sq["phase"])
+		var pdist := p_xz.distance_to(Vector2(ssp.position.x, ssp.position.z))
+		if st == "nibble":
+			ssp.visible = true
+			ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			ssp.region_rect = Rect2(0.0, 0.0, 192.0, 160.0)
+			ssp.scale.y = 1.0 + sin(t * 7.2 + ph) * 0.025
+			if pdist < 5.2 and not p_sneak:
+				sq["state"] = "alert"
+				sq["timer"] = 0.42
+		elif st == "alert":
+			ssp.region_rect = Rect2(192.0, 0.0, 192.0, 160.0)
+			sq["timer"] = float(sq["timer"]) - delta
+			if float(sq["timer"]) <= 0.0:
+				sq["state"] = "scamper"
+		elif st == "scamper":
+			var cur2 := Vector2(ssp.position.x, ssp.position.z)
+			var to_t := txz - cur2
+			var f_run := 2 if (int(floor(t * 13.0)) % 2 == 0) else 3
+			ssp.region_rect = Rect2(float(f_run) * 192.0, 0.0, 192.0, 160.0)
+			ssp.flip_h = (to_t.x < 0.0)
+			if to_t.length() <= 0.22:
+				sq["state"] = "climb"
+				sq["climb_h"] = 0.0
+			else:
+				var step := to_t.normalized() * minf(to_t.length(), 4.2 * delta)
+				var nx := cur2.x + step.x; var nz := cur2.y + step.y
+				ssp.position = Vector3(nx, _sample_ground_y(nx, nz) - 0.02, nz)
+		elif st == "climb":
+			var ch_v := float(sq["climb_h"]) + 3.6 * delta
+			sq["climb_h"] = ch_v
+			var f_run := 2 if (int(floor(t * 14.0)) % 2 == 0) else 3
+			ssp.region_rect = Rect2(float(f_run) * 192.0, 0.0, 192.0, 160.0)
+			ssp.rotation_degrees = Vector3(-18.0, 0.0, 72.0 if not ssp.flip_h else -72.0)
+			ssp.position = Vector3(txz.x, _sample_ground_y(txz.x, txz.y) + ch_v, txz.y + 0.18)
+			if ch_v >= 2.85:
+				ssp.visible = false
+				sq["state"] = "hidden"
+				sq["timer"] = randf_range(12.0, 20.0)
+		elif st == "hidden":
+			ssp.visible = false
+			sq["timer"] = float(sq["timer"]) - delta
+			if float(sq["timer"]) <= 0.0 and p_xz.distance_to(fxz) > 8.5:
+				ssp.position = Vector3(fxz.x, _sample_ground_y(fxz.x, fxz.y) - 0.02, fxz.y)
+				ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+				ssp.flip_h = (txz.x < fxz.x)
+				ssp.visible = true
+				sq["state"] = "nibble"
+
+	# 10. Sunning River Turtles (Route 2): bask peacefully (calm when sneaking!), dive plop with splash when approached fast!
+	for tur in _ambient_turtles:
+		var tsp: Sprite3D = tur["sprite"]
+		if tsp == null or not is_instance_valid(tsp):
+			continue
+		var st := str(tur["state"])
+		var bp: Vector3 = tur["bank_pos"]
+		var wp: Vector3 = tur["water_pos"]
+		var pdist := p_xz.distance_to(Vector2(bp.x, bp.z))
+		if st == "sunning":
+			tsp.visible = (GameState.time_of_day != "night")
+			tsp.position = bp + Vector3(0.0, -0.02, 0.0)
+			tsp.region_rect = Rect2(0.0, 0.0, 192.0, 160.0)
+			if tsp.visible and pdist < 4.9 and not p_sneak:
+				tur["state"] = "alert"
+				tur["timer"] = 0.45
+		elif st == "alert":
+			tsp.region_rect = Rect2(192.0, 0.0, 192.0, 160.0)
+			tur["timer"] = float(tur["timer"]) - delta
+			if float(tur["timer"]) <= 0.0:
+				tur["state"] = "diving"
+				tur["dive_t"] = 0.0
+		elif st == "diving":
+			var dt_v := float(tur["dive_t"]) + delta / 0.48
+			tur["dive_t"] = dt_v
+			tsp.region_rect = Rect2(384.0, 0.0, 192.0, 160.0)
+			var u := clampf(dt_v, 0.0, 1.0)
+			var pos := bp.lerp(wp, u)
+			pos.y += sin(u * PI) * 0.42
+			tsp.position = pos
+			if dt_v >= 1.0:
+				tsp.visible = false
+				_spawn_water_splash_ripple(Vector2(wp.x, wp.z), false, true)
+				tur["state"] = "submerged"
+				tur["timer"] = randf_range(12.0, 20.0)
+		elif st == "submerged":
+			tsp.visible = false
+			tur["timer"] = float(tur["timer"]) - delta
+			if float(tur["timer"]) <= 0.0 and pdist > 7.8:
+				tur["state"] = "sunning"
+
+func _spawn_raindrop_ring(pos_xz: Vector2) -> void:
+	if _wildlife_root == null or _ambient_water_ripples.size() >= 18:
+		return
+	var r_mesh := TorusMesh.new()
+	r_mesh.inner_radius = 0.14
+	r_mesh.outer_radius = 0.175
+	r_mesh.rings = 14
+	r_mesh.ring_segments = 4
+	var r_mat := StandardMaterial3D.new()
+	r_mat.albedo_color = Color(0.90, 0.96, 1.0, 0.56)
+	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	r_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	r_mesh.material = r_mat
+	var ring := MeshInstance3D.new()
+	ring.mesh = r_mesh
+	ring.position = Vector3(pos_xz.x, -0.495, pos_xz.y)
+	ring.scale = Vector3(0.32, 0.20, 0.32)
+	_wildlife_root.add_child(ring)
+	_ambient_water_ripples.append({
+		"ring": ring,
+		"mat": r_mat,
+		"drops": null,
+		"age": 0.0,
+		"dur": 0.62,
+		"max_s": 1.65,
+	})

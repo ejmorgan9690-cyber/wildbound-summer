@@ -15,6 +15,7 @@ signal chopping_cancelled
 signal harvesting_cancelled
 signal mining_cancelled
 signal cooking_cancelled
+signal footstep_planted(world_pos: Vector3)
 
 const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 
@@ -1801,9 +1802,12 @@ func _physics_process(delta: float) -> void:
 				_dist_accum -= STRIDE_DIST
 				_walk_frame_idx = (_walk_frame_idx + 1) % 4
 				# Emit tiny dust puff right when boot plants on contact beats (1 & 3)!
-				if (_walk_frame_idx == 1 or _walk_frame_idx == 3) and _step_dust != null:
-					_step_dust.restart()
-					_step_dust.emitting = true
+				if (_walk_frame_idx == 1 or _walk_frame_idx == 3):
+					if _step_dust != null:
+						_step_dust.restart()
+						_step_dust.emitting = true
+					if not is_interior_mode:
+						footstep_planted.emit(global_position)
 
 		# Pokémon-style Tall Wild Grass Encounter check (balanced Goldilocks RPG pacing + brief post-battle grace!)
 		if not is_interior_mode and in_tall_grass and _encounter_grace_timer <= 0.0:

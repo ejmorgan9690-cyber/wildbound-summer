@@ -22,6 +22,12 @@ var _bgm_player: AudioStreamPlayer = null
 var _rain_player: AudioStreamPlayer = null
 var _rain_stream_light: AudioStreamWAV = null
 var _rain_stream_heavy: AudioStreamWAV = null
+var _water_amb_player: AudioStreamPlayer = null
+var _fire_amb_player: AudioStreamPlayer = null
+var _cricket_amb_player: AudioStreamPlayer = null
+var _water_amb_stream: AudioStreamWAV = null
+var _fire_amb_stream: AudioStreamWAV = null
+var _cricket_amb_stream: AudioStreamWAV = null
 var _current_rain_mode: String = "clear"
 var _weather_indoor: bool = false
 var _current_track: String = ""
@@ -39,6 +45,21 @@ func _ready() -> void:
 	_rain_player.name = "AmbientRainPlayer"
 	_rain_player.volume_db = -18.0
 	add_child(_rain_player)
+
+	_water_amb_player = AudioStreamPlayer.new()
+	_water_amb_player.name = "AmbientWaterPlayer"
+	_water_amb_player.volume_db = -48.0
+	add_child(_water_amb_player)
+
+	_fire_amb_player = AudioStreamPlayer.new()
+	_fire_amb_player.name = "AmbientFirePlayer"
+	_fire_amb_player.volume_db = -48.0
+	add_child(_fire_amb_player)
+
+	_cricket_amb_player = AudioStreamPlayer.new()
+	_cricket_amb_player.name = "AmbientCricketPlayer"
+	_cricket_amb_player.volume_db = -48.0
+	add_child(_cricket_amb_player)
 
 	for i in range(SFX_VOICE_COUNT):
 		var p := AudioStreamPlayer.new()
@@ -63,8 +84,12 @@ func toggle_music() -> bool:
 
 func toggle_sfx() -> bool:
 	sfx_enabled = not sfx_enabled
-	if not sfx_enabled and _rain_player != null:
-		_rain_player.stop()
+	if not sfx_enabled:
+		if _rain_player != null:
+			_rain_player.stop()
+		for ap in [_water_amb_player, _fire_amb_player, _cricket_amb_player]:
+			if ap != null:
+				(ap as AudioStreamPlayer).stop()
 	elif sfx_enabled:
 		if _current_rain_mode != "clear":
 			var rm := _current_rain_mode
@@ -138,6 +163,171 @@ func distant_thunder() -> void:
 			{"kind": "noise", "dur": 1.65, "delay": 0.0,  "vol": 0.34, "lp": 0.038},
 			{"kind": "tone",  "f0": 72.0, "f1": 34.0, "dur": 1.40, "delay": 0.04, "wave": "sine", "vol": 0.28},
 			{"kind": "noise", "dur": 1.15, "delay": 0.42, "vol": 0.24, "lp": 0.028},
+		])
+	)
+
+func update_ambient_soundscapes(water_prox: float, fire_prox: float, is_night: bool, is_raining: bool, indoor: bool = false, paused: bool = false) -> void:
+	var mute_all := (not sfx_enabled) or paused
+	_drive_amb_bed(_water_amb_player, _get_water_loop_stream(), clampf(water_prox, 0.0, 1.0) * (0.28 if indoor else 1.0), -20.5, mute_all)
+	_drive_amb_bed(_fire_amb_player, _get_fire_loop_stream(), clampf(fire_prox, 0.0, 1.0) * (0.25 if indoor else 1.0), -18.0, mute_all)
+	var cricket_w := (0.35 if is_raining else 1.0) if (is_night and not indoor) else 0.0
+	_drive_amb_bed(_cricket_amb_player, _get_cricket_loop_stream(), cricket_w, -24.5, mute_all)
+
+func _drive_amb_bed(pl: AudioStreamPlayer, stream: AudioStreamWAV, weight: float, max_db: float, muted: bool) -> void:
+	if pl == null:
+		return
+	if muted or weight <= 0.025:
+		if pl.playing:
+			pl.stop()
+		return
+	var target_db := lerpf(-44.0, max_db, clampf(weight, 0.0, 1.0))
+	pl.volume_db = target_db
+	if not pl.playing:
+		pl.stream = stream
+		pl.play()
+
+func _get_water_loop_stream() -> AudioStreamWAV:
+	if _water_amb_stream != null:
+		return _water_amb_stream
+	var dur := 3.2
+	var n := int(dur * float(MIX_RATE))
+	var pcm := PackedByteArray()
+	pcm.resize(n * 2)
+	var lp1 := 0.0
+	var lp2 := 0.0
+	for i in range(n):
+		var t := float(i) / float(MIX_RATE)
+		var raw := _next_noise()
+		lp1 += (raw - lp1) * 0.075
+		lp2 += (lp1 - lp2) * 0.045
+		var swell := 0.72 + 0.28 * sin(TAU * t / dur * 2.0)
+		var edge := 1.0
+		if i < 700:
+			edge = float(i) / 700.0
+		elif i > n - 700:
+			edge = float(n - i) / 700.0
+		var v := clampf((lp1 * 0.45 + lp2 * 0.55) * 0.26 * swell * edge, -0.95, 0.95)
+		var sv := int(round(v * 32767.0))
+		pcm[i * 2] = sv & 0xFF
+		pcm[i * 2 + 1] = (sv >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 700
+	wav.loop_end = n - 700
+	wav.data = pcm
+	_water_amb_stream = wav
+	return wav
+
+func _get_fire_loop_stream() -> AudioStreamWAV:
+	if _fire_amb_stream != null:
+		return _fire_amb_stream
+	var dur := 2.8
+	var n := int(dur * float(MIX_RATE))
+	var pcm := PackedByteArray()
+	pcm.resize(n * 2)
+	var lp := 0.0
+	var pop_env := 0.0
+	for i in range(n):
+		var raw := _next_noise()
+		lp += (raw - lp) * 0.042
+		if absf(raw) > 0.9965:
+			pop_env = 0.55
+		else:
+			pop_env *= 0.985
+		var edge := 1.0
+		if i < 600:
+			edge = float(i) / 600.0
+		elif i > n - 600:
+			edge = float(n - i) / 600.0
+		var v := clampf((lp * 0.24 + raw * pop_env * 0.16) * edge, -0.95, 0.95)
+		var sv := int(round(v * 32767.0))
+		pcm[i * 2] = sv & 0xFF
+		pcm[i * 2 + 1] = (sv >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 600
+	wav.loop_end = n - 600
+	wav.data = pcm
+	_fire_amb_stream = wav
+	return wav
+
+func _get_cricket_loop_stream() -> AudioStreamWAV:
+	if _cricket_amb_stream != null:
+		return _cricket_amb_stream
+	var dur := 3.0
+	var n := int(dur * float(MIX_RATE))
+	var pcm := PackedByteArray()
+	pcm.resize(n * 2)
+	for i in range(n):
+		var t := float(i) / float(MIX_RATE)
+		# Gentle soft evening cricket chirps (2 quiet offset pulses per 3s loop)
+		var env1 := pow(maxf(0.0, sin(TAU * t / 1.5)), 8.0) * (0.5 + 0.5 * sin(TAU * t * 28.0))
+		var env2 := pow(maxf(0.0, sin(TAU * (t + 0.55) / 1.5)), 10.0) * (0.5 + 0.5 * sin(TAU * t * 32.0))
+		var tone := sin(TAU * 4120.0 * t) * env1 * 0.065 + sin(TAU * 4480.0 * t) * env2 * 0.045
+		var edge := 1.0
+		if i < 500:
+			edge = float(i) / 500.0
+		elif i > n - 500:
+			edge = float(n - i) / 500.0
+		var v := clampf(tone * edge, -0.95, 0.95)
+		var sv := int(round(v * 32767.0))
+		pcm[i * 2] = sv & 0xFF
+		pcm[i * 2 + 1] = (sv >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 500
+	wav.loop_end = n - 500
+	wav.data = pcm
+	_cricket_amb_stream = wav
+	return wav
+
+func wood_chop_soft() -> void:
+	_play_cached_sfx("wood_chop_soft", func():
+		return _build_sfx_mix([
+			{"kind": "tone", "f0": 175.0, "f1": 72.0, "dur": 0.09, "delay": 0.0, "wave": "triangle", "vol": 0.22},
+			{"kind": "noise", "dur": 0.055, "delay": 0.004, "vol": 0.14, "lp": 0.26},
+		])
+	)
+
+func puddle_step() -> void:
+	_play_cached_sfx("puddle_step", func():
+		return _build_sfx_mix([
+			{"kind": "noise", "dur": 0.085, "delay": 0.0, "vol": 0.14, "lp": 0.42},
+			{"kind": "tone", "f0": 420.0, "f1": 620.0, "dur": 0.055, "delay": 0.005, "wave": "sine", "vol": 0.09},
+		])
+	)
+
+func pet_purr() -> void:
+	_play_cached_sfx("pet_purr", func():
+		return _build_tone_seq([
+			[620.0, 760.0, 0.11, 0.00, "sine", 0.18],
+			[760.0, 680.0, 0.14, 0.10, "sine", 0.15],
+		])
+	)
+
+func pet_bark() -> void:
+	_play_cached_sfx("pet_bark", func():
+		return _build_sfx_mix([
+			{"kind": "tone", "f0": 320.0, "f1": 210.0, "dur": 0.095, "delay": 0.00, "wave": "triangle", "vol": 0.26},
+			{"kind": "noise", "dur": 0.06, "delay": 0.01, "vol": 0.12, "lp": 0.30},
+			{"kind": "tone", "f0": 350.0, "f1": 225.0, "dur": 0.095, "delay": 0.14, "wave": "triangle", "vol": 0.24},
+		])
+	)
+
+func night_owl() -> void:
+	_play_cached_sfx("night_owl", func():
+		return _build_tone_seq([
+			[440.0, 415.0, 0.18, 0.00, "sine", 0.14],
+			[415.0, 345.0, 0.42, 0.26, "sine", 0.16],
 		])
 	)
 

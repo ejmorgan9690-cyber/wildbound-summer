@@ -481,6 +481,7 @@ func _populate_zone_content() -> void:
 	_spawn_r1_forest_floor_details()
 	_upgrade_world_prop_grounding_and_cleanup()
 	_init_r1_ambient_wildlife()
+	_spawn_r1_world_vignettes()
 	_cache_occluders_and_lamps()
 	# Rebuild pathfinder AFTER all trees, tents, boulders, bench, ore veins & lanterns have StaticBody3D colliders!
 	_build_zone_pathfinder()
@@ -1012,6 +1013,43 @@ func _spawn_r1_ne_encampment() -> void:
 		for wpt in nd["waypoints"]:
 			wp_typed.append(wpt as Vector2)
 
+		var camp_action_texs: Dictionary = {}
+		var camp_stages: Array = []
+		match str(nd["id"]):
+			"camp_cook_mina":
+				camp_action_texs["stir"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-camp-mina-stir.png")
+				holder.position = Vector3(18.18, _sample_ground_y(18.18, -13.55), -13.55)
+				inter_entry["pos_xz"] = Vector2(18.18, -13.55)
+				inter_entry["ring_xz"] = Vector2(18.18, -13.55)
+				camp_stages = [
+					{"kind": "action", "action_id": "stir", "tex_key": "stir", "frames": 4, "height_mult": 1.0, "flip_h": false, "dur_min": 22.0, "dur_max": 36.0},
+					{"kind": "walk", "path": [Vector2(17.35, -14.25), Vector2(18.55, -12.15)], "speed": 1.28},
+					{"kind": "action", "action_id": "inspect", "face_dir": "down_right", "alt_dir": "right", "dur_min": 8.0, "dur_max": 14.0},
+					{"kind": "walk", "path": [Vector2(17.45, -13.55), Vector2(18.18, -13.55)], "speed": 1.28},
+				]
+			"camp_scout_kestrel":
+				camp_action_texs["hide"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-camp-kestrel-hide.png")
+				holder.position = Vector3(23.38, _sample_ground_y(23.38, -11.75), -11.75)
+				inter_entry["pos_xz"] = Vector2(23.38, -11.75)
+				inter_entry["ring_xz"] = Vector2(23.38, -11.75)
+				camp_stages = [
+					{"kind": "action", "action_id": "hide", "tex_key": "hide", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 20.0, "dur_max": 32.0},
+					{"kind": "walk", "path": [Vector2(22.25, -13.55), Vector2(21.65, -15.80), Vector2(19.25, -15.85)], "speed": 1.34},
+					{"kind": "action", "action_id": "inspect", "face_dir": "up", "alt_dir": "up_right", "dur_min": 8.0, "dur_max": 14.0},
+					{"kind": "walk", "path": [Vector2(21.75, -15.30), Vector2(22.55, -13.05), Vector2(23.38, -11.75)], "speed": 1.34},
+				]
+			"camp_prospector_dain":
+				camp_action_texs["warm"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-camp-dain-warm.png")
+				holder.position = Vector3(20.92, _sample_ground_y(20.92, -13.55), -13.55)
+				inter_entry["pos_xz"] = Vector2(20.92, -13.55)
+				inter_entry["ring_xz"] = Vector2(20.92, -13.55)
+				camp_stages = [
+					{"kind": "action", "action_id": "warm", "tex_key": "warm", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 22.0, "dur_max": 34.0},
+					{"kind": "walk", "path": [Vector2(21.25, -10.85), Vector2(22.60, -9.40), Vector2(20.40, -9.40)], "speed": 1.32},
+					{"kind": "action", "action_id": "inspect", "face_dir": "down", "alt_dir": "down_left", "dur_min": 8.0, "dur_max": 14.0},
+					{"kind": "walk", "path": [Vector2(21.15, -11.20), Vector2(20.92, -13.55)], "speed": 1.32},
+				]
+
 		_npc_agents.append({
 			"id": str(nd["id"]),
 			"node": holder,
@@ -1022,6 +1060,14 @@ func _spawn_r1_ne_encampment() -> void:
 			"base_height": float(nd["height"]),
 			"base_tint": Color(1.0, 0.96, 0.89, 1.0),
 			"stationary": false,
+			"routine": "stages",
+			"stages": camp_stages,
+			"stage_idx": 0,
+			"stage_wp_idx": 0,
+			"stage_timer": 22.0 + float(nd["phase"]) * 2.5,
+			"action_phase": float(nd["phase"]),
+			"action_last_pulse": -1,
+			"action_textures": camp_action_texs,
 			"waypoints": wp_typed,
 			"wp_idx": 1,
 			"wait_timer": 1.2 + float(nd["phase"]) * 0.4,
@@ -1769,3 +1815,144 @@ func _init_r1_ambient_wildlife() -> void:
 		Vector2(26.0, 26.5),
 	]
 	_init_route_woodland_fauna(r1_rabbits, r1_deer)
+
+func _spawn_r1_world_vignettes() -> void:
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	# 1. Moored Wooden Rowboat gently bobbing cleanly in deep Woodland Pond water beside the Pier!
+	var boat_tex := GameState.load_crisp_tex("res://assets/sprites/prop-pond-rowboat.png")
+	if boat_tex != null:
+		var boat_xz := Vector2(-14.35, 16.65)
+		var b_holder := Node3D.new()
+		b_holder.name = "PondMooredRowboat"
+		b_holder.position = Vector3(boat_xz.x, -0.50, boat_xz.y)
+		props_root.add_child(b_holder)
+		var bsp := Sprite3D.new()
+		bsp.texture = boat_tex
+		bsp.pixel_size = 1.62 / maxf(1.0, float(boat_tex.get_height()))
+		bsp.centered = true
+		bsp.rotation_degrees = Vector3(-28.0, 0.0, 0.0)
+		bsp.position = Vector3(0.0, 0.28, 0.0)
+		bsp.shaded = true
+		bsp.double_sided = true
+		bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		bsp.alpha_scissor_threshold = 0.40
+		bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b_holder.add_child(bsp)
+
+		var rope_mesh := ImmediateMesh.new()
+		var rope_mi := MeshInstance3D.new()
+		rope_mi.name = "RowboatMooringRope"
+		rope_mi.mesh = rope_mesh
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(0.68, 0.55, 0.36, 0.92)
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		rope_mi.material_override = rmat
+		rope_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		props_root.add_child(rope_mi)
+		_pond_rowboat = {
+			"node": b_holder,
+			"sprite": bsp,
+			"base_pos": Vector3(boat_xz.x, -0.50, boat_xz.y),
+			"rope_mesh": rope_mesh,
+			"post_pos": Vector3(-13.30, -0.02, 15.65),
+		}
+		player.interactables.append({
+			"kind": "scenery",
+			"id": "r1_pond_rowboat",
+			"label": "Inspect Moored Wooden Rowboat",
+			"pos_xz": boat_xz,
+			"walk_xz": Vector2(-10.8, 16.8),
+			"ring_xz": boat_xz,
+			"click_radius": 1.65,
+			"title": "Silas's Wooden Rowboat",
+			"lines": [
+				"A weathered cedar rowboat moored cleanly beside the timber pier — two carved oars sit tucked across the cross-benches, swaying gently on the pond ripples.",
+			],
+		})
+
+	# 2. Lily Pads & Blooming Water Lilies nestled cleanly into quiet Woodland Pond coves!
+	var pad_a := GameState.load_crisp_tex("res://assets/sprites/prop-lily-pad-a.png")
+	var pad_b := GameState.load_crisp_tex("res://assets/sprites/prop-lily-pad-bloom.png")
+	if pad_a != null and pad_b != null:
+		var lily_specs: Array = [
+			[Vector2(-23.2, 11.4), true,  0.92, false],
+			[Vector2(-22.1, 12.6), false, 0.78, true],
+			[Vector2(-19.4, 8.6),  true,  0.86, true],
+			[Vector2(-17.8, 8.9),  false, 0.72, false],
+			[Vector2(-22.4, 16.5), false, 0.84, false],
+			[Vector2(-20.8, 17.8), true,  0.88, true],
+		]
+		for li in range(lily_specs.size()):
+			var ls: Array = lily_specs[li]
+			var lxz: Vector2 = ls[0]
+			var ltex: Texture2D = pad_b if bool(ls[1]) else pad_a
+			var lsp := Sprite3D.new()
+			lsp.name = "PondLilyPad_%d" % li
+			lsp.texture = ltex
+			lsp.pixel_size = float(ls[2]) / maxf(1.0, float(ltex.get_height()))
+			lsp.centered = true
+			lsp.flip_h = bool(ls[3])
+			lsp.rotation_degrees = Vector3(-86.0, float(li * 37), 0.0)
+			lsp.position = Vector3(lxz.x, -0.495, lxz.y)
+			lsp.shaded = true
+			lsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			lsp.alpha_scissor_threshold = 0.40
+			lsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			lsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			props_root.add_child(lsp)
+			_lily_pad_nodes.append({"node": lsp, "base_y": -0.495, "phase": float(li) * 1.15})
+
+	# 3. Forest Squirrels nibbling acorns near prominent central woodland tree trunks -> scamper up the bark when player approaches!
+	var sq_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-squirrel-sheet.png")
+	if sq_tex != null:
+		var squirrel_trees: Array = []
+		for t_val in _timber_trees.values():
+			var txz_c: Vector2 = t_val.get("pos_xz", Vector2.ZERO)
+			if txz_c.y >= -18.0 and txz_c.y <= 22.0 and absf(txz_c.x) <= 22.0:
+				var far_enough := true
+				for prev_st in squirrel_trees:
+					if txz_c.distance_to(prev_st[0]) < 12.0:
+						far_enough = false; break
+				if far_enough:
+					squirrel_trees.append([txz_c, txz_c + Vector2(1.15, 0.65)])
+					if squirrel_trees.size() >= 3:
+						break
+		if squirrel_trees.is_empty():
+			squirrel_trees = [[Vector2(-7.8, 22.0), Vector2(-6.65, 22.65)]]
+		for si in range(squirrel_trees.size()):
+			var st_pair: Array = squirrel_trees[si]
+			var tree_xz: Vector2 = st_pair[0]
+			var forage_xz: Vector2 = st_pair[1]
+			var fy := _sample_ground_y(forage_xz.x, forage_xz.y)
+			var ssp := Sprite3D.new()
+			ssp.name = "ForestSquirrel_%d" % si
+			ssp.texture = sq_tex
+			ssp.region_enabled = true
+			ssp.region_rect = Rect2(0.0, 0.0, 192.0, 160.0)
+			ssp.centered = false
+			ssp.pixel_size = 0.54 / 160.0
+			ssp.offset = Vector2(-96.0, 0.0)
+			ssp.position = Vector3(forage_xz.x, fy - 0.02, forage_xz.y)
+			ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			ssp.flip_h = (tree_xz.x < forage_xz.x)
+			ssp.shaded = true
+			ssp.double_sided = true
+			ssp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			ssp.alpha_scissor_threshold = 0.40
+			ssp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			ssp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			props_root.add_child(ssp)
+			_ambient_squirrels.append({
+				"sprite": ssp,
+				"tree_xz": tree_xz,
+				"forage_xz": forage_xz,
+				"state": "nibble",
+				"timer": randf_range(0.0, 2.0),
+				"climb_h": 0.0,
+				"phase": float(si) * 2.1,
+			})

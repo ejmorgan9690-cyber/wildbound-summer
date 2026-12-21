@@ -480,6 +480,58 @@ func _build_r2_river_and_bridge() -> void:
 			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			br_root.add_child(post)
 
+			# Mount 4 sculpted wrought-iron glowing Bridge Lanterns atop the 4 corner bridge posts (lit at Dusk/Night/Storm!)
+			if pi == 0 or pi == post_ts.size() - 1:
+				var lan_root := Node3D.new()
+				lan_root.name = "BridgeLantern_%s_%d" % ["N" if rz < 0.0 else "S", pi]
+				lan_root.position = Vector3(px, py + 1.08, rz)
+				br_root.add_child(lan_root)
+				var iron_mat := StandardMaterial3D.new()
+				iron_mat.albedo_color = Color(0.16, 0.17, 0.19)
+				iron_mat.roughness = 0.72
+				iron_mat.metallic = 0.35
+				var lbase := MeshInstance3D.new()
+				var lbm := BoxMesh.new(); lbm.size = Vector3(0.26, 0.06, 0.26)
+				lbase.mesh = lbm; lbase.material_override = iron_mat; lbase.position = Vector3(0, -0.10, 0)
+				lan_root.add_child(lbase)
+				var lcap := MeshInstance3D.new()
+				var lcm := CylinderMesh.new(); lcm.top_radius = 0.04; lcm.bottom_radius = 0.19; lcm.height = 0.14; lcm.radial_segments = 4
+				lcap.mesh = lcm; lcap.material_override = iron_mat; lcap.position = Vector3(0, 0.22, 0); lcap.rotation_degrees.y = 45.0
+				lan_root.add_child(lcap)
+				var lglass := MeshInstance3D.new()
+				var lgm := BoxMesh.new(); lgm.size = Vector3(0.18, 0.24, 0.18)
+				var gmat := StandardMaterial3D.new()
+				gmat.albedo_color = Color(1.0, 0.86, 0.56, 0.88)
+				gmat.emission_enabled = true
+				gmat.emission = Color(1.0, 0.72, 0.30)
+				gmat.emission_energy_multiplier = 0.45
+				gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				lglass.mesh = lgm; lglass.material_override = gmat; lglass.position = Vector3(0, 0.05, 0)
+				lan_root.add_child(lglass)
+				var halo := _create_soft_lantern_glow_sprite(lan_root, Vector3(0, 0.08, 0), 0.92)
+				halo.visible = false
+				var play_cam := get_node_or_null("GameplayCamera") as Camera3D
+				var lfire := StorybookFireScript.create("lantern", 0.72, 0.0, play_cam)
+				lfire.position = Vector3(0, 0.05, 0.12)
+				lfire.visible = false
+				lan_root.add_child(lfire)
+				var lt := OmniLight3D.new()
+				lt.light_color = Color(1.0, 0.74, 0.36)
+				lt.light_energy = 0.0
+				lt.omni_range = 7.2
+				lt.omni_attenuation = 1.65
+				lt.position = Vector3(0, 0.15, 0)
+				lan_root.add_child(lt)
+				_street_lamps.append({
+					"node": lan_root,
+					"light": lt,
+					"halo": halo,
+					"fire": lfire,
+					"dusk_e": 1.45,
+					"night_e": 2.65,
+					"phase": float(pi) * 1.4 + (0.7 if rz > 0.0 else 0.0),
+				})
+
 			if pi < post_ts.size() - 1:
 				var nt: float = post_ts[pi + 1]
 				var nx := lerpf(-half_span - 0.35, half_span + 0.35, nt)
@@ -541,6 +593,7 @@ func _populate_zone_content() -> void:
 	_spawn_r2_tall_grass_glades()
 	_spawn_r2_forest_floor_details()
 	_init_r2_ambient_wildlife()
+	_spawn_r2_world_vignettes()
 	_cache_occluders_and_lamps()
 	_build_zone_pathfinder()
 
@@ -1543,3 +1596,84 @@ func _init_r2_ambient_wildlife() -> void:
 		Vector2(-8.0, 23.5),
 	]
 	_init_route_woodland_fauna(r2_rabbits, r2_deer, r2_bears, r2_wolves)
+
+func _spawn_r2_world_vignettes() -> void:
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	# 1. Lily Pads & Blooming Water Lilies tucked into quiet Willowmist River eddies (clear of bridge & Hal's bobber!)
+	var pad_a := GameState.load_crisp_tex("res://assets/sprites/prop-lily-pad-a.png")
+	var pad_b := GameState.load_crisp_tex("res://assets/sprites/prop-lily-pad-bloom.png")
+	if pad_a != null and pad_b != null:
+		var r2_lilies: Array = [
+			[-19.5, -2.0, true,  0.88, false],
+			[-18.0, -2.1, false, 0.74, true],
+			[10.8,  -1.9, true,  0.86, true],
+			[12.2,  -1.8, false, 0.72, false],
+			[21.4,   1.9, true,  0.90, false],
+		]
+		for li in range(r2_lilies.size()):
+			var ls: Array = r2_lilies[li]
+			var lx: float = float(ls[0])
+			var lz: float = _r2_river_z_at(lx) + float(ls[1])
+			var ltex: Texture2D = pad_b if bool(ls[2]) else pad_a
+			var lsp := Sprite3D.new()
+			lsp.name = "R2RiverLilyPad_%d" % li
+			lsp.texture = ltex
+			lsp.pixel_size = float(ls[3]) / maxf(1.0, float(ltex.get_height()))
+			lsp.centered = true
+			lsp.flip_h = bool(ls[4])
+			lsp.rotation_degrees = Vector3(-86.0, float(li * 41), 0.0)
+			lsp.position = Vector3(lx, -0.495, lz)
+			lsp.shaded = true
+			lsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			lsp.alpha_scissor_threshold = 0.40
+			lsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			lsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			props_root.add_child(lsp)
+			_lily_pad_nodes.append({"node": lsp, "base_y": -0.495, "phase": float(li) * 1.35})
+
+	# 2. Sunning River Turtles basking along Willowmist River's sunny banks (stay calm if sneaking, dive plop if approached fast!)
+	var tur_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-river-turtle-sheet.png")
+	if tur_tex != null:
+		var turtle_specs: Array = [
+			{"x": -14.2, "side": -1.0},
+			{"x": 12.8,  "side": -1.0},
+			{"x": 23.6,  "side": 1.0},
+		]
+		for ti in range(turtle_specs.size()):
+			var tx: float = float(turtle_specs[ti]["x"])
+			var side: float = float(turtle_specs[ti]["side"])
+			var rz: float = _r2_river_z_at(tx)
+			var bank_z: float = rz + side * 4.15
+			var bank_y: float = maxf(-0.18, _sample_ground_y(tx, bank_z))
+			var water_pos := Vector3(tx + (0.85 if side < 0.0 else -0.85), -0.52, rz + side * 1.15)
+			var bank_pos := Vector3(tx, bank_y, bank_z)
+			var tsp := Sprite3D.new()
+			tsp.name = "RiverTurtle_%d" % ti
+			tsp.texture = tur_tex
+			tsp.region_enabled = true
+			tsp.region_rect = Rect2(0.0, 0.0, 192.0, 160.0)
+			tsp.centered = false
+			tsp.pixel_size = 0.62 / 160.0
+			tsp.offset = Vector2(-96.0, 0.0)
+			tsp.position = bank_pos + Vector3(0.0, -0.02, 0.0)
+			tsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			tsp.flip_h = (water_pos.x < tx)
+			tsp.shaded = true
+			tsp.double_sided = true
+			tsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			tsp.alpha_scissor_threshold = 0.40
+			tsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			tsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			props_root.add_child(tsp)
+			_ambient_turtles.append({
+				"sprite": tsp,
+				"bank_pos": bank_pos,
+				"water_pos": water_pos,
+				"state": "sunning",
+				"timer": 0.0,
+				"dive_t": 0.0,
+				"phase": float(ti) * 1.8,
+			})
