@@ -110,6 +110,9 @@ func build_from_scene(village_root: Node3D) -> void:
 	# 4. Ensure all 11 building doorstep exits, bench fronts & North Trailhead are guaranteed walkable!
 	for d in GameState.BUILDING_DOORS:
 		_unblock_circle(d["exit_xz"], 0.85)
+	# Open wide east+south entrance apron right in front of Sunmeadow Red Barn's double doors so approaching from east walks straight in!
+	_unblock_circle(Vector2(-15.1, 23.6), 1.35)
+	_unblock_circle(Vector2(-14.1, 22.7), 1.30)
 	for b in GameState.FOUNTAIN_BENCHES:
 		_unblock_circle(b["front_xz"], 0.75)
 	_unblock_circle(Vector2(-0.2, -36.8), 2.5)

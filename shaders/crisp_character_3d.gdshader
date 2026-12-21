@@ -6,8 +6,8 @@ render_mode cull_disabled, depth_draw_opaque, diffuse_burley, specular_schlick_g
 
 uniform sampler2D sprite_tex : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 sprite_tint : source_color = vec3(1.0, 0.96, 0.89);
-uniform float sharpen_strength = 0.52;
-uniform float mip_bias = -0.35;
+uniform float sharpen_strength = 0.65;
+uniform float mip_bias = -0.65;
 
 vec3 srgb2lin(vec3 c) {
 	return pow(max(c, vec3(0.0)), vec3(2.2));

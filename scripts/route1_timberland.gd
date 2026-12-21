@@ -621,34 +621,6 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	_spawn_r1_prop_sprite(props_root, "ClearingWoodpile", "res://assets/sprites/prop-woodpile.png", _ensure_r1_off_road(Vector2(10.6, -1.0), 0.85), 1.45, false, 0.72, -0.10)
 	_spawn_r1_prop_sprite(props_root, "PierMooringStone", "res://assets/sprites/prop-mooring-stone.png", _ensure_r1_off_road(Vector2(-10.8, 17.5), 0.75), 1.05, false, 0.45, -0.08)
 
-	# Cozy woodland folding camp chair tucked beside the clean dirt crossroads (fits the wild woods — zero city park benches!)
-	var bench_xz := Vector2(3.15, -3.35)
-	var b_gy := _sample_ground_y(bench_xz.x, bench_xz.y)
-	_spawn_r1_prop_sprite(props_root, "ClearingBench", "res://assets/sprites/prop-camp-chair.png", bench_xz, 1.66, false, 0.48, -0.06)
-	var b_front_xz := bench_xz + Vector2(0.0, 1.25)
-	var b_seat_pos := Vector3(bench_xz.x, b_gy - 0.14, bench_xz.y + 0.12)
-	var b_wk_pos := Vector3(bench_xz.x + 1.35, b_gy + 0.04, bench_xz.y + 0.65)
-	player.interactables.append({
-		"kind": "bench",
-		"id": "r1_clearing_bench",
-		"label": "Rest in Camp Chair",
-		"pos_xz": bench_xz,
-		"walk_xz": b_front_xz,
-		"ring_xz": bench_xz,
-		"click_radius": 1.55,
-		"bench_data": {
-			"id": "r1_clearing_bench",
-			"name": "Trailside Camp Chair",
-			"seat_label": "Camp Chair",
-			"pos_xz": bench_xz,
-			"front_xz": b_front_xz,
-			"face_dir": "down",
-			"seat_player": b_seat_pos,
-			"seat_wk": b_wk_pos,
-			"wk_stand": b_wk_pos,
-		},
-	})
-
 	# Lived-In Woodland Scenery Landmarks across Whispering Timberland (Broken Cart & Lakeside Fish Rack — Stone Shrines reserved for future quests!)
 	var r1_cart_xz := _ensure_r1_off_road(Vector2(-20.4, 26.8), 1.6)
 	_spawn_scenery_landmark(
@@ -1666,6 +1638,8 @@ func _spawn_r1_forest_floor_details() -> void:
 		var rz := rng.randf_range(-40.5, 40.5)
 		if _pond_norm_dist(rx, rz) < 1.12:
 			continue
+		if Vector2(rx, rz).distance_to(Vector2(-12.55, 17.60)) < 2.8:
+			continue
 		var spc := _sample_r1_splat(rx, rz)
 		if spc.g > 0.16 or spc.r > 0.16 or Vector2(rx, rz).distance_to(R1_CAMP_CENTER) < R1_CAMP_CLEAR_R:
 			continue
@@ -1838,20 +1812,21 @@ func _spawn_r1_world_vignettes() -> void:
 	if props_root == null:
 		return
 
-	# 1. Moored Wooden Rowboat gently bobbing cleanly in deep Woodland Pond water beside the Pier!
+	# 1. Weathered Cedar Rowboat pulled naturally halfway onto the grassy shoreline south of the pier (stern in water, bow resting on the bank, moored to the shoreline bollard!)
 	var boat_tex := GameState.load_crisp_tex("res://assets/sprites/prop-pond-rowboat.png")
 	if boat_tex != null:
-		var boat_xz := Vector2(-14.35, 16.65)
+		var boat_xz := Vector2(-12.55, 17.60)
+		var boat_gy := _sample_ground_y(boat_xz.x, boat_xz.y)
 		var b_holder := Node3D.new()
 		b_holder.name = "PondMooredRowboat"
-		b_holder.position = Vector3(boat_xz.x, -0.50, boat_xz.y)
+		b_holder.position = Vector3(boat_xz.x, maxf(-0.34, boat_gy - 0.10), boat_xz.y)
 		props_root.add_child(b_holder)
 		var bsp := Sprite3D.new()
 		bsp.texture = boat_tex
-		bsp.pixel_size = 1.62 / maxf(1.0, float(boat_tex.get_height()))
+		bsp.pixel_size = 1.66 / maxf(1.0, float(boat_tex.get_height()))
 		bsp.centered = true
-		bsp.rotation_degrees = Vector3(-28.0, 0.0, 0.0)
-		bsp.position = Vector3(0.0, 0.28, 0.0)
+		bsp.rotation_degrees = Vector3(-26.0, 0.0, 7.5)
+		bsp.position = Vector3(0.0, 0.30, 0.0)
 		bsp.shaded = true
 		bsp.double_sided = true
 		bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -1871,24 +1846,28 @@ func _spawn_r1_world_vignettes() -> void:
 		rope_mi.material_override = rmat
 		rope_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		props_root.add_child(rope_mi)
+		var post_xz := _ensure_r1_off_road(Vector2(-10.8, 17.5), 0.75)
+		var post_gy := _sample_ground_y(post_xz.x, post_xz.y)
 		_pond_rowboat = {
 			"node": b_holder,
 			"sprite": bsp,
-			"base_pos": Vector3(boat_xz.x, -0.50, boat_xz.y),
+			"base_pos": b_holder.position,
+			"base_rot_z": 7.5,
+			"beached": true,
 			"rope_mesh": rope_mesh,
-			"post_pos": Vector3(-13.30, -0.02, 15.65),
+			"post_pos": Vector3(post_xz.x, post_gy + 0.36, post_xz.y),
 		}
 		player.interactables.append({
 			"kind": "scenery",
 			"id": "r1_pond_rowboat",
-			"label": "Inspect Moored Wooden Rowboat",
+			"label": "Inspect Beached Wooden Rowboat",
 			"pos_xz": boat_xz,
-			"walk_xz": Vector2(-10.8, 16.8),
+			"walk_xz": Vector2(-10.6, 17.9),
 			"ring_xz": boat_xz,
 			"click_radius": 1.65,
 			"title": "Silas's Wooden Rowboat",
 			"lines": [
-				"A weathered cedar rowboat moored cleanly beside the timber pier — two carved oars sit tucked across the cross-benches, swaying gently on the pond ripples.",
+				"A weathered cedar rowboat hauled halfway up onto the grassy bank beside Woodland Pond, its bow line looped snugly around the mooring bollard.",
 			],
 		})
 

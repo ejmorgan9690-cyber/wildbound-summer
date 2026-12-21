@@ -31,6 +31,9 @@ const TEX_HARVEST_UP_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_u
 const TEX_HARVEST_DOWN := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_down.png"
 const TEX_HARVEST_DOWN_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_down_fg.png"
 const TEX_CAST_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_cast_fg.png"
+const TEX_PET_KNEEL := "res://assets/sprites/hero-male-1-pet.png"
+const PET_CELL_W := 256
+const PET_CELL_H := 320
 const CHOP_CELL_W := 620
 const CHOP_CELL_H := 440
 # Exact pixel-measured right-fist grip centers (dx from cell center, dy from cell bottom) from *_fg.png alpha centroids!
@@ -929,8 +932,9 @@ func set_petting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, phase: 
 		return
 	if target_pos != Vector3.ZERO:
 		_chop_tree_target = target_pos
-	# Frame 1 of TEX_HARVEST is the warm smiling bend-forward pose with hand reaching straight down to pat/rub!
-	var desired_f := 1
+	# Dedicated 2-frame kneeling petting sheet (hero-male-1-pet.png): head, torso & kneeling legs stay 100% still
+	# while ONLY his outstretched hand & forearm gently stroke the pet (zero awkward body bobbing or rocking!).
+	var desired_f := int(floor(phase * 3.2)) % 2
 	var changed := (not _is_petting) or (desired_f != _chop_frame_idx)
 	_is_petting = true
 	_is_fishing = false
@@ -940,10 +944,8 @@ func set_petting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, phase: 
 	_state = "Chop"
 	_chop_frame_idx = desired_f
 	if _sprite != null:
-		var pat_bob := sin(phase * 11.0) * 0.028
-		var dir_sign := -1.0 if (_get_swing_dir4() == "left") else 1.0
-		_sprite.position.y = -0.02 + pat_bob
-		_sprite.rotation_degrees.z = -dir_sign * (3.2 + sin(phase * 11.0) * 2.4)
+		_sprite.position.y = 0.0
+		_sprite.rotation_degrees.z = 0.0
 	if changed:
 		_apply_frame()
 
@@ -1113,8 +1115,8 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	# WOODCUTTING AXE, HARVESTING SICKLE & MINING PICKAXE MODE: Right-Hand Swing OR 8-Dir Backpack Carry
 	# ==========================================================================
 	if is_axe_mode:
-		var axe_grip_x := 170.0 if is_sickle_mode else (132.0 if is_pick_mode else 137.0)
-		var axe_grip_y := 140.0 if is_sickle_mode else (141.0 if is_pick_mode else 140.0)
+		var axe_grip_x := 148.0 if is_sickle_mode else (132.0 if is_pick_mode else 137.0)
+		var axe_grip_y := 112.0 if is_sickle_mode else (141.0 if is_pick_mode else 140.0)
 		var axe_scale := 0.35 if is_sickle_mode else (0.37 if is_pick_mode else 0.37)
 		if is_pick_mode:
 			if _active_pickaxe_id in ["earthshaker_pickaxe", "celestial_pickaxe"]:
@@ -1298,13 +1300,12 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 
 			if sdir == "up":
 				# Facing NORTH (back view): true 3D forward-North cleave straight into the tree trunk / rock ahead!
-				# Grip sits at the natural lower-handle base (114, 116) for ALL axes & pickaxes so the shaft NEVER stabs down past his elbow!
+				# Grip sits at the natural lower-handle base for ALL axes, pickaxes & sickles so the shaft NEVER sticks out past his fist!
 				var cup: Vector2 = CHOP_UP_FIST_PX[f_idx]
 				fist_x = cup.x * px_m
 				fist_y = cup.y * px_m
-				if not is_sickle_mode:
-					axe_grip_x = 114.0
-					axe_grip_y = 116.0
+				axe_grip_x = 128.0 if is_sickle_mode else 114.0
+				axe_grip_y = 92.0 if is_sickle_mode else 116.0
 				tool_flip = false
 				use_3d_plane = true
 				yaw_deg = 142.0 # Bold, wide 3/4 silhouette aiming North-Inward (-0.79 X, -0.62 Z) straight into target!
@@ -1331,9 +1332,8 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var cdn: Vector2 = CHOP_DOWN_FIST_PX[f_idx]
 				fist_x = cdn.x * px_m
 				fist_y = cdn.y * px_m
-				if not is_sickle_mode:
-					axe_grip_x = 114.0
-					axe_grip_y = 116.0
+				axe_grip_x = 128.0 if is_sickle_mode else 114.0
+				axe_grip_y = 92.0 if is_sickle_mode else 116.0
 				axe_scale *= 0.88
 				tool_flip = false
 				use_3d_plane = true
@@ -1358,51 +1358,35 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					swing_deg = lerpf(-72.0, -34.0, u3)
 			else:
 				# Facing EAST or WEST: crisp side-profile overhead-to-horizontal cleave with handle locked dead-center inside curled fist!
-				# For standing Fruit Tree Harvesting (_is_harvesting and _harvest_is_tree), orient sickle blade curving cleanly toward tree branches!
+				# Sickles share the exact same diagonal handle angle (+54 deg) as woodcutting axes, so keeping tool_flip = chop_left
+				# and matching the forearm chop arc keeps the handle 100% locked inside his hand (zero back-handle kick-up!).
 				var fpx: Vector2 = CHOP_FIST_PX[f_idx]
 				fist_x = (-fpx.x if chop_left else fpx.x) * px_m
 				fist_y = fpx.y * px_m
-				if _is_harvesting and _harvest_is_tree:
-					tool_flip = not chop_left
-					if f_idx == 0:
-						var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-						rot_z = lerpf(-148.0, -138.0, u0)
-					elif f_idx == 1:
-						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
-						rot_z = lerpf(-122.0, -96.0, ease(u1, 0.60))
-					elif f_idx == 2:
-						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
-						rot_z = lerpf(-155.0, -192.0, ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35))
-					else:
-						var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-						rot_z = lerpf(-186.0, -154.0, u3)
-					if chop_left:
-						rot_z = -rot_z
+				if f_idx == 0:
+					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
+					rot_z = lerpf(-10.0, 10.0, u0)
+					rot_y = lerpf(-4.0, 4.0, u0)
+				elif f_idx == 1:
+					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
+					var eu1 := ease(u1, 0.60)
+					rot_z = lerpf(24.0, 52.0, eu1)
+					rot_y = lerpf(4.0, 12.0, eu1)
+					rot_x = 0.0
+				elif f_idx == 2:
+					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
+					var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
+					rot_z = lerpf(-22.0, -58.0, snap)
+					rot_y = lerpf(-4.0, -12.0, snap)
+					rot_x = 0.0
 				else:
-					if f_idx == 0:
-						var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-						rot_z = lerpf(-10.0, 10.0, u0)
-						rot_y = lerpf(-4.0, 4.0, u0)
-					elif f_idx == 1:
-						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
-						var eu1 := ease(u1, 0.60)
-						rot_z = lerpf(24.0, 52.0, eu1)
-						rot_y = lerpf(4.0, 12.0, eu1)
-						rot_x = 0.0
-					elif f_idx == 2:
-						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
-						var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-						rot_z = lerpf(-22.0, -58.0, snap)
-						rot_y = lerpf(-4.0, -12.0, snap)
-						rot_x = 0.0
-					else:
-						var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-						rot_z = lerpf(-64.0, -82.0, u3)
-						rot_y = lerpf(-10.0, -4.0, u3)
-						rot_x = 0.0
-					if chop_left:
-						rot_z = -rot_z
-						rot_y = -rot_y
+					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
+					rot_z = lerpf(-64.0, -82.0, u3)
+					rot_y = lerpf(-10.0, -4.0, u3)
+					rot_x = 0.0
+				if chop_left:
+					rot_z = -rot_z
+					rot_y = -rot_y
 
 			if _preset_id != "hero-male-1":
 				# Anchor axe/pickaxe/tree-sickle grip near non-M1 hero's standing right hand so it never floats detached
@@ -1662,6 +1646,33 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 func _apply_frame() -> void:
 	if _sprite == null:
 		return
+
+	# Dedicated 2-Frame Kneeling & Hand-Petting Sprite Sheet (zero awkward torso bobbing!)
+	if _is_petting and _state != "Sit" and _preset_id == "hero-male-1":
+		var pet_tex := _get_tex(TEX_PET_KNEEL)
+		if pet_tex != null:
+			var pf_idx := clampi(_chop_frame_idx, 0, 1)
+			var face_left_p := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
+			var tw_p := maxf(1.0, float(pet_tex.get_width()))
+			var th_p := maxf(1.0, float(pet_tex.get_height()))
+			_sprite.region_enabled = true
+			_sprite.texture = pet_tex
+			_sprite.region_rect = Rect2(float(pf_idx * PET_CELL_W), 0.0, float(PET_CELL_W), float(PET_CELL_H))
+			_sprite.pixel_size = WORLD_STAND_H / float(PET_CELL_H)
+			_sprite.offset = Vector2(-float(PET_CELL_W) * 0.5, 0.0)
+			_sprite.flip_h = face_left_p
+			_sprite.position.y = 0.0
+			_sprite.rotation_degrees.z = 0.0
+			if _outfit_mat != null:
+				_outfit_mat.set_shader_parameter("sprite_tex", pet_tex)
+				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(pf_idx * PET_CELL_W) / tw_p, 0.0, float(PET_CELL_W) / tw_p, float(PET_CELL_H) / th_p))
+				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+			if _tool_sprite != null:
+				_tool_sprite.visible = false
+			if _east_fist_sprite != null:
+				_east_fist_sprite.visible = false
+			_update_rod_prestige_vfx(0.0)
+			return
 
 	# Dedicated 4-Directional Full-Body Harvesting (Low Botanical Reap) vs Woodcutting/Mining Chop Sheets!
 	if (_is_chopping or _is_harvesting or _is_mining or _is_petting or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":

@@ -1048,17 +1048,21 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 		"sunmeadow_barn":
 			var img := _set_backdrop_image("res://assets/interiors/int-barn-1f.jpg")
 			_add_room_perimeter_uv(0.38, 0.41, 0.62, 0.85, 0.42, 0.58, 0.06)
-			# Depth-sorted open red double barn doors + front timber stall walls & front stall pillars so horse & cow stand 100% INSIDE their stalls!
+			# Depth-sorted open red double barn doors + front & middle stall walls/posts so ALL 4 cows stand 100% INSIDE their stalls!
 			_add_foreground_cutout(img, 0.35, 0.64, 0.65, 0.94, 0.88, 6)
 			_add_foreground_cutout(img, 0.12, 0.675, 0.365, 0.89, 0.78, 6)
 			_add_foreground_cutout(img, 0.635, 0.675, 0.88, 0.89, 0.78, 6)
-			_add_foreground_cutout(img, 0.312, 0.505, 0.365, 0.725, 0.78, 4) # Left stall front-inner timber post
-			_add_foreground_cutout(img, 0.635, 0.505, 0.688, 0.725, 0.78, 4) # Right stall front-inner timber post
+			_add_foreground_cutout(img, 0.312, 0.505, 0.365, 0.725, 0.78, 4) # Front-left stall inner timber post
+			_add_foreground_cutout(img, 0.635, 0.505, 0.688, 0.725, 0.78, 4) # Front-right stall inner timber post
+			_add_foreground_cutout(img, 0.155, 0.488, 0.368, 0.562, 0.565, 4) # Middle-left stall front wooden partition & beam
+			_add_foreground_cutout(img, 0.632, 0.488, 0.845, 0.562, 0.565, 4) # Middle-right stall front wooden partition & beam
 
 			_register_exit_uv(0.50, 0.84, 0.50, 0.75)
-			# Naturally proportioned horse & dairy cow resting squarely on the golden straw INSIDE their stalls (zero indoor cutout chickens!)
-			_place_animal_uv("res://assets/sprites/prop-horse-25d.png", 0.258, 0.688, 1.38, false, "", "horse")
+			# Naturally proportioned dairy cows resting & grazing on golden straw inside ALL FOUR barn stalls!
+			_place_animal_uv("res://assets/sprites/prop-cow-stand-25d.png", 0.258, 0.686, 1.32, false, "res://assets/sprites/prop-cow-graze-25d.png", "cow")
 			_place_animal_uv("res://assets/sprites/prop-cow-stand-25d.png", 0.742, 0.686, 1.32, true, "res://assets/sprites/prop-cow-graze-25d.png", "cow")
+			_place_animal_uv("res://assets/sprites/prop-cow-stand-25d.png", 0.286, 0.522, 1.12, false, "res://assets/sprites/prop-cow-graze-25d.png", "cow")
+			_place_animal_uv("res://assets/sprites/prop-cow-stand-25d.png", 0.714, 0.522, 1.12, true, "res://assets/sprites/prop-cow-graze-25d.png", "cow")
 
 			var martha_uv := Vector2(0.50, 0.51)
 			_place_npc_uv("martha", "res://assets/sprites/npc_hd2d/npc-barn-martha.png", martha_uv.x, martha_uv.y, 2.08)
@@ -1071,7 +1075,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"click_radius": 1.6,
 				"speaker": "Barn Keeper Martha", "portrait": "res://assets/sprites/npc_hd2d/npc-barn-martha.png",
 				"lines": [
-					"Morning, dear! Milo's outside tending the cabbage rows and the hens, while I keep our mare Clover and our dairy cow Daisy fed and brushed in here.",
+					"Morning, dear! Milo's outside tending the cabbage rows and the hens, while I keep all four of our dairy cows — Daisy, Buttercup, Clover, and Maple — fed and brushed in their stalls.",
 					"If you see Barley loafing out by the barn yard, go give the old boy a pat — he'll roll right over for a belly rub!"
 				],
 			})

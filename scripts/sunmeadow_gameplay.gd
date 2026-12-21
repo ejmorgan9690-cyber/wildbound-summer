@@ -140,7 +140,7 @@ var _rain_ripple_timer: float = 0.45
 var _ambient_dragonflies: Array[Dictionary] = []
 var _village_pets: Array[Dictionary] = []
 var _active_pet_anim: Dictionary = {} # {"pet": Dictionary, "mode": "head"|"belly", "timer": float, "elapsed": float, "heart_t": float}
-var _rowan_stump_log: MeshInstance3D = null
+var _rowan_stump_log: Node3D = null
 var _split_log_pieces: Array[Dictionary] = []
 var _pond_rowboat: Dictionary = {}
 var _ambient_squirrels: Array[Dictionary] = []
@@ -3640,46 +3640,35 @@ func _spawn_village_npcs() -> void:
 						bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 						bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 						blk.add_child(bsp)
-					# Upright firewood round perched cleanly on top of the flat chopping stump (splits into two tumbling log halves on each axe strike!)
-					var lmi := MeshInstance3D.new()
-					lmi.name = "UprightSplitLog"
-					var lcyl := CylinderMesh.new()
-					lcyl.top_radius = 0.125
-					lcyl.bottom_radius = 0.135
-					lcyl.height = 0.38
-					lcyl.radial_segments = 12
-					lmi.mesh = lcyl
-					var lmat := StandardMaterial3D.new()
-					lmat.albedo_color = Color(0.54, 0.35, 0.19)
-					lmat.roughness = 0.90
-					lmi.material_override = lmat
-					lmi.position = Vector3(0.01, 0.72, 0.10)
-					lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-					# Bright cream cut-wood top face so the upright log reads unmistakably against the dark stump!
-					var top_cap := MeshInstance3D.new()
-					var tcyl := CylinderMesh.new()
-					tcyl.top_radius = 0.115
-					tcyl.bottom_radius = 0.115
-					tcyl.height = 0.025
-					tcyl.radial_segments = 12
-					top_cap.mesh = tcyl
-					var tmat := StandardMaterial3D.new()
-					tmat.albedo_color = Color(0.84, 0.68, 0.44)
-					tmat.roughness = 0.85
-					top_cap.material_override = tmat
-					top_cap.position = Vector3(0.0, 0.19, 0.0)
-					lmi.add_child(top_cap)
-					blk.add_child(lmi)
-					_rowan_stump_log = lmi
-				holder.position = Vector3(18.54, _sample_ground_y(18.54, 20.16), 20.16)
-				inter_entry["pos_xz"] = Vector2(18.54, 20.16)
-				inter_entry["ring_xz"] = Vector2(18.54, 20.16)
-				inter_entry["walk_xz"] = Vector2(18.54, 21.60)
+					# Hand-painted upright oak firewood round perched DEAD-CENTER on top of the flat chopping stump (splits into 2 hand-painted tumbling halves on each axe strike!)
+					var ltex := GameState.load_crisp_tex("res://assets/sprites/prop-split-log-upright.png")
+					if ltex != null:
+						var lsp := Sprite3D.new()
+						lsp.name = "UprightSplitLog"
+						lsp.texture = ltex
+						lsp.pixel_size = 0.44 / maxf(1.0, float(ltex.get_height()))
+						lsp.centered = false
+						lsp.offset = Vector2(-float(ltex.get_width()) * 0.5, 0.0)
+						lsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+						# Centered squarely in the middle of prop-wild-stump.png's flat cut top!
+						lsp.position = Vector3(-0.01, 0.39, 0.03)
+						lsp.shaded = true
+						lsp.double_sided = true
+						lsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+						lsp.alpha_scissor_threshold = 0.42
+						lsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						lsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+						blk.add_child(lsp)
+						_rowan_stump_log = lsp
+				holder.position = Vector3(18.68, _sample_ground_y(18.68, 20.24), 20.24)
+				inter_entry["pos_xz"] = Vector2(18.68, 20.24)
+				inter_entry["ring_xz"] = Vector2(18.68, 20.24)
+				inter_entry["walk_xz"] = Vector2(18.68, 21.64)
 				routine_stages = [
-					{"kind": "action", "action_id": "chop", "tex_key": "chop", "frames": 4, "height_mult": 1.125, "flip_h": false, "dur_min": 18.0, "dur_max": 28.0, "fx_xz": Vector2(18.02, 20.32)},
+					{"kind": "action", "action_id": "chop", "tex_key": "chop", "frames": 4, "height_mult": 1.125, "flip_h": false, "dur_min": 18.0, "dur_max": 28.0, "fx_xz": Vector2(18.00, 20.32)},
 					{"kind": "walk", "path": [Vector2(19.65, 19.05)], "speed": 1.32},
 					{"kind": "action", "action_id": "inspect", "face_dir": "up_right", "alt_dir": "right", "dur_min": 12.0, "dur_max": 18.0},
-					{"kind": "walk", "path": [Vector2(18.54, 20.16)], "speed": 1.32},
+					{"kind": "walk", "path": [Vector2(18.68, 20.24)], "speed": 1.32},
 				]
 			"baker_talia":
 				stationary = false
@@ -5914,25 +5903,28 @@ func _update_stage_routine(ag: Dictionary, ag_idx: int, delta: float, t: float) 
 					_rowan_stump_log.visible = false
 				if int(ag.get("action_last_pulse", -1)) != c_num:
 					ag["action_last_pulse"] = c_num
-					# Launch two real tumbling split firewood halves off the chopping block!
+					# Launch two hand-painted tumbling split firewood halves off the chopping block!
+					var half_tex := GameState.load_crisp_tex("res://assets/sprites/prop-split-log-half.png")
 					for h_sign: float in [-1.0, 1.0]:
-						var hmi := MeshInstance3D.new()
-						var hbm := BoxMesh.new()
-						hbm.size = Vector3(0.11, 0.32, 0.16)
-						hmi.mesh = hbm
-						var hmat := StandardMaterial3D.new()
-						hmat.albedo_color = Color(0.76, 0.56, 0.34, 1.0)
-						hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-						hmat.roughness = 0.85
-						hmi.material_override = hmat
-						hmi.position = Vector3(fx_xz.x + h_sign * 0.08, fx_gy + 0.56, fx_xz.y + 0.08)
-						hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-						add_child(hmi)
+						var hsp := Sprite3D.new()
+						hsp.texture = half_tex
+						if half_tex != null:
+							hsp.pixel_size = 0.22 / maxf(1.0, float(half_tex.get_height()))
+						hsp.centered = true
+						hsp.flip_h = (h_sign < 0.0)
+						hsp.shaded = true
+						hsp.double_sided = true
+						hsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+						hsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						hsp.position = Vector3(fx_xz.x + h_sign * 0.10, fx_gy + 0.62, fx_xz.y + 0.08)
+						hsp.rotation_degrees = Vector3(-18.0, 0.0, h_sign * 14.0)
+						hsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+						add_child(hsp)
 						_split_log_pieces.append({
-							"node": hmi, "mat": hmat,
-							"vel": Vector3(h_sign * randf_range(1.15, 1.55), randf_range(1.65, 2.25), randf_range(0.25, 0.75)),
-							"rot_v": Vector3(randf_range(-6.0, 6.0), randf_range(-5.0, 5.0), -h_sign * randf_range(7.0, 11.0)),
-							"floor_y": fx_gy + 0.07, "life": 1.65, "max_life": 1.65,
+							"node": hsp, "mat": null,
+							"vel": Vector3(h_sign * randf_range(1.10, 1.48), randf_range(1.65, 2.20), randf_range(0.22, 0.68)),
+							"rot_v": Vector3(0.0, 0.0, -h_sign * randf_range(5.5, 8.8)),
+							"floor_y": fx_gy + 0.14, "life": 1.65, "max_life": 1.65,
 						})
 					for _k in range(5):
 						_spawn_micro_particle(
@@ -9522,7 +9514,7 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 			var home: Vector2 = deer_homes[di]
 			var gy := _sample_ground_y(home.x, home.y)
 
-			# Weighted hunting rarity roll (~65% Doe, ~30% Buck, ~5% Ultra-Rare Ghost-White Crown Stag)
+			# Equal Doe & Buck rarity (~47.5% Doe, ~47.5% Buck), with ONLY the giant Ghost-White Crown Stag rare (~5%)!
 			# On Route 1 (testing showcase): guarantee 1 Doe, 1 Buck, and 1 Ghost-White Crown Stag so all 3 tiers are inspectable!
 			var variant := "doe"
 			if z_id == "route1_timberland" and di == 0:
@@ -9535,7 +9527,7 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 				var r_tier := rarity_rng.randf()
 				if r_tier < 0.05:
 					variant = "ghost_stag"
-				elif r_tier < 0.35:
+				elif r_tier < 0.525:
 					variant = "buck"
 				else:
 					variant = "doe"
@@ -10330,7 +10322,7 @@ func _init_world_life_atmosphere() -> void:
 				"id": "village_porch_cat",
 				"label": "Pet Cinnamon the Bakery Cat",
 				"pos_xz": cat_xz,
-				"walk_xz": Vector2(17.95, 1.35),
+				"walk_xz": Vector2(17.92, 0.36),
 				"ring_xz": cat_xz,
 				"click_radius": 1.25,
 			})
@@ -10362,7 +10354,7 @@ func _init_world_life_atmosphere() -> void:
 				"id": "village_barn_dog",
 				"label": "Pat Barley's Head",
 				"pos_xz": dog_xz,
-				"walk_xz": Vector2(-13.10, 24.30),
+				"walk_xz": Vector2(-13.18, 24.34),
 				"ring_xz": dog_xz,
 				"click_radius": 1.35,
 			}
@@ -10622,53 +10614,64 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 		var bsp: Sprite3D = _pond_rowboat.get("sprite", null)
 		if bn != null and is_instance_valid(bn) and bsp != null:
 			var bp: Vector3 = _pond_rowboat["base_pos"]
-			bn.position = bp + Vector3(sin(t * 0.75) * 0.06, sin(t * 1.35) * 0.032, cos(t * 0.65) * 0.05)
-			bsp.rotation_degrees.z = sin(t * 1.15 + 0.5) * 2.2
+			var is_beached := bool(_pond_rowboat.get("beached", false))
+			var base_rz := float(_pond_rowboat.get("base_rot_z", 0.0))
+			if is_beached:
+				# Half-beached boat rests firmly on the grassy shore with only a tiny subtle water-lap rock at the stern (zero grass sliding!)
+				bn.position = bp + Vector3(0.0, sin(t * 1.20) * 0.006, 0.0)
+				bsp.rotation_degrees.z = base_rz + sin(t * 1.15 + 0.5) * 0.45
+			else:
+				bn.position = bp + Vector3(sin(t * 0.75) * 0.06, sin(t * 1.35) * 0.032, cos(t * 0.65) * 0.05)
+				bsp.rotation_degrees.z = base_rz + sin(t * 1.15 + 0.5) * 2.2
 			var rm: ImmediateMesh = _pond_rowboat.get("rope_mesh", null)
 			if rm != null:
 				rm.clear_surfaces()
 				var p0: Vector3 = _pond_rowboat["post_pos"]
-				var p1: Vector3 = bn.position + Vector3(0.55, 0.24, -0.18)
+				var p1: Vector3 = bn.position + (Vector3(0.68, 0.22, -0.06) if is_beached else Vector3(0.55, 0.24, -0.18))
 				rm.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 				var up_w := Vector3(0.0, 0.022, 0.0)
 				for seg in range(6):
 					var f0 := float(seg) / 6.0
 					var f1 := float(seg + 1) / 6.0
-					var a := p0.lerp(p1, f0) - Vector3(0, sin(f0 * PI) * 0.12, 0)
-					var b := p0.lerp(p1, f1) - Vector3(0, sin(f1 * PI) * 0.12, 0)
+					var a := p0.lerp(p1, f0) - Vector3(0, sin(f0 * PI) * 0.09, 0)
+					var b := p0.lerp(p1, f1) - Vector3(0, sin(f1 * PI) * 0.09, 0)
 					rm.surface_add_vertex(a - up_w); rm.surface_add_vertex(b - up_w); rm.surface_add_vertex(b + up_w)
 					rm.surface_add_vertex(a - up_w); rm.surface_add_vertex(b + up_w); rm.surface_add_vertex(a + up_w)
 				rm.surface_end()
 
-	# 7b. Update Rowan's Tumbling Split Firewood Halves!
+	# 7b. Update Rowan's Tumbling Hand-Painted Split Firewood Halves!
 	var sl_idx := _split_log_pieces.size() - 1
 	while sl_idx >= 0:
 		var spc: Dictionary = _split_log_pieces[sl_idx]
-		var hmi: MeshInstance3D = spc["node"]
-		var hmat: StandardMaterial3D = spc["mat"]
+		var hnode: Node3D = spc["node"]
+		var hmat: StandardMaterial3D = spc.get("mat", null)
 		var lf := float(spc["life"]) - delta
 		spc["life"] = lf
-		if lf <= 0.0 or hmi == null or not is_instance_valid(hmi):
-			if hmi != null and is_instance_valid(hmi):
-				hmi.queue_free()
+		if lf <= 0.0 or hnode == null or not is_instance_valid(hnode):
+			if hnode != null and is_instance_valid(hnode):
+				hnode.queue_free()
 			_split_log_pieces.remove_at(sl_idx)
 		else:
 			var vel: Vector3 = spc["vel"]
 			var rv: Vector3 = spc["rot_v"]
 			var fy := float(spc["floor_y"])
 			vel.y -= 9.8 * delta
-			hmi.position += vel * delta
-			if hmi.position.y <= fy:
-				hmi.position.y = fy
+			hnode.position += vel * delta
+			if hnode.position.y <= fy:
+				hnode.position.y = fy
 				vel.x *= 0.65
 				vel.z *= 0.65
 				vel.y = -vel.y * 0.25 if absf(vel.y) > 0.65 else 0.0
 				rv *= 0.72
 			spc["vel"] = vel
 			spc["rot_v"] = rv
-			hmi.rotation += rv * delta
-			if lf < 0.45 and hmat != null:
-				hmat.albedo_color.a = clampf(lf / 0.45, 0.0, 1.0)
+			hnode.rotation += rv * delta
+			if lf < 0.45:
+				var alpha_f := clampf(lf / 0.45, 0.0, 1.0)
+				if hmat != null:
+					hmat.albedo_color.a = alpha_f
+				elif hnode is Sprite3D:
+					(hnode as Sprite3D).modulate.a = alpha_f
 		sl_idx -= 1
 
 	# 7c. Active Hero Petting / Belly-Rub Bending Animation + Floating Warm Hearts!

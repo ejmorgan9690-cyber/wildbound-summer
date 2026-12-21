@@ -1010,7 +1010,7 @@ const BUILDING_DOORS: Array[Dictionary] = [
 	{"id": "orin_cottage", "name": "Keeper Orin's Lore Cottage", "door_xz": Vector2(24.15, -15.10), "door_y": 1.52, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(24.3, -13.1)},
 	{"id": "fern_cottage", "name": "Herbalist Fern's Cottage", "door_xz": Vector2(32.55, -6.55), "door_y": 1.50, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(32.2, -4.6)},
 	{"id": "pip_cottage", "name": "Miller Pip's Cottage", "door_xz": Vector2(31.85, 5.50), "door_y": 1.38, "door_w": 1.30, "door_h": 2.05, "exit_xz": Vector2(31.2, 6.5)},
-	{"id": "sunmeadow_barn", "name": "Sunmeadow Red Barn", "door_xz": Vector2(-16.1, 22.0), "door_y": 1.55, "door_w": 2.20, "door_h": 2.50, "exit_xz": Vector2(-15.3, 24.0)},
+	{"id": "sunmeadow_barn", "name": "Sunmeadow Red Barn", "door_xz": Vector2(-16.1, 22.0), "door_y": 1.55, "door_w": 2.20, "door_h": 2.50, "exit_xz": Vector2(-14.6, 23.6)},
 ]
 
 # Fountain benches around the Central Fountain (hero sits cleanly facing INWARD; Wildkin lounges & animates naturally beside the bench!)

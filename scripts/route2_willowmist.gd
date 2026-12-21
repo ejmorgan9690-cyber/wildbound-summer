@@ -1417,7 +1417,8 @@ func _spawn_r2_forest_floor_details() -> void:
 		["res://assets/sprites/prop-wild-stump.png",      Vector2(14.5, -18.5),  1.10, false, 0.50],
 		["res://assets/sprites/prop-wild-stump.png",      Vector2(-26.5, 4.5),   1.12, true,  0.50],
 		["res://assets/sprites/prop-mossy-stones.png",    Vector2(11.8, 13.8),   1.15, false, 0.55],
-		["res://assets/sprites/prop-mossy-stones.png",    Vector2(-11.2, -10.2), 1.12, true,  0.55],
+		# Positioned cleanly ~3m to the LEFT of R2HalFishRack so zero rock sits beneath the hanging fish!
+		["res://assets/sprites/prop-mossy-stones.png",    Vector2(-14.8, -8.6),  1.08, true,  0.55],
 		["res://assets/sprites/prop-boulder.png",         Vector2(30.5, -24.5),  1.72, false, 0.78],
 		["res://assets/sprites/prop-boulder.png",         Vector2(-30.2, 27.5),  1.68, true,  0.76],
 	]
@@ -1439,11 +1440,15 @@ func _spawn_r2_forest_floor_details() -> void:
 		["res://assets/sprites/prop-town-rock-a.png",       0.55, 0.78],
 		["res://assets/sprites/prop-town-rock-b.png",       0.55, 0.78],
 	]
+	var r2_fish_clear := _ensure_r2_off_road(Vector2(-10.5, -7.2), 1.25)
+	var r2_tent_clear := _ensure_r2_off_road(Vector2(-6.2, -8.6), 1.35)
 	_village_flower_spots.clear()
 	for i in range(150):
 		var rx := rng.randf_range(-40.0, 40.0)
 		var rz := rng.randf_range(-40.0, 40.0)
 		if _r2_river_dist_at(rx, rz) < 3.7:
+			continue
+		if Vector2(rx, rz).distance_to(r2_fish_clear) < 2.6 or Vector2(rx, rz).distance_to(r2_tent_clear) < 2.4:
 			continue
 		var spc := _sample_r2_splat(rx, rz)
 		if spc.g > 0.16 or spc.r > 0.16:
