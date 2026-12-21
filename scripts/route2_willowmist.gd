@@ -763,13 +763,21 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		]
 	)
 
-	# 6. Lived-In Willowmist Riverway Scenery Landmarks (Fish Rack near Hal, NW Mossy Stone Shrine, SE Broken Cart!)
+	# 6. Lived-In Willowmist Riverway Scenery Landmarks (Fish Rack & Solo Angler Tent near Hal, NW Mossy Stone Shrine, SE Broken Cart!)
 	var r2_fish_xz := _ensure_r2_off_road(Vector2(-10.5, -7.2), 1.25)
 	_spawn_scenery_landmark(
 		props_root, "R2HalFishRack", "res://assets/sprites/prop-fish-rack.png", r2_fish_xz, 1.90, true, 0.85, -0.06,
 		"r2_hal_fish_rack", "River Angler's Fish Rack",
 		[
 			"River Angler Hal's weathered timber drying rack along the Willowmist bank, freshly strung with silver trout and golden carp.",
+		]
+	)
+	var r2_solo_tent_xz := _ensure_r2_off_road(Vector2(-6.2, -8.6), 1.35)
+	_spawn_scenery_landmark(
+		props_root, "R2HalSoloTent", "res://assets/sprites/prop-solo-angler-tent.png", r2_solo_tent_xz, 2.12, false, 1.15, -0.06,
+		"r2_hal_solo_tent", "Angler Hal's Solo Tent",
+		[
+			"A compact single-person olive canvas pup-tent pitched quietly beside the Willowmist bank, with a neatly rolled wool blanket tucked inside.",
 		]
 	)
 	var r2_shrine_xz := _ensure_r2_off_road(Vector2(-26.5, -24.5), 1.8)
@@ -895,6 +903,7 @@ func _spawn_r2_ranger_npc() -> void:
 		"move_speed": 1.42,
 		"has_4dir": true,
 		"walk_tex": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-scout-lena.png"),
+		"walk_diag_tex": _load_npc_diag_walk_tex("res://assets/sprites/npc_hd2d/walk-scout-lena.png"),
 		"idle_tex": tex,
 		"interactable": inter_entry,
 		"state": "idle",
@@ -902,6 +911,7 @@ func _spawn_r2_ranger_npc() -> void:
 		"target": xz,
 		"walk_phase": 0.0,
 		"dir4": "down",
+		"dir8": "down",
 		"phase": 0.9,
 		"highlight_timer": 0.0,
 	})
@@ -922,10 +932,10 @@ func _spawn_r2_ranger_npc() -> void:
 	])
 
 	# Spawn NEW Fisherman character ("River Angler Hal") fishing peacefully right beside the Willowmist Wooden Bridge!
-	var hal_x := -7.2
+	var hal_x := -6.2
 	var hal_river_z := _r2_river_z_at(hal_x)
-	var hal_pos := Vector2(hal_x, hal_river_z - 3.65)
-	var hal_bobber := Vector3(hal_x + 3.05, -0.50, _r2_river_z_at(hal_x + 3.05) - 1.65)
+	var hal_pos := Vector2(hal_x, hal_river_z - 3.35)
+	var hal_bobber := Vector3(hal_x + 3.05, -0.50, _r2_river_z_at(hal_x + 3.05) - 0.85)
 	_spawn_river_angler_npc(npc_root, {
 		"id": "river_angler_hal",
 		"name": "River Angler Hal",

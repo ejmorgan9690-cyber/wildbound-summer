@@ -3576,12 +3576,15 @@ func _spawn_village_npcs() -> void:
 				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-farmhand-milo.png"
 				waypoints = [Vector2(-12.5, 19.6), Vector2(-7.8, 19.2), Vector2(-11.4, 17.8), Vector2(-14.2, 18.8)]
 
+		var walk_tex_loaded: Texture2D = GameState.load_crisp_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
+		var walk_diag_loaded: Texture2D = _load_npc_diag_walk_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
 		_npc_agents.append({
 			"id": str(nd["id"]),
 			"node": holder,
 			"sprite": sp,
 			"idle_tex": tex,
-			"walk_tex": GameState.load_crisp_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null,
+			"walk_tex": walk_tex_loaded,
+			"walk_diag_tex": walk_diag_loaded,
 			"height": float(nd["height"]),
 			"interactable": inter_entry,
 			"waypoints": waypoints,
@@ -3590,6 +3593,7 @@ func _spawn_village_npcs() -> void:
 			"move_speed": 1.45,
 			"walk_phase": 0.0,
 			"dir4": "down",
+			"dir8": "down",
 			"stationary": stationary,
 			"phase": randf_range(0.0, TAU),
 			"highlight_timer": 0.0,
@@ -3654,11 +3658,18 @@ func _build_barnaby_fishing_rig(parent: Node3D) -> void:
 	_barnaby_ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(_barnaby_ripple)
 
-func _spawn_river_angler_npc(npc_root: Node3D, cfg: Dictionary) -> void:
+func _load_npc_diag_walk_tex(walk_path: String) -> Texture2D:
+	if walk_path.is_empty() or not ("walk-" in walk_path):
+		return null
+	var diag_path := walk_path.replace("walk-", "walk_diag-")
+	return GameState.load_crisp_tex(diag_path)
+
+func _spawn_river_angler_npc(npc_root: Node3D, cfg: Dictionary) -> Dictionary:
 	if npc_root == null:
-		return
+		return {}
 	var xz: Vector2 = cfg["pos_xz"]
 	var tex := GameState.load_crisp_tex(str(cfg["sprite"]))
+	var flip_fish: bool = bool(cfg.get("flip_h", false))
 	var holder := Node3D.new()
 	holder.name = str(cfg["id"])
 	holder.position = Vector3(xz.x, _sample_ground_y(xz.x, xz.y), xz.y)
@@ -3672,7 +3683,8 @@ func _spawn_river_angler_npc(npc_root: Node3D, cfg: Dictionary) -> void:
 		sp.texture = tex
 		sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
 		sp.centered = false
-		sp.offset = Vector2(-foot_cx, 0.0)
+		sp.flip_h = flip_fish
+		sp.offset = Vector2(-(float(tex.get_width()) - foot_cx) if flip_fish else -foot_cx, 0.0)
 	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 	sp.position = Vector3(0.0, -0.04, 0.0)
 	sp.shaded = true
@@ -3717,25 +3729,33 @@ func _spawn_river_angler_npc(npc_root: Node3D, cfg: Dictionary) -> void:
 	}
 	player.interactables.append(inter_entry)
 
-	_npc_agents.append({
+	var walk_p := str(cfg.get("walk_sheet", ""))
+	var ag_entry := {
 		"id": str(cfg["id"]),
 		"node": holder,
 		"sprite": sp,
 		"mat": cmat,
-		"idle_tex": tex,
-		"walk_tex": null,
+		"idle_tex": GameState.load_crisp_tex(str(cfg.get("portrait", cfg["sprite"]))),
+		"fish_tex": tex,
+		"fish_foot_cx": foot_cx,
+		"fish_flip_h": flip_fish,
+		"tend_tex": GameState.load_crisp_tex(str(cfg.get("tend_sheet", ""))) if not str(cfg.get("tend_sheet", "")).is_empty() else null,
+		"walk_tex": GameState.load_crisp_tex(walk_p) if not walk_p.is_empty() else null,
+		"walk_diag_tex": _load_npc_diag_walk_tex(walk_p) if not walk_p.is_empty() else null,
 		"height": world_h,
 		"interactable": inter_entry,
 		"waypoints": [] as Array[Vector2],
 		"wp_idx": 0,
 		"wait_timer": 99.0,
-		"move_speed": 0.0,
+		"move_speed": float(cfg.get("move_speed", 1.32)),
 		"walk_phase": 0.0,
-		"dir4": "right",
-		"stationary": true,
-		"phase": 1.4,
+		"dir4": "left" if flip_fish else "right",
+		"dir8": "left" if flip_fish else "right",
+		"stationary": bool(cfg.get("stationary", true)),
+		"phase": float(cfg.get("phase", 1.4)),
 		"highlight_timer": 0.0,
-	})
+	}
+	_npc_agents.append(ag_entry)
 
 	# Build animated fishing line + bobbing red-and-white cork bobber + expanding water ripple!
 	var line_mesh := ImmediateMesh.new()
@@ -3784,8 +3804,10 @@ func _spawn_river_angler_npc(npc_root: Node3D, cfg: Dictionary) -> void:
 	ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	npc_root.add_child(ripple)
 
-	_extra_angler_rigs.append({
+	var rig_entry := {
+		"id": str(cfg["id"]),
 		"sprite": sp,
+		"line_mi": line_mi,
 		"line_mesh": line_mesh,
 		"bobber": bobber,
 		"ripple": ripple,
@@ -3793,29 +3815,64 @@ func _spawn_river_angler_npc(npc_root: Node3D, cfg: Dictionary) -> void:
 		"tip_dx_px": float(cfg.get("tip_x_px", 732.0)) - foot_cx,
 		"tip_from_bottom_px": float(tex.get_height() if tex != null else 480) - float(cfg.get("tip_y_px", 337.0)),
 		"phase": float(cfg.get("phase", 1.7)),
-	})
+		"active": true,
+	}
+	_extra_angler_rigs.append(rig_entry)
+	ag_entry["angler_rig"] = rig_entry
+	return ag_entry
 
 func _update_barnaby_fishing_rig(t: float) -> void:
 	for rig in _extra_angler_rigs:
 		var rsp: Sprite3D = rig["sprite"]
 		var rlm: ImmediateMesh = rig["line_mesh"]
+		var rlmi: MeshInstance3D = rig.get("line_mi", null)
 		var rbob: Node3D = rig["bobber"]
 		var rrip: MeshInstance3D = rig["ripple"]
 		if rsp == null or not is_instance_valid(rsp) or rlm == null or rbob == null:
 			continue
-		var rpx := rsp.pixel_size
-		var rtip_w := rsp.to_global(Vector3(float(rig["tip_dx_px"]) * rpx, float(rig["tip_from_bottom_px"]) * rpx, 0.0))
+		var is_act := bool(rig.get("active", true))
+		if rlmi != null and is_instance_valid(rlmi):
+			rlmi.visible = is_act
+		rbob.visible = is_act
+		if rrip != null and is_instance_valid(rrip):
+			rrip.visible = is_act
+		if not is_act:
+			continue
+
 		var rph := t + float(rig["phase"])
-		var rnib := maxf(0.0, sin(rph * 0.68)) * maxf(0.0, sin(rph * 9.2)) * 0.05
+		# Natural gentle fisherman body breathing, weight-shift sway & occasional rod-tip jig/twitch!
+		var is_talking_here := (str(rig.get("id", "")) == _talking_npc_id)
+		var dir_sign := -1.0 if rsp.flip_h else 1.0
+		if not is_talking_here:
+			var body_rock := sin(rph * 1.15) * 1.10 + sin(rph * 0.48) * 0.55
+			var rod_jig := pow(maxf(0.0, sin(rph * 0.62 + 0.9)), 12.0) * 2.35
+			var rod_lift := (body_rock + rod_jig) * dir_sign
+			rsp.rotation_degrees.z = rod_lift
+			rsp.rotation_degrees.y = sin(rph * 0.72) * 2.1
+			var breath := sin(rph * 1.85) * 0.011
+			rsp.scale = Vector3(1.0 - breath * 0.45, 1.0 + breath, 1.0)
+			rsp.position.y = -0.04 + maxf(0.0, rod_jig * 0.008)
+		else:
+			rsp.rotation_degrees.z = 0.0
+			rsp.scale = Vector3.ONE
+
+		var rpx := rsp.pixel_size
+		var rtip_w := rsp.to_global(Vector3(dir_sign * float(rig["tip_dx_px"]) * rpx, float(rig["tip_from_bottom_px"]) * rpx, 0.0))
+		var rnib := maxf(0.0, sin(rph * 0.68)) * maxf(0.0, sin(rph * 9.2)) * 0.055
+		var jig_pull := pow(maxf(0.0, sin(rph * 0.62 + 0.9)), 12.0) * 0.04
 		var rb_base: Vector3 = rig["bob_base"]
-		var rb_pos := Vector3(rb_base.x + sin(rph * 1.15) * 0.04, rb_base.y + sin(rph * 2.5) * 0.025 - rnib, rb_base.z + cos(rph * 1.35) * 0.03)
+		var rb_pos := Vector3(rb_base.x + sin(rph * 1.15) * 0.045 - dir_sign * jig_pull * 0.5, rb_base.y + sin(rph * 2.5) * 0.025 - rnib + jig_pull * 0.4, rb_base.z + cos(rph * 1.35) * 0.035)
 		rbob.global_position = rb_pos
 		rlm.clear_surfaces()
 		rlm.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for si in range(9):
-			var u := float(si) / 8.0
+		for si in range(11):
+			var u := float(si) / 10.0
 			var pt := rtip_w.lerp(rb_pos + Vector3(0.0, 0.07, 0.0), u)
-			pt.y -= sin(u * PI) * 0.08
+			pt.y -= sin(u * PI) * 0.06
+			# Keep fishing line cleanly ABOVE sloped riverbank grass so it NEVER clips mid-air!
+			if u < 0.82:
+				var gy_line := _sample_ground_y(pt.x, pt.z)
+				pt.y = maxf(pt.y, gy_line + 0.14)
 			rlm.surface_add_vertex(pt + Vector3(-0.011, 0.0, 0.0))
 			rlm.surface_add_vertex(pt + Vector3(0.011, 0.0, 0.0))
 		rlm.surface_end()
@@ -3829,6 +3886,17 @@ func _update_barnaby_fishing_rig(t: float) -> void:
 				rrmat.albedo_color.a = (1.0 - rc) * 0.58
 	if _barnaby_sprite == null or _barnaby_line_mesh == null or _barnaby_bobber == null:
 		return
+	# Subtle natural fisherman motion on Barnaby too!
+	if _talking_npc_id != "angler_barnaby":
+		var b_rock := sin(t * 1.12) * 1.05 + sin(t * 0.44) * 0.50
+		var b_jig := pow(maxf(0.0, sin(t * 0.58 + 1.4)), 12.0) * 2.15
+		_barnaby_sprite.rotation_degrees.z = b_rock + b_jig
+		_barnaby_sprite.rotation_degrees.y = sin(t * 0.68) * 1.8
+		var b_br := sin(t * 1.78) * 0.010
+		_barnaby_sprite.scale = Vector3(1.0 - b_br * 0.45, 1.0 + b_br, 1.0)
+	else:
+		_barnaby_sprite.rotation_degrees.z = 0.0
+		_barnaby_sprite.scale = Vector3.ONE
 	# Exact rod tip pixel (812, 370) in 819x512 sprite (from_bottom=142, foot_cx=98.3) -> 3D world space!
 	var px := _barnaby_sprite.pixel_size
 	var tip_local := Vector3((812.0 - 98.3) * px, 142.0 * px, 0.0)
@@ -4902,6 +4970,7 @@ func _spawn_route_traveler_galen(npc_root: Node3D, waypoints: Array[Vector2], zo
 		"move_speed": 1.55,
 		"has_4dir": true,
 		"walk_tex": walk_tex,
+		"walk_diag_tex": _load_npc_diag_walk_tex("res://assets/sprites/npc_hd2d/walk-wayfarer-galen.png"),
 		"idle_tex": tex,
 		"interactable": inter_entry,
 		"state": "idle",
@@ -4909,6 +4978,7 @@ func _spawn_route_traveler_galen(npc_root: Node3D, waypoints: Array[Vector2], zo
 		"target": start_xz,
 		"walk_phase": 0.0,
 		"dir4": "down",
+		"dir8": "down",
 		"phase": 1.4,
 		"highlight_timer": 0.0,
 	})
@@ -5283,24 +5353,70 @@ func _update_farm_animals(delta: float, _t: float) -> void:
 				else:
 					a["timer"] = randf_range(2.0, 4.0)
 
-func _set_npc_walk_frame(ag: Dictionary, dir4: String, frame_idx: int) -> void:
+func _vec_to_dir8(vx: float, vz: float, prev_dir: String = "down", has_diag: bool = true) -> String:
+	if not has_diag:
+		if absf(vx) > absf(vz) * 0.95:
+			return "right" if vx > 0.0 else "left"
+		return "down" if vz >= 0.0 else "up"
+	var deg := fposmod(rad_to_deg(atan2(vx, vz)) + 360.0, 360.0)
+	# Hysteresis keeps borderline walks from flickering between octants
+	var centers: Dictionary = {
+		"down": 0.0, "down_right": 45.0, "right": 90.0, "up_right": 135.0,
+		"up": 180.0, "up_left": 225.0, "left": 270.0, "down_left": 315.0,
+	}
+	if centers.has(prev_dir):
+		var cdeg: float = float(centers[prev_dir])
+		var adiff := absf(fposmod(deg - cdeg + 540.0, 360.0) - 180.0)
+		if adiff <= 28.0:
+			return prev_dir
+	if deg >= 337.5 or deg < 22.5:
+		return "down"
+	elif deg < 67.5:
+		return "down_right"
+	elif deg < 112.5:
+		return "right"
+	elif deg < 157.5:
+		return "up_right"
+	elif deg < 202.5:
+		return "up"
+	elif deg < 247.5:
+		return "up_left"
+	elif deg < 292.5:
+		return "left"
+	return "down_left"
+
+func _set_npc_walk_frame(ag: Dictionary, dir8: String, frame_idx: int) -> void:
 	var sp: Sprite3D = ag["sprite"]
-	var wtex: Texture2D = ag["walk_tex"]
+	var wtex: Texture2D = ag.get("walk_tex", null)
+	var dtex: Texture2D = ag.get("walk_diag_tex", null)
 	if sp == null or wtex == null:
 		return
-	var cw := float(wtex.get_width()) / 4.0
-	var ch := float(wtex.get_height()) / 3.0
+	var use_diag := (dtex != null) and (dir8 in ["down_right", "down_left", "up_right", "up_left"])
+	var tex_use: Texture2D = dtex if use_diag else wtex
+	var n_rows := 2.0 if use_diag else 3.0
+	var cw := float(tex_use.get_width()) / 4.0
+	var ch := float(tex_use.get_height()) / n_rows
 	var row := 0
 	var flip := false
-	if dir4 == "right":
-		row = 1; flip = false
-	elif dir4 == "left":
-		row = 1; flip = true
-	elif dir4 == "up":
-		row = 2; flip = false
+	if use_diag:
+		if dir8 == "down_right":
+			row = 0; flip = false
+		elif dir8 == "down_left":
+			row = 0; flip = true
+		elif dir8 == "up_right":
+			row = 1; flip = false
+		else:
+			row = 1; flip = true
 	else:
-		row = 0; flip = false
-	sp.texture = wtex
+		if dir8 in ["right", "down_right", "up_right"]:
+			row = 1; flip = false
+		elif dir8 in ["left", "down_left", "up_left"]:
+			row = 1; flip = true
+		elif dir8 == "up":
+			row = 2; flip = false
+		else:
+			row = 0; flip = false
+	sp.texture = tex_use
 	sp.region_enabled = true
 	sp.region_rect = Rect2(float(frame_idx % 4) * cw, float(row) * ch, cw, ch)
 	sp.pixel_size = float(ag["height"]) / maxf(1.0, ch)
@@ -5308,25 +5424,58 @@ func _set_npc_walk_frame(ag: Dictionary, dir4: String, frame_idx: int) -> void:
 	sp.flip_h = flip
 	var cmat := sp.material_override as ShaderMaterial
 	if cmat != null:
-		cmat.set_shader_parameter("sprite_tex", wtex)
+		cmat.set_shader_parameter("sprite_tex", tex_use)
+
+func _set_npc_tend_frame(ag: Dictionary, frame_idx: int, flip_h: bool = false) -> void:
+	var sp: Sprite3D = ag["sprite"]
+	var ttex: Texture2D = ag.get("tend_tex", null)
+	if sp == null or ttex == null:
+		return
+	var cw := float(ttex.get_width()) / 2.0
+	var ch := float(ttex.get_height())
+	sp.texture = ttex
+	sp.region_enabled = true
+	sp.region_rect = Rect2(float(frame_idx % 2) * cw, 0.0, cw, ch)
+	sp.pixel_size = float(ag["height"]) / maxf(1.0, ch)
+	sp.offset = Vector2(-cw * 0.5, 0.0)
+	sp.flip_h = flip_h
+	var cmat := sp.material_override as ShaderMaterial
+	if cmat != null:
+		cmat.set_shader_parameter("sprite_tex", ttex)
+
+func _set_npc_fishing_sprite(ag: Dictionary) -> void:
+	var sp: Sprite3D = ag["sprite"]
+	var ftex: Texture2D = ag.get("fish_tex", null)
+	if sp == null or ftex == null:
+		return
+	var fcx: float = float(ag.get("fish_foot_cx", 100.0))
+	var fflip: bool = bool(ag.get("fish_flip_h", false))
+	sp.region_enabled = false
+	sp.texture = ftex
+	sp.pixel_size = float(ag["height"]) / maxf(1.0, float(ftex.get_height()))
+	sp.flip_h = fflip
+	sp.offset = Vector2(-(float(ftex.get_width()) - fcx) if fflip else -fcx, 0.0)
+	var cmat := sp.material_override as ShaderMaterial
+	if cmat != null:
+		cmat.set_shader_parameter("sprite_tex", ftex)
 
 func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 	var sp: Sprite3D = ag["sprite"]
 	if sp == null:
 		return
-	# Keep fishing-rod anglers holding their long rods steady over the water!
+	# Keep dedicated stationary rod anglers holding their long rods steady over the water!
 	if str(ag["id"]) in ["angler_barnaby", "river_angler_hal"]:
 		return
-	if ag["walk_tex"] != null:
-		var d4 := "down"
-		if absf(dx) >= absf(dz):
-			d4 = "right" if dx > 0.0 else "left"
-		else:
-			d4 = "down" if dz >= 0.0 else "up"
-		ag["dir4"] = d4
+	if ag.get("walk_tex", null) != null:
+		var has_diag: bool = (ag.get("walk_diag_tex", null) != null)
+		var d8 := _vec_to_dir8(dx, dz, "", has_diag)
+		ag["dir4"] = d8
+		ag["dir8"] = d8
 		sp.rotation_degrees.y = 0.0
+		sp.rotation_degrees.z = 0.0
+		sp.scale = Vector3.ONE
 		# Frame 1 of each row is the clean upright neutral standing pose facing that exact direction!
-		_set_npc_walk_frame(ag, d4, 1)
+		_set_npc_walk_frame(ag, d8, 1)
 	else:
 		var itex: Texture2D = ag["idle_tex"]
 		if itex != null:
@@ -5341,6 +5490,103 @@ func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 			var cmat := sp.material_override as ShaderMaterial
 			if cmat != null:
 				cmat.set_shader_parameter("sprite_tex", itex)
+
+func _update_pond_angler_routine(ag: Dictionary, delta: float, t: float) -> void:
+	var node: Node3D = ag["node"]
+	var sp: Sprite3D = ag["sprite"]
+	var inter: Dictionary = ag["interactable"]
+	var rig: Dictionary = ag.get("angler_rig", {})
+	var rstate := str(ag.get("routine_state", "fishing"))
+	var rtimer := float(ag.get("routine_timer", 40.0))
+	var fish_xz: Vector2 = ag.get("fish_pos_xz", Vector2(node.position.x, node.position.z))
+	var rack_xz: Vector2 = ag.get("rack_stand_xz", fish_xz)
+	var ph: float = float(ag.get("phase", 0.0))
+
+	if rstate == "fishing":
+		if not rig.is_empty():
+			rig["active"] = true
+		if sp.texture != ag.get("fish_tex", null):
+			_set_npc_fishing_sprite(ag)
+		rtimer -= delta
+		ag["routine_timer"] = rtimer
+		if rtimer <= 0.0:
+			# Stow pole cleanly & walk over to tend the fish drying rack!
+			if not rig.is_empty():
+				rig["active"] = false
+			sp.rotation_degrees.y = 0.0
+			sp.rotation_degrees.z = 0.0
+			sp.scale = Vector3.ONE
+			ag["routine_state"] = "walk_to_rack"
+			ag["walk_phase"] = 0.0
+	elif rstate == "walk_to_rack" or rstate == "walk_to_fish":
+		if not rig.is_empty():
+			rig["active"] = false
+		var tgt_xz: Vector2 = rack_xz if rstate == "walk_to_rack" else fish_xz
+		var cur := Vector2(node.position.x, node.position.z)
+		var diff := tgt_xz - cur
+		if diff.length() <= 0.16:
+			node.position.x = tgt_xz.x
+			node.position.z = tgt_xz.y
+			node.position.y = _sample_ground_y(tgt_xz.x, tgt_xz.y)
+			sp.position.y = -0.04
+			sp.rotation_degrees.z = 0.0
+			if rstate == "walk_to_rack":
+				ag["routine_state"] = "tending_rack"
+				ag["routine_timer"] = randf_range(85.0, 130.0)
+				ag["tend_reach_active"] = false
+				ag["tend_sub_timer"] = randf_range(1.6, 3.2)
+				_set_npc_tend_frame(ag, 0, false)
+			else:
+				ag["routine_state"] = "fishing"
+				ag["routine_timer"] = randf_range(105.0, 155.0)
+				_set_npc_fishing_sprite(ag)
+				if not rig.is_empty():
+					rig["active"] = true
+					if player != null and Vector2(player.global_position.x, player.global_position.z).distance_to(fish_xz) < 16.0:
+						AudioManager.splash()
+		else:
+			var steer := diff.normalized()
+			var step_dist := minf(diff.length(), float(ag.get("move_speed", 1.28)) * delta)
+			node.position.x += steer.x * step_dist
+			node.position.z += steer.y * step_dist
+			node.position.y = _sample_ground_y(node.position.x, node.position.z)
+			var prev_d8 := str(ag.get("dir8", "down"))
+			var d8 := _vec_to_dir8(steer.x, steer.y, prev_d8, ag.get("walk_diag_tex", null) != null)
+			ag["dir4"] = d8
+			ag["dir8"] = d8
+			var wp := fposmod(float(ag["walk_phase"]) + (step_dist / 1.48) * 4.0, 4.0)
+			ag["walk_phase"] = wp
+			_set_npc_walk_frame(ag, d8, int(floor(wp)) % 4)
+			sp.position.y = -0.04 + absf(sin(wp * PI * 0.5)) * 0.030
+			sp.rotation_degrees.z = clampf(-steer.x * 1.4, -1.6, 1.6)
+	elif rstate == "tending_rack":
+		if not rig.is_empty():
+			rig["active"] = false
+		var sub_t := float(ag.get("tend_sub_timer", 2.4)) - delta
+		var reach_on := bool(ag.get("tend_reach_active", false))
+		if sub_t <= 0.0:
+			reach_on = not reach_on
+			ag["tend_reach_active"] = reach_on
+			sub_t = randf_range(1.5, 2.8) if reach_on else randf_range(2.6, 5.4)
+		ag["tend_sub_timer"] = sub_t
+		_set_npc_tend_frame(ag, 1 if reach_on else 0, false)
+		# Gentle living arm-adjust lean & breathing while tending the hanging fish!
+		sp.rotation_degrees.z = (-1.6 + sin(t * 2.6 + ph) * 0.9) if reach_on else (sin(t * 1.2 + ph) * 0.65)
+		sp.rotation_degrees.y = sin(t * 0.85 + ph) * 2.2
+		sp.position.y = -0.04 + (0.012 if reach_on else 0.0)
+		rtimer -= delta
+		ag["routine_timer"] = rtimer
+		if rtimer <= 0.0:
+			sp.rotation_degrees.y = 0.0
+			sp.rotation_degrees.z = 0.0
+			ag["routine_state"] = "walk_to_fish"
+			ag["walk_phase"] = 0.0
+
+	var live_xz := Vector2(node.position.x, node.position.z)
+	inter["pos_xz"] = live_xz
+	inter["pos_y"] = node.position.y
+	inter["ring_xz"] = live_xz
+	inter["walk_xz"] = live_xz + Vector2(1.45, 0.55)
 
 func _update_living_npcs(delta: float, t: float) -> void:
 	var base_mod := Color(1.0, 0.96, 0.89, 1.0)
@@ -5371,6 +5617,9 @@ func _update_living_npcs(delta: float, t: float) -> void:
 
 		if str(ag["id"]) == _talking_npc_id and player != null:
 			# Keep both speaker and hero strictly locked face-to-face for the entire conversation!
+			var rig_t: Dictionary = ag.get("angler_rig", {})
+			if str(ag.get("routine", "")) == "pond_angler" and not rig_t.is_empty():
+				rig_t["active"] = false
 			var dx_t := player.global_position.x - node.position.x
 			var dz_t := player.global_position.z - node.position.z
 			_set_npc_idle_facing(ag, dx_t, dz_t)
@@ -5379,11 +5628,17 @@ func _update_living_npcs(delta: float, t: float) -> void:
 			sp.rotation_degrees.z = 0.0
 			continue
 
+		# Dedicated Living Daily Routine (Pond Angler Silas: Fish -> Stow Rod -> Walk to Rack -> Tend Fish -> Walk Back!)
+		if str(ag.get("routine", "")) == "pond_angler":
+			if not player.input_locked:
+				_update_pond_angler_routine(ag, delta, t)
+			continue
+
 		if bool(ag["stationary"]) or player.input_locked:
-			if str(ag["id"]) != "angler_barnaby":
+			if not (str(ag["id"]) in ["angler_barnaby", "river_angler_hal"]):
 				sp.rotation_degrees.y = lerpf(sp.rotation_degrees.y, 0.0, clampf(delta * 6.0, 0.0, 1.0))
-			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
-			sp.rotation_degrees.z = 0.0
+				sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
+				sp.rotation_degrees.z = 0.0
 			continue
 
 		var wps: Array = ag["waypoints"]
@@ -5392,17 +5647,19 @@ func _update_living_npcs(delta: float, t: float) -> void:
 
 		if float(ag["wait_timer"]) > 0.0:
 			ag["wait_timer"] = float(ag["wait_timer"]) - delta
-			# Natural look-around pause: while resting along a route, periodically glance around smoothly!
+			# Natural look-around pause: while resting along a route, periodically glance around smoothly in 8 directions!
 			if ag["walk_tex"] != null:
 				var lt_v := float(ag.get("look_timer", 2.4)) - delta
 				if lt_v <= 0.0:
 					lt_v = randf_range(1.6, 3.0)
-					var look_dirs: Array[String] = ["down", "left", "right", "up"]
+					var look_dirs: Array[String] = ["down", "down_right", "right", "up_right", "up", "up_left", "left", "down_left"] if ag.get("walk_diag_tex", null) != null else ["down", "left", "right", "up"]
 					var next_d: String = look_dirs[randi() % look_dirs.size()]
 					ag["dir4"] = next_d
+					ag["dir8"] = next_d
 				ag["look_timer"] = lt_v
-				_set_npc_walk_frame(ag, str(ag["dir4"]), 1)
+				_set_npc_walk_frame(ag, str(ag.get("dir8", ag.get("dir4", "down"))), 1)
 			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
+			sp.rotation_degrees.z = lerpf(sp.rotation_degrees.z, 0.0, clampf(delta * 10.0, 0.0, 1.0))
 			continue
 
 		var wp_idx: int = clampi(int(ag["wp_idx"]), 0, wps.size() - 1)
@@ -5429,7 +5686,8 @@ func _update_living_npcs(delta: float, t: float) -> void:
 			ag["look_timer"] = randf_range(1.2, 2.4)
 			# Naturally keep facing the exact direction the NPC walked instead of snapping south!
 			if ag["walk_tex"] != null:
-				_set_npc_walk_frame(ag, str(ag["dir4"]), 1)
+				_set_npc_walk_frame(ag, str(ag.get("dir8", ag.get("dir4", "down"))), 1)
+			sp.rotation_degrees.z = 0.0
 		else:
 			var steer := diff.normalized()
 			# Obstacle repulsion (Sunmeadow plaza props only in village + active campfires on all routes) + NPC & Player separation!
@@ -5463,22 +5721,24 @@ func _update_living_npcs(delta: float, t: float) -> void:
 
 			if steer.length() > 0.05:
 				steer = steer.normalized()
+			var prev_x := node.position.x
+			var prev_z := node.position.z
 			var step_dist := float(ag["move_speed"]) * delta
 			node.position.x += steer.x * step_dist
 			node.position.z += steer.y * step_dist
 			node.position.y = _sample_ground_y(node.position.x, node.position.z)
+			var actual_moved := Vector2(node.position.x - prev_x, node.position.z - prev_z).length()
 
-			# Choose exact 4-directional facing & advance smooth 4-frame leg/arm stride cycle (ZERO sliding!)
-			var d4 := "down"
-			if absf(steer.x) > absf(steer.y) * 0.95:
-				d4 = "right" if steer.x > 0.0 else "left"
-			else:
-				d4 = "down" if steer.y > 0.0 else "up"
-			ag["dir4"] = d4
-			var wp := fposmod(float(ag["walk_phase"]) + (step_dist / 1.75) * 4.0, 4.0)
+			# Choose exact 8-directional octant facing (with hysteresis!) & foot-locked 4-frame stride cycle (ZERO ice-skating!)
+			var prev_d8 := str(ag.get("dir8", ag.get("dir4", "down")))
+			var d8 := _vec_to_dir8(steer.x, steer.y, prev_d8, ag.get("walk_diag_tex", null) != null)
+			ag["dir4"] = d8
+			ag["dir8"] = d8
+			var wp := fposmod(float(ag["walk_phase"]) + (actual_moved / 1.48) * 4.0, 4.0)
 			ag["walk_phase"] = wp
-			_set_npc_walk_frame(ag, d4, int(floor(wp)) % 4)
-			sp.position.y = -0.04 + absf(sin(wp * PI * 0.5)) * 0.028
+			_set_npc_walk_frame(ag, d8, int(floor(wp)) % 4)
+			sp.position.y = -0.04 + absf(sin(wp * PI * 0.5)) * 0.032
+			sp.rotation_degrees.z = clampf(-steer.x * 1.5, -1.8, 1.8)
 
 			var live_xz := Vector2(node.position.x, node.position.z)
 			inter["pos_xz"] = live_xz

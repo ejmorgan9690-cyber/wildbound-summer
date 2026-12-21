@@ -643,12 +643,13 @@ func _spawn_r1_landmarks_and_gates() -> void:
 			"A weathered merchant handcart left off the timber trail years ago, one spoked wheel snapped off in the moss beside two overgrown crates.",
 		]
 	)
-	var r1_fish_rack_xz := _ensure_r1_off_road(Vector2(-9.6, 13.8), 1.2)
+	# Relocated Pondside Fish Drying Rack to an open sunny grassy spot overlooking the NE pond curve (well clear of TrailLamp_Pier & rocks!)
+	var r1_fish_rack_xz := Vector2(-10.8, 7.2)
 	_spawn_scenery_landmark(
 		props_root, "R1PondFishRack", "res://assets/sprites/prop-fish-rack.png", r1_fish_rack_xz, 1.88, false, 0.85, -0.06,
 		"r1_pond_fish_rack", "Pondside Fish Drying Rack",
 		[
-			"A lashed-timber drying rack tucked beside the Sunlit Woodland Pond pier, hung with fresh trout and golden carp.",
+			"Angler Silas's lashed-timber drying rack set out on the sunlit knoll beside Woodland Pond, hung with fresh trout and golden carp.",
 		]
 	)
 
@@ -752,6 +753,7 @@ func _spawn_r1_ranger_npc() -> void:
 		"move_speed": 1.38,
 		"has_4dir": true,
 		"walk_tex": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-herbalist-bram.png"),
+		"walk_diag_tex": _load_npc_diag_walk_tex("res://assets/sprites/npc_hd2d/walk-herbalist-bram.png"),
 		"idle_tex": tex,
 		"interactable": inter_entry,
 		"state": "idle",
@@ -759,9 +761,46 @@ func _spawn_r1_ranger_npc() -> void:
 		"target": xz,
 		"walk_phase": 0.0,
 		"dir4": "down",
+		"dir8": "down",
 		"phase": 0.7,
 		"highlight_timer": 0.0,
 	})
+
+	# Spawn Living-Routine Woodland Pond Fisherman ("Pond Angler Silas"):
+	# Fishes naturally into Woodland Pond -> stows pole -> walks to the fish drying rack -> inspects & reaches to adjust hanging fish -> walks back to fish!
+	var silas_fish_xz := Vector2(-10.8, 11.2)
+	var silas_rack_stand_xz := Vector2(-11.35, 8.35)
+	var silas_bobber := Vector3(-14.65, -0.48, 11.85)
+	var silas_ag := _spawn_river_angler_npc(npc_root, {
+		"id": "pond_angler_silas",
+		"name": "Pond Angler Silas",
+		"sprite": "res://assets/sprites/npc_hd2d/npc-pond-angler-fishing.png",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-pond-angler.png",
+		"walk_sheet": "res://assets/sprites/npc_hd2d/walk-pond-angler.png",
+		"tend_sheet": "res://assets/sprites/npc_hd2d/npc-pond-angler-tend.png",
+		"pos_xz": silas_fish_xz,
+		"walk_xz": silas_fish_xz + Vector2(1.45, 0.55),
+		"height": 2.26,
+		"foot_cx": 92.2,
+		"tip_x_px": 765.0,
+		"tip_y_px": 346.0,
+		"flip_h": true,
+		"stationary": false,
+		"move_speed": 1.28,
+		"bobber_pos": silas_bobber,
+		"phase": 0.9,
+		"lines": [
+			"Afternoon, %s! Name's Silas — I spend my days out here by Woodland Pond switching between casting my bamboo rod and curing the morning's trout on my drying rack." % GameState.player_name,
+			"Give the water a quiet moment and watch the surface rings — golden carp and plump bass love cruising right off the end of that timber pier.",
+			"Nothing beats fresh air, a steady float, and smoked pond trout drying in the breeze!",
+		],
+	})
+	if not silas_ag.is_empty():
+		silas_ag["routine"] = "pond_angler"
+		silas_ag["routine_state"] = "fishing"
+		silas_ag["routine_timer"] = 35.0
+		silas_ag["fish_pos_xz"] = silas_fish_xz
+		silas_ag["rack_stand_xz"] = silas_rack_stand_xz
 
 func _spawn_r1_ne_encampment() -> void:
 	# Cozy Wayfarer Woodland Encampment nestled in Route 1's Northeast Clearing around (19.6, -13.6)!
@@ -989,6 +1028,7 @@ func _spawn_r1_ne_encampment() -> void:
 			"move_speed": 1.32,
 			"has_4dir": true,
 			"walk_tex": GameState.load_crisp_tex(str(nd["walk"])),
+			"walk_diag_tex": _load_npc_diag_walk_tex(str(nd["walk"])),
 			"idle_tex": tex,
 			"interactable": inter_entry,
 			"state": "idle",
@@ -996,6 +1036,7 @@ func _spawn_r1_ne_encampment() -> void:
 			"target": xz,
 			"walk_phase": 0.0,
 			"dir4": "down",
+			"dir8": "down",
 			"phase": float(nd["phase"]),
 			"highlight_timer": 0.0,
 		})

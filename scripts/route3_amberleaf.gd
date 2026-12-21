@@ -713,6 +713,7 @@ func _spawn_r3_forester_npc() -> void:
 		"move_speed": 1.48,
 		"has_4dir": true,
 		"walk_tex": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-apprentice-leo.png"),
+		"walk_diag_tex": _load_npc_diag_walk_tex("res://assets/sprites/npc_hd2d/walk-apprentice-leo.png"),
 		"idle_tex": tex,
 		"interactable": inter_entry,
 		"state": "idle",
@@ -720,6 +721,7 @@ func _spawn_r3_forester_npc() -> void:
 		"target": xz,
 		"walk_phase": 0.0,
 		"dir4": "down",
+		"dir8": "down",
 		"phase": 0.6,
 		"highlight_timer": 0.0,
 	})
