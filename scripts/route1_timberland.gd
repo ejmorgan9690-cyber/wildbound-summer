@@ -431,6 +431,25 @@ func _build_r1_pond_and_pier() -> void:
 			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			pier_root.add_child(post)
 
+	# Tied Wooden Tackle Bucket & Coil of Rope tucked neatly on the NE shore-side corner of the pier!
+	var bucket_tex := GameState.load_crisp_tex("res://assets/sprites/prop-tackle-bucket.png")
+	if bucket_tex != null:
+		var bsp := Sprite3D.new()
+		bsp.name = "PierTackleBucket"
+		bsp.texture = bucket_tex
+		bsp.centered = false
+		bsp.pixel_size = 0.62 / maxf(1.0, float(bucket_tex.get_height()))
+		bsp.offset = Vector2(-float(bucket_tex.get_width()) * 0.5, 0.0)
+		bsp.position = Vector3(1.85, 0.16, -0.76)
+		bsp.rotation_degrees = Vector3(-18.0, -R1_PIER_ROT_DEG, 0.0)
+		bsp.shaded = true
+		bsp.double_sided = true
+		bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		bsp.alpha_scissor_threshold = 0.42
+		bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		pier_root.add_child(bsp)
+
 # ==============================================================================
 # 2. PATHFINDER & PLAYER WORLD BOUNDS
 # ==============================================================================
@@ -838,6 +857,13 @@ func _spawn_r1_ne_encampment() -> void:
 			"A sturdy lashed-pine drying frame built by the Hunters' Camp — tanned woodland hide stretched taut alongside hanging bundles of dried sage and lavender.",
 		]
 	)
+	_spawn_scenery_landmark(
+		props_root, "NECampArcheryTarget", "res://assets/sprites/prop-archery-target.png", Vector2(26.9, -13.6), 1.66, false, 0.62, -0.06,
+		"r1_camp_archery_target", "Rustic Straw Archery Target",
+		[
+			"A braided straw practice target lashed onto a pine tripod beside the Hunters' Camp — three red-fletched arrows sit clustered tight around the bullseye.",
+		]
+	)
 
 	var cbench_xz := Vector2(18.0, -10.4)
 	var cb_gy := _sample_ground_y(cbench_xz.x, cbench_xz.y)
@@ -1161,6 +1187,26 @@ func _spawn_r1_timber_forest() -> void:
 		if holder != null:
 			var spr := holder.get_node_or_null("Sprite") as Sprite3D
 			if spr != null:
+				# Attach modest hand-painted bracket fungi / shelf mushrooms onto the shaded bark of select older oaks, pines & birches!
+				var add_fungi := (sp_id == "sunmeadow_oak" or sp_id == "highland_pine" or (t_idx in [2, 9, 17]))
+				if add_fungi:
+					var ftex := GameState.load_crisp_tex("res://assets/sprites/prop-bracket-fungi.png")
+					if ftex != null:
+						var fsp := Sprite3D.new()
+						fsp.name = "TrunkBracketFungi"
+						fsp.texture = ftex
+						fsp.centered = true
+						fsp.pixel_size = (0.54 if sp_id != "meadow_birch" else 0.44) / maxf(1.0, float(ftex.get_height()))
+						var f_flip := (t_idx % 2 == 1)
+						fsp.flip_h = f_flip
+						fsp.position = Vector3(-0.24 if f_flip else 0.24, 1.38 if sp_id != "meadow_birch" else 1.24, 0.04)
+						fsp.shaded = true
+						fsp.double_sided = true
+						fsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+						fsp.alpha_scissor_threshold = 0.40
+						fsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						fsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						spr.add_child(fsp)
 				_register_timber_tree_node("r1_tree_%02d" % t_idx, holder, spr, sp_id, stump_tex)
 				t_idx += 1
 
@@ -1872,7 +1918,62 @@ func _spawn_r1_world_vignettes() -> void:
 			],
 		})
 
-	# 2. Lily Pads & Blooming Water Lilies nestled cleanly into quiet Woodland Pond coves!
+	# 2. Cattail Reeds & Bulrush Clusters tucked naturally along Woodland Pond's mud edges & pier ramp (swaying gently in the breeze!)
+	var reed_tex := GameState.load_crisp_tex("res://assets/sprites/prop-cattail-reeds.png")
+	if reed_tex != null:
+		var reed_specs: Array = [
+			[Vector2(-19.8, 7.65),  1.46, false],
+			[Vector2(-24.4, 9.65),  1.54, true],
+			[Vector2(-25.8, 15.55), 1.40, false],
+			[Vector2(-21.8, 19.25), 1.44, true],
+			[Vector2(-11.15, 12.65), 1.28, false], # Right beside the north shore edge of the wooden pier ramp!
+		]
+		for ri in range(reed_specs.size()):
+			var rs: Array = reed_specs[ri]
+			var rxz: Vector2 = rs[0]
+			var rgy := _sample_ground_y(rxz.x, rxz.y)
+			var rsp := Sprite3D.new()
+			rsp.name = "PondCattailReeds_%d" % ri
+			rsp.texture = reed_tex
+			rsp.centered = false
+			rsp.pixel_size = float(rs[1]) / maxf(1.0, float(reed_tex.get_height()))
+			rsp.offset = Vector2(-float(reed_tex.get_width()) * 0.5, 0.0)
+			rsp.flip_h = bool(rs[2])
+			rsp.position = Vector3(rxz.x, maxf(-0.46, rgy - 0.08), rxz.y)
+			rsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			rsp.shaded = true
+			rsp.double_sided = true
+			rsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			rsp.alpha_scissor_threshold = 0.38
+			rsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			rsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			props_root.add_child(rsp)
+			_yard_flower_sprites.append({"sprite": rsp, "phase": float(ri) * 1.45 + 0.6})
+
+	# 2b. Half-Submerged Mossy Stepping Stones & Driftwood resting along the quiet far-west shallows of Woodland Pond!
+	var dw_tex := GameState.load_crisp_tex("res://assets/sprites/prop-pond-driftwood.png")
+	if dw_tex != null:
+		var dw_xz := Vector2(-25.4, 13.4)
+		var dw_h := Node3D.new()
+		dw_h.name = "PondWestDriftwood"
+		dw_h.position = Vector3(dw_xz.x, -0.44, dw_xz.y)
+		props_root.add_child(dw_h)
+		var dw_sp := Sprite3D.new()
+		dw_sp.texture = dw_tex
+		dw_sp.centered = false
+		dw_sp.pixel_size = 1.18 / maxf(1.0, float(dw_tex.get_height()))
+		dw_sp.offset = Vector2(-float(dw_tex.get_width()) * 0.5, 0.0)
+		dw_sp.rotation_degrees = Vector3(-22.0, 0.0, 0.0)
+		dw_sp.position = Vector3(0.0, 0.02, 0.0)
+		dw_sp.shaded = true
+		dw_sp.double_sided = true
+		dw_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		dw_sp.alpha_scissor_threshold = 0.40
+		dw_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		dw_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dw_h.add_child(dw_sp)
+
+	# 3. Lily Pads & Blooming Water Lilies nestled cleanly into quiet Woodland Pond coves!
 	var pad_a := GameState.load_crisp_tex("res://assets/sprites/prop-lily-pad-a.png")
 	var pad_b := GameState.load_crisp_tex("res://assets/sprites/prop-lily-pad-bloom.png")
 	if pad_a != null and pad_b != null:

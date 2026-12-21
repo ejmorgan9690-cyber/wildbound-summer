@@ -15,6 +15,7 @@ const SAVE_VERSION := 1
 var suppress_saving: bool = false
 var _save_session_initialized: bool = false
 var minimap_px_per_meter: float = 3.25
+var world_ground_wetness: float = 0.0
 
 func _ready() -> void:
 	# Cleanly maximize the live game window from inside Godot (avoids the Windows 11 --maximized taskbar focus lock!)

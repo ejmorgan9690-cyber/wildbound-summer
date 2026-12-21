@@ -135,6 +135,7 @@ var _ambient_fireflies: Array[Dictionary] = []
 var _ambient_lamp_moths: Array[Dictionary] = []
 var _ambient_drifters: Array[Dictionary] = []
 var _storm_puddles: Array[Dictionary] = []
+var _mud_track_decals: Array[Dictionary] = []
 var _puddle_wetness: float = 0.0
 var _rain_ripple_timer: float = 0.45
 var _ambient_dragonflies: Array[Dictionary] = []
@@ -10147,9 +10148,11 @@ func _init_world_life_atmosphere() -> void:
 	_ambient_lamp_moths.clear()
 	_ambient_drifters.clear()
 	_storm_puddles.clear()
+	_mud_track_decals.clear()
 	_ambient_dragonflies.clear()
 	_village_pets.clear()
-	_puddle_wetness = 0.0
+	var start_rain := (GameState.weather == "light_rain" or GameState.weather == "heavy_rain")
+	_puddle_wetness = maxf(GameState.world_ground_wetness, 0.85 if GameState.weather == "heavy_rain" else (0.58 if start_rain else 0.0))
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(_get_zone_id()) ^ 0x51A9F3
@@ -10333,6 +10336,56 @@ func _init_world_life_atmosphere() -> void:
 			"phase": float(pi) * 1.3,
 		})
 
+	# 4b. Faint Damp Mud Tracks & Deer Hoofprints pressed along dirt road edges where wildlife crosses between glades!
+	# Appear naturally during rain and linger subtly on damp earth after rain stops, fading out as the trail dries.
+	var track_spots: Array = []
+	if zid.begins_with("route1"):
+		track_spots = [
+			[Vector2(0.8, 22.0),   28.0],
+			[Vector2(2.4, 6.2),   -22.0],
+			[Vector2(-5.4, 11.4),  52.0],
+			[Vector2(2.6, -13.2), -34.0],
+			[Vector2(-0.6, -26.4), 18.0],
+			[Vector2(12.2, -7.8), -48.0],
+		]
+	elif zid.begins_with("route2"):
+		track_spots = [
+			[Vector2(17.5, 2.0),   24.0],
+			[Vector2(-15.8, 2.1), -28.0],
+			[Vector2(5.2, -5.8),   40.0],
+		]
+	elif zid.begins_with("route3"):
+		track_spots = [
+			[Vector2(-14.5, 1.8),  32.0],
+			[Vector2(10.8, -3.5), -26.0],
+			[Vector2(22.4, 2.2),   16.0],
+		]
+	if not track_spots.is_empty():
+		var track_tex := _get_deer_hoofprint_tex()
+		for ti in range(track_spots.size()):
+			var ts: Array = track_spots[ti]
+			var txz: Vector2 = ts[0]
+			var tpm := PlaneMesh.new()
+			tpm.size = Vector2(2.05, 1.15)
+			var tmi := MeshInstance3D.new()
+			tmi.name = "DampMudTracks_%d" % ti
+			tmi.mesh = tpm
+			var tmat := StandardMaterial3D.new()
+			tmat.albedo_texture = track_tex
+			tmat.albedo_color = Color(0.17, 0.10, 0.05, 0.0)
+			tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			tmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			tmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			tmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			tmi.material_override = tmat
+			tmi.position = Vector3(txz.x, _sample_ground_y(txz.x, txz.y) + 0.024, txz.y)
+			tmi.rotation_degrees.y = float(ts[1])
+			tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tmi.visible = false
+			_world_life_root.add_child(tmi)
+			_mud_track_decals.append({"node": tmi, "mat": tmat})
+
 	# 5. Skimming Turquoise-Amber Dragonflies darting low over rivers & Woodland Pond on sunny days!
 	var df_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-dragonfly-sheet.png")
 	if df_tex != null and (zid == "sunmeadow_village" or zid.begins_with("route1") or zid.begins_with("route2")):
@@ -10461,6 +10514,39 @@ func _init_world_life_atmosphere() -> void:
 				"phase": 2.1,
 			})
 			player.interactables.append(dog_inter)
+
+func _get_deer_hoofprint_tex() -> ImageTexture:
+	# Soft hand-painted-style damp mud trail of 4 cloven deer hoofprints + subtle damp soil scuffing!
+	var w := 128
+	var h := 76
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.32, 0.22, 0.12, 0.0))
+	var prints: Array[Vector2] = [
+		Vector2(22.0, 26.0),
+		Vector2(50.0, 48.0),
+		Vector2(78.0, 24.0),
+		Vector2(104.0, 46.0),
+	]
+	for py in range(h):
+		for px in range(w):
+			var a := 0.0
+			for c: Vector2 in prints:
+				# Two crisp angled crescent-oval cloven deer hoof halves side by side
+				for side: float in [-1.0, 1.0]:
+					var dx := (float(px) - (c.x + side * 0.7)) / 7.2
+					var dy := (float(py) - (c.y + side * 3.8)) / 3.1
+					var d := sqrt(dx * dx + dy * dy)
+					if d < 1.0:
+						a = maxf(a, (1.0 - smoothstep(0.48, 1.0, d)) * 0.96)
+				# Subtle damp mud rim pressed around each hoof impression
+				var rx := (float(px) - c.x) / 11.5
+				var ry := (float(py) - c.y) / 9.5
+				var rd := sqrt(rx * rx + ry * ry)
+				if rd < 1.0:
+					a = maxf(a, (1.0 - smoothstep(0.30, 1.0, rd)) * 0.28)
+			if a > 0.01:
+				img.set_pixel(px, py, Color(1.0, 1.0, 1.0, clampf(a, 0.0, 1.0)))
+	return ImageTexture.create_from_image(img)
 
 func _get_soft_puddle_tex() -> ImageTexture:
 	var sz := 64
@@ -10618,22 +10704,36 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 		dr["pos"] = pos
 		dn.position = pos
 
-	# 4. Organic Animated Storm Puddles (irregular damp-earth rim, subtle time-matched sky reflection & live concentric rain ripples!)
+	# 4. Organic Animated Storm Puddles & Post-Rain Damp Mud Tracks!
+	# Rain builds dampness smoothly over ~4.5s; after rain stops, puddles and damp hoofprints linger
+	# naturally for ~80 seconds (~1m20s) before drying cleanly back to sun-warmed dirt (persists across zones!).
 	var target_wet := 1.0 if GameState.weather == "heavy_rain" else (0.68 if GameState.weather == "light_rain" else 0.0)
-	var wet_rate := 0.26 if target_wet > _puddle_wetness else 0.045
+	var wet_rate := 0.22 if target_wet > _puddle_wetness else 0.012
 	_puddle_wetness = move_toward(_puddle_wetness, target_wet, delta * wet_rate)
+	GameState.world_ground_wetness = _puddle_wetness
 	var rain_act := 1.0 if GameState.weather == "heavy_rain" else (0.55 if GameState.weather == "light_rain" else 0.0)
 	var sky_ref := Vector3(0.11, 0.15, 0.22) if GameState.time_of_day == "night" else (Vector3(0.38, 0.30, 0.28) if GameState.time_of_day == "dusk" else Vector3(0.34, 0.42, 0.48))
+	# Puddles evaporate first (visible down to wetness ~0.18), while damp mud tracks linger slightly longer (down to ~0.04)!
+	var puddle_vis_w := clampf((_puddle_wetness - 0.14) / 0.86, 0.0, 1.0)
 	for pd in _storm_puddles:
 		var pmi: MeshInstance3D = pd["node"]
 		var pmat: ShaderMaterial = pd["mat"] as ShaderMaterial
 		if pmi == null or not is_instance_valid(pmi):
 			continue
-		pmi.visible = (_puddle_wetness > 0.012)
+		pmi.visible = (puddle_vis_w > 0.015)
 		if pmi.visible and pmat != null:
-			pmat.set_shader_parameter("wetness", _puddle_wetness)
+			pmat.set_shader_parameter("wetness", puddle_vis_w)
 			pmat.set_shader_parameter("rain_active", rain_act)
 			pmat.set_shader_parameter("sky_reflect_col", sky_ref)
+	var track_alpha := clampf((_puddle_wetness - 0.03) / 0.55, 0.0, 1.0) * 0.78
+	for td in _mud_track_decals:
+		var tmi: MeshInstance3D = td["node"]
+		var tmat: StandardMaterial3D = td["mat"]
+		if tmi == null or not is_instance_valid(tmi):
+			continue
+		tmi.visible = (track_alpha > 0.015)
+		if tmi.visible and tmat != null:
+			tmat.albedo_color.a = track_alpha
 
 	# 5. Raindrop Rings speckling Rivers & Woodland Pond during Light/Heavy Rain!
 	if is_raining and pathfinder != null and _wildlife_root != null:
