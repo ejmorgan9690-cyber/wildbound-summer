@@ -93,6 +93,8 @@ var _ambient_water_ripples: Array[Dictionary] = []
 var _woodland_fauna: Array[Dictionary] = [] # Natural wandering Rabbits & Deer on wilderness routes (8-Dir + Skittish Hunting AI!)
 var _tex_rabbit_8dir: Texture2D = null
 var _tex_deer_8dir: Texture2D = null
+var _tex_doe_8dir: Texture2D = null
+var _tex_ghost_stag_8dir: Texture2D = null
 var _tex_bear_8dir: Texture2D = null
 var _tex_wolf_8dir: Texture2D = null
 var _extra_angler_rigs: Array[Dictionary] = []
@@ -100,6 +102,8 @@ var _tex_rabbit_idle: Texture2D = null
 var _tex_rabbit_hop: Texture2D = null
 var _tex_deer_stand: Texture2D = null
 var _tex_deer_graze: Texture2D = null
+var _tex_doe_graze: Texture2D = null
+var _tex_ghost_stag_graze: Texture2D = null
 var _tex_deer_walk: Texture2D = null
 var _tree_magic_fx: Array[Dictionary] = []
 var _chimney_smoke_nodes: Array[CPUParticles3D] = []
@@ -9425,12 +9429,16 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 
 	_tex_rabbit_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-8dir-sheet.png")
 	_tex_deer_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-8dir-sheet.png")
+	_tex_doe_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-doe-8dir-sheet.png")
+	_tex_ghost_stag_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-ghost-stag-8dir-sheet.png")
 	_tex_bear_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-bear-8dir-sheet.png")
 	_tex_wolf_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-wolf-8dir-sheet.png")
 	_tex_rabbit_idle = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-idle.png")
 	_tex_rabbit_hop = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-hop-sheet.png")
 	_tex_deer_stand = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-stand.png")
 	_tex_deer_graze = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-graze.png")
+	_tex_doe_graze = GameState.load_crisp_tex("res://assets/sprites/wildlife-doe-graze.png")
+	_tex_ghost_stag_graze = GameState.load_crisp_tex("res://assets/sprites/wildlife-ghost-stag-graze.png")
 	_tex_deer_walk = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-walk-sheet.png")
 
 	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
@@ -9502,21 +9510,51 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 			_fauna_apply_pose(r_entry, "idle", 0)
 			_woodland_fauna.append(r_entry)
 
-	# 2. Spawn Woodland White-Tailed Deer (8-directional alert grazers & fast bolters!)
-	if _tex_deer_8dir != null or _tex_deer_stand != null:
+	# 2. Spawn 3-Tier Woodland White-Tailed Deer Hierarchy (8-Dir Alert Grazers & Fast Bolters!):
+	#    - Female Woodland Doe (Common ~65%, slender antlerless fawn coat, 2.02m)
+	#    - Woodland Buck (Uncommon ~30%, classic antlered russet buck, 2.28m)
+	#    - Ghost-White Crown Stag (Ultra-Rare ~5%, slightly taller alabaster coat + 10-pt royal antlers, 2.44m!)
+	if _tex_deer_8dir != null or _tex_doe_8dir != null or _tex_deer_stand != null:
+		var rarity_rng := RandomNumberGenerator.new()
+		rarity_rng.randomize()
+		var z_id := _get_zone_id()
 		for di in range(deer_homes.size()):
 			var home: Vector2 = deer_homes[di]
 			var gy := _sample_ground_y(home.x, home.y)
+
+			# Weighted hunting rarity roll (~65% Doe, ~30% Buck, ~5% Ultra-Rare Ghost-White Crown Stag)
+			# On Route 1 (testing showcase): guarantee 1 Doe, 1 Buck, and 1 Ghost-White Crown Stag so all 3 tiers are inspectable!
+			var variant := "doe"
+			if z_id == "route1_timberland" and di == 0:
+				variant = "doe"
+			elif z_id == "route1_timberland" and di == 1:
+				variant = "buck"
+			elif z_id == "route1_timberland" and di == deer_homes.size() - 1:
+				variant = "ghost_stag"
+			else:
+				var r_tier := rarity_rng.randf()
+				if r_tier < 0.05:
+					variant = "ghost_stag"
+				elif r_tier < 0.35:
+					variant = "buck"
+				else:
+					variant = "doe"
+
+			var d_base_h := 2.02 if variant == "doe" else (2.44 if variant == "ghost_stag" else 2.28)
+			var d_ao_sz := Vector2(1.28, 0.64) if variant == "doe" else (Vector2(1.62, 0.80) if variant == "ghost_stag" else Vector2(1.45, 0.72))
+			var d_sheet: Texture2D = _tex_doe_8dir if (variant == "doe" and _tex_doe_8dir != null) else (_tex_ghost_stag_8dir if (variant == "ghost_stag" and _tex_ghost_stag_8dir != null) else _tex_deer_8dir)
+			var d_graze: Texture2D = _tex_doe_graze if (variant == "doe" and _tex_doe_graze != null) else (_tex_ghost_stag_graze if (variant == "ghost_stag" and _tex_ghost_stag_graze != null) else _tex_deer_graze)
+
 			var holder := Node3D.new()
-			holder.name = "WoodlandDeer_%02d" % di
+			holder.name = "WoodlandDeer_%s_%02d" % [variant, di]
 			holder.position = Vector3(home.x, gy, home.y)
 			fauna_root.add_child(holder)
 
 			var sp := Sprite3D.new()
 			sp.name = "Sprite"
-			sp.texture = _tex_deer_8dir if _tex_deer_8dir != null else _tex_deer_stand
+			sp.texture = d_sheet if d_sheet != null else _tex_deer_stand
 			sp.centered = false
-			sp.pixel_size = 2.28 / 384.0
+			sp.pixel_size = d_base_h / 384.0
 			sp.offset = Vector2(-192.0, 0.0)
 			sp.position = Vector3(0.0, -0.04, 0.0)
 			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
@@ -9525,13 +9563,13 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 			sp.alpha_scissor_threshold = 0.38
 			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			sp.modulate = Color(1.0, 0.97, 0.92, 1.0)
+			sp.modulate = Color(1.0, 0.99, 0.96, 1.0) if variant == "ghost_stag" else Color(1.0, 0.97, 0.92, 1.0)
 			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			holder.add_child(sp)
 
 			if ao_tex != null:
 				var ao := MeshInstance3D.new()
-				var pm := PlaneMesh.new(); pm.size = Vector2(1.45, 0.72)
+				var pm := PlaneMesh.new(); pm.size = d_ao_sz
 				ao.mesh = pm
 				var smat := StandardMaterial3D.new()
 				smat.albedo_texture = ao_tex
@@ -9546,24 +9584,27 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 
 			var init_d_row: int = rng.randi_range(0, 4)
 			var init_d_flip: bool = (rng.randf() < 0.5) if (init_d_row >= 1 and init_d_row <= 3) else false
-			var init_st := "graze" if (di % 2 == 1 and init_d_row == 2 and _tex_deer_graze != null) else "stand"
+			var init_st := "graze" if (di % 2 == 1 and init_d_row == 2 and d_graze != null) else "stand"
 			var entry := {
-				"id": "%s_deer_%02d" % [_get_zone_id(), di],
+				"id": "%s_deer_%s_%02d" % [z_id, variant, di],
 				"species": "deer",
+				"variant": variant,
+				"sheet_8dir": d_sheet,
+				"tex_graze": d_graze,
 				"node": holder,
 				"sprite": sp,
 				"home": home,
 				"pos": home,
 				"target": home,
 				"path": [] as Array[Vector2],
-				"roam_r": 12.0,
+				"roam_r": 14.0 if variant == "ghost_stag" else 12.0,
 				"state": init_st,
 				"timer": rng.randf_range(3.0, 7.0),
 				"walk_phase": rng.randf_range(0.0, 4.0),
 				"dir_row": init_d_row,
 				"facing_left": init_d_flip,
 				"flee_cd": 0.0,
-				"base_h": 2.28,
+				"base_h": d_base_h,
 			}
 			_fauna_apply_pose(entry, init_st, 1)
 			_woodland_fauna.append(entry)
@@ -9762,17 +9803,20 @@ func _fauna_apply_pose(f: Dictionary, pose: String, frame_idx: int) -> void:
 			sp.pixel_size = base_h / cell
 			sp.offset = Vector2(-cell * 0.5, 0.0)
 	else:
-		# Deer: use dedicated grazing pose when resting horizontally, otherwise full 8-direction sheet for ALL angles!
-		if pose == "graze" and dir_row == 2 and _tex_deer_graze != null:
-			if sp.texture != _tex_deer_graze:
-				sp.texture = _tex_deer_graze
+		# Deer (Female Doe, Woodland Buck, or Ultra-Rare Ghost-White Crown Stag):
+		# Use per-variant dedicated grazing pose when resting horizontally, otherwise full 8-direction sheet for ALL angles!
+		var d_graze_tex: Texture2D = f.get("tex_graze", _tex_deer_graze)
+		var d_sheet_tex: Texture2D = f.get("sheet_8dir", _tex_deer_8dir)
+		if pose == "graze" and dir_row == 2 and d_graze_tex != null:
+			if sp.texture != d_graze_tex:
+				sp.texture = d_graze_tex
 			sp.region_enabled = false
 			sp.pixel_size = base_h / cell
 			sp.offset = Vector2(-cell * 0.5, 0.0)
 			sp.position.y = -0.04
-		elif _tex_deer_8dir != null:
-			if sp.texture != _tex_deer_8dir:
-				sp.texture = _tex_deer_8dir
+		elif d_sheet_tex != null:
+			if sp.texture != d_sheet_tex:
+				sp.texture = d_sheet_tex
 			sp.region_enabled = true
 			var col: int = (frame_idx % 4) if (pose == "walk" or pose == "flee") else 1
 			sp.region_rect = Rect2(float(col) * cell, float(dir_row) * cell, cell, cell)
@@ -9878,7 +9922,8 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 		var flee_cd: float = maxf(0.0, float(f["flee_cd"]) - delta)
 		f["flee_cd"] = flee_cd
 
-		# True hunting-ready skittishness across all 4 wild species!
+		# True hunting-ready skittishness across all wild species & deer tiers!
+		var d_var: String = str(f.get("variant", "buck"))
 		var spook_r: float
 		if is_rabbit:
 			spook_r = 2.8 if p_sneaking else (7.4 if p_sprinting else 5.6)
@@ -9886,17 +9931,22 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 			spook_r = 3.4 if p_sneaking else (9.0 if p_sprinting else 6.5)
 		elif is_wolf:
 			spook_r = 4.2 if p_sneaking else (10.8 if p_sprinting else 8.0)
+		elif d_var == "ghost_stag":
+			# Ultra-Rare Ghost-White Crown Stag has the sharpest woodland senses — you really have to sneak up!
+			spook_r = 4.4 if p_sneaking else (11.5 if p_sprinting else 8.6)
+		elif d_var == "doe":
+			spook_r = 3.6 if p_sneaking else (9.5 if p_sprinting else 7.0)
 		else:
-			spook_r = 3.8 if p_sneaking else (9.8 if p_sprinting else 7.2)
+			spook_r = 3.9 if p_sneaking else (10.0 if p_sprinting else 7.4)
 
 		var dist_to_p := pos.distance_to(p_xz)
 		if dist_to_p < spook_r and (st != "flee" or (flee_cd <= 0.0 and dist_to_p < spook_r * 0.72)):
-			var escape_dist := 18.0 if is_rabbit else (22.0 if is_bear else (28.0 if is_wolf else 26.0))
+			var escape_dist := 18.0 if is_rabbit else (22.0 if is_bear else (28.0 if is_wolf else (30.0 if d_var == "ghost_stag" else 26.0)))
 			var esc_tgt := _pick_safe_fauna_target(pos, home, escape_dist, p_xz)
 			f["state"] = "flee"
 			_fauna_set_path(f, esc_tgt, p_xz)
 			f["home"] = esc_tgt # Settle in the new woodland clearing far away so you must stalk back up!
-			f["timer"] = 4.0 if is_rabbit else 4.8
+			f["timer"] = 4.0 if is_rabbit else (5.2 if d_var == "ghost_stag" else 4.8)
 			f["flee_cd"] = 0.85
 			st = "flee"
 
@@ -9911,8 +9961,10 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 				spd = 6.4 if st == "flee" else 1.38
 			elif is_wolf:
 				spd = 9.2 if st == "flee" else 1.92
+			elif d_var == "ghost_stag":
+				spd = 9.2 if st == "flee" else 1.68
 			else:
-				spd = 8.4 if st == "flee" else 1.55
+				spd = 8.5 if st == "flee" else 1.55
 			if wpath.is_empty() or float(f["timer"]) <= 0.0:
 				if st == "flee":
 					var next_st := "idle" if is_rabbit else "stand"
