@@ -96,6 +96,8 @@ var _wk_bench_timer: float = 0.0
 var _wk_wag_phase: float = 0.0
 
 var _last_prompt: String = ""
+var _visual_click_xz: Vector2 = Vector2.ZERO
+var _has_visual_click_xz: bool = false
 var _touch_points: Dictionary = {}
 var _last_pinch_dist: float = 0.0
 
@@ -979,8 +981,11 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		if clicked_kind == "zone_gate" and not str(clicked_obj.get("id", "")).ends_with("_sign"):
 			var vis_ring_x := clampf(hit_pos.x, world_bounds_min.x - 16.0, world_bounds_max.x + 16.0)
 			var vis_ring_z := clampf(hit_pos.z, world_bounds_min.y - 16.0, world_bounds_max.y + 16.0)
+			_visual_click_xz = Vector2(vis_ring_x, vis_ring_z)
+			_has_visual_click_xz = true
 			_target_ring.global_position = Vector3(vis_ring_x, maxf(hit_pos.y, 0.0) + 0.08, vis_ring_z)
 		else:
+			_has_visual_click_xz = false
 			# Place glowing gold click ring directly on the NPC's feet / target spot!
 			_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.06, ring_xz.y)
 		_target_ring.visible = true
@@ -1014,6 +1019,10 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			maxf(raw_click_pos.y, 0.0),
 			clampf(raw_click_pos.z, world_bounds_min.y - 16.0, world_bounds_max.y + 16.0)
 		)
+		_visual_click_xz = Vector2(ring_pos.x, ring_pos.z)
+		_has_visual_click_xz = true
+	else:
+		_has_visual_click_xz = false
 	_target_ring.global_position = ring_pos + Vector3(0.0, 0.08, 0.0)
 	_target_ring.visible = true
 
@@ -1427,33 +1436,59 @@ func walk_to_minimap_xz(world_xz: Vector2) -> Dictionary:
 		set_cooking_stance(false)
 		cooking_cancelled.emit()
 
-	var tx := clampf(world_xz.x, world_bounds_min.x + 0.5, world_bounds_max.x - 0.5)
-	var tz := clampf(world_xz.y, world_bounds_min.y + 0.5, world_bounds_max.y - 0.5)
-	var dest := Vector3(tx, global_position.y, tz)
-	_pending_interact = {}
+	# Allow clicking into the next zone right on the minimap: pin the flag & 3D ground ring where clicked
+	# while routing cleanly through any matching zone exit gate (or toward the playable border)!
+	var beyond_gate := _find_beyond_border_zone_gate(Vector3(world_xz.x, global_position.y, world_xz.y))
+	var is_outside := (
+		world_xz.x < world_bounds_min.x + 0.4 or world_xz.x > world_bounds_max.x - 0.4 or
+		world_xz.y < world_bounds_min.y + 0.4 or world_xz.y > world_bounds_max.y - 0.4
+	)
+	var dest: Vector3
+	if not beyond_gate.is_empty():
+		var g_walk: Vector2 = beyond_gate.get("walk_xz", beyond_gate["pos_xz"])
+		dest = Vector3(g_walk.x, global_position.y, g_walk.y)
+		_pending_interact = beyond_gate
+	else:
+		var tx := clampf(world_xz.x, world_bounds_min.x + 0.5, world_bounds_max.x - 0.5)
+		var tz := clampf(world_xz.y, world_bounds_min.y + 0.5, world_bounds_max.y - 0.5)
+		dest = Vector3(tx, global_position.y, tz)
+		_pending_interact = {}
 	if _door_ring != null:
 		_door_ring.visible = false
 	_set_click_destination(dest)
 	if not _has_click_target or _path_waypoints.is_empty():
+		_has_visual_click_xz = false
 		return {"ok": false}
 	var final_wp: Vector3 = _path_waypoints[_path_waypoints.size() - 1]
+	var ring_xz := world_xz if (is_outside or not beyond_gate.is_empty()) else Vector2(final_wp.x, final_wp.z)
+	if is_outside or not beyond_gate.is_empty():
+		_visual_click_xz = world_xz
+		_has_visual_click_xz = true
+	else:
+		_has_visual_click_xz = false
 	# Raycast down onto ground at snapped destination so the golden ground ring sits flush on terrain/bridges!
 	var gy := global_position.y
 	var space := get_world_3d().direct_space_state
 	if space != null:
-		var q := PhysicsRayQueryParameters3D.create(Vector3(final_wp.x, 18.0, final_wp.z), Vector3(final_wp.x, -8.0, final_wp.z))
+		var q := PhysicsRayQueryParameters3D.create(Vector3(ring_xz.x, 18.0, ring_xz.y), Vector3(ring_xz.x, -8.0, ring_xz.y))
 		q.collision_mask = 1
 		q.exclude = [get_rid()]
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty():
 			gy = float(hit["position"].y)
+		else:
+			gy = maxf(global_position.y, 0.0)
 	if _target_ring != null:
-		_target_ring.global_position = Vector3(final_wp.x, gy + 0.08, final_wp.z)
+		var vis_x := clampf(ring_xz.x, world_bounds_min.x - 16.0, world_bounds_max.x + 16.0)
+		var vis_z := clampf(ring_xz.y, world_bounds_min.y - 16.0, world_bounds_max.y + 16.0)
+		_target_ring.global_position = Vector3(vis_x, gy + 0.08, vis_z)
 		_target_ring.visible = true
-	return {"ok": true, "dest_xz": Vector2(final_wp.x, final_wp.z)}
+	return {"ok": true, "dest_xz": world_xz if _has_visual_click_xz else Vector2(final_wp.x, final_wp.z)}
 
 func get_click_target_info() -> Dictionary:
 	if _has_click_target and not _path_waypoints.is_empty():
+		if _has_visual_click_xz:
+			return {"active": true, "dest_xz": _visual_click_xz}
 		var last_wp: Vector3 = _path_waypoints[_path_waypoints.size() - 1]
 		return {"active": true, "dest_xz": Vector2(last_wp.x, last_wp.z)}
 	return {"active": false, "dest_xz": Vector2.ZERO}
@@ -1686,6 +1721,7 @@ func _physics_process(delta: float) -> void:
 					break
 			if _path_waypoints.is_empty():
 				_has_click_target = false
+				_has_visual_click_xz = false
 				_reroute_attempts = 0
 				_wall_slide_timer = 0.0
 				_target_ring.visible = false

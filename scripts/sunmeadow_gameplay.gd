@@ -3646,12 +3646,12 @@ func _spawn_village_npcs() -> void:
 						var lsp := Sprite3D.new()
 						lsp.name = "UprightSplitLog"
 						lsp.texture = ltex
-						lsp.pixel_size = 0.44 / maxf(1.0, float(ltex.get_height()))
+						lsp.pixel_size = 0.38 / maxf(1.0, float(ltex.get_height()))
 						lsp.centered = false
 						lsp.offset = Vector2(-float(ltex.get_width()) * 0.5, 0.0)
 						lsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-						# Centered squarely in the middle of prop-wild-stump.png's flat cut top!
-						lsp.position = Vector3(-0.01, 0.39, 0.03)
+						# Exact mathematical center of prop-wild-stump.png's flat cut ring top (76% up along -18 deg tilt -> y=+0.54, z=-0.15)!
+						lsp.position = Vector3(-0.02, 0.54, -0.15)
 						lsp.shaded = true
 						lsp.double_sided = true
 						lsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -3660,15 +3660,15 @@ func _spawn_village_npcs() -> void:
 						lsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 						blk.add_child(lsp)
 						_rowan_stump_log = lsp
-				holder.position = Vector3(18.68, _sample_ground_y(18.68, 20.24), 20.24)
-				inter_entry["pos_xz"] = Vector2(18.68, 20.24)
-				inter_entry["ring_xz"] = Vector2(18.68, 20.24)
-				inter_entry["walk_xz"] = Vector2(18.68, 21.64)
+				holder.position = Vector3(18.66, _sample_ground_y(18.66, 20.16), 20.16)
+				inter_entry["pos_xz"] = Vector2(18.66, 20.16)
+				inter_entry["ring_xz"] = Vector2(18.66, 20.16)
+				inter_entry["walk_xz"] = Vector2(18.66, 21.56)
 				routine_stages = [
-					{"kind": "action", "action_id": "chop", "tex_key": "chop", "frames": 4, "height_mult": 1.125, "flip_h": false, "dur_min": 18.0, "dur_max": 28.0, "fx_xz": Vector2(18.00, 20.32)},
+					{"kind": "action", "action_id": "chop", "tex_key": "chop", "frames": 4, "height_mult": 1.125, "flip_h": false, "dur_min": 18.0, "dur_max": 28.0, "fx_xz": Vector2(17.98, 20.18)},
 					{"kind": "walk", "path": [Vector2(19.65, 19.05)], "speed": 1.32},
 					{"kind": "action", "action_id": "inspect", "face_dir": "up_right", "alt_dir": "right", "dur_min": 12.0, "dur_max": 18.0},
-					{"kind": "walk", "path": [Vector2(18.68, 20.24)], "speed": 1.32},
+					{"kind": "walk", "path": [Vector2(18.66, 20.16)], "speed": 1.32},
 				]
 			"baker_talia":
 				stationary = false
@@ -8282,10 +8282,11 @@ func _init_ambient_wildlife() -> void:
 				"base_tint": bfly_tints[i % bfly_tints.size()],
 			})
 
-	# 2. Subtle Tree-Roosting Meadow Songbirds (4 birds total; most stay hidden inside tree canopies so you spot 1-2 flying occasionally!)
+	# 2. Living Meadow & Woodland Songbirds (5 birds total: naturally alternate between tree-to-tree flights
+	#    and landing on open grass/dirt to hop & peck — startling swiftly into the air when you walk close!)
 	if bird_tex != null and not _timber_trees.is_empty():
 		var tree_ids: Array = _timber_trees.keys()
-		for i in range(4):
+		for i in range(5):
 			var sp := Sprite3D.new()
 			sp.name = "VillageSongbird_%d" % i
 			sp.texture = bird_tex
@@ -8306,14 +8307,17 @@ func _init_ambient_wildlife() -> void:
 			var roost_tid: String = str(tree_ids[(i * 11 + 3) % tree_ids.size()])
 			var bdata: Dictionary = {
 				"sprite": sp,
-				"state": "hidden_in_tree", # "hidden_in_tree" | "flying"
+				"state": "hidden_in_tree", # "hidden_in_tree" | "flying" | "ground_forage"
 				"roost_tree_id": roost_tid,
 				"target_tree_id": "",
-				"timer": 2.5 if i == 0 else rng.randf_range(9.0 + float(i) * 5.0, 16.0 + float(i) * 6.0),
+				"landing_mode": "tree", # "tree" | "ground"
+				"ground_pos": Vector3.ZERO,
+				"hop_phase": rng.randf() * TAU,
+				"timer": 1.4 if i == 0 else (4.2 if i == 1 else rng.randf_range(6.5 + float(i) * 3.0, 12.0 + float(i) * 3.5)),
 				"start_pos": Vector3.ZERO,
 				"end_pos": Vector3.ZERO,
 				"flight_t": 0.0,
-				"flight_dur": 6.0,
+				"flight_dur": 5.5,
 				"arc_h": 2.4,
 				"flap_phase": rng.randf() * 10.0,
 			}
@@ -8600,34 +8604,82 @@ func _get_tree_canopy_pos(tree_id: String) -> Vector3:
 		canopy_h = clampf(float(sp.texture.get_height()) * sp.pixel_size * 0.62, 2.6, 5.4)
 	return Vector3(pxz.x, gy + canopy_h, pxz.y)
 
-func _launch_songbird_flight(b: Dictionary) -> void:
-	var origin_id: String = str(b["roost_tree_id"])
-	var origin_pos := _get_tree_canopy_pos(origin_id)
+func _pick_bird_ground_spot(origin_xz: Vector2) -> Vector3:
+	# Pick a natural sunlit walkable grass/dirt spot away from water & player where a robin can hop and peck!
+	var p_xz := Vector2(player.global_position.x, player.global_position.z) if player != null else Vector2(999.0, 999.0)
+	for _try in range(14):
+		var ang := randf() * TAU
+		var dist := randf_range(6.5, 16.5)
+		var cand := origin_xz + Vector2(cos(ang), sin(ang)) * dist
+		if absf(cand.x) > 35.0 or absf(cand.y) > 33.0:
+			continue
+		if cand.distance_to(p_xz) < 6.5:
+			continue
+		if pathfinder != null and pathfinder.has_method("is_walkable_xz") and not pathfinder.is_walkable_xz(cand.x, cand.y):
+			continue
+		if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(cand.x, cand.y):
+			continue
+		var gy := _sample_ground_y(cand.x, cand.y)
+		if gy < -0.15:
+			continue
+		return Vector3(cand.x, gy + 0.24, cand.y)
+	return Vector3.ZERO
+
+func _launch_songbird_flight(b: Dictionary, force_to_tree: bool = false, start_override: Vector3 = Vector3.ZERO) -> void:
+	var origin_id: String = str(b.get("roost_tree_id", ""))
+	var from_ground := (start_override != Vector3.ZERO)
+	var origin_pos := start_override if from_ground else _get_tree_canopy_pos(origin_id)
+	var sp: Sprite3D = b["sprite"]
+
+	# ~42% of tree departures swoop gently down onto open grass/dirt to forage & hop (unless forced back to a tree!)
+	if not force_to_tree and not from_ground and randf() < 0.42:
+		var gspot := _pick_bird_ground_spot(Vector2(origin_pos.x, origin_pos.z))
+		if gspot != Vector3.ZERO:
+			var dist_g := origin_pos.distance_to(gspot)
+			b["state"] = "flying"
+			b["landing_mode"] = "ground"
+			b["from_ground"] = false
+			b["ground_pos"] = gspot
+			b["target_tree_id"] = origin_id
+			b["start_pos"] = origin_pos
+			b["end_pos"] = gspot
+			b["flight_t"] = 0.0
+			b["flight_dur"] = clampf(dist_g / randf_range(4.4, 5.6), 2.2, 6.2)
+			b["arc_h"] = randf_range(1.1, 2.2)
+			sp.position = origin_pos
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.flip_h = (gspot.x < origin_pos.x)
+			sp.modulate.a = 0.0
+			sp.visible = true
+			return
+
 	var candidates: Array[String] = []
 	for tid in _timber_trees.keys():
 		var t_str := str(tid)
-		if t_str == origin_id or bool(_timber_trees[tid]["felled"]):
+		if (not from_ground and t_str == origin_id) or bool(_timber_trees[tid]["felled"]):
 			continue
 		var dist := (_timber_trees[tid]["pos_xz"] as Vector2).distance_to(Vector2(origin_pos.x, origin_pos.z))
-		if dist >= 12.0 and dist <= 38.0:
+		if dist >= (8.0 if from_ground else 11.0) and dist <= 38.0:
 			candidates.append(t_str)
 	if candidates.is_empty():
-		b["timer"] = randf_range(8.0, 14.0)
+		b["timer"] = randf_range(6.0, 12.0)
 		return
 	var dest_id: String = candidates[randi() % candidates.size()]
 	var dest_pos := _get_tree_canopy_pos(dest_id)
 	var dist_m := origin_pos.distance_to(dest_pos)
 	b["state"] = "flying"
+	b["landing_mode"] = "tree"
+	b["from_ground"] = from_ground
 	b["target_tree_id"] = dest_id
 	b["start_pos"] = origin_pos
 	b["end_pos"] = dest_pos
 	b["flight_t"] = 0.0
-	b["flight_dur"] = clampf(dist_m / randf_range(4.2, 5.4), 3.2, 9.5)
-	b["arc_h"] = randf_range(1.6, 3.1)
-	var sp: Sprite3D = b["sprite"]
+	b["flight_dur"] = clampf(dist_m / randf_range(5.4 if from_ground else 4.4, 6.8 if from_ground else 5.6), 2.4, 8.5)
+	b["arc_h"] = randf_range(2.2, 3.6) if from_ground else randf_range(1.6, 3.0)
 	sp.position = origin_pos
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 	sp.flip_h = (dest_pos.x < origin_pos.x)
-	sp.modulate.a = 0.0
+	sp.modulate.a = 1.0 if from_ground else 0.0
 	sp.visible = true
 
 func _startle_birds_in_tree(tree_id: String) -> void:
@@ -8730,8 +8782,11 @@ func _update_ambient_wildlife(delta: float, t: float) -> void:
 					bf["target"] = Vector3(nx2, _sample_ground_y(nx2, nz2) + randf_range(0.75, 1.38), nz2)
 					bf["timer"] = randf_range(5.0, 10.5)
 
-	# 3. Animated Tree-Roosting Songbirds (emerge from canopy -> glide & flap across village -> vanish cleanly into destination tree!)
+	# 3. Animated Songbirds (tree-to-tree flights + landing on grass/dirt to hop & peck, flushing skyward when you approach!)
 	const BIRD_FLAP_SEQ := [0, 1, 2, 1]
+	var bird_p_xz := Vector2(player.global_position.x, player.global_position.z) if player != null else Vector2(999.0, 999.0)
+	var bird_sneak := (player != null and bool(player.get("is_sneaking")))
+	var flush_r := 2.8 if bird_sneak else 5.4
 	for b in _ambient_songbirds:
 		var sp: Sprite3D = b["sprite"]
 		if sp == null or not is_instance_valid(sp):
@@ -8739,7 +8794,7 @@ func _update_ambient_wildlife(delta: float, t: float) -> void:
 		if is_night:
 			sp.visible = false
 			b["state"] = "hidden_in_tree"
-			b["timer"] = randf_range(6.0, 16.0)
+			b["timer"] = randf_range(5.0, 12.0)
 			continue
 		var st: String = str(b["state"])
 		if st == "hidden_in_tree":
@@ -8747,42 +8802,85 @@ func _update_ambient_wildlife(delta: float, t: float) -> void:
 			b["timer"] = float(b["timer"]) - delta
 			if float(b["timer"]) <= 0.0:
 				_launch_songbird_flight(b)
+		elif st == "ground_forage":
+			# Resting & foraging on the ground with tucked wings (Frame 3): tiny hops + beak-pecks -> flushes upward if player walks near!
+			var gpos: Vector3 = b.get("ground_pos", sp.position)
+			var dist_to_p := bird_p_xz.distance_to(Vector2(gpos.x, gpos.z))
+			b["timer"] = float(b["timer"]) - delta
+			if dist_to_p < flush_r or float(b["timer"]) <= 0.0:
+				_launch_songbird_flight(b, true, sp.position)
+				continue
+			var hp := float(b.get("hop_phase", 0.0)) + delta * 3.2
+			b["hop_phase"] = hp
+			var cyc := fmod(hp, 8.5)
+			var hop_y := 0.0
+			var peck_rot := 0.0
+			if cyc < 1.0:
+				# Cute quick robin double-hop
+				hop_y = absf(sin(cyc * PI * 2.0)) * 0.11
+			elif cyc > 2.4 and cyc < 3.6:
+				# Gentle forward beak-peck toward grass seeds
+				var p_k := sin((cyc - 2.4) / 1.2 * PI)
+				peck_rot = (-16.0 if not sp.flip_h else 16.0) * p_k
+			elif cyc > 5.8 and cyc < 6.4:
+				# Curious little head turn
+				sp.flip_h = (int(floor(hp)) % 2 == 0)
+			sp.position = gpos + Vector3(0.0, hop_y, 0.0)
+			sp.rotation_degrees = Vector3(-18.0, 0.0, peck_rot)
+			sp.region_rect = Rect2(3.0 * 128.0, 0.0, 128.0, 128.0) # Folded tucked wings!
+			sp.modulate = Color(1.0 * dusk_dim, 0.98 * dusk_dim, 0.94 * dusk_dim, 1.0)
+			sp.visible = true
 		else:
 			var fdur: float = maxf(1.0, float(b["flight_dur"]))
 			var ft: float = float(b["flight_t"]) + delta / fdur
 			b["flight_t"] = ft
+			var lmode := str(b.get("landing_mode", "tree"))
+			var from_g := bool(b.get("from_ground", false))
 			if ft >= 1.0:
-				# Landed cleanly inside destination tree canopy — disappear into the leaves!
-				sp.visible = false
-				b["state"] = "hidden_in_tree"
-				b["roost_tree_id"] = str(b["target_tree_id"])
-				b["timer"] = randf_range(12.0, 26.0)
+				if lmode == "ground":
+					# Touch down cleanly on the grass/dirt and begin foraging!
+					var gpos_end: Vector3 = b.get("ground_pos", b["end_pos"])
+					sp.position = gpos_end
+					sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+					sp.region_rect = Rect2(3.0 * 128.0, 0.0, 128.0, 128.0)
+					sp.modulate = Color(1.0 * dusk_dim, 0.98 * dusk_dim, 0.94 * dusk_dim, 1.0)
+					sp.visible = true
+					b["state"] = "ground_forage"
+					b["timer"] = randf_range(6.5, 13.0)
+					b["hop_phase"] = randf() * 4.0
+				else:
+					# Landed cleanly inside destination tree canopy — disappear into the leaves!
+					sp.visible = false
+					b["state"] = "hidden_in_tree"
+					b["roost_tree_id"] = str(b["target_tree_id"])
+					b["timer"] = randf_range(6.0, 14.5)
 				continue
 
 			var p0: Vector3 = b["start_pos"]
 			var p1: Vector3 = b["end_pos"]
 			var pos := p0.lerp(p1, ft)
 			var arc := sin(ft * PI) * float(b["arc_h"])
-			var lateral := sin(ft * PI * 2.0) * 0.65
+			var lateral := sin(ft * PI * 2.0) * 0.55
 			var fwd := (p1 - p0).normalized()
 			var side := Vector3(-fwd.z, 0.0, fwd.x)
 			pos += Vector3(0.0, arc, 0.0) + side * lateral
 			sp.position = pos
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 			sp.flip_h = (p1.x < p0.x)
 
-			# Smoothly emerge out of the origin canopy and fade back into the destination tree leaves!
+			# Emerge cleanly from canopy (instant 1.0 alpha when flushing from ground!), fade into destination canopy (solid 1.0 when landing on ground!)
 			var alpha := 1.0
-			if ft < 0.09:
+			if not from_g and ft < 0.09:
 				alpha = clampf(ft / 0.09, 0.0, 1.0)
-			elif ft > 0.90:
+			elif lmode == "tree" and ft > 0.90:
 				alpha = clampf((1.0 - ft) / 0.10, 0.0, 1.0)
 			sp.modulate = Color(1.0 * dusk_dim, 0.98 * dusk_dim, 0.94 * dusk_dim, alpha)
 			sp.visible = true
 
-			# Natural songbird wingbeat: brisk 3-flap bursts alternating with sleek tucked glides (Frame 3)!
-			b["flap_phase"] = float(b["flap_phase"]) + delta * 13.5
+			# Natural songbird wingbeat: brisk flap bursts (faster when flushing up from ground!) alternating with tucked glides!
+			b["flap_phase"] = float(b["flap_phase"]) + delta * (16.5 if (from_g and ft < 0.35) else 13.5)
 			var cycle_pos := fmod(float(b["flap_phase"]), 14.0)
-			var f_idx: int = 3 if (cycle_pos >= 9.5 and ft > 0.15 and ft < 0.85) else int(BIRD_FLAP_SEQ[int(floor(cycle_pos)) % 4])
+			var f_idx: int = 3 if (cycle_pos >= 9.5 and ft > 0.18 and ft < 0.85 and not (from_g and ft < 0.35)) else int(BIRD_FLAP_SEQ[int(floor(cycle_pos)) % 4])
 			sp.region_rect = Rect2(float(f_idx) * 128.0, 0.0, 128.0, 128.0)
 
 	# 4. Cozy Riverbank Frogs (sit along water edge -> jump into the river with splash ripples when you walk by!)

@@ -1018,14 +1018,15 @@ func _spawn_r1_ne_encampment() -> void:
 				]
 			"camp_scout_kestrel":
 				camp_action_texs["hide"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-camp-kestrel-hide.png")
-				holder.position = Vector3(23.82, _sample_ground_y(23.82, -11.35), -11.35)
-				inter_entry["pos_xz"] = Vector2(23.82, -11.35)
-				inter_entry["ring_xz"] = Vector2(23.82, -11.35)
+				# Positioned squarely in front-left of NECampDryingFrame (24.6, -11.8) so her scraping knife works directly on the stretched tan hide!
+				holder.position = Vector3(24.16, _sample_ground_y(24.16, -11.56), -11.56)
+				inter_entry["pos_xz"] = Vector2(24.16, -11.56)
+				inter_entry["ring_xz"] = Vector2(24.16, -11.56)
 				camp_stages = [
 					{"kind": "action", "action_id": "hide", "tex_key": "hide", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 20.0, "dur_max": 32.0},
 					{"kind": "walk", "path": [Vector2(22.25, -13.55), Vector2(21.65, -15.80), Vector2(19.25, -15.85)], "speed": 1.34},
 					{"kind": "action", "action_id": "inspect", "face_dir": "up", "alt_dir": "up_right", "dur_min": 8.0, "dur_max": 14.0},
-					{"kind": "walk", "path": [Vector2(21.75, -15.30), Vector2(22.85, -12.65), Vector2(23.82, -11.35)], "speed": 1.34},
+					{"kind": "walk", "path": [Vector2(21.75, -15.30), Vector2(22.85, -12.65), Vector2(24.16, -11.56)], "speed": 1.34},
 				]
 			"camp_prospector_dain":
 				camp_action_texs["warm"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-camp-dain-warm.png")

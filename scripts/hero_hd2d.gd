@@ -1358,30 +1358,36 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					swing_deg = lerpf(-72.0, -34.0, u3)
 			else:
 				# Facing EAST or WEST: crisp side-profile overhead-to-horizontal cleave with handle locked dead-center inside curled fist!
-				# Sickles share the exact same diagonal handle angle (+54 deg) as woodcutting axes, so keeping tool_flip = chop_left
-				# and matching the forearm chop arc keeps the handle 100% locked inside his hand (zero back-handle kick-up!).
+				# For standing Fruit Tree Harvesting (_is_harvesting and _harvest_is_tree):
+				# Flip horizontally (tool_flip = not chop_left) AND shift rot_z by -71.3 deg!
+				# Mathematically: mirrored handle angle (+125.6 deg) - 71.3 deg = +54.3 deg (IDENTICAL forearm-locked handle line as the axe!),
+				# while the sharp concave crescent blade now hooks FORWARD-DOWNWARD straight into the fruit tree (NEVER backwards!).
 				var fpx: Vector2 = CHOP_FIST_PX[f_idx]
 				fist_x = (-fpx.x if chop_left else fpx.x) * px_m
 				fist_y = fpx.y * px_m
+				var sickle_tree_offset := 0.0
+				if _is_harvesting and _harvest_is_tree:
+					tool_flip = not chop_left
+					sickle_tree_offset = -71.3
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					rot_z = lerpf(-10.0, 10.0, u0)
+					rot_z = lerpf(-10.0, 10.0, u0) + sickle_tree_offset
 					rot_y = lerpf(-4.0, 4.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					rot_z = lerpf(24.0, 52.0, eu1)
+					rot_z = lerpf(24.0, 52.0, eu1) + sickle_tree_offset
 					rot_y = lerpf(4.0, 12.0, eu1)
 					rot_x = 0.0
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-					rot_z = lerpf(-22.0, -58.0, snap)
+					rot_z = lerpf(-22.0, -58.0, snap) + sickle_tree_offset
 					rot_y = lerpf(-4.0, -12.0, snap)
 					rot_x = 0.0
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					rot_z = lerpf(-64.0, -82.0, u3)
+					rot_z = lerpf(-64.0, -82.0, u3) + sickle_tree_offset
 					rot_y = lerpf(-10.0, -4.0, u3)
 					rot_x = 0.0
 				if chop_left:

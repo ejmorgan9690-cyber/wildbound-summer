@@ -14,6 +14,19 @@ const DEV_SYNC_SAVE_PATH := "res://dev_saves/ej_account_save.json"
 const SAVE_VERSION := 1
 var suppress_saving: bool = false
 var _save_session_initialized: bool = false
+var minimap_px_per_meter: float = 3.25
+
+func _ready() -> void:
+	# Cleanly maximize the live game window from inside Godot (avoids the Windows 11 --maximized taskbar focus lock!)
+	if DisplayServer.get_name() != "headless":
+		var is_test_run := false
+		for arg in OS.get_cmdline_args():
+			var a := str(arg).to_lower()
+			if a == "--script" or "_verify_" in a or "qa_deep_audit" in a or "test_" in a:
+				is_test_run = true
+				break
+		if not is_test_run and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 
 # Character Customization (from Character Creator!)
 var player_name: String = "EJ"

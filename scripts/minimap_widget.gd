@@ -40,6 +40,7 @@ var _n_btn: Button = null
 
 func _ready() -> void:
 	name = "SolaraMinimap"
+	_px_per_meter = clampf(GameState.minimap_px_per_meter, 2.2, 5.2)
 	custom_minimum_size = Vector2(WIDGET_W, WIDGET_H)
 	size = Vector2(WIDGET_W, WIDGET_H)
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -92,6 +93,7 @@ func _ready() -> void:
 	_n_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	_n_btn.pressed.connect(func():
 		_px_per_meter = 3.25
+		GameState.minimap_px_per_meter = _px_per_meter
 		AudioManager.confirm()
 		if _overlay_layer != null:
 			_overlay_layer.queue_redraw()
@@ -495,9 +497,11 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_px_per_meter = clampf(_px_per_meter + 0.35, 2.2, 5.2)
+			GameState.minimap_px_per_meter = _px_per_meter
 			return
 		if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_px_per_meter = clampf(_px_per_meter - 0.35, 2.2, 5.2)
+			GameState.minimap_px_per_meter = _px_per_meter
 			return
 		if mb.button_index == MOUSE_BUTTON_LEFT and not _is_indoors() and _player != null:
 			if bool(_player.get("input_locked")):
