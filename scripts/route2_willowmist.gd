@@ -848,14 +848,6 @@ func _spawn_r2_landmarks_and_gates() -> void:
 			"A compact single-person olive canvas pup-tent pitched quietly beside the Willowmist bank, with a neatly rolled wool blanket tucked inside.",
 		]
 	)
-	var r2_shrine_xz := _ensure_r2_off_road(Vector2(-26.5, -24.5), 1.8)
-	_spawn_scenery_landmark(
-		props_root, "R2MossyShrine", "res://assets/sprites/prop-mossy-shrine.png", r2_shrine_xz, 3.60, true, 1.45, -0.10,
-		"r2_mossy_shrine", "Misty Riverway Shrine",
-		[
-			"An ancient moss-draped stone shrine overlooking the upper bend of Willowmist River, its carved sun-glyph still crisp beneath creeping woodland ivy.",
-		]
-	)
 	var r2_cart_xz := _ensure_r2_off_road(Vector2(18.5, 22.8), 1.6)
 	_spawn_scenery_landmark(
 		props_root, "R2BrokenCart", "res://assets/sprites/prop-broken-cart.png", r2_cart_xz, 2.25, true, 1.25, -0.08,
@@ -1081,11 +1073,22 @@ func _spawn_r2_timber_forest() -> void:
 		["meadow_birch",   Vector2(-8.0, 2.5),   6.5, false],
 	]
 
+	var r2_keep_open: Array[Vector3] = [
+		Vector3(23.5, -1.0, 5.8), # R2RoadsideWagon + south sightline
+		Vector3(18.5, 24.0, 5.8), # R2BrokenCart + south sightline
+	]
 	var t_idx := 0
 	for spec in tree_specs:
 		var sp_id: String = str(spec[0])
 		var pxz: Vector2 = _ensure_r2_off_road(spec[1], 1.65)
 		if not _is_r2_clear_of_roads(pxz.x, pxz.y, 1.35):
+			continue
+		var blocks_lm := false
+		for ko in r2_keep_open:
+			if pxz.distance_to(Vector2(ko.x, ko.y)) < ko.z:
+				blocks_lm = true
+				break
+		if blocks_lm:
 			continue
 		var holder := _spawn_extra_timber_tree(props_root, "R2_Timber_%02d" % t_idx, sp_id, pxz, float(spec[2]), bool(spec[3]))
 		if holder != null:

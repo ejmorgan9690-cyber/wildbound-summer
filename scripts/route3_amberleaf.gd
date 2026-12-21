@@ -562,8 +562,8 @@ func _spawn_r3_landmarks_and_gates() -> void:
 	_spawn_r3_trail_lantern(props_root, "R3Lamp_Camp", _snap_to_road_edge(Vector2(10.2, -6.2), Vector2(0.0, -1.0), 0.15, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE), false, "south")
 	_spawn_r3_trail_lantern(props_root, "R3Lamp_Quarry", _snap_to_road_edge(Vector2(-2.5, -14.8), Vector2(-1.0, 0.0), 0.40, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE), false)
 
-	# 4. Weathered Roadside Wooden Horse Wagon parked off Route 3's West-Center foothill trail (quest-ready landmark!)
-	var r3_wagon_xz := _snap_to_road_edge(Vector2(-22.5, 2.5), Vector2(0.0, 1.0), 1.15, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE)
+	# 4. Weathered Roadside Wooden Horse Wagon parked cleanly in the OPEN off Route 3's West-Center foothill trail (zero trees blocking it!)
+	var r3_wagon_xz := _snap_to_road_edge(Vector2(-21.2, 2.5), Vector2(0.0, 1.0), 1.35, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE)
 	_spawn_roadside_wagon(
 		props_root,
 		"R3RoadsideWagon",
@@ -578,29 +578,31 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		]
 	)
 
-	# 5. Lived-In Amberleaf Foothills Landmarks (NE Mossy Stone Shrine, SW Broken Cart, SE Wildflower Beehives!)
-	var r3_shrine_xz := _ensure_r3_off_road(Vector2(24.5, -21.5), 1.8)
-	_spawn_scenery_landmark(
-		props_root, "R3MossyShrine", "res://assets/sprites/prop-mossy-shrine.png", r3_shrine_xz, 3.65, false, 1.45, -0.10,
-		"r3_mossy_shrine", "Amberleaf Ridge Shrine",
+	# 5. Old Run-Down Woodland Cabin at the end of Route 3's NE Foothill Spur (future story-character home!)
+	_spawn_woodland_shack(
+		props_root,
+		"R3NorthWoodlandCabin",
+		"res://assets/sprites/prop-woodland-shack-c.png",
+		Vector2(24.5, -24.2),
+		6.35,
+		false,
+		"r3_north_cabin_door",
+		"Weathered Foothill Cabin",
 		[
-			"A quiet ancient limestone shrine nestled beneath the amber foothills, its offering basin dusted with fallen golden leaves.",
-		]
+			"An old, mossy timber cabin built decades ago at the quiet end of the northeastern foothill trail, ivy creeping along its weathered shutters.",
+			"The plank door is bolted from inside, though a faint ember glow still warms the cracked glass.",
+		],
+		Vector2(0.28, 0.10),
+		Vector2(0.60, 0.68)
 	)
-	var r3_cart_xz := _ensure_r3_off_road(Vector2(-15.5, 20.5), 1.6)
+
+	# 6. Abandoned Broken Wooden Cart cleanly visible in the OPEN grass off the southern meadow trail (zero trees blocking it!)
+	var r3_cart_xz := _snap_to_road_edge(Vector2(-8.8, 19.2), Vector2(0.0, 1.0), 1.35, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE)
 	_spawn_scenery_landmark(
 		props_root, "R3BrokenCart", "res://assets/sprites/prop-broken-cart.png", r3_cart_xz, 2.25, false, 1.25, -0.08,
 		"r3_broken_cart", "Foothill Wrecked Cart",
 		[
 			"A broken wooden supply handcart half-reclaimed by ivy and moss along the southern wildflower ridge.",
-		]
-	)
-	var r3_hive_xz := _ensure_r3_off_road(Vector2(17.5, 16.5), 1.3)
-	_spawn_scenery_landmark(
-		props_root, "R3WildflowerBeehives", "res://assets/sprites/prop-beehive-boxes.png", r3_hive_xz, 1.65, true, 0.85, -0.06,
-		"r3_beehives", "Meadowland Beehives",
-		[
-			"Weathered honey-and-sage wooden beehive boxes tucked beside the sunlit southern clover meadows, buzzing softly in the foothill breeze.",
 		]
 	)
 
@@ -618,7 +620,7 @@ func _spawn_r3_forester_npc() -> void:
 		"height": 2.22,
 		"lines": [
 			"Welcome to Amberleaf Foothills, %s! Carpenter Rowan sends me out here every week to haul birch timber and scout the northern mineral ridge." % GameState.player_name,
-			"If you brought your Pickaxe, follow the northern spur right up into the rocky pocket — it's loaded with Copper, Tin, Iron, and even a glint of Silver!",
+			"If you brought your Pickaxe, check the rocky hillside woods north of the trail — there are good starter Copper and Tin veins tucked up among the outcrops!",
 			"And the southern meadow loop is bursting with wild berries, silvermint, and feisty Wildkin up to Level 5. You can light your own campfire right out here whenever you want to cook!",
 		],
 	}
@@ -726,26 +728,15 @@ func _spawn_r3_forester_npc() -> void:
 		"highlight_timer": 0.0,
 	})
 
-	# Spawn NEW wandering trail traveler Wayfarer Galen strolling DEAD-CENTER along Route 3's southern meadow loop & north quarry spur!
+	# Spawn Wayfarer Galen strolling cleanly & naturally along the straight East-West southern meadow trail (zero diagonal curve twitching!)
 	var galen_r3_raw: Array[Vector2] = [
-		Vector2(-14.5, -1.0),
-		Vector2(-15.5, 6.0),
-		Vector2(-13.5, 13.5),
-		Vector2(-4.0, 17.5),
-		Vector2(7.0, 17.0),
-		Vector2(15.5, 11.5),
-		Vector2(18.0, 4.0),
-		Vector2(16.0, -2.2),
-		Vector2(6.0, -3.0),
-		Vector2(-2.2, -4.5),
-		Vector2(-2.2, -8.5),
-		Vector2(-0.6, -12.5),
-		Vector2(2.9, -16.0),
-		Vector2(9.4, -20.0),
+		Vector2(-9.5, 17.5),
+		Vector2(-2.0, 17.5),
+		Vector2(6.5, 17.5),
 	]
 	var galen_r3_wps: Array[Vector2] = _snap_waypoints_to_road_center(galen_r3_raw, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE, false)
 	_spawn_route_traveler_galen(npc_root, galen_r3_wps, [
-		"Hey there, %s! Walking the Amberleaf Foothills loop is my favorite stretch of road — you get sunlit wildflowers to the south and cool copper cliffs to the north." % GameState.player_name,
+		"Hey there, %s! Walking the Amberleaf Foothills meadow lane is my favorite stretch of road — sunlit wildflowers all around and cool copper ridges to the north." % GameState.player_name,
 		"Keep an ear out for deer rustling between the pines off the trail. One day I'm sure hunters from Sunmeadow will track these ridges!",
 	])
 
@@ -809,11 +800,25 @@ func _spawn_r3_timber_forest() -> void:
 		["meadow_birch",   Vector2(13.5, 12.5),   6.6, true],
 	]
 
+	# Keep trees cleanly clear of the cabin, both wagons/carts & their south camera sightlines so NOTHING is ever hidden behind a tree!
+	var r3_keep_open: Array[Vector3] = [
+		Vector3(24.5, -24.2, 7.6), # R3NorthWoodlandCabin + front porch sightline
+		Vector3(24.5, -18.5, 5.2), # Clear south view to cabin front door
+		Vector3(-21.2, 3.8, 6.4),  # R3RoadsideWagon + south sightline
+		Vector3(-8.8, 20.6, 6.4),  # R3BrokenCart + south sightline
+	]
 	var t_idx := 0
 	for spec in tree_specs:
 		var sp_id: String = str(spec[0])
 		var pxz: Vector2 = _ensure_r3_off_road(spec[1], 1.65)
 		if not _is_r3_clear_of_roads(pxz.x, pxz.y, 1.35):
+			continue
+		var blocks_landmark := false
+		for ko in r3_keep_open:
+			if pxz.distance_to(Vector2(ko.x, ko.y)) < ko.z:
+				blocks_landmark = true
+				break
+		if blocks_landmark:
 			continue
 		var holder := _spawn_extra_timber_tree(props_root, "R3_Timber_%02d" % t_idx, sp_id, pxz, float(spec[2]), bool(spec[3]))
 		if holder != null:
@@ -931,38 +936,31 @@ func _spawn_r3_mining_pocket() -> void:
 	if props_root == null:
 		return
 
-	# Rocky Hillside Outcrops framing the North Foothill Mining Pocket!
+	# Rocky Hillside Outcrops tucked in the North-Northwest Foothill Woods (cleanly clear of the NE Woodland Cabin!)
 	var rock_specs: Array = [
-		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(4.2, -29.5),  3.6, false, 1.45],
-		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(14.5, -31.2), 4.0, true,  1.55],
-		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(25.8, -28.5), 3.8, false, 1.50],
-		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(28.5, -19.5), 3.4, true,  1.35],
-		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(-4.5, -24.5), 3.2, false, 1.30],
-		["res://assets/sprites/prop-boulder.png",          Vector2(8.5, -16.2),  1.65, false, 0.75],
-		["res://assets/sprites/prop-boulder.png",          Vector2(22.2, -16.8), 1.80, true,  0.80],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(2.8, -30.5),  3.6, false, 1.45],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(12.2, -31.8), 3.9, true,  1.55],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(-5.5, -26.2), 3.2, false, 1.30],
+		["res://assets/sprites/prop-boulder.png",          Vector2(7.5, -18.2),  1.65, false, 0.75],
 	]
 	for ri in range(rock_specs.size()):
 		var rs: Array = rock_specs[ri]
 		var rpos: Vector2 = _ensure_r3_off_road(rs[1], 1.75)
 		_spawn_r3_prop_sprite(props_root, "R3_QuarryRock_%02d" % ri, str(rs[0]), rpos, float(rs[2]), bool(rs[3]), float(rs[4]))
 
-	# 8 Weighted Ore Vein Spots strictly OFF-ROAD & 100% camera-visible in the North Foothill Mining Pocket!
+	# 4 Balanced Early-Zone Starter Ore Veins (2 Copper + 2 Tin) set out in the rocky woods AWAY from the NE cabin!
 	var spots: Array[Dictionary] = [
-		{"id": "r3_quarry_copper_0", "pos_xz": Vector2(4.8, -15.2),  "ores": [{"species": "copper_vein", "weight": 85}, {"species": "tin_vein", "weight": 15}]},
-		{"id": "r3_quarry_copper_1", "pos_xz": Vector2(11.8, -17.5), "ores": [{"species": "copper_vein", "weight": 80}, {"species": "tin_vein", "weight": 20}]},
-		{"id": "r3_quarry_tin_0",    "pos_xz": Vector2(18.5, -17.2), "ores": [{"species": "tin_vein", "weight": 75}, {"species": "copper_vein", "weight": 25}]},
-		{"id": "r3_quarry_tin_1",    "pos_xz": Vector2(24.2, -21.8), "ores": [{"species": "tin_vein", "weight": 70}, {"species": "iron_vein", "weight": 30}]},
-		{"id": "r3_quarry_iron_0",   "pos_xz": Vector2(9.2, -26.2),  "ores": [{"species": "iron_vein", "weight": 75}, {"species": "tin_vein", "weight": 25}]},
-		{"id": "r3_quarry_iron_1",   "pos_xz": Vector2(16.8, -26.8), "ores": [{"species": "iron_vein", "weight": 70}, {"species": "silver_vein", "weight": 30}]},
-		{"id": "r3_quarry_rich_0",   "pos_xz": Vector2(22.8, -25.8), "ores": [{"species": "silver_vein", "weight": 45}, {"species": "iron_vein", "weight": 40}, {"species": "tin_vein", "weight": 15}]},
-		{"id": "r3_quarry_west_0",   "pos_xz": Vector2(-5.8, -19.2), "ores": [{"species": "copper_vein", "weight": 60}, {"species": "tin_vein", "weight": 40}]},
+		{"id": "r3_quarry_copper_0", "pos_xz": Vector2(-6.2, -20.8), "ores": [{"species": "copper_vein", "weight": 100}]},
+		{"id": "r3_quarry_copper_1", "pos_xz": Vector2(4.2, -24.6),  "ores": [{"species": "copper_vein", "weight": 100}]},
+		{"id": "r3_quarry_tin_0",    "pos_xz": Vector2(10.6, -26.8), "ores": [{"species": "tin_vein", "weight": 100}]},
+		{"id": "r3_quarry_tin_1",    "pos_xz": Vector2(15.2, -29.2), "ores": [{"species": "tin_vein", "weight": 100}]},
 	]
 	for sp_cfg in spots:
 		var safe_ore_xz := _ensure_r3_clear_and_visible(sp_cfg["pos_xz"], 1.45, false)
 		_register_mining_spot(props_root, str(sp_cfg["id"]), safe_ore_xz, sp_cfg["ores"])
 
-	# Cozy Prospector's Mine Lantern & Woven Ore Basket tucked neatly on open ground beside the North Foothill Mining Pocket!
-	var claim_xz := _ensure_r3_clear_and_visible(Vector2(10.6, -15.4), 1.35, false)
+	# Cozy Prospector's Mine Lantern & Woven Ore Basket tucked beside the starter Copper/Tin hillside!
+	var claim_xz := _ensure_r3_clear_and_visible(Vector2(8.8, -21.2), 1.45, false)
 	var claim_holder := _spawn_r3_prop_sprite(props_root, "R3_MineProspectorClaim", "res://assets/sprites/prop-mine-lantern-basket.png", claim_xz, 1.32, false, 0.62, -0.05)
 	if claim_holder != null:
 		var halo := _create_soft_lantern_glow_sprite(claim_holder, Vector3(-0.24, 0.60, 0.14), 0.88)

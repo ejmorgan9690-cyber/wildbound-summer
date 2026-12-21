@@ -649,16 +649,7 @@ func _spawn_r1_landmarks_and_gates() -> void:
 		},
 	})
 
-	# Lived-In Woodland Scenery Landmarks across Whispering Timberland (Mossy Shrine, Broken Cart & Lakeside Fish Rack!)
-	var r1_shrine_xz := _ensure_r1_off_road(Vector2(-13.8, -22.5), 1.8)
-	_spawn_scenery_landmark(
-		props_root, "R1MossyShrine", "res://assets/sprites/prop-mossy-shrine.png", r1_shrine_xz, 3.65, false, 1.45, -0.10,
-		"r1_mossy_shrine", "Mossy Sun-Glyph Shrine",
-		[
-			"An ancient carved limestone shrine half-wrapped in forest ivy and soft moss.",
-			"Cool rainwater rests inside the weathered stone offering basin beneath the old spiral sun emblem.",
-		]
-	)
+	# Lived-In Woodland Scenery Landmarks across Whispering Timberland (Broken Cart & Lakeside Fish Rack — Stone Shrines reserved for future quests!)
 	var r1_cart_xz := _ensure_r1_off_road(Vector2(-20.4, 26.8), 1.6)
 	_spawn_scenery_landmark(
 		props_root, "R1BrokenCart", "res://assets/sprites/prop-broken-cart.png", r1_cart_xz, 2.25, false, 1.25, -0.08,

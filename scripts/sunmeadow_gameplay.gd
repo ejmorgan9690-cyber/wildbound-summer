@@ -3639,16 +3639,15 @@ func _spawn_village_npcs() -> void:
 				stationary = false
 				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-baker-talia.png"
 				routine_name = "stages"
-				action_textures["sweep"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-baker-talia-sweep.png")
 				holder.position = Vector3(15.48, _sample_ground_y(15.48, 0.38), 0.38)
 				inter_entry["pos_xz"] = Vector2(15.48, 0.38)
 				inter_entry["ring_xz"] = Vector2(15.48, 0.38)
 				inter_entry["walk_xz"] = Vector2(15.48, 1.80)
 				routine_stages = [
-					{"kind": "action", "action_id": "sweep", "tex_key": "sweep", "frames": 4, "height_mult": 1.0, "flip_h": false, "dur_min": 16.0, "dur_max": 24.0, "fx_xz": Vector2(15.62, 0.50)},
-					{"kind": "walk", "path": [Vector2(13.65, 0.25)], "speed": 1.28},
-					{"kind": "action", "action_id": "inspect", "face_dir": "down", "alt_dir": "down_left", "dur_min": 16.0, "dur_max": 26.0},
-					{"kind": "walk", "path": [Vector2(15.48, 0.38)], "speed": 1.28},
+					{"kind": "action", "action_id": "inspect", "face_dir": "down", "alt_dir": "down", "dur_min": 12.0, "dur_max": 18.0},
+					{"kind": "walk", "path": [Vector2(13.65, 0.38)], "speed": 1.24},
+					{"kind": "action", "action_id": "inspect", "face_dir": "down", "alt_dir": "left", "dur_min": 14.0, "dur_max": 22.0},
+					{"kind": "walk", "path": [Vector2(15.48, 0.38)], "speed": 1.24},
 				]
 			"farmhand_milo":
 				stationary = false
@@ -5588,34 +5587,22 @@ func _vec_to_dir8(vx: float, vz: float, prev_dir: String = "down", has_diag: boo
 func _set_npc_walk_frame(ag: Dictionary, dir8: String, frame_idx: int) -> void:
 	var sp: Sprite3D = ag["sprite"]
 	var wtex: Texture2D = ag.get("walk_tex", null)
-	var dtex: Texture2D = ag.get("walk_diag_tex", null)
 	if sp == null or wtex == null:
 		return
-	var use_diag := (dtex != null) and (dir8 in ["down_right", "down_left", "up_right", "up_left"])
-	var tex_use: Texture2D = dtex if use_diag else wtex
-	var n_rows := 2.0 if use_diag else 3.0
+	# Use consistent 4-directional cardinal sheets across all 4 frames so NPCs NEVER head-snap SE->S->SE->S mid-stride!
+	var tex_use: Texture2D = wtex
 	var cw := float(tex_use.get_width()) / 4.0
-	var ch := float(tex_use.get_height()) / n_rows
+	var ch := float(tex_use.get_height()) / 3.0
 	var row := 0
 	var flip := false
-	if use_diag:
-		if dir8 == "down_right":
-			row = 0; flip = false
-		elif dir8 == "down_left":
-			row = 0; flip = true
-		elif dir8 == "up_right":
-			row = 1; flip = false
-		else:
-			row = 1; flip = true
+	if dir8 in ["right", "down_right", "up_right"]:
+		row = 1; flip = false
+	elif dir8 in ["left", "down_left", "up_left"]:
+		row = 1; flip = true
+	elif dir8 == "up":
+		row = 2; flip = false
 	else:
-		if dir8 in ["right", "down_right", "up_right"]:
-			row = 1; flip = false
-		elif dir8 in ["left", "down_left", "up_left"]:
-			row = 1; flip = true
-		elif dir8 == "up":
-			row = 2; flip = false
-		else:
-			row = 0; flip = false
+		row = 0; flip = false
 	sp.texture = tex_use
 	sp.region_enabled = true
 	sp.region_rect = Rect2(float(frame_idx % 4) * cw, float(row) * ch, cw, ch)
@@ -6161,12 +6148,12 @@ func _update_living_npcs(delta: float, t: float) -> void:
 
 		if float(ag["wait_timer"]) > 0.0:
 			ag["wait_timer"] = float(ag["wait_timer"]) - delta
-			# Natural look-around pause: while resting along a route, periodically glance around smoothly in 8 directions!
+			# Calm natural pause: occasionally glance left/right/down without erratic 8-direction spinning!
 			if ag["walk_tex"] != null:
-				var lt_v := float(ag.get("look_timer", 2.4)) - delta
+				var lt_v := float(ag.get("look_timer", 3.6)) - delta
 				if lt_v <= 0.0:
-					lt_v = randf_range(1.6, 3.0)
-					var look_dirs: Array[String] = ["down", "down_right", "right", "up_right", "up", "up_left", "left", "down_left"] if ag.get("walk_diag_tex", null) != null else ["down", "left", "right", "up"]
+					lt_v = randf_range(3.2, 5.5)
+					var look_dirs: Array[String] = ["down", "left", "right"]
 					var next_d: String = look_dirs[randi() % look_dirs.size()]
 					ag["dir4"] = next_d
 					ag["dir8"] = next_d
@@ -10092,25 +10079,25 @@ func _init_world_life_atmosphere() -> void:
 			[Vector2(6.5, -4.2), Vector2(1.7, 1.08), 22.0],
 			[Vector2(18.5, 2.4), Vector2(1.5, 0.95), -12.0],
 		]
-	var puddle_tex := _get_soft_puddle_tex()
+	var puddle_sh := load("res://shaders/rain_puddle_3d.gdshader") as Shader
 	for pi in range(puddle_spots.size()):
 		var ps: Array = puddle_spots[pi]
 		var pxz: Vector2 = ps[0]
-		var psz: Vector2 = ps[1]
+		var psz: Vector2 = ps[1] * 1.35
 		var pm := PlaneMesh.new()
 		pm.size = psz
 		var pmi := MeshInstance3D.new()
 		pmi.name = "StormPuddle_%d" % pi
 		pmi.mesh = pm
-		var pmat := StandardMaterial3D.new()
-		pmat.albedo_texture = puddle_tex
-		pmat.albedo_color = Color(0.62, 0.74, 0.86, 0.0)
-		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		pmat.roughness = 0.08
-		pmat.metallic = 0.25
-		pmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		var pmat := ShaderMaterial.new()
+		pmat.shader = puddle_sh
+		pmat.set_shader_parameter("wetness", 0.0)
+		pmat.set_shader_parameter("rain_active", 0.0)
+		pmat.set_shader_parameter("puddle_seed", 1.7 + float(pi) * 2.37)
+		pmat.set_shader_parameter("sky_reflect_col", Vector3(0.32, 0.39, 0.45))
+		pmat.set_shader_parameter("mud_rim_col", Vector3(0.11, 0.08, 0.05))
 		pmi.material_override = pmat
-		pmi.position = Vector3(pxz.x, _sample_ground_y(pxz.x, pxz.y) + 0.032, pxz.y)
+		pmi.position = Vector3(pxz.x, _sample_ground_y(pxz.x, pxz.y) + 0.030, pxz.y)
 		pmi.rotation_degrees.y = float(ps[2])
 		pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pmi.visible = false
@@ -10119,7 +10106,7 @@ func _init_world_life_atmosphere() -> void:
 			"node": pmi,
 			"mat": pmat,
 			"pos_xz": pxz,
-			"radius": maxf(psz.x, psz.y) * 0.48,
+			"radius": maxf(psz.x, psz.y) * 0.42,
 			"phase": float(pi) * 1.3,
 		})
 
@@ -10403,19 +10390,22 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 		dr["pos"] = pos
 		dn.position = pos
 
-	# 4. Storm Puddles (fade smoothly in during rain, evaporate slowly once skies clear!)
-	var target_wet := 1.0 if GameState.weather == "heavy_rain" else (0.58 if GameState.weather == "light_rain" else 0.0)
-	var wet_rate := 0.22 if target_wet > _puddle_wetness else 0.045
+	# 4. Organic Animated Storm Puddles (irregular damp-earth rim, subtle time-matched sky reflection & live concentric rain ripples!)
+	var target_wet := 1.0 if GameState.weather == "heavy_rain" else (0.68 if GameState.weather == "light_rain" else 0.0)
+	var wet_rate := 0.26 if target_wet > _puddle_wetness else 0.045
 	_puddle_wetness = move_toward(_puddle_wetness, target_wet, delta * wet_rate)
+	var rain_act := 1.0 if GameState.weather == "heavy_rain" else (0.55 if GameState.weather == "light_rain" else 0.0)
+	var sky_ref := Vector3(0.11, 0.15, 0.22) if GameState.time_of_day == "night" else (Vector3(0.38, 0.30, 0.28) if GameState.time_of_day == "dusk" else Vector3(0.34, 0.42, 0.48))
 	for pd in _storm_puddles:
 		var pmi: MeshInstance3D = pd["node"]
-		var pmat: StandardMaterial3D = pd["mat"]
+		var pmat: ShaderMaterial = pd["mat"] as ShaderMaterial
 		if pmi == null or not is_instance_valid(pmi):
 			continue
-		pmi.visible = (_puddle_wetness > 0.015)
-		if pmi.visible:
-			var shimmer := sin(t * 2.2 + float(pd["phase"])) * 0.025
-			pmat.albedo_color.a = clampf(_puddle_wetness * 0.34 + shimmer, 0.0, 0.42)
+		pmi.visible = (_puddle_wetness > 0.012)
+		if pmi.visible and pmat != null:
+			pmat.set_shader_parameter("wetness", _puddle_wetness)
+			pmat.set_shader_parameter("rain_active", rain_act)
+			pmat.set_shader_parameter("sky_reflect_col", sky_ref)
 
 	# 5. Raindrop Rings speckling Rivers & Woodland Pond during Light/Heavy Rain!
 	if is_raining and pathfinder != null and _wildlife_root != null:
