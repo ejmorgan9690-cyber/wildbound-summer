@@ -46,6 +46,7 @@ var is_chopping: bool = false
 var is_harvesting: bool = false
 var is_mining: bool = false
 var is_cooking: bool = false
+var is_petting: bool = false
 var current_bench: Dictionary = {}
 var world_bounds_min: Vector2 = Vector2(-47.0, -41.5)
 var world_bounds_max: Vector2 = Vector2(47.0, 37.5)
@@ -278,6 +279,8 @@ func _refresh_hero_visuals() -> void:
 		_hero_model.set_harvesting_pose(false)
 	if not is_mining and _hero_model.has_method("set_mining_pose"):
 		_hero_model.set_mining_pose(false)
+	if not is_petting and _hero_model.has_method("set_petting_pose"):
+		_hero_model.set_petting_pose(false)
 	_hero_model.set_locomotion(1.0 if _is_walking else 0.0, false, is_sitting)
 
 func set_chopping_stance(active: bool, face_tree_pos: Vector3 = Vector3.ZERO) -> void:
@@ -364,6 +367,29 @@ func set_mining_stance(active: bool, face_vein_pos: Vector3 = Vector3.ZERO) -> v
 func set_mining_swing_phase(swing_t: float) -> void:
 	if _hero_model != null and _hero_model.has_method("set_mining_swing_phase"):
 		_hero_model.set_mining_swing_phase(swing_t)
+
+func set_petting_stance(active: bool, face_pet_pos: Vector3 = Vector3.ZERO, phase: float = 0.0) -> void:
+	is_petting = active
+	if active:
+		is_cooking = false
+		is_fishing = false
+		is_chopping = false
+		is_harvesting = false
+		is_mining = false
+		is_sitting = false
+		_has_click_target = false
+		_pending_interact = {}
+		_target_ring.visible = false
+		velocity = Vector3.ZERO
+		var delta_xz := Vector2(face_pet_pos.x - global_position.x, face_pet_pos.z - global_position.z)
+		if delta_xz.length() > 0.04:
+			_facing_yaw = atan2(delta_xz.x, delta_xz.y)
+			if _hero_model != null and _hero_model.has_method("set_facing_yaw"):
+				_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
+	if _hero_model != null:
+		if _hero_model.has_method("set_petting_pose"):
+			_hero_model.set_petting_pose(is_petting, face_pet_pos, phase)
+		_hero_model.set_locomotion(0.0, false, false)
 
 func set_fishing_stance(active: bool, face_water_pos: Vector3 = Vector3.ZERO) -> void:
 	is_fishing = active
@@ -739,6 +765,8 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	if is_mining:
 		set_mining_stance(false)
 		mining_cancelled.emit()
+	if is_petting:
+		set_petting_stance(false)
 	if is_cooking:
 		set_cooking_stance(false)
 		cooking_cancelled.emit()
@@ -1235,12 +1263,14 @@ func _find_screen_clicked_npc(screen_pos: Vector2) -> Dictionary:
 	var best_score := 99999.0
 	var npc_h := 2.30 * (INTERIOR_HERO_SCALE if is_interior_mode else 1.0)
 	for item in interactables:
-		if str(item.get("kind", "")) != "npc" and not bool(item.get("is_npc", false)):
+		var ikind := str(item.get("kind", ""))
+		var is_pet := (ikind == "village_pet")
+		if ikind != "npc" and not bool(item.get("is_npc", false)) and not is_pet:
 			continue
 		var pos_xz: Vector2 = item["pos_xz"]
 		var py: float = float(item.get("pos_y", 0.0))
 		var base_w := Vector3(pos_xz.x, py, pos_xz.y)
-		var head_w := Vector3(pos_xz.x, py + npc_h, pos_xz.y)
+		var head_w := Vector3(pos_xz.x, py + (1.05 if is_pet else npc_h), pos_xz.y)
 		if _camera.is_position_behind(base_w):
 			continue
 		var base_s := _camera.unproject_position(base_w)
@@ -1279,7 +1309,7 @@ func _find_screen_clicked_door(screen_pos: Vector2) -> Dictionary:
 		var bot_w := Vector3(pos_xz.x, py - 0.18, pos_xz.y)
 		var mid_w := Vector3(pos_xz.x, py + door_cy, pos_xz.y)
 		var top_w := Vector3(pos_xz.x, py + top_y, pos_xz.y)
-		var right_w := Vector3(pos_xz.x + dw * 0.5 + 0.72, py + door_cy, pos_xz.y)
+		var right_w := Vector3(pos_xz.x + dw * 0.5 + 0.25, py + door_cy, pos_xz.y)
 		if _camera.is_position_behind(mid_w):
 			continue
 		var bot_s := _camera.unproject_position(bot_w)
@@ -1375,6 +1405,8 @@ func walk_to_minimap_xz(world_xz: Vector2) -> Dictionary:
 	if is_mining:
 		set_mining_stance(false)
 		mining_cancelled.emit()
+	if is_petting:
+		set_petting_stance(false)
 	if is_cooking:
 		set_cooking_stance(false)
 		cooking_cancelled.emit()

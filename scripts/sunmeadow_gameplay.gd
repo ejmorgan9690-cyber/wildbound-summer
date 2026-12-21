@@ -135,6 +135,9 @@ var _puddle_wetness: float = 0.0
 var _rain_ripple_timer: float = 0.45
 var _ambient_dragonflies: Array[Dictionary] = []
 var _village_pets: Array[Dictionary] = []
+var _active_pet_anim: Dictionary = {} # {"pet": Dictionary, "mode": "head"|"belly", "timer": float, "elapsed": float, "heart_t": float}
+var _rowan_stump_log: MeshInstance3D = null
+var _split_log_pieces: Array[Dictionary] = []
 var _pond_rowboat: Dictionary = {}
 var _ambient_squirrels: Array[Dictionary] = []
 var _ambient_turtles: Array[Dictionary] = []
@@ -2654,6 +2657,14 @@ func _cache_ambient_animals() -> void:
 	if farms == null:
 		return
 
+	# Remove Haystack3 (-13.4, 24.3) that sat awkwardly right in the barn walkway & blocked Barley the Farm Dog!
+	var blk_hay := farms.get_node_or_null("Haystack3") as Node3D
+	if blk_hay != null:
+		blk_hay.visible = false
+		if blk_hay.get_parent() != null:
+			blk_hay.get_parent().remove_child(blk_hay)
+		blk_hay.queue_free()
+
 	# Normalize HD ChickenCoop sprite to exact original world height (~3.15m) with crisp mipmaps & clean grounding!
 	var coop_sp := farms.get_node_or_null("ChickenCoop/Sprite") as Sprite3D
 	if coop_sp != null:
@@ -3603,11 +3614,11 @@ func _spawn_village_npcs() -> void:
 				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-carpenter-rowan.png"
 				routine_name = "stages"
 				action_textures["chop"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-carpenter-rowan-chop.png")
-				# Spawn Rowan's seasoned wood-chopping block right beside his yard (clear of TimberStack & Shed!)
+				# Spawn Rowan's seasoned wood-chopping block + upright split-able firewood log right beside his yard!
 				if npc_root.get_node_or_null("RowanChoppingBlock") == null:
 					var blk := Node3D.new()
 					blk.name = "RowanChoppingBlock"
-					var blk_xz := Vector2(18.00, 20.35)
+					var blk_xz := Vector2(18.00, 20.32)
 					blk.position = Vector3(blk_xz.x, _sample_ground_y(blk_xz.x, blk_xz.y), blk_xz.y)
 					npc_root.add_child(blk)
 					var btex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-stump.png")
@@ -3625,15 +3636,46 @@ func _spawn_village_npcs() -> void:
 						bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 						bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 						blk.add_child(bsp)
-				holder.position = Vector3(18.88, _sample_ground_y(18.88, 20.35), 20.35)
-				inter_entry["pos_xz"] = Vector2(18.88, 20.35)
-				inter_entry["ring_xz"] = Vector2(18.88, 20.35)
-				inter_entry["walk_xz"] = Vector2(18.88, 21.75)
+					# Upright firewood round perched cleanly on top of the flat chopping stump (splits into two tumbling log halves on each axe strike!)
+					var lmi := MeshInstance3D.new()
+					lmi.name = "UprightSplitLog"
+					var lcyl := CylinderMesh.new()
+					lcyl.top_radius = 0.125
+					lcyl.bottom_radius = 0.135
+					lcyl.height = 0.38
+					lcyl.radial_segments = 12
+					lmi.mesh = lcyl
+					var lmat := StandardMaterial3D.new()
+					lmat.albedo_color = Color(0.54, 0.35, 0.19)
+					lmat.roughness = 0.90
+					lmi.material_override = lmat
+					lmi.position = Vector3(0.01, 0.72, 0.10)
+					lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					# Bright cream cut-wood top face so the upright log reads unmistakably against the dark stump!
+					var top_cap := MeshInstance3D.new()
+					var tcyl := CylinderMesh.new()
+					tcyl.top_radius = 0.115
+					tcyl.bottom_radius = 0.115
+					tcyl.height = 0.025
+					tcyl.radial_segments = 12
+					top_cap.mesh = tcyl
+					var tmat := StandardMaterial3D.new()
+					tmat.albedo_color = Color(0.84, 0.68, 0.44)
+					tmat.roughness = 0.85
+					top_cap.material_override = tmat
+					top_cap.position = Vector3(0.0, 0.19, 0.0)
+					lmi.add_child(top_cap)
+					blk.add_child(lmi)
+					_rowan_stump_log = lmi
+				holder.position = Vector3(18.54, _sample_ground_y(18.54, 20.16), 20.16)
+				inter_entry["pos_xz"] = Vector2(18.54, 20.16)
+				inter_entry["ring_xz"] = Vector2(18.54, 20.16)
+				inter_entry["walk_xz"] = Vector2(18.54, 21.60)
 				routine_stages = [
-					{"kind": "action", "action_id": "chop", "tex_key": "chop", "frames": 4, "height_mult": 1.125, "flip_h": false, "dur_min": 18.0, "dur_max": 28.0, "fx_xz": Vector2(18.08, 20.35)},
+					{"kind": "action", "action_id": "chop", "tex_key": "chop", "frames": 4, "height_mult": 1.125, "flip_h": false, "dur_min": 18.0, "dur_max": 28.0, "fx_xz": Vector2(18.02, 20.32)},
 					{"kind": "walk", "path": [Vector2(19.65, 19.05)], "speed": 1.32},
 					{"kind": "action", "action_id": "inspect", "face_dir": "up_right", "alt_dir": "right", "dur_min": 12.0, "dur_max": 18.0},
-					{"kind": "walk", "path": [Vector2(18.88, 20.35)], "speed": 1.32},
+					{"kind": "walk", "path": [Vector2(18.54, 20.16)], "speed": 1.32},
 				]
 			"baker_talia":
 				stationary = false
@@ -3655,16 +3697,18 @@ func _spawn_village_npcs() -> void:
 				routine_name = "stages"
 				action_textures["kneel"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-farmhand-milo-kneel.png")
 				action_textures["feed"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-farmhand-milo-feed.png")
-				# Stand cleanly inside the sunny pasture grass beside the chicken yard tossing golden grain to the hens (100% clear of fence rails!)
-				holder.position = Vector3(-11.35, _sample_ground_y(-11.35, 25.05), 25.05)
-				inter_entry["pos_xz"] = Vector2(-11.35, 25.05)
-				inter_entry["ring_xz"] = Vector2(-11.35, 25.05)
-				inter_entry["walk_xz"] = Vector2(-12.75, 25.05)
+				# Clean 100% fence-free, scarecrow-free & dog-free walkway route:
+				# Coop fence north rail is z=23.2 (x=-12.2..-4.5); Cabbage fence north rail is z=23.8 (x=6.8..16.4); Scarecrow is (16.4, 26.8)!
+				# Milo steps west around x=-12.75 -> straight along sunlit dirt lane z=22.10 -> south around x=17.65 -> kneels beside eastern cabbage row!
+				holder.position = Vector3(-11.45, _sample_ground_y(-11.45, 25.15), 25.15)
+				inter_entry["pos_xz"] = Vector2(-11.45, 25.15)
+				inter_entry["ring_xz"] = Vector2(-11.45, 25.15)
+				inter_entry["walk_xz"] = Vector2(-11.45, 23.85)
 				routine_stages = [
-					{"kind": "action", "action_id": "feed", "tex_key": "feed", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 15.0, "dur_max": 22.0, "fx_xz": Vector2(-9.20, 26.25)},
-					{"kind": "walk", "path": [Vector2(-12.2, 23.0), Vector2(-6.2, 22.4), Vector2(4.2, 22.1), Vector2(16.2, 22.8), Vector2(16.2, 24.4), Vector2(14.5, 24.4), Vector2(7.65, 24.85)], "speed": 1.38},
-					{"kind": "action", "action_id": "kneel", "tex_key": "kneel", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 18.0, "dur_max": 26.0, "fx_xz": Vector2(8.15, 25.00)},
-					{"kind": "walk", "path": [Vector2(14.5, 24.4), Vector2(16.2, 24.4), Vector2(16.2, 22.8), Vector2(4.2, 22.1), Vector2(-6.2, 22.4), Vector2(-12.2, 23.0), Vector2(-11.35, 25.05)], "speed": 1.38},
+					{"kind": "action", "action_id": "feed", "tex_key": "feed", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 14.0, "dur_max": 20.0, "fx_xz": Vector2(-9.20, 26.25)},
+					{"kind": "walk", "path": [Vector2(-12.75, 25.15), Vector2(-12.75, 22.10), Vector2(17.65, 22.10), Vector2(17.65, 25.05), Vector2(16.55, 25.05)], "speed": 1.42},
+					{"kind": "action", "action_id": "kneel", "tex_key": "kneel", "frames": 2, "height_mult": 1.0, "flip_h": true, "dur_min": 16.0, "dur_max": 24.0, "fx_xz": Vector2(15.55, 25.05)},
+					{"kind": "walk", "path": [Vector2(17.65, 25.05), Vector2(17.65, 22.10), Vector2(-12.75, 22.10), Vector2(-12.75, 25.15), Vector2(-11.45, 25.15)], "speed": 1.42},
 				]
 
 		var walk_tex_loaded: Texture2D = GameState.load_crisp_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
@@ -4326,18 +4370,34 @@ func _on_player_interact(target: Dictionary) -> void:
 			var pid := str(target.get("id", ""))
 			for pet in _village_pets:
 				if str(pet["id"]) == pid:
-					pet["petted_timer"] = 10.0
-					pet["state"] = "happy"
+					var pxz_pet: Vector2 = pet["pos_xz"]
+					var py_pet := _sample_ground_y(pxz_pet.x, pxz_pet.y)
 					if pid == "village_porch_cat":
+						pet["petted_timer"] = 10.0
+						pet["state"] = "happy"
 						AudioManager.pet_purr()
-						hud.open_dialogue("Cinnamon the Bakery Cat", [
-							"Mrrrow~ Cinnamon stretches happily against the warm stone porch and leans right into your hand, purring like a tiny hearth fire!",
-						])
+						if player != null and player.has_method("set_petting_stance"):
+							player.face_toward_xz(pxz_pet)
+							_active_pet_anim = {"pet": pet, "mode": "head", "timer": 1.5, "elapsed": 0.0, "heart_t": 0.0, "target_pos": Vector3(pxz_pet.x, py_pet, pxz_pet.y)}
+							player.set_petting_stance(true, Vector3(pxz_pet.x, py_pet, pxz_pet.y), 0.0)
+						hud.show_toast("Cinnamon purrs warmly and leans right into your hand!")
 					else:
+						# Barley the Barn Dog: Click 1 = Bend over & pat head -> flops onto back for belly rub! Click 2 = Bend over & rub belly!
+						var cur_st := str(pet.get("state", "nap"))
+						var is_belly := (cur_st == "belly_up" or cur_st == "belly_rub")
+						var mode := "belly" if is_belly else "head"
+						pet["state"] = "belly_rub" if is_belly else "head_pat"
+						pet["petted_timer"] = 2.1 if is_belly else 1.75
+						pet["next_state"] = "sit_happy" if is_belly else "belly_up"
 						AudioManager.pet_bark()
-						hud.open_dialogue("Barley the Barn Dog", [
-							"Woof! Barley sits straight up, ears perked and tail thumping happily against the grass as you scratch behind his ears!",
-						])
+						if player != null and player.has_method("set_petting_stance"):
+							player.face_toward_xz(pxz_pet)
+							_active_pet_anim = {"pet": pet, "mode": mode, "timer": 2.0 if is_belly else 1.65, "elapsed": 0.0, "heart_t": 0.0, "target_pos": Vector3(pxz_pet.x, py_pet, pxz_pet.y)}
+							player.set_petting_stance(true, Vector3(pxz_pet.x, py_pet, pxz_pet.y), 0.0)
+						if is_belly:
+							hud.show_toast("Barley kicks his paws in pure bliss as you rub his belly!")
+						else:
+							hud.show_toast("You pat Barley's head — he rolls playfully onto his back for a belly rub!")
 					break
 
 		"route_sign":
@@ -5775,20 +5835,14 @@ func _update_stage_routine(ag: Dictionary, ag_idx: int, delta: float, t: float) 
 				ag["stage_wp_idx"] = wp_i
 		else:
 			var steer := diff.normalized()
-			if _is_sunmeadow_village():
-				for obs in NPC_OBSTACLES:
-					var op := Vector2(obs.x, obs.y)
-					var dv := cur - op
-					var dl := dv.length()
-					if dl < obs.z and dl > 0.001:
-						steer += (dv / dl) * ((obs.z - dl) / obs.z) * 2.2
+			# Curated stage paths already hug clean walkways — apply ONLY gentle campfire/NPC separation (never stall against fences!)
 			for cf_key in _campfires.keys():
 				var cf: Dictionary = _campfires[cf_key]
 				var cf_pos: Vector2 = cf.get("pos_xz", Vector2.ZERO)
 				var dvf := cur - cf_pos
 				var dlf := dvf.length()
-				if dlf < 1.35 and dlf > 0.001:
-					steer += (dvf / dlf) * ((1.35 - dlf) / 1.35) * 2.4
+				if dlf < 1.25 and dlf > 0.001:
+					steer += (dvf / dlf) * ((1.25 - dlf) / 1.25) * 1.6
 			for j in range(_npc_agents.size()):
 				if ag_idx == j:
 					continue
@@ -5797,9 +5851,12 @@ func _update_stage_routine(ag: Dictionary, ag_idx: int, delta: float, t: float) 
 					continue
 				var dv2 := cur - Vector2(on.position.x, on.position.z)
 				var dl2 := dv2.length()
-				if dl2 < 1.30 and dl2 > 0.001:
-					steer += (dv2 / dl2) * ((1.30 - dl2) / 1.30) * 1.8
-			if steer.length() > 0.05:
+				if dl2 < 1.10 and dl2 > 0.001:
+					steer += (dv2 / dl2) * ((1.10 - dl2) / 1.10) * 1.2
+			# Ensure steering never pushes NPC backward into a mid-stride freeze!
+			if steer.dot(diff.normalized()) < 0.25:
+				steer = diff.normalized()
+			elif steer.length() > 0.05:
 				steer = steer.normalized()
 			var spd := float(stg.get("speed", 1.32))
 			var step_dist := minf(diff.length(), spd * delta)
@@ -5807,14 +5864,19 @@ func _update_stage_routine(ag: Dictionary, ag_idx: int, delta: float, t: float) 
 			node.position.z += steer.y * step_dist
 			node.position.y = _sample_ground_y(node.position.x, node.position.z)
 			var prev_d8 := str(ag.get("dir8", "down"))
-			var d8 := _vec_to_dir8(steer.x, steer.y, prev_d8, ag.get("walk_diag_tex", null) != null)
+			var d8 := _vec_to_dir8(steer.x, steer.y, prev_d8, false)
 			ag["dir4"] = d8
 			ag["dir8"] = d8
-			var wp := fposmod(float(ag["walk_phase"]) + (step_dist / 1.48) * 4.0, 4.0)
-			ag["walk_phase"] = wp
-			_set_npc_walk_frame(ag, d8, int(floor(wp)) % 4)
-			sp.position.y = -0.04 + absf(sin(wp * PI * 0.5)) * 0.030
-			sp.rotation_degrees.z = clampf(-steer.x * 1.4, -1.6, 1.6)
+			if step_dist > 0.001:
+				var wp := fposmod(float(ag["walk_phase"]) + (step_dist / 1.48) * 4.0, 4.0)
+				ag["walk_phase"] = wp
+				_set_npc_walk_frame(ag, d8, int(floor(wp)) % 4)
+				sp.position.y = -0.04 + absf(sin(wp * PI * 0.5)) * 0.030
+				sp.rotation_degrees.z = clampf(-steer.x * 1.4, -1.6, 1.6)
+			else:
+				_set_npc_walk_frame(ag, d8, 1)
+				sp.position.y = -0.04
+				sp.rotation_degrees.z = 0.0
 	else:
 		var aid := str(stg.get("action_id", "inspect"))
 		var rem := float(ag.get("stage_timer", 16.0)) - delta
@@ -5829,22 +5891,48 @@ func _update_stage_routine(ag: Dictionary, ag_idx: int, delta: float, t: float) 
 
 		if aid == "chop" and atex != null:
 			hands_busy = true
-			# Natural firewood chopping cadence: 0.65s ready -> 0.42s windup -> 0.24s brisk strike -> 0.55s recovery (cycle = 1.86s!)
-			var cyc := 1.86
+			# Natural firewood splitting cadence: upright log sits on stump during Ready & Windup -> splits into 2 tumbling log halves on strike!
+			var cyc := 2.15
 			var c_num := int(floor(ap / cyc))
 			var ct := fposmod(ap, cyc)
 			var f_idx := 0
-			if ct < 0.62:
+			if ct < 0.72:
 				f_idx = 0
-			elif ct < 1.05:
+				if _rowan_stump_log != null and is_instance_valid(_rowan_stump_log):
+					_rowan_stump_log.visible = (ct >= 0.22)
+			elif ct < 1.18:
 				f_idx = 1
-			elif ct < 1.32:
+				if _rowan_stump_log != null and is_instance_valid(_rowan_stump_log):
+					_rowan_stump_log.visible = true
+			elif ct < 1.48:
 				f_idx = 2
+				if _rowan_stump_log != null and is_instance_valid(_rowan_stump_log):
+					_rowan_stump_log.visible = false
 				if int(ag.get("action_last_pulse", -1)) != c_num:
 					ag["action_last_pulse"] = c_num
+					# Launch two real tumbling split firewood halves off the chopping block!
+					for h_sign: float in [-1.0, 1.0]:
+						var hmi := MeshInstance3D.new()
+						var hbm := BoxMesh.new()
+						hbm.size = Vector3(0.11, 0.32, 0.16)
+						hmi.mesh = hbm
+						var hmat := StandardMaterial3D.new()
+						hmat.albedo_color = Color(0.76, 0.56, 0.34, 1.0)
+						hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+						hmat.roughness = 0.85
+						hmi.material_override = hmat
+						hmi.position = Vector3(fx_xz.x + h_sign * 0.08, fx_gy + 0.56, fx_xz.y + 0.08)
+						hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+						add_child(hmi)
+						_split_log_pieces.append({
+							"node": hmi, "mat": hmat,
+							"vel": Vector3(h_sign * randf_range(1.15, 1.55), randf_range(1.65, 2.25), randf_range(0.25, 0.75)),
+							"rot_v": Vector3(randf_range(-6.0, 6.0), randf_range(-5.0, 5.0), -h_sign * randf_range(7.0, 11.0)),
+							"floor_y": fx_gy + 0.07, "life": 1.65, "max_life": 1.65,
+						})
 					for _k in range(5):
 						_spawn_micro_particle(
-							Vector3(fx_xz.x + randf_range(-0.14, 0.14), fx_gy + 0.44, fx_xz.y + randf_range(-0.10, 0.10)),
+							Vector3(fx_xz.x + randf_range(-0.14, 0.14), fx_gy + 0.50, fx_xz.y + randf_range(-0.10, 0.10)),
 							Vector3(randf_range(-1.4, 1.2), randf_range(1.6, 2.8), randf_range(-0.8, 0.8)),
 							Color(0.84, 0.66, 0.42, 0.95), randf_range(0.055, 0.085), randf_range(0.42, 0.68), 6.2
 						)
@@ -5852,6 +5940,8 @@ func _update_stage_routine(ag: Dictionary, ag_idx: int, delta: float, t: float) 
 						AudioManager.wood_chop_soft()
 			else:
 				f_idx = 3
+				if _rowan_stump_log != null and is_instance_valid(_rowan_stump_log):
+					_rowan_stump_log.visible = false
 			_set_npc_action_frame(ag, atex, f_idx, 4, bool(stg.get("flip_h", false)), float(stg.get("height_mult", 1.125)))
 			sp.position.y = -0.04
 			sp.rotation_degrees.z = 0.0
@@ -10195,7 +10285,8 @@ func _init_world_life_atmosphere() -> void:
 
 		var dog_tex := GameState.load_crisp_tex("res://assets/sprites/npc-farm-dog-sheet.png")
 		if dog_tex != null:
-			var dog_xz := Vector2(-14.65, 22.95)
+			# Placed cleanly on the cozy open grass verge where Haystack3 sat (3.8m clear of Red Barn door & clear of Milo's x=-12.75 turn!)
+			var dog_xz := Vector2(-13.85, 24.30)
 			var dy := _sample_ground_y(dog_xz.x, dog_xz.y)
 			var dsp2 := Sprite3D.new()
 			dsp2.name = "VillageBarnDog"
@@ -10203,7 +10294,7 @@ func _init_world_life_atmosphere() -> void:
 			dsp2.region_enabled = true
 			dsp2.region_rect = Rect2(0.0, 0.0, 224.0, 224.0)
 			dsp2.centered = false
-			dsp2.pixel_size = 0.96 / 224.0
+			dsp2.pixel_size = 1.00 / 224.0
 			dsp2.offset = Vector2(-112.0, 0.0)
 			dsp2.position = Vector3(dog_xz.x, dy - 0.03, dog_xz.y)
 			dsp2.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
@@ -10214,25 +10305,29 @@ func _init_world_life_atmosphere() -> void:
 			dsp2.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			dsp2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			_world_life_root.add_child(dsp2)
+			var dog_inter := {
+				"kind": "village_pet",
+				"id": "village_barn_dog",
+				"label": "Pat Barley's Head",
+				"pos_xz": dog_xz,
+				"walk_xz": Vector2(-13.10, 24.30),
+				"ring_xz": dog_xz,
+				"click_radius": 1.35,
+			}
 			_village_pets.append({
 				"id": "village_barn_dog",
 				"sprite": dsp2,
+				"interactable": dog_inter,
 				"cell_w": 224.0,
 				"cell_h": 224.0,
 				"pos_xz": dog_xz,
-				"state": "nap",
+				"state": "nap", # "nap" | "sit_calm" | "sit_happy" | "sit_tilt" | "belly_up" | "head_pat" | "belly_rub"
 				"petted_timer": 0.0,
+				"mood_timer": 4.2,
+				"next_state": "belly_up",
 				"phase": 2.1,
 			})
-			player.interactables.append({
-				"kind": "village_pet",
-				"id": "village_barn_dog",
-				"label": "Pet Barley the Barn Dog",
-				"pos_xz": dog_xz,
-				"walk_xz": Vector2(-13.45, 23.45),
-				"ring_xz": dog_xz,
-				"click_radius": 1.35,
-			})
+			player.interactables.append(dog_inter)
 
 func _get_soft_puddle_tex() -> ImageTexture:
 	var sz := 64
@@ -10493,34 +10588,166 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 					rm.surface_add_vertex(a - up_w); rm.surface_add_vertex(b + up_w); rm.surface_add_vertex(a + up_w)
 				rm.surface_end()
 
-	# 8. Sleepy Interactive Village Pets (Bakery Porch Cat "Cinnamon" & Red Barn Dog "Barley"!)
+	# 7b. Update Rowan's Tumbling Split Firewood Halves!
+	var sl_idx := _split_log_pieces.size() - 1
+	while sl_idx >= 0:
+		var spc: Dictionary = _split_log_pieces[sl_idx]
+		var hmi: MeshInstance3D = spc["node"]
+		var hmat: StandardMaterial3D = spc["mat"]
+		var lf := float(spc["life"]) - delta
+		spc["life"] = lf
+		if lf <= 0.0 or hmi == null or not is_instance_valid(hmi):
+			if hmi != null and is_instance_valid(hmi):
+				hmi.queue_free()
+			_split_log_pieces.remove_at(sl_idx)
+		else:
+			var vel: Vector3 = spc["vel"]
+			var rv: Vector3 = spc["rot_v"]
+			var fy := float(spc["floor_y"])
+			vel.y -= 9.8 * delta
+			hmi.position += vel * delta
+			if hmi.position.y <= fy:
+				hmi.position.y = fy
+				vel.x *= 0.65
+				vel.z *= 0.65
+				vel.y = -vel.y * 0.25 if absf(vel.y) > 0.65 else 0.0
+				rv *= 0.72
+			spc["vel"] = vel
+			spc["rot_v"] = rv
+			hmi.rotation += rv * delta
+			if lf < 0.45 and hmat != null:
+				hmat.albedo_color.a = clampf(lf / 0.45, 0.0, 1.0)
+		sl_idx -= 1
+
+	# 7c. Active Hero Petting / Belly-Rub Bending Animation + Floating Warm Hearts!
+	if not _active_pet_anim.is_empty():
+		var rem_p := float(_active_pet_anim["timer"]) - delta
+		var el_p := float(_active_pet_anim["elapsed"]) + delta
+		_active_pet_anim["timer"] = rem_p
+		_active_pet_anim["elapsed"] = el_p
+		var ht_p := float(_active_pet_anim["heart_t"]) - delta
+		if ht_p <= 0.0:
+			ht_p = 0.42
+			var tpos: Vector3 = _active_pet_anim["target_pos"]
+			_spawn_micro_particle(
+				tpos + Vector3(randf_range(-0.22, 0.22), 0.75, randf_range(-0.12, 0.12)),
+				Vector3(randf_range(-0.22, 0.22), randf_range(0.65, 1.05), 0.0),
+				Color(1.0, 0.48, 0.64, 0.96), randf_range(0.08, 0.115), 0.95, -0.35
+			)
+		_active_pet_anim["heart_t"] = ht_p
+		if player != null and player.has_method("set_petting_stance"):
+			if rem_p <= 0.0 or not bool(player.get("is_petting")):
+				player.set_petting_stance(false)
+				_active_pet_anim.clear()
+			else:
+				player.set_petting_stance(true, _active_pet_anim["target_pos"], el_p)
+
+	# 8. Sleepy Interactive Village Pets (Bakery Porch Cat "Cinnamon" & 6-Frame Barley the Barn Dog with Head-Pat & Belly-Rub!)
 	for pet in _village_pets:
 		var psp: Sprite3D = pet["sprite"]
 		if psp == null or not is_instance_valid(psp):
 			continue
 		var cw := float(pet["cell_w"]); var ch := float(pet["cell_h"])
 		var pt := float(pet["petted_timer"])
-		var near_p := (p_xz.distance_to(pet["pos_xz"]) < 3.6)
+		var near_p := (p_xz.distance_to(pet["pos_xz"]) < 3.8)
 		var ph := float(pet["phase"])
-		if pt > 0.0:
-			pt = maxf(0.0, pt - delta)
-			pet["petted_timer"] = pt
-			if str(pet["id"]) == "village_porch_cat":
+		if str(pet["id"]) == "village_porch_cat":
+			if pt > 0.0:
+				pt = maxf(0.0, pt - delta)
+				pet["petted_timer"] = pt
 				var cf := 1 if pt > 5.5 else 2
 				psp.region_rect = Rect2(float(cf) * cw, 0.0, cw, ch)
-				psp.scale.y = 1.0 + sin(t * 5.2 + ph) * 0.022
+				psp.scale.y = 1.0 + sin(t * 4.5 + ph) * 0.016
+			elif near_p and GameState.time_of_day != "night":
+				psp.region_rect = Rect2(2.0 * cw, 0.0, cw, ch)
+				psp.scale.y = 1.0 + sin(t * 2.0 + ph) * 0.010
 			else:
-				# Cheerful rapid tail-wag loop between Frame 1 and Frame 2!
-				var df_i := 1 if (int(floor(t * 7.5)) % 2 == 0) else 2
-				psp.region_rect = Rect2(float(df_i) * cw, 0.0, cw, ch)
-				psp.scale.y = 1.0 + absf(sin(t * 7.5)) * 0.025
-		elif near_p and GameState.time_of_day != "night":
-			var f_wake := 2 if str(pet["id"]) == "village_porch_cat" else (1 if int(floor(t * 3.8)) % 2 == 0 else 2)
-			psp.region_rect = Rect2(float(f_wake) * cw, 0.0, cw, ch)
-			psp.scale.y = 1.0 + sin(t * 2.4 + ph) * 0.012
+				psp.region_rect = Rect2(0.0, 0.0, cw, ch)
+				psp.scale.y = 1.0 + sin(t * 1.4 + ph) * 0.014
 		else:
-			psp.region_rect = Rect2(0.0, 0.0, cw, ch)
-			psp.scale.y = 1.0 + sin(t * 1.4 + ph) * 0.018
+			# Barley 6-Frame Natural Dog State Machine: 0=Sleep, 1=Sit Calm, 2=Sit Tail-Wag, 3=Curious Head-Tilt, 4=Belly-Up, 5=Belly-Rub Bliss!
+			var dst := str(pet.get("state", "nap"))
+			var d_inter: Dictionary = pet.get("interactable", {})
+			if pt > 0.0:
+				pt = maxf(0.0, pt - delta)
+				pet["petted_timer"] = pt
+				if pt <= 0.0:
+					dst = str(pet.get("next_state", "belly_up"))
+					pet["state"] = dst
+					pet["mood_timer"] = 12.0 if dst == "belly_up" else randf_range(3.5, 6.5)
+			elif not near_p or GameState.time_of_day == "night":
+				if dst != "nap" and dst != "belly_up":
+					dst = "nap"
+					pet["state"] = "nap"
+				elif dst == "belly_up" and not near_p:
+					var mt_away := float(pet.get("mood_timer", 5.0)) - delta
+					pet["mood_timer"] = mt_away
+					if mt_away <= 0.0:
+						dst = "nap"
+						pet["state"] = "nap"
+			else:
+				# Player is nearby — cycle calmly & naturally through dog expressions (ZERO constant frantic bouncing!)
+				if dst == "nap":
+					dst = "sit_calm"
+					pet["state"] = "sit_calm"
+					pet["mood_timer"] = randf_range(3.2, 5.4)
+				else:
+					var mt := float(pet.get("mood_timer", 4.0)) - delta
+					pet["mood_timer"] = mt
+					if mt <= 0.0:
+						var roll := randf()
+						if dst == "belly_up":
+							dst = "sit_calm"
+							pet["mood_timer"] = randf_range(4.0, 6.5)
+						elif roll < 0.34:
+							dst = "sit_calm"
+							pet["mood_timer"] = randf_range(3.2, 5.5)
+						elif roll < 0.62:
+							dst = "sit_happy"
+							pet["mood_timer"] = randf_range(2.6, 4.4)
+						elif roll < 0.84:
+							dst = "sit_tilt"
+							pet["mood_timer"] = randf_range(2.4, 3.8)
+						else:
+							dst = "belly_up"
+							pet["mood_timer"] = randf_range(8.5, 13.0)
+						pet["state"] = dst
+
+			# Update dynamic prompt label ("Rub Barley's Belly" when rolled over, "Pat Barley's Head" when sitting/sleeping!)
+			if not d_inter.is_empty():
+				d_inter["label"] = "Rub Barley's Belly" if (dst == "belly_up" or dst == "belly_rub") else "Pat Barley's Head"
+
+			# Face toward player smoothly when sitting upright!
+			if dst in ["sit_calm", "sit_happy", "sit_tilt", "head_pat"]:
+				psp.flip_h = (p_xz.x < float(pet["pos_xz"].x) - 0.15)
+			else:
+				psp.flip_h = false
+
+			var frame_i := 0
+			psp.scale = Vector3.ONE
+			match dst:
+				"nap":
+					frame_i = 0
+					psp.scale.y = 1.0 + sin(t * 1.4 + ph) * 0.015
+				"sit_calm":
+					frame_i = 1
+					psp.scale.y = 1.0 + sin(t * 1.8 + ph) * 0.008
+				"sit_happy":
+					frame_i = 2 if (int(floor(t * 2.4)) % 2 == 0) else 1
+					psp.scale.y = 1.0 + sin(t * 2.2 + ph) * 0.008
+				"sit_tilt":
+					frame_i = 3
+				"head_pat":
+					frame_i = 2 if (int(floor(t * 4.0)) % 2 == 0) else 3
+				"belly_up":
+					frame_i = 4
+					psp.scale.y = 1.0 + sin(t * 2.0 + ph) * 0.010
+				"belly_rub":
+					frame_i = 5 if (int(floor(t * 5.2)) % 2 == 0) else 4
+					psp.rotation_degrees.z = sin(t * 8.5) * 1.8
+			if dst != "belly_rub":
+				psp.rotation_degrees.z = 0.0
+			psp.region_rect = Rect2(float(frame_i) * cw, 0.0, cw, ch)
 
 	# 9. Forest Squirrels (Route 1): nibble acorns -> perk alert -> scamper up the Oak/Birch trunk into canopy!
 	for sq in _ambient_squirrels:

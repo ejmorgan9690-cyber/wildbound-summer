@@ -33,6 +33,7 @@ var _pedestal_nodes: Dictionary = {}
 var _hearth_effects: Array[Dictionary] = []
 var _fountain_rings: Array[MeshInstance3D] = []
 var _interior_npcs: Dictionary = {}
+var _interior_animals: Array[Dictionary] = []
 var _npc_flash_timers: Dictionary = {}
 var _soft_glow_tex: Texture2D = null
 var _room_char_scale: float = INTERIOR_NPC_SCALE
@@ -721,14 +722,14 @@ func _place_npc_uv(npc_key: String, sprite_path: String, u: float, v: float, hei
 	_interior_npcs[npc_key] = holder
 	return holder
 
-func _place_animal_uv(sprite_path: String, u: float, v: float, height: float, flip_h := false) -> void:
+func _place_animal_uv(sprite_path: String, u: float, v: float, height: float, flip_h := false, alt_sprite_path: String = "", animal_kind: String = "stall") -> void:
 	var scaled_h := height * INTERIOR_ANIMAL_SCALE
 	var holder := Node3D.new()
 	holder.position = _uv_to_world(u, v)
 	_room_root.add_child(holder)
 
 	var sp := Sprite3D.new()
-	var tex := GameState.load_tex(sprite_path)
+	var tex := GameState.load_crisp_tex(sprite_path)
 	if tex != null:
 		sp.texture = tex
 		sp.pixel_size = scaled_h / maxf(1.0, float(tex.get_height()))
@@ -742,22 +743,36 @@ func _place_animal_uv(sprite_path: String, u: float, v: float, height: float, fl
 	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sp.alpha_scissor_threshold = 0.45
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	# Warm cozy barn lighting tint so stall animals blend seamlessly into the sunlit straw instead of looking cut-out!
+	sp.modulate = Color(0.94, 0.88, 0.78, 1.0)
 	holder.add_child(sp)
 
 	var ao := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(clampf(height * 0.72, 0.55, 1.85), clampf(height * 0.36, 0.32, 0.95))
+	pm.size = Vector2(clampf(scaled_h * 0.92, 0.72, 2.05), clampf(scaled_h * 0.44, 0.38, 1.02))
 	ao.mesh = pm
 	var smat := StandardMaterial3D.new()
 	smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	smat.albedo_color = Color(0.28, 0.19, 0.10, 0.76)
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	ao.material_override = smat
-	ao.position = Vector3(0.0, 0.02, 0.0)
+	ao.position = Vector3(0.0, 0.02, 0.04)
 	holder.add_child(ao)
+
+	var alt_tex: Texture2D = GameState.load_crisp_tex(alt_sprite_path) if not alt_sprite_path.is_empty() else null
+	_interior_animals.append({
+		"holder": holder,
+		"sprite": sp,
+		"base_tex": tex,
+		"alt_tex": alt_tex,
+		"scaled_h": scaled_h,
+		"base_pos": holder.position,
+		"kind": animal_kind,
+		"phase": float(_interior_animals.size()) * 2.15,
+	})
 
 func _register_exit_uv(u: float, v: float, walk_u: float, walk_v: float) -> void:
 	var pos_xz := _uv_to_xz(u, v)
@@ -796,6 +811,7 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 	_hearth_effects.clear()
 	_fountain_rings.clear()
 	_interior_npcs.clear()
+	_interior_animals.clear()
 	_npc_flash_timers.clear()
 	_wall_rects_xz.clear()
 	player.interactables.clear()
@@ -1032,29 +1048,32 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 		"sunmeadow_barn":
 			var img := _set_backdrop_image("res://assets/interiors/int-barn-1f.jpg")
 			_add_room_perimeter_uv(0.38, 0.41, 0.62, 0.85, 0.42, 0.58, 0.06)
-			# Depth-sorted open red double barn doors + front timber stall walls so horse & cow stand cleanly INSIDE stalls!
+			# Depth-sorted open red double barn doors + front timber stall walls & front stall pillars so horse & cow stand 100% INSIDE their stalls!
 			_add_foreground_cutout(img, 0.35, 0.64, 0.65, 0.94, 0.88, 6)
-			_add_foreground_cutout(img, 0.13, 0.69, 0.36, 0.89, 0.78, 6)
-			_add_foreground_cutout(img, 0.64, 0.69, 0.87, 0.89, 0.78, 6)
+			_add_foreground_cutout(img, 0.12, 0.675, 0.365, 0.89, 0.78, 6)
+			_add_foreground_cutout(img, 0.635, 0.675, 0.88, 0.89, 0.78, 6)
+			_add_foreground_cutout(img, 0.312, 0.505, 0.365, 0.725, 0.78, 4) # Left stall front-inner timber post
+			_add_foreground_cutout(img, 0.635, 0.505, 0.688, 0.725, 0.78, 4) # Right stall front-inner timber post
 
 			_register_exit_uv(0.50, 0.84, 0.50, 0.75)
-			# Live farm animals resting comfortably INSIDE their hay-lined stalls & sunlit central straw aisle!
-			_place_animal_uv("res://assets/sprites/prop-horse-25d.png", 0.255, 0.68, 1.92, false)
-			_place_animal_uv("res://assets/sprites/prop-cow-stand-25d.png", 0.745, 0.68, 1.78, true)
-			_place_animal_uv("res://assets/sprites/prop-chicken-25d.png", 0.43, 0.66, 0.58, false)
-			_place_animal_uv("res://assets/sprites/prop-chicken-peck-25d.png", 0.57, 0.62, 0.56, true)
+			# Naturally proportioned horse & dairy cow resting squarely on the golden straw INSIDE their stalls (zero indoor cutout chickens!)
+			_place_animal_uv("res://assets/sprites/prop-horse-25d.png", 0.258, 0.688, 1.38, false, "", "horse")
+			_place_animal_uv("res://assets/sprites/prop-cow-stand-25d.png", 0.742, 0.686, 1.32, true, "res://assets/sprites/prop-cow-graze-25d.png", "cow")
 
-			var milo_uv := Vector2(0.50, 0.51)
-			_place_npc_uv("milo", "res://assets/sprites/npc_hd2d/npc-farmhand-milo.png", milo_uv.x, milo_uv.y, 2.10)
+			var martha_uv := Vector2(0.50, 0.51)
+			_place_npc_uv("martha", "res://assets/sprites/npc_hd2d/npc-barn-martha.png", martha_uv.x, martha_uv.y, 2.08)
 			player.interactables.append({
-				"kind": "resident", "is_npc": true, "npc_key": "milo",
-				"label": "Talk with Farmhand Milo",
-				"pos_xz": _uv_to_xz(milo_uv.x, milo_uv.y),
+				"kind": "resident", "is_npc": true, "npc_key": "martha",
+				"label": "Talk with Barn Keeper Martha",
+				"pos_xz": _uv_to_xz(martha_uv.x, martha_uv.y),
 				"walk_xz": _uv_to_xz(0.50, 0.61),
-				"ring_xz": _uv_to_xz(milo_uv.x, milo_uv.y),
+				"ring_xz": _uv_to_xz(martha_uv.x, martha_uv.y),
 				"click_radius": 1.6,
-				"speaker": "Farmhand Milo", "portrait": "res://assets/sprites/npc_hd2d/npc-farmhand-milo.png",
-				"lines": ["The barn loft is stacked high with sweet golden hay! Our horse and dairy cows love how warm and cozy their stalls stay at night."],
+				"speaker": "Barn Keeper Martha", "portrait": "res://assets/sprites/npc_hd2d/npc-barn-martha.png",
+				"lines": [
+					"Morning, dear! Milo's outside tending the cabbage rows and the hens, while I keep our mare Clover and our dairy cow Daisy fed and brushed in here.",
+					"If you see Barley loafing out by the barn yard, go give the old boy a pat — he'll roll right over for a belly rub!"
+				],
 			})
 			return Vector2(0.50, 0.66)
 
@@ -1857,6 +1876,39 @@ func _process(delta: float) -> void:
 		var rmat := ring.material_override as StandardMaterial3D
 		if rmat != null:
 			rmat.albedo_color.a = (1.0 - u) * 0.48
+
+	# Gentle living barn-stall animal animations (breathing, subtle weight shifts & cow hay-grazing!)
+	for ani in _interior_animals:
+		var sp: Sprite3D = ani.get("sprite", null)
+		var holder: Node3D = ani.get("holder", null)
+		if sp == null or holder == null or not is_instance_valid(sp):
+			continue
+		var ph_a: float = float(ani.get("phase", 0.0))
+		var kind_a: String = str(ani.get("kind", "stall"))
+		var breath := sin(t * 1.65 + ph_a) * 0.014
+		sp.scale = Vector3(1.0 - breath * 0.35, 1.0 + breath, 1.0)
+		var base_p: Vector3 = ani.get("base_pos", holder.position)
+		if kind_a == "horse":
+			# Subtle calm head-nod / weight shift in the stall
+			var shift := sin(t * 0.55 + ph_a) * 0.045
+			var nod := maxf(0.0, sin(t * 1.15 + ph_a * 0.7) - 0.72) * 3.8
+			holder.position = base_p + Vector3(shift, 0.0, 0.0)
+			sp.rotation_degrees.z = nod
+		elif kind_a == "cow":
+			# Cow alternates peacefully between standing upright & lowering her head to munch straw!
+			var alt_t: Texture2D = ani.get("alt_tex", null)
+			var base_t: Texture2D = ani.get("base_tex", null)
+			var cyc := fposmod(t + ph_a, 9.6)
+			var want_graze := (alt_t != null and cyc >= 5.2)
+			var want_tex: Texture2D = alt_t if want_graze else base_t
+			if want_tex != null and sp.texture != want_tex:
+				sp.texture = want_tex
+				var sc_h: float = float(ani.get("scaled_h", 1.75)) * (0.86 if want_graze else 1.0)
+				sp.pixel_size = sc_h / maxf(1.0, float(want_tex.get_height()))
+				sp.offset = Vector2(-float(want_tex.get_width()) * 0.5, 0.0)
+			var munch := sin(t * 5.6 + ph_a) * 0.012 if want_graze else 0.0
+			sp.position.y = -0.02 + munch
+			sp.rotation_degrees.z = sin(t * 0.7 + ph_a) * 0.6
 
 	# Interior NPC click highlight flash!
 	var base_mod := Color(1.0, 0.96, 0.90, 1.0)

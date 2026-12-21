@@ -294,6 +294,7 @@ var _is_chopping: bool = false
 var _is_harvesting: bool = false
 var _harvest_is_tree: bool = false
 var _is_mining: bool = false
+var _is_petting: bool = false
 var _chop_tree_target: Vector3 = Vector3.ZERO
 var _chop_swing_t: float = 0.0 # 0.0..1.0 normalized rhythmic swing progress!
 var _chop_frame_idx: int = 0 # 0=Ready, 1=Wind-Up, 2=Impact Strike, 3=Follow-Through
@@ -911,6 +912,41 @@ func set_chop_swing_phase(swing_t: float) -> void:
 func set_harvest_swing_phase(swing_t: float) -> void:
 	set_chop_swing_phase(swing_t)
 
+func set_petting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, phase: float = 0.0) -> void:
+	if not enabled:
+		if not _is_petting:
+			return
+		_is_petting = false
+		if _sprite != null:
+			_sprite.position.y = 0.0
+			_sprite.rotation_degrees.z = 0.0
+		if not _is_chopping and not _is_harvesting and not _is_mining:
+			_chop_tree_target = Vector3.ZERO
+			_chop_frame_idx = 0
+			if _state == "Chop":
+				_state = "Idle"
+		_apply_frame()
+		return
+	if target_pos != Vector3.ZERO:
+		_chop_tree_target = target_pos
+	# Frame 1 of TEX_HARVEST is the warm smiling bend-forward pose with hand reaching straight down to pat/rub!
+	var desired_f := 1
+	var changed := (not _is_petting) or (desired_f != _chop_frame_idx)
+	_is_petting = true
+	_is_fishing = false
+	_is_chopping = false
+	_is_harvesting = false
+	_is_mining = false
+	_state = "Chop"
+	_chop_frame_idx = desired_f
+	if _sprite != null:
+		var pat_bob := sin(phase * 11.0) * 0.028
+		var dir_sign := -1.0 if (_get_swing_dir4() == "left") else 1.0
+		_sprite.position.y = -0.02 + pat_bob
+		_sprite.rotation_degrees.z = -dir_sign * (3.2 + sin(phase * 11.0) * 2.4)
+	if changed:
+		_apply_frame()
+
 func set_mining_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t: float = 0.0) -> void:
 	if not enabled:
 		if not _is_mining:
@@ -971,7 +1007,7 @@ func set_locomotion(speed_ratio: float, is_running: bool, is_sitting: bool) -> v
 	var desired := "Idle"
 	if _is_fishing:
 		desired = "Fish"
-	elif _is_chopping or _is_harvesting or _is_mining:
+	elif _is_chopping or _is_harvesting or _is_mining or _is_petting:
 		desired = "Chop"
 	elif is_sitting:
 		desired = "Sit"
@@ -1096,6 +1132,11 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			elif _active_axe_id == "solara_apex_axe":
 				axe_scale = 0.41
 
+		if _is_petting:
+			_tool_sprite.visible = false
+			if _east_fist_sprite != null:
+				_east_fist_sprite.visible = false
+			return
 		if _is_chopping or _is_harvesting or _is_mining or _state == "Chop":
 			# True 4-Directional Tool Swinging (North back-view, South front-view, East right-profile, West mirrored)!
 			# Uses exact orthographic cam_view depth offsetting so the handle grip has 0.000px screen drift and curled fingers
@@ -1623,10 +1664,10 @@ func _apply_frame() -> void:
 		return
 
 	# Dedicated 4-Directional Full-Body Harvesting (Low Botanical Reap) vs Woodcutting/Mining Chop Sheets!
-	if (_is_chopping or _is_harvesting or _is_mining or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
+	if (_is_chopping or _is_harvesting or _is_mining or _is_petting or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
 		var sdir_f := _get_swing_dir4()
 		var sheet_path := TEX_CHOP_RIGHT
-		if _is_harvesting and not _harvest_is_tree:
+		if _is_petting or (_is_harvesting and not _harvest_is_tree):
 			sheet_path = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
 		else:
 			sheet_path = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
