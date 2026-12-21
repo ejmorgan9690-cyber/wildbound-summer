@@ -2,10 +2,9 @@ extends CanvasLayer
 class_name CutsceneOverlay
 
 # Full-Screen Cinematic Storybook Cutscene Theater for Wildbound: Chronicles of Solara!
-# Ported faithfully from the original Wildbound story scripts & hand-painted cutscene backdrops:
-# - prologue_fracture: "THE FRACTURE OF SOLARA" (triggers on new game right beside the Sunmeadow Waystone!)
-# - chapter1_lab_bonding: "THE BONDING RITE" (triggers on first entry into Wildbound Guildhall!)
-# - chapter1_after_starter: "A BOND FORGED" (triggers right after bonding your first starter Wildkin!)
+# - prologue_fracture: "THE RIFT OVER SUNMEADOW" (triggers on new game right beside the Sunmeadow Waystone!)
+# - chapter1_lab_bonding: "THE AMBUSH AT SUNMEADOW" (triggers on first entry into Wildbound Guildhall!)
+# - chapter1_after_starter: "AN UNEXPECTED BOND" (triggers right after bonding your first Wildkin partner!)
 
 signal cutscene_finished(cutscene_id: String)
 
@@ -330,87 +329,110 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 		"prologue_fracture":
 			return {
 				"chapter": "PROLOGUE",
-				"title": "THE FRACTURE OF SOLARA",
+				"title": "THE RIFT OVER SUNMEADOW",
 				"default_bg": "sunmeadow_dawn",
 				"beats": [
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.96, 0.88, 0.60),
 						"bg": "sunmeadow_peaceful", "active": "center",
-						"text": "For centuries, the continent of Solara lived in quiet harmony — humans and elemental creatures called Wildkin bound together by resonant crystals known as Aether Prisms.",
+						"text": "For ages, humans and elemental creatures called Wildkin have lived side by side across the realm of Solara — while the ancient Waystones stood quiet in every village square.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.82, 0.64, 1.0),
 						"bg": "sunmeadow_dawn", "active": "center", "blackout": true, "flash": true, "shake": true,
-						"text": "Until last night... when a violet rift tore open above the Celestial Summit, sending shockwaves across every ancient Waystone on the continent.",
+						"text": "Until this morning... when a jagged violet rift tore open above the northern peaks, sending a deep tremor rolling across Sunmeadow Valley.",
 					},
 					{
-						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
+						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
 						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "right", "shake": true,
-						"text": "Whoa, %s — did you just see that?! The sky literally tore open over the northern peaks! Half the village just ran outside — what on earth was that shockwave?!" % pname,
+						"text": "Whoa, %s — did you just feel that?! The sky literally split open over the northern ridge! Even the old Waystone in the square is humming right through my boots!" % pname,
 					},
 					{
-						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
+						"speaker": "Narrator", "sub": "", "accent": Color(0.62, 0.90, 1.0),
+						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "neutral", "active": "left",
+						"text": "Inside your coat pocket, something suddenly turns warm — the dull, strange old stone passed down in your family for generations. For the first time in your life, it gives a faint, steady hum.",
+					},
+					{
+						"speaker": "Narrator", "sub": "", "accent": Color(0.98, 0.68, 0.42),
+						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "center", "shake": true,
+						"text": "Before you can even pull it out, a loud crash and shouting echo from up the northwest cobblestone path — and pale smoke curls out of the Wildbound Guildhall!",
+					},
+					{
+						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
 						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "right",
-						"text": "Look at the old Waystone Obelisk right here in the square — it's humming so loud you can feel it in your boots! I've never seen the runes flare like that in my entire life.",
-					},
-					{
-						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
-						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "right", "flash": true,
-						"text": "Wait a second... look down at your pocket! Isn't that the ancient stone your family has passed down for generations? It's never done anything before — and now it's glowing bright blue!",
-					},
-					{
-						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
-						"left": "hero", "left_mood": "neutral", "right": "kael", "right_mood": "neutral", "active": "right",
-						"text": "Today's our Bonding Rite anyway, and if your shard is reacting to whatever split the sky open, Guildmaster Aldric needs to see it immediately. Head up the northwest cobblestone path to the Wildbound Guildhall!",
+						"text": "Hey — that came from Guildmaster Aldric's hall! Someone's in there with him! Come on, %s — up the northwest path, hurry!" % pname,
 					},
 				],
 			}
 		"chapter1_lab_bonding":
 			return {
 				"chapter": "CHAPTER 1",
-				"title": "THE BONDING RITE",
+				"title": "THE AMBUSH AT SUNMEADOW",
 				"default_bg": "wayfarer_lab",
 				"beats": [
 					{
-						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "right": "kael", "active": "left",
-						"text": "Welcome to the Wildbound Guildhall, you two. I know today is your Bonding Rite, and I'm relieved you both made it inside safely after that shockwave —",
+						"speaker": "Narrator", "sub": "", "accent": Color(0.86, 0.68, 1.0),
+						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "center", "shake": true,
+						"text": "You and Kael burst through the heavy oak doors — just in time to see a jagged violet portal crackling behind a tall armored intruder cornering Guildmaster Aldric!",
 					},
 					{
-						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
-						"left": "aldric", "right": "kael", "right_mood": "shocked", "active": "right",
-						"text": "Guildmaster, wait — you have to see this first! Right when the sky split open, that old family stone %s has carried for generations suddenly came alive and started glowing!" % pname,
+						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
+						"left": "aldric", "left_mood": "serious", "right": "vex", "active": "right",
+						"text": "Still playing the humble village scholar, Aldric? My Rift-Anchor didn't drag me across half the realm for nothing. One of the ancient stones is in this valley — hand it over before I tear this hall apart.",
+					},
+					{
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
+						"left": "aldric", "left_mood": "serious", "right": "vex", "active": "left",
+						"text": "You're mad, Vex! Even when you studied under our Order, you chased fairy tales — and now you're tearing open the sky over a myth! Whatever stone you're hunting, it isn't here!",
+					},
+					{
+						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
+						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "right",
+						"text": "A myth? Hah. I already hold one, old man. Once I gather the rest, I won't need to rely on Wildkin — or answer to any throne in this realm. Their elemental power will belong to me.",
+					},
+					{
+						"speaker": "Narrator", "sub": "", "accent": Color(0.96, 0.84, 0.48),
+						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "center", "shake": true,
+						"showcase": ["bramblet", "blazeling", "finspark"],
+						"text": "Before Vex can take another step, three young rescued Wildkin Aldric shelters in the hall — Bramblet, Blazeling, and Finspark — dart out from cover and plant themselves defiantly in front of him!",
+					},
+					{
+						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
+						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "right",
+						"showcase": ["bramblet", "blazeling", "finspark"],
+						"text": "Three half-grown runts? How touching. Good thing I never travel unprepared... let's see how brave they feel under a Syndicate crystal dampener.",
+					},
+					{
+						"speaker": "Narrator", "sub": "", "accent": Color(0.58, 0.92, 1.0),
+						"left": "hero", "left_mood": "shocked", "right": "vex", "active": "center", "flash": true, "shake": true,
+						"text": "Before Vex can trigger the device, the old stone STILL HIDDEN INSIDE YOUR COAT POCKET unleashes a blinding shockwave of pale azure light! Every chandelier rings — and Vex's Rift-Anchor erupts in violent sparks!",
+					},
+					{
+						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
+						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "right", "shake": true,
+						"text": "Tch—! Still hiding old Guildhall defense wards under the floorboards, Aldric?! Fine. My scouts are already watching the valley roads. Nothing leaves Sunmeadow without me knowing!",
+					},
+					{
+						"speaker": "Narrator", "sub": "", "accent": Color(0.82, 0.64, 1.0),
+						"active": "center", "flash": true,
+						"text": "With a thunderous crack, Vex dives backward into his collapsing portal before it snaps shut. Dust drifts down over the silent Guildhall... and Vex never once saw what was in your pocket.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.62, 0.90, 1.0),
-						"left": "aldric", "left_mood": "thinking", "right": "hero", "right_mood": "shocked", "active": "center", "flash": true,
-						"text": "You pull the ancient heirloom crystal from your pocket and hold it up. A wave of pure azure light ripples across the Guildhall floor, making every chandelier chime in resonance.",
+						"left": "hero", "left_mood": "neutral", "right": "kael", "right_mood": "shocked", "active": "center",
+						"showcase": ["bramblet", "blazeling", "finspark"],
+						"text": "Instead of retreating to their alcove, Bramblet, Blazeling, and Finspark walk straight over to you — softly nudging your coat pocket where a faint, steady light still seeps through the cloth.",
 					},
 					{
-						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "left_mood": "thinking", "right": "hero", "right_mood": "shocked", "active": "left",
-						"text": "Impossible... That is the Solara Heartshard — a one-of-a-kind relic chipped from the First Waystone centuries ago! Everyone thought it was lost to legend, yet it awakened in your hand!",
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
+						"left": "aldric", "left_mood": "thinking", "right": "hero", "right_mood": "neutral", "active": "left", "flash": true,
+						"text": "Wait... let me see that. That wasn't any Guildhall ward — it was THIS stone?! Impossible... I've studied every archive in the Guild, and I don't recognize markings like these at all. Vex knows what this is, %s — and I don't. Not yet." % pname,
 					},
 					{
-						"speaker": "Commander Vex", "sub": "Syndicate of Cinders · Holo-Transmission", "accent": Color(0.98, 0.34, 0.44),
-						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "right", "flash": true, "shake": true,
-						"text": "Heh... Still clinging to dusty folklore, Aldric? The Syndicate of Cinders doesn't wait for Mythic Guardians to bless us — we will siphon their Leyline power ourselves.",
-					},
-					{
-						"speaker": "Commander Vex", "sub": "Syndicate of Cinders · Holo-Transmission", "accent": Color(0.98, 0.34, 0.44),
-						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "right",
-						"text": "Tell your little Wayfarer initiates to stay off the trails. By the time they collect their precious Sigils, Aetherion's throne will already belong to us.",
-					},
-					{
-						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "left_mood": "serious", "right": "kael", "right_mood": "shocked", "active": "left",
-						"text": "That was Commander Vex — once a brilliant researcher of our own Order, now leader of the Syndicate of Cinders. Every Warden across Solara will need help, making today's Bonding Rite more vital than ever.",
-					},
-					{
-						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
 						"left": "aldric", "left_mood": "neutral", "right": "hero", "active": "left",
 						"showcase": ["bramblet", "blazeling", "finspark"],
-						"text": "Look — Bramblet, Blazeling, and Finspark on the pedestals are all answering the Heartshard's call! Step up to a pedestal or speak with me to bond with your first Wildkin partner!",
+						"text": "Look at those three — they're completely drawn to its warmth after standing up to Vex. If his scouts are watching the trails beyond Sunmeadow, we need eyes out there — reach out to whichever Wildkin calls to you!",
 					},
 				],
 			}
@@ -420,23 +442,33 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 			var kael_sp_name: String = str(GameState.SPECIES_DB.get(kael_sp_id, {}).get("name", "Finspark"))
 			return {
 				"chapter": "CHAPTER 1",
-				"title": "A BOND FORGED",
+				"title": "AN UNEXPECTED BOND",
 				"default_bg": "wayfarer_lab",
 				"beats": [
 					{
-						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
 						"left": "aldric", "right": "hero", "active": "left", "flash": true,
-						"text": "Look at that crystal glow! The Solara Heartshard forged an instant Resonance Bond — %s is already eager to walk right beside you, %s!" % [sp_name, pname],
+						"text": "Incredible... the moment you reached out, the stone's light steadied — and %s bonded right to your side, %s! I'll keep the third little one safe here in the sanctuary." % [sp_name, pname],
 					},
 					{
-						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Wayfarer Guild", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "right": "hero", "active": "left",
-						"text": "I've stocked your pack with Aether Prisms and healing Herb Tonics, and returned the remaining reserve Wildkin safely to the Guild sanctuary.",
-					},
-					{
-						"speaker": "Kael", "sub": "Sunmeadow Wayfarer", "accent": Color(0.56, 0.62, 1.0),
+						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
 						"left": "hero", "right": "kael", "active": "right",
-						"text": "Whoa — your shard actually lit up for %s?! Awesome! I just bonded with %s right here too! Don't head outside yet — come talk to me for our very first real spar!" % [sp_name, kael_sp_name],
+						"text": "Whoa — %s actually chose you right on the spot! And look, %s hasn't left my heels since Vex bolted either! Guess we're both Wildkin partners now, %s." % [sp_name, kael_sp_name, pname],
+					},
+					{
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
+						"left": "aldric", "left_mood": "serious", "right": "hero", "active": "left",
+						"text": "Keep that stone tucked out of sight for now — Vex thinks I triggered a Guild ward, which buys Sunmeadow precious time. Take these Aether Prisms and healing tonics, and don't charge straight at Syndicate scouts with brand-new partners!",
+					},
+					{
+						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
+						"left": "aldric", "left_mood": "neutral", "right": "hero", "active": "left",
+						"text": "Train in the tall grass around the valley, gear up with the townsfolk, and when you're ready, head north into Whispering Timberland to warn Trailwarden Bram about Vex's scouts.",
+					},
+					{
+						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
+						"left": "hero", "right": "kael", "active": "right",
+						"text": "I'm heading outside to grab my pack and start training %s by the northern trail! Meet you out there once we've both gotten a bit stronger!" % kael_sp_name,
 					},
 				],
 			}

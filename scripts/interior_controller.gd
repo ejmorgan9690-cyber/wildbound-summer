@@ -88,16 +88,17 @@ func _ready() -> void:
 		AudioManager.play_music("village")
 	AudioManager.set_weather_audio(GameState.weather, true)
 
-	# Trigger Chapter 1 Guildhall Bonding Rite Cutscene (Solara Heartshard + Commander Vex Holo-Transmission!) on first visit!
+	# Trigger Chapter 1 Guildhall Ambush Cutscene (Commander Vex Rift Ambush + Sheltered Wildkin + Mystery Stone!) on first visit!
 	if _int_id == "wayfarer_lab" and not bool(GameState.flags.get("seen_guildhall_cutscene", false)):
 		call_deferred("_trigger_guildhall_cutscene")
 
 func _trigger_guildhall_cutscene() -> void:
 	hud.play_cutscene("chapter1_lab_bonding", func():
 		GameState.flags["seen_guildhall_cutscene"] = true
+		GameState.flags["met_aldric"] = true
 		GameState.save_game()
 		GameState.state_changed.emit()
-		hud.show_toast("Step up to a Starter Pedestal or speak with Guildmaster Aldric to bond with your first Wildkin!")
+		hud.show_toast("Bramblet, Blazeling, and Finspark are drawn to your stone! Reach out to one or speak with Aldric.")
 	)
 
 func _uv_to_world(u: float, v: float) -> Vector3:
@@ -875,13 +876,13 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"ring_xz": _uv_to_xz(aldric_uv.x, aldric_uv.y),
 				"click_radius": 1.6,
 			})
-			# Rival Kael waits inside the Wildbound Guildhall until you bond & defeat him in your first spar, then runs out heading north!
-			if not bool(GameState.flags.get("defeated_kael_lab", false)):
+			# Childhood friend Kael stays beside you in the Guildhall after Vex's ambush until you bond with your partner, then heads outside to train!
+			if not GameState.starter_chosen:
 				var kael_uv := Vector2(0.69, 0.67)
 				_place_npc_uv("kael", "res://assets/sprites/npc_hd2d/npc-rival-kael.png", kael_uv.x, kael_uv.y, 2.08)
 				player.interactables.append({
 					"kind": "rival_kael", "is_npc": true, "npc_key": "kael",
-					"label": "Challenge Rival Kael" if GameState.starter_chosen else "Talk with Kael",
+					"label": "Talk with Kael",
 					"pos_xz": _uv_to_xz(kael_uv.x, kael_uv.y),
 					"walk_xz": _uv_to_xz(0.61, 0.67),
 					"ring_xz": _uv_to_xz(kael_uv.x, kael_uv.y),
@@ -1448,7 +1449,7 @@ func _build_starter_pedestals_uv() -> void:
 		if not GameState.starter_chosen:
 			player.interactables.append({
 				"kind": "starter_pedestal",
-				"label": "Bond with %s (%s)" % [st["name"], st["type"]],
+				"label": "Reach out to %s (%s)" % [st["name"], st["type"]],
 				"pos_xz": xz, "walk_xz": xz + Vector2(0.0, 1.25), "ring_xz": xz, "click_radius": 1.25,
 				"starter_data": st,
 			})
@@ -1479,10 +1480,6 @@ func _on_interact(target: Dictionary) -> void:
 
 	match kind:
 		"exit_door":
-			# Before leaving the Guildhall after bonding, Kael stops you for your classic first rival spar!
-			if _int_id == "wayfarer_lab" and GameState.starter_chosen and not bool(GameState.flags.get("defeated_kael_lab", false)):
-				_trigger_kael_lab_challenge(true)
-				return
 			AudioManager.door_creak()
 			GameState.clear_active_player()
 			GameState.current_interior_id = ""
@@ -1516,17 +1513,14 @@ func _on_interact(target: Dictionary) -> void:
 
 		"rival_kael":
 			_face_interior_npc_toward_player("rival_kael")
-			if not GameState.starter_chosen:
-				hud.open_dialogue(
-					"Kael",
-					[
-						"Go ahead and pick your partner first, %s! You've got first dibs since your Heartshard lit up the whole hall!" % GameState.player_name,
-						"Once we both have our Wildkin, come talk to me right here for our very first real spar!",
-					],
-					"res://assets/cutscenes/portrait-kael.png"
-				)
-			elif not bool(GameState.flags.get("defeated_kael_lab", false)):
-				_trigger_kael_lab_challenge(false)
+			hud.open_dialogue(
+				"Kael",
+				[
+					"Still can't believe Commander Vex just stepped straight out of a rift like that... and those three little Wildkin actually stood right up to him!",
+					"Go ahead and reach out to whichever one calls to you, %s — all three of them walked straight over to your stone!" % GameState.player_name,
+				],
+				"res://assets/cutscenes/portrait-kael.png"
+			)
 
 		"aldric":
 			_face_interior_npc_toward_player("aldric")
@@ -1536,17 +1530,10 @@ func _on_interact(target: Dictionary) -> void:
 					{"label": "Bond with Blazeling (Ember)", "color": Color(0.56, 0.22, 0.14), "callback": func(): _complete_bonding("blazeling")},
 					{"label": "Bond with Finspark (Tide)", "color": Color(0.16, 0.38, 0.62), "callback": func(): _complete_bonding("finspark")},
 				]
-				var aldric_lines: Array[String] = []
-				if bool(GameState.flags.get("seen_guildhall_cutscene", false)):
-					aldric_lines = [
-						"Go ahead, %s — your Heartshard is already resonating with them! Step up to one of the three Resonance Pedestals to bond with your first Wildkin partner." % GameState.player_name,
-						"Bramblet (Verdant), Blazeling (Ember), and Finspark (Tide) are all waiting eagerly for you — or choose right here if you're ready!",
-					]
-				else:
-					aldric_lines = [
-						"Ah, %s! Welcome to the Wildbound Guildhall. Today marks your Bonding Rite as an Initiate of Solara." % GameState.player_name,
-						"Before you stand three rare starter Wildkin: swift Bramblet (Verdant), fierce Blazeling (Ember), and spirited Finspark (Tide). Which partner calls to you?",
-					]
+				var aldric_lines: Array[String] = [
+					"I still can't make sense of the markings on that stone, %s — it isn't in any Guild scroll I've ever seen, yet it blew Vex's Rift-Anchor clean apart." % GameState.player_name,
+					"Look at Bramblet (Verdant), Blazeling (Ember), and Finspark (Tide) — they're completely drawn to its warmth. Step up to one of them, or choose right here which partner you'd like to bond with!",
+				]
 				hud.open_dialogue(
 					"Guildmaster Aldric",
 					aldric_lines,
@@ -1554,26 +1541,39 @@ func _on_interact(target: Dictionary) -> void:
 					choices
 				)
 			else:
+				var aldric_post: Array[String] = []
+				if bool(GameState.flags.get("checked_hunters_camp_r1", false)):
+					aldric_post = [
+						"A charred Syndicate prism casing — and a tall silver-bearded traveler asking about an old stone near Whispering Pond? Hmm...",
+						"Keep training %s and strengthening your craft around the valley, %s. I'll dig deeper into our oldest archives while you stay ready for whatever Vex's scouts are planning at the Northern Pass." % [GameState.SPECIES_DB[GameState.starter_species]["name"], GameState.player_name],
+					]
+				elif bool(GameState.flags.get("warned_bram_r1", false)):
+					aldric_post = [
+						"Glad you reached Trailwarden Bram in Whispering Timberland! Follow his lead up to the northeast Hunters' Camp and see what Huntsman Dain and Scout Kestrel spotted.",
+						"And keep that stone tucked safely out of sight — the less Vex's scouts suspect, the better.",
+					]
+				else:
+					aldric_post = [
+						"You and %s already share a remarkable bond, %s! Take your time training in the meadow tall grass and gearing up around Sunmeadow first." % [GameState.SPECIES_DB[GameState.starter_species]["name"], GameState.player_name],
+						"Once you feel ready, head north into Whispering Timberland and warn Trailwarden Bram that Commander Vex's scouts are watching the valley roads.",
+					]
 				hud.open_dialogue(
 					"Guildmaster Aldric",
-					[
-						"You and %s already share a remarkable bond, %s!" % [GameState.SPECIES_DB[GameState.starter_species]["name"], GameState.player_name],
-						"Feel free to explore the Guild Archives upstairs, shake fruit trees to train Harvesting, or cast a line in Sunmeadow River!",
-					],
+					aldric_post,
 					"res://assets/sprites/portrait-aldric.png"
 				)
 
 		"starter_pedestal":
 			if GameState.starter_chosen:
-				hud.show_toast("You have already completed your Bonding Rite!")
+				hud.show_toast("You have already bonded with your Wildkin partner!")
 				return
 			var st: Dictionary = target["starter_data"]
 			var sp_id: String = str(st["id"])
 			hud.open_dialogue(
-				"Starter Pedestal — %s (%s)" % [st["name"], st["type"]],
-				["%s looks up at you eagerly with bright eyes. Would you like to choose %s as your first Wildkin partner?" % [st["name"], st["name"]]],
+				"Sheltered Wildkin — %s (%s)" % [st["name"], st["type"]],
+				["%s looks up at you with bright, fearless eyes — drawn to the gentle warmth of the stone in your pocket. Reach out and bond with %s?" % [st["name"], st["name"]]],
 				str(GameState.SPECIES_DB[sp_id]["sprite"]),
-				[{"label": "Yes! Bond with %s" % st["name"], "color": Color(0.20, 0.46, 0.24), "callback": func(): _complete_bonding(sp_id)}]
+				[{"label": "Reach out to %s" % st["name"], "color": Color(0.20, 0.46, 0.24), "callback": func(): _complete_bonding(sp_id)}]
 			)
 
 		"healer":
@@ -1582,8 +1582,8 @@ func _on_interact(target: Dictionary) -> void:
 				hud.open_dialogue(
 					"Healer Mira",
 					[
-						"Welcome to Sanctuary Lodge, %s! It looks like you haven't bonded with a Wildkin partner yet." % GameState.player_name,
-						"Visit Guildmaster Aldric inside the Wildbound Guildhall across the square for your Bonding Rite — once you have a Wildkin, bring them back here anytime and I'll restore your party to full health for free!",
+						"Welcome to Sanctuary Lodge, %s! Did you hear that commotion over at the Wildbound Guildhall?" % GameState.player_name,
+						"You should check on Guildmaster Aldric across the square right away! Once you have a Wildkin partner traveling with you, bring them back here anytime and I'll heal your party for free.",
 					],
 					"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
 				)
@@ -1663,19 +1663,22 @@ func _complete_bonding(sp_id: String) -> void:
 					c.visible = false
 	var kept: Array[Dictionary] = []
 	for it in player.interactables:
-		if str(it.get("kind", "")) != "starter_pedestal":
-			if str(it.get("kind", "")) == "rival_kael":
-				it["label"] = "Challenge Rival Kael"
+		if str(it.get("kind", "")) != "starter_pedestal" and str(it.get("kind", "")) != "rival_kael":
 			kept.append(it)
 	player.interactables = kept
+	GameState.flags["guildhall_ambush_done"] = true
+	GameState.flags["defeated_kael_lab"] = true
 	if not bool(GameState.flags.get("seen_bond_cutscene", false)):
 		GameState.flags["seen_bond_cutscene"] = true
 		GameState.save_game()
+		GameState.state_changed.emit()
 		hud.play_cutscene("chapter1_after_starter", func():
-			hud.show_toast("Bonded with %s! Talk with Rival Kael across the hall for your first spar!" % GameState.SPECIES_DB[sp_id]["name"])
+			_animate_kael_exit_guildhall()
 		)
 	else:
-		hud.show_toast("Bonded with %s! Talk with Rival Kael across the hall for your first spar!" % GameState.SPECIES_DB[sp_id]["name"])
+		GameState.save_game()
+		GameState.state_changed.emit()
+		_animate_kael_exit_guildhall()
 
 func _trigger_kael_lab_challenge(stopped_at_door: bool) -> void:
 	var kael_sp_id := GameState.get_kael_starter_species()
@@ -1832,7 +1835,7 @@ func _animate_kael_exit_guildhall() -> void:
 		if is_instance_valid(kael_node):
 			kael_node.queue_free()
 		player.input_locked = false
-		hud.show_toast("Kael headed out of the Guildhall toward Sunlit Clearing! Head outside to explore Sunmeadow Village.")
+		hud.show_toast("Kael headed outside to train his new Wildkin! Train in the tall grass, then head north to Whispering Timberland to warn Trailwarden Bram.")
 	)
 
 func _process(delta: float) -> void:

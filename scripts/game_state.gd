@@ -199,7 +199,10 @@ var active_food_buff: Dictionary = {}
 var flags: Dictionary = {
 	"met_aldric": false,
 	"bonded_starter": false,
+	"guildhall_ambush_done": false,
 	"defeated_kael_lab": false,
+	"warned_bram_r1": false,
+	"checked_hunters_camp_r1": false,
 	"caught_first_fish": false,
 	"harvested_first_fruit": false,
 	"seen_prologue_cutscene": false,
@@ -882,7 +885,10 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	flags = {
 		"met_aldric": false,
 		"bonded_starter": false,
+		"guildhall_ambush_done": false,
 		"defeated_kael_lab": false,
+		"warned_bram_r1": false,
+		"checked_hunters_camp_r1": false,
 		"barnaby_rod_quest_started": false,
 		"found_brass_reel": false,
 		"earned_fishing_rod": false,
@@ -2688,21 +2694,19 @@ func get_kael_starter_species() -> String:
 func get_active_quest_text() -> String:
 	if not starter_chosen:
 		if bool(flags.get("seen_guildhall_cutscene", false)):
-			return "Step up to a Resonance Pedestal in the Guildhall to bond with Bramblet, Blazeling, or Finspark!"
-		return "Visit Guildmaster Aldric inside the NW Wildbound Guildhall for your Bonding Rite"
-	if not bool(flags.get("defeated_kael_lab", false)):
-		return "Spar with Rival Kael inside the Wildbound Guildhall!"
-	if not flags.get("harvested_first_fruit", false):
-		return "Equip your Forager's Sickle and harvest a berry bush or fruit tree in Sunmeadow Village"
+			return "Reach out to Bramblet, Blazeling, or Finspark inside the Guildhall — they're drawn to your glowing stone!"
+		return "A crash echoed from the NW Wildbound Guildhall — hurry inside to check on Guildmaster Aldric!"
+	if not bool(flags.get("warned_bram_r1", false)):
+		return "Train your Wildkin around Sunmeadow, then head north into Whispering Timberland to warn Trailwarden Bram about Vex's scouts!"
+	if not bool(flags.get("checked_hunters_camp_r1", false)):
+		return "Visit Huntsman Dain and Scout Kestrel at the NE Hunters' Camp in Whispering Timberland to check the scout tracks!"
 	if not has_any_fishing_rod():
 		if bool(flags.get("found_brass_reel", false)):
 			return "Return the Heirloom Brass Reel to Angler Barnaby at the West Riverbank!"
 		if bool(flags.get("barnaby_rod_quest_started", false)):
 			return "Find Angler Barnaby's lost Brass Reel along the southern riverbank meadow!"
-		return "Speak with Angler Barnaby at the West Riverbank to earn your first Fishing Rod"
-	if not flags.get("caught_first_fish", false):
-		return "Cast your Reed Fishing Rod along Sunmeadow River to reel in your first catch!"
-	return "Explore Sunmeadow Village, train your Wildkin, and level up your skills!"
+		return "Explore Sunmeadow & the surrounding routes, train your skills, or speak with Angler Barnaby for a Fishing Rod!"
+	return "Explore Sunmeadow, Whispering Timberland, Willowmist Riverway & Amberleaf Foothills — train your Wildkin and level up your skills!"
 
 const RIGHT_FACING_BATTLE_SPRITES: Array[String] = [
 	"blazeling", "nibblefin", "morphkin", "pipmouse", "twigsprout", "dewsnail",

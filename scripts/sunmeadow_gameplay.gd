@@ -2619,13 +2619,13 @@ func _ready() -> void:
 			call_deferred("_trigger_opening_prologue")
 		elif not GameState.starter_chosen and not bool(GameState.flags.get("seen_welcome_toast", false)):
 			GameState.flags["seen_welcome_toast"] = true
-			hud.show_toast("Welcome back to Sunmeadow Village, %s! Head to the NW Wildbound Guildhall to meet Guildmaster Aldric." % GameState.player_name)
+			hud.show_toast("A crash echoed from the NW Wildbound Guildhall — hurry up the path to check on Guildmaster Aldric!")
 
 func _trigger_opening_prologue() -> void:
 	hud.play_cutscene("prologue_fracture", func():
 		GameState.flags["seen_prologue_cutscene"] = true
 		GameState.save_game()
-		hud.show_toast("The Waystone hums beside you! Head up the northwest path to the Wildbound Guildhall.")
+		hud.show_toast("A crash echoed from the NW Wildbound Guildhall! Hurry up the northwest path to check on Guildmaster Aldric.")
 	)
 
 func _upgrade_river_water_texture() -> void:
@@ -4216,7 +4216,7 @@ func _on_player_interact(target: Dictionary) -> void:
 					break
 			var lines_arr: Array[String] = []
 			var btns: Array[Dictionary] = []
-			var portrait_path: String = str(nd.get("portrait", nd["sprite"]))
+			var portrait_path: String = str(nd.get("portrait", nd.get("sprite", "")))
 
 			if str(nd["id"]) == "angler_barnaby":
 				var barnaby_stock := [
@@ -4270,6 +4270,45 @@ func _on_player_interact(target: Dictionary) -> void:
 					btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", barnaby_stock)})
 				_prepend_rain_dialogue("angler_barnaby", lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+				return
+
+			# Starting Questline — Chapter 1: Shadows on the Border (Route 1 Trailwarden Bram & Hunters' Camp!)
+			if str(nd["id"]) == "trailwarden_bram" and GameState.starter_chosen and not bool(GameState.flags.get("warned_bram_r1", false)):
+				GameState.flags["warned_bram_r1"] = true
+				GameState.add_item("herb_tonic", 2)
+				GameState.save_game()
+				GameState.state_changed.emit()
+				lines_arr = [
+					"Hold on, %s — Commander Vex actually stepped into Sunmeadow's Guildhall through a rift?! No wonder the birds went dead quiet an hour ago!" % GameState.player_name,
+					"You did right coming straight up here. I spotted two dark-cloaked scouts skirting the northern tree line just east of the bend — they weren't locals, and they were carrying humming crystal gear.",
+					"Take these two Herb Tonics for your Wildkin. Follow the trail northeast to the Hunters' Camp and warn Huntsman Dain and Scout Kestrel — if those scouts left tracks toward the Northern Pass, Dain will already be on them.",
+				]
+				_prepend_rain_dialogue("trailwarden_bram", lines_arr)
+				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+				hud.show_toast("Quest Updated: Check in with Huntsman Dain or Scout Kestrel at the NE Hunters' Camp! (+2 Herb Tonics)")
+				return
+
+			if str(nd["id"]) in ["camp_prospector_dain", "camp_scout_kestrel"] and bool(GameState.flags.get("warned_bram_r1", false)) and not bool(GameState.flags.get("checked_hunters_camp_r1", false)):
+				GameState.flags["checked_hunters_camp_r1"] = true
+				GameState.add_item("aether_prism", 3)
+				GameState.save_game()
+				GameState.state_changed.emit()
+				var speaker_is_dain := (str(nd["id"]) == "camp_prospector_dain")
+				if speaker_is_dain:
+					lines_arr = [
+						"Bram sent you? Good timing, %s — we saw those cloaked Syndicate scouts cutting past the ridge at dawn. They spooked every deer herd halfway up toward the Northern Pass!" % GameState.player_name,
+						"Kestrel found a charred Syndicate prism casing dropped along the northern mud track — looks like they're setting up a watchpost right where the road leaves Whispering Timberland.",
+						"Funny thing too... right before they passed through, a tall, quiet silver-bearded traveler walked past the pond asking strange questions about an old unmarked stone. Here — take 3 spare Aether Prisms and train up your team before anyone challenges that pass!",
+					]
+				else:
+					lines_arr = [
+						"Bram sent word about Commander Vex? That explains the dark-cloaked Syndicate scouts we spotted skulking along the north ridge, %s!" % GameState.player_name,
+						"They spooked the deer clear across the hollow and dropped a charred Syndicate prism casing on the trail toward the Northern Pass.",
+						"And strangest of all — just before dawn, a tall silver-bearded wanderer stopped by the pond asking quiet questions about an ancient unmarked stone. Take 3 spare Aether Prisms and train up well — trouble's brewing north of these woods!",
+					]
+				_prepend_rain_dialogue(str(nd["id"]), lines_arr)
+				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+				hud.show_toast("Chapter 1 Trail Lead Complete! (+3 Aether Prisms) Train your Wildkin & explore Routes 1, 2 & 3!")
 				return
 
 			for ln in nd["lines"]:
