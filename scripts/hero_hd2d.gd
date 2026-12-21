@@ -821,14 +821,18 @@ func _is_chop_facing_left() -> bool:
 
 func set_chopping_pose(enabled: bool, tree_target: Vector3 = Vector3.ZERO, swing_t: float = 0.0) -> void:
 	if not enabled:
-		_chop_tree_target = Vector3.ZERO
-		_chop_swing_t = 0.0
-		_chop_frame_idx = 0
-		_chop_first_swing = true
+		if not _is_chopping:
+			return
+		if not _is_harvesting and not _is_mining:
+			_chop_tree_target = Vector3.ZERO
+			_chop_swing_t = 0.0
+			_chop_frame_idx = 0
+			_chop_first_swing = true
 	else:
 		if tree_target != Vector3.ZERO:
 			_chop_tree_target = tree_target
-		_chop_swing_t = clampf(swing_t, 0.0, 1.0)
+		if not _is_chopping or tree_target != Vector3.ZERO or swing_t > 0.0:
+			_chop_swing_t = clampf(swing_t, 0.0, 1.0)
 	if enabled != _is_chopping:
 		_is_chopping = enabled
 		if _is_chopping:
@@ -853,17 +857,21 @@ func set_chopping_pose(enabled: bool, tree_target: Vector3 = Vector3.ZERO, swing
 
 func set_harvesting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t: float = 0.0, is_tree: bool = false) -> void:
 	if not enabled:
+		if not _is_harvesting:
+			return
 		_harvest_is_tree = false
-		if not _is_chopping:
+		if not _is_chopping and not _is_mining:
 			_chop_tree_target = Vector3.ZERO
 			_chop_swing_t = 0.0
 			_chop_frame_idx = 0
 			_chop_first_swing = true
 	else:
-		_harvest_is_tree = is_tree
+		if not _is_harvesting or target_pos != Vector3.ZERO:
+			_harvest_is_tree = is_tree
 		if target_pos != Vector3.ZERO:
 			_chop_tree_target = target_pos
-		_chop_swing_t = clampf(swing_t, 0.0, 1.0)
+		if not _is_harvesting or target_pos != Vector3.ZERO or swing_t > 0.0:
+			_chop_swing_t = clampf(swing_t, 0.0, 1.0)
 	if enabled != _is_harvesting:
 		_is_harvesting = enabled
 		if _is_harvesting:
@@ -905,6 +913,8 @@ func set_harvest_swing_phase(swing_t: float) -> void:
 
 func set_mining_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t: float = 0.0) -> void:
 	if not enabled:
+		if not _is_mining:
+			return
 		if not _is_chopping and not _is_harvesting:
 			_chop_tree_target = Vector3.ZERO
 			_chop_swing_t = 0.0
@@ -913,7 +923,8 @@ func set_mining_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t:
 	else:
 		if target_pos != Vector3.ZERO:
 			_chop_tree_target = target_pos
-		_chop_swing_t = clampf(swing_t, 0.0, 1.0)
+		if not _is_mining or target_pos != Vector3.ZERO or swing_t > 0.0:
+			_chop_swing_t = clampf(swing_t, 0.0, 1.0)
 	if enabled != _is_mining:
 		_is_mining = enabled
 		if _is_mining:
@@ -1192,6 +1203,13 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						hrot_z = -hrot_z
 						hrot_y = -hrot_y
 
+				if _preset_id != "hero-male-1":
+					# Keep sickle anchored snugly to non-M1 standing hero's right hand instead of M1's crouched lunge offsets
+					var nm_hx := 34.0 if sdir == "right" else (-34.0 if sdir == "left" else (24.0 if sdir == "up" else -26.0))
+					var nm_hy := 138.0 if sdir == "up" else 132.0
+					hfist_x = nm_hx * px_m
+					hfist_y = nm_hy * px_m
+
 				if _rod_mat != null:
 					_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
 				_tool_sprite.basis = Basis.IDENTITY
@@ -1344,6 +1362,13 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					if chop_left:
 						rot_z = -rot_z
 						rot_y = -rot_y
+
+			if _preset_id != "hero-male-1":
+				# Anchor axe/pickaxe/tree-sickle grip near non-M1 hero's standing right hand so it never floats detached
+				var nm_x := 36.0 if sdir == "right" else (-36.0 if sdir == "left" else (28.0 if sdir == "up" else -28.0))
+				var nm_y := 184.0 if sdir == "up" else 176.0
+				fist_x = nm_x * px_m
+				fist_y = nm_y * px_m
 
 			if _rod_mat != null:
 				_rod_mat.set_shader_parameter("carry_reel_up", 0.0)

@@ -11,12 +11,19 @@ Ideas brainstormed by EJ to tackle one at a time after the 4 core gathering skil
 - 8 progressive Ore Tiers (Lv. 1 Copper → Lv. 85 Ancient Aether Crystal) + rare Uncut Gem finds.
 - Sparse overworld rock spawns (1 test Copper Vein in the Sunmeadow woods) with most higher-tier veins reserved for future caves, cliffs, and expeditions.
 
-### 2. Cooking & Campfire / Village Hearth (Connects All Gathering Skills)
+### 2. Cooking & Campfire / Village Hearth *(Implemented — Fine-Tuning with Firemaking Next)*
 - Burn chopped **Logs** to fuel a cozy village hearth or campfire.
+- Same-tier (or higher-tier) wood is required to stoke an active campfire so high-tier fires can't be extended cheaply with low-tier logs.
+- Food buff timers pause cleanly when logged out (counting down only during active play).
 - Cook caught **Fish** and harvested **Mushrooms / Herbs / Berries** into:
   - Stronger Wildkin battle healing items.
   - Higher-value dishes for gold.
   - **Temporary Skilling Buffs** (e.g., *Silvermint Tea* for +10% Woodcutting/Harvesting speed for 5 min, *Chanterelle Stew* for +15% Fishing Trophy odds).
+
+### 2b. Firemaking Skill *(EJ's Planned Next Skill)*
+- Building a new campfire from scratch takes noticeable time depending on **Firemaking level** (~30 seconds at low levels, speeding up smoothly at milestone tiers as you level up) — making stoking an existing fire with matching-tier logs genuinely valuable!
+- Higher Firemaking levels unlock lighting higher-tier wood species (Birch → Oak → Cedar → Maple → Silverpine → Ironbark → Aetherwood).
+- Both **Cooking level** and the **tier/heat of the fire** being used factor into cooking success rate and dish quality.
 
 ### 3. Field Guide Collection Log + Ultra-Rare "Luminous" Skilling Wildkin
 - Visual scrapbook tracking every Fish species (+ personal best trophy weight), Timber log, Harvested botanical, Mined ore/gem, and bonded Wildkin, with completion percentages and unlockable titles (*Master Angler*, *Master Botanist*, *Master Prospector*).

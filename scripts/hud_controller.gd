@@ -896,10 +896,12 @@ func _on_tool_belt_slot_activated(slot_idx: int) -> void:
 		open_pack_modal("tools", false, str(meta["subtab"]))
 		show_toast("Pick a tool from your Bag and click '+ Tool Belt' to pin it to Slot %d!" % (slot_idx + 1))
 		return
-	# Cleanly stop any active skill if swapping away from its tool
+	# Cleanly stop any active skill if swapping away from or stowing its tool
 	if _fish_active and GameState.get_tool_kind_for_item(cur_id) != "fishing_rod":
 		stop_fishing()
 	var res := GameState.activate_tool_belt_slot(slot_idx)
+	if _fish_active and not GameState.is_fishing_rod_equipped():
+		stop_fishing()
 	AudioManager.confirm()
 	if not bool(res.get("ok", false)):
 		return
@@ -1391,6 +1393,7 @@ func close_all_modals(keep_fishing: bool = true) -> void:
 	_dialogue_box.visible = false
 	_window_panel.visible = false
 	_active_window_kind = ""
+	_open_cooking_fire_id = ""
 	_levelup_panel.visible = false
 	if not keep_fishing:
 		_fish_panel.visible = false
@@ -3875,6 +3878,11 @@ func set_cooking_dock(active: bool, dish_name: String = "", station_name: String
 	var burn_str := ("  •  Scorched: %d" % session_burnt) if session_burnt > 0 else ""
 	_cook_status_lbl.text = "Remaining: %d  •  Cooked: %d%s" % [maxi(0, remaining), session_ok, burn_str]
 
+var _open_cooking_fire_id: String = ""
+
+func is_cooking_modal_open_for(fire_id: String) -> bool:
+	return _window_panel != null and _window_panel.visible and _active_window_kind == "cooking" and _open_cooking_fire_id == fire_id
+
 func open_cooking_modal(station_info: Dictionary, filter_override: String = "") -> void:
 	if not filter_override.is_empty():
 		_cook_filter_tab = filter_override
@@ -3884,11 +3892,18 @@ func open_cooking_modal(station_info: Dictionary, filter_override: String = "") 
 	var speed_mult := float(station_info.get("speed_mult", 1.0))
 	var can_stoke := bool(station_info.get("can_stoke", false))
 	var fire_id := str(station_info.get("fire_id", ""))
+	var current_fuel_id := str(station_info.get("fuel_id", "birch_logs"))
+	var is_perm_fire := bool(station_info.get("is_permanent", false))
+	var burn_end_s := float(station_info.get("burn_end_s", -1.0))
 	var burn_left := float(station_info.get("burn_left_s", -1.0))
+	if burn_end_s > 0.0:
+		burn_left = maxf(0.0, burn_end_s - (Time.get_ticks_msec() / 1000.0))
+	var require_same_wood := (not is_perm_fire) or (burn_left > 0.0)
 	var cook_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
 	var dbl_pct := int(round(GameState.get_cooking_double_chance() * 100.0))
 
 	_open_window("%s  —  Cooking Lv. %d / 99" % [station_title, cook_lvl], "cooking", false, false)
+	_open_cooking_fire_id = fire_id
 
 	# 1. Warm Hearth Station Summary Banner
 	var hdr_card := PanelContainer.new()
@@ -3938,15 +3953,23 @@ func open_cooking_modal(station_info: Dictionary, filter_override: String = "") 
 			var qty := int(GameState.inventory.get(lid, 0))
 			var req_l := int(fmeta.get("min_level", 1))
 			var unlocked := cook_lvl >= req_l
+			var matches_tier := (not require_same_wood) or (lid == current_fuel_id)
+			var can_click_stoke := unlocked and matches_tier
 			var short_nm := str(GameState.ITEMS_DB.get(lid, {}).get("name", lid)).replace(" Logs", "")
 			var bon_p := int(round(float(fmeta.get("cook_bonus", 0.0)) * 100.0))
 			var btxt := "%s (%d)%s" % [short_nm, qty, (" +%d%%" % bon_p) if bon_p > 0 else ""]
 			var lid_cap := lid
-			var sbtn := _make_btn(btxt, Color(0.54, 0.24, 0.08) if unlocked else Color(0.24, 0.18, 0.14), Color(1.0, 0.70, 0.30) if unlocked else Color(0.46, 0.38, 0.30))
+			var sbtn := _make_btn(btxt, Color(0.54, 0.24, 0.08) if can_click_stoke else Color(0.24, 0.18, 0.14), Color(1.0, 0.70, 0.30) if can_click_stoke else Color(0.46, 0.38, 0.30))
 			sbtn.add_theme_font_size_override("font_size", 11)
 			sbtn.custom_minimum_size = Vector2(0, 26)
-			sbtn.disabled = not unlocked
-			sbtn.tooltip_text = "Stoke fire with %s (Cook Lv.%d, +%ds, +%d%% mastery, %.2fx speed)" % [short_nm, req_l, int(fmeta.get("burn_s", 90)), bon_p, float(fmeta.get("speed_mult", 1.0))]
+			sbtn.disabled = not can_click_stoke
+			if not unlocked:
+				sbtn.tooltip_text = "Requires Cooking Lv.%d to stoke with %s." % [req_l, short_nm]
+			elif not matches_tier:
+				var need_nm := str(GameState.ITEMS_DB.get(current_fuel_id, {}).get("name", current_fuel_id))
+				sbtn.tooltip_text = "Same-tier wood required! Use %s to stoke this fire (or light a new fire for %s)." % [need_nm, short_nm]
+			else:
+				sbtn.tooltip_text = "Stoke fire with %s (Cook Lv.%d, +%ds, +%d%% mastery, %.2fx speed)" % [short_nm, req_l, int(fmeta.get("burn_s", 90)), bon_p, float(fmeta.get("speed_mult", 1.0))]
 			sbtn.pressed.connect(func():
 				stoke_fire_requested.emit(fire_id, lid_cap)
 			)
@@ -5871,6 +5894,9 @@ func _process(delta: float) -> void:
 		_refresh_food_buff_pill()
 
 	if _fish_active:
+		if not GameState.is_fishing_rod_equipped():
+			stop_fishing()
+			return
 		if _fish_phase == "waiting":
 			_fish_wait_timer -= delta
 			var pct := clampf((1.0 - _fish_wait_timer / maxf(0.2, _fish_cycle_dur)) * 100.0, 0.0, 100.0)
@@ -5960,7 +5986,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _fish_active and event.is_action_pressed("cancel"):
 		stop_fishing()
 		get_viewport().set_input_as_handled()
-	elif _wc_panel != null and _wc_panel.visible and event.is_action_pressed("cancel"):
+	elif ((_wc_panel != null and _wc_panel.visible) or (_local_player != null and is_instance_valid(_local_player) and _local_player.is_chopping)) and event.is_action_pressed("cancel"):
 		if _local_player != null and is_instance_valid(_local_player):
 			if _local_player.has_method("set_chopping_stance"):
 				_local_player.set_chopping_stance(false)
@@ -5968,7 +5994,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_local_player.chopping_cancelled.emit()
 		set_woodcutting_dock(false)
 		get_viewport().set_input_as_handled()
-	elif _harv_panel != null and _harv_panel.visible and event.is_action_pressed("cancel"):
+	elif ((_harv_panel != null and _harv_panel.visible) or (_local_player != null and is_instance_valid(_local_player) and _local_player.is_harvesting)) and event.is_action_pressed("cancel"):
 		if _local_player != null and is_instance_valid(_local_player):
 			if _local_player.has_method("set_harvesting_stance"):
 				_local_player.set_harvesting_stance(false)
@@ -5976,7 +6002,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_local_player.harvesting_cancelled.emit()
 		set_harvesting_dock(false)
 		get_viewport().set_input_as_handled()
-	elif _mine_panel != null and _mine_panel.visible and event.is_action_pressed("cancel"):
+	elif ((_mine_panel != null and _mine_panel.visible) or (_local_player != null and is_instance_valid(_local_player) and _local_player.is_mining)) and event.is_action_pressed("cancel"):
 		if _local_player != null and is_instance_valid(_local_player):
 			if _local_player.has_method("set_mining_stance"):
 				_local_player.set_mining_stance(false)
@@ -5984,7 +6010,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_local_player.mining_cancelled.emit()
 		set_mining_dock(false)
 		get_viewport().set_input_as_handled()
-	elif _cook_panel != null and _cook_panel.visible and event.is_action_pressed("cancel"):
+	elif ((_cook_panel != null and _cook_panel.visible) or (_local_player != null and is_instance_valid(_local_player) and _local_player.is_cooking)) and event.is_action_pressed("cancel"):
 		if _local_player != null and is_instance_valid(_local_player):
 			if _local_player.has_method("set_cooking_stance"):
 				_local_player.set_cooking_stance(false)

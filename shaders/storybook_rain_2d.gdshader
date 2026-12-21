@@ -20,8 +20,9 @@ float rain_layer(vec2 uv, vec2 aspect, float cols, float rows, float speed, floa
 	vec2 p = uv * aspect;
 	// Wind-slanted coordinate space
 	p.x += p.y * wind_slant;
-	// Subtle camera world parallax
-	p += cam_scroll * (0.012 * cols * 0.01);
+	// Depth-accurate camera world parallax (closer foreground streaks shift faster than distant mist)
+	float parallax_scale = 0.0085 * (52.0 / max(cols, 12.0));
+	p += cam_scroll * parallax_scale;
 
 	vec2 grid = vec2(cols, rows);
 	vec2 gp = p * grid;
@@ -43,8 +44,8 @@ float rain_layer(vec2 uv, vec2 aspect, float cols, float rows, float speed, floa
 	// Random horizontal jitter within the cell
 	float x_off = 0.18 + 0.64 * hash21(cell_id + vec2(19.1, seed * 5.1));
 	float dx = abs(f.x - x_off);
-	// Razor-thin feathered streak width
-	float w_mask = smoothstep(thickness, thickness * 0.12, dx);
+	// Razor-thin feathered streak width (ascending smoothstep edges for portable GPU compliance)
+	float w_mask = 1.0 - smoothstep(thickness * 0.12, thickness, dx);
 
 	// Tapered raindrop streak along Y: soft tail at top, bright teardrop head near bottom, smooth fade-out!
 	float y_start = 0.08 + 0.25 * hash21(cell_id + vec2(3.7, seed * 11.3));
@@ -53,7 +54,7 @@ float rain_layer(vec2 uv, vec2 aspect, float cols, float rows, float speed, floa
 		return 0.0;
 	}
 	float tail_fade = smoothstep(0.0, 0.72, y_local);
-	float head_fade = smoothstep(1.0, 0.86, y_local);
+	float head_fade = 1.0 - smoothstep(0.86, 1.0, y_local);
 	float sparkle = 0.65 + 0.35 * sin(t * 9.0 + cell_rnd * 40.0);
 
 	return w_mask * tail_fade * head_fade * sparkle;

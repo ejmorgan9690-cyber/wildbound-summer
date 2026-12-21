@@ -482,11 +482,14 @@ func find_path_avoiding(from_pos: Vector3, to_pos: Vector3, avoid_xz: Vector2, a
 				_astar.set_point_solid(cell, true)
 				saved_cells.append(cell)
 	var id_path := _astar.get_id_path(c_start, c_end)
+	var simplified: Array[Vector3] = []
+	if not id_path.is_empty():
+		simplified = _simplify_id_path(id_path)
 	for sc in saved_cells:
 		_astar.set_point_solid(sc, false)
-	if id_path.is_empty():
+	if simplified.is_empty():
 		return find_path(from_pos, to_pos)
-	return _simplify_id_path(id_path)
+	return simplified
 
 func pond_norm_dist(wx: float, wz: float) -> float:
 	var pdx := (wx - pond_center.x) / maxf(0.1, pond_rx)

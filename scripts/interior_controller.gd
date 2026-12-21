@@ -1599,22 +1599,32 @@ func _on_interact(target: Dictionary) -> void:
 			hud.open_dialogue(str(target["speaker"]), lns, str(target.get("portrait", "")))
 
 func _face_interior_npc_toward_player(npc_id: String) -> void:
-	if player == null:
+	if player == null or npc_id.is_empty():
 		return
-	var entry: Dictionary = _interior_npcs.get(npc_id, {})
-	if entry.is_empty():
+	var raw: Variant = _interior_npcs.get(npc_id, null)
+	if raw == null:
+		var needle := npc_id.to_lower()
 		for k in _interior_npcs.keys():
-			if str(k).to_lower().contains(npc_id.to_lower()) or npc_id.to_lower().contains(str(k).to_lower()):
-				entry = _interior_npcs[k]
+			var ks := str(k).to_lower()
+			if ks.contains(needle) or needle.contains(ks):
+				raw = _interior_npcs[k]
 				break
-	if entry.is_empty():
+	if raw == null:
 		return
-	var n_node: Node3D = entry.get("node", null)
-	var sp: Sprite3D = entry.get("sprite", null)
-	if n_node == null or sp == null or not is_instance_valid(sp):
+	var n_node: Node3D = null
+	var sp: Sprite3D = null
+	if raw is Node3D:
+		n_node = raw as Node3D
+		sp = n_node.get_node_or_null("Sprite") as Sprite3D
+	elif raw is Dictionary:
+		var entry: Dictionary = raw
+		n_node = entry.get("node", null) as Node3D
+		sp = entry.get("sprite", null) as Sprite3D
+	if n_node == null or not is_instance_valid(n_node) or sp == null or not is_instance_valid(sp):
 		return
 	var dx := player.global_position.x - n_node.position.x
 	var dz := player.global_position.z - n_node.position.z
+	sp.flip_h = false
 	sp.rotation_degrees.y = clampf(rad_to_deg(atan2(dx, maxf(dz, 0.35))) * 0.45, -24.0, 24.0)
 	player.face_toward_xz(Vector2(n_node.position.x, n_node.position.z))
 

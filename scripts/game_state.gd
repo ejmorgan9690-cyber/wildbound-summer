@@ -1159,6 +1159,22 @@ func transition_to_zone_with_loading(target_zone_id: String, spawn_pos: Vector3,
 	ResourceLoader.load_threaded_request(_zone_load_scene_path)
 
 func _process(delta: float) -> void:
+	# Tick active culinary buff ONLY during live gameplay (paused while logged out, on Title/Creator, or loading!)
+	if not active_food_buff.is_empty() and not _zone_load_active and _active_player_node != null and is_instance_valid(_active_player_node):
+		if not active_food_buff.has("remaining_s"):
+			var leg_rem := maxf(0.0, float(active_food_buff.get("expires_at_unix", 0.0)) - Time.get_unix_time_from_system())
+			active_food_buff["remaining_s"] = leg_rem
+			active_food_buff.erase("expires_at_unix")
+		var rem_s := float(active_food_buff.get("remaining_s", 0.0)) - delta
+		if rem_s <= 0.0:
+			var ended_name := str(active_food_buff.get("name", ""))
+			active_food_buff.clear()
+			if not ended_name.is_empty():
+				toast_requested.emit("%s buff has worn off." % ended_name)
+			state_changed.emit()
+		else:
+			active_food_buff["remaining_s"] = rem_s
+
 	if not _zone_load_active:
 		return
 	_zone_load_elapsed += delta
@@ -2280,7 +2296,11 @@ func execute_cook_attempt(recipe_id: String, station_bonus: float = 0.0, fuel_bo
 func get_active_food_buff_remaining_s() -> float:
 	if active_food_buff.is_empty():
 		return 0.0
-	var rem := float(active_food_buff.get("expires_at_unix", 0.0)) - Time.get_unix_time_from_system()
+	if not active_food_buff.has("remaining_s"):
+		var leg_rem := maxf(0.0, float(active_food_buff.get("expires_at_unix", 0.0)) - Time.get_unix_time_from_system())
+		active_food_buff["remaining_s"] = leg_rem
+		active_food_buff.erase("expires_at_unix")
+	var rem := float(active_food_buff.get("remaining_s", 0.0))
 	if rem <= 0.0:
 		active_food_buff.clear()
 		return 0.0
@@ -2408,7 +2428,7 @@ func eat_cooked_food(item_id: String, target_party_idx: int = 0) -> Dictionary:
 			"buff_type": str(meta["buff_type"]),
 			"buff_val": float(meta.get("buff_val", 0.12)),
 			"buff_label": str(meta.get("buff_label", "Culinary Buff")),
-			"expires_at_unix": Time.get_unix_time_from_system() + dur_s,
+			"remaining_s": dur_s,
 		}
 		parts.append("%s (%dm)" % [str(meta.get("buff_label", "Buff active")), int(round(dur_s / 60.0))])
 	save_game()
@@ -2886,6 +2906,14 @@ func load_game() -> bool:
 		skills["cooking"] = {"name": "Cooking", "level": 1, "xp": 0, "unlocked": true}
 	if typeof(d.get("active_food_buff", null)) == TYPE_DICTIONARY:
 		active_food_buff = d["active_food_buff"]
+		if not active_food_buff.is_empty():
+			if not active_food_buff.has("remaining_s"):
+				var saved_ts := float(d.get("saved_at_unix", Time.get_unix_time_from_system()))
+				var leg_exp := float(active_food_buff.get("expires_at_unix", 0.0))
+				active_food_buff["remaining_s"] = maxf(0.0, leg_exp - saved_ts)
+				active_food_buff.erase("expires_at_unix")
+			if float(active_food_buff.get("remaining_s", 0.0)) <= 0.0:
+				active_food_buff.clear()
 	else:
 		active_food_buff = {}
 	if not has_any_woodcutting_axe():

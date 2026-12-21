@@ -73,8 +73,8 @@ func _get_minimap_config() -> Dictionary:
 				"world_min": Vector2(-48.0, -42.0), "world_size": Vector2(96.0, 80.0),
 				"offset": Vector2(0.2, 79.8), "is_forest": false,
 				"buildings": [
-					{"pos": Vector2(-10.0, 58.0), "half": Vector2(4.4, 3.2), "col": Color(0.32, 0.45, 0.60, 1.0)},
-					{"pos": Vector2(10.6, 58.2),  "half": Vector2(4.2, 3.0), "col": Color(0.36, 0.52, 0.44, 1.0)},
+					{"pos": Vector2(-12.4, 65.6), "half": Vector2(4.4, 3.2), "col": Color(0.32, 0.45, 0.60, 1.0)},
+					{"pos": Vector2(12.8, 65.6),  "half": Vector2(4.2, 3.0), "col": Color(0.36, 0.52, 0.44, 1.0)},
 					{"pos": Vector2(-26.6, 66.6), "half": Vector2(3.2, 2.5), "col": Color(0.68, 0.33, 0.22, 1.0)},
 					{"pos": Vector2(26.8, 64.4),  "half": Vector2(3.2, 2.5), "col": Color(0.68, 0.33, 0.22, 1.0)},
 				],
@@ -102,6 +102,8 @@ func _check_zone_gate_transitions() -> void:
 		return
 	# Walk South right through the South Trailhead Gatehouse Archway -> Return smoothly to Sunmeadow Village!
 	if player.global_position.z >= 41.4 and absf(player.global_position.x) <= 3.6:
+		if not _check_zone_gate_by_target("sunmeadow_village", Vector3(player.global_position.x, player.global_position.y, 39.8)):
+			return
 		_transition_to_zone("sunmeadow_village", Vector3(-0.2, 0.0, -33.2), "south")
 
 func _load_r1_splat() -> void:
@@ -434,13 +436,13 @@ func _build_r1_pond_and_pier() -> void:
 # ==============================================================================
 func _build_zone_pathfinder() -> void:
 	if player != null:
-		player.world_bounds_min = Vector2(-43.5, -43.5)
-		player.world_bounds_max = Vector2(43.5, 43.5)
+		player.world_bounds_min = Vector2(-42.5, -40.5)
+		player.world_bounds_max = Vector2(42.5, 42.5)
 	pathfinder.build_from_route_config(self, {
 		"world_min": R1_WORLD_MIN,
 		"world_size": R1_WORLD_SIZE,
-		"walk_min": Vector2(-43.0, -43.0),
-		"walk_max": Vector2(43.0, 43.0),
+		"walk_min": Vector2(-42.5, -40.5),
+		"walk_max": Vector2(42.5, 42.5),
 		"splat_path": R1_SPLAT_PATH,
 		"water_kind": "pond",
 		"pond_center": R1_POND_CENTER,
@@ -454,12 +456,15 @@ func _build_zone_pathfinder() -> void:
 		"obstacle_groups": ["VillageProps"],
 		"clear_circles": [
 			{"pos": Vector2(0.2, 41.2), "r": 2.4},    # South Trailhead Gate
-			{"pos": Vector2(0.0, -41.0), "r": 2.4},   # North Trailhead
+			{"pos": Vector2(0.0, -40.0), "r": 2.2},   # North Trailhead
 			{"pos": Vector2(6.8, -2.5), "r": 2.6},    # Traveler's Clearing
 			{"pos": R1_CAMP_CENTER, "r": 2.6},        # NE Wayfarer Encampment Firepad
 			{"pos": Vector2(-9.2, 15.5), "r": 1.8},   # Angled Pier SE Entrance
 		],
 	})
+	if pathfinder != null and pathfinder.has_method("mark_dynamic_circle"):
+		for cf in _campfires.values():
+			pathfinder.mark_dynamic_circle(cf.get("pos_xz", Vector2.ZERO), 0.92)
 
 # ==============================================================================
 # 3. POPULATE ROUTE 1 FORESTRY, FORAGING, QUARRY, POND FISHING, TALL GRASS & WILDLIFE
@@ -476,6 +481,7 @@ func _populate_zone_content() -> void:
 	_spawn_r1_forest_floor_details()
 	_upgrade_world_prop_grounding_and_cleanup()
 	_init_r1_ambient_wildlife()
+	_cache_occluders_and_lamps()
 	# Rebuild pathfinder AFTER all trees, tents, boulders, bench, ore veins & lanterns have StaticBody3D colliders!
 	_build_zone_pathfinder()
 
@@ -860,14 +866,14 @@ func _spawn_r1_ne_encampment() -> void:
 			"name": "Huntsman Dain",
 			"sprite": "res://assets/sprites/npc_hd2d/npc-camp-dain.png",
 			"walk": "res://assets/sprites/npc_hd2d/walk-camp-dain.png",
-			"pos_xz": Vector2(22.5, -9.8),
+			"pos_xz": Vector2(22.6, -9.2),
 			"height": 2.28,
 			"phase": 1.8,
 			"waypoints": [
-				Vector2(22.5, -9.8),
-				Vector2(24.2, -10.4),
-				Vector2(20.4, -9.4),
-				Vector2(21.4, -12.4),
+				Vector2(22.6, -9.2),
+				Vector2(24.4, -10.2),
+				Vector2(20.4, -9.2),
+				Vector2(20.6, -13.0),
 			],
 			"lines": [
 				"Easy footsteps out here, %s! Kestrel, Mina, and I pitched this hunter's camp right beside the northern timber trails to track stags and wild rabbits." % GameState.player_name,
@@ -1123,9 +1129,9 @@ func _spawn_r1_timber_forest() -> void:
 	var side_rng := RandomNumberGenerator.new()
 	side_rng.seed = 41927
 	var side_tree_texs: Array[String] = [
-		"res://assets/sprites/prop-tree-pine-25d.png",
+		"res://assets/sprites/prop-pine-25d.png",
 		"res://assets/sprites/prop-tree-birch-25d.png",
-		"res://assets/sprites/prop-tree-oak-25d.png",
+		"res://assets/sprites/prop-oak-25d.png",
 	]
 	for side_sign: float in [-1.0, 1.0]:
 		var sname: String = "W" if side_sign < 0.0 else "E"
@@ -1581,79 +1587,80 @@ func _init_r1_ambient_wildlife() -> void:
 	rng.seed = 55391
 
 	# 1. Woodland Butterflies fluttering around wildflowers & pond meadows!
-	var b_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-butterfly-sheet.png")
+	var b_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-butterfly-gold-sheet.png")
 	if b_tex != null and not _village_flower_spots.is_empty():
 		var b_tints: Array[Color] = [
-			Color(1.0, 0.90, 0.36), Color(0.54, 0.86, 1.0),
-			Color(1.0, 0.68, 0.42), Color(0.98, 0.96, 0.88),
+			Color(1.0, 0.96, 0.86, 1.0), Color(0.86, 0.96, 1.0, 1.0),
+			Color(1.04, 0.92, 0.82, 1.0), Color(0.98, 0.98, 0.90, 1.0),
 		]
-		for bi in range(10):
-			var home: Vector3 = _village_flower_spots[rng.randi() % _village_flower_spots.size()]
+		for bi in range(6):
+			var home3: Vector3 = _village_flower_spots[rng.randi() % _village_flower_spots.size()]
+			var home2 := Vector2(home3.x, home3.z)
+			var start_p := Vector3(home2.x, _sample_ground_y(home2.x, home2.y) + 0.95, home2.y)
+			var tgt2 := home2 + Vector2(rng.randf_range(-4.0, 4.0), rng.randf_range(-3.2, 3.2))
 			var bsp := Sprite3D.new()
 			bsp.name = "R1Butterfly_%d" % bi
 			bsp.texture = b_tex
 			bsp.region_enabled = true
-			bsp.region_rect = Rect2(0, 0, 256, 256)
+			bsp.region_rect = Rect2(0.0, 0.0, 128.0, 128.0)
 			bsp.centered = true
-			bsp.pixel_size = 0.44 / 256.0
-			bsp.position = home + Vector3(0.0, 1.05, 0.0)
+			bsp.pixel_size = rng.randf_range(0.44, 0.52) / 128.0
+			bsp.position = start_p
 			bsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 			bsp.shaded = false
 			bsp.double_sided = true
-			bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-			bsp.alpha_scissor_threshold = 0.38
-			bsp.modulate = b_tints[bi % b_tints.size()]
+			bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+			bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			var btint := b_tints[bi % b_tints.size()]
+			bsp.modulate = btint
 			bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			wildlife_root.add_child(bsp)
 			_ambient_butterflies.append({
 				"sprite": bsp,
-				"home": home,
-				"target": home + Vector3(rng.randf_range(-2.5, 2.5), rng.randf_range(0.7, 1.5), rng.randf_range(-2.5, 2.5)),
-				"state": "fly",
-				"timer": rng.randf_range(2.0, 5.0),
-				"phase": rng.randf_range(0.0, TAU),
-				"speed": rng.randf_range(1.15, 1.75),
+				"home": home2,
+				"pos": start_p,
+				"target": Vector3(tgt2.x, _sample_ground_y(tgt2.x, tgt2.y) + 0.95, tgt2.y),
+				"state": "flutter",
+				"timer": rng.randf_range(3.5, 8.5),
+				"flap_phase": rng.randf() * 10.0,
+				"wobble_seed": rng.randf() * TAU,
+				"base_tint": btint,
 			})
 
 	# 2. Woodland Songbirds roosting in Route 1's timber trees!
-	var bird_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-songbird-sheet.png")
+	var bird_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-songbird-robin-sheet.png")
 	var tree_ids := _timber_trees.keys()
 	if bird_tex != null and not tree_ids.is_empty():
-		var bird_tints: Array[Color] = [
-			Color(0.95, 0.72, 0.44), Color(0.62, 0.84, 1.0),
-			Color(0.98, 0.86, 0.48), Color(0.92, 0.56, 0.46),
-		]
-		for si in range(mini(7, tree_ids.size())):
-			var tid: String = str(tree_ids[(si * 5) % tree_ids.size()])
-			var perch := _get_tree_canopy_pos(tid)
+		for si in range(mini(4, tree_ids.size())):
+			var tid: String = str(tree_ids[(si * 7 + 2) % tree_ids.size()])
 			var ssp := Sprite3D.new()
 			ssp.name = "R1Songbird_%d" % si
 			ssp.texture = bird_tex
 			ssp.region_enabled = true
-			ssp.region_rect = Rect2(0, 0, 256, 256)
+			ssp.region_rect = Rect2(0.0, 0.0, 128.0, 128.0)
 			ssp.centered = true
-			ssp.pixel_size = 0.50 / 256.0
-			ssp.position = perch
+			ssp.pixel_size = rng.randf_range(0.56, 0.64) / 128.0
 			ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 			ssp.shaded = false
 			ssp.double_sided = true
-			ssp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-			ssp.alpha_scissor_threshold = 0.38
-			ssp.modulate = bird_tints[si % bird_tints.size()]
+			ssp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+			ssp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			ssp.modulate = Color(1.0, 0.98, 0.94, 0.0)
 			ssp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ssp.visible = false
 			wildlife_root.add_child(ssp)
 			_ambient_songbirds.append({
 				"sprite": ssp,
-				"tree_id": tid,
-				"perch_pos": perch,
-				"start_pos": perch,
-				"end_pos": perch,
-				"state": "perched",
-				"timer": rng.randf_range(4.0, 12.0),
+				"state": "hidden_in_tree",
+				"roost_tree_id": tid,
+				"target_tree_id": "",
+				"timer": 2.5 if si == 0 else rng.randf_range(9.0 + float(si) * 5.0, 16.0 + float(si) * 6.0),
+				"start_pos": Vector3.ZERO,
+				"end_pos": Vector3.ZERO,
 				"flight_t": 0.0,
-				"flight_dur": 2.6,
-				"arc_h": 3.4,
-				"phase": rng.randf_range(0.0, TAU),
+				"flight_dur": 6.0,
+				"arc_h": 2.4,
+				"flap_phase": rng.randf() * 10.0,
 			})
 
 	# 3. Woodland Pond Frogs sitting along the grassy pond banks (ribbit & splash-dive when you walk past!)

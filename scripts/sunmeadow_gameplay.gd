@@ -413,6 +413,19 @@ func _get_wild_encounter_table() -> Array[Dictionary]:
 func _get_bgm_zone_for_pos(pos: Vector3) -> String:
 	return "route" if pos.z < -23.0 else "village"
 
+func _check_zone_gate_by_target(target_zone_id: String, push_back_pos: Vector3) -> bool:
+	if player == null:
+		return true
+	for inter in player.interactables:
+		if str(inter.get("kind", "")) == "zone_gate" and str(inter.get("target_zone", "")) == target_zone_id:
+			if not _can_pass_zone_gate(inter):
+				_zone_gate_grace = 1.25
+				player.reset_navigation()
+				player.global_position = push_back_pos
+				return false
+			break
+	return true
+
 func _check_zone_gate_transitions() -> void:
 	if player == null or _zone_transitioning or _zone_gate_grace > 0.0:
 		return
@@ -420,14 +433,20 @@ func _check_zone_gate_transitions() -> void:
 		return
 	# Walk North right through the Sunmeadow North Gatehouse Archway -> Route 1: Whispering Timberland!
 	if player.global_position.z <= -37.2 and absf(player.global_position.x + 0.2) <= 3.4:
+		if not _check_zone_gate_by_target("route1_timberland", Vector3(player.global_position.x, player.global_position.y, -35.8)):
+			return
 		_transition_to_zone("route1_timberland", Vector3(0.0, 0.0, 38.6), "north")
 		return
 	# Walk West down the open West Woodland Trail -> Route 2: Willowmist Riverway!
 	if player.global_position.x <= -44.6 and absf(player.global_position.z + 0.75) <= 4.2:
+		if not _check_zone_gate_by_target("route2_willowmist_riverway", Vector3(-43.0, player.global_position.y, player.global_position.z)):
+			return
 		_transition_to_zone("route2_willowmist_riverway", Vector3(37.6, 0.0, 1.8), "west")
 		return
 	# Walk East down the open East Woodland Trail -> Route 3: Amberleaf Foothills!
 	if player.global_position.x >= 44.8 and absf(player.global_position.z + 0.90) <= 4.2:
+		if not _check_zone_gate_by_target("route3_amberleaf_foothills", Vector3(43.2, player.global_position.y, player.global_position.z)):
+			return
 		_transition_to_zone("route3_amberleaf_foothills", Vector3(-37.6, 0.0, 1.8), "east")
 		return
 
@@ -2710,14 +2729,15 @@ func _cache_occluders_and_lamps() -> void:
 	var props := get_node_or_null("VillageProps")
 	if props:
 		for child in props.get_children():
-			if child.name.begins_with("Tree"):
+			var cname := child.name
+			if cname.begins_with("Tree") or cname.begins_with("R1_Timber") or cname.begins_with("R2_Timber") or cname.begins_with("R3_Timber") or cname in ["R2NorthWoodlandShack", "R2SouthWoodlandShack", "R1_CampTent", "R2LenaCampTent"]:
 				var sp := child.get_node_or_null("Sprite") as Sprite3D
 				if sp and sp.texture:
 					var w_world := float(sp.texture.get_width()) * sp.pixel_size
 					var h_world := float(sp.texture.get_height()) * sp.pixel_size
 					_occluders.append({
 						"node": child, "sprite": sp,
-						"half_w": w_world * 0.34, "depth_z": h_world * 0.72, "cur_tr": 0.0,
+						"half_w": w_world * 0.36, "depth_z": h_world * 0.74, "cur_tr": 0.0,
 					})
 
 	# Cache all 10 Market Square streetlamp lights & upgrade to HD lantern sprite + soft radial centered candle glow!
@@ -4639,6 +4659,8 @@ func _enter_interior_instant() -> void:
 		play_cam.current = false
 	if hud != null:
 		hud.visible = false
+	if _rain_canvas != null and is_instance_valid(_rain_canvas):
+		_rain_canvas.visible = false
 	visible = false
 	process_mode = Node.PROCESS_MODE_DISABLED
 	GameState.cached_overworld = self
@@ -4652,6 +4674,8 @@ func _enter_interior_instant() -> void:
 func resume_from_interior() -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT
 	visible = true
+	if _rain_canvas != null and is_instance_valid(_rain_canvas):
+		_rain_canvas.visible = true
 	get_tree().current_scene = self
 	var ret := GameState.return_world_pos
 	if ret.length() < 0.01:
@@ -4669,6 +4693,8 @@ func resume_from_interior() -> void:
 	if hud != null:
 		hud.visible = true
 		hud._refresh_top_bar()
+	_apply_time_of_day()
+	_apply_weather_fx()
 	_bgm_zone = "village"
 	AudioManager.play_music("village")
 
@@ -4679,6 +4705,7 @@ var _rain_intensity_cur: float = 0.0
 var _rain_intensity_tgt: float = 0.0
 var _thunder_timer: float = 18.0
 var _lightning_flash: float = 0.0
+var _base_tonemap_exposure: float = 0.90
 
 func _cycle_weather() -> void:
 	GameState.cycle_weather_manual()
@@ -4746,8 +4773,7 @@ func _update_weather_fx(delta: float) -> void:
 		_lightning_flash = maxf(0.0, _lightning_flash - delta * 1.45)
 		var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 		if we != null and we.environment != null:
-			var base_exp := 0.74 if GameState.time_of_day == "night" else (0.82 if GameState.time_of_day == "dusk" else 0.84)
-			we.environment.tonemap_exposure = base_exp + _lightning_flash * 0.42
+			we.environment.tonemap_exposure = _base_tonemap_exposure + _lightning_flash * 0.42
 
 func _prepend_rain_dialogue(npc_id: String, lines_arr: Array[String]) -> void:
 	if GameState.weather == "clear":
@@ -4941,6 +4967,7 @@ func _apply_time_of_day() -> void:
 		sun.light_energy *= 0.64
 		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.42, 0.49, 0.60), 0.48)
 		env.tonemap_exposure -= 0.06
+	_base_tonemap_exposure = env.tonemap_exposure
 
 	# Illuminate all Market Square streetlamps + exterior hanging house & stall lanterns warmly at Dusk, Night & Heavy Storms!
 	var lamp_on := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night" or GameState.weather == "heavy_rain")
@@ -5926,6 +5953,12 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 			hud.show_overhead_note("Regrowing (%s)" % _fmt_respawn_duration(rem), Color(0.86, 0.82, 0.68))
 		return
 
+	var wc_lvl := int(GameState.skills["woodcutting"]["level"])
+	var req_lvl := int(def["min_level"])
+	if wc_lvl < req_lvl:
+		hud.show_toast("%s requires Woodcutting Lv.%d (currently Lv.%d) — chop lower-tier trees first!" % [str(def["name"]), req_lvl, wc_lvl])
+		return
+
 	if not GameState.has_any_woodcutting_axe():
 		hud.show_toast("You need a Woodcutting Axe! Visit Carpenter Rowan by the timber shed.")
 		return
@@ -5934,12 +5967,6 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 		if GameState.auto_equip_belt_tool_for_kind("woodcutting_axe").is_empty():
 			hud.show_toast("Equip a Woodcutting Axe first! Assign one to your Tool Belt [2] or Bag -> Tools.")
 			return
-
-	var wc_lvl := int(GameState.skills["woodcutting"]["level"])
-	var req_lvl := int(def["min_level"])
-	if wc_lvl < req_lvl:
-		hud.show_toast("%s requires Woodcutting Lv.%d (currently Lv.%d) — chop lower-tier trees first!" % [str(def["name"]), req_lvl, wc_lvl])
-		return
 
 	if _player_fish_active:
 		hud.stop_fishing()
@@ -6200,7 +6227,7 @@ func _is_visually_occluded_by_tall_prop(pos_xz: Vector2, is_tree_node: bool = fa
 				continue
 			var n3 := ch as Node3D
 			var cn := n3.name
-			if cn.begins_with("HarvestNode") or cn.begins_with("R1_Harvest") or cn.begins_with("OreVein") or cn.begins_with("TallGrass") or cn.begins_with("R1_Floor"):
+			if cn.begins_with("HarvestNode") or cn.begins_with("R1_Harvest") or cn.begins_with("R2_Harvest") or cn.begins_with("R3_Harvest") or cn.begins_with("OreVein") or cn.begins_with("TallGrass") or cn.begins_with("R1_Floor") or cn.begins_with("R2_Floor") or cn.begins_with("R3_Floor"):
 				continue
 			var sp := n3.get_node_or_null("Sprite") as Sprite3D
 			if sp == null or sp.texture == null or not sp.visible:
@@ -6213,15 +6240,15 @@ func _is_visually_occluded_by_tall_prop(pos_xz: Vector2, is_tree_node: bool = fa
 			var pz := n3.position.z
 			var dx := absf(pos_xz.x - px)
 			var dz := pos_xz.y - pz # Negative = NORTH (behind the tall prop from camera view!)
-			if gname == "Buildings" or cn in ["CarpenterTimberShed", "ChickenCoop"]:
+			if gname == "Buildings" or cn in ["CarpenterTimberShed", "ChickenCoop", "R2NorthWoodlandShack", "R2SouthWoodlandShack", "R1_CampTent", "R2LenaCampTent", "MossyShrine"]:
 				if dx < (w_m * 0.48 + 0.85) and dz < 1.35 and dz > -(h_m * 0.88 + 0.6):
 					return true
-			elif cn.begins_with("Tree") or cn.begins_with("R1_Timber") or cn.begins_with("RimTree") or cn.begins_with("VistaTree"):
+			elif cn.begins_with("Tree") or cn.begins_with("R1_Timber") or cn.begins_with("R2_Timber") or cn.begins_with("R3_Timber") or cn.begins_with("RimTree") or cn.begins_with("VistaTree"):
 				var half_w := maxf(2.4, w_m * 0.42)
 				var behind_d := minf(6.2, h_m * 0.78) if not is_tree_node else 3.2
 				if dx < half_w and dz < 1.45 and dz > -behind_d:
 					return true
-			elif cn.begins_with("WildOutcrop") or cn.begins_with("R1_QuarryRock") or cn.begins_with("R1_Landmark") or cn.begins_with("Stall") or cn.begins_with("TrailLamp") or cn.begins_with("Lamp"):
+			elif cn.begins_with("WildOutcrop") or cn.begins_with("R1_QuarryRock") or cn.begins_with("R3_QuarryRock") or cn.begins_with("R1_Landmark") or cn.begins_with("R2_Landmark") or cn.begins_with("R3_Landmark") or cn.begins_with("Stall") or cn.begins_with("TrailLamp") or cn.begins_with("R2Lamp") or cn.begins_with("R3Lamp") or cn.begins_with("Lamp"):
 				var half_w2 := maxf(1.45, w_m * 0.44)
 				var behind_d2 := minf(3.4, h_m * 0.82)
 				if dx < half_w2 and dz < 1.15 and dz > -behind_d2:
@@ -6470,6 +6497,12 @@ func _start_harvesting_node(node_id: String) -> void:
 			hud.show_overhead_note("Regrowing (%ds)" % rem, Color(0.86, 0.92, 0.72))
 		return
 
+	var h_lvl := int(GameState.skills["harvesting"]["level"])
+	var req_lvl := int(def["min_level"])
+	if h_lvl < req_lvl:
+		hud.show_toast("%s requires Harvesting Lv.%d (currently Lv.%d) — gather lower-tier plants first!" % [str(def["name"]), req_lvl, h_lvl])
+		return
+
 	if not GameState.has_any_harvesting_sickle():
 		hud.show_toast("You need a Forager's Sickle! Visit Herbalist Bram at the Market Herb Stall.")
 		return
@@ -6478,12 +6511,6 @@ func _start_harvesting_node(node_id: String) -> void:
 		if GameState.auto_equip_belt_tool_for_kind("harvesting_sickle").is_empty():
 			hud.show_toast("Equip a Forager's Sickle first! Assign one to your Tool Belt [3] or Bag -> Tools.")
 			return
-
-	var h_lvl := int(GameState.skills["harvesting"]["level"])
-	var req_lvl := int(def["min_level"])
-	if h_lvl < req_lvl:
-		hud.show_toast("%s requires Harvesting Lv.%d (currently Lv.%d) — gather lower-tier plants first!" % [str(def["name"]), req_lvl, h_lvl])
-		return
 
 	if _player_fish_active:
 		hud.stop_fishing()
@@ -6885,6 +6912,12 @@ func _start_mining_spot(spot_id: String) -> void:
 		return
 	var def: Dictionary = ms["def"]
 
+	var m_lvl := int(GameState.skills["mining"]["level"])
+	var req_lvl := int(def["min_level"])
+	if m_lvl < req_lvl:
+		hud.show_toast("%s requires Mining Lv.%d (currently Lv.%d) — mine lower-tier veins first!" % [str(def["name"]), req_lvl, m_lvl])
+		return
+
 	if not GameState.has_any_mining_pickaxe():
 		hud.show_toast("You need a Mining Pickaxe! Visit Carpenter Rowan at the Forge & Workshop.")
 		return
@@ -6892,12 +6925,6 @@ func _start_mining_spot(spot_id: String) -> void:
 		if GameState.auto_equip_belt_tool_for_kind("mining_pickaxe").is_empty():
 			hud.show_toast("Equip a Mining Pickaxe first! Assign one to your Tool Belt [4] or Bag -> Tools -> Pickaxes.")
 			return
-
-	var m_lvl := int(GameState.skills["mining"]["level"])
-	var req_lvl := int(def["min_level"])
-	if m_lvl < req_lvl:
-		hud.show_toast("%s requires Mining Lv.%d (currently Lv.%d) — mine lower-tier veins first!" % [str(def["name"]), req_lvl, m_lvl])
-		return
 
 	if _player_fish_active:
 		hud.stop_fishing()
@@ -7244,6 +7271,8 @@ func _populate_town_yard_scenery() -> void:
 			yard_root, str(lm["name"]), str(lm["tex"]), lm_pos, float(lm["h"]), bool(lm["flip"]),
 			float(lm["col"]), float(lm["y_off"]), str(lm["id"]), str(lm["title"]), lm["lines"]
 		)
+		if pathfinder != null and pathfinder.has_method("mark_dynamic_circle"):
+			pathfinder.mark_dynamic_circle(lm_pos, float(lm["col"]) + 0.25)
 		keep_clear.append(Vector3(lm_pos.x, lm_pos.y, float(lm["col"]) + 1.45))
 
 	# Curated house yards & cozy in-town grassy zones around ALL 10 cottages/halls + riverbank verges!
@@ -7647,16 +7676,22 @@ func _spawn_leaping_river_fish(forced_x: float = 9999.0, forced_species: String 
 					cand_x = clampf(player.global_position.x + randf_range(-12.5, 12.5), -32.0, 32.0)
 				else:
 					cand_x = randf_range(-28.0, 28.0)
-				if absf(cand_x + 11.2) < 4.6 or absf(cand_x - 11.2) < 4.6:
+				if _is_sunmeadow_village() and (absf(cand_x + 11.2) < 4.6 or absf(cand_x - 11.2) < 4.6):
+					continue
+				var cand_z: float = pathfinder._river_z_at(cand_x)
+				if pathfinder.has_method("_is_on_bridge_xz") and (pathfinder._is_on_bridge_xz(cand_x, cand_z) or pathfinder._is_on_bridge_xz(cand_x - 2.2, cand_z) or pathfinder._is_on_bridge_xz(cand_x + 2.2, cand_z)):
 					continue
 				rx = cand_x
 				picked = true
 				break
 			if not picked:
-				rx = randf_range(-4.5, 4.5)
+				rx = -18.0 if not _is_sunmeadow_village() else randf_range(-4.5, 4.5)
 		var jump_dir := 1.0 if (randf() < 0.5) else -1.0
 		var span_x := randf_range(1.65, 2.45) * jump_dir
-		if absf((rx + span_x) + 11.2) < 3.6 or absf((rx + span_x) - 11.2) < 3.6:
+		if _is_sunmeadow_village() and (absf((rx + span_x) + 11.2) < 3.6 or absf((rx + span_x) - 11.2) < 3.6):
+			span_x = -span_x
+		var end_z_chk: float = pathfinder._river_z_at(rx + span_x)
+		if pathfinder.has_method("_is_on_bridge_xz") and pathfinder._is_on_bridge_xz(rx + span_x, end_z_chk):
 			span_x = -span_x
 		x0 = rx
 		x1 = clampf(rx + span_x, -35.0, 35.0)
@@ -8175,6 +8210,8 @@ func _spawn_campfire_instance(fire_id: String, pos_xz: Vector2, log_id: String, 
 func _is_on_wooden_bridge(pxz: Vector2) -> bool:
 	if pathfinder != null and pathfinder.has_method("is_on_pier_xz") and pathfinder.is_on_pier_xz(pxz.x, pxz.y):
 		return true
+	if pathfinder != null and pathfinder.has_method("_is_on_bridge_xz") and pathfinder._is_on_bridge_xz(pxz.x, pxz.y):
+		return true
 	if not _is_sunmeadow_village():
 		return false
 	# Exact oriented deck bounds matching both +-42 deg wooden bridges in VillagePathfinder!
@@ -8266,7 +8303,13 @@ func _on_light_fire_requested(log_id: String) -> void:
 	_spawn_cooking_burst_fx(pxz, fuel.get("flame_col", Color(1.0, 0.65, 0.22)), false)
 
 func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
-	if not _campfires.has(fire_id) or not GameState.CAMPFIRE_FUEL_DB.has(log_id):
+	if not _campfires.has(fire_id):
+		if hud != null:
+			if hud.has_method("is_cooking_modal_open_for") and hud.is_cooking_modal_open_for(fire_id):
+				hud.close_all_modals(true)
+			hud.show_toast("That campfire has already burned out!")
+		return
+	if not GameState.CAMPFIRE_FUEL_DB.has(log_id):
 		return
 	if _cook_active:
 		_stop_cooking()
@@ -8279,13 +8322,21 @@ func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 		hud.show_toast("Stoking with %s requires Cooking Lv.%d!" % [str(GameState.ITEMS_DB[log_id]["name"]), int(fuel["min_level"])])
 		return
 
+	var cf: Dictionary = _campfires[fire_id]
+	var now_s := Time.get_ticks_msec() / 1000.0
+	var is_perm := bool(cf["is_permanent"])
+	var cur_fuel_id := str(cf.get("fuel_id", "birch_logs"))
+	var require_same_wood := (not is_perm) or (float(cf.get("stoked_until", 0.0)) > now_s)
+	if require_same_wood and log_id != cur_fuel_id:
+		var need_nm := str(GameState.ITEMS_DB.get(cur_fuel_id, {}).get("name", cur_fuel_id))
+		hud.show_toast("Stoke this %s with %s! (Step aside to light a new fire with different wood.)" % [str(cf["title"]), need_nm])
+		return
+
 	GameState.consume_item(log_id, 1)
 	var xp_g := maxi(10, int(round(float(fuel.get("light_xp", 18)) * 0.75)))
 	GameState.add_skill_xp("cooking", xp_g, "")
 	AudioManager.fire_stoke()
 
-	var cf: Dictionary = _campfires[fire_id]
-	var now_s := Time.get_ticks_msec() / 1000.0
 	var new_bonus := float(fuel.get("cook_bonus", 0.0))
 	var new_speed := float(fuel.get("speed_mult", 1.0))
 	var upgraded := new_bonus >= float(cf.get("fuel_bonus", 0.0))
@@ -8293,12 +8344,12 @@ func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 		cf["fuel_id"] = log_id
 		cf["fuel_bonus"] = new_bonus
 		cf["speed_mult"] = maxf(float(cf.get("speed_mult", 1.0)), new_speed)
-		if not bool(cf["is_permanent"]):
+		if not is_perm:
 			cf["title"] = str(fuel["name"])
 			var inter_d: Dictionary = cf.get("interactable", {})
 			if not inter_d.is_empty():
 				inter_d["label"] = "Cook at %s" % str(cf["title"])
-	if bool(cf["is_permanent"]):
+	if is_perm:
 		cf["stoked_until"] = minf(now_s + 900.0, maxf(float(cf.get("stoked_until", now_s)), now_s) + float(fuel.get("burn_s", 120.0)))
 	else:
 		cf["expires_at"] = minf(now_s + 900.0, maxf(float(cf["expires_at"]), now_s) + float(fuel.get("burn_s", 90.0)))
@@ -8312,6 +8363,8 @@ func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 
 func _open_campfire_cooking(fire_id: String) -> void:
 	if not _campfires.has(fire_id):
+		if hud != null:
+			hud.show_toast("That campfire has already burned out!")
 		return
 	if _cook_active:
 		_stop_cooking()
@@ -8319,24 +8372,33 @@ func _open_campfire_cooking(fire_id: String) -> void:
 	player.face_toward_xz(cf["pos_xz"])
 	var now_s := Time.get_ticks_msec() / 1000.0
 	var rem_s := -1.0
+	var burn_end_s := -1.0
 	if not bool(cf["is_permanent"]):
-		rem_s = maxf(0.0, float(cf["expires_at"]) - now_s)
+		burn_end_s = float(cf["expires_at"])
+		rem_s = maxf(0.0, burn_end_s - now_s)
 	elif float(cf.get("stoked_until", 0.0)) > now_s:
-		rem_s = float(cf["stoked_until"]) - now_s
+		burn_end_s = float(cf["stoked_until"])
+		rem_s = burn_end_s - now_s
 	hud.open_cooking_modal({
 		"fire_id": fire_id,
 		"title": str(cf["title"]),
+		"is_permanent": bool(cf["is_permanent"]),
 		"station_bonus": float(cf["station_bonus"]),
 		"fuel_bonus": float(cf["fuel_bonus"]),
 		"speed_mult": float(cf["speed_mult"]),
 		"fuel_id": str(cf["fuel_id"]),
 		"can_stoke": true,
 		"burn_left_s": rem_s,
+		"burn_end_s": burn_end_s,
 	})
 
 func _on_cook_batch_requested(station_info: Dictionary, recipe_id: String, count: int) -> void:
 	var fire_id := str(station_info.get("fire_id", ""))
 	if not _campfires.has(fire_id):
+		if hud != null:
+			if hud.has_method("is_cooking_modal_open_for") and hud.is_cooking_modal_open_for(fire_id):
+				hud.close_all_modals(true)
+			hud.show_toast("Your campfire burned out!")
 		return
 	var max_c := GameState.get_max_cookable_count(recipe_id)
 	var actual := mini(maxi(1, count), max_c)
@@ -8410,6 +8472,9 @@ func _process_cooking(delta: float, t: float) -> void:
 			_stop_cooking()
 			if hud != null and hud.has_method("show_overhead_note"):
 				hud.show_overhead_note("Fire burned out", Color(1.0, 0.72, 0.42))
+		if hud != null and hud.has_method("is_cooking_modal_open_for") and hud.is_cooking_modal_open_for(eid):
+			hud.close_all_modals(true)
+			hud.show_toast("Your campfire burned out!")
 		var holder: Node3D = cf.get("holder", null)
 		if holder != null and is_instance_valid(holder):
 			holder.queue_free()

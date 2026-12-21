@@ -105,11 +105,11 @@ func _process(delta: float) -> void:
 		if _loading_bar != null:
 			_loading_bar.value = lerpf(_loading_bar.value, shown_p * 100.0, clampf(delta * 10.0, 0.0, 1.0))
 		if _loading_status != null:
-			var is_r1 := (GameState.current_zone_id == "route1_timberland")
+			var zcopy: Dictionary = GameState.ZONE_LOADING_COPY.get(GameState.current_zone_id, GameState.ZONE_LOADING_COPY["sunmeadow_village"])
 			if shown_p < 0.45:
-				_loading_status.text = "Entering Whispering Timberland..." if is_r1 else "Awakening Sunmeadow Village..."
+				_loading_status.text = str(zcopy.get("enter", "Awakening Sunmeadow Village..."))
 			elif shown_p < 0.82:
-				_loading_status.text = "Preparing forest trails, woodland pond & Wildkin glades..." if is_r1 else "Preparing cottages, river & Wildkin trails..."
+				_loading_status.text = str(zcopy.get("prep", "Preparing cottages, river & Wildkin trails..."))
 			else:
 				_loading_status.text = "Stepping into the world of Solara..."
 		if st == ResourceLoader.THREAD_LOAD_LOADED and _load_elapsed >= 1.55:

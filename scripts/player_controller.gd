@@ -267,14 +267,16 @@ func _refresh_hero_visuals() -> void:
 		_hero_model.set_active_sickle_id(GameState.active_tool_id)
 	if _hero_model.has_method("set_active_pickaxe_id"):
 		_hero_model.set_active_pickaxe_id(GameState.active_tool_id)
-	if _hero_model.has_method("set_fishing_pose"):
-		_hero_model.set_fishing_pose(is_fishing)
-	if _hero_model.has_method("set_chopping_pose"):
-		_hero_model.set_chopping_pose(is_chopping)
-	if _hero_model.has_method("set_harvesting_pose"):
-		_hero_model.set_harvesting_pose(is_harvesting)
-	if _hero_model.has_method("set_mining_pose"):
-		_hero_model.set_mining_pose(is_mining)
+	# Only clear inactive gathering poses here so GameState.state_changed during active
+	# chopping/harvesting/mining/fishing NEVER resets swing phase, target, or _harvest_is_tree!
+	if not is_fishing and _hero_model.has_method("set_fishing_pose"):
+		_hero_model.set_fishing_pose(false)
+	if not is_chopping and _hero_model.has_method("set_chopping_pose"):
+		_hero_model.set_chopping_pose(false)
+	if not is_harvesting and _hero_model.has_method("set_harvesting_pose"):
+		_hero_model.set_harvesting_pose(false)
+	if not is_mining and _hero_model.has_method("set_mining_pose"):
+		_hero_model.set_mining_pose(false)
 	_hero_model.set_locomotion(1.0 if _is_walking else 0.0, false, is_sitting)
 
 func set_chopping_stance(active: bool, face_tree_pos: Vector3 = Vector3.ZERO) -> void:

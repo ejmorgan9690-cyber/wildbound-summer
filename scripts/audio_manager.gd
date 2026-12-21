@@ -23,6 +23,7 @@ var _rain_player: AudioStreamPlayer = null
 var _rain_stream_light: AudioStreamWAV = null
 var _rain_stream_heavy: AudioStreamWAV = null
 var _current_rain_mode: String = "clear"
+var _weather_indoor: bool = false
 var _current_track: String = ""
 var _overworld_track_memory: String = "village"
 var _noise_seed: int = 48271
@@ -68,11 +69,12 @@ func toggle_sfx() -> bool:
 		if _current_rain_mode != "clear":
 			var rm := _current_rain_mode
 			_current_rain_mode = ""
-			set_weather_audio(rm, false)
+			set_weather_audio(rm, _weather_indoor)
 		confirm()
 	return sfx_enabled
 
 func set_weather_audio(weather_mode: String, indoor: bool = false) -> void:
+	_weather_indoor = indoor
 	if _rain_player == null:
 		return
 	var target_mode := weather_mode if weather_mode in ["light_rain", "heavy_rain"] else "clear"
