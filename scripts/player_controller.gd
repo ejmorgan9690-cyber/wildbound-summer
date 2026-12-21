@@ -748,6 +748,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		var near := _find_nearest_interactable(global_position, 2.85)
 		if not near.is_empty():
+			if str(near.get("kind", "")) == "village_pet":
+				var pw_xz: Vector2 = near.get("walk_xz", near["pos_xz"])
+				if Vector2(global_position.x, global_position.z).distance_to(pw_xz) > 0.26:
+					_set_click_destination(Vector3(pw_xz.x, global_position.y, pw_xz.y))
+					_pending_interact = near
+					return
 			_execute_interaction(near)
 
 func _handle_world_click(screen_pos: Vector2) -> void:
@@ -958,6 +964,18 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			if p_xz_s.distance_to(walk_xz) <= 1.05:
 				_execute_interaction(clicked_obj)
 				return
+
+		# For Village Pets (Cinnamon the Cat & Barley the Barn Dog): walk ALL the way up right beside the pet before kneeling!
+		if clicked_kind == "village_pet":
+			var p_xz_pet := Vector2(global_position.x, global_position.z)
+			if p_xz_pet.distance_to(walk_xz) <= 0.24:
+				_execute_interaction(clicked_obj)
+				return
+			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
+			_pending_interact = clicked_obj
+			_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.06, ring_xz.y)
+			_target_ring.visible = true
+			return
 
 		# For NPCs: ALWAYS approach cleanly to a true face-to-face spot (directly in front for front-facing NPCs, or side/front for 4-dir NPCs!)
 		var is_npc_click := (clicked_kind == "npc" or bool(clicked_obj.get("is_npc", false)))
@@ -1712,8 +1730,9 @@ func _physics_process(delta: float) -> void:
 				var is_npc_pend := (not _pending_interact.is_empty() and (pend_kind == "npc" or bool(_pending_interact.get("is_npc", false))))
 				var is_portal_pend := (pend_kind in ["exit_door", "stairs_up", "stairs_down"])
 				var is_door_pend := (pend_kind == "door")
+				var is_pet_pend := (pend_kind == "village_pet")
 				var is_gather_pend := not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) in ["timber_tree", "harvest_node", "mining_vein"]
-				var arrive_r := (0.28 if is_gather_pend else (0.45 if is_npc_pend else (1.18 if (is_portal_pend or is_door_pend) else (0.72 if not _pending_interact.is_empty() else 0.36)))) if is_last else 0.42
+				var arrive_r := (0.16 if is_pet_pend else (0.28 if is_gather_pend else (0.45 if is_npc_pend else (1.18 if (is_portal_pend or is_door_pend) else (0.72 if not _pending_interact.is_empty() else 0.36))))) if is_last else 0.42
 				if to_wp.length() <= arrive_r:
 					_path_waypoints.pop_front()
 				else:

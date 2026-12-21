@@ -965,11 +965,6 @@ func _spawn_r3_mining_pocket() -> void:
 	if claim_holder != null:
 		var halo := _create_soft_lantern_glow_sprite(claim_holder, Vector3(-0.24, 0.60, 0.14), 0.88)
 		halo.visible = false
-		var play_cam := get_node_or_null("GameplayCamera") as Camera3D
-		var lfire := StorybookFireScript.create("lantern", 0.68, 0.0, play_cam)
-		lfire.position = Vector3(-0.24, 0.56, 0.18)
-		lfire.visible = false
-		claim_holder.add_child(lfire)
 		var lt := OmniLight3D.new()
 		lt.light_color = Color(1.0, 0.74, 0.36)
 		lt.light_energy = 0.0
@@ -981,7 +976,6 @@ func _spawn_r3_mining_pocket() -> void:
 			"node": claim_holder,
 			"light": lt,
 			"halo": halo,
-			"fire": lfire,
 			"dusk_e": 1.55,
 			"night_e": 2.85,
 			"phase": 2.4,

@@ -2800,20 +2800,15 @@ func _cache_occluders_and_lamps() -> void:
 				if old_halo != null:
 					old_halo.visible = false
 				var flip_sign := -1.0 if (lsp != null and lsp.flip_h) else 1.0
-				var candle_pos := Vector3(0.327 * flip_sign, 2.08, 0.14)
+				var candle_pos := Vector3(0.327 * flip_sign, 2.15, 0.14)
 				var soft_halo := _create_soft_lantern_glow_sprite(lnode, candle_pos, 0.92)
 				soft_halo.visible = false
-				var lamp_fire: Node3D = StorybookFireScript.create("lantern", 1.05, 0.0, play_cam)
-				lnode.add_child(lamp_fire)
-				lamp_fire.position = candle_pos + Vector3(0.0, 0.02, 0.08)
-				lamp_fire.visible = false
 				var lt := lnode.get_node_or_null("LampGlowLight") as OmniLight3D
 				if lt != null:
 					lt.position = candle_pos + Vector3(0.0, 0.05, 0.45)
 				_street_lamps.append({
 					"light": lt,
 					"halo": soft_halo,
-					"fire": lamp_fire,
 					"dusk_e": 1.65,
 					"night_e": 3.10,
 					"phase": float(i) * 1.17,
@@ -2949,12 +2944,6 @@ func _attach_exterior_house_lanterns(play_cam: Camera3D) -> void:
 		halo.visible = false
 		holder.add_child(halo)
 
-		var lamp_fire := StorybookFireScript.create("lantern", float(ldef["fire_s"]), 0.0, play_cam)
-		lamp_fire.name = "WallLanternFire_%d" % idx
-		holder.add_child(lamp_fire)
-		lamp_fire.position = fx_local + cam_ray * 0.06
-		lamp_fire.visible = false
-
 		# Warm flickering OmniLight3D just out from the doorway wall so the lantern casts cozy golden light over the porch & player!
 		var lt := OmniLight3D.new()
 		lt.name = "WallLanternLight_%d" % idx
@@ -2968,7 +2957,6 @@ func _attach_exterior_house_lanterns(play_cam: Camera3D) -> void:
 		_street_lamps.append({
 			"light": lt,
 			"halo": halo,
-			"fire": lamp_fire,
 			"dusk_e": float(ldef["dusk_e"]),
 			"night_e": float(ldef["night_e"]),
 			"phase": 12.4 + float(idx) * 1.43,
@@ -4365,6 +4353,9 @@ func _on_player_interact(target: Dictionary) -> void:
 				if str(pet["id"]) == pid:
 					var pxz_pet: Vector2 = pet["pos_xz"]
 					var py_pet := _sample_ground_y(pxz_pet.x, pxz_pet.y)
+					if player != null and target.has("walk_xz"):
+						var pwxz: Vector2 = target["walk_xz"]
+						player.global_position = Vector3(pwxz.x, _sample_ground_y(pwxz.x, pwxz.y), pwxz.y)
 					if pid == "village_porch_cat":
 						pet["petted_timer"] = 10.0
 						pet["state"] = "happy"
@@ -10420,7 +10411,7 @@ func _init_world_life_atmosphere() -> void:
 				"id": "village_porch_cat",
 				"label": "Pet Cinnamon the Bakery Cat",
 				"pos_xz": cat_xz,
-				"walk_xz": Vector2(17.92, 0.36),
+				"walk_xz": cat_xz + Vector2(-0.56, 0.08),
 				"ring_xz": cat_xz,
 				"click_radius": 1.25,
 			})
@@ -10452,7 +10443,7 @@ func _init_world_life_atmosphere() -> void:
 				"id": "village_barn_dog",
 				"label": "Pat Barley's Head",
 				"pos_xz": dog_xz,
-				"walk_xz": Vector2(-13.18, 24.34),
+				"walk_xz": dog_xz + Vector2(0.60, 0.04),
 				"ring_xz": dog_xz,
 				"click_radius": 1.35,
 			}

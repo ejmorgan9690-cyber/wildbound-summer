@@ -510,11 +510,6 @@ func _build_r2_river_and_bridge() -> void:
 				lan_root.add_child(lglass)
 				var halo := _create_soft_lantern_glow_sprite(lan_root, Vector3(0, 0.08, 0), 0.92)
 				halo.visible = false
-				var play_cam := get_node_or_null("GameplayCamera") as Camera3D
-				var lfire := StorybookFireScript.create("lantern", 0.72, 0.0, play_cam)
-				lfire.position = Vector3(0, 0.05, 0.12)
-				lfire.visible = false
-				lan_root.add_child(lfire)
 				var lt := OmniLight3D.new()
 				lt.light_color = Color(1.0, 0.74, 0.36)
 				lt.light_energy = 0.0
@@ -526,7 +521,6 @@ func _build_r2_river_and_bridge() -> void:
 					"node": lan_root,
 					"light": lt,
 					"halo": halo,
-					"fire": lfire,
 					"dusk_e": 1.45,
 					"night_e": 2.65,
 					"phase": float(pi) * 1.4 + (0.7 if rz > 0.0 else 0.0),
