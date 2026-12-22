@@ -440,8 +440,8 @@ func _get_wild_encounter_table() -> Array[Dictionary]:
 		{"id": "fluffseed",  "w": 14, "min_l": 1, "max_l": 1},
 	]
 
-func _get_bgm_zone_for_pos(pos: Vector3) -> String:
-	return "route" if pos.z < -23.0 else "village"
+func _get_bgm_zone_for_pos(_pos: Vector3) -> String:
+	return "village"
 
 func _check_zone_gate_by_target(target_zone_id: String, push_back_pos: Vector3) -> bool:
 	if player == null:
