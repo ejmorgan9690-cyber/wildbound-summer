@@ -64,6 +64,11 @@ var _click_dest_world: Vector3 = Vector3.ZERO
 var _reroute_attempts: int = 0
 var _wall_slide_timer: float = 0.0
 var _wall_slide_dir: Vector2 = Vector2.ZERO
+var _lmb_held: bool = false
+var _lmb_hold_time: float = 0.0
+var _lmb_drag_steering: bool = false
+var _lmb_sprint_drag: bool = false
+var _lmb_down_screen_pos: Vector2 = Vector2.ZERO
 
 var _cam_zoom: float = 1.72
 var _cam_focus: Vector3 = Vector3.ZERO
@@ -586,6 +591,10 @@ func reset_navigation() -> void:
 	_has_click_target = false
 	_path_waypoints.clear()
 	_pending_interact = {}
+	_lmb_held = false
+	_lmb_hold_time = 0.0
+	_lmb_drag_steering = false
+	_lmb_sprint_drag = false
 	velocity = Vector3.ZERO
 	is_sitting = false
 	is_fishing = false
@@ -744,7 +753,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				adjust_zoom(0.16)
 			elif mb.button_index == MOUSE_BUTTON_LEFT:
+				_lmb_held = true
+				_lmb_hold_time = 0.0
+				_lmb_drag_steering = false
+				_lmb_sprint_drag = false
+				_lmb_down_screen_pos = mb.position
 				_handle_world_click(mb.position)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_lmb_held = false
+			_lmb_hold_time = 0.0
+			if _lmb_drag_steering:
+				_lmb_drag_steering = false
+				_lmb_sprint_drag = false
+				_has_click_target = false
+				_path_waypoints.clear()
+				if _target_ring != null:
+					_target_ring.visible = false
 
 	if event.is_action_pressed("interact"):
 		if is_sitting:
@@ -1425,6 +1449,26 @@ func _find_screen_clicked_chair(screen_pos: Vector2) -> Dictionary:
 				best = item
 	return best
 
+func _raycast_ground_at_screen(screen_pos: Vector2) -> Dictionary:
+	if _camera == null:
+		return {"ok": false, "pos": Vector3.ZERO}
+	var ray_from := _camera.project_ray_origin(screen_pos)
+	var ray_dir := _camera.project_ray_normal(screen_pos)
+	var ray_to := ray_from + ray_dir * 160.0
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(ray_from, ray_to)
+	query.collision_mask = 1
+	query.exclude = [get_rid()]
+	var hit := space.intersect_ray(query)
+	if not hit.is_empty():
+		return {"ok": true, "pos": hit["position"]}
+	if absf(ray_dir.y) < 0.001:
+		return {"ok": false, "pos": Vector3.ZERO}
+	var plane_t := (global_position.y - ray_from.y) / ray_dir.y
+	if plane_t <= 0.0 or plane_t > 260.0:
+		return {"ok": false, "pos": Vector3.ZERO}
+	return {"ok": true, "pos": ray_from + ray_dir * plane_t}
+
 func _set_click_destination(dest: Vector3) -> void:
 	_click_dest_world = dest
 	_reroute_attempts = 0
@@ -1673,11 +1717,24 @@ func _physics_process(delta: float) -> void:
 	if _encounter_grace_timer > 0.0:
 		_encounter_grace_timer = maxf(0.0, _encounter_grace_timer - delta)
 
+	if _lmb_held and (input_locked or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
+		_lmb_held = false
+		_lmb_hold_time = 0.0
+		if _lmb_drag_steering:
+			_lmb_drag_steering = false
+			_lmb_sprint_drag = false
+			_has_click_target = false
+			_path_waypoints.clear()
+			if _target_ring != null:
+				_target_ring.visible = false
+
 	if not input_locked:
 		var kb := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		if kb.length() > 0.08:
 			move_dir = kb
 			manual_move = true
+			_lmb_drag_steering = false
+			_lmb_sprint_drag = false
 			_has_click_target = false
 			_path_waypoints.clear()
 			_pending_interact = {}
@@ -1704,6 +1761,8 @@ func _physics_process(delta: float) -> void:
 		elif mobile_move_vec.length() > 0.08:
 			move_dir = mobile_move_vec
 			manual_move = true
+			_lmb_drag_steering = false
+			_lmb_sprint_drag = false
 			_has_click_target = false
 			_path_waypoints.clear()
 			_pending_interact = {}
@@ -1727,6 +1786,44 @@ func _physics_process(delta: float) -> void:
 			if is_cooking:
 				set_cooking_stance(false)
 				cooking_cancelled.emit()
+		elif _lmb_held and not (is_fishing or is_chopping or is_harvesting or is_mining or is_cooking):
+			_lmb_hold_time += delta
+			var mpos := get_viewport().get_mouse_position()
+			if not _lmb_drag_steering and (_lmb_hold_time >= 0.16 or mpos.distance_to(_lmb_down_screen_pos) >= 18.0):
+				_lmb_drag_steering = true
+				_pending_interact = {}
+				_has_click_target = false
+				_path_waypoints.clear()
+				_has_visual_click_xz = false
+				if _door_ring != null:
+					_door_ring.visible = false
+				if is_sitting:
+					stand_up_from_bench()
+			if _lmb_drag_steering:
+				var gres := _raycast_ground_at_screen(mpos)
+				if bool(gres["ok"]):
+					var gp: Vector3 = gres["pos"]
+					var to_cur := Vector2(gp.x - global_position.x, gp.z - global_position.z)
+					var dist_cur := to_cur.length()
+					if dist_cur > 0.34:
+						move_dir = to_cur / dist_cur
+						manual_move = true
+						_lmb_sprint_drag = (dist_cur > 5.5 and not is_interior_mode)
+					else:
+						_lmb_sprint_drag = false
+					if _target_ring != null:
+						var ring_y := (gp.y + 0.06) if is_interior_mode else (maxf(gp.y, 0.0) + 0.08)
+						_target_ring.global_position = Vector3(gp.x, ring_y, gp.z)
+						_target_ring.visible = true
+			elif _has_click_target and not is_sitting:
+				while not _path_waypoints.is_empty():
+					var wp0: Vector3 = _path_waypoints[0]
+					var to_wp0 := Vector2(wp0.x - global_position.x, wp0.z - global_position.z)
+					if to_wp0.length() <= 0.42:
+						_path_waypoints.pop_front()
+					else:
+						move_dir = to_wp0.normalized()
+						break
 		elif _has_click_target and not is_sitting:
 			while not _path_waypoints.is_empty():
 				var wp: Vector3 = _path_waypoints[0]
@@ -1772,6 +1869,8 @@ func _physics_process(delta: float) -> void:
 
 	var sneaking := (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_C)) and not is_interior_mode
 	var is_sprinting := Input.is_key_pressed(KEY_SHIFT) and not sneaking
+	if not is_sprinting and not sneaking and _lmb_drag_steering and _lmb_sprint_drag:
+		is_sprinting = true
 	if not is_sprinting and not sneaking and _has_click_target and not _path_waypoints.is_empty():
 		var final_wp: Vector3 = _path_waypoints[_path_waypoints.size() - 1]
 		var rem_dist := Vector2(final_wp.x - global_position.x, final_wp.z - global_position.z).length()
