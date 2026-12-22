@@ -94,6 +94,12 @@ var _wk_bench_target: Vector3 = Vector3.ZERO
 var _wk_bench_state: String = "idle_look" # "approach" | "idle_look" | "tail_wag" | "happy_hop"
 var _wk_bench_timer: float = 0.0
 var _wk_wag_phase: float = 0.0
+var _wk_stand_idle_time: float = 0.0
+var _wk_idle_state: String = "calm" # "calm" | "idle_look" | "tail_wag" | "happy_hop" | "curious_sniff" | "local_wander"
+var _wk_idle_timer: float = 0.0
+var _wk_idle_anim_t: float = 0.0
+var _wk_idle_target: Vector3 = Vector3.ZERO
+var _wk_last_player_pos: Vector3 = Vector3.ZERO
 
 var _last_prompt: String = ""
 var _visual_click_xz: Vector2 = Vector2.ZERO
@@ -2065,12 +2071,27 @@ func _update_follower(delta: float) -> void:
 	elif facing_dir == "left": back_offset = Vector3(1.35, 0.0, 0.15)
 	elif facing_dir == "right": back_offset = Vector3(-1.35, 0.0, 0.15)
 
+	var player_moved := _is_walking or Vector2(global_position.x - _wk_last_player_pos.x, global_position.z - _wk_last_player_pos.z).length() > 0.03
+	_wk_last_player_pos = global_position
+	if player_moved:
+		_wk_stand_idle_time = 0.0
+		_wk_idle_state = "calm"
+		_wk_idle_timer = 0.0
+		_wk_idle_anim_t = 0.0
+
 	var desired := global_position + back_offset
 	var diff := desired - _follower_root.global_position
 	var flat_dist := Vector2(diff.x, diff.z).length()
+	var in_autonomous_wander := (not player_moved and _wk_stand_idle_time >= 30.0 and _wk_idle_state == "local_wander")
+	var allow_idle_offset := (not player_moved and _wk_stand_idle_time >= 30.0 and flat_dist <= 2.4)
+
 	if flat_dist > 7.0:
 		_follower_root.global_position = desired
-	elif flat_dist > 0.25:
+		_wk_stand_idle_time = 0.0
+		_wk_idle_state = "calm"
+	elif (flat_dist > 0.25 and not allow_idle_offset and not in_autonomous_wander):
+		_wk_stand_idle_time = 0.0
+		_wk_idle_state = "calm"
 		var prev_pos := _follower_root.global_position
 		_follower_root.global_position = _follower_root.global_position.lerp(desired, clampf(delta * 5.2, 0.0, 1.0))
 		var step_dist := Vector2(_follower_root.global_position.x - prev_pos.x, _follower_root.global_position.z - prev_pos.z).length()
@@ -2080,26 +2101,202 @@ func _update_follower(delta: float) -> void:
 		else:
 			fdir = "down" if diff.z > 0.0 else "up"
 		_follower_dir = fdir
-		# Slightly calmer North stride cadence so the North tail swing feels smooth and balanced (not overly whippy!)
-		var stride_len := 1.65 if fdir == "up" else 1.35
+		# Slightly calmer North/South stride & gentle tail wag matching East/West restraint!
+		var stride_len := 1.65 if fdir == "up" else 1.38
 		_follower_walk_phase = fposmod(_follower_walk_phase + (step_dist / stride_len) * 4.0, 4.0)
-		# Continuous 60 FPS natural tail sway across ALL directions (South, East, West, and gentler North!)
-		_follower_tail_phase = fposmod(_follower_tail_phase + delta * 8.4 + step_dist * 3.8, TAU * 10.0)
-		var target_amp := 1.25 if (fdir == "left" or fdir == "right") else (1.15 if fdir == "down" else 0.45)
+		_follower_tail_phase = fposmod(_follower_tail_phase + delta * 7.2 + step_dist * 3.0, TAU * 10.0)
+		var target_amp := 1.08 if (fdir == "left" or fdir == "right") else (0.55 if fdir == "down" else 0.38)
 		_follower_tail_amp = lerpf(_follower_tail_amp, target_amp, clampf(delta * 10.0, 0.0, 1.0))
+		_follower_sprite.rotation_degrees.z = lerpf(_follower_sprite.rotation_degrees.z, 0.0, clampf(delta * 12.0, 0.0, 1.0))
+		_follower_sprite.scale = _follower_sprite.scale.lerp(Vector3.ONE, clampf(delta * 12.0, 0.0, 1.0))
 		if _set_follower_walk_frame(fdir, int(floor(_follower_walk_phase)) % 4):
-			_follower_sprite.position.y = absf(sin(_follower_walk_phase * PI * 0.5)) * 0.028
+			_follower_sprite.position.y = absf(sin(_follower_walk_phase * PI * 0.5)) * 0.026
 		else:
 			_follower_phase += delta * 6.5
 			_follower_sprite.position.y = absf(sin(_follower_phase)) * 0.05
 			_apply_follower_sprite(fdir, false)
 	else:
-		_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, delta * 12.0)
-		# Gentle living idle tail sway while standing still!
-		_follower_tail_phase = fposmod(_follower_tail_phase + delta * 2.5, TAU * 10.0)
-		_follower_tail_amp = lerpf(_follower_tail_amp, 0.36, clampf(delta * 6.0, 0.0, 1.0))
-		if not is_sitting:
-			_set_follower_walk_frame(_follower_dir, 1)
+		# Player is standing still!
+		# 0–5s: calm breathing + subtle tail wag (alive, never frozen like a statue!)
+		# >5s: same lively bench idle behaviors (looking around, playful tail wag, cute double-hop!)
+		# >30s: unlocks curious ground-sniffing & tiny safe nearby autonomous strolls around the player!
+		if not player_moved:
+			_wk_stand_idle_time += delta
+		if _wk_stand_idle_time < 5.0:
+			_wk_idle_state = "calm"
+			_follower_tail_phase = fposmod(_follower_tail_phase + delta * 2.8, TAU * 10.0)
+			_follower_tail_amp = lerpf(_follower_tail_amp, 0.42, clampf(delta * 6.0, 0.0, 1.0))
+			var breath := sin(Time.get_ticks_msec() * 0.0032)
+			_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+			_follower_sprite.rotation_degrees.z = lerpf(_follower_sprite.rotation_degrees.z, breath * 0.65, clampf(delta * 6.0, 0.0, 1.0))
+			_follower_sprite.scale = _follower_sprite.scale.lerp(Vector3(1.0 - breath * 0.011, 1.0 + breath * 0.015, 1.0), clampf(delta * 8.0, 0.0, 1.0))
+			if not is_sitting:
+				_set_follower_walk_frame(_follower_dir, 1)
+			return
+
+		if _wk_idle_state == "calm":
+			_wk_idle_state = "idle_look"
+			_wk_idle_timer = randf_range(0.6, 1.4)
+			_wk_idle_anim_t = 0.0
+
+		_update_follower_standing_idle(delta)
+
+func _update_follower_standing_idle(delta: float) -> void:
+	_wk_idle_timer -= delta
+
+	# 1. Autonomous tiny nearby stroll (unlocked after 30s idle outdoors!)
+	if _wk_idle_state == "local_wander":
+		var wdiff := _wk_idle_target - _follower_root.global_position
+		var wflat := Vector2(wdiff.x, wdiff.z)
+		if wflat.length() > 0.14 and _wk_idle_timer > 0.0:
+			var step := minf(wflat.length(), 1.65 * delta)
+			var dir2 := wflat.normalized()
+			_follower_root.global_position.x += dir2.x * step
+			_follower_root.global_position.z += dir2.y * step
+			var target_y := global_position.y
+			var par := get_parent()
+			if par != null and par.has_method("_sample_ground_y"):
+				target_y = float(par.call("_sample_ground_y", _follower_root.global_position.x, _follower_root.global_position.z))
+			_follower_root.global_position.y = lerpf(_follower_root.global_position.y, target_y, clampf(delta * 10.0, 0.0, 1.0))
+			var fdir := "down"
+			if absf(dir2.x) > absf(dir2.y):
+				fdir = "right" if dir2.x > 0.0 else "left"
+			else:
+				fdir = "down" if dir2.y > 0.0 else "up"
+			_follower_dir = fdir
+			_follower_walk_phase = fposmod(_follower_walk_phase + (step / 1.42) * 4.0, 4.0)
+			_follower_tail_phase = fposmod(_follower_tail_phase + delta * 6.4, TAU * 10.0)
+			var w_amp := 0.95 if (fdir == "left" or fdir == "right") else (0.50 if fdir == "down" else 0.35)
+			_follower_tail_amp = lerpf(_follower_tail_amp, w_amp, clampf(delta * 8.0, 0.0, 1.0))
+			_follower_sprite.rotation_degrees.z = lerpf(_follower_sprite.rotation_degrees.z, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+			_follower_sprite.scale = _follower_sprite.scale.lerp(Vector3.ONE, clampf(delta * 10.0, 0.0, 1.0))
+			_set_follower_walk_frame(fdir, int(floor(_follower_walk_phase)) % 4)
+			_follower_sprite.position.y = absf(sin(_follower_walk_phase * PI * 0.5)) * 0.022
+			return
+		# Arrived at curious spot — sniff the ground gently!
+		_wk_idle_state = "curious_sniff"
+		_wk_idle_anim_t = 0.0
+		_wk_idle_timer = randf_range(1.4, 2.0)
+		_follower_sprite.position.y = 0.0
+		_set_follower_walk_frame(_follower_dir, 1)
+		return
+
+	# Always stay firmly planted on standing frame 1 for stationary idle behaviors!
+	_set_follower_walk_frame(_follower_dir, 1)
+
+	# 2. Curious ground-sniffing micro-behavior (unlocked at 30s+ idle!)
+	if _wk_idle_state == "curious_sniff":
+		_wk_idle_anim_t += delta
+		_follower_tail_phase = fposmod(_follower_tail_phase + delta * 6.5, TAU * 10.0)
+		_follower_tail_amp = lerpf(_follower_tail_amp, 0.72, clampf(delta * 8.0, 0.0, 1.0))
+		var dip := absf(sin(_wk_idle_anim_t * 5.2))
+		var tilt_sign := -1.0 if _follower_dir == "right" else 1.0
+		_follower_sprite.position.y = -dip * 0.032
+		_follower_sprite.rotation_degrees.z = tilt_sign * (2.6 + dip * 3.2)
+		_follower_sprite.scale = Vector3(1.0 + dip * 0.03, 1.0 - dip * 0.045, 1.0)
+		_set_follower_walk_frame(_follower_dir, 1)
+		if _wk_idle_timer <= 0.0:
+			_wk_idle_state = "idle_look"
+			_wk_idle_timer = randf_range(2.2, 3.8)
+			_follower_sprite.position.y = 0.0
+			_follower_sprite.rotation_degrees.z = 0.0
+			_follower_sprite.scale = Vector3.ONE
+		return
+
+	# 3. Playful tail-wag (matches bench tail_wag!)
+	if _wk_idle_state == "tail_wag":
+		_wk_idle_anim_t += delta
+		_follower_tail_phase = fposmod(_follower_tail_phase + delta * 9.8, TAU * 10.0)
+		var wag_amp := 1.25 if (_follower_dir == "left" or _follower_dir == "right") else 0.78
+		_follower_tail_amp = lerpf(_follower_tail_amp, wag_amp, clampf(delta * 10.0, 0.0, 1.0))
+		var sway := sin(_wk_idle_anim_t * 9.0)
+		_follower_sprite.rotation_degrees.z = sway * 1.6
+		_follower_sprite.scale = Vector3(1.0 + absf(sway) * 0.016, 1.0 - absf(sway) * 0.014, 1.0)
+		_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+		_set_follower_walk_frame(_follower_dir, 1)
+		if _wk_idle_timer <= 0.0:
+			_wk_idle_state = "idle_look"
+			_wk_idle_timer = randf_range(2.0, 3.6)
+		return
+
+	# 4. Cute happy double-hop in place (matches bench happy_hop!)
+	if _wk_idle_state == "happy_hop":
+		_wk_idle_anim_t += delta
+		_follower_tail_phase = fposmod(_follower_tail_phase + delta * 10.5, TAU * 10.0)
+		_follower_tail_amp = lerpf(_follower_tail_amp, 1.05, clampf(delta * 10.0, 0.0, 1.0))
+		var dur := 0.72
+		var u := clampf(_wk_idle_anim_t / dur, 0.0, 1.0)
+		var hop := absf(sin(u * PI * 2.0))
+		_follower_sprite.position.y = hop * 0.15
+		_follower_sprite.rotation_degrees.z = sin(u * PI * 2.0) * 2.2
+		_follower_sprite.scale = Vector3(1.0 - hop * 0.03, 1.0 + hop * 0.05, 1.0)
+		_set_follower_walk_frame(_follower_dir, 1)
+		if u >= 1.0:
+			_wk_idle_state = "idle_look"
+			_wk_idle_timer = randf_range(2.2, 3.8)
+			_follower_sprite.position.y = 0.0
+			_follower_sprite.rotation_degrees.z = 0.0
+			_follower_sprite.scale = Vector3.ONE
+		return
+
+	# 5. "idle_look": calm breathing + gentle tail sway, then rolls next cozy action!
+	_follower_tail_phase = fposmod(_follower_tail_phase + delta * 2.6, TAU * 10.0)
+	_follower_tail_amp = lerpf(_follower_tail_amp, 0.42, clampf(delta * 6.0, 0.0, 1.0))
+	var breath := sin(Time.get_ticks_msec() * 0.0032)
+	_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+	_follower_sprite.rotation_degrees.z = lerpf(_follower_sprite.rotation_degrees.z, breath * 0.6, clampf(delta * 6.0, 0.0, 1.0))
+	_follower_sprite.scale = _follower_sprite.scale.lerp(Vector3(1.0 - breath * 0.010, 1.0 + breath * 0.014, 1.0), clampf(delta * 8.0, 0.0, 1.0))
+	_set_follower_walk_frame(_follower_dir, 1)
+	if _wk_idle_timer <= 0.0:
+		var deep_idle := (_wk_stand_idle_time >= 30.0)
+		var roll := randf()
+		if deep_idle and not is_interior_mode and roll < 0.28:
+			# Pick a safe walkable spot within 0.9–1.5m of the player (or trot back closer if already wandered out!)
+			var dist_from_p := Vector2(_follower_root.global_position.x - global_position.x, _follower_root.global_position.z - global_position.z).length()
+			var chosen := Vector3.ZERO
+			var found := false
+			if dist_from_p > 1.75:
+				var back_dir := Vector2(_follower_root.global_position.x - global_position.x, _follower_root.global_position.z - global_position.z).normalized()
+				chosen = Vector3(global_position.x + back_dir.x * 1.15, global_position.y, global_position.z + back_dir.y * 1.15)
+				found = true
+			else:
+				for _try in range(8):
+					var ang := randf() * TAU
+					var rad := randf_range(0.95, 1.55)
+					var cx := global_position.x + cos(ang) * rad
+					var cz := global_position.z + sin(ang) * rad
+					if pathfinder != null and pathfinder.has_method("is_walkable_xz"):
+						if not pathfinder.is_walkable_xz(cx, cz):
+							continue
+					if pathfinder != null and pathfinder.has_method("is_water_xz"):
+						if pathfinder.is_water_xz(cx, cz):
+							continue
+					chosen = Vector3(cx, global_position.y, cz)
+					found = true
+					break
+			if found:
+				_wk_idle_target = chosen
+				_wk_idle_state = "local_wander"
+				_wk_idle_timer = 2.6
+				return
+		if deep_idle and roll < 0.48:
+			_wk_idle_state = "curious_sniff"
+			_wk_idle_anim_t = 0.0
+			_wk_idle_timer = randf_range(1.4, 2.1)
+		elif roll < 0.66:
+			var dirs := ["down", "left", "right", "up"]
+			var pick: String = dirs[randi() % dirs.size()]
+			_follower_dir = pick
+			_set_follower_walk_frame(pick, 1)
+			_wk_idle_timer = randf_range(1.8, 3.2)
+		elif roll < 0.86:
+			_wk_idle_state = "tail_wag"
+			_wk_idle_anim_t = 0.0
+			_wk_idle_timer = randf_range(1.2, 2.0)
+		else:
+			_wk_idle_state = "happy_hop"
+			_wk_idle_anim_t = 0.0
+			_wk_idle_timer = 0.90
 
 func _update_camera(delta: float) -> void:
 	if _camera == null:

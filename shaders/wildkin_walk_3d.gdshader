@@ -46,25 +46,25 @@ void fragment() {
 			local_shift.y = wave * 0.044 * tail_mask * tail_amp;
 			local_shift.x = (s2 * 0.012 + abs(wave) * 0.010) * tail_mask * tail_amp;
 		} else if (walk_row == 0) {
-			// SOUTH: Tail curls out cleanly past the right flank (Bramblet/Finspark/Blazeling) or left flank (Blazeling)!
-			float r_dist = clamp((cell_uv.x - 0.60) / 0.30, 0.0, 1.0);
-			float l_dist = clamp((0.35 - cell_uv.x) / 0.30, 0.0, 1.0);
-			float v_band = smoothstep(0.22, 0.34, cell_uv.y) * (1.0 - smoothstep(0.78, 0.90, cell_uv.y));
-			float r_mask = pow(r_dist, 1.30) * v_band;
-			float l_mask = pow(l_dist, 1.30) * v_band;
+			// SOUTH: Gentle subtle tail wag matching East/West restraint (avoid over-wide left/right swing!)
+			float r_dist = clamp((cell_uv.x - 0.62) / 0.28, 0.0, 1.0);
+			float l_dist = clamp((0.36 - cell_uv.x) / 0.28, 0.0, 1.0);
+			float v_band = smoothstep(0.24, 0.36, cell_uv.y) * (1.0 - smoothstep(0.78, 0.90, cell_uv.y));
+			float r_mask = pow(r_dist, 1.35) * v_band;
+			float l_mask = pow(l_dist, 1.35) * v_band;
 			tail_mask = max(r_mask, l_mask);
 			float dir_sign = (r_mask >= l_mask) ? 1.0 : -1.0;
-			float wave = sin(tail_phase - tail_mask * 1.15);
-			local_shift.x = wave * 0.036 * tail_mask * tail_amp;
-			local_shift.y = (sin(tail_phase * 2.0) * 0.016 - dir_sign * wave * 0.022) * tail_mask * tail_amp;
+			float wave = sin(tail_phase - tail_mask * 1.05);
+			local_shift.x = wave * 0.015 * tail_mask * tail_amp;
+			local_shift.y = (sin(tail_phase * 2.0) * 0.008 - dir_sign * wave * 0.011) * tail_mask * tail_amp;
 		} else {
-			// NORTH: Gentler secondary tail-tip sway so walking North feels balanced and natural (not over-whippy!)
-			float r_dist = clamp((cell_uv.x - 0.63) / 0.28, 0.0, 1.0);
-			float l_dist = clamp((0.37 - cell_uv.x) / 0.28, 0.0, 1.0);
+			// NORTH: Very subtle balanced tail-tip sway so walking North never whips side-to-side!
+			float r_dist = clamp((cell_uv.x - 0.64) / 0.27, 0.0, 1.0);
+			float l_dist = clamp((0.36 - cell_uv.x) / 0.27, 0.0, 1.0);
 			float v_band = smoothstep(0.32, 0.44, cell_uv.y) * (1.0 - smoothstep(0.80, 0.90, cell_uv.y));
-			tail_mask = pow(max(r_dist, l_dist), 1.45) * v_band;
-			local_shift.x = s * 0.016 * tail_mask * tail_amp;
-			local_shift.y = s2 * 0.012 * tail_mask * tail_amp;
+			tail_mask = pow(max(r_dist, l_dist), 1.50) * v_band;
+			local_shift.x = s * 0.009 * tail_mask * tail_amp;
+			local_shift.y = s2 * 0.007 * tail_mask * tail_amp;
 		}
 
 		sample_uv = clamp(UV + local_shift / grid, cell_min, cell_max);
