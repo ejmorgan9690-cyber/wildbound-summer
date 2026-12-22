@@ -1380,9 +1380,9 @@ func _build_starter_pedestals_uv() -> void:
 	if GameState.starter_chosen:
 		return
 	var starters := [
-		{"id": "bramblet", "name": "Bramblet", "type": "Verdant", "uv": Vector2(0.45, 0.585), "color": Color(0.32, 0.84, 0.36)},
-		{"id": "blazeling", "name": "Blazeling", "type": "Ember", "uv": Vector2(0.53, 0.605), "color": Color(1.0, 0.45, 0.20)},
-		{"id": "finspark", "name": "Finspark", "type": "Tide", "uv": Vector2(0.61, 0.585), "color": Color(0.24, 0.78, 1.0)},
+		{"id": "bramblet", "name": "Bramblet", "type": "Verdant", "uv": Vector2(0.425, 0.565), "color": Color(0.32, 0.84, 0.36)},
+		{"id": "blazeling", "name": "Blazeling", "type": "Ember", "uv": Vector2(0.500, 0.565), "color": Color(1.0, 0.45, 0.20)},
+		{"id": "finspark", "name": "Finspark", "type": "Tide", "uv": Vector2(0.575, 0.565), "color": Color(0.24, 0.78, 1.0)},
 	]
 	for st in starters:
 		var uv: Vector2 = st["uv"]

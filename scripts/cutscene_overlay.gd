@@ -60,11 +60,12 @@ var _on_complete: Callable = Callable()
 # Ken Burns anime camera motion state for full-bleed 16:9 CG panels!
 var _kb_active: bool = false
 var _kb_elapsed: float = 0.0
-var _kb_dur: float = 5.5
-var _kb_zoom_from: float = 1.03
-var _kb_zoom_to: float = 1.10
+var _kb_dur: float = 6.5
+var _kb_zoom_from: float = 1.02
+var _kb_zoom_to: float = 1.07
 var _kb_pan_from: Vector2 = Vector2.ZERO
 var _kb_pan_to: Vector2 = Vector2.ZERO
+var _kb_shader_mat: ShaderMaterial = null
 
 func _ready() -> void:
 	layer = 40
@@ -96,16 +97,33 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
 
-	# 1. Full-Bleed Cutscene Backdrop (slightly overscanned so shake stays edge-to-edge!)
+	# 1. Full-Bleed Cutscene Backdrop with silky sub-pixel GPU UV Ken Burns shader (ZERO 1px Control snapping/jitter!)
 	_bg_rect = TextureRect.new()
 	_bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_bg_rect.offset_left = -14
-	_bg_rect.offset_top = -14
-	_bg_rect.offset_right = 14
-	_bg_rect.offset_bottom = 14
+	_bg_rect.offset_left = -8
+	_bg_rect.offset_top = -8
+	_bg_rect.offset_right = 8
+	_bg_rect.offset_bottom = 8
 	_bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_bg_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var kb_sh := Shader.new()
+	kb_sh.code = """
+shader_type canvas_item;
+uniform float kb_zoom = 1.0;
+uniform vec2 kb_pan = vec2(0.0, 0.0);
+void fragment() {
+	vec2 uv = (UV - vec2(0.5)) / max(kb_zoom, 0.5) + vec2(0.5) + kb_pan;
+	uv = clamp(uv, vec2(0.001), vec2(0.999));
+	COLOR = texture(TEXTURE, uv);
+}
+"""
+	_kb_shader_mat = ShaderMaterial.new()
+	_kb_shader_mat.shader = kb_sh
+	_kb_shader_mat.set_shader_parameter("kb_zoom", 1.0)
+	_kb_shader_mat.set_shader_parameter("kb_pan", Vector2.ZERO)
+	_bg_rect.material = _kb_shader_mat
 	_root.add_child(_bg_rect)
 
 	# Soft atmospheric letterbox shading top & bottom
@@ -387,62 +405,62 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 				"beats": [
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.86, 0.68, 1.0),
-						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "center", "shake": true,
-						"kb_z0": 1.03, "kb_z1": 1.10, "kb_p0": Vector2(0.0, 0.0), "kb_p1": Vector2(-14.0, -6.0),
+						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "center",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(0.0, 0.0), "kb_p1": Vector2(0.012, 0.004),
 						"text": "You and Kael burst through the heavy oak doors — just in time to see a jagged violet portal crackling behind a tall armored intruder cornering Guildmaster Aldric!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
 						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "right",
-						"kb_z0": 1.10, "kb_z1": 1.16, "kb_p0": Vector2(-18.0, -8.0), "kb_p1": Vector2(-34.0, -12.0),
+						"kb_z0": 1.07, "kb_z1": 1.12, "kb_p0": Vector2(0.015, 0.004), "kb_p1": Vector2(0.028, 0.008),
 						"text": "Still playing the humble village scholar, Aldric? My Rift-Anchor didn't drag me across half the realm for nothing. One of the ancient stones is in this valley — hand it over before I tear this hall apart.",
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
 						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "left",
-						"kb_z0": 1.10, "kb_z1": 1.16, "kb_p0": Vector2(20.0, -4.0), "kb_p1": Vector2(36.0, -10.0),
+						"kb_z0": 1.07, "kb_z1": 1.12, "kb_p0": Vector2(-0.016, 0.004), "kb_p1": Vector2(-0.028, 0.008),
 						"text": "You're mad, Vex! Even when you studied under our Order, you chased fairy tales — and now you're tearing open the sky over a myth! Whatever stone you're hunting, it isn't here!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
 						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "right",
-						"kb_z0": 1.12, "kb_z1": 1.19, "kb_p0": Vector2(-24.0, -10.0), "kb_p1": Vector2(-42.0, -14.0),
+						"kb_z0": 1.09, "kb_z1": 1.14, "kb_p0": Vector2(0.020, 0.006), "kb_p1": Vector2(0.034, 0.010),
 						"text": "A myth? Hah. I already hold one, old man. Once I gather the rest, I won't need to rely on Wildkin — or answer to any throne in this realm. Their elemental power will belong to me.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.96, 0.84, 0.48),
-						"bg": "cg_ch1_02_wildkin_stand", "full_cg": true, "active": "center", "shake": true,
-						"kb_z0": 1.12, "kb_z1": 1.18, "kb_p0": Vector2(0.0, -48.0), "kb_p1": Vector2(0.0, -68.0),
+						"bg": "cg_ch1_02_wildkin_stand", "full_cg": true, "active": "center",
+						"kb_z0": 1.10, "kb_z1": 1.15, "kb_p0": Vector2(0.0, 0.032), "kb_p1": Vector2(0.0, 0.048),
 						"text": "Before Vex can take another step, three young rescued Wildkin Aldric shelters in the hall — Bramblet, Blazeling, and Finspark — dart out across the rug and plant themselves defiantly in front of him!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
 						"bg": "cg_ch1_03_bind_prism", "full_cg": true, "active": "right",
-						"kb_z0": 1.04, "kb_z1": 1.14, "kb_p0": Vector2(-6.0, 4.0), "kb_p1": Vector2(14.0, -8.0),
+						"kb_z0": 1.02, "kb_z1": 1.09, "kb_p0": Vector2(0.004, 0.0), "kb_p1": Vector2(-0.012, 0.006),
 						"text": "Three half-grown runts? How touching. Good thing I never travel unprepared... let's see how brave they feel under a Bind-Prism.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.58, 0.92, 1.0),
-						"bg": "cg_ch1_04_azure_pulse", "full_cg": true, "active": "center", "flash": true, "shake": true,
-						"kb_z0": 1.14, "kb_z1": 1.04, "kb_p0": Vector2(14.0, 0.0), "kb_p1": Vector2(-10.0, 0.0),
+						"bg": "cg_ch1_04_azure_pulse", "full_cg": true, "active": "center", "flash": true,
+						"kb_z0": 1.18, "kb_z1": 1.14, "kb_p0": Vector2(-0.005, 0.092), "kb_p1": Vector2(0.005, 0.102),
 						"text": "Before Vex can trigger the Bind-Prism, the old stone STILL HIDDEN INSIDE YOUR COAT POCKET unleashes a blinding shockwave of pale azure light! Every chandelier rings — and Vex's Rift-Anchor erupts in violent sparks!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
-						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "right", "shake": true,
-						"kb_z0": 1.03, "kb_z1": 1.11, "kb_p0": Vector2(10.0, 0.0), "kb_p1": Vector2(-24.0, -6.0),
+						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "right",
+						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(-0.008, 0.0), "kb_p1": Vector2(0.018, 0.006),
 						"text": "Tch—! Still hiding old Guildhall defense wards under the floorboards, Aldric?! Fine. My scouts are already watching the valley roads. Nothing leaves Sunmeadow without me knowing!",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.82, 0.64, 1.0),
 						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "center", "flash": true,
-						"kb_z0": 1.11, "kb_z1": 1.19, "kb_p0": Vector2(-22.0, -6.0), "kb_p1": Vector2(-42.0, -10.0),
+						"kb_z0": 1.08, "kb_z1": 1.14, "kb_p0": Vector2(0.018, 0.006), "kb_p1": Vector2(0.032, 0.010),
 						"text": "Aldric braces against the rushing wind as Vex staggers halfway backward into his collapsing portal before it snaps shut. Dust drifts down over the silent Guildhall... and Vex never once saw what was in your pocket.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.62, 0.90, 1.0),
 						"bg": "cg_ch1_06_wildkin_gather", "full_cg": true, "active": "center",
-						"kb_z0": 1.18, "kb_z1": 1.24, "kb_p0": Vector2(0.0, -76.0), "kb_p1": Vector2(0.0, -98.0),
+						"kb_z0": 1.19, "kb_z1": 1.24, "kb_p0": Vector2(0.0, 0.082), "kb_p1": Vector2(0.0, 0.094),
 						"text": "Instead of retreating to their alcove, Bramblet, Blazeling, and Finspark walk straight over to you on the rug — softly nudging your coat pocket where a faint, steady light still seeps through the cloth.",
 					},
 					{
@@ -453,7 +471,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
 						"bg": "cg_ch1_06_wildkin_gather", "full_cg": true, "active": "left",
-						"kb_z0": 1.20, "kb_z1": 1.26, "kb_p0": Vector2(0.0, -86.0), "kb_p1": Vector2(0.0, -104.0),
+						"kb_z0": 1.22, "kb_z1": 1.26, "kb_p0": Vector2(0.0, 0.088), "kb_p1": Vector2(0.0, 0.098),
 						"text": "Look at those three — they're completely drawn to its warmth after standing up to Vex. If his scouts are watching the trails beyond Sunmeadow, we need eyes out there — reach out to whichever Companion calls to you!",
 					},
 				],
@@ -564,23 +582,18 @@ func _show_beat(idx: int, default_bg: String) -> void:
 	if BACKDROPS.has(bg_key):
 		_bg_rect.texture = GameState.load_tex(str(BACKDROPS[bg_key]))
 
-	# Full-bleed 16:9 Anime CG Ken Burns camera pan/zoom!
+	# Silky sub-pixel GPU UV Ken Burns camera pan/zoom (ZERO Control pixel-snap shaking!)
 	var is_full_cg := bool(b.get("full_cg", false))
 	_kb_active = is_full_cg or b.has("kb_z0")
 	_kb_elapsed = 0.0
-	_kb_dur = float(b.get("kb_dur", 5.8))
-	_kb_zoom_from = float(b.get("kb_z0", 1.03 if is_full_cg else 1.0))
-	_kb_zoom_to = float(b.get("kb_z1", 1.10 if is_full_cg else 1.0))
+	_kb_dur = float(b.get("kb_dur", 7.2))
+	_kb_zoom_from = float(b.get("kb_z0", 1.02 if is_full_cg else 1.0))
+	_kb_zoom_to = float(b.get("kb_z1", 1.08 if is_full_cg else 1.0))
 	_kb_pan_from = b.get("kb_p0", Vector2.ZERO)
 	_kb_pan_to = b.get("kb_p1", Vector2.ZERO)
-	if _bg_rect != null:
-		_bg_rect.pivot_offset = _bg_rect.size * 0.5
-		if _kb_active:
-			_bg_rect.scale = Vector2(_kb_zoom_from, _kb_zoom_from)
-			_bg_rect.position = Vector2(-14.0, -14.0) + _kb_pan_from
-		else:
-			_bg_rect.scale = Vector2.ONE
-			_bg_rect.position = Vector2(-14.0, -14.0)
+	if _kb_shader_mat != null:
+		_kb_shader_mat.set_shader_parameter("kb_zoom", _kb_zoom_from if _kb_active else 1.0)
+		_kb_shader_mat.set_shader_parameter("kb_pan", _kb_pan_from if _kb_active else Vector2.ZERO)
 
 	var active_side: String = str(b.get("active", "center"))
 	var l_key: String = "" if is_full_cg else str(b.get("left", ""))
@@ -734,15 +747,14 @@ func _process(delta: float) -> void:
 	if int(_shown_chars) < _full_text.length():
 		_shown_chars = minf(float(_full_text.length()), _shown_chars + delta * 78.0)
 		_body_lbl.text = _full_text.substr(0, int(_shown_chars))
-	if _kb_active and _bg_rect != null:
+	if _kb_active and _kb_shader_mat != null:
 		_kb_elapsed = minf(_kb_dur, _kb_elapsed + delta)
 		var u_kb := clampf(_kb_elapsed / maxf(0.1, _kb_dur), 0.0, 1.0)
 		var ease_u := u_kb * u_kb * (3.0 - 2.0 * u_kb)
 		var cur_z := lerpf(_kb_zoom_from, _kb_zoom_to, ease_u)
 		var cur_p := _kb_pan_from.lerp(_kb_pan_to, ease_u)
-		_bg_rect.pivot_offset = _bg_rect.size * 0.5
-		_bg_rect.scale = Vector2(cur_z, cur_z)
-		_bg_rect.position = Vector2(-14.0, -14.0) + cur_p
+		_kb_shader_mat.set_shader_parameter("kb_zoom", cur_z)
+		_kb_shader_mat.set_shader_parameter("kb_pan", cur_p)
 
 	if _shake_timer > 0.0:
 		_shake_timer = maxf(0.0, _shake_timer - delta)
