@@ -164,8 +164,6 @@ var _battle_enemy: Dictionary = {}
 var _battle_active_party_idx: int = 0
 var _battle_menu_tab: String = "skills" # "skills" | "bag" | "party"
 var _battle_busy: bool = false
-var _battle_aether_charge: int = 25
-var _battle_surge_armed: bool = false
 var _battle_bonus_gold: int = 0
 var _battle_encounter_source: String = "grass"
 var _battle_p_stages: Dictionary = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
@@ -206,9 +204,6 @@ var _battle_enemy_vfx: Label
 var _battle_vfx_overlay: Control = null
 var _battle_log: Label
 var _battle_status_tag: Label
-var _battle_aether_pct: Label
-var _battle_aether_bar: ProgressBar
-var _battle_surge_btn: Button
 var _battle_center_box: Control
 var _battle_moves_box: HBoxContainer
 var _battle_prism_btn: Button
@@ -5044,60 +5039,12 @@ func _build_battle_overlay() -> void:
 	dock_h.add_theme_constant_override("separation", 12)
 	dock.add_child(dock_h)
 
-	# LEFT COLUMN: Aether Prism Resonance Gauge & Aether Surge
-	var left_card := PanelContainer.new()
-	left_card.custom_minimum_size = Vector2(206, 0)
+	# MAIN COLUMN: Clickable Elemental Skill Cards (or Satchel / Bond Team drawer)
 	var card_st := _make_panel_style(Color(0.05, 0.09, 0.16, 0.96), Color(0.78, 0.64, 0.35, 0.58), 12, 1)
 	card_st.content_margin_left = 10; card_st.content_margin_right = 10; card_st.content_margin_top = 8; card_st.content_margin_bottom = 8
-	left_card.add_theme_stylebox_override("panel", card_st)
-	dock_h.add_child(left_card)
-
-	var lv := VBoxContainer.new()
-	lv.alignment = BoxContainer.ALIGNMENT_CENTER
-	lv.add_theme_constant_override("separation", 6)
-	left_card.add_child(lv)
-
-	var a_row := HBoxContainer.new()
-	a_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	a_row.add_theme_constant_override("separation", 10)
-	lv.add_child(a_row)
-	var a_icon := TextureRect.new()
-	a_icon.custom_minimum_size = Vector2(36, 36)
-	a_icon.texture = GameState.load_tex("res://assets/sprites/aether-prism.png")
-	a_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	a_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	a_row.add_child(a_icon)
-	var a_txt_v := VBoxContainer.new()
-	a_txt_v.add_theme_constant_override("separation", 1)
-	a_row.add_child(a_txt_v)
-	_battle_aether_pct = Label.new()
-	_battle_aether_pct.text = "25%"
-	_battle_aether_pct.add_theme_font_size_override("font_size", 15)
-	_battle_aether_pct.add_theme_color_override("font_color", Color(0.74, 0.91, 1.0))
-	a_txt_v.add_child(_battle_aether_pct)
-	var a_lbl := Label.new()
-	a_lbl.text = "AETHER RESONANCE"
-	a_lbl.add_theme_font_size_override("font_size", 10)
-	a_lbl.add_theme_color_override("font_color", Color(0.85, 0.74, 0.48))
-	a_txt_v.add_child(a_lbl)
-
-	_battle_aether_bar = ProgressBar.new()
-	_battle_aether_bar.custom_minimum_size = Vector2(0, 7)
-	_battle_aether_bar.max_value = 100.0
-	_battle_aether_bar.show_percentage = false
-	_style_bar(_battle_aether_bar, Color(0.22, 0.74, 0.97))
-	lv.add_child(_battle_aether_bar)
-
-	_battle_surge_btn = _make_btn("★ Aether Surge", Color(0.14, 0.18, 0.26))
-	_battle_surge_btn.custom_minimum_size = Vector2(0, 32)
-	_battle_surge_btn.add_theme_font_size_override("font_size", 12)
-	_battle_surge_btn.pressed.connect(_battle_toggle_surge)
-	lv.add_child(_battle_surge_btn)
-
-	# CENTER COLUMN: Clickable Elemental Skill Cards (or Satchel / Bond Team drawer)
 	var center_card := PanelContainer.new()
 	center_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center_card.add_theme_stylebox_override("panel", card_st.duplicate())
+	center_card.add_theme_stylebox_override("panel", card_st)
 	dock_h.add_child(center_card)
 
 	_battle_center_box = VBoxContainer.new()
@@ -5108,13 +5055,13 @@ func _build_battle_overlay() -> void:
 	_battle_moves_box = HBoxContainer.new()
 	_battle_moves_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_battle_moves_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_battle_moves_box.add_theme_constant_override("separation", 8)
+	_battle_moves_box.add_theme_constant_override("separation", 10)
 	_battle_center_box.add_child(_battle_moves_box)
 
 	# RIGHT COLUMN: 2x2 Ornate Dark-Gold Utility Grid
 	var right_grid := GridContainer.new()
 	right_grid.columns = 2
-	right_grid.custom_minimum_size = Vector2(252, 0)
+	right_grid.custom_minimum_size = Vector2(280, 0)
 	right_grid.add_theme_constant_override("h_separation", 8)
 	right_grid.add_theme_constant_override("v_separation", 8)
 	dock_h.add_child(right_grid)
@@ -5201,8 +5148,6 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_pending_moves.clear()
 	_battle_menu_tab = "skills"
 	_battle_busy = false
-	_battle_aether_charge = 25
-	_battle_surge_armed = false
 	_battle_prism_state = "none"
 	_battle_p_lunge = 0.0
 	_battle_e_lunge = 0.0
@@ -5239,20 +5184,6 @@ func _battle_stage_center(is_enemy: bool) -> Vector2:
 		return st.position + st.size * Vector2(0.5, 0.44)
 	var sz := _battle_arena_stage.size if _battle_arena_stage != null else Vector2(1280, 580)
 	return Vector2(sz.x * (0.80 if is_enemy else 0.20), sz.y * 0.62)
-
-func _battle_toggle_surge() -> void:
-	if _battle_busy or _battle_aether_charge < 100:
-		return
-	_battle_surge_armed = not _battle_surge_armed
-	if _battle_surge_armed:
-		AudioManager.move_cast("buff")
-		if _battle_vfx_overlay != null:
-			_battle_vfx_overlay.play_move("buff", "Aether", _battle_stage_center(false), _battle_stage_center(false), true, 0.48)
-		_battle_log.text = "★ Aether Surge armed! Pick a skill (1.5× DMG) or Cast Prism (+45% catch)!"
-	else:
-		AudioManager.blip()
-		_battle_log.text = "Aether Surge standing by. Choose %s's skill." % GameState.party[_battle_active_party_idx]["name"]
-	_refresh_battle_ui()
 
 func _refresh_battle_ui() -> void:
 	if not _battle_active or GameState.party.is_empty():
@@ -5326,23 +5257,6 @@ func _refresh_battle_ui() -> void:
 	var e_sc := 0.74 if (e_sp_id in GameState.TINY_BATTLE_SPECIES) else 0.96
 	_battle_enemy_sprite.scale = Vector2(e_sc, e_sc)
 
-	# Aether Resonance & Surge
-	_battle_aether_pct.text = "%d%%" % _battle_aether_charge
-	_battle_aether_bar.value = float(_battle_aether_charge)
-	var surge_ready := _battle_aether_charge >= 100
-	_style_bar(_battle_aether_bar, Color(0.98, 0.78, 0.20) if surge_ready else Color(0.22, 0.74, 0.97))
-	_battle_surge_btn.disabled = _battle_busy or not surge_ready
-	_battle_surge_btn.text = "★ Surge Armed!" if _battle_surge_armed else "★ Aether Surge"
-	if _battle_surge_armed:
-		_battle_surge_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.98, 0.80, 0.22), Color(1, 1, 1), 8, 2))
-		_battle_surge_btn.add_theme_color_override("font_color", Color(0.08, 0.08, 0.12))
-	elif surge_ready:
-		_battle_surge_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.78, 0.58, 0.20), Color(0.98, 0.88, 0.52), 8, 2))
-		_battle_surge_btn.add_theme_color_override("font_color", Color(0.08, 0.08, 0.12))
-	else:
-		_battle_surge_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.10, 0.14, 0.22), Color(0.26, 0.32, 0.42), 8, 1))
-		_battle_surge_btn.add_theme_color_override("font_color", Color(0.55, 0.62, 0.72))
-
 	# Utility buttons
 	var prism_cnt := int(GameState.inventory.get("aether_prism", 0))
 	_battle_prism_btn.text = "◆ Locked (Duel)" if _battle_is_trainer else ("◆ Cast Prism (%d)" % prism_cnt)
@@ -5401,9 +5315,9 @@ func _refresh_battle_ui() -> void:
 			btn.disabled = _battle_busy or (uses_left <= 0 and any_usable)
 			btn.text = "%s%s\n%s" % [str(m_dict["name"]), top_tag, sub_line]
 			btn.tooltip_text = str(m_dict.get("desc", ""))
-			btn.add_theme_font_size_override("font_size", 11 if compact_mv else 12)
+			btn.add_theme_font_size_override("font_size", 12)
 			btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.72) if is_sig else Color(1.0, 1.0, 1.0))
-			var bdr_c: Color = Color(0.98, 0.84, 0.26) if (_battle_surge_armed or is_sig) else mc["border"]
+			var bdr_c: Color = Color(0.98, 0.84, 0.26) if is_sig else mc["border"]
 			btn.add_theme_stylebox_override("normal", _make_panel_style(mc["bg"], bdr_c, 10, 3 if is_sig else 2))
 			btn.add_theme_stylebox_override("hover", _make_panel_style(mc["bg"].lightened(0.14), Color(1.0, 0.95, 0.72), 10, 2))
 			btn.add_theme_stylebox_override("pressed", _make_panel_style(mc["bg"].darkened(0.15), bdr_c, 10, 2))
@@ -5430,15 +5344,13 @@ func _refresh_battle_ui() -> void:
 				var hamt := int(hmeta.get("heal", 0))
 				var pp_amt := int(hmeta.get("pp_restore", 0))
 				var is_full_p := bool(hmeta.get("full_party_heal", false))
-				var has_bf := not str(hmeta.get("buff_type", "")).is_empty()
 				var sub_parts: Array[String] = []
 				if is_full_p:
 					sub_parts.append("Full Party")
 				else:
 					if hamt > 0: sub_parts.append("+%d HP" % hamt)
 					if pp_amt > 0: sub_parts.append("Full Uses" if pp_amt >= 99 else "+%d Uses" % pp_amt)
-					if has_bf: sub_parts.append("+Surge")
-				var sub_s := " ".join(sub_parts) if not sub_parts.is_empty() else "+45% Surge"
+				var sub_s := " ".join(sub_parts) if not sub_parts.is_empty() else "Restorative"
 				var cap_id := hid
 				var cap_amt := hamt
 				var cap_full := is_full_p
@@ -5579,10 +5491,6 @@ func _battle_player_attack_slot(slot_idx: int) -> void:
 	_battle_busy = true
 	var p_slot: Dictionary = p_moves[slot_idx]
 	var p_def := GameState.get_move_def(str(p_slot.get("move_id", "tackle")))
-	var used_surge := _battle_surge_armed
-	if used_surge:
-		_battle_surge_armed = false
-		_battle_aether_charge = 0
 
 	var e_slot: Dictionary = _battle_pick_enemy_move_slot()
 	var e_def := GameState.get_move_def(str(e_slot.get("move_id", "tackle")))
@@ -5598,17 +5506,17 @@ func _battle_player_attack_slot(slot_idx: int) -> void:
 		player_first = (p_spd > e_spd) or (is_equal_approx(p_spd, e_spd) and randf() < 0.55)
 
 	if player_first:
-		var ended := await _battle_execute_single_move(true, p_slot, used_surge)
+		var ended := await _battle_execute_single_move(true, p_slot)
 		if ended or not _battle_active:
 			return
-		var ended2 := await _battle_execute_single_move(false, e_slot, false)
+		var ended2 := await _battle_execute_single_move(false, e_slot)
 		if ended2 or not _battle_active:
 			return
 	else:
-		var ended := await _battle_execute_single_move(false, e_slot, false)
+		var ended := await _battle_execute_single_move(false, e_slot)
 		if ended or not _battle_active:
 			return
-		var ended2 := await _battle_execute_single_move(true, p_slot, used_surge)
+		var ended2 := await _battle_execute_single_move(true, p_slot)
 		if ended2 or not _battle_active:
 			return
 
@@ -5620,7 +5528,7 @@ func _battle_player_attack_slot(slot_idx: int) -> void:
 	_battle_log.text = "What will %s do?" % cur_pwk["name"]
 	_refresh_battle_ui()
 
-func _battle_execute_single_move(is_player: bool, move_slot: Dictionary, used_surge: bool) -> bool:
+func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool:
 	if not _battle_active:
 		return true
 	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
@@ -5670,10 +5578,10 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary, used_su
 			_battle_p_lunge = 0.55 if not is_self_target else 0.0
 		else:
 			_battle_e_lunge = 0.55 if not is_self_target else 0.0
-		_battle_log.text = ("★ AETHER SURGE! %s used %s!" if used_surge else "%s used %s!") % [atk_name, mv_name]
+		_battle_log.text = "%s used %s!" % [atk_name, mv_name]
 		AudioManager.move_cast(vfx_type)
 		if _battle_vfx_overlay != null:
-			_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, vfx_dest, used_surge, 0.58)
+			_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, vfx_dest, false, 0.58)
 		_refresh_battle_ui()
 		await get_tree().create_timer(0.32).timeout
 		if not _battle_active: return true
@@ -5689,14 +5597,12 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary, used_su
 		var notes: Array[String] = []
 		var flash_tags: Array[String] = []
 		var flash_on_enemy := (is_player and not is_self_target) or ((not is_player) and is_self_target)
-		var surge_bonus := 1 if used_surge else 0
 
 		for sc_key in ["stat_change", "stat_change2"]:
 			if m_dict.has(sc_key) and typeof(m_dict[sc_key]) == TYPE_DICTIONARY:
 				var sc: Dictionary = m_dict[sc_key]
 				var st_stat := str(sc.get("stat", "atk"))
-				var raw_d := int(sc.get("stages", 0))
-				var delta := raw_d + (surge_bonus if raw_d > 0 else (-surge_bonus if raw_d < 0 else 0))
+				var delta := int(sc.get("stages", 0))
 				var tgt_self := str(sc.get("target", "target")) == "self"
 				var target_stages: Dictionary = atk_stages if tgt_self else def_stages
 				var who_n := atk_name if tgt_self else def_name
@@ -5720,8 +5626,6 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary, used_su
 				elif st_ch >= 0.99:
 					notes.append("%s is already %s!" % [def_name, str(defender["status"])])
 
-		if is_player and not used_surge:
-			_battle_aether_charge = mini(100, _battle_aether_charge + 18)
 		var badge_col := Color(0.45, 0.96, 0.65) if is_self_target else Color(0.98, 0.72, 0.34)
 		if not flash_tags.is_empty():
 			_battle_flash_vfx(flash_on_enemy, " ".join(flash_tags), badge_col)
@@ -5733,16 +5637,16 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary, used_su
 	# --- PHYSICAL & SPIRIT ATTACKING MOVES ---
 	var atk_s := int(atk_stages.get("atk" if mv_cat == "Physical" else "spi", 0))
 	var def_s := int(def_stages.get("def" if mv_cat == "Physical" else "res", 0))
-	var res := GameState.compute_wildkin_damage(attacker, defender, m_dict, atk_s, def_s, used_surge)
+	var res := GameState.compute_wildkin_damage(attacker, defender, m_dict, atk_s, def_s, false)
 
-	_battle_log.text = ("★ AETHER SURGE! %s unleashed supercharged %s!" if used_surge else "%s used %s!") % [atk_name, mv_name]
+	_battle_log.text = "%s used %s!" % [atk_name, mv_name]
 	if is_player:
 		_battle_p_lunge = 1.0
 	else:
 		_battle_e_lunge = 1.0
 	AudioManager.move_cast(vfx_type)
 	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, to_pt, used_surge, 0.58)
+		_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, to_pt, false, 0.58)
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.28).timeout
 	if not _battle_active: return true
@@ -5761,15 +5665,12 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary, used_su
 	defender["hp"] = maxi(0, int(defender["hp"]) - dmg)
 	if is_player:
 		_battle_e_hit = 1.0
-		if used_surge or eff > 1.1 or is_crit:
+		if eff > 1.1 or is_crit:
 			_battle_shake_t = 0.28
-		if not used_surge:
-			_battle_aether_charge = mini(100, _battle_aether_charge + 25)
 	else:
 		_battle_p_hit = 1.0
 		if eff > 1.1 or is_crit:
 			_battle_shake_t = 0.24
-		_battle_aether_charge = mini(100, _battle_aether_charge + 15)
 
 	AudioManager.hit(eff > 1.1 or is_crit, vfx_type)
 	var vfx_txt := "-%d SUPER!" % dmg if eff > 1.1 else ("-%d CRIT!" % dmg if is_crit else "-%d" % dmg)
@@ -6061,10 +5962,6 @@ func _battle_throw_prism() -> void:
 		return
 	_battle_busy = true
 	_battle_menu_tab = "skills"
-	var used_surge := _battle_surge_armed
-	if used_surge:
-		_battle_surge_armed = false
-		_battle_aether_charge = 0
 	_battle_log.text = "Cast an Aether Prism at wild %s..." % _battle_enemy["name"]
 	AudioManager.move_cast("beam")
 	if _battle_vfx_overlay != null:
@@ -6086,7 +5983,7 @@ func _battle_throw_prism() -> void:
 	var e_st := str(_battle_enemy.get("status", "None"))
 	var st_mult := 1.65 if (e_st == "Drowsy" or e_st == "Chilled") else (1.35 if (e_st == "Scorched" or e_st == "Toxified") else 1.0)
 	var sp_cr := float(GameState.SPECIES_DB.get(str(_battle_enemy["species_id"]), {}).get("catch_rate", 0.55))
-	var chance := clampf((0.26 + sp_cr * 0.25 + (1.0 - hp_ratio) * 0.46) * st_mult + (0.45 if used_surge else 0.0), 0.22, 0.96)
+	var chance := clampf((0.26 + sp_cr * 0.25 + (1.0 - hp_ratio) * 0.46) * st_mult, 0.22, 0.96)
 	if randf() < chance:
 		_battle_prism_state = "caught"
 		AudioManager.capture_success()
@@ -6128,7 +6025,6 @@ func _battle_use_heal_item(item_id: String, amt: int, target_idx: int = -1) -> v
 	var pwk: Dictionary = GameState.party[t_idx]
 	GameState.normalize_wildkin(pwk)
 	var is_full_p := bool(meta.get("full_party_heal", false))
-	var has_bf := not str(meta.get("buff_type", "")).is_empty()
 	var pp_amt := int(meta.get("pp_restore", 0))
 	var needs_pp := false
 	if pp_amt > 0:
@@ -6136,7 +6032,7 @@ func _battle_use_heal_item(item_id: String, amt: int, target_idx: int = -1) -> v
 			if int(ms.get("uses", 0)) < int(ms.get("max_uses", 30)):
 				needs_pp = true
 				break
-	if not is_full_p and not has_bf and not needs_pp and int(pwk["hp"]) >= int(pwk["max_hp"]):
+	if not is_full_p and not needs_pp and int(pwk["hp"]) >= int(pwk["max_hp"]):
 		_battle_log.text = "%s is already at full HP%s!" % [str(pwk["name"]), " & Move Uses" if pp_amt > 0 else ""]
 		return
 	if not GameState.consume_item(item_id, 1):
@@ -6156,27 +6052,20 @@ func _battle_use_heal_item(item_id: String, amt: int, target_idx: int = -1) -> v
 			gained = int(pwk["hp"]) - before
 		if pp_amt > 0:
 			pp_recharged = GameState.restore_wildkin_move_uses(pwk, pp_amt)
-	var surge_add := 0
-	if has_bf:
-		surge_add = 50 if amt <= 0 else 35
-		_battle_aether_charge = mini(100, _battle_aether_charge + surge_add)
 	AudioManager.heal()
 	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_move("buff", "Aether" if (pp_amt > 0 or (has_bf and amt <= 0)) else "Verdant", _battle_stage_center(false), _battle_stage_center(false), has_bf or pp_amt > 0, 0.52)
+		_battle_vfx_overlay.play_move("buff", "Aether" if pp_amt > 0 else "Verdant", _battle_stage_center(false), _battle_stage_center(false), pp_amt > 0, 0.52)
 	if is_full_p:
 		_battle_flash_vfx(false, "FULL RESTORE!", Color(0.40, 0.98, 0.64))
-		_battle_log.text = "Shared %s — your entire Bond Team was fully restored%s!" % [str(meta.get("name", "Feast")), (" (+%d%% Aether Surge)" % surge_add) if surge_add > 0 else ""]
+		_battle_log.text = "Shared %s — your entire Bond Team was fully restored!" % str(meta.get("name", "Feast"))
 	elif pp_recharged > 0 and gained <= 0:
 		if t_idx == _battle_active_party_idx:
 			_battle_flash_vfx(false, "USES RECHARGED!", Color(0.76, 0.56, 1.0))
-		_battle_log.text = "Used %s on %s — recharged move uses%s!" % [str(meta.get("name", "Dew")), pwk["name"], (" • +%d%% Surge" % surge_add) if surge_add > 0 else ""]
-	elif amt <= 0 and surge_add > 0:
-		_battle_flash_vfx(false, "+%d%% SURGE!" % surge_add, Color(0.38, 0.88, 1.0))
-		_battle_log.text = "%s drank %s — Aether Resonance surged by +%d%%!" % [pwk["name"], str(meta.get("name", "Elixir")), surge_add]
+		_battle_log.text = "Used %s on %s — recharged move uses!" % [str(meta.get("name", "Dew")), pwk["name"]]
 	else:
 		if t_idx == _battle_active_party_idx:
 			_battle_flash_vfx(false, "+%d HP%s" % [gained, " +USES" if pp_recharged > 0 else ""], Color(0.34, 0.94, 0.56))
-		_battle_log.text = "Used %s on %s (+%d HP%s%s)!" % [str(meta.get("name", "Meal")), pwk["name"], gained, (" • Uses Recharged" if pp_recharged > 0 else ""), (" • +%d%% Surge" % surge_add) if surge_add > 0 else ""]
+		_battle_log.text = "Used %s on %s (+%d HP%s)!" % [str(meta.get("name", "Meal")), pwk["name"], gained, (" • Uses Recharged" if pp_recharged > 0 else "")]
 	GameState.save_game()
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.65).timeout
@@ -6215,7 +6104,7 @@ func _battle_enemy_turn() -> void:
 	if not _battle_active:
 		return
 	var e_slot: Dictionary = _battle_pick_enemy_move_slot()
-	var ended := await _battle_execute_single_move(false, e_slot, false)
+	var ended := await _battle_execute_single_move(false, e_slot)
 	if ended or not _battle_active:
 		return
 	var status_ended := await _battle_end_of_round_status()
@@ -6293,8 +6182,6 @@ func _process(delta: float) -> void:
 		_battle_enemy_sprite.position = Vector2(e_dx, bob_e)
 		if _battle_p_hit > 0.05:
 			_battle_player_sprite.modulate = Color(1.0, 0.55, 0.55, 1.0)
-		elif _battle_surge_armed:
-			_battle_player_sprite.modulate = Color(1.18, 1.12, 0.85, 1.0)
 		else:
 			_battle_player_sprite.modulate = Color(1, 1, 1, 1)
 		if _battle_e_hit > 0.05:
