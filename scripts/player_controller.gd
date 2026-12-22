@@ -2201,10 +2201,10 @@ func _update_follower(delta: float) -> void:
 			fdir = "down" if diff.z > 0.0 else "up"
 		_follower_dir = fdir
 		# Slightly calmer North/South stride & gentle tail wag matching East/West restraint!
-		var stride_len := 1.65 if fdir == "up" else 1.38
+		var stride_len := 1.42 if (fdir == "up" or fdir == "down") else 1.38
 		_follower_walk_phase = fposmod(_follower_walk_phase + (step_dist / stride_len) * 4.0, 4.0)
-		_follower_tail_phase = fposmod(_follower_tail_phase + delta * 7.2 + step_dist * 3.0, TAU * 10.0)
-		var target_amp := 1.08 if (fdir == "left" or fdir == "right") else (0.55 if fdir == "down" else 0.38)
+		_follower_tail_phase = fposmod(_follower_tail_phase + delta * 7.6 + step_dist * 3.0, TAU * 10.0)
+		var target_amp := 1.08
 		_follower_tail_amp = lerpf(_follower_tail_amp, target_amp, clampf(delta * 10.0, 0.0, 1.0))
 		_follower_sprite.rotation_degrees.z = lerpf(_follower_sprite.rotation_degrees.z, 0.0, clampf(delta * 12.0, 0.0, 1.0))
 		_follower_sprite.scale = _follower_sprite.scale.lerp(Vector3.ONE, clampf(delta * 12.0, 0.0, 1.0))
@@ -2223,8 +2223,8 @@ func _update_follower(delta: float) -> void:
 			_wk_stand_idle_time += delta
 		if _wk_stand_idle_time < 5.0:
 			_wk_idle_state = "calm"
-			_follower_tail_phase = fposmod(_follower_tail_phase + delta * 2.8, TAU * 10.0)
-			_follower_tail_amp = lerpf(_follower_tail_amp, 0.42, clampf(delta * 6.0, 0.0, 1.0))
+			_follower_tail_phase = fposmod(_follower_tail_phase + delta * 3.2, TAU * 10.0)
+			_follower_tail_amp = lerpf(_follower_tail_amp, 0.56, clampf(delta * 6.0, 0.0, 1.0))
 			var breath := sin(Time.get_ticks_msec() * 0.0032)
 			_follower_sprite.position.y = lerpf(_follower_sprite.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
 			_follower_sprite.rotation_degrees.z = lerpf(_follower_sprite.rotation_degrees.z, breath * 0.65, clampf(delta * 6.0, 0.0, 1.0))
