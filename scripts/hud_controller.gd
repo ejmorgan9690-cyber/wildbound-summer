@@ -168,6 +168,9 @@ var _battle_aether_charge: int = 25
 var _battle_surge_armed: bool = false
 var _battle_bonus_gold: int = 0
 var _battle_encounter_source: String = "grass"
+var _battle_p_stages: Dictionary = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+var _battle_e_stages: Dictionary = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+var _battle_pending_moves: Array[String] = []
 var _battle_prism_state: String = "none" # "none" | "shaking" | "caught"
 var _battle_anim_t: float = 0.0
 var _battle_p_lunge: float = 0.0
@@ -1888,6 +1891,7 @@ func open_party_modal() -> void:
 		return
 	for i in range(GameState.party.size()):
 		var wk: Dictionary = GameState.party[i]
+		GameState.normalize_wildkin(wk)
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), Color(0.65, 0.52, 0.30), 8, 1))
 		_window_body.add_child(card)
@@ -1908,8 +1912,8 @@ func open_party_modal() -> void:
 		row.add_child(info)
 		var lead_tag := "  [LEAD FOLLOWER]" if i == 0 else ""
 		var t1 := Label.new()
-		t1.text = "%s  Lv.%d  (%s)%s" % [wk["name"], int(wk["level"]), wk["type"], lead_tag]
-		t1.add_theme_font_size_override("font_size", 16)
+		t1.text = "%s  Lv.%d  (%s)  •  XP %d/%d%s" % [wk["name"], int(wk["level"]), wk["type"], int(wk.get("xp", 0)), int(wk.get("next_xp", 64)), lead_tag]
+		t1.add_theme_font_size_override("font_size", 15)
 		t1.add_theme_color_override("font_color", Color(1.0, 0.92, 0.64))
 		info.add_child(t1)
 
@@ -1918,9 +1922,22 @@ func open_party_modal() -> void:
 		if not held_id.is_empty() and GameState.ITEMS_DB.has(held_id):
 			held_str = "%s (+%d HP auto)" % [str(GameState.ITEMS_DB[held_id]["name"]), int(GameState.ITEMS_DB[held_id].get("heal", 18))]
 		var t2 := Label.new()
-		t2.text = "HP: %d/%d  |  ATK %d  DEF %d  SPD %d  |  Held: %s" % [int(wk["hp"]), int(wk["max_hp"]), int(wk["atk"]), int(wk["def"]), int(wk["spd"]), held_str]
-		t2.add_theme_font_size_override("font_size", 13)
+		t2.text = "HP %d/%d | ATK %d DEF %d SPI %d RES %d SPD %d | Held: %s" % [
+			int(wk["hp"]), int(wk["max_hp"]), int(wk["atk"]), int(wk["def"]),
+			int(wk.get("spi", wk["atk"])), int(wk.get("res", wk["def"])), int(wk["spd"]), held_str
+		]
+		t2.add_theme_font_size_override("font_size", 12)
 		info.add_child(t2)
+
+		var mv_names: Array[String] = []
+		for ms in wk.get("moves", []):
+			var md: Dictionary = GameState.get_move_def(str(ms.get("move_id", "tackle")))
+			mv_names.append("%s (%d/%d)" % [str(md["name"]), int(ms.get("uses", 0)), int(ms.get("max_uses", 30))])
+		var t3 := Label.new()
+		t3.text = "Moves: %s" % (", ".join(mv_names) if not mv_names.is_empty() else "None")
+		t3.add_theme_font_size_override("font_size", 11)
+		t3.add_theme_color_override("font_color", Color(0.76, 0.88, 0.98))
+		info.add_child(t3)
 
 		var idx := i
 		var btns_v := VBoxContainer.new()
@@ -5134,12 +5151,15 @@ func _build_battle_overlay() -> void:
 	_battle_run_btn.pressed.connect(_battle_retreat)
 	right_grid.add_child(_battle_run_btn)
 
-	# Level-Up Celebration Popup inside Battle View
+	# Level-Up & Move-Learn Celebration Popup inside Battle View
 	_battle_lvl_popup = PanelContainer.new()
 	_battle_lvl_popup.set_anchors_preset(Control.PRESET_CENTER)
-	_battle_lvl_popup.offset_left = -210; _battle_lvl_popup.offset_right = 210
-	_battle_lvl_popup.offset_top = -150; _battle_lvl_popup.offset_bottom = 150
-	_battle_lvl_popup.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.12, 0.22, 0.98), Color(0.98, 0.78, 0.24), 16, 3))
+	_battle_lvl_popup.offset_left = -265; _battle_lvl_popup.offset_right = 265
+	_battle_lvl_popup.offset_top = -195; _battle_lvl_popup.offset_bottom = 195
+	var lvl_st := _make_panel_style(Color(0.08, 0.12, 0.22, 0.98), Color(0.98, 0.78, 0.24), 16, 3)
+	lvl_st.content_margin_left = 20; lvl_st.content_margin_right = 20
+	lvl_st.content_margin_top = 16; lvl_st.content_margin_bottom = 16
+	_battle_lvl_popup.add_theme_stylebox_override("panel", lvl_st)
 	_battle_lvl_popup.visible = false
 	_battle_panel.add_child(_battle_lvl_popup)
 	_battle_lvl_body = VBoxContainer.new()
@@ -5174,7 +5194,11 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_encounter_source = encounter_source
 	_battle_on_complete = on_complete
 	_battle_active_party_idx = first_alive
+	GameState.normalize_wildkin(GameState.party[_battle_active_party_idx])
 	_battle_enemy = GameState.create_wildkin(species_id, level)
+	_battle_p_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+	_battle_e_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+	_battle_pending_moves.clear()
 	_battle_menu_tab = "skills"
 	_battle_busy = false
 	_battle_aether_charge = 25
@@ -5246,7 +5270,8 @@ func _refresh_battle_ui() -> void:
 	_battle_player_name.text = str(pwk["name"]).to_upper()
 	_battle_player_lvl.text = "Lv.%d" % int(pwk["level"])
 	var p_ec := _elem_colors(str(pwk["type"]))
-	_battle_player_elem.text = " [%s] " % str(pwk["type"]).to_upper()
+	var p_st_tag := _format_battle_badges(pwk, _battle_p_stages)
+	_battle_player_elem.text = " [%s]%s " % [str(pwk["type"]).to_upper(), p_st_tag]
 	_battle_player_elem.add_theme_color_override("font_color", p_ec["border"])
 	var p_ratio := float(pwk["hp"]) / maxf(1.0, float(pwk["max_hp"]))
 	_battle_player_hp.max_value = float(pwk["max_hp"])
@@ -5280,7 +5305,8 @@ func _refresh_battle_ui() -> void:
 	_battle_enemy_name.text = str(_battle_enemy["name"]).to_upper()
 	_battle_enemy_lvl.text = "Lv.%d" % int(_battle_enemy["level"])
 	var e_ec := _elem_colors(str(_battle_enemy["type"]))
-	_battle_enemy_elem.text = " [%s] " % str(_battle_enemy["type"]).to_upper()
+	var e_st_tag := _format_battle_badges(_battle_enemy, _battle_e_stages)
+	_battle_enemy_elem.text = " [%s]%s " % [str(_battle_enemy["type"]).to_upper(), e_st_tag]
 	_battle_enemy_elem.add_theme_color_override("font_color", e_ec["border"])
 	_battle_enemy_elem_sub.text = ("%s's Partner • %s Element" % [_battle_trainer_name, str(_battle_enemy["type"])]) if _battle_is_trainer else ("Wild • %s Element" % str(_battle_enemy["type"]))
 	var e_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
@@ -5331,24 +5357,52 @@ func _refresh_battle_ui() -> void:
 		c.queue_free()
 
 	if _battle_menu_tab == "skills":
-		var moves: Array = GameState.SPECIES_DB[p_sp_id]["moves"]
-		for mv in moves:
-			var m_dict: Dictionary = mv
-			var mc := _elem_colors(str(m_dict["type"]))
-			var mult := GameState.type_multiplier(str(m_dict["type"]), str(_battle_enemy["type"]))
-			var eff_tag := "  [2×]" if mult > 1.1 else ("  [½×]" if mult < 0.9 else "")
+		GameState.normalize_wildkin(pwk)
+		var move_slots: Array = pwk.get("moves", [])
+		var any_usable := false
+		for ms in move_slots:
+			if int(ms.get("uses", 0)) > 0:
+				any_usable = true
+				break
+		for m_idx in range(move_slots.size()):
+			var slot: Dictionary = move_slots[m_idx]
+			var mid := str(slot.get("move_id", "tackle"))
+			var m_dict: Dictionary = GameState.get_move_def(mid)
+			var m_type := str(m_dict.get("type", "Normal"))
+			var m_cat := str(m_dict.get("category", "Physical"))
+			var m_pwr := int(m_dict.get("power", 0))
+			var uses_left := int(slot.get("uses", 0))
+			var max_u := int(slot.get("max_uses", int(m_dict.get("max_uses", 30))))
+			var mc := _elem_colors(m_type)
+			var top_tag := ""
+			if m_cat == "Support":
+				top_tag = "  [SUP]"
+			else:
+				var mult := GameState.type_multiplier(m_type, str(_battle_enemy["type"]))
+				if mult > 1.1: top_tag = "  [2×]"
+				elif mult < 0.9: top_tag = "  [½×]"
+				if int(m_dict.get("priority", 0)) > 0:
+					top_tag += " [1ST]"
+			var sub_line := ""
+			if m_cat == "Support":
+				sub_line = "%s • %s • %d/%d" % [m_type, _short_support_tag(m_dict), uses_left, max_u]
+			else:
+				var cat_s := "PHY" if m_cat == "Physical" else "SPI"
+				sub_line = "%s %s • %d PWR • %d/%d" % [m_type, cat_s, m_pwr, uses_left, max_u]
 			var btn := Button.new()
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			btn.disabled = _battle_busy
-			btn.text = "%s%s\n%s • %d PWR" % [str(m_dict["name"]), eff_tag, str(m_dict["type"]), int(m_dict["power"])]
-			btn.add_theme_font_size_override("font_size", 13)
+			btn.disabled = _battle_busy or (uses_left <= 0 and any_usable)
+			btn.text = "%s%s\n%s" % [str(m_dict["name"]), top_tag, sub_line]
+			btn.tooltip_text = str(m_dict.get("desc", ""))
+			btn.add_theme_font_size_override("font_size", 12)
 			btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
 			var bdr_c: Color = Color(0.98, 0.84, 0.26) if _battle_surge_armed else mc["border"]
 			btn.add_theme_stylebox_override("normal", _make_panel_style(mc["bg"], bdr_c, 10, 2))
 			btn.add_theme_stylebox_override("hover", _make_panel_style(mc["bg"].lightened(0.14), Color(1.0, 0.95, 0.72), 10, 2))
 			btn.add_theme_stylebox_override("pressed", _make_panel_style(mc["bg"].darkened(0.15), bdr_c, 10, 2))
-			btn.pressed.connect(func(): _battle_player_attack(m_dict))
+			var cap_idx := m_idx
+			btn.pressed.connect(func(): _battle_player_attack_slot(cap_idx))
 			_battle_moves_box.add_child(btn)
 	elif _battle_menu_tab == "bag":
 		var bag_items: Array[Dictionary] = [
@@ -5427,58 +5481,399 @@ func _battle_flash_vfx(is_enemy: bool, txt: String, col: Color) -> void:
 	if is_instance_valid(lbl):
 		lbl.visible = false
 
-func _battle_player_attack(mv: Dictionary) -> void:
+func _stat_label_upper(stat: String) -> String:
+	match stat:
+		"atk": return "ATK"
+		"def": return "DEF"
+		"spi": return "SPI"
+		"res": return "RES"
+		"spd": return "SPD"
+		_: return stat.to_upper()
+
+func _format_battle_badges(wk: Dictionary, stages: Dictionary) -> String:
+	var parts: Array[String] = []
+	var st := str(wk.get("status", "None"))
+	if not st.is_empty() and st != "None":
+		parts.append("[%s]" % st.to_upper())
+	for k in ["atk", "def", "spi", "res", "spd"]:
+		var sv := int(stages.get(k, 0))
+		if sv != 0:
+			parts.append("%s%s%d" % [_stat_label_upper(k), "+" if sv > 0 else "", sv])
+	if parts.is_empty():
+		return ""
+	return " " + " ".join(parts)
+
+func _short_support_tag(m_dict: Dictionary) -> String:
+	var parts: Array[String] = []
+	if m_dict.has("stat_change") and typeof(m_dict["stat_change"]) == TYPE_DICTIONARY:
+		var sc: Dictionary = m_dict["stat_change"]
+		var d := int(sc.get("stages", 0))
+		parts.append("%s %s%d" % [_stat_label_upper(str(sc.get("stat", "atk"))), "+" if d > 0 else "", d])
+	if m_dict.has("stat_change2") and typeof(m_dict["stat_change2"]) == TYPE_DICTIONARY:
+		var sc2: Dictionary = m_dict["stat_change2"]
+		var d2 := int(sc2.get("stages", 0))
+		parts.append("%s %s%d" % [_stat_label_upper(str(sc2.get("stat", "atk"))), "+" if d2 > 0 else "", d2])
+	if m_dict.has("status_effect") and typeof(m_dict["status_effect"]) == TYPE_DICTIONARY:
+		var se: Dictionary = m_dict["status_effect"]
+		var st_n := str(se.get("type", se.get("status", "Status")))
+		var ch := float(se.get("chance", 1.0))
+		parts.append("%s %d%%" % [st_n.to_upper(), int(round(ch * 100.0))] if ch < 0.99 else st_n.to_upper())
+	return " / ".join(parts) if not parts.is_empty() else "Support"
+
+func _effective_battle_speed(wk: Dictionary, stages: Dictionary) -> float:
+	var s := clampi(int(stages.get("spd", 0)), -6, 6)
+	var mult := (2.0 + float(s)) / 2.0 if s >= 0 else 2.0 / (2.0 - float(s))
+	var chill := 0.65 if str(wk.get("status", "None")) == "Chilled" else 1.0
+	return float(int(wk.get("spd", 10))) * mult * chill
+
+func _apply_stat_stage(stages: Dictionary, stat: String, delta: int) -> int:
+	var cur := int(stages.get(stat, 0))
+	var nxt := clampi(cur + delta, -6, 6)
+	stages[stat] = nxt
+	return nxt - cur
+
+func _battle_pick_enemy_move_slot() -> Dictionary:
+	GameState.normalize_wildkin(_battle_enemy)
+	var slots: Array = _battle_enemy.get("moves", [])
+	if slots.is_empty():
+		return {"move_id": "tackle", "uses": 35, "max_uses": 35}
+	var usable: Array[Dictionary] = []
+	for s in slots:
+		if int(s.get("uses", 0)) > 0:
+			usable.append(s)
+	if usable.is_empty():
+		usable = []
+		for s in slots:
+			usable.append(s)
+	# Smart-light AI: 72% prefer damaging moves if any exist so fights stay brisk
+	var dmg_slots: Array[Dictionary] = []
+	for s in usable:
+		var md := GameState.get_move_def(str(s.get("move_id", "tackle")))
+		if str(md.get("category", "Physical")) != "Support":
+			dmg_slots.append(s)
+	if not dmg_slots.is_empty() and randf() < 0.72:
+		return dmg_slots[randi() % dmg_slots.size()]
+	return usable[randi() % usable.size()]
+
+func _battle_player_attack_slot(slot_idx: int) -> void:
 	if not _battle_active or _battle_busy:
 		return
-	_battle_busy = true
 	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	GameState.normalize_wildkin(pwk)
+	var p_moves: Array = pwk.get("moves", [])
+	if slot_idx < 0 or slot_idx >= p_moves.size():
+		return
+	_battle_busy = true
+	var p_slot: Dictionary = p_moves[slot_idx]
+	var p_def := GameState.get_move_def(str(p_slot.get("move_id", "tackle")))
 	var used_surge := _battle_surge_armed
 	if used_surge:
 		_battle_surge_armed = false
 		_battle_aether_charge = 0
-	var mult := GameState.type_multiplier(str(mv["type"]), str(_battle_enemy["type"]))
-	var spd_diff := int(pwk.get("spd", 10)) - int(_battle_enemy.get("spd", 10))
-	var crit_chance := clampf(0.08 + float(spd_diff) * 0.015, 0.05, 0.25)
-	var is_crit := randf() < crit_chance
-	var spd_edge := 1.0 + clampf(float(maxi(0, spd_diff)) * 0.012, 0.0, 0.12)
-	var base_dmg := (float(mv["power"]) + float(pwk["atk"]) - float(_battle_enemy["def"]) * 0.42) * mult * spd_edge
-	if used_surge:
-		base_dmg *= 1.5
-	if is_crit:
-		base_dmg *= 1.35
-	var dmg := maxi(3, int(round(base_dmg)))
 
-	_battle_log.text = ("★ AETHER SURGE! %s unleashed supercharged %s!" if used_surge else "%s used %s!") % [pwk["name"], mv["name"]]
-	var mv_type := str(mv["type"])
-	var vfx_type := BattleVfxScript.resolve_move_vfx(str(mv["name"]), mv_type)
-	_battle_p_lunge = 1.0
+	var e_slot: Dictionary = _battle_pick_enemy_move_slot()
+	var e_def := GameState.get_move_def(str(e_slot.get("move_id", "tackle")))
+
+	var p_prio := int(p_def.get("priority", 0))
+	var e_prio := int(e_def.get("priority", 0))
+	var player_first := true
+	if p_prio != e_prio:
+		player_first = p_prio > e_prio
+	else:
+		var p_spd := _effective_battle_speed(pwk, _battle_p_stages)
+		var e_spd := _effective_battle_speed(_battle_enemy, _battle_e_stages)
+		player_first = (p_spd > e_spd) or (is_equal_approx(p_spd, e_spd) and randf() < 0.55)
+
+	if player_first:
+		var ended := await _battle_execute_single_move(true, p_slot, used_surge)
+		if ended or not _battle_active:
+			return
+		var ended2 := await _battle_execute_single_move(false, e_slot, false)
+		if ended2 or not _battle_active:
+			return
+	else:
+		var ended := await _battle_execute_single_move(false, e_slot, false)
+		if ended or not _battle_active:
+			return
+		var ended2 := await _battle_execute_single_move(true, p_slot, used_surge)
+		if ended2 or not _battle_active:
+			return
+
+	var status_ended := await _battle_end_of_round_status()
+	if status_ended or not _battle_active:
+		return
+	_battle_busy = false
+	var cur_pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	_battle_log.text = "What will %s do?" % cur_pwk["name"]
+	_refresh_battle_ui()
+
+func _battle_execute_single_move(is_player: bool, move_slot: Dictionary, used_surge: bool) -> bool:
+	if not _battle_active:
+		return true
+	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	var attacker: Dictionary = pwk if is_player else _battle_enemy
+	var defender: Dictionary = _battle_enemy if is_player else pwk
+	var atk_stages: Dictionary = _battle_p_stages if is_player else _battle_e_stages
+	var def_stages: Dictionary = _battle_e_stages if is_player else _battle_p_stages
+	var enemy_title := ("%s's %s" % [_battle_trainer_name, _battle_enemy["name"]]) if _battle_is_trainer else ("Wild %s" % _battle_enemy["name"])
+	var atk_name := str(pwk["name"]) if is_player else enemy_title
+	var def_name := enemy_title if is_player else str(pwk["name"])
+
+	# Drowsy check (35% wake up, 65% snooze!)
+	if str(attacker.get("status", "None")) == "Drowsy":
+		if randf() < 0.35:
+			attacker["status"] = "None"
+			_battle_flash_vfx(not is_player, "WOKE UP!", Color(0.95, 0.90, 0.44))
+			_battle_log.text = "%s shook off drowsiness and woke up!" % atk_name
+			_refresh_battle_ui()
+			await get_tree().create_timer(0.42).timeout
+			if not _battle_active: return true
+		else:
+			_battle_flash_vfx(not is_player, "ZZZ...", Color(0.68, 0.58, 0.98))
+			_battle_log.text = "%s is fast asleep and skipped its turn!" % atk_name
+			_refresh_battle_ui()
+			await get_tree().create_timer(0.58).timeout
+			return not _battle_active
+
+	var mid := str(move_slot.get("move_id", "tackle"))
+	var m_dict := GameState.get_move_def(mid)
+	if int(move_slot.get("uses", 0)) > 0:
+		move_slot["uses"] = int(move_slot["uses"]) - 1
+
+	var mv_name := str(m_dict["name"])
+	var mv_type := str(m_dict.get("type", "Normal"))
+	var mv_cat := str(m_dict.get("category", "Physical"))
+	var vfx_type := BattleVfxScript.resolve_move_vfx(mv_name, mv_type, str(m_dict.get("vfx", "")))
+	var from_pt := _battle_stage_center(not is_player)
+	var to_pt := _battle_stage_center(is_player)
+
+	# --- SUPPORT / STRATEGY MOVES ---
+	if mv_cat == "Support":
+		var is_self_target := false
+		if m_dict.has("stat_change") and typeof(m_dict["stat_change"]) == TYPE_DICTIONARY:
+			is_self_target = (str(m_dict["stat_change"].get("target", "target")) == "self")
+		var vfx_dest := from_pt if is_self_target else to_pt
+		if is_player:
+			_battle_p_lunge = 0.55 if not is_self_target else 0.0
+		else:
+			_battle_e_lunge = 0.55 if not is_self_target else 0.0
+		_battle_log.text = ("★ AETHER SURGE! %s used %s!" if used_surge else "%s used %s!") % [atk_name, mv_name]
+		AudioManager.move_cast(vfx_type)
+		if _battle_vfx_overlay != null:
+			_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, vfx_dest, used_surge, 0.58)
+		_refresh_battle_ui()
+		await get_tree().create_timer(0.32).timeout
+		if not _battle_active: return true
+
+		var acc := int(m_dict.get("accuracy", 100))
+		if randf() * 100.0 > float(acc):
+			_battle_flash_vfx(is_player, "MISS!", Color(0.82, 0.86, 0.94))
+			_battle_log.text = "%s used %s — but it missed!" % [atk_name, mv_name]
+			_refresh_battle_ui()
+			await get_tree().create_timer(0.50).timeout
+			return not _battle_active
+
+		var notes: Array[String] = []
+		var flash_tags: Array[String] = []
+		var flash_on_enemy := (is_player and not is_self_target) or ((not is_player) and is_self_target)
+		var surge_bonus := 1 if used_surge else 0
+
+		for sc_key in ["stat_change", "stat_change2"]:
+			if m_dict.has(sc_key) and typeof(m_dict[sc_key]) == TYPE_DICTIONARY:
+				var sc: Dictionary = m_dict[sc_key]
+				var st_stat := str(sc.get("stat", "atk"))
+				var raw_d := int(sc.get("stages", 0))
+				var delta := raw_d + (surge_bonus if raw_d > 0 else (-surge_bonus if raw_d < 0 else 0))
+				var tgt_self := str(sc.get("target", "target")) == "self"
+				var target_stages: Dictionary = atk_stages if tgt_self else def_stages
+				var who_n := atk_name if tgt_self else def_name
+				var applied := _apply_stat_stage(target_stages, st_stat, delta)
+				var s_lbl := _stat_label_upper(st_stat)
+				if applied != 0:
+					flash_tags.append("%s %s%d!" % [s_lbl, "+" if applied > 0 else "", applied])
+					notes.append("%s's %s %s!" % [who_n, s_lbl, "rose" if applied > 0 else "fell"])
+				else:
+					notes.append("%s's %s won't go %s!" % [who_n, s_lbl, "higher" if delta > 0 else "lower"])
+
+		if m_dict.has("status_effect") and typeof(m_dict["status_effect"]) == TYPE_DICTIONARY:
+			var se: Dictionary = m_dict["status_effect"]
+			var st_name := str(se.get("type", se.get("status", "Drowsy")))
+			var st_ch := float(se.get("chance", 1.0))
+			if randf() < st_ch:
+				if str(defender.get("status", "None")) == "None":
+					defender["status"] = st_name
+					flash_tags.append("%s!" % st_name.to_upper())
+					notes.append("%s became %s!" % [def_name, st_name])
+				elif st_ch >= 0.99:
+					notes.append("%s is already %s!" % [def_name, str(defender["status"])])
+
+		if is_player and not used_surge:
+			_battle_aether_charge = mini(100, _battle_aether_charge + 18)
+		var badge_col := Color(0.45, 0.96, 0.65) if is_self_target else Color(0.98, 0.72, 0.34)
+		if not flash_tags.is_empty():
+			_battle_flash_vfx(flash_on_enemy, " ".join(flash_tags), badge_col)
+		_battle_log.text = "%s used %s! %s" % [atk_name, mv_name, " ".join(notes)]
+		_refresh_battle_ui()
+		await get_tree().create_timer(0.58).timeout
+		return not _battle_active
+
+	# --- PHYSICAL & SPIRIT ATTACKING MOVES ---
+	var atk_s := int(atk_stages.get("atk" if mv_cat == "Physical" else "spi", 0))
+	var def_s := int(def_stages.get("def" if mv_cat == "Physical" else "res", 0))
+	var res := GameState.compute_wildkin_damage(attacker, defender, m_dict, atk_s, def_s, used_surge)
+
+	_battle_log.text = ("★ AETHER SURGE! %s unleashed supercharged %s!" if used_surge else "%s used %s!") % [atk_name, mv_name]
+	if is_player:
+		_battle_p_lunge = 1.0
+	else:
+		_battle_e_lunge = 1.0
 	AudioManager.move_cast(vfx_type)
 	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_move(vfx_type, mv_type, _battle_stage_center(false), _battle_stage_center(true), used_surge, 0.56)
+		_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, to_pt, used_surge, 0.58)
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.28).timeout
-	if not _battle_active: return
+	if not _battle_active: return true
 
-	_battle_enemy["hp"] = maxi(0, int(_battle_enemy["hp"]) - dmg)
-	_battle_e_hit = 1.0
-	if used_surge or mult > 1.1 or is_crit:
-		_battle_shake_t = 0.28
-	if not used_surge:
-		_battle_aether_charge = mini(100, _battle_aether_charge + 25)
-	AudioManager.hit(mult > 1.1 or is_crit, vfx_type)
-	var vfx_txt := "-%d SUPER!" % dmg if mult > 1.1 else ("-%d CRIT!" % dmg if is_crit else "-%d" % dmg)
+	if bool(res["missed"]):
+		_battle_flash_vfx(is_player, "MISS!", Color(0.82, 0.86, 0.94))
+		_battle_log.text = "%s used %s — but it missed!" % [atk_name, mv_name]
+		_refresh_battle_ui()
+		await get_tree().create_timer(0.50).timeout
+		return not _battle_active
+
+	var dmg := int(res["damage"])
+	var eff := float(res["effectiveness"])
+	var is_crit := bool(res["is_crit"])
+
+	defender["hp"] = maxi(0, int(defender["hp"]) - dmg)
+	if is_player:
+		_battle_e_hit = 1.0
+		if used_surge or eff > 1.1 or is_crit:
+			_battle_shake_t = 0.28
+		if not used_surge:
+			_battle_aether_charge = mini(100, _battle_aether_charge + 25)
+	else:
+		_battle_p_hit = 1.0
+		if eff > 1.1 or is_crit:
+			_battle_shake_t = 0.24
+		_battle_aether_charge = mini(100, _battle_aether_charge + 15)
+
+	AudioManager.hit(eff > 1.1 or is_crit, vfx_type)
+	var vfx_txt := "-%d SUPER!" % dmg if eff > 1.1 else ("-%d CRIT!" % dmg if is_crit else "-%d" % dmg)
 	var ec := _elem_colors(mv_type)
-	_battle_flash_vfx(true, vfx_txt, ec["border"])
-	var eff := " It's super effective!" if mult > 1.1 else (" Not very effective..." if mult < 0.9 else (" Critical strike!" if is_crit else ""))
-	_battle_log.text = "%s dealt %d damage!%s" % [mv["name"], dmg, eff]
+	_battle_flash_vfx(is_player, vfx_txt, ec["border"])
+	var eff_msg := " It's super effective!" if eff > 1.1 else (" Not very effective..." if eff < 0.9 else "")
+	var crit_msg := " Critical strike!" if is_crit else ""
+	var extra_msgs: Array[String] = []
+
+	# Drain moves (Vital Sap)
+	var drain_frac := float(m_dict.get("drain_fraction", 0.0))
+	if drain_frac > 0.0 and dmg > 0 and int(attacker["hp"]) > 0:
+		var heal_amt := maxi(1, int(round(float(dmg) * drain_frac)))
+		var before_a := int(attacker["hp"])
+		attacker["hp"] = mini(int(attacker["max_hp"]), before_a + heal_amt)
+		var gained_a := int(attacker["hp"]) - before_a
+		if gained_a > 0:
+			AudioManager.heal()
+			_battle_flash_vfx(not is_player, "+%d HP" % gained_a, Color(0.36, 0.96, 0.56))
+			extra_msgs.append("%s drained +%d HP!" % [atk_name, gained_a])
+
+	# Secondary stat drop / status proc (e.g. Ember Bite Scorch, Coral Vortex SPD-1)
+	if int(defender["hp"]) > 0:
+		if m_dict.has("stat_change") and typeof(m_dict["stat_change"]) == TYPE_DICTIONARY:
+			var sc: Dictionary = m_dict["stat_change"]
+			if randf() < float(sc.get("chance", 1.0)):
+				var tgt_self := str(sc.get("target", "target")) == "self"
+				var st_stat := str(sc.get("stat", "spd"))
+				var d := int(sc.get("stages", -1))
+				var applied := _apply_stat_stage(atk_stages if tgt_self else def_stages, st_stat, d)
+				if applied != 0:
+					extra_msgs.append("%s's %s %s!" % [atk_name if tgt_self else def_name, _stat_label_upper(st_stat), "rose" if applied > 0 else "fell"])
+		if m_dict.has("status_effect") and typeof(m_dict["status_effect"]) == TYPE_DICTIONARY:
+			var se: Dictionary = m_dict["status_effect"]
+			if str(defender.get("status", "None")) == "None" and randf() < float(se.get("chance", 0.15)):
+				var st_name := str(se.get("type", se.get("status", "Scorched")))
+				defender["status"] = st_name
+				extra_msgs.append("%s was %s!" % [def_name, st_name])
+
+	_battle_log.text = "%s dealt %d damage!%s%s%s" % [mv_name, dmg, eff_msg, crit_msg, (" " + " ".join(extra_msgs)) if not extra_msgs.is_empty() else ""]
+
+	# Auto-eat held battle snack or berry if player's HP drops to <= 50% (FREE!)
+	if not is_player:
+		var held: String = str(pwk.get("held_item", ""))
+		if int(pwk["hp"]) > 0 and float(pwk["hp"]) <= float(pwk["max_hp"]) * 0.5 and not held.is_empty() and GameState.ITEMS_DB.has(held):
+			var heal_amt := int(GameState.ITEMS_DB[held].get("heal", 18))
+			var before_h := int(pwk["hp"])
+			pwk["hp"] = mini(int(pwk["max_hp"]), before_h + heal_amt)
+			var gained_h := int(pwk["hp"]) - before_h
+			pwk["held_item"] = ""
+			AudioManager.heal()
+			_battle_flash_vfx(false, "+%d HP (HELD!)" % gained_h, Color(0.36, 0.98, 0.62))
+			_battle_log.text += " ★ %s ate its held %s (+%d HP)!" % [pwk["name"], GameState.ITEMS_DB[held]["name"], gained_h]
+			GameState.save_game()
+
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.55).timeout
-	if not _battle_active: return
+	if not _battle_active: return true
 
 	if int(_battle_enemy["hp"]) <= 0:
 		await _battle_handle_victory()
-		return
-	await _battle_enemy_turn()
+		return true
+	if int(pwk["hp"]) <= 0:
+		return await _battle_handle_player_faint()
+	return false
+
+func _battle_end_of_round_status() -> bool:
+	if not _battle_active:
+		return true
+	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	for is_enemy in [false, true]:
+		var wk: Dictionary = _battle_enemy if is_enemy else pwk
+		if int(wk["hp"]) <= 0:
+			continue
+		var st := str(wk.get("status", "None"))
+		if st == "Scorched" or st == "Toxified":
+			var chip := maxi(1, int(floor(float(int(wk["max_hp"])) / 10.0)))
+			wk["hp"] = maxi(0, int(wk["hp"]) - chip)
+			var tag := "-%d BURN!" % chip if st == "Scorched" else "-%d TOXIN!" % chip
+			var col := Color(1.0, 0.45, 0.16) if st == "Scorched" else Color(0.70, 0.36, 0.96)
+			_battle_flash_vfx(is_enemy, tag, col)
+			_battle_log.text = "%s took %d damage from %s!" % [wk["name"], chip, st]
+			_refresh_battle_ui()
+			await get_tree().create_timer(0.45).timeout
+			if not _battle_active: return true
+			if int(_battle_enemy["hp"]) <= 0:
+				await _battle_handle_victory()
+				return true
+			if int(pwk["hp"]) <= 0:
+				return await _battle_handle_player_faint()
+	return false
+
+func _battle_handle_player_faint() -> bool:
+	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	AudioManager.faint()
+	var next_alive := -1
+	for i in range(GameState.party.size()):
+		if int(GameState.party[i]["hp"]) > 0:
+			next_alive = i
+			break
+	if next_alive >= 0:
+		_battle_active_party_idx = next_alive
+		GameState.normalize_wildkin(GameState.party[next_alive])
+		_battle_p_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+		_battle_log.text = "%s fainted! Go, %s!" % [pwk["name"], GameState.party[next_alive]["name"]]
+		_battle_busy = false
+		_refresh_battle_ui()
+		return true
+	GameState.heal_party_full()
+	var finish_cb := _battle_on_complete
+	_battle_on_complete = Callable()
+	close_all_modals()
+	if finish_cb.is_valid():
+		finish_cb.call(false)
+	else:
+		show_toast("%s fainted! Returned safely to Sanctuary Lodge and restored to full health." % pwk["name"])
+	return true
 
 func _battle_handle_victory() -> void:
 	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
@@ -5492,22 +5887,17 @@ func _battle_handle_victory() -> void:
 	await get_tree().create_timer(0.70).timeout
 	if not _battle_active: return
 
-	var old_lv := int(pwk["level"])
-	var old_hp := int(pwk["max_hp"])
-	var old_atk := int(pwk["atk"])
-	var old_def := int(pwk["def"])
-	var old_spd := int(pwk["spd"])
-	var xp_gain := (42 + int(_battle_enemy["level"]) * 14) if _battle_is_trainer else (26 + int(_battle_enemy["level"]) * 12)
-	var gold_gain := _battle_reward_gold if (_battle_is_trainer and _battle_reward_gold > 0) else (12 + int(_battle_enemy["level"]) * 5 + _battle_bonus_gold)
+	var xp_gain := GameState.calc_wildkin_battle_xp(str(_battle_enemy["species_id"]), int(_battle_enemy["level"]), _battle_is_trainer)
+	var gold_gain := _battle_reward_gold if (_battle_is_trainer and _battle_reward_gold > 0) else (10 + int(_battle_enemy["level"]) * 4 + _battle_bonus_gold)
 	_battle_bonus_gold = 0
 	GameState.gold += gold_gain
-	var lvled := GameState.gain_wildkin_xp(pwk, xp_gain)
+	var xp_res: Dictionary = GameState.gain_wildkin_xp(pwk, xp_gain)
 	GameState.save_game()
 	_refresh_battle_ui()
 
-	if lvled:
+	if bool(xp_res["leveled"]):
 		AudioManager.level_up()
-		_show_battle_levelup_card(pwk, old_lv, old_hp, old_atk, old_def, old_spd, xp_gain, gold_gain)
+		_show_battle_levelup_card(pwk, xp_res, xp_gain, gold_gain)
 	else:
 		_battle_log.text = ("Victory over %s! %s gained +%d XP and +%d Gold!" % [_battle_trainer_name, pwk["name"], xp_gain, gold_gain]) if _battle_is_trainer else ("Victory! %s gained +%d XP and +%d Gold!" % [pwk["name"], xp_gain, gold_gain])
 		await get_tree().create_timer(0.95).timeout
@@ -5520,9 +5910,25 @@ func _battle_handle_victory() -> void:
 		else:
 			show_toast("Victory! +%d XP, +%d Gold!" % [xp_gain, gold_gain])
 
-func _show_battle_levelup_card(pwk: Dictionary, old_lv: int, old_hp: int, old_atk: int, old_def: int, old_spd: int, xp_g: int, gold_g: int) -> void:
+func _finish_battle_victory_popup(pwk: Dictionary, xp_g: int, gold_g: int) -> void:
+	_battle_lvl_popup.visible = false
+	var finish_cb := _battle_on_complete
+	_battle_on_complete = Callable()
+	close_all_modals()
+	if finish_cb.is_valid():
+		finish_cb.call(true)
+	else:
+		show_toast("%s reached Lv.%d! (+%d XP, +%d Gold)" % [pwk["name"], int(pwk["level"]), xp_g, gold_g])
+
+func _show_battle_levelup_card(pwk: Dictionary, xp_res: Dictionary, xp_g: int, gold_g: int) -> void:
 	for c in _battle_lvl_body.get_children():
 		c.queue_free()
+	var old_lv := int(xp_res["old_level"])
+	var os: Dictionary = xp_res["old_stats"]
+	var ns: Dictionary = xp_res["new_stats"]
+	var learned: Array = xp_res.get("learned_moves", [])
+	var pending: Array = xp_res.get("pending_move_ids", [])
+
 	var hdr := Label.new()
 	hdr.text = "★  LEVEL UP!  ★"
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -5538,29 +5944,93 @@ func _show_battle_levelup_card(pwk: Dictionary, old_lv: int, old_hp: int, old_at
 	_battle_lvl_body.add_child(sub)
 
 	var stats := Label.new()
-	stats.text = "HP: %d (+%d)   •   ATK: %d (+%d)\nDEF: %d (+%d)   •   SPD: %d (+%d)" % [
-		int(pwk["max_hp"]), int(pwk["max_hp"]) - old_hp,
-		int(pwk["atk"]), int(pwk["atk"]) - old_atk,
-		int(pwk["def"]), int(pwk["def"]) - old_def,
-		int(pwk["spd"]), int(pwk["spd"]) - old_spd,
+	stats.text = "HP: %d (+%d)  •  ATK: %d (+%d)  •  DEF: %d (+%d)\nSPI: %d (+%d)  •  RES: %d (+%d)  •  SPD: %d (+%d)" % [
+		int(ns["hp"]), int(ns["hp"]) - int(os["hp"]),
+		int(ns["atk"]), int(ns["atk"]) - int(os["atk"]),
+		int(ns["def"]), int(ns["def"]) - int(os["def"]),
+		int(ns["spi"]), int(ns["spi"]) - int(os["spi"]),
+		int(ns["res"]), int(ns["res"]) - int(os["res"]),
+		int(ns["spd"]), int(ns["spd"]) - int(os["spd"]),
 	]
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stats.add_theme_font_size_override("font_size", 13)
+	stats.add_theme_font_size_override("font_size", 12)
 	stats.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	_battle_lvl_body.add_child(stats)
 
-	var ok_b := _make_btn("Continue (+%d XP, +%d Gold)" % [xp_g, gold_g], Color(0.16, 0.44, 0.26))
+	if not learned.is_empty():
+		var lrn := Label.new()
+		lrn.text = "★ Learned: %s!" % ", ".join(learned)
+		lrn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lrn.add_theme_font_size_override("font_size", 13)
+		lrn.add_theme_color_override("font_color", Color(0.45, 0.96, 0.72))
+		_battle_lvl_body.add_child(lrn)
+
+	var ok_lbl := "Choose New Move →" if not pending.is_empty() else ("Continue (+%d XP, +%d Gold)" % [xp_g, gold_g])
+	var ok_b := _make_btn(ok_lbl, Color(0.16, 0.44, 0.26))
 	ok_b.pressed.connect(func():
-		_battle_lvl_popup.visible = false
-		var finish_cb := _battle_on_complete
-		_battle_on_complete = Callable()
-		close_all_modals()
-		if finish_cb.is_valid():
-			finish_cb.call(true)
+		if not pending.is_empty():
+			var q: Array[String] = []
+			for pid in pending:
+				q.append(str(pid))
+			_show_battle_move_learn_modal(pwk, q, xp_g, gold_g)
 		else:
-			show_toast("%s reached Lv.%d! (+%d XP, +%d Gold)" % [pwk["name"], int(pwk["level"]), xp_g, gold_g])
+			_finish_battle_victory_popup(pwk, xp_g, gold_g)
 	)
 	_battle_lvl_body.add_child(ok_b)
+	_battle_lvl_popup.visible = true
+
+func _show_battle_move_learn_modal(pwk: Dictionary, queue: Array[String], xp_g: int, gold_g: int) -> void:
+	if queue.is_empty():
+		GameState.save_game()
+		_finish_battle_victory_popup(pwk, xp_g, gold_g)
+		return
+	var next_id := queue[0]
+	var rest: Array[String] = queue.slice(1)
+	var m_def := GameState.get_move_def(next_id)
+	for c in _battle_lvl_body.get_children():
+		c.queue_free()
+
+	var hdr := Label.new()
+	hdr.text = "★ LEARN NEW MOVE? ★"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 16)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.32))
+	_battle_lvl_body.add_child(hdr)
+
+	var m_cat := str(m_def.get("category", "Physical"))
+	var stat_info := _short_support_tag(m_def) if m_cat == "Support" else ("%s %d PWR • %d%% ACC" % [m_cat, int(m_def.get("power", 0)), int(m_def.get("accuracy", 100))])
+	var sub := Label.new()
+	sub.text = "%s wants to learn %s [%s • %s]!\n%s\nPick a move to replace (4 max):" % [
+		pwk["name"], str(m_def["name"]), str(m_def["type"]), stat_info, str(m_def.get("desc", ""))
+	]
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD
+	sub.add_theme_font_size_override("font_size", 12)
+	sub.add_theme_color_override("font_color", Color(0.90, 0.95, 1.0))
+	_battle_lvl_body.add_child(sub)
+
+	var moves: Array = pwk.get("moves", [])
+	for i in range(moves.size()):
+		var slot: Dictionary = moves[i]
+		var old_d := GameState.get_move_def(str(slot.get("move_id", "tackle")))
+		var o_cat := str(old_d.get("category", "Physical"))
+		var o_info := _short_support_tag(old_d) if o_cat == "Support" else ("%d PWR" % int(old_d.get("power", 0)))
+		var rb := _make_btn("Replace %s (%s • %s)" % [str(old_d["name"]), str(old_d["type"]), o_info], Color(0.24, 0.16, 0.30))
+		var rep_i := i
+		rb.pressed.connect(func():
+			GameState.learn_move_on_wildkin(pwk, next_id, rep_i)
+			GameState.save_game()
+			AudioManager.level_up()
+			_show_battle_move_learn_modal(pwk, rest, xp_g, gold_g)
+		)
+		_battle_lvl_body.add_child(rb)
+
+	var skip_b := _make_btn("Keep Current Moves (Skip %s)" % str(m_def["name"]), Color(0.18, 0.22, 0.28))
+	skip_b.pressed.connect(func():
+		AudioManager.blip()
+		_show_battle_move_learn_modal(pwk, rest, xp_g, gold_g)
+	)
+	_battle_lvl_body.add_child(skip_b)
 	_battle_lvl_popup.visible = true
 
 func _battle_throw_prism() -> void:
@@ -5599,7 +6069,10 @@ func _battle_throw_prism() -> void:
 	if not _battle_active: return
 
 	var hp_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
-	var chance := clampf(0.38 + (1.0 - hp_ratio) * 0.56 + (0.45 if used_surge else 0.0), 0.30, 0.96)
+	var e_st := str(_battle_enemy.get("status", "None"))
+	var st_mult := 1.65 if (e_st == "Drowsy" or e_st == "Chilled") else (1.35 if (e_st == "Scorched" or e_st == "Toxified") else 1.0)
+	var sp_cr := float(GameState.SPECIES_DB.get(str(_battle_enemy["species_id"]), {}).get("catch_rate", 0.55))
+	var chance := clampf((0.26 + sp_cr * 0.25 + (1.0 - hp_ratio) * 0.46) * st_mult + (0.45 if used_surge else 0.0), 0.22, 0.96)
 	if randf() < chance:
 		_battle_prism_state = "caught"
 		AudioManager.capture_success()
@@ -5608,7 +6081,9 @@ func _battle_throw_prism() -> void:
 		_battle_flash_vfx(true, "BOUND!", Color(0.32, 0.96, 0.62))
 		_battle_log.text = "★ Gotcha! Wild %s was bound to your Aether Prism!" % _battle_enemy["name"]
 		if GameState.party.size() < 6:
-			GameState.party.append(_battle_enemy.duplicate(true))
+			var caught: Dictionary = _battle_enemy.duplicate(true)
+			GameState.normalize_wildkin(caught)
+			GameState.party.append(caught)
 		var pouch_g := _battle_bonus_gold
 		_battle_bonus_gold = 0
 		if pouch_g > 0:
@@ -5684,6 +6159,8 @@ func _battle_switch_party(new_idx: int) -> void:
 	_battle_busy = true
 	_battle_menu_tab = "skills"
 	_battle_active_party_idx = new_idx
+	GameState.normalize_wildkin(GameState.party[new_idx])
+	_battle_p_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
 	_battle_log.text = "Go, %s!" % GameState.party[new_idx]["name"]
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.60).timeout
@@ -5707,77 +6184,14 @@ func _battle_retreat() -> void:
 func _battle_enemy_turn() -> void:
 	if not _battle_active:
 		return
-	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
-	var emoves: Array = GameState.SPECIES_DB[_battle_enemy["species_id"]]["moves"]
-	var emv: Dictionary = emoves[randi() % emoves.size()]
-	var mult := GameState.type_multiplier(str(emv["type"]), str(pwk["type"]))
-	var e_spd_diff := int(_battle_enemy.get("spd", 10)) - int(pwk.get("spd", 10))
-	var e_spd_edge := 1.0 + clampf(float(maxi(0, e_spd_diff)) * 0.010, 0.0, 0.10)
-	var dmg := maxi(2, int(round((float(emv["power"]) + float(_battle_enemy["atk"]) - float(pwk["def"]) * 0.48) * mult * 0.72 * e_spd_edge)))
-
-	var enemy_title := ("%s's %s" % [_battle_trainer_name, _battle_enemy["name"]]) if _battle_is_trainer else ("Wild %s" % _battle_enemy["name"])
-	_battle_log.text = "%s used %s!" % [enemy_title, emv["name"]]
-	var emv_type := str(emv["type"])
-	var e_vfx := BattleVfxScript.resolve_move_vfx(str(emv["name"]), emv_type)
-	_battle_e_lunge = 1.0
-	AudioManager.move_cast(e_vfx)
-	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_move(e_vfx, emv_type, _battle_stage_center(true), _battle_stage_center(false), false, 0.56)
-	_refresh_battle_ui()
-	await get_tree().create_timer(0.28).timeout
-	if not _battle_active: return
-
-	pwk["hp"] = maxi(0, int(pwk["hp"]) - dmg)
-	_battle_p_hit = 1.0
-	if mult > 1.1:
-		_battle_shake_t = 0.24
-	_battle_aether_charge = mini(100, _battle_aether_charge + 15)
-	AudioManager.hit(mult > 1.1, e_vfx)
-	var ec := _elem_colors(emv_type)
-	_battle_flash_vfx(false, "-%d" % dmg, ec["border"])
-	_battle_log.text = "%s used %s for %d damage!" % [enemy_title, emv["name"], dmg]
-
-	# Auto-eat held battle snack or berry if HP drops to <= 50% (FREE — does NOT cost your turn!)
-	var held: String = str(pwk.get("held_item", ""))
-	if int(pwk["hp"]) > 0 and float(pwk["hp"]) <= float(pwk["max_hp"]) * 0.5 and not held.is_empty() and GameState.ITEMS_DB.has(held):
-		var heal_amt := int(GameState.ITEMS_DB[held].get("heal", 18))
-		var before_h := int(pwk["hp"])
-		pwk["hp"] = mini(int(pwk["max_hp"]), before_h + heal_amt)
-		var gained_h := int(pwk["hp"]) - before_h
-		pwk["held_item"] = ""
-		AudioManager.heal()
-		_battle_flash_vfx(false, "+%d HP (HELD!)" % gained_h, Color(0.36, 0.98, 0.62))
-		_battle_log.text += " ★ %s ate its held %s (+%d HP)!" % [pwk["name"], GameState.ITEMS_DB[held]["name"], gained_h]
-		GameState.save_game()
-
-	_refresh_battle_ui()
-	await get_tree().create_timer(0.55).timeout
-	if not _battle_active: return
-
-	if int(pwk["hp"]) <= 0:
-		AudioManager.faint()
-		# Check for another conscious Wildkin in party!
-		var next_alive := -1
-		for i in range(GameState.party.size()):
-			if int(GameState.party[i]["hp"]) > 0:
-				next_alive = i
-				break
-		if next_alive >= 0:
-			_battle_active_party_idx = next_alive
-			_battle_log.text = "%s fainted! Go, %s!" % [pwk["name"], GameState.party[next_alive]["name"]]
-			_battle_busy = false
-			_refresh_battle_ui()
-			return
-		GameState.heal_party_full()
-		var finish_cb := _battle_on_complete
-		_battle_on_complete = Callable()
-		close_all_modals()
-		if finish_cb.is_valid():
-			finish_cb.call(false)
-		else:
-			show_toast("%s fainted! Returned safely to Sanctuary Lodge and restored to full health." % pwk["name"])
+	var e_slot: Dictionary = _battle_pick_enemy_move_slot()
+	var ended := await _battle_execute_single_move(false, e_slot, false)
+	if ended or not _battle_active:
 		return
-
+	var status_ended := await _battle_end_of_round_status()
+	if status_ended or not _battle_active:
+		return
+	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
 	_battle_busy = false
 	_battle_log.text = "What will %s do?" % pwk["name"]
 	_refresh_battle_ui()

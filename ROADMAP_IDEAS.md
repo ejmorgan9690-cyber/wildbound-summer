@@ -46,5 +46,24 @@ Ideas brainstormed by EJ to tackle one at a time after the 4 core gathering skil
 - Drifting dandelion seeds / gentle falling leaves floating across the breeze.
 - Fenced veggie/pumpkin patches and hay bales near the Red Barn, plus gently swaying market banners and laundry lines.
 
-### 7. Wildkin Follower Personality & Emotes
-- Lead Wildkin walking behind the hero reacts organically: happy hop on skill level-up or Trophy catch, sniffing nearby flowers when standing still, and curling up for a quick nap when idle.
+### 7. Wildkin Follower Personality & Emotes *(Implemented!)*
+- Lead Wildkin walking behind the hero reacts organically: subtle breathing & tail wag on stop, bench-style curious glances / playful tail wags / happy double-hops after 5s idle, and autonomous sniffing & safe nearby strolls after 30s idle.
+
+---
+
+### 8. Hunting Skill, Rare Apex Wildlife & Dedicated Trophy Lodge Shop *(EJ's Planned Next Major Skill)*
+- **Fair Woodland Respawn Timers (Minutes, Not Seconds):**
+  - Rabbits (`~1.5–2 min`), Deer (`~3–4 min`), Wolves (`~4–5 min`), Bears (`~5–7 min`) — random spawn roll per slot so returning to the woods always carries discovery excitement.
+- **Equal Common Gender/Variant Spawns + Ultra-Rare Apex Variants (Same Rarity as White Stag!):**
+  - **Deer:** Equal common **Doe** & **Buck** spawns → Ultra-Rare **Great White Stag** (massive glowing ivory antlers, prime venison, pristine white hide).
+  - **Rabbits:** Common Meadow Rabbit → Ultra-Rare **Moonhare / Silver-Pelt Hare** (silky silver pelt, lucky hare's foot trophy, tender meat).
+  - **Wolves:** Common Timber Wolf → Ultra-Rare **Dire Silvermane Alpha Wolf** (massive fangs & claws, thick alpha pelt, wolf flank).
+  - **Bears:** Common Woodland Bear → Ultra-Rare **Elder Greatbear / Spirit Grizzly** (colossal claws & fangs, heavy prime bearskin, bear steak & tallow).
+- **Fish-Style Physical Stats & Yield Scaling:**
+  - Every hunted animal rolls **Weight (lbs)**, **Height / Length**, and **Size/Trophy Tier** (`Normal` → `Heavy` → `★ Trophy` → `★★ Rare Apex Trophy`).
+  - Bigger/heavier animals yield proportionally **more meat & hide** (Bucks drop extra meat + scalable **Antlers** scored by points & spread like `6-Point` → `12-Point ★ Trophy` → `16-Point Royal Crown`; Does drop meat + hide).
+  - Trophy drops (**Antlers, Bear/Wolf Teeth & Fangs, Bear/Wolf Claws, Rare Hare Foot**) scale in size/score and sell value!
+- **Triple Economy Loop (No Dead Drops!):**
+  - **Meat** (`Rabbit Meat`, `Venison`, `Wolf Flank`, `Bear Steak`) → **Cooking** (high-tier hearty roasts, hunter's stews & buff feasts).
+  - **Fur / Hide** (`Rabbit Pelt`, `Deer Hide`, `Wolf Pelt`, `Bear Hide` + optional Sinew/Tallow) → **Tanning & Crafting** (pouches, quivers, hunter gear, cloak dyes — tied right into Kestrel's hide racks!).
+  - **Trophies (Antlers, Teeth, Claws)** → Either **sell for top gold at a dedicated Trophy & Curiosities Lodge Shop** (with a personal-best Trophy Wall / Collection Log) **OR** brew/grind them into **high-tier Alchemy Potions & Master Dishes** (e.g., *Powdered Antler Vitality Tonic*, *Wolf-Fang Fury Elixir*, *Bear-Claw Ironhide Broth*).

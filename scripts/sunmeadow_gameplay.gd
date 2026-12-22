@@ -7372,7 +7372,7 @@ func _start_harvesting_node(node_id: String) -> void:
 	if bool(hn["depleted"]):
 		var rem := maxi(1, int(ceil(float(hn["respawn_at"]) - now_s)))
 		if hud != null and hud.has_method("show_overhead_note"):
-			hud.show_overhead_note("Regrowing (%ds)" % rem, Color(0.86, 0.92, 0.72))
+			hud.show_overhead_note("Regrowing (%s)" % _fmt_respawn_duration(rem), Color(0.86, 0.92, 0.72))
 		return
 
 	var h_lvl := int(GameState.skills["harvesting"]["level"])

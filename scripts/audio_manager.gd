@@ -528,13 +528,64 @@ func move_cast(vfx_type: String = "impact") -> void:
 					[360.0, 540.0, 0.12, 0.09, "sine", 0.30],
 					[460.0, 690.0, 0.14, 0.18, "triangle", 0.32],
 				])
-			"buff":
+			"buff", "rally":
 				return _build_tone_seq([
 					[440.0, 440.0, 0.08, 0.00, "triangle", 0.30],
 					[554.0, 554.0, 0.08, 0.07, "triangle", 0.32],
 					[659.0, 659.0, 0.12, 0.14, "triangle", 0.36],
 				])
-			_:
+			"growl":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 185.0, "f1": 115.0, "dur": 0.24, "delay": 0.0, "wave": "saw", "vol": 0.30},
+					{"kind": "tone", "f0": 140.0, "f1": 92.0, "dur": 0.22, "delay": 0.05, "wave": "triangle", "vol": 0.32},
+				])
+			"glare":
+				return _build_tone_seq([
+					[980.0, 620.0, 0.07, 0.00, "saw", 0.26],
+					[1240.0, 520.0, 0.11, 0.06, "saw", 0.28],
+				])
+			"shield":
+				return _build_tone_seq([
+					[330.0, 440.0, 0.08, 0.00, "triangle", 0.32],
+					[523.0, 660.0, 0.12, 0.07, "sine", 0.34],
+				])
+			"haste":
+				return _build_tone_seq([
+					[520.0, 780.0, 0.06, 0.00, "sine", 0.28],
+					[780.0, 1180.0, 0.08, 0.05, "triangle", 0.30],
+				])
+			"smoke":
+				return _build_sfx_mix([
+					{"kind": "noise", "dur": 0.32, "delay": 0.0, "vol": 0.32, "lp": 0.14},
+					{"kind": "tone", "f0": 210.0, "f1": 130.0, "dur": 0.24, "delay": 0.02, "wave": "sine", "vol": 0.20},
+				])
+			"lullaby":
+				return _build_tone_seq([
+					[523.25, 523.25, 0.12, 0.00, "sine", 0.26],
+					[659.25, 659.25, 0.12, 0.10, "sine", 0.26],
+					[587.33, 493.88, 0.18, 0.20, "sine", 0.24],
+				])
+			"ember_bite":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 320.0, "f1": 120.0, "dur": 0.14, "delay": 0.0, "wave": "saw", "vol": 0.36},
+					{"kind": "noise", "dur": 0.18, "delay": 0.02, "vol": 0.32, "lp": 0.28},
+				])
+			"vortex":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 240.0, "f1": 620.0, "dur": 0.30, "delay": 0.0, "wave": "sine", "vol": 0.34},
+					{"kind": "noise", "dur": 0.30, "delay": 0.02, "vol": 0.28, "lp": 0.22},
+				])
+			"eruption":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 150.0, "f1": 52.0, "dur": 0.34, "delay": 0.0, "wave": "saw", "vol": 0.42},
+					{"kind": "noise", "dur": 0.36, "delay": 0.02, "vol": 0.36, "lp": 0.18},
+				])
+			"pounce":
+				return _build_tone_seq([
+					[480.0, 960.0, 0.06, 0.00, "triangle", 0.32],
+					[320.0, 140.0, 0.09, 0.05, "triangle", 0.38],
+				])
+			"tackle", _:
 				return _build_tone_seq([[280.0, 120.0, 0.13, 0.0, "triangle", 0.38]])
 	)
 

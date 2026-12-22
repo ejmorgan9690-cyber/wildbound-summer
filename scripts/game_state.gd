@@ -213,82 +213,351 @@ var flags: Dictionary = {
 # ==============================================================================
 # SPECIES & ITEM CATALOGS (Ported from Wildbound rough draft!)
 # ==============================================================================
+# ==============================================================================
+# WILDKIN MOVE DATABASE (Restored & Refined from Original 2D Wildbound Draft!)
+# Categories: "Physical" (ATK vs DEF), "Spirit" (SPI vs RES), "Support" (Buff/Debuff/Status/Heal)
+# ==============================================================================
+const MOVES_DB: Dictionary = {
+	# --- BASIC / NORMAL & STRATEGY MOVES ---
+	"tackle": {
+		"id": "tackle", "name": "Ramming Tackle", "type": "Normal", "category": "Physical",
+		"power": 30, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
+		"vfx": "tackle", "desc": "A sturdy full-body charge into the target.",
+	},
+	"scratch": {
+		"id": "scratch", "name": "Claw Scratch", "type": "Normal", "category": "Physical",
+		"power": 30, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
+		"vfx": "slash", "desc": "Rakes the foe with sharp little claws.",
+	},
+	"nibble": {
+		"id": "nibble", "name": "Quick Nibble", "type": "Normal", "category": "Physical",
+		"power": 40, "accuracy": 100, "max_uses": 30, "priority": 1, "high_crit": false,
+		"vfx": "bite", "desc": "A swift darting snap that always strikes first.",
+	},
+	"quick_pounce": {
+		"id": "quick_pounce", "name": "Quick Pounce", "type": "Normal", "category": "Physical",
+		"power": 40, "accuracy": 100, "max_uses": 30, "priority": 1, "high_crit": false,
+		"vfx": "pounce", "desc": "Lunges at blinding speed, always striking first.",
+	},
+	"hush_growl": {
+		"id": "hush_growl", "name": "Hush Growl", "type": "Normal", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
+		"vfx": "growl", "desc": "A low warning rumble that lowers the foe's Attack.",
+	},
+	"taunt_glare": {
+		"id": "taunt_glare", "name": "Taunt Glare", "type": "Normal", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 1.0},
+		"vfx": "glare", "desc": "Unnerves the foe with a piercing stare, lowering Defense.",
+	},
+	"guard_curl": {
+		"id": "guard_curl", "name": "Guard Curl", "type": "Normal", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"vfx": "shield", "desc": "Tightens stance into a tough guard, raising Defense.",
+	},
+	"rally_cry": {
+		"id": "rally_cry", "name": "Rally Cry", "type": "Normal", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "atk", "stages": 1, "chance": 1.0},
+		"vfx": "rally", "desc": "Lets out a fierce battle cry, raising Attack.",
+	},
+	"swift_step": {
+		"id": "swift_step", "name": "Swift Step", "type": "Gale", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "atk", "stages": 1, "chance": 1.0},
+		"vfx": "haste", "desc": "Sharpens footwork to raise both Speed and Attack.",
+	},
+	"focus_mind": {
+		"id": "focus_mind", "name": "Aether Focus", "type": "Aether", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spi", "stages": 1, "chance": 1.0},
+		"vfx": "rally", "desc": "Calms the spirit to raise Spirit Attack.",
+	},
+	# --- EMBER (BLAZELING LINE) ---
+	"ember_bite": {
+		"id": "ember_bite", "name": "Ember Bite", "type": "Ember", "category": "Physical",
+		"power": 36, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.15},
+		"vfx": "ember_bite", "desc": "Bites with superheated fangs. May Scorch.",
+	},
+	"smokescreen": {
+		"id": "smokescreen", "name": "Cinder Smoke", "type": "Ember", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 1.0},
+		"status_effect": {"type": "Scorched", "chance": 0.25},
+		"vfx": "smoke", "desc": "Blinds the foe in hot ash, lowering Defense & may Scorch.",
+	},
+	"ember_flare": {
+		"id": "ember_flare", "name": "Ember Flare", "type": "Ember", "category": "Spirit",
+		"power": 50, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.20},
+		"vfx": "burst", "desc": "Launches glowing molten coals that may Scorch.",
+	},
+	"sear_bite": {
+		"id": "sear_bite", "name": "Sear Bite", "type": "Ember", "category": "Physical",
+		"power": 66, "accuracy": 98, "max_uses": 18, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.20},
+		"vfx": "ember_bite", "desc": "Chomps with blazing lava jaws. May Scorch.",
+	},
+	"magma_rush": {
+		"id": "magma_rush", "name": "Magma Rush", "type": "Ember", "category": "Physical",
+		"power": 82, "accuracy": 95, "max_uses": 15, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.20},
+		"vfx": "burst", "desc": "Cloaks in molten fire and charges fiercely. May Scorch.",
+	},
+	"caldera_burst": {
+		"id": "caldera_burst", "name": "Caldera Burst", "type": "Ember", "category": "Spirit",
+		"power": 98, "accuracy": 90, "max_uses": 10, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.30},
+		"vfx": "eruption", "desc": "Unleashes an erupting volcanic wave of incandescent flame.",
+	},
+	# --- TIDE (FINSPARK LINE) ---
+	"tide_flick": {
+		"id": "tide_flick", "name": "Tide Flick", "type": "Tide", "category": "Spirit",
+		"power": 36, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"vfx": "wave", "desc": "Flicks a brisk ribbon of creek water into the foe.",
+	},
+	"aqua_dart": {
+		"id": "aqua_dart", "name": "Aqua Dart", "type": "Tide", "category": "Spirit",
+		"power": 50, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"vfx": "wave", "desc": "Fires pressurized foam jets straight at the target.",
+	},
+	"reef_tail": {
+		"id": "reef_tail", "name": "Reef Tail", "type": "Tide", "category": "Physical",
+		"power": 64, "accuracy": 95, "max_uses": 20, "priority": 0, "high_crit": false,
+		"vfx": "wave", "desc": "Whips the opponent with a heavy water-slick tail.",
+	},
+	"coral_vortex": {
+		"id": "coral_vortex", "name": "Coral Vortex", "type": "Tide", "category": "Spirit",
+		"power": 78, "accuracy": 95, "max_uses": 16, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
+		"vfx": "vortex", "desc": "Traps the foe in a tidal gyre. May lower Speed.",
+	},
+	"abyssal_surge": {
+		"id": "abyssal_surge", "name": "Abyssal Surge", "type": "Tide", "category": "Spirit",
+		"power": 96, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
+		"vfx": "wave", "desc": "Summons a crushing deep-sea torrent across the arena.",
+	},
+	# --- VERDANT (BRAMBLET LINE) ---
+	"leaf_flick": {
+		"id": "leaf_flick", "name": "Leaf Flick", "type": "Verdant", "category": "Physical",
+		"power": 36, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"vfx": "leaf", "desc": "Whips a crisp forest leaf edge across the foe.",
+	},
+	"briar_swipe": {
+		"id": "briar_swipe", "name": "Briar Swipe", "type": "Verdant", "category": "Physical",
+		"power": 50, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": true,
+		"vfx": "slash", "desc": "Slashes swiftly with thorny vines. High critical rate.",
+	},
+	"lullaby_spore": {
+		"id": "lullaby_spore", "name": "Lullaby Spore", "type": "Verdant", "category": "Support",
+		"power": 0, "accuracy": 82, "max_uses": 15, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Drowsy", "chance": 1.0},
+		"vfx": "lullaby", "desc": "Drifts calming glowing pollen that makes foes Drowsy.",
+	},
+	"razor_fern": {
+		"id": "razor_fern", "name": "Razor Fern", "type": "Verdant", "category": "Spirit",
+		"power": 64, "accuracy": 95, "max_uses": 20, "priority": 0, "high_crit": true,
+		"vfx": "leaf", "desc": "Hurls spinning razor-edged fern fronds. High crit rate.",
+	},
+	"vital_sap": {
+		"id": "vital_sap", "name": "Vital Sap", "type": "Verdant", "category": "Spirit",
+		"power": 72, "accuracy": 100, "max_uses": 14, "priority": 0, "high_crit": false,
+		"drain_fraction": 0.45,
+		"vfx": "drain", "desc": "Drains forest vitality to restore 45% of damage dealt.",
+	},
+	"sylvan_nova": {
+		"id": "sylvan_nova", "name": "Sylvan Nova", "type": "Verdant", "category": "Spirit",
+		"power": 98, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
+		"vfx": "leaf", "desc": "Unleashes a storm of radiant emerald petals & Aether.",
+	},
+	# --- WILD SPECIES & EXTRA MOVES ---
+	"quick_peck": {
+		"id": "quick_peck", "name": "Quick Peck", "type": "Gale", "category": "Physical",
+		"power": 30, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
+		"vfx": "peck", "desc": "A darting beak strike favored by woodland birds.",
+	},
+	"wing_gust": {
+		"id": "wing_gust", "name": "Wing Gust", "type": "Gale", "category": "Spirit",
+		"power": 34, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"vfx": "gust", "desc": "Beats wings briskly to send a crisp puff of wind.",
+	},
+	"spore_puff": {
+		"id": "spore_puff", "name": "Spore Puff", "type": "Verdant", "category": "Spirit",
+		"power": 34, "accuracy": 100, "max_uses": 28, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Toxified", "chance": 0.15},
+		"vfx": "spore", "desc": "Scatters stinging woodland spores.",
+	},
+	"star_gleam": {
+		"id": "star_gleam", "name": "Star Gleam", "type": "Aether", "category": "Spirit",
+		"power": 36, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"vfx": "beam", "desc": "Emits a bright needle of resonant prism light.",
+	},
+	"prism_pulse": {
+		"id": "prism_pulse", "name": "Prism Pulse", "type": "Aether", "category": "Spirit",
+		"power": 58, "accuracy": 100, "max_uses": 22, "priority": 0, "high_crit": false,
+		"vfx": "beam", "desc": "Emits a shimmering wave of pure adaptable Aether.",
+	},
+	"mud_slap": {
+		"id": "mud_slap", "name": "Mud Slap", "type": "Normal", "category": "Physical",
+		"power": 30, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"vfx": "rock", "desc": "Flings damp riverbank mud into the target's face.",
+	},
+	"shell_bump": {
+		"id": "shell_bump", "name": "Shell Bump", "type": "Normal", "category": "Physical",
+		"power": 32, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"vfx": "tackle", "desc": "Bumps the target with a sturdy glossy shell.",
+	},
+}
+
 const SPECIES_DB: Dictionary = {
 	"bramblet": {
-		"name": "Bramblet", "type": "Verdant", "hp": 34, "atk": 13, "def": 12, "spd": 11,
+		"name": "Bramblet", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 45, "base_exp": 64,
+		"hp": 48, "atk": 58, "def": 46, "spi": 56, "res": 48, "spd": 68,
 		"sprite": "res://assets/sprites/bramblet.png",
-		"moves": [
-			{"name": "Vine Whip", "type": "Verdant", "power": 14},
-			{"name": "Quick Scratch", "type": "Normal", "power": 11},
-			{"name": "Briar Fang", "type": "Verdant", "power": 18},
+		"learnset": [
+			{"level": 1, "move_id": "tackle"},
+			{"level": 1, "move_id": "guard_curl"},
+			{"level": 5, "move_id": "leaf_flick"},
+			{"level": 9, "move_id": "quick_pounce"},
+			{"level": 13, "move_id": "briar_swipe"},
+			{"level": 17, "move_id": "lullaby_spore"},
+			{"level": 21, "move_id": "razor_fern"},
+			{"level": 27, "move_id": "vital_sap"},
+			{"level": 34, "move_id": "sylvan_nova"},
 		],
 	},
 	"blazeling": {
-		"name": "Blazeling", "type": "Ember", "hp": 31, "atk": 15, "def": 10, "spd": 14,
+		"name": "Blazeling", "type": "Ember", "trait": "Magma Core", "catch_rate": 45, "base_exp": 64,
+		"hp": 54, "atk": 60, "def": 52, "spi": 50, "res": 46, "spd": 50,
 		"sprite": "res://assets/sprites/blazeling.png",
-		"moves": [
-			{"name": "Ember Spark", "type": "Ember", "power": 14},
-			{"name": "Flame Dash", "type": "Ember", "power": 18},
-			{"name": "Quick Scratch", "type": "Normal", "power": 11},
+		"learnset": [
+			{"level": 1, "move_id": "tackle"},
+			{"level": 1, "move_id": "hush_growl"},
+			{"level": 5, "move_id": "ember_bite"},
+			{"level": 9, "move_id": "smokescreen"},
+			{"level": 13, "move_id": "ember_flare"},
+			{"level": 17, "move_id": "rally_cry"},
+			{"level": 21, "move_id": "sear_bite"},
+			{"level": 27, "move_id": "magma_rush"},
+			{"level": 34, "move_id": "caldera_burst"},
 		],
 	},
 	"finspark": {
-		"name": "Finspark", "type": "Tide", "hp": 35, "atk": 14, "def": 11, "spd": 15,
+		"name": "Finspark", "type": "Tide", "trait": "Tide Surge", "catch_rate": 45, "base_exp": 64,
+		"hp": 52, "atk": 58, "def": 48, "spi": 50, "res": 46, "spd": 62,
 		"sprite": "res://assets/sprites/finspark.png",
-		"moves": [
-			{"name": "Tide Flick", "type": "Tide", "power": 14},
-			{"name": "Aqua Dart", "type": "Tide", "power": 18},
-			{"name": "Reef Slap", "type": "Normal", "power": 12},
+		"learnset": [
+			{"level": 1, "move_id": "tackle"},
+			{"level": 1, "move_id": "taunt_glare"},
+			{"level": 5, "move_id": "tide_flick"},
+			{"level": 9, "move_id": "nibble"},
+			{"level": 13, "move_id": "aqua_dart"},
+			{"level": 17, "move_id": "swift_step"},
+			{"level": 21, "move_id": "reef_tail"},
+			{"level": 27, "move_id": "coral_vortex"},
+			{"level": 34, "move_id": "abyssal_surge"},
 		],
 	},
 	"morphkin": {
-		"name": "Morphkin", "type": "Aether", "hp": 35, "atk": 12, "def": 13, "spd": 12,
+		"name": "Morphkin", "type": "Aether", "trait": "Aether Pulse", "catch_rate": 85, "base_exp": 88,
+		"hp": 58, "atk": 54, "def": 54, "spi": 64, "res": 62, "spd": 64,
 		"sprite": "res://assets/sprites/morphkin.png",
-		"moves": [
-			{"name": "Prism Ray", "type": "Aether", "power": 14},
-			{"name": "Shimmer Pulse", "type": "Aether", "power": 18},
-			{"name": "Tail Slap", "type": "Normal", "power": 11},
+		"learnset": [
+			{"level": 1, "move_id": "tackle"},
+			{"level": 1, "move_id": "focus_mind"},
+			{"level": 5, "move_id": "star_gleam"},
+			{"level": 10, "move_id": "prism_pulse"},
 		],
 	},
 	"pipmouse": {
-		"name": "Pipmouse", "type": "Normal", "hp": 22, "atk": 9, "def": 8, "spd": 13,
+		"name": "Pipmouse", "type": "Normal", "trait": "Resilient", "catch_rate": 255, "base_exp": 38,
+		"hp": 34, "atk": 28, "def": 26, "spi": 22, "res": 24, "spd": 42,
 		"sprite": "res://assets/sprites/pipmouse.png",
-		"moves": [{"name": "Nibble", "type": "Normal", "power": 9}, {"name": "Swift Dash", "type": "Normal", "power": 12}],
+		"learnset": [
+			{"level": 1, "move_id": "tackle"},
+			{"level": 1, "move_id": "taunt_glare"},
+			{"level": 5, "move_id": "nibble"},
+			{"level": 9, "move_id": "swift_step"},
+		],
 	},
 	"peepchick": {
-		"name": "Peepchick", "type": "Gale", "hp": 21, "atk": 10, "def": 7, "spd": 14,
+		"name": "Peepchick", "type": "Gale", "trait": "Tailwind", "catch_rate": 255, "base_exp": 38,
+		"hp": 34, "atk": 30, "def": 26, "spi": 26, "res": 26, "spd": 42,
 		"sprite": "res://assets/sprites/peepchick.png",
-		"moves": [{"name": "Peck", "type": "Gale", "power": 10}, {"name": "Gust Wing", "type": "Gale", "power": 13}],
+		"learnset": [
+			{"level": 1, "move_id": "quick_peck"},
+			{"level": 1, "move_id": "hush_growl"},
+			{"level": 5, "move_id": "wing_gust"},
+			{"level": 9, "move_id": "quick_pounce"},
+		],
 	},
 	"cottontuft": {
-		"name": "Cottontuft", "type": "Verdant", "hp": 25, "atk": 8, "def": 10, "spd": 10,
+		"name": "Cottontuft", "type": "Normal", "trait": "Resilient", "catch_rate": 255, "base_exp": 40,
+		"hp": 38, "atk": 26, "def": 28, "spi": 24, "res": 30, "spd": 44,
 		"sprite": "res://assets/sprites/cottontuft.png",
-		"moves": [{"name": "Spore Puff", "type": "Verdant", "power": 10}, {"name": "Tackle", "type": "Normal", "power": 9}],
+		"learnset": [
+			{"level": 1, "move_id": "tackle"},
+			{"level": 1, "move_id": "guard_curl"},
+			{"level": 5, "move_id": "quick_pounce"},
+		],
 	},
 	"twigsprout": {
-		"name": "Twigsprout", "type": "Verdant", "hp": 26, "atk": 10, "def": 10, "spd": 9,
+		"name": "Twigsprout", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 255, "base_exp": 38,
+		"hp": 38, "atk": 26, "def": 30, "spi": 30, "res": 30, "spd": 26,
 		"sprite": "res://assets/sprites/twigsprout.png",
-		"moves": [{"name": "Leaf Flick", "type": "Verdant", "power": 11}, {"name": "Root Tap", "type": "Verdant", "power": 13}],
+		"learnset": [
+			{"level": 1, "move_id": "tackle"},
+			{"level": 1, "move_id": "guard_curl"},
+			{"level": 5, "move_id": "leaf_flick"},
+			{"level": 10, "move_id": "spore_puff"},
+		],
 	},
 	"fluffseed": {
-		"name": "Fluffseed", "type": "Verdant", "hp": 23, "atk": 9, "def": 9, "spd": 12,
+		"name": "Fluffseed", "type": "Verdant", "trait": "Tailwind", "catch_rate": 255, "base_exp": 38,
+		"hp": 36, "atk": 22, "def": 26, "spi": 30, "res": 34, "spd": 38,
 		"sprite": "res://assets/sprites/fluffseed.png",
-		"moves": [{"name": "Spore Drift", "type": "Verdant", "power": 10}, {"name": "Seed Toss", "type": "Normal", "power": 11}],
+		"learnset": [
+			{"level": 1, "move_id": "tackle"},
+			{"level": 1, "move_id": "hush_growl"},
+			{"level": 5, "move_id": "spore_puff"},
+			{"level": 9, "move_id": "wing_gust"},
+		],
 	},
 	"puddletad": {
-		"name": "Puddletad", "type": "Tide", "hp": 24, "atk": 9, "def": 9, "spd": 11,
+		"name": "Puddletad", "type": "Tide", "trait": "Tide Surge", "catch_rate": 255, "base_exp": 38,
+		"hp": 36, "atk": 26, "def": 26, "spi": 30, "res": 28, "spd": 38,
 		"sprite": "res://assets/sprites/puddletad.png",
-		"moves": [{"name": "Splash", "type": "Tide", "power": 11}, {"name": "Mud Slap", "type": "Normal", "power": 10}],
+		"learnset": [
+			{"level": 1, "move_id": "tackle"},
+			{"level": 1, "move_id": "taunt_glare"},
+			{"level": 5, "move_id": "tide_flick"},
+			{"level": 9, "move_id": "mud_slap"},
+		],
 	},
 	"dewsnail": {
-		"name": "Dewsnail", "type": "Tide", "hp": 28, "atk": 8, "def": 13, "spd": 6,
+		"name": "Dewsnail", "type": "Tide", "trait": "Tide Surge", "catch_rate": 255, "base_exp": 38,
+		"hp": 42, "atk": 24, "def": 38, "spi": 28, "res": 34, "spd": 18,
 		"sprite": "res://assets/sprites/dewsnail.png",
-		"moves": [{"name": "Water Drop", "type": "Tide", "power": 10}, {"name": "Shell Bump", "type": "Normal", "power": 11}],
+		"learnset": [
+			{"level": 1, "move_id": "shell_bump"},
+			{"level": 1, "move_id": "guard_curl"},
+			{"level": 5, "move_id": "tide_flick"},
+		],
 	},
 	"nibblefin": {
-		"name": "Nibblefin", "type": "Tide", "hp": 25, "atk": 11, "def": 9, "spd": 13,
+		"name": "Nibblefin", "type": "Tide", "trait": "Tide Surge", "catch_rate": 220, "base_exp": 58,
+		"hp": 48, "atk": 58, "def": 42, "spi": 46, "res": 40, "spd": 66,
 		"sprite": "res://assets/sprites/nibblefin.png",
-		"moves": [{"name": "Fin Slice", "type": "Tide", "power": 12}, {"name": "Bite", "type": "Normal", "power": 11}],
+		"learnset": [
+			{"level": 1, "move_id": "tackle"},
+			{"level": 1, "move_id": "taunt_glare"},
+			{"level": 5, "move_id": "tide_flick"},
+			{"level": 9, "move_id": "nibble"},
+		],
 	},
 }
 
@@ -487,63 +756,63 @@ const HARVESTING_SICKLE_TIERS: Array[Dictionary] = [
 const HARVEST_NODE_DB: Dictionary = {
 	"wild_berry_bush": {
 		"id": "wild_berry_bush", "name": "Wild Berry Bush", "min_level": 1, "item_id": "sunberries",
-		"xp": 22, "harvest_time": 2.15, "low_chance": 0.38, "high_chance": 0.82, "min_yield": 3, "max_yield": 5, "respawn_s": 18.0,
+		"xp": 22, "harvest_time": 2.15, "low_chance": 0.38, "high_chance": 0.82, "min_yield": 3, "max_yield": 5, "respawn_s": 30.0,
 		"sprite": "res://assets/sprites/prop-harvest-berry-bush.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted-bush.png",
 		"world_h": 1.38, "is_tree": false, "particle_col": Color(0.92, 0.24, 0.22),
 	},
 	"sunapple_tree": {
 		"id": "sunapple_tree", "name": "Crisp Sunapple Tree", "min_level": 1, "item_id": "crisp_sunapple",
-		"xp": 28, "harvest_time": 2.35, "low_chance": 0.35, "high_chance": 0.78, "min_yield": 3, "max_yield": 6, "respawn_s": 24.0,
+		"xp": 28, "harvest_time": 2.35, "low_chance": 0.35, "high_chance": 0.78, "min_yield": 3, "max_yield": 6, "respawn_s": 45.0,
 		"sprite": "res://assets/sprites/prop-tree-sunapple.png",
 		"depleted_sprite": "",
 		"world_h": 6.4, "is_tree": true, "particle_col": Color(0.94, 0.30, 0.20),
 	},
 	"meadow_mushroom": {
 		"id": "meadow_mushroom", "name": "Meadow Mushroom Patch", "min_level": 12, "item_id": "woodland_chanterelle",
-		"xp": 40, "harvest_time": 2.65, "low_chance": 0.27, "high_chance": 0.72, "min_yield": 3, "max_yield": 6, "respawn_s": 28.0,
+		"xp": 40, "harvest_time": 2.65, "low_chance": 0.27, "high_chance": 0.72, "min_yield": 3, "max_yield": 6, "respawn_s": 75.0,
 		"sprite": "res://assets/sprites/prop-harvest-mushroom-meadow.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
 		"world_h": 0.96, "is_tree": false, "particle_col": Color(0.95, 0.72, 0.22),
 	},
 	"blossom_peach_tree": {
 		"id": "blossom_peach_tree", "name": "Blossom Peach Tree", "min_level": 25, "item_id": "blossom_peach",
-		"xp": 62, "harvest_time": 3.05, "low_chance": 0.19, "high_chance": 0.64, "min_yield": 4, "max_yield": 7, "respawn_s": 36.0,
+		"xp": 62, "harvest_time": 3.05, "low_chance": 0.19, "high_chance": 0.64, "min_yield": 4, "max_yield": 7, "respawn_s": 120.0,
 		"sprite": "res://assets/sprites/prop-tree-blossom.png",
 		"depleted_sprite": "",
 		"world_h": 6.4, "is_tree": true, "particle_col": Color(0.98, 0.68, 0.78),
 	},
 	"silvermint_herb": {
 		"id": "silvermint_herb", "name": "Silvermint Herb Patch", "min_level": 25, "item_id": "silvermint_leaf",
-		"xp": 60, "harvest_time": 3.00, "low_chance": 0.20, "high_chance": 0.65, "min_yield": 4, "max_yield": 7, "respawn_s": 34.0,
+		"xp": 60, "harvest_time": 3.00, "low_chance": 0.20, "high_chance": 0.65, "min_yield": 4, "max_yield": 7, "respawn_s": 120.0,
 		"sprite": "res://assets/sprites/prop-harvest-silvermint.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
 		"world_h": 1.05, "is_tree": false, "particle_col": Color(0.68, 0.88, 0.78),
 	},
 	"golden_lavender": {
 		"id": "golden_lavender", "name": "Golden Lavender Bush", "min_level": 40, "item_id": "golden_lavender",
-		"xp": 92, "harvest_time": 3.55, "low_chance": 0.14, "high_chance": 0.57, "min_yield": 4, "max_yield": 8, "respawn_s": 46.0,
+		"xp": 92, "harvest_time": 3.55, "low_chance": 0.14, "high_chance": 0.57, "min_yield": 4, "max_yield": 8, "respawn_s": 210.0,
 		"sprite": "res://assets/sprites/prop-harvest-lavender.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
 		"world_h": 1.28, "is_tree": false, "particle_col": Color(0.66, 0.56, 0.98),
 	},
 	"glowcap_mushroom": {
 		"id": "glowcap_mushroom", "name": "Twilight Glowcap Mushrooms", "min_level": 55, "item_id": "twilight_glowcap",
-		"xp": 135, "harvest_time": 4.10, "low_chance": 0.09, "high_chance": 0.50, "min_yield": 5, "max_yield": 8, "respawn_s": 62.0,
+		"xp": 135, "harvest_time": 4.10, "low_chance": 0.09, "high_chance": 0.50, "min_yield": 5, "max_yield": 8, "respawn_s": 330.0,
 		"sprite": "res://assets/sprites/prop-harvest-glowcap.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
 		"world_h": 1.08, "is_tree": false, "particle_col": Color(0.32, 0.78, 1.00), "glow_col": Color(0.28, 0.68, 1.00),
 	},
 	"starberry_briar": {
 		"id": "starberry_briar", "name": "Starberry Briar", "min_level": 70, "item_id": "starberry",
-		"xp": 195, "harvest_time": 4.65, "low_chance": 0.06, "high_chance": 0.43, "min_yield": 5, "max_yield": 9, "respawn_s": 82.0,
+		"xp": 195, "harvest_time": 4.65, "low_chance": 0.06, "high_chance": 0.43, "min_yield": 5, "max_yield": 9, "respawn_s": 480.0,
 		"sprite": "res://assets/sprites/prop-harvest-starberry.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted-bush.png",
 		"world_h": 1.48, "is_tree": false, "particle_col": Color(1.00, 0.84, 0.28), "glow_col": Color(1.00, 0.82, 0.28),
 	},
 	"ancient_aetherbloom": {
 		"id": "ancient_aetherbloom", "name": "Ancient Aetherbloom", "min_level": 85, "item_id": "aetherbloom_petal",
-		"xp": 295, "harvest_time": 5.30, "low_chance": 0.035, "high_chance": 0.36, "min_yield": 5, "max_yield": 10, "respawn_s": 115.0,
+		"xp": 295, "harvest_time": 5.30, "low_chance": 0.035, "high_chance": 0.36, "min_yield": 5, "max_yield": 10, "respawn_s": 720.0,
 		"sprite": "res://assets/sprites/prop-harvest-aetherbloom.png",
 		"depleted_sprite": "res://assets/sprites/prop-harvest-depleted.png",
 		"world_h": 1.42, "is_tree": false, "particle_col": Color(0.38, 0.96, 0.96), "glow_col": Color(0.34, 0.95, 0.98),
@@ -902,25 +1171,213 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	state_changed.emit()
 
 # ==============================================================================
-# WILDKIN CREATION, HEALING & BONDING
+# WILDKIN CREATION, STATS, MOVES, HEALING & BONDING (Exact Original 2D Engine!)
 # ==============================================================================
+func wildkin_xp_for_level(lvl: int) -> int:
+	if lvl <= 1:
+		return 16
+	return int(floor(16.0 * pow(float(lvl), 2.32)))
+
+func wildkin_next_level_xp(lvl: int) -> int:
+	return maxi(16, wildkin_xp_for_level(lvl + 1) - wildkin_xp_for_level(lvl))
+
+func calc_wildkin_battle_xp(enemy_species_id: String, enemy_level: int, is_trainer: bool = false) -> int:
+	var sp: Dictionary = SPECIES_DB.get(enemy_species_id, SPECIES_DB["pipmouse"])
+	var base_exp := float(sp.get("base_exp", 40))
+	var mult := 1.55 if is_trainer else 1.0
+	return maxi(6, int(round(((base_exp * float(maxi(1, enemy_level))) / 4.0) * mult)))
+
+func calc_wildkin_stats(species_id: String, level: int, ivs: Dictionary, mastery: Dictionary) -> Dictionary:
+	var sp: Dictionary = SPECIES_DB.get(species_id, SPECIES_DB["bramblet"])
+	var lv := maxi(1, level)
+	var b_hp := float(sp.get("hp", 45))
+	var base_hp_off := maxi(8, int(round(b_hp / 3.1)))
+	var hp := int(floor(((2.0 * b_hp + float(ivs.get("hp", 14)) + floor(float(mastery.get("hp", 0)) * 0.5)) * float(lv)) / 50.0)) + lv + base_hp_off
+	var calc_one := func(stat_key: String) -> int:
+		var base_v := float(sp.get(stat_key, 40))
+		var iv_v := float(ivs.get(stat_key, 14))
+		var m_v := float(mastery.get(stat_key, 0))
+		return int(floor(((2.0 * base_v + iv_v + floor(m_v * 0.5)) * float(lv)) / 50.0)) + maxi(3, int(round(base_v / 6.5)))
+	return {
+		"hp": hp,
+		"atk": calc_one.call("atk"),
+		"def": calc_one.call("def"),
+		"spi": calc_one.call("spi"),
+		"res": calc_one.call("res"),
+		"spd": calc_one.call("spd"),
+	}
+
+func get_move_def(move_id: String) -> Dictionary:
+	return MOVES_DB.get(move_id, MOVES_DB["tackle"])
+
 func create_wildkin(species_id: String, level: int = 1) -> Dictionary:
 	var sp: Dictionary = SPECIES_DB.get(species_id, SPECIES_DB["bramblet"])
-	var max_hp: int = int(sp["hp"]) + (level - 1) * 4
+	var lv := clampi(level, 1, 100)
+	var ivs := {
+		"hp": randi_range(8, 23),
+		"atk": randi_range(8, 23),
+		"def": randi_range(8, 23),
+		"spi": randi_range(8, 23),
+		"res": randi_range(8, 23),
+		"spd": randi_range(8, 23),
+	}
+	var mastery := {"hp": 0, "atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+	var st := calc_wildkin_stats(species_id, lv, ivs, mastery)
+
+	var learned_ids: Array[String] = []
+	for entry in sp.get("learnset", []):
+		if int(entry.get("level", 1)) <= lv:
+			var mid := str(entry.get("move_id", ""))
+			if MOVES_DB.has(mid) and not (mid in learned_ids):
+				learned_ids.append(mid)
+	if learned_ids.size() > 4:
+		learned_ids = learned_ids.slice(learned_ids.size() - 4)
+	if learned_ids.is_empty():
+		learned_ids.append("tackle")
+
+	var moves: Array[Dictionary] = []
+	for mid in learned_ids:
+		var md: Dictionary = MOVES_DB[mid]
+		var mu := int(md.get("max_uses", 30))
+		moves.append({"move_id": mid, "uses": mu, "max_uses": mu})
+
 	return {
 		"species_id": species_id,
 		"name": sp["name"],
 		"type": sp["type"],
-		"level": level,
+		"level": lv,
 		"xp": 0,
-		"next_xp": level * 35,
-		"hp": max_hp,
-		"max_hp": max_hp,
-		"atk": int(sp["atk"]) + (level - 1) * 2,
-		"def": int(sp["def"]) + (level - 1) * 2,
-		"spd": int(sp["spd"]) + (level - 1) * 2,
+		"next_xp": wildkin_next_level_xp(lv),
+		"hp": int(st["hp"]),
+		"max_hp": int(st["hp"]),
+		"atk": int(st["atk"]),
+		"def": int(st["def"]),
+		"spi": int(st["spi"]),
+		"res": int(st["res"]),
+		"spd": int(st["spd"]),
+		"ivs": ivs,
+		"mastery": mastery,
+		"moves": moves,
+		"status": "None",
+		"bond": 10,
 		"held_item": "",
 	}
+
+func normalize_wildkin(wk: Dictionary) -> Dictionary:
+	var sp_id := str(wk.get("species_id", "bramblet"))
+	if not SPECIES_DB.has(sp_id):
+		sp_id = "bramblet"
+	var sp: Dictionary = SPECIES_DB[sp_id]
+	var lv := clampi(int(wk.get("level", 1)), 1, 100)
+	wk["species_id"] = sp_id
+	wk["name"] = str(wk.get("name", sp["name"]))
+	wk["type"] = str(sp["type"])
+	wk["level"] = lv
+	if typeof(wk.get("ivs", null)) != TYPE_DICTIONARY or (wk["ivs"] as Dictionary).is_empty():
+		wk["ivs"] = {"hp": 15, "atk": 15, "def": 15, "spi": 15, "res": 15, "spd": 15}
+	if typeof(wk.get("mastery", null)) != TYPE_DICTIONARY or (wk["mastery"] as Dictionary).is_empty():
+		var m_lv := mini(40, maxi(0, lv - 1))
+		wk["mastery"] = {"hp": m_lv, "atk": m_lv, "def": m_lv, "spi": m_lv, "res": m_lv, "spd": m_lv}
+	var st := calc_wildkin_stats(sp_id, lv, wk["ivs"], wk["mastery"])
+	var old_max := maxi(1, int(wk.get("max_hp", st["hp"])))
+	var old_hp := int(wk.get("hp", st["hp"]))
+	var hp_ratio := clampf(float(old_hp) / float(old_max), 0.0, 1.0)
+	wk["max_hp"] = int(st["hp"])
+	wk["hp"] = 0 if old_hp <= 0 else clampi(int(round(float(st["hp"]) * hp_ratio)), 1, int(st["hp"]))
+	wk["atk"] = int(st["atk"])
+	wk["def"] = int(st["def"])
+	wk["spi"] = int(st["spi"])
+	wk["res"] = int(st["res"])
+	wk["spd"] = int(st["spd"])
+	wk["next_xp"] = wildkin_next_level_xp(lv)
+	wk["xp"] = clampi(int(wk.get("xp", 0)), 0, maxi(0, int(wk["next_xp"]) - 1))
+	if not wk.has("status"):
+		wk["status"] = "None"
+	if not wk.has("bond"):
+		wk["bond"] = 10
+	if not wk.has("held_item"):
+		wk["held_item"] = ""
+	# Ensure valid moves array from learnset
+	var valid_moves: Array[Dictionary] = []
+	if typeof(wk.get("moves", null)) == TYPE_ARRAY:
+		for ms in wk["moves"]:
+			if typeof(ms) == TYPE_DICTIONARY:
+				var mid := str(ms.get("move_id", ""))
+				if MOVES_DB.has(mid):
+					var md: Dictionary = MOVES_DB[mid]
+					var mu := int(md.get("max_uses", 30))
+					valid_moves.append({"move_id": mid, "uses": clampi(int(ms.get("uses", mu)), 0, mu), "max_uses": mu})
+	if valid_moves.is_empty():
+		var fresh := create_wildkin(sp_id, lv)
+		valid_moves = fresh["moves"]
+	wk["moves"] = valid_moves
+	return wk
+
+func learn_move_on_wildkin(wk: Dictionary, move_id: String, replace_idx: int = -1) -> bool:
+	if not MOVES_DB.has(move_id):
+		return false
+	var moves: Array = wk.get("moves", [])
+	for ms in moves:
+		if str(ms.get("move_id", "")) == move_id:
+			return false
+	var md: Dictionary = MOVES_DB[move_id]
+	var mu := int(md.get("max_uses", 30))
+	var slot := {"move_id": move_id, "uses": mu, "max_uses": mu}
+	if moves.size() < 4:
+		moves.append(slot)
+		wk["moves"] = moves
+		state_changed.emit()
+		return true
+	if replace_idx >= 0 and replace_idx < moves.size():
+		moves[replace_idx] = slot
+		wk["moves"] = moves
+		state_changed.emit()
+		return true
+	return false
+
+func compute_wildkin_damage(attacker: Dictionary, defender: Dictionary, move_def: Dictionary, atk_stage: int = 0, def_stage: int = 0, used_surge: bool = false) -> Dictionary:
+	var acc := int(move_def.get("accuracy", 100))
+	if randf() * 100.0 > float(acc):
+		return {"damage": 0, "effectiveness": 1.0, "is_crit": false, "missed": true}
+	var cat := str(move_def.get("category", "Physical"))
+	var pwr := float(move_def.get("power", 0))
+	if cat == "Support" or pwr <= 0.0:
+		return {"damage": 0, "effectiveness": 1.0, "is_crit": false, "missed": false}
+
+	var stage_mult := func(s: int) -> float:
+		var cl := clampi(s, -6, 6)
+		return (2.0 + float(cl)) / 2.0 if cl >= 0 else 2.0 / (2.0 - float(cl))
+
+	var atk_stat: float = float(attacker.get("atk" if cat == "Physical" else "spi", 12)) * float(stage_mult.call(atk_stage))
+	var def_stat: float = float(defender.get("def" if cat == "Physical" else "res", 10)) * float(stage_mult.call(def_stage))
+
+	var mv_type := str(move_def.get("type", "Normal"))
+	var stab := 1.25 if str(attacker.get("type", "")) == mv_type else 1.0
+	var eff := type_multiplier(mv_type, str(defender.get("type", "Normal")))
+
+	# Passive Starter Traits (+30% matching elemental power when <= 35% HP!)
+	var trait_mult := 1.0
+	var a_sp: Dictionary = SPECIES_DB.get(str(attacker.get("species_id", "")), {})
+	var a_trait := str(a_sp.get("trait", ""))
+	var low_hp := float(attacker.get("hp", 1)) / maxf(1.0, float(attacker.get("max_hp", 1))) <= 0.35
+	if low_hp:
+		if a_trait == "Magma Core" and mv_type == "Ember": trait_mult = 1.30
+		elif a_trait == "Tide Surge" and mv_type == "Tide": trait_mult = 1.30
+		elif a_trait == "Overgrowth" and mv_type == "Verdant": trait_mult = 1.30
+
+	# Scorched reduces physical attack damage by 20%
+	var burn_mult := 0.80 if (str(attacker.get("status", "None")) == "Scorched" and cat == "Physical") else 1.0
+	var crit_chance := 0.167 if bool(move_def.get("high_crit", false)) else 0.0625
+	var is_crit := randf() < crit_chance
+	var crit_mult := 1.50 if is_crit else 1.0
+	var surge_mult := 1.50 if used_surge else 1.0
+	var variance := randf_range(0.88, 1.02)
+
+	var stat_ratio := atk_stat / maxf(1.0, def_stat)
+	var lv := float(maxi(1, int(attacker.get("level", 1))))
+	var base := (((2.0 * lv) / 5.0 + 2.0) * pwr * stat_ratio) / 36.0 + maxf(1.0, round(1.5 * stat_ratio))
+	var dmg := maxi(1, int(round(base * stab * eff * trait_mult * burn_mult * crit_mult * surge_mult * variance)))
+	return {"damage": dmg, "effectiveness": eff, "is_crit": is_crit, "missed": false}
 
 func choose_starter(species_id: String) -> void:
 	starter_chosen = true
@@ -937,6 +1394,10 @@ func choose_starter(species_id: String) -> void:
 func heal_party_full() -> void:
 	for wk in party:
 		wk["hp"] = wk["max_hp"]
+		wk["status"] = "None"
+		for ms in wk.get("moves", []):
+			if typeof(ms) == TYPE_DICTIONARY:
+				ms["uses"] = int(ms.get("max_uses", 30))
 	state_changed.emit()
 
 func mark_item_recent(item_id: String) -> void:
@@ -1501,21 +1962,78 @@ func get_item_icon(item_id: String) -> Texture2D:
 	_item_icon_cache[item_id] = tex
 	return tex
 
-func gain_wildkin_xp(wk: Dictionary, amount: int) -> bool:
-	wk["xp"] = int(wk.get("xp", 0)) + amount
+func gain_wildkin_xp(wk: Dictionary, amount: int) -> Dictionary:
+	normalize_wildkin(wk)
+	var old_lv := int(wk["level"])
+	var old_stats := {
+		"hp": int(wk["max_hp"]), "atk": int(wk["atk"]), "def": int(wk["def"]),
+		"spi": int(wk["spi"]), "res": int(wk["res"]), "spd": int(wk["spd"]),
+	}
+	wk["xp"] = int(wk.get("xp", 0)) + maxi(0, amount)
+	wk["bond"] = mini(100, int(wk.get("bond", 10)) + 2)
 	var leveled := false
-	while int(wk["xp"]) >= int(wk.get("next_xp", 35)):
-		wk["xp"] = int(wk["xp"]) - int(wk.get("next_xp", 35))
+	var learned_moves: Array[String] = []
+	var pending_move_ids: Array[String] = []
+	var sp_id := str(wk["species_id"])
+	var sp: Dictionary = SPECIES_DB.get(sp_id, SPECIES_DB["bramblet"])
+
+	while int(wk["level"]) < 100 and int(wk["xp"]) >= int(wk.get("next_xp", wildkin_next_level_xp(int(wk["level"])))):
+		wk["xp"] = int(wk["xp"]) - int(wk["next_xp"])
 		wk["level"] = int(wk["level"]) + 1
-		wk["next_xp"] = int(wk["level"]) * 35
-		wk["max_hp"] = int(wk["max_hp"]) + 4
-		wk["hp"] = wk["max_hp"]
-		wk["atk"] = int(wk["atk"]) + 2
-		wk["def"] = int(wk["def"]) + 2
-		wk["spd"] = int(wk["spd"]) + 2
 		leveled = true
+		var m_dict: Dictionary = wk["mastery"]
+		for k in ["hp", "atk", "def", "spi", "res", "spd"]:
+			m_dict[k] = mini(40, int(m_dict.get(k, 0)) + 1)
+		var st := calc_wildkin_stats(sp_id, int(wk["level"]), wk["ivs"], m_dict)
+		wk["max_hp"] = int(st["hp"])
+		wk["hp"] = int(st["hp"]) # Full HP heal + PP restore on level-up!
+		wk["status"] = "None"
+		wk["atk"] = int(st["atk"])
+		wk["def"] = int(st["def"])
+		wk["spi"] = int(st["spi"])
+		wk["res"] = int(st["res"])
+		wk["spd"] = int(st["spd"])
+		wk["next_xp"] = wildkin_next_level_xp(int(wk["level"]))
+		for ms in wk.get("moves", []):
+			if typeof(ms) == TYPE_DICTIONARY:
+				ms["uses"] = int(ms.get("max_uses", 30))
+
+		# Check newly unlocked moves at this exact level!
+		var cur_moves: Array = wk.get("moves", [])
+		for entry in sp.get("learnset", []):
+			if int(entry.get("level", 0)) == int(wk["level"]):
+				var mid := str(entry.get("move_id", ""))
+				if not MOVES_DB.has(mid) or (mid in pending_move_ids):
+					continue
+				var already := false
+				for ms in cur_moves:
+					if str(ms.get("move_id", "")) == mid:
+						already = true
+						break
+				if already:
+					continue
+				var md: Dictionary = MOVES_DB[mid]
+				if cur_moves.size() < 4:
+					var mu := int(md.get("max_uses", 30))
+					cur_moves.append({"move_id": mid, "uses": mu, "max_uses": mu})
+					learned_moves.append(str(md["name"]))
+				else:
+					pending_move_ids.append(mid)
+		wk["moves"] = cur_moves
+
 	state_changed.emit()
-	return leveled
+	return {
+		"leveled": leveled,
+		"old_level": old_lv,
+		"new_level": int(wk["level"]),
+		"old_stats": old_stats,
+		"new_stats": {
+			"hp": int(wk["max_hp"]), "atk": int(wk["atk"]), "def": int(wk["def"]),
+			"spi": int(wk["spi"]), "res": int(wk["res"]), "spd": int(wk["spd"]),
+		},
+		"learned_moves": learned_moves,
+		"pending_move_ids": pending_move_ids,
+	}
 
 func can_use_tool(item_id: String) -> Dictionary:
 	if item_id.is_empty() or int(inventory.get(item_id, 0)) <= 0:
@@ -2721,14 +3239,17 @@ func should_flip_battle_sprite(species_id: String, want_right: bool) -> bool:
 	return (not naturally_right) if want_right else naturally_right
 
 func type_multiplier(move_type: String, target_type: String) -> float:
-	if move_type == "Verdant" and target_type == "Tide": return 1.5
-	if move_type == "Tide" and target_type == "Ember": return 1.5
-	if move_type == "Ember" and target_type == "Verdant": return 1.5
-	if move_type == "Gale" and target_type == "Verdant": return 1.5
-	if move_type == "Verdant" and target_type == "Ember": return 0.65
-	if move_type == "Verdant" and target_type == "Gale": return 0.65
-	if move_type == "Tide" and target_type == "Verdant": return 0.65
-	if move_type == "Ember" and target_type == "Tide": return 0.65
+	if move_type == "Verdant" and target_type == "Tide": return 2.0
+	if move_type == "Tide" and target_type == "Ember": return 2.0
+	if move_type == "Ember" and target_type == "Verdant": return 2.0
+	if move_type == "Gale" and target_type == "Verdant": return 2.0
+	if move_type == "Verdant" and target_type == "Ember": return 0.5
+	if move_type == "Verdant" and target_type == "Gale": return 0.5
+	if move_type == "Verdant" and target_type == "Verdant": return 0.5
+	if move_type == "Tide" and target_type == "Verdant": return 0.5
+	if move_type == "Tide" and target_type == "Tide": return 0.5
+	if move_type == "Ember" and target_type == "Tide": return 0.5
+	if move_type == "Ember" and target_type == "Ember": return 0.5
 	return 1.0
 
 # ==============================================================================
@@ -2900,7 +3421,7 @@ func load_game() -> bool:
 	party.clear()
 	for wk in d.get("party", []):
 		if typeof(wk) == TYPE_DICTIONARY:
-			party.append(wk)
+			party.append(normalize_wildkin(wk))
 	if typeof(d.get("inventory", null)) == TYPE_DICTIONARY:
 		inventory = d["inventory"]
 	item_recent_seq.clear()

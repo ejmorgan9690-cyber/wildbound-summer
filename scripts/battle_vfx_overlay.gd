@@ -12,11 +12,25 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
-static func resolve_move_vfx(move_name: String, move_type: String) -> String:
+static func resolve_move_vfx(move_name: String, move_type: String, explicit_vfx: String = "") -> String:
+	if not explicit_vfx.is_empty():
+		return explicit_vfx
 	var n := move_name.to_lower()
-	if "ember" in n or "flame" in n or "blaze" in n or "fire" in n or "burn" in n:
+	if "growl" in n: return "growl"
+	if "glare" in n or "taunt" in n: return "glare"
+	if "guard" in n or "curl" in n or "shield" in n: return "shield"
+	if "rally" in n or "focus" in n: return "rally"
+	if "swift" in n or "step" in n: return "haste"
+	if "smoke" in n or "ash" in n: return "smoke"
+	if "lullaby" in n: return "lullaby"
+	if "vortex" in n or "whirl" in n: return "vortex"
+	if "caldera" in n or "eruption" in n: return "eruption"
+	if ("ember" in n or "sear" in n or "flame" in n) and "bite" in n: return "ember_bite"
+	if "pounce" in n: return "pounce"
+	if "tackle" in n or "bump" in n: return "tackle"
+	if "ember" in n or "flame" in n or "blaze" in n or "fire" in n or "burn" in n or "magma" in n:
 		return "burst"
-	if "vine" in n or "leaf" in n or "petal" in n or "razor" in n or "root" in n:
+	if "vine" in n or "leaf" in n or "petal" in n or "razor" in n or "root" in n or "sylvan" in n:
 		return "leaf"
 	if "fang" in n or "bite" in n or "nibble" in n or "crunch" in n:
 		return "bite"
@@ -26,11 +40,11 @@ static func resolve_move_vfx(move_name: String, move_type: String) -> String:
 		return "gust"
 	if "spore" in n or "pollen" in n or "puff" in n or "seed" in n:
 		return "spore"
-	if "tide" in n or "aqua" in n or "splash" in n or "water" in n or "wave" in n:
+	if "tide" in n or "aqua" in n or "splash" in n or "water" in n or "wave" in n or "reef" in n or "abyssal" in n:
 		return "wave"
-	if "prism" in n or "ray" in n or "beam" in n or "pulse" in n or "shimmer" in n:
+	if "prism" in n or "ray" in n or "beam" in n or "pulse" in n or "shimmer" in n or "gleam" in n:
 		return "beam"
-	if "scratch" in n or "slice" in n or "slash" in n or "claw" in n:
+	if "scratch" in n or "slice" in n or "slash" in n or "claw" in n or "swipe" in n:
 		return "slash"
 	if "spark" in n or "volt" in n or "thunder" in n or "shock" in n:
 		return "spark"
@@ -40,7 +54,7 @@ static func resolve_move_vfx(move_name: String, move_type: String) -> String:
 		return "rock"
 	if "shadow" in n or "void" in n or "hex" in n:
 		return "shadow"
-	if "drain" in n or "leech" in n or "siphon" in n:
+	if "drain" in n or "leech" in n or "siphon" in n or "sap" in n:
 		return "drain"
 	match move_type:
 		"Ember": return "burst"
@@ -124,6 +138,30 @@ func _draw() -> void:
 			draw_arc(b, 35.0 + p * 115.0, 0.0, TAU, 36, Color(1.0, 0.86, 0.28, sa), 5.0, true)
 
 		match vfx:
+			"tackle":
+				_draw_tackle(a, b, p, col, false)
+			"pounce":
+				_draw_tackle(a, b, p, Color(1.0, 0.90, 0.42), true)
+			"growl":
+				_draw_growl(a, b, p)
+			"glare":
+				_draw_glare(a, b, p)
+			"shield":
+				_draw_shield(a, p, col)
+			"rally":
+				_draw_rally(a, p, Color(1.0, 0.80, 0.24))
+			"haste":
+				_draw_haste(a, p, Color(0.36, 0.92, 0.96))
+			"smoke":
+				_draw_smoke(a, b, p, sd)
+			"ember_bite":
+				_draw_ember_bite(b, p)
+			"vortex":
+				_draw_vortex(b, p, col)
+			"eruption":
+				_draw_eruption(b, p, surge)
+			"lullaby":
+				_draw_lullaby(a, b, p, sd)
 			"burst":
 				_draw_burst(a, b, p, col, surge)
 			"wave":
@@ -158,6 +196,197 @@ func _draw() -> void:
 				_draw_prism_throw(a, b, p)
 			_:
 				_draw_impact(b, p, col)
+
+func _draw_chevron(center: Vector2, dir_up: bool, sz: float, col: Color, width: float = 4.0) -> void:
+	var sy := -1.0 if dir_up else 1.0
+	var p0 := center + Vector2(-sz, -sy * sz * 0.55)
+	var p1 := center + Vector2(0.0, sy * sz * 0.55)
+	var p2 := center + Vector2(sz, -sy * sz * 0.55)
+	draw_line(p0, p1, col, width, true)
+	draw_line(p1, p2, col, width, true)
+
+func _draw_tackle(a: Vector2, b: Vector2, p: float, col: Color, is_fast: bool) -> void:
+	var dir := (b - a).normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	# 1. Speed dash streaks from attacker toward target!
+	if p < 0.50:
+		var u := p / 0.50
+		for i in range(5 if is_fast else 3):
+			var lat := (float(i) - (2.0 if is_fast else 1.0)) * 18.0
+			var head := a.lerp(b, minf(1.0, u * 1.15)) + perp * lat
+			var tail := head - dir * (74.0 if is_fast else 46.0)
+			draw_line(tail, head, Color(col.r, col.g, col.b, (1.0 - u * 0.35) * 0.78), 5.0 if is_fast else 4.0, true)
+		# Dust kick behind attacker
+		for d in range(3):
+			var dp := a - dir * (18.0 + u * 36.0) + Vector2(float(d - 1) * 14.0, 26.0 - u * 14.0)
+			draw_circle(dp, (11.0 - u * 5.0), Color(0.86, 0.80, 0.68, (1.0 - u) * 0.55))
+	# 2. Crisp impact shockburst on contact!
+	if p >= 0.34:
+		var iu := clampf((p - 0.34) / 0.66, 0.0, 1.0)
+		var alpha := 1.0 - iu
+		draw_circle(b, 14.0 + iu * 48.0, Color(1.0, 0.96, 0.84, alpha * 0.62))
+		draw_arc(b, 16.0 + iu * 82.0, 0.0, TAU, 28, Color(col.r, col.g, col.b, alpha * 0.92), 5.5 * (1.0 - iu * 0.45), true)
+		for k in range(8):
+			var ang := float(k) * (TAU / 8.0) + (0.4 if is_fast else 0.15)
+			draw_line(b + Vector2(cos(ang), sin(ang)) * (14.0 + iu * 18.0), b + Vector2(cos(ang), sin(ang)) * (36.0 + iu * 66.0), Color(1.0, 0.94, 0.70, alpha), 4.2, true)
+
+func _draw_growl(a: Vector2, b: Vector2, p: float) -> void:
+	# Concentric amber soundwaves pulsing out from caster toward enemy + red ATK-down chevrons on enemy!
+	var dir := (b - a).normalized()
+	var base_ang := atan2(dir.y, dir.x)
+	for i in range(4):
+		var u := clampf((p - float(i) * 0.11) / 0.58, 0.0, 1.0)
+		if u <= 0.0 or u >= 1.0:
+			continue
+		var c := a.lerp(b, u * 0.82)
+		var rad := 22.0 + u * 58.0
+		var alpha := sin(u * PI)
+		draw_arc(c, rad, base_ang - 0.85, base_ang + 0.85, 18, Color(1.0, 0.72, 0.28, alpha * 0.90), 5.0 * (1.0 - u * 0.35), true)
+		draw_arc(c, rad - 8.0, base_ang - 0.65, base_ang + 0.65, 14, Color(1.0, 0.95, 0.78, alpha * 0.75), 2.5, true)
+	if p > 0.42:
+		var du := (p - 0.42) / 0.58
+		var alpha := sin(du * PI)
+		for k in range(3):
+			var cy := b.y - 38.0 + du * 68.0 + float(k) * 18.0
+			_draw_chevron(Vector2(b.x + float(k - 1) * 26.0, cy), false, 12.0, Color(0.98, 0.32, 0.34, alpha * 0.95), 4.0)
+
+func _draw_glare(a: Vector2, b: Vector2, p: float) -> void:
+	# Piercing eye-gleam flash at caster -> sharp intimidation cross-flare + DEF-down chevrons on enemy!
+	if p < 0.46:
+		var u := p / 0.46
+		var alpha := sin(u * PI)
+		var eye := a + Vector2(18.0 if b.x > a.x else -18.0, -24.0)
+		draw_line(eye - Vector2(36.0 * alpha, 0.0), eye + Vector2(36.0 * alpha, 0.0), Color(0.96, 0.98, 1.0, alpha), 4.5, true)
+		draw_line(eye - Vector2(0.0, 26.0 * alpha), eye + Vector2(0.0, 26.0 * alpha), Color(0.36, 0.92, 1.0, alpha), 3.5, true)
+		draw_circle(eye, 10.0 * alpha, Color(1.0, 1.0, 1.0, alpha))
+	if p > 0.30:
+		var du := (p - 0.30) / 0.70
+		var alpha := sin(du * PI)
+		draw_arc(b, 26.0 + du * 56.0, 0.0, TAU, 24, Color(0.96, 0.38, 0.48, alpha * 0.80), 3.5, true)
+		for k in range(3):
+			var cy := b.y - 36.0 + du * 72.0 + float(k) * 16.0
+			_draw_chevron(Vector2(b.x + float(k - 1) * 24.0, cy), false, 12.0, Color(0.42, 0.76, 1.0, alpha * 0.95), 4.0)
+
+func _draw_shield(a: Vector2, p: float, col: Color) -> void:
+	# Hexagonal translucent emerald-gold barrier dome snapping around caster + rising DEF-up chevrons!
+	var alpha := sin(p * PI)
+	var rad := 56.0 + sin(p * PI) * 18.0
+	var pts := PackedVector2Array()
+	for i in range(7):
+		var ang := float(i) * (TAU / 6.0) - PI * 0.5
+		pts.append(a + Vector2(cos(ang), sin(ang)) * rad)
+	draw_colored_polygon(pts.slice(0, 6), Color(0.28, 0.86, 0.62, alpha * 0.24))
+	draw_polyline(pts, Color(0.56, 1.0, 0.78, alpha * 0.92), 4.5, true)
+	draw_arc(a, rad * 0.76, 0.0, TAU, 6, Color(col.r, col.g, col.b, alpha * 0.65), 2.5, true)
+	for k in range(3):
+		var cy := a.y + 38.0 - p * 82.0 - float(k) * 16.0
+		_draw_chevron(Vector2(a.x + float(k - 1) * 26.0, cy), true, 11.0, Color(0.42, 0.98, 0.72, alpha * 0.95), 3.8)
+
+func _draw_rally(a: Vector2, p: float, col: Color) -> void:
+	# Rising golden battle-aura pillars + upward ATK-boost chevrons!
+	var alpha := sin(p * PI)
+	for k in range(4):
+		var x_off := (float(k) - 1.5) * 28.0
+		var y_bot := a.y + 52.0
+		var y_top := y_bot - (34.0 + p * 110.0)
+		draw_line(Vector2(a.x + x_off, y_bot), Vector2(a.x + x_off, y_top), Color(col.r, col.g, col.b, alpha * 0.72), 6.0, true)
+	draw_arc(a + Vector2(0.0, 26.0), 48.0 + p * 34.0, 0.0, TAU, 28, Color(1.0, 0.88, 0.36, alpha * 0.85), 4.0, true)
+	for k in range(3):
+		var cy := a.y + 34.0 - p * 86.0 - float(k) * 16.0
+		_draw_chevron(Vector2(a.x + float(k - 1) * 26.0, cy), true, 12.0, Color(1.0, 0.84, 0.26, alpha * 0.96), 4.0)
+
+func _draw_haste(a: Vector2, p: float, col: Color) -> void:
+	# Crisp speed afterimage rings & wind streaks swirling around caster + upward SPD chevrons!
+	var alpha := sin(p * PI)
+	for i in range(4):
+		var y_o := (float(i) - 1.5) * 24.0
+		var x_shift := sin(p * TAU * 1.5 + float(i)) * 46.0
+		draw_line(a + Vector2(x_shift - 36.0, y_o), a + Vector2(x_shift + 36.0, y_o), Color(col.r, col.g, col.b, alpha * 0.85), 4.0, true)
+	for k in range(3):
+		var cy := a.y + 36.0 - p * 90.0 - float(k) * 16.0
+		_draw_chevron(Vector2(a.x + float(k - 1) * 24.0, cy), true, 12.0, Color(0.42, 0.96, 1.0, alpha * 0.96), 4.0)
+
+func _draw_smoke(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	# Billowing charcoal smoke & glowing orange cinders drifting over the target!
+	for k in range(12):
+		var u := clampf((p - float(k % 4) * 0.05) / 0.78, 0.0, 1.0)
+		if u <= 0.0:
+			continue
+		var alpha := sin(u * PI)
+		var pos := a.lerp(b, minf(1.0, u * 1.25)) + Vector2(sin(u * 5.0 + float(k) * 1.8 + sd) * 38.0, cos(u * 4.5 + float(k) * 2.1) * 28.0 - u * 18.0)
+		var r := 16.0 + u * 18.0
+		draw_circle(pos, r, Color(0.18, 0.16, 0.20, alpha * 0.65))
+		if k % 3 == 0:
+			draw_circle(pos + Vector2(5, -4), 4.5, Color(1.0, 0.56, 0.16, alpha * 0.92))
+	if p > 0.45:
+		var du := (p - 0.45) / 0.55
+		var alpha := sin(du * PI)
+		_draw_chevron(Vector2(b.x, b.y - 26.0 + du * 56.0), false, 12.0, Color(0.98, 0.42, 0.24, alpha * 0.92), 4.0)
+
+func _draw_ember_bite(b: Vector2, p: float) -> void:
+	# Molten orange-hot jaws clamping down + blazing sparks!
+	var clamp_u := sin(clampf(p / 0.58, 0.0, 1.0) * PI)
+	var gap := lerpf(62.0, 5.0, clamp_u)
+	var alpha := 1.0 - maxf(0.0, (p - 0.64) / 0.36)
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		for ti in range(-2, 3):
+			var tx: float = b.x + float(ti) * 21.0
+			var base_y: float = b.y + side * (gap + absf(float(ti)) * 4.0)
+			var tip_y: float = base_y - side * 28.0
+			var tri := PackedVector2Array([Vector2(tx - 9.0, base_y), Vector2(tx + 9.0, base_y), Vector2(tx, tip_y)])
+			draw_colored_polygon(tri, Color(1.0, 0.62, 0.18, alpha * 0.95))
+			var inner := PackedVector2Array([Vector2(tx - 4.5, base_y), Vector2(tx + 4.5, base_y), Vector2(tx, tip_y + side * 6.0)])
+			draw_colored_polygon(inner, Color(1.0, 0.94, 0.68, alpha * 0.95))
+	if p > 0.26:
+		var cr := (p - 0.26) / 0.74
+		draw_arc(b, 18.0 + cr * 84.0, 0.0, TAU, 26, Color(1.0, 0.48, 0.14, (1.0 - cr) * 0.90), 5.5, true)
+		for k in range(8):
+			var ang := float(k) * (TAU / 8.0) + cr * 0.6
+			draw_circle(b + Vector2(cos(ang), sin(ang)) * (22.0 + cr * 76.0), 5.5 * (1.0 - cr) + 1.0, Color(1.0, 0.84, 0.30, 1.0 - cr))
+
+func _draw_vortex(b: Vector2, p: float, col: Color) -> void:
+	# Spinning layered tidal whirlpool closing around target!
+	var alpha := sin(p * PI)
+	for ring_i in range(4):
+		var r := (76.0 - float(ring_i) * 14.0) * (1.0 - p * 0.22)
+		var ang0 := p * 10.0 + float(ring_i) * 1.4
+		draw_arc(b + Vector2(0.0, (float(ring_i) - 1.5) * 12.0), r, ang0, ang0 + PI * 1.45, 22, Color(col.r, col.g, 1.0, alpha * 0.88), 7.5 - float(ring_i) * 1.2, true)
+		draw_arc(b + Vector2(0.0, (float(ring_i) - 1.5) * 12.0), r - 5.0, ang0 + 0.3, ang0 + PI * 1.15, 16, Color(0.88, 0.98, 1.0, alpha * 0.78), 3.0, true)
+
+func _draw_eruption(b: Vector2, p: float, surge: bool) -> void:
+	# Organic volcanic magma plume erupting upward from beneath target + raining fiery embers!
+	var sm := 1.22 if surge else 1.0
+	var alpha := sin(p * PI)
+	var col_h := (42.0 + p * 148.0) * sm
+	var base_pt := b + Vector2(0.0, 46.0)
+	for seg in range(7):
+		var s := float(seg) / 6.0
+		var y := base_pt.y - s * col_h
+		var sway := sin(p * 14.0 + s * 4.2) * (10.0 * s)
+		var r := lerpf(36.0, 12.0, s) * sm * (0.75 + 0.35 * sin(p * PI))
+		draw_circle(Vector2(base_pt.x + sway, y), r, Color(1.0, lerpf(0.28, 0.56, s), 0.08, alpha * (0.76 - s * 0.20)))
+		draw_circle(Vector2(base_pt.x + sway * 0.6, y - 3.0), r * 0.52, Color(1.0, lerpf(0.76, 0.96, s), 0.32, alpha * 0.90))
+	draw_arc(base_pt, (24.0 + p * 82.0) * sm, 0.0, TAU, 28, Color(1.0, 0.50, 0.14, alpha * 0.85), 5.5, true)
+	for k in range(10):
+		var ang := -PI * 0.85 + float(k) * (PI * 0.70 / 9.0)
+		var ep := b + Vector2(cos(ang) * (35.0 + p * 98.0), sin(ang) * (40.0 + p * 115.0) + p * p * 85.0)
+		draw_circle(ep, (7.5 - p * 4.0) * sm, Color(1.0, 0.84, 0.32, alpha))
+
+func _draw_lullaby(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	# Soft drifting glowing green/lavender pollen clouds & gentle sleepy ripples over target!
+	for k in range(10):
+		var u := clampf((p - float(k % 4) * 0.06) / 0.76, 0.0, 1.0)
+		if u <= 0.0:
+			continue
+		var alpha := sin(u * PI)
+		var pos := a.lerp(b, u) + Vector2(sin(u * 5.0 + float(k) * 1.9 + sd) * 30.0, -sin(u * PI) * 34.0 + cos(float(k) * 2.3) * 18.0)
+		draw_circle(pos, 10.0, Color(0.54, 0.96, 0.74, alpha * 0.45))
+		draw_circle(pos, 4.5, Color(0.95, 1.0, 0.85, alpha * 0.92))
+	if p > 0.45:
+		var du := (p - 0.45) / 0.55
+		var alpha := sin(du * PI)
+		draw_arc(b + Vector2(0.0, -30.0 - du * 24.0), 16.0 + du * 24.0, 0.0, TAU, 20, Color(0.76, 0.68, 1.0, alpha * 0.85), 3.0, true)
 
 func _draw_burst(a: Vector2, b: Vector2, p: float, col: Color, surge: bool) -> void:
 	var scale_m := 1.25 if surge else 1.0
@@ -379,6 +608,10 @@ func _draw_drain(a: Vector2, b: Vector2, p: float, col: Color) -> void:
 		var pos := b.lerp(a, u) + Vector2(0.0, sin(u * PI * 2.0 + float(k)) * 28.0)
 		draw_circle(pos, 11.0, Color(col.r, col.g, col.b, 0.85))
 		draw_circle(pos, 5.5, Color(1.0, 1.0, 0.85, 0.95))
+	if p > 0.45:
+		var hu := (p - 0.45) / 0.55
+		var ha := sin(hu * PI)
+		draw_arc(a, 24.0 + hu * 48.0, 0.0, TAU, 24, Color(0.42, 0.98, 0.58, ha * 0.88), 4.5, true)
 
 func _draw_buff(a: Vector2, p: float, col: Color) -> void:
 	var alpha := sin(p * PI)
