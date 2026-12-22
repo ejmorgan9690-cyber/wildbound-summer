@@ -24,7 +24,8 @@ const BACKDROPS := {
 	"cg_ch1_01c_vex_ambition": "res://assets/cutscenes/cg-ch1-01c-vex-ambition.jpg",
 	"cg_ch1_02_wildkin_stand": "res://assets/cutscenes/cg-ch1-02-wildkin-stand.jpg",
 	"cg_ch1_03_bind_prism": "res://assets/cutscenes/cg-ch1-03-bind-prism.jpg",
-	"cg_ch1_04_azure_pulse": "res://assets/cutscenes/cg-ch1-04-azure-pulse.jpg",
+	"cg_ch1_04a_pocket_burst": "res://assets/cutscenes/cg-ch1-04a-pocket-burst.jpg",
+	"cg_ch1_04b_prism_shatter": "res://assets/cutscenes/cg-ch1-04b-prism-shatter.jpg",
 	"cg_ch1_05_vex_retreat": "res://assets/cutscenes/cg-ch1-05-vex-retreat.jpg",
 	"cg_ch1_06_wildkin_gather": "res://assets/cutscenes/cg-ch1-06-wildkin-gather.jpg",
 	"cg_ch1_07_aldric_stone": "res://assets/cutscenes/cg-ch1-07-aldric-stone.jpg",
@@ -47,10 +48,16 @@ var _right_hero_mat: ShaderMaterial
 var _shard_aura_outer: TextureRect
 var _shard_aura_star: TextureRect
 var _shard_glow_active: bool = false
+var _cg_glow_outer: TextureRect
+var _cg_glow_star: TextureRect
+var _cg_glow_active: bool = false
+var _cg_glow_uv: Vector2 = Vector2(0.42, 0.56)
+var _cg_glow_scale: float = 1.0
 var _showcase_row: HBoxContainer
 var _showcase_actors: Array[Dictionary] = []
 var _showcase_shadow_tex: ImageTexture = null
 var _showcase_aura_tex: ImageTexture = null
+var _speaker_row: HBoxContainer
 var _speaker_badge: Label
 var _speaker_sub: Label
 var _body_lbl: Label
@@ -135,6 +142,31 @@ void fragment() {
 	_kb_shader_mat.set_shader_parameter("kb_pan", Vector2.ZERO)
 	_bg_rect.material = _kb_shader_mat
 	_root.add_child(_bg_rect)
+
+	# Live Animated Additive Azure Radiance + Shimmering Starlight Glint tracked onto full-bleed CG stones!
+	var cg_add_mat := CanvasItemMaterial.new()
+	cg_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_cg_glow_outer = TextureRect.new()
+	_cg_glow_outer.texture = _make_shard_glow_tex(false)
+	_cg_glow_outer.material = cg_add_mat
+	_cg_glow_outer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cg_glow_outer.stretch_mode = TextureRect.STRETCH_SCALE
+	_cg_glow_outer.size = Vector2(280, 280)
+	_cg_glow_outer.pivot_offset = Vector2(140, 140)
+	_cg_glow_outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cg_glow_outer.visible = false
+	_root.add_child(_cg_glow_outer)
+
+	_cg_glow_star = TextureRect.new()
+	_cg_glow_star.texture = _make_shard_glow_tex(true)
+	_cg_glow_star.material = cg_add_mat
+	_cg_glow_star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cg_glow_star.stretch_mode = TextureRect.STRETCH_SCALE
+	_cg_glow_star.size = Vector2(210, 210)
+	_cg_glow_star.pivot_offset = Vector2(105, 105)
+	_cg_glow_star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cg_glow_star.visible = false
+	_root.add_child(_cg_glow_star)
 
 	# Soft atmospheric letterbox shading top & bottom
 	var top_bar := ColorRect.new()
@@ -272,21 +304,21 @@ void fragment() {
 	dv.add_theme_constant_override("separation", 8)
 	dlg.add_child(dv)
 
-	var sp_row := HBoxContainer.new()
-	sp_row.add_theme_constant_override("separation", 12)
-	dv.add_child(sp_row)
+	_speaker_row = HBoxContainer.new()
+	_speaker_row.add_theme_constant_override("separation", 12)
+	dv.add_child(_speaker_row)
 
 	_speaker_badge = Label.new()
 	_speaker_badge.add_theme_font_size_override("font_size", 21)
 	_speaker_badge.add_theme_color_override("font_color", Color(1.0, 0.88, 0.46))
-	sp_row.add_child(_speaker_badge)
+	_speaker_row.add_child(_speaker_badge)
 
 	_speaker_sub = Label.new()
 	_speaker_sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_speaker_sub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_speaker_sub.add_theme_font_size_override("font_size", 13)
 	_speaker_sub.add_theme_color_override("font_color", Color(0.76, 0.74, 0.66))
-	sp_row.add_child(_speaker_sub)
+	_speaker_row.add_child(_speaker_sub)
 
 	_body_lbl = Label.new()
 	_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -447,8 +479,8 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.96, 0.84, 0.48),
 						"bg": "cg_ch1_02_wildkin_stand", "full_cg": true, "active": "center", "music": "heroic_stand",
-						"kb_z0": 1.14, "kb_z1": 1.19, "kb_p0": Vector2(-0.006, 0.052), "kb_p1": Vector2(0.008, 0.060),
-						"text": "Before Vex can take another step, three young rescued Wildkin Aldric shelters in the hall — Bramblet, Blazeling, and Finspark — dart out across the rug and plant themselves defiantly in front of him!",
+						"kb_z0": 1.06, "kb_z1": 1.12, "kb_p0": Vector2(-0.006, 0.022), "kb_p1": Vector2(0.008, 0.032),
+						"text": "Before Vex can take another step, three young rescued Wildkin Aldric shelters in the hall — Bramblet, Blazeling, and Finspark — rush out from the side alcove and plant themselves defiantly in front of him!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
@@ -458,38 +490,45 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.58, 0.92, 1.0),
-						"bg": "cg_ch1_04_azure_pulse", "full_cg": true, "active": "center", "flash": true, "sfx": "azure_shockwave",
-						"kb_z0": 1.22, "kb_z1": 1.16, "kb_p0": Vector2(-0.008, 0.082), "kb_p1": Vector2(0.010, 0.066),
-						"text": "Before Vex can trigger the Bind-Prism, the old stone STILL HIDDEN INSIDE YOUR COAT POCKET unleashes a blinding shockwave of pale azure light! Every chandelier rings — and Vex's Rift-Anchor erupts in violent sparks!",
+						"bg": "cg_ch1_04a_pocket_burst", "full_cg": true, "active": "left", "flash": true, "sfx": "azure_shockwave",
+						"kb_z0": 1.04, "kb_z1": 1.11, "kb_p0": Vector2(-0.008, 0.014), "kb_p1": Vector2(0.008, 0.024),
+						"text": "Before Vex can trigger the Bind-Prism, the old stone STILL HIDDEN INSIDE YOUR COAT POCKET unleashes a blinding shockwave of pale azure light!",
+					},
+					{
+						"speaker": "Narrator", "sub": "", "accent": Color(0.58, 0.92, 1.0),
+						"bg": "cg_ch1_04b_prism_shatter", "full_cg": true, "active": "right", "flash": true,
+						"kb_z0": 1.08, "kb_z1": 1.03, "kb_p0": Vector2(0.010, 0.004), "kb_p1": Vector2(-0.006, 0.008),
+						"text": "The surge tears straight across the hall — shattering Vex's Bind-Prism mid-air and sending violent sparks erupting out of his Rift-Anchor!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
 						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "right",
-						"kb_z0": 1.12, "kb_z1": 1.17, "kb_p0": Vector2(-0.006, 0.042), "kb_p1": Vector2(0.018, 0.048),
+						"kb_z0": 1.06, "kb_z1": 1.12, "kb_p0": Vector2(-0.006, 0.020), "kb_p1": Vector2(0.016, 0.028),
 						"text": "Tch—! Still hiding old Guildhall defense wards under the floorboards, Aldric?! Fine. My scouts are already watching the valley roads. Nothing leaves Sunmeadow without me knowing!",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.82, 0.64, 1.0),
 						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "center", "flash": true, "sfx": "rift_tear",
-						"kb_z0": 1.17, "kb_z1": 1.22, "kb_p0": Vector2(0.022, 0.048), "kb_p1": Vector2(0.046, 0.052),
+						"kb_z0": 1.12, "kb_z1": 1.18, "kb_p0": Vector2(0.018, 0.026), "kb_p1": Vector2(0.040, 0.032),
 						"text": "Aldric braces against the rushing wind as Vex staggers halfway backward into his collapsing portal before it snaps shut. Dust drifts down over the silent Guildhall... and Vex never once saw what was in your pocket.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.62, 0.90, 1.0),
 						"bg": "cg_ch1_06_wildkin_gather", "full_cg": true, "active": "center", "music": "wonder_aftermath",
-						"kb_z0": 1.24, "kb_z1": 1.28, "kb_p0": Vector2(0.0, 0.090), "kb_p1": Vector2(0.0, 0.100),
-						"text": "Instead of retreating to their alcove, Bramblet, Blazeling, and Finspark walk straight over to you on the rug — softly nudging your coat pocket where a faint, steady light still seeps through the cloth.",
+						"kb_z0": 1.08, "kb_z1": 1.14, "kb_p0": Vector2(0.0, 0.032), "kb_p1": Vector2(0.0, 0.044),
+						"text": "Instead of retreating to their alcove, Bramblet, Blazeling, and Finspark walk straight over to you — softly nudging your coat pocket where a faint, steady light still seeps through the cloth.",
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
 						"bg": "cg_ch1_07_aldric_stone", "full_cg": true, "active": "left", "flash": true,
-						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(-0.008, 0.006), "kb_p1": Vector2(0.006, 0.012),
+						"stone_glow_uv": Vector2(0.438, 0.630), "stone_glow_scale": 1.15,
+						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(-0.008, 0.012), "kb_p1": Vector2(0.006, 0.020),
 						"text": "Wait... let me see that. That wasn't any Guildhall ward — it was THIS stone?! Impossible... I've studied every archive in the Guild, and I don't recognize markings like these at all. Vex knows what this is, %s — and I don't. Not yet." % pname,
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
 						"bg": "cg_ch1_06_wildkin_gather", "full_cg": true, "active": "left",
-						"kb_z0": 1.21, "kb_z1": 1.25, "kb_p0": Vector2(0.0, 0.072), "kb_p1": Vector2(0.0, 0.080),
+						"kb_z0": 1.12, "kb_z1": 1.17, "kb_p0": Vector2(0.0, 0.038), "kb_p1": Vector2(0.0, 0.048),
 						"text": "Look at those three — they're completely drawn to its warmth after standing up to Vex. If his scouts are watching the trails beyond Sunmeadow, we need eyes out there — reach out to whichever Companion calls to you!",
 					},
 				],
@@ -636,6 +675,16 @@ func _show_beat(idx: int, default_bg: String) -> void:
 	if _shard_aura_star != null:
 		_shard_aura_star.visible = _shard_glow_active
 
+	# Activate live animated azure stone radiance directly on full-bleed CGs (tracked to GPU Ken Burns pan/zoom!)
+	_cg_glow_active = b.has("stone_glow_uv")
+	if _cg_glow_active:
+		_cg_glow_uv = b.get("stone_glow_uv", Vector2(0.425, 0.605))
+		_cg_glow_scale = float(b.get("stone_glow_scale", 1.0))
+	if _cg_glow_outer != null:
+		_cg_glow_outer.visible = _cg_glow_active
+	if _cg_glow_star != null:
+		_cg_glow_star.visible = _cg_glow_active
+
 	for c in _showcase_row.get_children():
 		c.queue_free()
 	_showcase_actors.clear()
@@ -721,9 +770,13 @@ func _show_beat(idx: int, default_bg: String) -> void:
 		})
 		idx_s += 1
 
-	_speaker_badge.text = str(b.get("speaker", "Narrator"))
+	var sp_name: String = str(b.get("speaker", ""))
+	var is_narr := sp_name.is_empty() or sp_name == "Narrator"
+	if _speaker_row != null:
+		_speaker_row.visible = not is_narr
+	_speaker_badge.text = "" if is_narr else sp_name
 	_speaker_badge.add_theme_color_override("font_color", b.get("accent", Color(1.0, 0.88, 0.46)))
-	_speaker_sub.text = str(b.get("sub", ""))
+	_speaker_sub.text = "" if is_narr else str(b.get("sub", ""))
 	_full_text = str(b.get("text", ""))
 	_shown_chars = 0.0
 	_body_lbl.text = ""
@@ -784,14 +837,43 @@ func _process(delta: float) -> void:
 	if int(_shown_chars) < _full_text.length():
 		_shown_chars = minf(float(_full_text.length()), _shown_chars + delta * 78.0)
 		_body_lbl.text = _full_text.substr(0, int(_shown_chars))
+	var cur_z := 1.0
+	var cur_p := Vector2.ZERO
 	if _kb_active and _kb_shader_mat != null:
 		_kb_elapsed = minf(_kb_dur, _kb_elapsed + delta)
 		var u_kb := clampf(_kb_elapsed / maxf(0.1, _kb_dur), 0.0, 1.0)
 		var ease_u := u_kb * u_kb * (3.0 - 2.0 * u_kb)
-		var cur_z := lerpf(_kb_zoom_from, _kb_zoom_to, ease_u)
-		var cur_p := _kb_pan_from.lerp(_kb_pan_to, ease_u)
+		cur_z = lerpf(_kb_zoom_from, _kb_zoom_to, ease_u)
+		cur_p = _kb_pan_from.lerp(_kb_pan_to, ease_u)
 		_kb_shader_mat.set_shader_parameter("kb_zoom", cur_z)
 		_kb_shader_mat.set_shader_parameter("kb_pan", cur_p)
+
+	# Living animated azure crystal aura + starlight glint locked onto full-bleed CG stone coordinates!
+	if _cg_glow_active and _cg_glow_outer != null and _cg_glow_star != null and _bg_rect != null:
+		var rect_sz := _bg_rect.size
+		var tex_ar := 16.0 / 9.0
+		if _bg_rect.texture != null and _bg_rect.texture.get_height() > 0:
+			tex_ar = float(_bg_rect.texture.get_width()) / float(_bg_rect.texture.get_height())
+		var draw_sz := rect_sz
+		var draw_off := Vector2.ZERO
+		if rect_sz.y > 0.0 and (rect_sz.x / rect_sz.y) > tex_ar:
+			draw_sz = Vector2(rect_sz.x, rect_sz.x / tex_ar)
+			draw_off = Vector2(0.0, (rect_sz.y - draw_sz.y) * 0.5)
+		else:
+			draw_sz = Vector2(rect_sz.y * tex_ar, rect_sz.y)
+			draw_off = Vector2((rect_sz.x - draw_sz.x) * 0.5, 0.0)
+		var screen_uv := (_cg_glow_uv - Vector2(0.5, 0.5) - cur_p) * cur_z + Vector2(0.5, 0.5)
+		var pt := _bg_rect.position + draw_off + Vector2(screen_uv.x * draw_sz.x, screen_uv.y * draw_sz.y)
+		var tc := Time.get_ticks_msec() * 0.001
+		var cp := 0.5 + 0.5 * sin(tc * 3.6)
+		var sz_f := (draw_sz.y / 720.0) * _cg_glow_scale
+		_cg_glow_outer.position = pt - _cg_glow_outer.pivot_offset
+		_cg_glow_outer.scale = Vector2.ONE * (0.90 + cp * 0.22) * sz_f
+		_cg_glow_outer.modulate = Color(1.0, 1.0, 1.0, 0.62 + cp * 0.34)
+		_cg_glow_star.position = pt - _cg_glow_star.pivot_offset
+		_cg_glow_star.scale = Vector2.ONE * (0.82 + (0.5 + 0.5 * cos(tc * 5.0)) * 0.28) * sz_f
+		_cg_glow_star.rotation = sin(tc * 1.15) * 0.22
+		_cg_glow_star.modulate = Color(1.0, 1.0, 1.0, 0.58 + cp * 0.38)
 
 	if _shake_timer > 0.0:
 		_shake_timer = maxf(0.0, _shake_timer - delta)
