@@ -1734,7 +1734,7 @@ func _open_wildkin_target_picker(title: String, action_verb: String, on_pick: Ca
 		ic.custom_minimum_size = Vector2(40, 40)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture = GameState.load_tex(str(GameState.SPECIES_DB[sp_id]["sprite"]))
+		ic.texture = GameState.load_crisp_tex(str(GameState.SPECIES_DB[sp_id]["sprite"]))
 		r.add_child(ic)
 
 		var iv := VBoxContainer.new()
@@ -1899,15 +1899,19 @@ func open_party_modal() -> void:
 		icon.custom_minimum_size = Vector2(56, 56)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture = GameState.load_tex(str(GameState.SPECIES_DB[sp_id]["sprite"]))
+		icon.texture = GameState.load_crisp_tex(str(GameState.SPECIES_DB[sp_id]["sprite"]))
 		row.add_child(icon)
 
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
 		var lead_tag := "  [LEAD FOLLOWER]" if i == 0 else ""
+		var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
+		var evo_next_id := str(sp_meta.get("evolves_to", ""))
+		var evo_lv := int(sp_meta.get("evolve_level", 0))
+		var evo_tag := ("  •  Evolves Lv.%d" % evo_lv) if (not evo_next_id.is_empty() and evo_lv > 0) else "  •  Final Form ★"
 		var t1 := Label.new()
-		t1.text = "%s  Lv.%d  (%s)  •  XP %d/%d%s" % [wk["name"], int(wk["level"]), wk["type"], int(wk.get("xp", 0)), int(wk.get("next_xp", 64)), lead_tag]
+		t1.text = "%s  Lv.%d  (%s)  •  XP %d/%d%s%s" % [wk["name"], int(wk["level"]), wk["type"], int(wk.get("xp", 0)), int(wk.get("next_xp", 64)), evo_tag, lead_tag]
 		t1.add_theme_font_size_override("font_size", 15)
 		t1.add_theme_color_override("font_color", Color(1.0, 0.92, 0.64))
 		info.add_child(t1)
@@ -4535,7 +4539,7 @@ func _resolve_fishing_catch() -> void:
 		var sp_id: String = str(picked_w["id"])
 		var sp_def: Dictionary = GameState.SPECIES_DB[sp_id]
 		var sp_name: String = str(sp_def["name"])
-		var sp_tex: Texture2D = GameState.load_tex(str(sp_def["sprite"]))
+		var sp_tex: Texture2D = GameState.load_crisp_tex(str(sp_def["sprite"]))
 
 		# If player hasn't bonded with a starter Wildkin yet, show the Wildkin splash & dive WITHOUT wasting bait!
 		if GameState.party.is_empty():
@@ -5825,6 +5829,11 @@ func _battle_handle_victory() -> void:
 			show_toast("Victory! +%d XP, +%d Gold!" % [xp_gain, gold_gain])
 
 func _finish_battle_victory_popup(pwk: Dictionary, xp_g: int, gold_g: int) -> void:
+	# Before closing battle, check if this Wildkin reached its evolution level!
+	var pending_evo := GameState.get_pending_evolution(pwk)
+	if not pending_evo.is_empty():
+		_show_battle_evolution_ceremony(pwk, pending_evo, xp_g, gold_g)
+		return
 	_battle_lvl_popup.visible = false
 	var finish_cb := _battle_on_complete
 	_battle_on_complete = Callable()
@@ -5833,6 +5842,129 @@ func _finish_battle_victory_popup(pwk: Dictionary, xp_g: int, gold_g: int) -> vo
 		finish_cb.call(true)
 	else:
 		show_toast("%s reached Lv.%d! (+%d XP, +%d Gold)" % [pwk["name"], int(pwk["level"]), xp_g, gold_g])
+
+func _show_battle_evolution_ceremony(pwk: Dictionary, evo_preview: Dictionary, xp_g: int, gold_g: int) -> void:
+	for c in _battle_lvl_body.get_children():
+		c.queue_free()
+	var from_id := str(evo_preview["from_id"])
+	var from_name := str(pwk.get("name", evo_preview["from_name"]))
+	var to_id := str(evo_preview["to_id"])
+	var to_sp: Dictionary = GameState.SPECIES_DB[to_id]
+	var from_tex := GameState.load_crisp_tex(str(GameState.SPECIES_DB[from_id]["sprite"]))
+	var to_tex := GameState.load_crisp_tex(str(to_sp["sprite"]))
+
+	var hdr := Label.new()
+	hdr.text = "✦  WHAT?! %s IS EVOLVING!  ✦" % from_name.to_upper()
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 18)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.90, 0.36))
+	_battle_lvl_body.add_child(hdr)
+
+	var stage_box := CenterContainer.new()
+	stage_box.custom_minimum_size = Vector2(360, 176)
+	_battle_lvl_body.add_child(stage_box)
+
+	var evo_sprite := TextureRect.new()
+	evo_sprite.custom_minimum_size = Vector2(164, 164)
+	evo_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	evo_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	evo_sprite.pivot_offset = Vector2(82, 82)
+	evo_sprite.texture = from_tex
+	stage_box.add_child(evo_sprite)
+
+	var sub := Label.new()
+	sub.text = "Radiant Aether light envelops %s..." % from_name
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD
+	sub.add_theme_font_size_override("font_size", 13)
+	sub.add_theme_color_override("font_color", Color(0.84, 0.96, 1.0))
+	_battle_lvl_body.add_child(sub)
+
+	_battle_lvl_popup.visible = true
+
+	# Rhythmic Aether pulse animation (3 glowing silhouette flashes -> dramatic morph into Stage 2/3!)
+	for pulse_i in range(3):
+		if not is_instance_valid(evo_sprite) or not _battle_active:
+			return
+		AudioManager.evolve_pulse()
+		var tw := create_tween()
+		tw.tween_property(evo_sprite, "modulate", Color(2.6, 2.6, 2.9, 1.0), 0.16)
+		tw.parallel().tween_property(evo_sprite, "scale", Vector2(1.16, 1.16), 0.16)
+		tw.tween_property(evo_sprite, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.16)
+		tw.parallel().tween_property(evo_sprite, "scale", Vector2(0.96, 0.96), 0.16)
+		await tw.finished
+
+	if not is_instance_valid(evo_sprite) or not _battle_active:
+		return
+
+	# Commit permanent evolution in GameState (updates species_id, name, type, stats, saves to disk!)
+	var evo_res: Dictionary = GameState.evolve_wildkin(pwk)
+	_refresh_battle_ui()
+
+	# Flash transform into the newly evolved sprite!
+	var flash_tw := create_tween()
+	flash_tw.tween_property(evo_sprite, "modulate", Color(3.2, 3.0, 2.4, 1.0), 0.14)
+	flash_tw.parallel().tween_property(evo_sprite, "scale", Vector2(1.26, 1.26), 0.14)
+	await flash_tw.finished
+	if not is_instance_valid(evo_sprite) or not _battle_active:
+		return
+
+	evo_sprite.texture = to_tex
+	AudioManager.evolve_fanfare()
+	if _battle_vfx_overlay != null:
+		_battle_vfx_overlay.play_move("aether_nova", str(to_sp["type"]), _battle_player_sprite.global_position + Vector2(110, 90), _battle_player_sprite.global_position + Vector2(110, 90), true, 0.75)
+
+	var reveal_tw := create_tween()
+	reveal_tw.tween_property(evo_sprite, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.34)
+	reveal_tw.parallel().tween_property(evo_sprite, "scale", Vector2(1.04, 1.04), 0.34)
+	await reveal_tw.finished
+	if not is_instance_valid(hdr) or not _battle_active:
+		return
+
+	var new_sp_name := str(evo_res.get("new_species_name", to_sp["name"]))
+	var os: Dictionary = evo_res.get("old_stats", {})
+	var ns: Dictionary = evo_res.get("new_stats", {})
+	var learned: Array = evo_res.get("learned_moves", [])
+	var pending: Array = evo_res.get("pending_move_ids", [])
+
+	hdr.text = "★  CONGRATULATIONS!  ★"
+	sub.text = "%s evolved into %s (%s)!" % [from_name, new_sp_name, str(to_sp["type"])]
+	sub.add_theme_color_override("font_color", Color(0.54, 1.0, 0.78))
+
+	var stats := Label.new()
+	stats.text = "HP: %d (+%d)  •  ATK: %d (+%d)  •  DEF: %d (+%d)\nSPI: %d (+%d)  •  RES: %d (+%d)  •  SPD: %d (+%d)" % [
+		int(ns.get("hp", 0)), int(ns.get("hp", 0)) - int(os.get("hp", 0)),
+		int(ns.get("atk", 0)), int(ns.get("atk", 0)) - int(os.get("atk", 0)),
+		int(ns.get("def", 0)), int(ns.get("def", 0)) - int(os.get("def", 0)),
+		int(ns.get("spi", 0)), int(ns.get("spi", 0)) - int(os.get("spi", 0)),
+		int(ns.get("res", 0)), int(ns.get("res", 0)) - int(os.get("res", 0)),
+		int(ns.get("spd", 0)), int(ns.get("spd", 0)) - int(os.get("spd", 0)),
+	]
+	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stats.add_theme_font_size_override("font_size", 12)
+	stats.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0))
+	_battle_lvl_body.add_child(stats)
+
+	if not learned.is_empty():
+		var lrn := Label.new()
+		lrn.text = "★ Evolution Move Learned: %s!" % ", ".join(learned)
+		lrn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lrn.add_theme_font_size_override("font_size", 13)
+		lrn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.36))
+		_battle_lvl_body.add_child(lrn)
+
+	var ok_lbl := "Choose Evolution Move →" if not pending.is_empty() else "Awesome! Continue →"
+	var ok_b := _make_btn(ok_lbl, Color(0.16, 0.44, 0.26))
+	ok_b.pressed.connect(func():
+		if not pending.is_empty():
+			var q: Array[String] = []
+			for pid in pending:
+				q.append(str(pid))
+			_show_battle_move_learn_modal(pwk, q, xp_g, gold_g)
+		else:
+			_finish_battle_victory_popup(pwk, xp_g, gold_g)
+	)
+	_battle_lvl_body.add_child(ok_b)
 
 func _show_battle_levelup_card(pwk: Dictionary, xp_res: Dictionary, xp_g: int, gold_g: int) -> void:
 	for c in _battle_lvl_body.get_children():
@@ -5879,7 +6011,7 @@ func _show_battle_levelup_card(pwk: Dictionary, xp_res: Dictionary, xp_g: int, g
 		lrn.add_theme_color_override("font_color", Color(0.45, 0.96, 0.72))
 		_battle_lvl_body.add_child(lrn)
 
-	var ok_lbl := "Choose New Move →" if not pending.is_empty() else ("Continue (+%d XP, +%d Gold)" % [xp_g, gold_g])
+	var ok_lbl := "Choose New Move →" if not pending.is_empty() else ("✦ Continue — Evolving! →" if bool(xp_res.get("can_evolve", false)) else ("Continue (+%d XP, +%d Gold)" % [xp_g, gold_g]))
 	var ok_b := _make_btn(ok_lbl, Color(0.16, 0.44, 0.26))
 	ok_b.pressed.connect(func():
 		if not pending.is_empty():
@@ -5982,8 +6114,9 @@ func _battle_throw_prism() -> void:
 	var hp_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
 	var e_st := str(_battle_enemy.get("status", "None"))
 	var st_mult := 1.65 if (e_st == "Drowsy" or e_st == "Chilled") else (1.35 if (e_st == "Scorched" or e_st == "Toxified") else 1.0)
-	var sp_cr := float(GameState.SPECIES_DB.get(str(_battle_enemy["species_id"]), {}).get("catch_rate", 0.55))
-	var chance := clampf((0.26 + sp_cr * 0.25 + (1.0 - hp_ratio) * 0.46) * st_mult, 0.22, 0.96)
+	var sp_cr_raw := float(GameState.SPECIES_DB.get(str(_battle_enemy["species_id"]), {}).get("catch_rate", 140.0))
+	var sp_cr := clampf((sp_cr_raw / 255.0) if sp_cr_raw > 1.0 else sp_cr_raw, 0.08, 1.0)
+	var chance := clampf((0.24 + sp_cr * 0.28 + (1.0 - hp_ratio) * 0.46) * st_mult, 0.18, 0.96)
 	if randf() < chance:
 		_battle_prism_state = "caught"
 		AudioManager.capture_success()

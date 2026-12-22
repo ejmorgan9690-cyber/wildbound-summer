@@ -435,14 +435,45 @@ func _ground_hillside_prop_node(holder: Node3D, add_base_foliage: bool) -> void:
 				bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				bgrp.add_child(bsp)
 
-func _get_wild_encounter_table() -> Array[Dictionary]:
-	# Exact 2D Sunmeadow Village weighted wild encounter table (ALL Lv. 1!)
+func _is_pos_near_water(pos: Vector3) -> bool:
+	# Sunmeadow River curves gently from z=17.0 (West) to z=12.0 (East)
+	var rz := lerpf(17.0, 12.0, clampf((pos.x + 48.0) / 96.0, 0.0, 1.0))
+	return absf(pos.z - rz) <= 13.0
+
+func _roll_wild_encounter_level() -> int:
+	var r := randf()
+	if _is_sunmeadow_village():
+		# Sunmeadow Village: mostly Lv. 1 (85%), very occasionally Lv. 2 (15%)!
+		return 1 if r < 0.85 else 2
+	# All 3 starting routes: weighted Lv. 1-4 (40% Lv.1, 32% Lv.2, 20% Lv.3, 8% Lv.4)
+	if r < 0.40:
+		return 1
+	if r < 0.72:
+		return 2
+	if r < 0.92:
+		return 3
+	return 4
+
+func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
+	# Sunmeadow Village tall grass: safe starter species + amphibious Tide Wildkin near Sunmeadow River!
+	if near_water:
+		return [
+			{"id": "puddletad",  "w": 18},
+			{"id": "dewsnail",   "w": 14},
+			{"id": "pipmouse",   "w": 18},
+			{"id": "peepchick",  "w": 16},
+			{"id": "cottontuft", "w": 14},
+			{"id": "twigsprout", "w": 11},
+			{"id": "fluffseed",  "w": 9},
+		]
 	return [
-		{"id": "pipmouse",   "w": 26, "min_l": 1, "max_l": 1},
-		{"id": "peepchick",  "w": 24, "min_l": 1, "max_l": 1},
-		{"id": "cottontuft", "w": 20, "min_l": 1, "max_l": 1},
-		{"id": "twigsprout", "w": 16, "min_l": 1, "max_l": 1},
-		{"id": "fluffseed",  "w": 14, "min_l": 1, "max_l": 1},
+		{"id": "pipmouse",   "w": 25},
+		{"id": "peepchick",  "w": 23},
+		{"id": "cottontuft", "w": 19},
+		{"id": "twigsprout", "w": 15},
+		{"id": "fluffseed",  "w": 14},
+		{"id": "puddletad",  "w": 2},
+		{"id": "dewsnail",   "w": 2},
 	]
 
 func _get_bgm_zone_for_pos(_pos: Vector3) -> String:
@@ -4499,7 +4530,7 @@ func _on_hud_fishing_catch_visual(item_or_species_id: String, is_wildkin: bool, 
 	var tex: Texture2D = null
 	if is_wildkin:
 		var sp_def: Dictionary = GameState.SPECIES_DB.get(item_or_species_id, {})
-		tex = GameState.load_tex(str(sp_def.get("sprite", "res://assets/sprites/puddletad.png")))
+		tex = GameState.load_crisp_tex(str(sp_def.get("sprite", "res://assets/sprites/puddletad.png")))
 	else:
 		tex = GameState.get_item_icon(item_or_species_id)
 	if tex == null:
@@ -4911,7 +4942,8 @@ func _on_wild_grass_encounter() -> void:
 			_no_starter_grass_toast_cd = 6.0
 			hud.show_toast("Wild Wildkin rustle in the tall grass! Visit Guildmaster Aldric in the NW Guildhall to bond with your first Wildkin first.")
 		return
-	var table: Array[Dictionary] = _get_wild_encounter_table()
+	var near_water := (player != null and _is_pos_near_water(player.global_position))
+	var table: Array[Dictionary] = _get_wild_encounter_table(near_water)
 	var total_w := 0
 	for entry in table:
 		total_w += int(entry["w"])
@@ -4923,7 +4955,7 @@ func _on_wild_grass_encounter() -> void:
 		if roll < acc:
 			chosen = entry
 			break
-	var lvl := randi_range(int(chosen["min_l"]), int(chosen["max_l"]))
+	var lvl := _roll_wild_encounter_level()
 	hud.start_wild_battle(str(chosen["id"]), lvl)
 
 # ==============================================================================

@@ -80,15 +80,48 @@ func _get_minimap_config() -> Dictionary:
 		],
 	}
 
-func _get_wild_encounter_table() -> Array[Dictionary]:
-	# Route 3: Amberleaf Foothills Wildkin table (Lv. 2-5 sunlit foothill species!)
+func _is_pos_near_water(pos: Vector3) -> bool:
+	# Check distance to the SW Amberleaf Foothills river curve!
+	var p := Vector2(pos.x, pos.z)
+	var min_d := 999.0
+	for i in range(R3_RIVER_POINTS.size() - 1):
+		var a: Vector2 = R3_RIVER_POINTS[i]
+		var b: Vector2 = R3_RIVER_POINTS[i + 1]
+		var ab := b - a
+		var denom := maxf(0.001, ab.length_squared())
+		var t := clampf((p - a).dot(ab) / denom, 0.0, 1.0)
+		var d := p.distance_to(a + ab * t)
+		if d < min_d:
+			min_d = d
+	return min_d <= 13.5
+
+func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
+	# Route 3: Amberleaf Foothills (~90% common sunlit foothill species, ~10% rarer Pebblite/Pyrofox/Morphkin)
+	# Amphibious Tide Wildkin gather near the SW creek bend & only stray rarely up in the dry foothills!
+	if near_water:
+		return [
+			{"id": "puddletad",  "w": 22},
+			{"id": "dewsnail",   "w": 16},
+			{"id": "peepchick",  "w": 14},
+			{"id": "pipmouse",   "w": 12},
+			{"id": "twigsprout", "w": 11},
+			{"id": "cottontuft", "w": 8},
+			{"id": "fluffseed",  "w": 7},
+			{"id": "pebblite",   "w": 4},
+			{"id": "pyrofox",    "w": 4},
+			{"id": "morphkin",   "w": 2},
+		]
 	return [
-		{"id": "peepchick",  "w": 24, "min_l": 2, "max_l": 5},
-		{"id": "pipmouse",   "w": 22, "min_l": 2, "max_l": 4},
-		{"id": "twigsprout", "w": 20, "min_l": 2, "max_l": 5},
-		{"id": "cottontuft", "w": 16, "min_l": 2, "max_l": 4},
-		{"id": "fluffseed",  "w": 14, "min_l": 2, "max_l": 4},
-		{"id": "morphkin",   "w": 4,  "min_l": 3, "max_l": 5},
+		{"id": "peepchick",  "w": 22},
+		{"id": "pipmouse",   "w": 20},
+		{"id": "twigsprout", "w": 17},
+		{"id": "cottontuft", "w": 15},
+		{"id": "fluffseed",  "w": 12},
+		{"id": "puddletad",  "w": 2},
+		{"id": "dewsnail",   "w": 2},
+		{"id": "pebblite",   "w": 4},
+		{"id": "pyrofox",    "w": 4},
+		{"id": "morphkin",   "w": 2},
 	]
 
 func _check_zone_gate_transitions() -> void:

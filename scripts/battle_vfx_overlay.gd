@@ -168,6 +168,34 @@ func _draw() -> void:
 				_draw_thorn_barrage(a, b, p, sd)
 			"aether_nova":
 				_draw_aether_nova(b, p, surge)
+			"tail_flick":
+				_draw_tail_flick(a, b, p)
+			"dust_kick":
+				_draw_dust_kick(a, b, p, sd)
+			"burrow_ambush":
+				_draw_burrow_ambush(a, b, p, sd)
+			"chirp":
+				_draw_chirp(a, b, p, col)
+			"feather_fluff":
+				_draw_feather_fluff(a, b, p, sd)
+			"sky_plunge":
+				_draw_sky_plunge(a, b, p)
+			"cotton_fluff":
+				_draw_cotton_fluff(a, p, sd)
+			"root_snare":
+				_draw_root_snare(b, p, sd)
+			"pollen_drift":
+				_draw_pollen_drift(a, b, p, sd)
+			"dew_trail":
+				_draw_dew_trail(a, b, p, sd)
+			"prism_shroud":
+				_draw_prism_shroud(a, p)
+			"crystal_snap":
+				_draw_crystal_snap(a, b, p, sd)
+			"cobble_roll":
+				_draw_cobble_roll(a, b, p)
+			"cinder_wisp":
+				_draw_cinder_wisp(a, b, p, sd)
 			"tackle":
 				_draw_tackle(a, b, p, col, false)
 			"pounce":
@@ -892,3 +920,169 @@ func _draw_aether_nova(b: Vector2, p: float, surge: bool) -> void:
 		var p0 := b + Vector2(cos(ang), sin(ang)) * (16.0 + p * 24.0) * sm
 		var p1 := b + Vector2(cos(ang), sin(ang)) * (48.0 + p * 88.0) * sm
 		draw_line(p0, p1, Color(1.0, 0.90, 0.52, alpha * 0.94), 4.2, true)
+
+func _draw_tail_flick(a: Vector2, b: Vector2, p: float) -> void:
+	var alpha := sin(p * PI)
+	var swing := sin(p * PI * 3.0) * 28.0
+	draw_arc(a + Vector2(0.0, 8.0), 46.0, -0.8 + swing * 0.02, 0.8 + swing * 0.02, 18, Color(1.0, 0.88, 0.52, alpha * 0.92), 6.0, true)
+	if p > 0.35:
+		var u := (p - 0.35) / 0.65
+		_draw_chevron(b + Vector2(0.0, -26.0 + u * 34.0), false, 20.0, Color(1.0, 0.52, 0.38, (1.0 - u) * 0.95), 4.5)
+
+func _draw_dust_kick(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	for i in range(10):
+		var fi := float(i)
+		var u := clampf((p - fi * 0.03) / 0.72, 0.0, 1.0)
+		if u <= 0.0:
+			continue
+		var arc_y := -sin(u * PI) * (32.0 + fmod(sd + fi * 13.0, 26.0))
+		var spread := (fi - 4.5) * 9.0
+		var pos := a.lerp(b, u) + Vector2(spread * 0.4, arc_y + spread * 0.6)
+		var r := 7.0 + u * 16.0
+		draw_circle(pos, r, Color(0.84, 0.72, 0.50, (1.0 - u) * 0.68))
+
+func _draw_burrow_ambush(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	if p < 0.42:
+		var u := p / 0.42
+		for i in range(6):
+			var pos := a.lerp(b, clampf(u - float(i) * 0.08, 0.0, 1.0)) + Vector2(0.0, 28.0)
+			draw_circle(pos, 10.0 + float(i) * 2.2, Color(0.58, 0.42, 0.24, (1.0 - float(i) * 0.14) * 0.78))
+	else:
+		var u := (p - 0.42) / 0.58
+		var alpha := 1.0 - u
+		draw_arc(b + Vector2(0.0, 18.0), 18.0 + u * 78.0, 0.0, TAU, 24, Color(0.88, 0.68, 0.36, alpha * 0.92), 6.5, true)
+		for k in range(7):
+			var ang := -PI * 0.15 - float(k) * (PI * 0.7 / 6.0)
+			var dist := 18.0 + u * (74.0 + fmod(sd + float(k) * 19.0, 24.0))
+			var pt := b + Vector2(cos(ang), sin(ang)) * dist
+			draw_circle(pt, 9.0 * (1.0 - u * 0.45), Color(0.72, 0.54, 0.32, alpha * 0.95))
+
+func _draw_chirp(a: Vector2, b: Vector2, p: float, col: Color) -> void:
+	for k in range(3):
+		var u := clampf((p - float(k) * 0.12) / 0.68, 0.0, 1.0)
+		if u <= 0.0 or u >= 1.0:
+			continue
+		var pos := a.lerp(b, u) + Vector2(0.0, -sin(u * TAU * 1.5) * 18.0)
+		var fade := sin(u * PI)
+		draw_arc(pos, 14.0 + u * 28.0, 0.0, TAU, 20, Color(col.r, col.g, col.b, fade * 0.90), 3.6, true)
+		draw_circle(pos + Vector2(8.0, -8.0), 5.0, Color(1.0, 0.96, 0.72, fade * 0.95))
+
+func _draw_feather_fluff(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	var c := a.lerp(b, 0.35)
+	var alpha := sin(p * PI)
+	for i in range(10):
+		var ang := float(i) * (TAU / 10.0) + p * 3.4 + sd * 0.01
+		var rad := 20.0 + p * 66.0
+		var pt := c + Vector2(cos(ang) * rad, sin(ang) * rad * 0.75 - p * 18.0)
+		var tip := pt + Vector2(cos(ang + 0.6), sin(ang + 0.6)) * 16.0
+		draw_line(pt, tip, Color(0.78, 0.94, 1.0, alpha * 0.92), 5.0, true)
+		draw_line(pt, tip, Color(1.0, 0.98, 0.92, alpha * 0.95), 2.4, true)
+
+func _draw_sky_plunge(a: Vector2, b: Vector2, p: float) -> void:
+	var apex := b + Vector2((a.x - b.x) * 0.35, -185.0)
+	if p < 0.52:
+		var u := p / 0.52
+		var pos := apex.lerp(b, u * u)
+		for i in range(6):
+			var tu := clampf(u - float(i) * 0.06, 0.0, 1.0)
+			var tp := apex.lerp(b, tu * tu)
+			draw_circle(tp, 20.0 - float(i) * 2.6, Color(0.56, 0.92, 1.0, (0.78 - float(i) * 0.11)))
+		draw_line(apex.lerp(b, maxf(0.0, u - 0.18)), pos, Color(0.92, 0.98, 1.0, 0.95), 6.0, true)
+	else:
+		var u := (p - 0.52) / 0.48
+		var alpha := 1.0 - u
+		draw_arc(b, 20.0 + u * 104.0, 0.0, TAU, 28, Color(0.62, 0.96, 1.0, alpha * 0.92), 7.0 * alpha + 1.5, true)
+		draw_circle(b, 16.0 + u * 54.0, Color(0.92, 0.98, 1.0, alpha * 0.45))
+
+func _draw_cotton_fluff(a: Vector2, p: float, sd: float) -> void:
+	var alpha := sin(p * PI)
+	for i in range(8):
+		var ang := float(i) * (TAU / 8.0) + p * 1.9 + sd * 0.01
+		var r := 34.0 + sin(p * PI) * 22.0
+		var pt := a + Vector2(cos(ang) * r, sin(ang) * r * 0.78)
+		draw_circle(pt, 16.0, Color(1.0, 0.97, 0.92, alpha * 0.84))
+		draw_circle(pt + Vector2(-3.0, -3.0), 9.0, Color(1.0, 1.0, 1.0, alpha * 0.92))
+	_draw_chevron(a + Vector2(0.0, -18.0 - p * 28.0), true, 18.0, Color(0.68, 0.96, 0.82, alpha * 0.95), 4.2)
+
+func _draw_root_snare(b: Vector2, p: float, sd: float) -> void:
+	var alpha := sin(p * PI)
+	for k in range(5):
+		var off_x := (float(k) - 2.0) * 20.0 + sin(sd + float(k)) * 5.0
+		var base := b + Vector2(off_x, 42.0)
+		var top := b + Vector2(off_x * 0.55, 42.0 - p * 86.0)
+		var mid := base.lerp(top, 0.5) + Vector2(sin(p * 8.0 + float(k)) * 12.0, 0.0)
+		draw_line(base, mid, Color(0.28, 0.56, 0.22, alpha * 0.95), 6.5, true)
+		draw_line(mid, top, Color(0.42, 0.82, 0.34, alpha * 0.95), 4.5, true)
+
+func _draw_pollen_drift(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	for i in range(12):
+		var fi := float(i)
+		var u := clampf((p - fi * 0.025) / 0.74, 0.0, 1.0)
+		if u <= 0.0:
+			continue
+		var wave_y := sin(u * TAU + fi * 0.9 + sd * 0.05) * 22.0
+		var pos := a.lerp(b, u) + Vector2(0.0, wave_y + (fi - 5.5) * 6.0)
+		var fade := sin(u * PI)
+		draw_circle(pos, 6.5, Color(1.0, 0.96, 0.72, fade * 0.88))
+		draw_circle(pos, 3.0, Color(0.76, 1.0, 0.64, fade * 0.96))
+
+func _draw_dew_trail(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	for i in range(9):
+		var fi := float(i)
+		var u := clampf((p - fi * 0.03) / 0.72, 0.0, 1.0)
+		if u <= 0.0:
+			continue
+		var pos := a.lerp(b, u) + Vector2(0.0, 18.0 + sin(fi * 1.4 + sd) * 8.0)
+		var fade := sin(u * PI)
+		draw_circle(pos, 10.0 + u * 8.0, Color(0.32, 0.86, 0.98, fade * 0.62))
+		draw_circle(pos + Vector2(-3.0, -3.0), 4.0, Color(0.92, 0.99, 1.0, fade * 0.88))
+
+func _draw_prism_shroud(a: Vector2, p: float) -> void:
+	var alpha := sin(p * PI)
+	draw_arc(a, 42.0 + p * 26.0, 0.0, TAU, 6, Color(0.72, 0.88, 1.0, alpha * 0.92), 5.0, true)
+	draw_arc(a, 54.0 + p * 18.0, p * 2.4, p * 2.4 + TAU, 6, Color(0.90, 0.64, 1.0, alpha * 0.82), 3.2, true)
+	for k in range(6):
+		var ang := float(k) * (TAU / 6.0) + p * 2.2
+		var pt := a + Vector2(cos(ang), sin(ang)) * (48.0 + p * 18.0)
+		draw_circle(pt, 5.5, Color(1.0, 0.96, 1.0, alpha * 0.95))
+
+func _draw_crystal_snap(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	var dir := (b - a).normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	for k in range(5):
+		var u := clampf((p - float(k) * 0.05) / 0.52, 0.0, 1.0)
+		if u <= 0.0:
+			continue
+		var lane := (float(k) - 2.0) * 18.0 + sin(sd + float(k)) * 4.0
+		var pos := a.lerp(b, u) + perp * lane
+		var pts := PackedVector2Array([
+			pos + dir * 18.0,
+			pos + perp * 7.0,
+			pos - dir * 14.0,
+			pos - perp * 7.0,
+		])
+		draw_colored_polygon(pts, Color(0.78, 0.92, 1.0, (1.0 - u * 0.35) * 0.94))
+	if p > 0.45:
+		var iu := (p - 0.45) / 0.55
+		draw_arc(b, 18.0 + iu * 82.0, 0.0, TAU, 24, Color(0.86, 0.66, 1.0, (1.0 - iu) * 0.92), 5.5, true)
+
+func _draw_cobble_roll(a: Vector2, b: Vector2, p: float) -> void:
+	var u := clampf(p / 0.68, 0.0, 1.0)
+	var pos := a.lerp(b, u) + Vector2(0.0, -absf(sin(u * PI * 2.5)) * 22.0)
+	var fade := 1.0 - maxf(0.0, (p - 0.65) / 0.35)
+	draw_circle(pos, 26.0, Color(0.64, 0.58, 0.48, fade * 0.95))
+	draw_arc(pos, 26.0, p * 14.0, p * 14.0 + PI * 1.3, 16, Color(0.92, 0.84, 0.68, fade * 0.90), 4.5, true)
+	if p > 0.58:
+		var iu := (p - 0.58) / 0.42
+		draw_arc(b, 20.0 + iu * 74.0, 0.0, TAU, 20, Color(0.88, 0.72, 0.44, (1.0 - iu) * 0.90), 5.0, true)
+
+func _draw_cinder_wisp(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	for k in range(5):
+		var u := clampf((p - float(k) * 0.06) / 0.68, 0.0, 1.0)
+		if u <= 0.0:
+			continue
+		var swirl := sin(u * TAU * 1.4 + float(k) * 1.2 + sd * 0.03) * 24.0
+		var pos := a.lerp(b, u) + Vector2(0.0, swirl - 10.0)
+		var fade := sin(u * PI)
+		draw_circle(pos, 15.0, Color(1.0, 0.44, 0.12, fade * 0.72))
+		draw_circle(pos, 8.0, Color(1.0, 0.86, 0.34, fade * 0.96))

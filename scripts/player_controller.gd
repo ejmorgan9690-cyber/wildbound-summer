@@ -473,7 +473,7 @@ func _refresh_follower_visuals() -> void:
 		return
 	_follower_root.visible = true
 	var sp_id: String = str(GameState.party[0].get("species_id", "bramblet"))
-	if _follower_species_loaded != sp_id or _follower_walk_tex == null:
+	if _follower_species_loaded != sp_id:
 		_follower_species_loaded = sp_id
 		_follower_walk_tex = GameState.load_crisp_tex("res://assets/sprites/%s-walk.png" % sp_id)
 	_apply_follower_sprite(facing_dir, is_sitting)
@@ -633,8 +633,10 @@ func _apply_follower_sprite(dir: String, sitting: bool) -> void:
 			var cand_u := "res://assets/sprites/%s-ow-up.png" % sp_id
 			if GameState.load_tex(cand_u) != null:
 				tex_path = cand_u
-		elif dir == "left":
-			flip_h = true
+		elif dir in ["right", "down_right", "up_right"]:
+			flip_h = GameState.should_flip_battle_sprite(sp_id, true)
+		elif dir in ["left", "down_left", "up_left"]:
+			flip_h = GameState.should_flip_battle_sprite(sp_id, false)
 
 	var tex := GameState.load_crisp_tex(tex_path)
 	if tex != null:

@@ -90,17 +90,37 @@ func _get_minimap_config() -> Dictionary:
 		],
 	}
 
-func _get_wild_encounter_table() -> Array[Dictionary]:
-	# Route 2: Willowmist Riverway Wildkin table (Lv. 2-4 Tide & Verdant riverside species!)
+func _is_pos_near_water(pos: Vector3) -> bool:
+	# Grass glades within ~13.5m of Willowmist River's centerline (~9.5m from riverbank)
+	return _r2_river_dist_at(pos.x, pos.z) <= 13.5
+
+func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
+	# Route 2: Willowmist Riverway (~90% common riverside/woodland, ~10% rarer Pebblite/Pyrofox/Morphkin)
+	# Amphibious Tide Wildkin (Puddletad & Dewsnail) thrive along the riverbanks & only stray rarely far inland!
+	if near_water:
+		return [
+			{"id": "puddletad",  "w": 26},
+			{"id": "dewsnail",   "w": 18},
+			{"id": "twigsprout", "w": 15},
+			{"id": "fluffseed",  "w": 12},
+			{"id": "cottontuft", "w": 9},
+			{"id": "peepchick",  "w": 6},
+			{"id": "pipmouse",   "w": 4},
+			{"id": "pebblite",   "w": 4},
+			{"id": "pyrofox",    "w": 4},
+			{"id": "morphkin",   "w": 2},
+		]
 	return [
-		{"id": "puddletad",  "w": 24, "min_l": 2, "max_l": 4},
-		{"id": "dewsnail",   "w": 18, "min_l": 2, "max_l": 4},
-		{"id": "twigsprout", "w": 18, "min_l": 2, "max_l": 4},
-		{"id": "fluffseed",  "w": 14, "min_l": 2, "max_l": 4},
-		{"id": "cottontuft", "w": 12, "min_l": 2, "max_l": 3},
-		{"id": "peepchick",  "w": 8,  "min_l": 2, "max_l": 3},
-		{"id": "pipmouse",   "w": 4,  "min_l": 2, "max_l": 3},
-		{"id": "morphkin",   "w": 2,  "min_l": 3, "max_l": 4},
+		{"id": "twigsprout", "w": 22},
+		{"id": "fluffseed",  "w": 19},
+		{"id": "cottontuft", "w": 17},
+		{"id": "peepchick",  "w": 15},
+		{"id": "pipmouse",   "w": 12},
+		{"id": "puddletad",  "w": 3},
+		{"id": "dewsnail",   "w": 2},
+		{"id": "pebblite",   "w": 4},
+		{"id": "pyrofox",    "w": 4},
+		{"id": "morphkin",   "w": 2},
 	]
 
 func _check_zone_gate_transitions() -> void:

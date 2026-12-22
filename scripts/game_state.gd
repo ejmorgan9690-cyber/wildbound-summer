@@ -588,9 +588,10 @@ const MOVES_DB: Dictionary = {
 		"vfx": "aether_nova", "desc": "Detonates a dazzling ring of pure Solara starlight.",
 	},
 	"mud_slap": {
-		"id": "mud_slap", "name": "Mud Slap", "type": "Normal", "category": "Physical",
-		"power": 30, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
-		"vfx": "rock", "desc": "Flings damp riverbank mud into the target's face.",
+		"id": "mud_slap", "name": "Silt Fling", "type": "Stone", "category": "Physical",
+		"power": 32, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.30},
+		"vfx": "rock", "desc": "Flings damp riverbank silt into the target's face. May lower Speed.",
 	},
 	"shell_bump": {
 		"id": "shell_bump", "name": "Shell Bump", "type": "Normal", "category": "Physical",
@@ -598,13 +599,13 @@ const MOVES_DB: Dictionary = {
 		"vfx": "tackle", "desc": "Bumps the target with a sturdy glossy shell.",
 	},
 	"body_slam": {
-		"id": "body_slam", "name": "Heavy Slam", "type": "Normal", "category": "Physical",
+		"id": "body_slam", "name": "Crushing Impact", "type": "Normal", "category": "Physical",
 		"power": 78, "accuracy": 98, "max_uses": 18, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
 		"vfx": "tackle", "desc": "Crashes full weight into the foe. May lower Speed.",
 	},
 	"hyper_fang": {
-		"id": "hyper_fang", "name": "Hyper Fang", "type": "Normal", "category": "Physical",
+		"id": "hyper_fang", "name": "Fierce Chomp", "type": "Normal", "category": "Physical",
 		"power": 94, "accuracy": 95, "max_uses": 14, "priority": 0, "high_crit": true,
 		"vfx": "bite", "desc": "Bites down with ferocious twin fangs. High crit rate.",
 	},
@@ -626,11 +627,294 @@ const MOVES_DB: Dictionary = {
 		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
 		"vfx": "shield", "desc": "Fortifies outer plating to sharply raise DEF (+2) & RES (+1).",
 	},
+	# --- ORIGINAL WILDBOUND SPECIES-ACCURATE MOVES (ZERO EXTERNAL COPIES) ---
+	"tail_flick": {
+		"id": "tail_flick", "name": "Tail Flick", "type": "Normal", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 1.0},
+		"vfx": "tail_flick", "desc": "Distracts the foe with a nimble tail flick, lowering Defense.",
+	},
+	"dust_kick": {
+		"id": "dust_kick", "name": "Dust Kick", "type": "Stone", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
+		"stat_change2": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 1.0},
+		"vfx": "dust_kick", "desc": "Kicks trail grit into the foe's path, lowering ATK & SPD.",
+	},
+	"scurry_dash": {
+		"id": "scurry_dash", "name": "Scurry Dash", "type": "Normal", "category": "Physical",
+		"power": 52, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"vfx": "pounce", "desc": "Darts rapidly across the ground to strike the foe's flank.",
+	},
+	"gnaw_crunch": {
+		"id": "gnaw_crunch", "name": "Gnaw Crunch", "type": "Normal", "category": "Physical",
+		"power": 68, "accuracy": 98, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
+		"vfx": "bite", "desc": "Chews down with sturdy incisors. May lower Defense.",
+	},
+	"burrow_ambush": {
+		"id": "burrow_ambush", "name": "Burrow Ambush", "type": "Stone", "category": "Physical",
+		"power": 80, "accuracy": 100, "max_uses": 15, "priority": 1, "high_crit": false,
+		"vfx": "burrow_ambush", "desc": "Tunnels quickly and erupts FIRST from beneath the foe.",
+	},
+	"nimble_scurry": {
+		"id": "nimble_scurry", "name": "Nimble Scurry", "type": "Normal", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 15, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spd", "stages": 2, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "atk", "stages": 1, "chance": 1.0},
+		"vfx": "haste", "desc": "Limbers up into a blazing sprint, raising SPD (+2) & ATK (+1).",
+	},
+	"frenzy_chomp": {
+		"id": "frenzy_chomp", "name": "Frenzy Chomp", "type": "Normal", "category": "Physical",
+		"power": 112, "accuracy": 94, "max_uses": 10, "priority": 0, "high_crit": true,
+		"vfx": "bite", "desc": "Unleashes a relentless flurry of crushing bites. High crit.",
+	},
+	"chirp_song": {
+		"id": "chirp_song", "name": "Chirp Song", "type": "Gale", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
+		"vfx": "chirp", "desc": "Trills a disarming meadow song that lowers the foe's Attack.",
+	},
+	"plume_puff": {
+		"id": "plume_puff", "name": "Plume Puff", "type": "Gale", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"vfx": "feather_fluff", "desc": "Fluffs buoyant feathers to raise Defense & Speed.",
+	},
+	"wind_swoop": {
+		"id": "wind_swoop", "name": "Wind Swoop", "type": "Gale", "category": "Physical",
+		"power": 58, "accuracy": 100, "max_uses": 22, "priority": 0, "high_crit": false,
+		"vfx": "gust", "desc": "Banks sharply on a gust to rake the foe in mid-dive.",
+	},
+	"breeze_surge": {
+		"id": "breeze_surge", "name": "Breeze Surge", "type": "Gale", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spd", "stages": 2, "chance": 1.0},
+		"vfx": "haste", "desc": "Catches a brisk updraft to sharply raise Speed (+2).",
+	},
+	"plume_flurry": {
+		"id": "plume_flurry", "name": "Plume Flurry", "type": "Gale", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 18, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "atk", "stages": -2, "chance": 1.0},
+		"vfx": "feather_fluff", "desc": "Blankets the foe in swirling down, sharply lowering ATK (-2).",
+	},
+	"sky_plunge": {
+		"id": "sky_plunge", "name": "Sky Plunge", "type": "Gale", "category": "Physical",
+		"power": 96, "accuracy": 95, "max_uses": 14, "priority": 0, "high_crit": true,
+		"vfx": "sky_plunge", "desc": "Drops like a falcon from high above. High critical rate.",
+	},
+	"updraft_focus": {
+		"id": "updraft_focus", "name": "Updraft Focus", "type": "Gale", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 14, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spi", "stages": 2, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"vfx": "haste", "desc": "Centers on soaring currents to raise SPI (+2) & SPD (+1).",
+	},
+	"sovereign_squall": {
+		"id": "sovereign_squall", "name": "Sovereign Squall", "type": "Gale", "category": "Spirit",
+		"power": 126, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
+		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
+		"vfx": "gust", "desc": "Commands a roaring highland gale. High crit & may slow foe.",
+	},
+	"downy_fluff": {
+		"id": "downy_fluff", "name": "Downy Fluff", "type": "Normal", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"vfx": "cotton_fluff", "desc": "Puffs up soft meadow fur to cushion hits, raising Defense.",
+	},
+	"spring_hop": {
+		"id": "spring_hop", "name": "Spring Hop", "type": "Normal", "category": "Physical",
+		"power": 40, "accuracy": 100, "max_uses": 30, "priority": 1, "high_crit": false,
+		"vfx": "pounce", "desc": "Springs forward with snappy hind legs, striking FIRST.",
+	},
+	"meadow_wink": {
+		"id": "meadow_wink", "name": "Meadow Wink", "type": "Normal", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
+		"vfx": "chirp", "desc": "Catches the foe off-guard with innocent charm, lowering ATK.",
+	},
+	"twin_thump": {
+		"id": "twin_thump", "name": "Twin Thump", "type": "Normal", "category": "Physical",
+		"power": 56, "accuracy": 100, "max_uses": 22, "priority": 0, "high_crit": false,
+		"vfx": "tackle", "desc": "Delivers a rapid one-two hind-leg kick combo.",
+	},
+	"downy_cushion": {
+		"id": "downy_cushion", "name": "Downy Cushion", "type": "Normal", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 18, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 2, "chance": 1.0},
+		"vfx": "cotton_fluff", "desc": "Wraps in thick springy wool-fur, sharply raising DEF (+2).",
+	},
+	"bound_kick": {
+		"id": "bound_kick", "name": "Bound Kick", "type": "Normal", "category": "Physical",
+		"power": 78, "accuracy": 98, "max_uses": 16, "priority": 0, "high_crit": true,
+		"vfx": "pounce", "desc": "Vaults high and drives a powerful leaping kick. High crit.",
+	},
+	"thump_tremor": {
+		"id": "thump_tremor", "name": "Thump Tremor", "type": "Normal", "category": "Physical",
+		"power": 94, "accuracy": 95, "max_uses": 12, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
+		"vfx": "rock", "desc": "Slams mighty hind feet to rattle the ground. May lower DEF.",
+	},
+	"meadow_blitz": {
+		"id": "meadow_blitz", "name": "Meadow Blitz", "type": "Normal", "category": "Physical",
+		"power": 126, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
+		"vfx": "pounce", "desc": "Blurs across the field in a dazzling high-speed strike. High crit.",
+	},
+	"root_snare": {
+		"id": "root_snare", "name": "Root Snare", "type": "Verdant", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 1.0},
+		"vfx": "root_snare", "desc": "Sends creeping tendrils underfoot to lower the foe's Speed.",
+	},
+	"puff_bump": {
+		"id": "puff_bump", "name": "Puff Bump", "type": "Normal", "category": "Physical",
+		"power": 28, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
+		"vfx": "tackle", "desc": "Floats forward for a light, springy dandelion bump.",
+	},
+	"pollen_drift": {
+		"id": "pollen_drift", "name": "Pollen Drift", "type": "Verdant", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
+		"vfx": "pollen_drift", "desc": "Scatters tickling dandelion fuzz that lowers the foe's Attack.",
+	},
+	"thermal_lift": {
+		"id": "thermal_lift", "name": "Thermal Lift", "type": "Gale", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
+		"vfx": "haste", "desc": "Rises gracefully on warm breezes, raising Speed & Resolve.",
+	},
+	"slick_coat": {
+		"id": "slick_coat", "name": "Slick Coat", "type": "Tide", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"vfx": "tide_barrier", "desc": "Coats scales in glossy creek water to boost Speed.",
+	},
+	"dew_trail": {
+		"id": "dew_trail", "name": "Dew Trail", "type": "Tide", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "spd", "stages": -2, "chance": 1.0},
+		"vfx": "dew_trail", "desc": "Leaves slick glistening dew underfoot, sharply slowing foe (-2).",
+	},
+	"fin_slap": {
+		"id": "fin_slap", "name": "Fin Slap", "type": "Normal", "category": "Physical",
+		"power": 32, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
+		"vfx": "wave", "desc": "Whips the foe with a brisk, splashy tail-fin slap.",
+	},
+	"prism_shroud": {
+		"id": "prism_shroud", "name": "Prism Shroud", "type": "Aether", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
+		"vfx": "prism_shroud", "desc": "Bends crystal light around itself to raise DEF & RES.",
+	},
+	"refract_ward": {
+		"id": "refract_ward", "name": "Refract Ward", "type": "Aether", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 16, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "res", "stages": 2, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"vfx": "prism_shroud", "desc": "Summons refracting crystal shields, raising RES (+2) & SPD (+1).",
+	},
+	"crystal_snap": {
+		"id": "crystal_snap", "name": "Crystal Snap", "type": "Aether", "category": "Physical",
+		"power": 92, "accuracy": 96, "max_uses": 14, "priority": 0, "high_crit": true,
+		"vfx": "crystal_snap", "desc": "Strikes with razor-faceted prism shards. High crit rate.",
+	},
+	"astral_focus": {
+		"id": "astral_focus", "name": "Astral Focus", "type": "Aether", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 14, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spi", "stages": 2, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"vfx": "rally", "desc": "Aligns starlight shards to sharply raise SPI (+2) & SPD (+1).",
+	},
+	"prismatic_finale": {
+		"id": "prismatic_finale", "name": "Prismatic Finale", "type": "Aether", "category": "Spirit",
+		"power": 132, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
+		"vfx": "aether_nova", "desc": "Detonates a dazzling chorus of radiant crystal prisms. High crit.",
+	},
+	# --- STONE (PEBBLITE -> COBBLEBUG -> BOULDERBACK & EARTH EVOLUTIONS) ---
+	"pebble_flick": {
+		"id": "pebble_flick", "name": "Pebble Flick", "type": "Stone", "category": "Physical",
+		"power": 34, "accuracy": 100, "max_uses": 32, "priority": 0, "high_crit": false,
+		"vfx": "rock", "desc": "Kicks a crisp volley of smooth trail gravel at the target.",
+	},
+	"cobble_curl": {
+		"id": "cobble_curl", "name": "Cobble Curl", "type": "Stone", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 22, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "atk", "stages": 1, "chance": 1.0},
+		"vfx": "obsidian_guard", "desc": "Locks interlocking stone plates to raise DEF & ATK.",
+	},
+	"quartz_toss": {
+		"id": "quartz_toss", "name": "Quartz Toss", "type": "Stone", "category": "Physical",
+		"power": 52, "accuracy": 98, "max_uses": 24, "priority": 0, "high_crit": false,
+		"vfx": "rock", "desc": "Hurls gleaming shards of jagged foothill quartz.",
+	},
+	"cobble_roll": {
+		"id": "cobble_roll", "name": "Cobble Roll", "type": "Stone", "category": "Physical",
+		"power": 68, "accuracy": 96, "max_uses": 18, "priority": 0, "high_crit": true,
+		"vfx": "cobble_roll", "desc": "Curls into a heavy granite orb and bowls over the foe. High crit.",
+	},
+	"basalt_crash": {
+		"id": "basalt_crash", "name": "Basalt Crash", "type": "Stone", "category": "Physical",
+		"power": 88, "accuracy": 95, "max_uses": 14, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
+		"vfx": "rock", "desc": "Slams down with massive volcanic stone armor. May lower DEF.",
+	},
+	"quartz_aegis": {
+		"id": "quartz_aegis", "name": "Quartz Aegis", "type": "Stone", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 15, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 2, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
+		"vfx": "obsidian_guard", "desc": "Hardens crystalline mineral seams, raising DEF (+2) & RES (+1).",
+	},
+	"tectonic_rift": {
+		"id": "tectonic_rift", "name": "Tectonic Rift", "type": "Stone", "category": "Physical",
+		"power": 112, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
+		"vfx": "rock", "desc": "Splits the earth beneath the foe with seismic weight. May slow.",
+	},
+	"monolith_crush": {
+		"id": "monolith_crush", "name": "Monolith Crush", "type": "Stone", "category": "Physical",
+		"power": 126, "accuracy": 90, "max_uses": 6, "priority": 0, "high_crit": true,
+		"vfx": "meteor", "desc": "Brings down a titan boulder avalanche. High critical rate.",
+	},
+	# --- PYROFOX -> CINDERVULP -> SOLAKITSUNE SIGNATURE MOVES ---
+	"cinder_wisp": {
+		"id": "cinder_wisp", "name": "Cinder Wisp", "type": "Ember", "category": "Spirit",
+		"power": 36, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.15},
+		"vfx": "cinder_wisp", "desc": "Flicks dancing golden ember sparks from its flame tails. May Scorch.",
+	},
+	"foxfire_waltz": {
+		"id": "foxfire_waltz", "name": "Foxfire Waltz", "type": "Ember", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spi", "stages": 1, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"vfx": "cinder_wisp", "desc": "Twirls in a ribbon of warm foxfire to raise Spirit & Speed.",
+	},
+	"solar_plume": {
+		"id": "solar_plume", "name": "Solar Plume", "type": "Ember", "category": "Spirit",
+		"power": 78, "accuracy": 96, "max_uses": 16, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.20},
+		"vfx": "burst", "desc": "Sweeps blazing flame tails in a searing crescent wave. May Scorch.",
+	},
+	"sunburst_crown": {
+		"id": "sunburst_crown", "name": "Sunburst Crown", "type": "Ember", "category": "Spirit",
+		"power": 124, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
+		"status_effect": {"type": "Scorched", "chance": 0.30},
+		"vfx": "supernova", "desc": "Ignites a radiant ring of dawn flames over the arena. High crit.",
+	},
 }
 
 const SPECIES_DB: Dictionary = {
+	# ==========================================================================
+	# 1-3: STARTER LINES (3 STAGES EACH: BASE -> Lv.16 -> Lv.32 + Lv.50 SIGNATURE)
+	# ==========================================================================
 	"bramblet": {
 		"name": "Bramblet", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 45, "base_exp": 64,
+		"stage": 1, "evolves_to": "canopyrex", "evolve_level": 16,
 		"hp": 48, "atk": 58, "def": 46, "spi": 56, "res": 48, "spd": 68,
 		"sprite": "res://assets/sprites/bramblet.png",
 		"learnset": [
@@ -653,8 +937,56 @@ const SPECIES_DB: Dictionary = {
 			{"level": 98, "move_id": "elderwood_cataclysm"},
 		],
 	},
+	"canopyrex": {
+		"name": "Canopyrex", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 45, "base_exp": 142,
+		"stage": 2, "evolves_to": "verdantyr", "evolve_level": 32,
+		"hp": 70, "atk": 88, "def": 62, "spi": 76, "res": 66, "spd": 96,
+		"sprite": "res://assets/sprites/canopyrex.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 5,  "move_id": "leaf_flick"},
+			{"level": 9,  "move_id": "quick_pounce"},
+			{"level": 13, "move_id": "briar_swipe"},
+			{"level": 16, "move_id": "razor_fern"},
+			{"level": 17, "move_id": "lullaby_spore"},
+			{"level": 21, "move_id": "razor_fern"},
+			{"level": 27, "move_id": "vital_sap"},
+			{"level": 34, "move_id": "sylvan_nova"},
+			{"level": 42, "move_id": "root_ward"},
+			{"level": 50, "move_id": "solara_worldbloom"},
+			{"level": 58, "move_id": "thorn_ambush"},
+			{"level": 66, "move_id": "bramble_guillotine"},
+			{"level": 74, "move_id": "verdant_bloom"},
+			{"level": 82, "move_id": "canopy_gale"},
+			{"level": 90, "move_id": "heartwood_leech"},
+			{"level": 98, "move_id": "elderwood_cataclysm"},
+		],
+	},
+	"verdantyr": {
+		"name": "Verdantyr", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 30, "base_exp": 235,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 96, "atk": 112, "def": 90, "spi": 88, "res": 82, "spd": 92,
+		"sprite": "res://assets/sprites/verdantyr.png",
+		"learnset": [
+			{"level": 1,  "move_id": "leaf_flick"},
+			{"level": 1,  "move_id": "briar_swipe"},
+			{"level": 21, "move_id": "razor_fern"},
+			{"level": 27, "move_id": "vital_sap"},
+			{"level": 32, "move_id": "sylvan_nova"},
+			{"level": 42, "move_id": "root_ward"},
+			{"level": 50, "move_id": "solara_worldbloom"},
+			{"level": 58, "move_id": "thorn_ambush"},
+			{"level": 66, "move_id": "bramble_guillotine"},
+			{"level": 74, "move_id": "verdant_bloom"},
+			{"level": 82, "move_id": "canopy_gale"},
+			{"level": 90, "move_id": "heartwood_leech"},
+			{"level": 98, "move_id": "elderwood_cataclysm"},
+		],
+	},
 	"blazeling": {
 		"name": "Blazeling", "type": "Ember", "trait": "Magma Core", "catch_rate": 45, "base_exp": 64,
+		"stage": 1, "evolves_to": "scorchrex", "evolve_level": 16,
 		"hp": 54, "atk": 60, "def": 52, "spi": 50, "res": 46, "spd": 50,
 		"sprite": "res://assets/sprites/blazeling.png",
 		"learnset": [
@@ -677,8 +1009,56 @@ const SPECIES_DB: Dictionary = {
 			{"level": 98, "move_id": "cataclysmic_hearth"},
 		],
 	},
+	"scorchrex": {
+		"name": "Scorchrex", "type": "Ember", "trait": "Magma Core", "catch_rate": 45, "base_exp": 142,
+		"stage": 2, "evolves_to": "infernarch", "evolve_level": 32,
+		"hp": 78, "atk": 92, "def": 80, "spi": 64, "res": 62, "spd": 66,
+		"sprite": "res://assets/sprites/scorchrex.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "hush_growl"},
+			{"level": 5,  "move_id": "ember_bite"},
+			{"level": 9,  "move_id": "smokescreen"},
+			{"level": 13, "move_id": "ember_flare"},
+			{"level": 16, "move_id": "sear_bite"},
+			{"level": 17, "move_id": "rally_cry"},
+			{"level": 21, "move_id": "sear_bite"},
+			{"level": 27, "move_id": "magma_rush"},
+			{"level": 34, "move_id": "caldera_burst"},
+			{"level": 42, "move_id": "obsidian_guard"},
+			{"level": 50, "move_id": "solar_supernova"},
+			{"level": 58, "move_id": "cinder_dash"},
+			{"level": 66, "move_id": "pyroclasm_fang"},
+			{"level": 74, "move_id": "forge_overdrive"},
+			{"level": 82, "move_id": "meteor_crash"},
+			{"level": 90, "move_id": "inferno_tempest"},
+			{"level": 98, "move_id": "cataclysmic_hearth"},
+		],
+	},
+	"infernarch": {
+		"name": "Infernarch", "type": "Ember", "trait": "Magma Core", "catch_rate": 30, "base_exp": 235,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 102, "atk": 118, "def": 110, "spi": 80, "res": 76, "spd": 70,
+		"sprite": "res://assets/sprites/infernarch.png",
+		"learnset": [
+			{"level": 1,  "move_id": "ember_bite"},
+			{"level": 1,  "move_id": "ember_flare"},
+			{"level": 21, "move_id": "sear_bite"},
+			{"level": 27, "move_id": "magma_rush"},
+			{"level": 32, "move_id": "caldera_burst"},
+			{"level": 42, "move_id": "obsidian_guard"},
+			{"level": 50, "move_id": "solar_supernova"},
+			{"level": 58, "move_id": "cinder_dash"},
+			{"level": 66, "move_id": "pyroclasm_fang"},
+			{"level": 74, "move_id": "forge_overdrive"},
+			{"level": 82, "move_id": "meteor_crash"},
+			{"level": 90, "move_id": "inferno_tempest"},
+			{"level": 98, "move_id": "cataclysmic_hearth"},
+		],
+	},
 	"finspark": {
 		"name": "Finspark", "type": "Tide", "trait": "Tide Surge", "catch_rate": 45, "base_exp": 64,
+		"stage": 1, "evolves_to": "surgefang", "evolve_level": 16,
 		"hp": 52, "atk": 58, "def": 48, "spi": 50, "res": 46, "spd": 62,
 		"sprite": "res://assets/sprites/finspark.png",
 		"learnset": [
@@ -701,175 +1081,756 @@ const SPECIES_DB: Dictionary = {
 			{"level": 98, "move_id": "sovereign_deluge"},
 		],
 	},
-	"morphkin": {
-		"name": "Morphkin", "type": "Aether", "trait": "Aether Pulse", "catch_rate": 85, "base_exp": 88,
-		"hp": 58, "atk": 54, "def": 54, "spi": 64, "res": 62, "spd": 64,
-		"sprite": "res://assets/sprites/morphkin.png",
-		"learnset": [
-			{"level": 1,  "move_id": "tackle"},
-			{"level": 1,  "move_id": "focus_mind"},
-			{"level": 5,  "move_id": "star_gleam"},
-			{"level": 10, "move_id": "prism_pulse"},
-			{"level": 18, "move_id": "swift_step"},
-			{"level": 26, "move_id": "aether_lance"},
-			{"level": 34, "move_id": "body_slam"},
-			{"level": 44, "move_id": "iron_shell"},
-			{"level": 54, "move_id": "astral_barrage"},
-			{"level": 66, "move_id": "deep_focus"},
-			{"level": 78, "move_id": "starlight_nova"},
-			{"level": 90, "move_id": "wild_charge"},
-		],
-	},
-	"pipmouse": {
-		"name": "Pipmouse", "type": "Normal", "trait": "Resilient", "catch_rate": 255, "base_exp": 38,
-		"hp": 34, "atk": 28, "def": 26, "spi": 22, "res": 24, "spd": 42,
-		"sprite": "res://assets/sprites/pipmouse.png",
-		"learnset": [
-			{"level": 1,  "move_id": "tackle"},
-			{"level": 1,  "move_id": "taunt_glare"},
-			{"level": 5,  "move_id": "nibble"},
-			{"level": 9,  "move_id": "swift_step"},
-			{"level": 17, "move_id": "quick_pounce"},
-			{"level": 25, "move_id": "rally_cry"},
-			{"level": 34, "move_id": "body_slam"},
-			{"level": 44, "move_id": "hyper_fang"},
-			{"level": 54, "move_id": "forge_overdrive"},
-			{"level": 66, "move_id": "seismic_stomp"},
-			{"level": 78, "move_id": "wild_charge"},
-			{"level": 90, "move_id": "iron_shell"},
-		],
-	},
-	"peepchick": {
-		"name": "Peepchick", "type": "Gale", "trait": "Tailwind", "catch_rate": 255, "base_exp": 38,
-		"hp": 34, "atk": 30, "def": 26, "spi": 26, "res": 26, "spd": 42,
-		"sprite": "res://assets/sprites/peepchick.png",
-		"learnset": [
-			{"level": 1,  "move_id": "quick_peck"},
-			{"level": 1,  "move_id": "hush_growl"},
-			{"level": 5,  "move_id": "wing_gust"},
-			{"level": 9,  "move_id": "quick_pounce"},
-			{"level": 17, "move_id": "swift_step"},
-			{"level": 25, "move_id": "gale_cutter"},
-			{"level": 35, "move_id": "rally_cry"},
-			{"level": 45, "move_id": "body_slam"},
-			{"level": 55, "move_id": "sky_tempest"},
-			{"level": 67, "move_id": "deep_focus"},
-			{"level": 79, "move_id": "hurricane_dive"},
-			{"level": 91, "move_id": "wild_charge"},
-		],
-	},
-	"cottontuft": {
-		"name": "Cottontuft", "type": "Normal", "trait": "Resilient", "catch_rate": 255, "base_exp": 40,
-		"hp": 38, "atk": 26, "def": 28, "spi": 24, "res": 30, "spd": 44,
-		"sprite": "res://assets/sprites/cottontuft.png",
-		"learnset": [
-			{"level": 1,  "move_id": "tackle"},
-			{"level": 1,  "move_id": "guard_curl"},
-			{"level": 5,  "move_id": "quick_pounce"},
-			{"level": 12, "move_id": "swift_step"},
-			{"level": 20, "move_id": "lullaby_spore"},
-			{"level": 29, "move_id": "body_slam"},
-			{"level": 38, "move_id": "iron_shell"},
-			{"level": 48, "move_id": "hyper_fang"},
-			{"level": 58, "move_id": "seismic_stomp"},
-			{"level": 70, "move_id": "verdant_bloom"},
-			{"level": 82, "move_id": "wild_charge"},
-			{"level": 92, "move_id": "starlight_nova"},
-		],
-	},
-	"twigsprout": {
-		"name": "Twigsprout", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 255, "base_exp": 38,
-		"hp": 38, "atk": 26, "def": 30, "spi": 30, "res": 30, "spd": 26,
-		"sprite": "res://assets/sprites/twigsprout.png",
-		"learnset": [
-			{"level": 1,  "move_id": "tackle"},
-			{"level": 1,  "move_id": "guard_curl"},
-			{"level": 5,  "move_id": "leaf_flick"},
-			{"level": 10, "move_id": "spore_puff"},
-			{"level": 18, "move_id": "briar_swipe"},
-			{"level": 26, "move_id": "vital_sap"},
-			{"level": 35, "move_id": "venom_bloom"},
-			{"level": 45, "move_id": "root_ward"},
-			{"level": 56, "move_id": "sylvan_nova"},
-			{"level": 68, "move_id": "canopy_gale"},
-			{"level": 80, "move_id": "heartwood_leech"},
-			{"level": 92, "move_id": "elderwood_cataclysm"},
-		],
-	},
-	"fluffseed": {
-		"name": "Fluffseed", "type": "Verdant", "trait": "Tailwind", "catch_rate": 255, "base_exp": 38,
-		"hp": 36, "atk": 22, "def": 26, "spi": 30, "res": 34, "spd": 38,
-		"sprite": "res://assets/sprites/fluffseed.png",
-		"learnset": [
-			{"level": 1,  "move_id": "tackle"},
-			{"level": 1,  "move_id": "hush_growl"},
-			{"level": 5,  "move_id": "spore_puff"},
-			{"level": 9,  "move_id": "wing_gust"},
-			{"level": 17, "move_id": "lullaby_spore"},
-			{"level": 25, "move_id": "razor_fern"},
-			{"level": 35, "move_id": "gale_cutter"},
-			{"level": 45, "move_id": "venom_bloom"},
-			{"level": 56, "move_id": "sylvan_nova"},
-			{"level": 68, "move_id": "sky_tempest"},
-			{"level": 80, "move_id": "canopy_gale"},
-			{"level": 92, "move_id": "heartwood_leech"},
-		],
-	},
-	"puddletad": {
-		"name": "Puddletad", "type": "Tide", "trait": "Tide Surge", "catch_rate": 255, "base_exp": 38,
-		"hp": 36, "atk": 26, "def": 26, "spi": 30, "res": 28, "spd": 38,
-		"sprite": "res://assets/sprites/puddletad.png",
-		"learnset": [
-			{"level": 1,  "move_id": "tackle"},
-			{"level": 1,  "move_id": "taunt_glare"},
-			{"level": 5,  "move_id": "tide_flick"},
-			{"level": 9,  "move_id": "mud_slap"},
-			{"level": 17, "move_id": "aqua_dart"},
-			{"level": 25, "move_id": "reef_tail"},
-			{"level": 35, "move_id": "coral_vortex"},
-			{"level": 45, "move_id": "tidal_barrier"},
-			{"level": 56, "move_id": "abyssal_surge"},
-			{"level": 68, "move_id": "riptide_jet"},
-			{"level": 80, "move_id": "tsunami_roar"},
-			{"level": 92, "move_id": "sovereign_deluge"},
-		],
-	},
-	"dewsnail": {
-		"name": "Dewsnail", "type": "Tide", "trait": "Tide Surge", "catch_rate": 255, "base_exp": 38,
-		"hp": 42, "atk": 24, "def": 38, "spi": 28, "res": 34, "spd": 18,
-		"sprite": "res://assets/sprites/dewsnail.png",
-		"learnset": [
-			{"level": 1,  "move_id": "shell_bump"},
-			{"level": 1,  "move_id": "guard_curl"},
-			{"level": 5,  "move_id": "tide_flick"},
-			{"level": 12, "move_id": "aqua_dart"},
-			{"level": 20, "move_id": "tidal_barrier"},
-			{"level": 29, "move_id": "body_slam"},
-			{"level": 38, "move_id": "coral_vortex"},
-			{"level": 48, "move_id": "iron_shell"},
-			{"level": 58, "move_id": "abyssal_surge"},
-			{"level": 70, "move_id": "glacier_crush"},
-			{"level": 82, "move_id": "seismic_stomp"},
-			{"level": 92, "move_id": "tsunami_roar"},
-		],
-	},
-	"nibblefin": {
-		"name": "Nibblefin", "type": "Tide", "trait": "Tide Surge", "catch_rate": 220, "base_exp": 58,
-		"hp": 48, "atk": 58, "def": 42, "spi": 46, "res": 40, "spd": 66,
-		"sprite": "res://assets/sprites/nibblefin.png",
+	"surgefang": {
+		"name": "Surgefang", "type": "Tide", "trait": "Tide Surge", "catch_rate": 45, "base_exp": 142,
+		"stage": 2, "evolves_to": "abyssaltusk", "evolve_level": 32,
+		"hp": 74, "atk": 90, "def": 70, "spi": 66, "res": 62, "spd": 90,
+		"sprite": "res://assets/sprites/surgefang.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tackle"},
 			{"level": 1,  "move_id": "taunt_glare"},
 			{"level": 5,  "move_id": "tide_flick"},
 			{"level": 9,  "move_id": "nibble"},
+			{"level": 13, "move_id": "aqua_dart"},
+			{"level": 16, "move_id": "reef_tail"},
 			{"level": 17, "move_id": "swift_step"},
-			{"level": 25, "move_id": "reef_tail"},
-			{"level": 34, "move_id": "coral_vortex"},
-			{"level": 44, "move_id": "riptide_jet"},
+			{"level": 21, "move_id": "reef_tail"},
+			{"level": 27, "move_id": "coral_vortex"},
+			{"level": 34, "move_id": "abyssal_surge"},
+			{"level": 42, "move_id": "tidal_barrier"},
+			{"level": 50, "move_id": "leviathan_maelstrom"},
+			{"level": 58, "move_id": "riptide_jet"},
+			{"level": 66, "move_id": "abyssal_jaws"},
+			{"level": 74, "move_id": "deep_focus"},
+			{"level": 82, "move_id": "glacier_crush"},
+			{"level": 90, "move_id": "tsunami_roar"},
+			{"level": 98, "move_id": "sovereign_deluge"},
+		],
+	},
+	"abyssaltusk": {
+		"name": "Abyssaltusk", "type": "Tide", "trait": "Tide Surge", "catch_rate": 30, "base_exp": 235,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 96, "atk": 114, "def": 88, "spi": 80, "res": 76, "spd": 98,
+		"sprite": "res://assets/sprites/abyssaltusk.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tide_flick"},
+			{"level": 1,  "move_id": "aqua_dart"},
+			{"level": 21, "move_id": "reef_tail"},
+			{"level": 27, "move_id": "coral_vortex"},
+			{"level": 32, "move_id": "abyssal_surge"},
+			{"level": 42, "move_id": "tidal_barrier"},
+			{"level": 50, "move_id": "leviathan_maelstrom"},
+			{"level": 58, "move_id": "riptide_jet"},
+			{"level": 66, "move_id": "abyssal_jaws"},
+			{"level": 74, "move_id": "deep_focus"},
+			{"level": 82, "move_id": "glacier_crush"},
+			{"level": 90, "move_id": "tsunami_roar"},
+			{"level": 98, "move_id": "sovereign_deluge"},
+		],
+	},
+
+	# ==========================================================================
+	# 4: PIPMOUSE -> BURROWRAT (Lv.12) -> CRAGVOLE (Lv.28)
+	# ==========================================================================
+	"pipmouse": {
+		"name": "Pipmouse", "type": "Normal", "trait": "Resilient", "catch_rate": 255, "base_exp": 38,
+		"stage": 1, "evolves_to": "burrowrat", "evolve_level": 12,
+		"hp": 34, "atk": 28, "def": 26, "spi": 22, "res": 24, "spd": 42,
+		"sprite": "res://assets/sprites/pipmouse.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "tail_flick"},
+			{"level": 2,  "move_id": "nibble"},
+			{"level": 6,  "move_id": "dust_kick"},
+			{"level": 11, "move_id": "scurry_dash"},
+			{"level": 17, "move_id": "swift_step"},
+			{"level": 24, "move_id": "gnaw_crunch"},
+			{"level": 32, "move_id": "rally_cry"},
+			{"level": 41, "move_id": "hyper_fang"},
+			{"level": 50, "move_id": "burrow_ambush"},
+			{"level": 58, "move_id": "nimble_scurry"},
+			{"level": 68, "move_id": "body_slam"},
+			{"level": 78, "move_id": "frenzy_chomp"},
+			{"level": 90, "move_id": "wild_charge"},
+		],
+	},
+	"burrowrat": {
+		"name": "Burrowrat", "type": "Normal", "trait": "Resilient", "catch_rate": 140, "base_exp": 118,
+		"stage": 2, "evolves_to": "cragvole", "evolve_level": 28,
+		"hp": 62, "atk": 66, "def": 56, "spi": 36, "res": 48, "spd": 72,
+		"sprite": "res://assets/sprites/burrowrat.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "tail_flick"},
+			{"level": 2,  "move_id": "nibble"},
+			{"level": 6,  "move_id": "dust_kick"},
+			{"level": 11, "move_id": "scurry_dash"},
+			{"level": 12, "move_id": "pebble_flick"},
+			{"level": 17, "move_id": "swift_step"},
+			{"level": 24, "move_id": "gnaw_crunch"},
+			{"level": 32, "move_id": "rally_cry"},
+			{"level": 41, "move_id": "hyper_fang"},
+			{"level": 50, "move_id": "burrow_ambush"},
+			{"level": 58, "move_id": "nimble_scurry"},
+			{"level": 68, "move_id": "body_slam"},
+			{"level": 78, "move_id": "frenzy_chomp"},
+			{"level": 90, "move_id": "wild_charge"},
+		],
+	},
+	"cragvole": {
+		"name": "Cragvole", "type": "Stone", "trait": "Bedrock Guard", "catch_rate": 65, "base_exp": 205,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 88, "atk": 96, "def": 86, "spi": 50, "res": 68, "spd": 88,
+		"sprite": "res://assets/sprites/cragvole.png",
+		"learnset": [
+			{"level": 1,  "move_id": "scurry_dash"},
+			{"level": 1,  "move_id": "gnaw_crunch"},
+			{"level": 28, "move_id": "basalt_crash"},
+			{"level": 32, "move_id": "rally_cry"},
+			{"level": 41, "move_id": "hyper_fang"},
+			{"level": 50, "move_id": "burrow_ambush"},
+			{"level": 58, "move_id": "nimble_scurry"},
+			{"level": 68, "move_id": "tectonic_rift"},
+			{"level": 78, "move_id": "frenzy_chomp"},
+			{"level": 90, "move_id": "wild_charge"},
+		],
+	},
+
+	# ==========================================================================
+	# 5: PEEPCHICK -> FIELDLARK (Lv.12) -> SKYCREST (Lv.28)
+	# ==========================================================================
+	"peepchick": {
+		"name": "Peepchick", "type": "Gale", "trait": "Tailwind", "catch_rate": 255, "base_exp": 38,
+		"stage": 1, "evolves_to": "fieldlark", "evolve_level": 12,
+		"hp": 34, "atk": 30, "def": 26, "spi": 26, "res": 26, "spd": 42,
+		"sprite": "res://assets/sprites/peepchick.png",
+		"learnset": [
+			{"level": 1,  "move_id": "quick_peck"},
+			{"level": 1,  "move_id": "chirp_song"},
+			{"level": 2,  "move_id": "wing_gust"},
+			{"level": 6,  "move_id": "plume_puff"},
+			{"level": 11, "move_id": "quick_pounce"},
+			{"level": 17, "move_id": "wind_swoop"},
+			{"level": 24, "move_id": "breeze_surge"},
+			{"level": 32, "move_id": "gale_cutter"},
+			{"level": 41, "move_id": "plume_flurry"},
+			{"level": 50, "move_id": "sky_plunge"},
+			{"level": 58, "move_id": "sky_tempest"},
+			{"level": 68, "move_id": "updraft_focus"},
+			{"level": 78, "move_id": "hurricane_dive"},
+			{"level": 90, "move_id": "sovereign_squall"},
+		],
+	},
+	"fieldlark": {
+		"name": "Fieldlark", "type": "Gale", "trait": "Tailwind", "catch_rate": 135, "base_exp": 122,
+		"stage": 2, "evolves_to": "skycrest", "evolve_level": 28,
+		"hp": 64, "atk": 66, "def": 54, "spi": 52, "res": 54, "spd": 82,
+		"sprite": "res://assets/sprites/fieldlark.png",
+		"learnset": [
+			{"level": 1,  "move_id": "quick_peck"},
+			{"level": 1,  "move_id": "chirp_song"},
+			{"level": 2,  "move_id": "wing_gust"},
+			{"level": 6,  "move_id": "plume_puff"},
+			{"level": 11, "move_id": "quick_pounce"},
+			{"level": 12, "move_id": "wind_swoop"},
+			{"level": 24, "move_id": "breeze_surge"},
+			{"level": 32, "move_id": "gale_cutter"},
+			{"level": 41, "move_id": "plume_flurry"},
+			{"level": 50, "move_id": "sky_plunge"},
+			{"level": 58, "move_id": "sky_tempest"},
+			{"level": 68, "move_id": "updraft_focus"},
+			{"level": 78, "move_id": "hurricane_dive"},
+			{"level": 90, "move_id": "sovereign_squall"},
+		],
+	},
+	"skycrest": {
+		"name": "Skycrest", "type": "Gale", "trait": "Tailwind", "catch_rate": 60, "base_exp": 212,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 84, "atk": 94, "def": 72, "spi": 86, "res": 74, "spd": 112,
+		"sprite": "res://assets/sprites/skycrest.png",
+		"learnset": [
+			{"level": 1,  "move_id": "wing_gust"},
+			{"level": 1,  "move_id": "wind_swoop"},
+			{"level": 28, "move_id": "gale_cutter"},
+			{"level": 41, "move_id": "plume_flurry"},
+			{"level": 50, "move_id": "sky_plunge"},
+			{"level": 58, "move_id": "sky_tempest"},
+			{"level": 68, "move_id": "updraft_focus"},
+			{"level": 78, "move_id": "hurricane_dive"},
+			{"level": 90, "move_id": "sovereign_squall"},
+		],
+	},
+
+	# ==========================================================================
+	# 6: COTTONTUFT -> BRAMBLEHARE (Lv.14) -> BRIARSTRIDE (Lv.30)
+	# ==========================================================================
+	"cottontuft": {
+		"name": "Cottontuft", "type": "Normal", "trait": "Resilient", "catch_rate": 255, "base_exp": 40,
+		"stage": 1, "evolves_to": "bramblehare", "evolve_level": 14,
+		"hp": 38, "atk": 26, "def": 28, "spi": 24, "res": 30, "spd": 44,
+		"sprite": "res://assets/sprites/cottontuft.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "downy_fluff"},
+			{"level": 3,  "move_id": "spring_hop"},
+			{"level": 7,  "move_id": "meadow_wink"},
+			{"level": 12, "move_id": "twin_thump"},
+			{"level": 18, "move_id": "swift_step"},
+			{"level": 25, "move_id": "downy_cushion"},
+			{"level": 33, "move_id": "bound_kick"},
+			{"level": 42, "move_id": "body_slam"},
+			{"level": 51, "move_id": "thump_tremor"},
+			{"level": 60, "move_id": "nimble_scurry"},
+			{"level": 70, "move_id": "seismic_stomp"},
+			{"level": 80, "move_id": "wild_charge"},
+			{"level": 92, "move_id": "meadow_blitz"},
+		],
+	},
+	"bramblehare": {
+		"name": "Bramblehare", "type": "Normal", "trait": "Resilient", "catch_rate": 130, "base_exp": 125,
+		"stage": 2, "evolves_to": "briarstride", "evolve_level": 30,
+		"hp": 66, "atk": 68, "def": 56, "spi": 44, "res": 58, "spd": 84,
+		"sprite": "res://assets/sprites/bramblehare.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "downy_fluff"},
+			{"level": 3,  "move_id": "spring_hop"},
+			{"level": 7,  "move_id": "meadow_wink"},
+			{"level": 12, "move_id": "twin_thump"},
+			{"level": 14, "move_id": "swift_step"},
+			{"level": 25, "move_id": "downy_cushion"},
+			{"level": 33, "move_id": "bound_kick"},
+			{"level": 42, "move_id": "body_slam"},
+			{"level": 51, "move_id": "thump_tremor"},
+			{"level": 60, "move_id": "nimble_scurry"},
+			{"level": 70, "move_id": "seismic_stomp"},
+			{"level": 80, "move_id": "wild_charge"},
+			{"level": 92, "move_id": "meadow_blitz"},
+		],
+	},
+	"briarstride": {
+		"name": "Briarstride", "type": "Normal", "trait": "Resilient", "catch_rate": 60, "base_exp": 215,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 90, "atk": 96, "def": 78, "spi": 60, "res": 80, "spd": 110,
+		"sprite": "res://assets/sprites/briarstride.png",
+		"learnset": [
+			{"level": 1,  "move_id": "spring_hop"},
+			{"level": 1,  "move_id": "twin_thump"},
+			{"level": 30, "move_id": "bound_kick"},
+			{"level": 42, "move_id": "body_slam"},
+			{"level": 51, "move_id": "thump_tremor"},
+			{"level": 60, "move_id": "nimble_scurry"},
+			{"level": 70, "move_id": "seismic_stomp"},
+			{"level": 80, "move_id": "wild_charge"},
+			{"level": 92, "move_id": "meadow_blitz"},
+		],
+	},
+
+	# ==========================================================================
+	# 7: TWIGSPROUT -> HEDGEBUSH (Lv.12) -> THORNWARDEN (Lv.28)
+	# ==========================================================================
+	"twigsprout": {
+		"name": "Twigsprout", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 255, "base_exp": 38,
+		"stage": 1, "evolves_to": "hedgebush", "evolve_level": 12,
+		"hp": 38, "atk": 26, "def": 30, "spi": 30, "res": 30, "spd": 26,
+		"sprite": "res://assets/sprites/twigsprout.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 2,  "move_id": "leaf_flick"},
+			{"level": 7,  "move_id": "root_snare"},
+			{"level": 12, "move_id": "spore_puff"},
+			{"level": 18, "move_id": "briar_swipe"},
+			{"level": 26, "move_id": "vital_sap"},
+			{"level": 34, "move_id": "venom_bloom"},
+			{"level": 44, "move_id": "root_ward"},
+			{"level": 54, "move_id": "sylvan_nova"},
+			{"level": 64, "move_id": "verdant_bloom"},
+			{"level": 74, "move_id": "canopy_gale"},
+			{"level": 84, "move_id": "heartwood_leech"},
+			{"level": 94, "move_id": "elderwood_cataclysm"},
+		],
+	},
+	"hedgebush": {
+		"name": "Hedgebush", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 135, "base_exp": 122,
+		"stage": 2, "evolves_to": "thornwarden", "evolve_level": 28,
+		"hp": 68, "atk": 56, "def": 68, "spi": 60, "res": 62, "spd": 46,
+		"sprite": "res://assets/sprites/hedgebush.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 2,  "move_id": "leaf_flick"},
+			{"level": 7,  "move_id": "root_snare"},
+			{"level": 12, "move_id": "briar_swipe"},
+			{"level": 18, "move_id": "spore_puff"},
+			{"level": 26, "move_id": "vital_sap"},
+			{"level": 34, "move_id": "venom_bloom"},
+			{"level": 44, "move_id": "root_ward"},
+			{"level": 54, "move_id": "sylvan_nova"},
+			{"level": 64, "move_id": "verdant_bloom"},
+			{"level": 74, "move_id": "canopy_gale"},
+			{"level": 84, "move_id": "heartwood_leech"},
+			{"level": 94, "move_id": "elderwood_cataclysm"},
+		],
+	},
+	"thornwarden": {
+		"name": "Thornwarden", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 60, "base_exp": 212,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 98, "atk": 86, "def": 98, "spi": 86, "res": 90, "spd": 64,
+		"sprite": "res://assets/sprites/thornwarden.png",
+		"learnset": [
+			{"level": 1,  "move_id": "briar_swipe"},
+			{"level": 1,  "move_id": "vital_sap"},
+			{"level": 28, "move_id": "bramble_guillotine"},
+			{"level": 34, "move_id": "venom_bloom"},
+			{"level": 44, "move_id": "root_ward"},
+			{"level": 54, "move_id": "sylvan_nova"},
+			{"level": 64, "move_id": "verdant_bloom"},
+			{"level": 74, "move_id": "canopy_gale"},
+			{"level": 84, "move_id": "heartwood_leech"},
+			{"level": 94, "move_id": "elderwood_cataclysm"},
+		],
+	},
+
+	# ==========================================================================
+	# 8: FLUFFSEED -> BREEZEDOWN (Lv.13) -> GALEBLOOM (Lv.29)
+	# ==========================================================================
+	"fluffseed": {
+		"name": "Fluffseed", "type": "Verdant", "trait": "Tailwind", "catch_rate": 255, "base_exp": 38,
+		"stage": 1, "evolves_to": "breezedown", "evolve_level": 13,
+		"hp": 36, "atk": 22, "def": 26, "spi": 30, "res": 34, "spd": 38,
+		"sprite": "res://assets/sprites/fluffseed.png",
+		"learnset": [
+			{"level": 1,  "move_id": "puff_bump"},
+			{"level": 1,  "move_id": "pollen_drift"},
+			{"level": 2,  "move_id": "spore_puff"},
+			{"level": 6,  "move_id": "wing_gust"},
+			{"level": 11, "move_id": "lullaby_spore"},
+			{"level": 18, "move_id": "razor_fern"},
+			{"level": 26, "move_id": "thermal_lift"},
+			{"level": 34, "move_id": "gale_cutter"},
+			{"level": 44, "move_id": "venom_bloom"},
+			{"level": 54, "move_id": "sylvan_nova"},
+			{"level": 64, "move_id": "sky_tempest"},
+			{"level": 76, "move_id": "canopy_gale"},
+			{"level": 88, "move_id": "heartwood_leech"},
+		],
+	},
+	"breezedown": {
+		"name": "Breezedown", "type": "Verdant", "trait": "Tailwind", "catch_rate": 135, "base_exp": 124,
+		"stage": 2, "evolves_to": "galebloom", "evolve_level": 29,
+		"hp": 66, "atk": 46, "def": 54, "spi": 68, "res": 72, "spd": 74,
+		"sprite": "res://assets/sprites/breezedown.png",
+		"learnset": [
+			{"level": 1,  "move_id": "puff_bump"},
+			{"level": 1,  "move_id": "pollen_drift"},
+			{"level": 2,  "move_id": "spore_puff"},
+			{"level": 6,  "move_id": "wing_gust"},
+			{"level": 11, "move_id": "lullaby_spore"},
+			{"level": 13, "move_id": "razor_fern"},
+			{"level": 26, "move_id": "thermal_lift"},
+			{"level": 34, "move_id": "gale_cutter"},
+			{"level": 44, "move_id": "venom_bloom"},
+			{"level": 54, "move_id": "sylvan_nova"},
+			{"level": 64, "move_id": "sky_tempest"},
+			{"level": 76, "move_id": "canopy_gale"},
+			{"level": 88, "move_id": "heartwood_leech"},
+		],
+	},
+	"galebloom": {
+		"name": "Galebloom", "type": "Verdant", "trait": "Tailwind", "catch_rate": 60, "base_exp": 212,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 86, "atk": 62, "def": 74, "spi": 98, "res": 100, "spd": 104,
+		"sprite": "res://assets/sprites/galebloom.png",
+		"learnset": [
+			{"level": 1,  "move_id": "razor_fern"},
+			{"level": 1,  "move_id": "lullaby_spore"},
+			{"level": 29, "move_id": "gale_cutter"},
+			{"level": 44, "move_id": "venom_bloom"},
+			{"level": 54, "move_id": "sylvan_nova"},
+			{"level": 64, "move_id": "sky_tempest"},
+			{"level": 76, "move_id": "canopy_gale"},
+			{"level": 88, "move_id": "heartwood_leech"},
+		],
+	},
+
+	# ==========================================================================
+	# 9: PUDDLETAD -> CREEKNEWT (Lv.12) -> STREAMDRAKE (Lv.28)
+	# ==========================================================================
+	"puddletad": {
+		"name": "Puddletad", "type": "Tide", "trait": "Tide Surge", "catch_rate": 255, "base_exp": 38,
+		"stage": 1, "evolves_to": "creeknewt", "evolve_level": 12,
+		"hp": 36, "atk": 26, "def": 26, "spi": 30, "res": 28, "spd": 38,
+		"sprite": "res://assets/sprites/puddletad.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "slick_coat"},
+			{"level": 2,  "move_id": "tide_flick"},
+			{"level": 6,  "move_id": "mud_slap"},
+			{"level": 12, "move_id": "aqua_dart"},
+			{"level": 19, "move_id": "reef_tail"},
+			{"level": 27, "move_id": "coral_vortex"},
+			{"level": 36, "move_id": "tidal_barrier"},
+			{"level": 46, "move_id": "riptide_jet"},
+			{"level": 56, "move_id": "abyssal_surge"},
+			{"level": 68, "move_id": "deep_focus"},
+			{"level": 80, "move_id": "tsunami_roar"},
+			{"level": 92, "move_id": "sovereign_deluge"},
+		],
+	},
+	"creeknewt": {
+		"name": "Creeknewt", "type": "Tide", "trait": "Tide Surge", "catch_rate": 135, "base_exp": 124,
+		"stage": 2, "evolves_to": "streamdrake", "evolve_level": 28,
+		"hp": 66, "atk": 58, "def": 56, "spi": 66, "res": 62, "spd": 68,
+		"sprite": "res://assets/sprites/creeknewt.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "slick_coat"},
+			{"level": 2,  "move_id": "tide_flick"},
+			{"level": 6,  "move_id": "mud_slap"},
+			{"level": 12, "move_id": "aqua_dart"},
+			{"level": 19, "move_id": "reef_tail"},
+			{"level": 27, "move_id": "coral_vortex"},
+			{"level": 36, "move_id": "tidal_barrier"},
+			{"level": 46, "move_id": "riptide_jet"},
+			{"level": 56, "move_id": "abyssal_surge"},
+			{"level": 68, "move_id": "deep_focus"},
+			{"level": 80, "move_id": "tsunami_roar"},
+			{"level": 92, "move_id": "sovereign_deluge"},
+		],
+	},
+	"streamdrake": {
+		"name": "Streamdrake", "type": "Tide", "trait": "Tide Surge", "catch_rate": 60, "base_exp": 214,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 92, "atk": 84, "def": 80, "spi": 98, "res": 88, "spd": 94,
+		"sprite": "res://assets/sprites/streamdrake.png",
+		"learnset": [
+			{"level": 1,  "move_id": "aqua_dart"},
+			{"level": 1,  "move_id": "reef_tail"},
+			{"level": 28, "move_id": "coral_vortex"},
+			{"level": 36, "move_id": "tidal_barrier"},
+			{"level": 46, "move_id": "riptide_jet"},
+			{"level": 56, "move_id": "abyssal_surge"},
+			{"level": 68, "move_id": "deep_focus"},
+			{"level": 80, "move_id": "tsunami_roar"},
+			{"level": 92, "move_id": "sovereign_deluge"},
+		],
+	},
+
+	# ==========================================================================
+	# 10: DEWSNAIL -> MOSSHELL (Lv.13) -> GLADESHELL (Lv.29)
+	# ==========================================================================
+	"dewsnail": {
+		"name": "Dewsnail", "type": "Tide", "trait": "Tide Surge", "catch_rate": 255, "base_exp": 38,
+		"stage": 1, "evolves_to": "mosshell", "evolve_level": 13,
+		"hp": 42, "atk": 24, "def": 38, "spi": 28, "res": 34, "spd": 18,
+		"sprite": "res://assets/sprites/dewsnail.png",
+		"learnset": [
+			{"level": 1,  "move_id": "shell_bump"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 2,  "move_id": "tide_flick"},
+			{"level": 7,  "move_id": "dew_trail"},
+			{"level": 13, "move_id": "aqua_dart"},
+			{"level": 20, "move_id": "tidal_barrier"},
+			{"level": 28, "move_id": "body_slam"},
+			{"level": 37, "move_id": "coral_vortex"},
+			{"level": 46, "move_id": "iron_shell"},
+			{"level": 56, "move_id": "abyssal_surge"},
+			{"level": 68, "move_id": "glacier_crush"},
+			{"level": 80, "move_id": "tsunami_roar"},
+			{"level": 92, "move_id": "sovereign_deluge"},
+		],
+	},
+	"mosshell": {
+		"name": "Mosshell", "type": "Tide", "trait": "Tide Surge", "catch_rate": 130, "base_exp": 126,
+		"stage": 2, "evolves_to": "gladeshell", "evolve_level": 29,
+		"hp": 76, "atk": 50, "def": 78, "spi": 64, "res": 70, "spd": 30,
+		"sprite": "res://assets/sprites/mosshell.png",
+		"learnset": [
+			{"level": 1,  "move_id": "shell_bump"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 2,  "move_id": "tide_flick"},
+			{"level": 7,  "move_id": "dew_trail"},
+			{"level": 13, "move_id": "aqua_dart"},
+			{"level": 20, "move_id": "tidal_barrier"},
+			{"level": 28, "move_id": "body_slam"},
+			{"level": 37, "move_id": "coral_vortex"},
+			{"level": 46, "move_id": "iron_shell"},
+			{"level": 56, "move_id": "abyssal_surge"},
+			{"level": 68, "move_id": "glacier_crush"},
+			{"level": 80, "move_id": "tsunami_roar"},
+			{"level": 92, "move_id": "sovereign_deluge"},
+		],
+	},
+	"gladeshell": {
+		"name": "Gladeshell", "type": "Tide", "trait": "Tide Surge", "catch_rate": 58, "base_exp": 216,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 108, "atk": 68, "def": 108, "spi": 94, "res": 102, "spd": 42,
+		"sprite": "res://assets/sprites/gladeshell.png",
+		"learnset": [
+			{"level": 1,  "move_id": "aqua_dart"},
+			{"level": 1,  "move_id": "tidal_barrier"},
+			{"level": 29, "move_id": "vital_sap"},
+			{"level": 37, "move_id": "coral_vortex"},
+			{"level": 46, "move_id": "iron_shell"},
+			{"level": 56, "move_id": "abyssal_surge"},
+			{"level": 68, "move_id": "glacier_crush"},
+			{"level": 80, "move_id": "tsunami_roar"},
+			{"level": 92, "move_id": "sovereign_deluge"},
+		],
+	},
+
+	# ==========================================================================
+	# 11: NIBBLEFIN -> RIPJAW (Lv.14) -> CRESTFIN (Lv.30) [FISHING ONLY!]
+	# ==========================================================================
+	"nibblefin": {
+		"name": "Nibblefin", "type": "Tide", "trait": "Tide Surge", "catch_rate": 220, "base_exp": 58,
+		"stage": 1, "evolves_to": "ripjaw", "evolve_level": 14,
+		"hp": 48, "atk": 58, "def": 42, "spi": 46, "res": 40, "spd": 66,
+		"sprite": "res://assets/sprites/nibblefin.png",
+		"learnset": [
+			{"level": 1,  "move_id": "fin_slap"},
+			{"level": 1,  "move_id": "taunt_glare"},
+			{"level": 2,  "move_id": "nibble"},
+			{"level": 4,  "move_id": "tide_flick"},
+			{"level": 10, "move_id": "aqua_dart"},
+			{"level": 17, "move_id": "swift_step"},
+			{"level": 24, "move_id": "reef_tail"},
+			{"level": 33, "move_id": "coral_vortex"},
+			{"level": 43, "move_id": "riptide_jet"},
 			{"level": 54, "move_id": "abyssal_jaws"},
 			{"level": 66, "move_id": "glacier_crush"},
 			{"level": 78, "move_id": "tsunami_roar"},
 			{"level": 90, "move_id": "sovereign_deluge"},
+		],
+	},
+	"ripjaw": {
+		"name": "Ripjaw", "type": "Tide", "trait": "Tide Surge", "catch_rate": 85, "base_exp": 156,
+		"stage": 2, "evolves_to": "crestfin", "evolve_level": 30,
+		"hp": 74, "atk": 98, "def": 66, "spi": 72, "res": 62, "spd": 96,
+		"sprite": "res://assets/sprites/ripjaw.png",
+		"learnset": [
+			{"level": 1,  "move_id": "fin_slap"},
+			{"level": 1,  "move_id": "nibble"},
+			{"level": 4,  "move_id": "tide_flick"},
+			{"level": 10, "move_id": "aqua_dart"},
+			{"level": 14, "move_id": "reef_tail"},
+			{"level": 17, "move_id": "swift_step"},
+			{"level": 33, "move_id": "coral_vortex"},
+			{"level": 43, "move_id": "riptide_jet"},
+			{"level": 54, "move_id": "abyssal_jaws"},
+			{"level": 66, "move_id": "glacier_crush"},
+			{"level": 78, "move_id": "tsunami_roar"},
+			{"level": 90, "move_id": "sovereign_deluge"},
+		],
+	},
+	"crestfin": {
+		"name": "Crestfin", "type": "Tide", "trait": "Tide Surge", "catch_rate": 45, "base_exp": 228,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 94, "atk": 118, "def": 84, "spi": 90, "res": 78, "spd": 114,
+		"sprite": "res://assets/sprites/crestfin.png",
+		"learnset": [
+			{"level": 1,  "move_id": "reef_tail"},
+			{"level": 1,  "move_id": "aqua_dart"},
+			{"level": 30, "move_id": "riptide_jet"},
+			{"level": 33, "move_id": "coral_vortex"},
+			{"level": 54, "move_id": "abyssal_jaws"},
+			{"level": 66, "move_id": "glacier_crush"},
+			{"level": 78, "move_id": "tsunami_roar"},
+			{"level": 90, "move_id": "sovereign_deluge"},
+		],
+	},
+
+	# ==========================================================================
+	# 12: PEBBLITE -> COBBLEBUG (Lv.14) -> BOULDERBACK (Lv.30) [RARER ROUTE CATCH!]
+	# ==========================================================================
+	"pebblite": {
+		"name": "Pebblite", "type": "Stone", "trait": "Bedrock Guard", "catch_rate": 190, "base_exp": 46,
+		"stage": 1, "evolves_to": "cobblebug", "evolve_level": 14,
+		"hp": 42, "atk": 32, "def": 48, "spi": 20, "res": 30, "spd": 24,
+		"sprite": "res://assets/sprites/pebblite.png",
+		"learnset": [
+			{"level": 1,  "move_id": "shell_bump"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 2,  "move_id": "pebble_flick"},
+			{"level": 6,  "move_id": "dust_kick"},
+			{"level": 11, "move_id": "cobble_curl"},
+			{"level": 16, "move_id": "quartz_toss"},
+			{"level": 23, "move_id": "cobble_roll"},
+			{"level": 32, "move_id": "basalt_crash"},
+			{"level": 42, "move_id": "quartz_aegis"},
+			{"level": 52, "move_id": "burrow_ambush"},
+			{"level": 62, "move_id": "seismic_stomp"},
+			{"level": 74, "move_id": "tectonic_rift"},
+			{"level": 86, "move_id": "iron_shell"},
+			{"level": 94, "move_id": "monolith_crush"},
+		],
+	},
+	"cobblebug": {
+		"name": "Cobblebug", "type": "Stone", "trait": "Bedrock Guard", "catch_rate": 115, "base_exp": 132,
+		"stage": 2, "evolves_to": "boulderback", "evolve_level": 30,
+		"hp": 72, "atk": 68, "def": 90, "spi": 34, "res": 56, "spd": 38,
+		"sprite": "res://assets/sprites/cobblebug.png",
+		"learnset": [
+			{"level": 1,  "move_id": "shell_bump"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 2,  "move_id": "pebble_flick"},
+			{"level": 6,  "move_id": "dust_kick"},
+			{"level": 11, "move_id": "cobble_curl"},
+			{"level": 14, "move_id": "quartz_toss"},
+			{"level": 23, "move_id": "cobble_roll"},
+			{"level": 32, "move_id": "basalt_crash"},
+			{"level": 42, "move_id": "quartz_aegis"},
+			{"level": 52, "move_id": "burrow_ambush"},
+			{"level": 62, "move_id": "seismic_stomp"},
+			{"level": 74, "move_id": "tectonic_rift"},
+			{"level": 86, "move_id": "iron_shell"},
+			{"level": 94, "move_id": "monolith_crush"},
+		],
+	},
+	"boulderback": {
+		"name": "Boulderback", "type": "Stone", "trait": "Bedrock Guard", "catch_rate": 50, "base_exp": 222,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 104, "atk": 102, "def": 122, "spi": 48, "res": 80, "spd": 48,
+		"sprite": "res://assets/sprites/boulderback.png",
+		"learnset": [
+			{"level": 1,  "move_id": "quartz_toss"},
+			{"level": 1,  "move_id": "cobble_roll"},
+			{"level": 30, "move_id": "basalt_crash"},
+			{"level": 42, "move_id": "quartz_aegis"},
+			{"level": 52, "move_id": "burrow_ambush"},
+			{"level": 62, "move_id": "seismic_stomp"},
+			{"level": 74, "move_id": "tectonic_rift"},
+			{"level": 86, "move_id": "iron_shell"},
+			{"level": 94, "move_id": "monolith_crush"},
+		],
+	},
+
+	# ==========================================================================
+	# 13: PYROFOX -> CINDERVULP (Lv.16) -> SOLAKITSUNE (Lv.32) [RARER ROUTE CATCH!]
+	# ==========================================================================
+	"pyrofox": {
+		"name": "Pyrofox", "type": "Ember", "trait": "Magma Core", "catch_rate": 120, "base_exp": 68,
+		"stage": 1, "evolves_to": "cindervulp", "evolve_level": 16,
+		"hp": 46, "atk": 50, "def": 42, "spi": 58, "res": 48, "spd": 66,
+		"sprite": "res://assets/sprites/pyrofox.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "tail_flick"},
+			{"level": 2,  "move_id": "cinder_wisp"},
+			{"level": 7,  "move_id": "quick_pounce"},
+			{"level": 12, "move_id": "foxfire_waltz"},
+			{"level": 17, "move_id": "ember_flare"},
+			{"level": 24, "move_id": "sear_bite"},
+			{"level": 32, "move_id": "solar_plume"},
+			{"level": 42, "move_id": "cinder_dash"},
+			{"level": 52, "move_id": "caldera_burst"},
+			{"level": 62, "move_id": "astral_focus"},
+			{"level": 74, "move_id": "inferno_tempest"},
+			{"level": 86, "move_id": "starlight_nova"},
+			{"level": 94, "move_id": "sunburst_crown"},
+		],
+	},
+	"cindervulp": {
+		"name": "Cindervulp", "type": "Ember", "trait": "Magma Core", "catch_rate": 65, "base_exp": 155,
+		"stage": 2, "evolves_to": "solakitsune", "evolve_level": 32,
+		"hp": 68, "atk": 78, "def": 62, "spi": 92, "res": 74, "spd": 98,
+		"sprite": "res://assets/sprites/cindervulp.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "tail_flick"},
+			{"level": 2,  "move_id": "cinder_wisp"},
+			{"level": 7,  "move_id": "quick_pounce"},
+			{"level": 12, "move_id": "foxfire_waltz"},
+			{"level": 16, "move_id": "ember_flare"},
+			{"level": 24, "move_id": "sear_bite"},
+			{"level": 32, "move_id": "solar_plume"},
+			{"level": 42, "move_id": "cinder_dash"},
+			{"level": 52, "move_id": "caldera_burst"},
+			{"level": 62, "move_id": "astral_focus"},
+			{"level": 74, "move_id": "inferno_tempest"},
+			{"level": 86, "move_id": "starlight_nova"},
+			{"level": 94, "move_id": "sunburst_crown"},
+		],
+	},
+	"solakitsune": {
+		"name": "Solakitsune", "type": "Ember", "trait": "Magma Core", "catch_rate": 30, "base_exp": 245,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 86, "atk": 94, "def": 78, "spi": 122, "res": 96, "spd": 114,
+		"sprite": "res://assets/sprites/solakitsune.png",
+		"learnset": [
+			{"level": 1,  "move_id": "ember_flare"},
+			{"level": 1,  "move_id": "foxfire_waltz"},
+			{"level": 32, "move_id": "solar_plume"},
+			{"level": 42, "move_id": "cinder_dash"},
+			{"level": 52, "move_id": "caldera_burst"},
+			{"level": 62, "move_id": "astral_focus"},
+			{"level": 74, "move_id": "inferno_tempest"},
+			{"level": 86, "move_id": "starlight_nova"},
+			{"level": 94, "move_id": "sunburst_crown"},
+		],
+	},
+
+	# ==========================================================================
+	# 14: MORPHKIN -> PRISMALIX (Lv.16) -> SOLAPRISM (Lv.32) [RARE AETHER CATCH!]
+	# ==========================================================================
+	"morphkin": {
+		"name": "Morphkin", "type": "Aether", "trait": "Aether Pulse", "catch_rate": 85, "base_exp": 88,
+		"stage": 1, "evolves_to": "prismalix", "evolve_level": 16,
+		"hp": 58, "atk": 54, "def": 54, "spi": 64, "res": 62, "spd": 64,
+		"sprite": "res://assets/sprites/morphkin.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "focus_mind"},
+			{"level": 3,  "move_id": "star_gleam"},
+			{"level": 8,  "move_id": "prism_shroud"},
+			{"level": 14, "move_id": "prism_pulse"},
+			{"level": 21, "move_id": "swift_step"},
+			{"level": 28, "move_id": "aether_lance"},
+			{"level": 38, "move_id": "refract_ward"},
+			{"level": 48, "move_id": "crystal_snap"},
+			{"level": 58, "move_id": "astral_barrage"},
+			{"level": 70, "move_id": "astral_focus"},
+			{"level": 82, "move_id": "starlight_nova"},
+			{"level": 94, "move_id": "prismatic_finale"},
+		],
+	},
+	"prismalix": {
+		"name": "Prismalix", "type": "Aether", "trait": "Aether Pulse", "catch_rate": 55, "base_exp": 164,
+		"stage": 2, "evolves_to": "solaprism", "evolve_level": 32,
+		"hp": 78, "atk": 74, "def": 74, "spi": 94, "res": 88, "spd": 88,
+		"sprite": "res://assets/sprites/prismalix.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "focus_mind"},
+			{"level": 3,  "move_id": "star_gleam"},
+			{"level": 8,  "move_id": "prism_shroud"},
+			{"level": 14, "move_id": "prism_pulse"},
+			{"level": 16, "move_id": "prism_shroud"},
+			{"level": 21, "move_id": "swift_step"},
+			{"level": 28, "move_id": "aether_lance"},
+			{"level": 38, "move_id": "refract_ward"},
+			{"level": 48, "move_id": "crystal_snap"},
+			{"level": 58, "move_id": "astral_barrage"},
+			{"level": 70, "move_id": "astral_focus"},
+			{"level": 82, "move_id": "starlight_nova"},
+			{"level": 94, "move_id": "prismatic_finale"},
+		],
+	},
+	"solaprism": {
+		"name": "Solaprism", "type": "Aether", "trait": "Aether Pulse", "catch_rate": 30, "base_exp": 248,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 100, "atk": 94, "def": 92, "spi": 124, "res": 114, "spd": 108,
+		"sprite": "res://assets/sprites/solaprism.png",
+		"learnset": [
+			{"level": 1,  "move_id": "prism_pulse"},
+			{"level": 1,  "move_id": "aether_lance"},
+			{"level": 32, "move_id": "crystal_snap"},
+			{"level": 38, "move_id": "refract_ward"},
+			{"level": 58, "move_id": "astral_barrage"},
+			{"level": 70, "move_id": "astral_focus"},
+			{"level": 82, "move_id": "starlight_nova"},
+			{"level": 94, "move_id": "prismatic_finale"},
 		],
 	},
 }
@@ -1679,6 +2640,10 @@ func compute_wildkin_damage(attacker: Dictionary, defender: Dictionary, move_def
 		if a_trait == "Magma Core" and mv_type == "Ember": trait_mult = 1.30
 		elif a_trait == "Tide Surge" and mv_type == "Tide": trait_mult = 1.30
 		elif a_trait == "Overgrowth" and mv_type == "Verdant": trait_mult = 1.30
+	if a_trait == "Bedrock Guard" and cat == "Physical":
+		trait_mult *= 1.10
+	elif a_trait == "Aether Pulse" and cat == "Spirit":
+		trait_mult *= 1.10
 
 	# Scorched reduces physical attack damage by 20%
 	var burn_mult := 0.80 if (str(attacker.get("status", "None")) == "Scorched" and cat == "Physical") else 1.0
@@ -2336,11 +3301,111 @@ func gain_wildkin_xp(wk: Dictionary, amount: int) -> Dictionary:
 					pending_move_ids.append(mid)
 		wk["moves"] = cur_moves
 
+	var evo_info := get_pending_evolution(wk)
 	state_changed.emit()
 	return {
 		"leveled": leveled,
 		"old_level": old_lv,
 		"new_level": int(wk["level"]),
+		"old_stats": old_stats,
+		"new_stats": {
+			"hp": int(wk["max_hp"]), "atk": int(wk["atk"]), "def": int(wk["def"]),
+			"spi": int(wk["spi"]), "res": int(wk["res"]), "spd": int(wk["spd"]),
+		},
+		"learned_moves": learned_moves,
+		"pending_move_ids": pending_move_ids,
+		"can_evolve": not evo_info.is_empty(),
+		"evo_target_id": str(evo_info.get("to_id", "")),
+	}
+
+func get_pending_evolution(wk: Dictionary) -> Dictionary:
+	var sp_id := str(wk.get("species_id", ""))
+	var sp: Dictionary = SPECIES_DB.get(sp_id, {})
+	if sp.is_empty():
+		return {}
+	var target_id := str(sp.get("evolves_to", ""))
+	var req_lv := int(sp.get("evolve_level", 0))
+	if target_id.is_empty() or req_lv <= 0 or not SPECIES_DB.has(target_id):
+		return {}
+	if int(wk.get("level", 1)) >= req_lv:
+		return {
+			"from_id": sp_id,
+			"from_name": str(sp.get("name", sp_id)),
+			"to_id": target_id,
+			"to_name": str(SPECIES_DB[target_id].get("name", target_id)),
+			"evolve_level": req_lv,
+		}
+	return {}
+
+func evolve_wildkin(wk: Dictionary) -> Dictionary:
+	var info := get_pending_evolution(wk)
+	if info.is_empty():
+		return {"evolved": false}
+	normalize_wildkin(wk)
+	var from_id := str(info["from_id"])
+	var from_sp: Dictionary = SPECIES_DB[from_id]
+	var to_id := str(info["to_id"])
+	var to_sp: Dictionary = SPECIES_DB[to_id]
+	var old_stats := {
+		"hp": int(wk["max_hp"]), "atk": int(wk["atk"]), "def": int(wk["def"]),
+		"spi": int(wk["spi"]), "res": int(wk["res"]), "spd": int(wk["spd"]),
+	}
+	var old_default_name := str(from_sp.get("name", from_id))
+	var old_display_name := str(wk.get("name", old_default_name))
+	var had_custom_nick := (old_display_name != old_default_name)
+
+	wk["species_id"] = to_id
+	if not had_custom_nick:
+		wk["name"] = str(to_sp["name"])
+	wk["type"] = str(to_sp["type"])
+
+	var st := calc_wildkin_stats(to_id, int(wk["level"]), wk["ivs"], wk["mastery"])
+	var hp_gain := maxi(0, int(st["hp"]) - int(wk["max_hp"]))
+	wk["max_hp"] = int(st["hp"])
+	wk["hp"] = clampi(int(wk["hp"]) + hp_gain, 1, int(st["hp"]))
+	wk["atk"] = int(st["atk"])
+	wk["def"] = int(st["def"])
+	wk["spi"] = int(st["spi"])
+	wk["res"] = int(st["res"])
+	wk["spd"] = int(st["spd"])
+
+	if starter_species == from_id and not party.is_empty() and party[0] == wk:
+		starter_species = to_id
+
+	# Check any signature evolution move unlocked at this evolution level!
+	var learned_moves: Array[String] = []
+	var pending_move_ids: Array[String] = []
+	var cur_moves: Array = wk.get("moves", [])
+	var evo_lv := int(info["evolve_level"])
+	for entry in to_sp.get("learnset", []):
+		if int(entry.get("level", 0)) == evo_lv:
+			var mid := str(entry.get("move_id", ""))
+			if not MOVES_DB.has(mid) or (mid in pending_move_ids):
+				continue
+			var already := false
+			for ms in cur_moves:
+				if str(ms.get("move_id", "")) == mid:
+					already = true
+					break
+			if already:
+				continue
+			var md: Dictionary = MOVES_DB[mid]
+			if cur_moves.size() < 4:
+				var mu := int(md.get("max_uses", 30))
+				cur_moves.append({"move_id": mid, "uses": mu, "max_uses": mu})
+				learned_moves.append(str(md["name"]))
+			else:
+				pending_move_ids.append(mid)
+	wk["moves"] = cur_moves
+	save_game()
+	state_changed.emit()
+	return {
+		"evolved": true,
+		"from_id": from_id,
+		"from_name": old_display_name,
+		"to_id": to_id,
+		"to_name": str(wk["name"]),
+		"new_species_name": str(to_sp["name"]),
 		"old_stats": old_stats,
 		"new_stats": {
 			"hp": int(wk["max_hp"]), "atk": int(wk["atk"]), "def": int(wk["def"]),
@@ -3589,10 +4654,13 @@ func get_active_quest_text() -> String:
 
 const RIGHT_FACING_BATTLE_SPRITES: Array[String] = [
 	"blazeling", "nibblefin", "morphkin", "pipmouse", "twigsprout", "dewsnail",
+	"surgefang", "canopyrex", "cindervulp", "pebblite",
+	"fieldlark", "bramblehare", "mosshell",
+	"skycrest", "briarstride", "gladeshell", "crestfin", "prismalix", "solaprism",
 ]
 
 const TINY_BATTLE_SPECIES: Array[String] = [
-	"peepchick", "pipmouse", "dewsnail", "fluffseed", "puddletad", "twigsprout", "cottontuft",
+	"peepchick", "pipmouse", "dewsnail", "fluffseed", "puddletad", "twigsprout", "cottontuft", "pebblite",
 ]
 
 func should_flip_battle_sprite(species_id: String, want_right: bool) -> bool:
@@ -3600,17 +4668,24 @@ func should_flip_battle_sprite(species_id: String, want_right: bool) -> bool:
 	return (not naturally_right) if want_right else naturally_right
 
 func type_multiplier(move_type: String, target_type: String) -> float:
-	if move_type == "Verdant" and target_type == "Tide": return 2.0
-	if move_type == "Tide" and target_type == "Ember": return 2.0
-	if move_type == "Ember" and target_type == "Verdant": return 2.0
-	if move_type == "Gale" and target_type == "Verdant": return 2.0
-	if move_type == "Verdant" and target_type == "Ember": return 0.5
-	if move_type == "Verdant" and target_type == "Gale": return 0.5
-	if move_type == "Verdant" and target_type == "Verdant": return 0.5
-	if move_type == "Tide" and target_type == "Verdant": return 0.5
-	if move_type == "Tide" and target_type == "Tide": return 0.5
-	if move_type == "Ember" and target_type == "Tide": return 0.5
-	if move_type == "Ember" and target_type == "Ember": return 0.5
+	if move_type == "Verdant":
+		if target_type in ["Tide", "Stone"]: return 2.0
+		if target_type in ["Ember", "Gale", "Verdant"]: return 0.5
+	elif move_type == "Tide":
+		if target_type in ["Ember", "Stone"]: return 2.0
+		if target_type in ["Verdant", "Tide"]: return 0.5
+	elif move_type == "Ember":
+		if target_type in ["Verdant", "Frost"]: return 2.0
+		if target_type in ["Tide", "Stone", "Ember"]: return 0.5
+	elif move_type == "Gale":
+		if target_type == "Verdant": return 2.0
+		if target_type == "Stone": return 0.5
+	elif move_type == "Stone":
+		if target_type in ["Ember", "Gale", "Frost"]: return 2.0
+		if target_type in ["Verdant", "Stone"]: return 0.5
+	elif move_type == "Frost":
+		if target_type in ["Verdant", "Gale", "Stone"]: return 2.0
+		if target_type in ["Ember", "Tide", "Frost"]: return 0.5
 	return 1.0
 
 # ==============================================================================

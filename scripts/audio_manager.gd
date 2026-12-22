@@ -590,11 +590,36 @@ func move_cast(vfx_type: String = "impact") -> void:
 					{"kind": "tone", "f0": 190.0, "f1": 680.0, "dur": 0.42, "delay": 0.0, "wave": "sine", "vol": 0.38},
 					{"kind": "noise", "dur": 0.46, "delay": 0.02, "vol": 0.34, "lp": 0.24},
 				])
-			"worldbloom", "aether_nova":
+			"worldbloom", "aether_nova", "prism_shroud", "crystal_snap":
 				return _build_tone_seq([
 					[440.0, 659.25, 0.12, 0.00, "triangle", 0.34],
 					[554.37, 880.0, 0.14, 0.08, "sine", 0.36],
 					[659.25, 1174.6, 0.22, 0.16, "triangle", 0.38],
+				])
+			"chirp", "pollen_drift", "cotton_fluff":
+				return _build_tone_seq([
+					[680.0, 920.0, 0.08, 0.00, "sine", 0.30],
+					[820.0, 1120.0, 0.10, 0.07, "sine", 0.32],
+				])
+			"tail_flick", "feather_fluff", "dew_trail", "root_snare":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 480.0, "f1": 310.0, "dur": 0.16, "delay": 0.0, "wave": "triangle", "vol": 0.28},
+					{"kind": "noise", "dur": 0.15, "delay": 0.02, "vol": 0.22, "lp": 0.36},
+				])
+			"dust_kick", "burrow_ambush", "cobble_roll":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 210.0, "f1": 74.0, "dur": 0.22, "delay": 0.0, "wave": "saw", "vol": 0.36},
+					{"kind": "noise", "dur": 0.24, "delay": 0.02, "vol": 0.30, "lp": 0.20},
+				])
+			"sky_plunge":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 880.0, "f1": 240.0, "dur": 0.24, "delay": 0.0, "wave": "triangle", "vol": 0.34},
+					{"kind": "noise", "dur": 0.24, "delay": 0.02, "vol": 0.30, "lp": 0.42},
+				])
+			"cinder_wisp":
+				return _build_tone_seq([
+					[520.0, 740.0, 0.10, 0.00, "triangle", 0.30],
+					[660.0, 980.0, 0.14, 0.08, "sine", 0.32],
 				])
 			"obsidian_guard", "tide_barrier", "root_ward":
 				return _build_tone_seq([
@@ -690,6 +715,26 @@ func level_up() -> void:
 			[659.25, 659.25, 0.09, 0.08, "triangle", 0.42],
 			[783.99, 783.99, 0.10, 0.16, "triangle", 0.44],
 			[1046.50, 1046.50, 0.24, 0.25, "triangle", 0.50],
+		])
+	)
+
+func evolve_pulse() -> void:
+	_play_cached_sfx("evolve_pulse", func():
+		return _build_tone_seq([
+			[392.00, 587.33, 0.14, 0.00, "sine", 0.32],
+			[523.25, 783.99, 0.16, 0.12, "triangle", 0.36],
+		])
+	)
+
+func evolve_fanfare() -> void:
+	_play_cached_sfx("evolve_fanfare", func():
+		return _build_tone_seq([
+			[523.25, 523.25, 0.10, 0.00, "triangle", 0.42],
+			[659.25, 659.25, 0.10, 0.09, "triangle", 0.44],
+			[783.99, 783.99, 0.11, 0.18, "triangle", 0.46],
+			[1046.50, 1046.50, 0.13, 0.28, "triangle", 0.48],
+			[987.77, 1046.50, 0.11, 0.40, "sine", 0.44],
+			[1318.51, 1318.51, 0.34, 0.50, "triangle", 0.54],
 		])
 	)
 

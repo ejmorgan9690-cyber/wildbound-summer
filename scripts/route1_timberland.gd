@@ -82,17 +82,37 @@ func _get_minimap_config() -> Dictionary:
 		],
 	}
 
-func _get_wild_encounter_table() -> Array[Dictionary]:
-	# Route 1: Whispering Timberland Wildkin table (Lv. 2-4 woodland & pond species!)
+func _is_pos_near_water(pos: Vector3) -> bool:
+	# Near Silas's Sunlit Woodland Pond (~10-12m around the pond banks)
+	return _pond_norm_dist(pos.x, pos.z) <= 2.45
+
+func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
+	# Route 1: Whispering Timberland (~90% common woodland/pond Wildkin, ~10% rarer Pebblite/Pyrofox/Morphkin)
+	# Amphibious Tide Wildkin (Puddletad & Dewsnail) cluster strongly near Woodland Pond & only stray rarely inland!
+	if near_water:
+		return [
+			{"id": "puddletad",  "w": 24},
+			{"id": "dewsnail",   "w": 16},
+			{"id": "twigsprout", "w": 16},
+			{"id": "cottontuft", "w": 12},
+			{"id": "fluffseed",  "w": 10},
+			{"id": "peepchick",  "w": 7},
+			{"id": "pipmouse",   "w": 5},
+			{"id": "pyrofox",    "w": 4},
+			{"id": "pebblite",   "w": 4},
+			{"id": "morphkin",   "w": 2},
+		]
 	return [
-		{"id": "twigsprout", "w": 22, "min_l": 2, "max_l": 4},
-		{"id": "cottontuft", "w": 18, "min_l": 2, "max_l": 4},
-		{"id": "fluffseed",  "w": 16, "min_l": 2, "max_l": 4},
-		{"id": "peepchick",  "w": 14, "min_l": 2, "max_l": 3},
-		{"id": "pipmouse",   "w": 12, "min_l": 2, "max_l": 3},
-		{"id": "puddletad",  "w": 10, "min_l": 2, "max_l": 4},
-		{"id": "dewsnail",   "w": 6,  "min_l": 2, "max_l": 4},
-		{"id": "morphkin",   "w": 2,  "min_l": 3, "max_l": 4},
+		{"id": "twigsprout", "w": 23},
+		{"id": "cottontuft", "w": 19},
+		{"id": "fluffseed",  "w": 17},
+		{"id": "peepchick",  "w": 14},
+		{"id": "pipmouse",   "w": 13},
+		{"id": "puddletad",  "w": 2},
+		{"id": "dewsnail",   "w": 2},
+		{"id": "pyrofox",    "w": 4},
+		{"id": "pebblite",   "w": 4},
+		{"id": "morphkin",   "w": 2},
 	]
 
 func _check_zone_gate_transitions() -> void:
