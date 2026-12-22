@@ -493,7 +493,7 @@ func _ensure_follower_shader(tex: Texture2D, is_sheet: bool = true, walk_row: in
 	cmat.set_shader_parameter("tail_phase", _follower_tail_phase)
 	cmat.set_shader_parameter("tail_amp", _follower_tail_amp)
 	var is_night_ember := (_follower_species_loaded == "blazeling" and GameState.time_of_day != "day" and not is_interior_mode)
-	cmat.set_shader_parameter("ember_glow", 1.0 if (is_night_ember and GameState.time_of_day == "night") else (0.58 if is_night_ember else 0.0))
+	cmat.set_shader_parameter("ember_glow", 0.62 if (is_night_ember and GameState.time_of_day == "night") else (0.48 if is_night_ember else 0.0))
 	_update_follower_ember_fx(walk_row)
 
 func _build_follower_ember_fx() -> void:
@@ -532,7 +532,7 @@ func _build_follower_ember_fx() -> void:
 	_follower_ember_light.name = "BlazelingTailLight"
 	_follower_ember_light.light_color = Color(1.0, 0.42, 0.12)
 	_follower_ember_light.light_energy = 0.0
-	_follower_ember_light.omni_range = 2.35
+	_follower_ember_light.omni_range = 1.65
 	_follower_ember_light.omni_attenuation = 1.65
 	_follower_ember_light.shadow_enabled = false
 	_follower_ember_light.visible = false
@@ -549,8 +549,8 @@ func _update_follower_ember_fx(walk_row: int = 0) -> void:
 	var t := float(Time.get_ticks_msec()) * 0.001
 	var pulse := 0.78 + 0.22 * sin(t * 3.4) + 0.08 * sin(t * 7.8)
 	var is_night := (GameState.time_of_day == "night")
-	var base_a := 0.48 if is_night else 0.28
-	var base_e := 0.72 if is_night else 0.34
+	var base_a := 0.26 if is_night else 0.20
+	var base_e := 0.28 if is_night else 0.18
 	var flip_sign := 1.0 if _follower_sprite.flip_h else -1.0
 	var base_x := 0.45 * flip_sign
 	var base_y := 0.46 if walk_row == 2 else (0.52 if walk_row == 1 else 0.56)
@@ -558,10 +558,10 @@ func _update_follower_ember_fx(walk_row: int = 0) -> void:
 	var dx := wag_s * (0.012 if walk_row == 1 else 0.032) * flip_sign
 	var dy := wag_s * (0.038 if walk_row == 1 else 0.020)
 	_follower_ember_halo.position = Vector3(base_x + dx, base_y + dy, 0.08)
-	_follower_ember_halo.scale = Vector3.ONE * ((0.88 if is_night else 0.72) * (0.90 + 0.14 * pulse))
+	_follower_ember_halo.scale = Vector3.ONE * ((0.68 if is_night else 0.60) * (0.92 + 0.10 * pulse))
 	var hmat := _follower_ember_halo.material_override as StandardMaterial3D
 	if hmat != null:
-		hmat.albedo_color = Color(1.0, 0.44, 0.12, clampf(base_a * pulse, 0.0, 0.68))
+		hmat.albedo_color = Color(1.0, 0.38, 0.10, clampf(base_a * pulse, 0.0, 0.36))
 	_follower_ember_light.position = Vector3(base_x + dx, base_y + dy, 0.24)
 	_follower_ember_light.light_energy = base_e * pulse
 

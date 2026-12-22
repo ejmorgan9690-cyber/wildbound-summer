@@ -106,8 +106,8 @@ void fragment() {
 		float warmth = smoothstep(0.22, 0.46, c.r - c.b);
 		float bright_r = smoothstep(0.54, 0.82, c.r);
 		float is_flame_gem = warmth * bright_r;
-		float pulse = 0.78 + 0.22 * sin(TIME * 3.4) + 0.08 * sin(TIME * 7.8);
-		EMISSION = vec3(1.0, 0.36, 0.07) * (is_flame_gem * on_tail_tip * ember_glow * pulse * 1.45);
+		float pulse = 0.82 + 0.18 * sin(TIME * 3.2) + 0.06 * sin(TIME * 7.4);
+		EMISSION = vec3(1.0, 0.34, 0.06) * (is_flame_gem * on_tail_tip * ember_glow * pulse * 0.90);
 	}
 
 	ALPHA = c.a;
