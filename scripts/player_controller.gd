@@ -87,6 +87,8 @@ var _step_dust: CPUParticles3D = null
 # Wildkin Follower
 var _follower_root: Node3D = null
 var _follower_sprite: Sprite3D = null
+var _follower_ember_halo: Sprite3D = null
+var _follower_ember_light: OmniLight3D = null
 var _follower_phase: float = 0.0
 var _follower_walk_phase: float = 0.0
 var _follower_tail_phase: float = 0.0
@@ -226,6 +228,7 @@ func _ready() -> void:
 	_follower_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_follower_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_follower_root.add_child(_follower_sprite)
+	_build_follower_ember_fx()
 	_follower_root.global_position = global_position + Vector3(-1.3, 0.0, 0.9)
 
 	if not is_interior_mode:
@@ -489,8 +492,78 @@ func _ensure_follower_shader(tex: Texture2D, is_sheet: bool = true, walk_row: in
 	cmat.set_shader_parameter("walk_row", walk_row)
 	cmat.set_shader_parameter("tail_phase", _follower_tail_phase)
 	cmat.set_shader_parameter("tail_amp", _follower_tail_amp)
-	var is_night_ember := (_follower_species_loaded == "blazeling" and GameState.time_of_day != "day")
-	cmat.set_shader_parameter("ember_glow", 0.85 if (is_night_ember and GameState.time_of_day == "night") else (0.45 if is_night_ember else 0.0))
+	var is_night_ember := (_follower_species_loaded == "blazeling" and GameState.time_of_day != "day" and not is_interior_mode)
+	cmat.set_shader_parameter("ember_glow", 1.0 if (is_night_ember and GameState.time_of_day == "night") else (0.58 if is_night_ember else 0.0))
+	_update_follower_ember_fx(walk_row)
+
+func _build_follower_ember_fx() -> void:
+	# Soft radial crimson-amber halo sprite & gentle ground glint strictly for Blazeling's tail diamond at Dusk/Night!
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in range(64):
+		for x in range(64):
+			var dx := (float(x) - 31.5) / 31.5
+			var dy := (float(y) - 31.5) / 31.5
+			var d := sqrt(dx * dx + dy * dy)
+			var a := pow(clampf(1.0 - d, 0.0, 1.0), 2.35)
+			var col := Color(1.0, lerpf(0.72, 0.24, clampf(d * 1.15, 0.0, 1.0)), lerpf(0.24, 0.04, clampf(d * 1.3, 0.0, 1.0)), a)
+			img.set_pixel(x, y, col)
+	var htex := ImageTexture.create_from_image(img)
+	_follower_ember_halo = Sprite3D.new()
+	_follower_ember_halo.name = "BlazelingTailHalo"
+	_follower_ember_halo.texture = htex
+	_follower_ember_halo.pixel_size = 0.0085
+	_follower_ember_halo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_follower_ember_halo.no_depth_test = false
+	_follower_ember_halo.shaded = false
+	_follower_ember_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_texture = htex
+	hmat.albedo_color = Color(1.0, 0.48, 0.14, 0.45)
+	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	hmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	hmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_follower_ember_halo.material_override = hmat
+	_follower_ember_halo.visible = false
+	_follower_sprite.add_child(_follower_ember_halo)
+
+	_follower_ember_light = OmniLight3D.new()
+	_follower_ember_light.name = "BlazelingTailLight"
+	_follower_ember_light.light_color = Color(1.0, 0.42, 0.12)
+	_follower_ember_light.light_energy = 0.0
+	_follower_ember_light.omni_range = 2.35
+	_follower_ember_light.omni_attenuation = 1.65
+	_follower_ember_light.shadow_enabled = false
+	_follower_ember_light.visible = false
+	_follower_sprite.add_child(_follower_ember_light)
+
+func _update_follower_ember_fx(walk_row: int = 0) -> void:
+	if _follower_ember_halo == null or _follower_ember_light == null:
+		return
+	var active := (_follower_species_loaded == "blazeling" and GameState.time_of_day != "day" and not is_interior_mode and _follower_root != null and _follower_root.visible)
+	_follower_ember_halo.visible = active
+	_follower_ember_light.visible = active
+	if not active:
+		return
+	var t := float(Time.get_ticks_msec()) * 0.001
+	var pulse := 0.78 + 0.22 * sin(t * 3.4) + 0.08 * sin(t * 7.8)
+	var is_night := (GameState.time_of_day == "night")
+	var base_a := 0.48 if is_night else 0.28
+	var base_e := 0.72 if is_night else 0.34
+	var flip_sign := 1.0 if _follower_sprite.flip_h else -1.0
+	var base_x := 0.45 * flip_sign
+	var base_y := 0.46 if walk_row == 2 else (0.52 if walk_row == 1 else 0.56)
+	var wag_s := sin(_follower_tail_phase) * clampf(_follower_tail_amp, 0.0, 1.3)
+	var dx := wag_s * (0.012 if walk_row == 1 else 0.032) * flip_sign
+	var dy := wag_s * (0.038 if walk_row == 1 else 0.020)
+	_follower_ember_halo.position = Vector3(base_x + dx, base_y + dy, 0.08)
+	_follower_ember_halo.scale = Vector3.ONE * ((0.88 if is_night else 0.72) * (0.90 + 0.14 * pulse))
+	var hmat := _follower_ember_halo.material_override as StandardMaterial3D
+	if hmat != null:
+		hmat.albedo_color = Color(1.0, 0.44, 0.12, clampf(base_a * pulse, 0.0, 0.68))
+	_follower_ember_light.position = Vector3(base_x + dx, base_y + dy, 0.24)
+	_follower_ember_light.light_energy = base_e * pulse
 
 func _set_follower_walk_frame(dir: String, frame_idx: int) -> bool:
 	if _follower_walk_tex == null:

@@ -97,12 +97,17 @@ void fragment() {
 	ROUGHNESS = 0.86;
 	SPECULAR = 0.06;
 
-	// Subtle dim warm nighttime glow strictly on Blazeling's fiery tail crystal (zero bright blob!)
+	// Subtle animated warm crimson-amber glow strictly on Blazeling's tail-tip diamond at Dusk & Night!
 	if (ember_glow > 0.01 && is_sheet == 1) {
 		vec2 cell_uv2 = fract(sample_uv * vec2(4.0, 3.0));
-		float on_tail_edge = (walk_row == 1) ? step(cell_uv2.x, 0.34) : max(step(cell_uv2.x, 0.32), step(0.68, cell_uv2.x));
-		float is_flame_gem = smoothstep(0.68, 0.90, c.r) * smoothstep(0.28, 0.58, c.g) * (1.0 - smoothstep(0.26, 0.48, c.b));
-		EMISSION = vec3(1.0, 0.42, 0.08) * (is_flame_gem * on_tail_edge * ember_glow * 0.55);
+		float on_tail_tip = (1.0 - smoothstep(0.24, 0.34, cell_uv2.x))
+			* smoothstep(0.20, 0.32, cell_uv2.y)
+			* (1.0 - smoothstep(0.76, 0.86, cell_uv2.y));
+		float warmth = smoothstep(0.22, 0.46, c.r - c.b);
+		float bright_r = smoothstep(0.54, 0.82, c.r);
+		float is_flame_gem = warmth * bright_r;
+		float pulse = 0.78 + 0.22 * sin(TIME * 3.4) + 0.08 * sin(TIME * 7.8);
+		EMISSION = vec3(1.0, 0.36, 0.07) * (is_flame_gem * on_tail_tip * ember_glow * pulse * 1.45);
 	}
 
 	ALPHA = c.a;
