@@ -32,6 +32,7 @@ var _current_rain_mode: String = "clear"
 var _weather_indoor: bool = false
 var _current_track: String = ""
 var _overworld_track_memory: String = "village"
+var cutscene_active: bool = false
 var _noise_seed: int = 48271
 
 func _ready() -> void:
@@ -98,12 +99,26 @@ func toggle_sfx() -> bool:
 		confirm()
 	return sfx_enabled
 
+func set_cutscene_mode(active: bool) -> void:
+	cutscene_active = active
+	if active:
+		if _rain_player != null and _rain_player.playing:
+			_rain_player.stop()
+		for ap in [_water_amb_player, _fire_amb_player, _cricket_amb_player]:
+			if ap != null and (ap as AudioStreamPlayer).playing:
+				(ap as AudioStreamPlayer).stop()
+	else:
+		if sfx_enabled and _current_rain_mode != "clear":
+			var rm := _current_rain_mode
+			_current_rain_mode = ""
+			set_weather_audio(rm, _weather_indoor)
+
 func set_weather_audio(weather_mode: String, indoor: bool = false) -> void:
 	_weather_indoor = indoor
 	if _rain_player == null:
 		return
 	var target_mode := weather_mode if weather_mode in ["light_rain", "heavy_rain"] else "clear"
-	if target_mode == "clear" or not sfx_enabled:
+	if target_mode == "clear" or not sfx_enabled or cutscene_active:
 		_current_rain_mode = target_mode
 		if _rain_player.playing:
 			_rain_player.stop()
@@ -158,6 +173,8 @@ func _get_rain_loop_stream(heavy: bool) -> AudioStreamWAV:
 	return wav
 
 func distant_thunder() -> void:
+	if cutscene_active:
+		return
 	_play_cached_sfx("distant_thunder", func():
 		return _build_sfx_mix([
 			{"kind": "noise", "dur": 1.65, "delay": 0.0,  "vol": 0.34, "lp": 0.038},
@@ -167,7 +184,7 @@ func distant_thunder() -> void:
 	)
 
 func update_ambient_soundscapes(water_prox: float, fire_prox: float, is_night: bool, is_raining: bool, indoor: bool = false, paused: bool = false) -> void:
-	var mute_all := (not sfx_enabled) or paused
+	var mute_all := (not sfx_enabled) or paused or cutscene_active
 	_drive_amb_bed(_water_amb_player, _get_water_loop_stream(), clampf(water_prox, 0.0, 1.0) * (0.28 if indoor else 1.0), -20.5, mute_all)
 	_drive_amb_bed(_fire_amb_player, _get_fire_loop_stream(), clampf(fire_prox, 0.0, 1.0) * (0.25 if indoor else 1.0), -18.0, mute_all)
 	var cricket_w := (0.35 if is_raining else 1.0) if (is_night and not indoor) else 0.0
@@ -291,6 +308,8 @@ func _get_cricket_loop_stream() -> AudioStreamWAV:
 	return wav
 
 func wood_chop_soft() -> void:
+	if cutscene_active:
+		return
 	_play_cached_sfx("wood_chop_soft", func():
 		return _build_sfx_mix([
 			{"kind": "tone", "f0": 175.0, "f1": 72.0, "dur": 0.09, "delay": 0.0, "wave": "triangle", "vol": 0.22},
@@ -299,6 +318,8 @@ func wood_chop_soft() -> void:
 	)
 
 func puddle_step() -> void:
+	if cutscene_active:
+		return
 	_play_cached_sfx("puddle_step", func():
 		return _build_sfx_mix([
 			{"kind": "noise", "dur": 0.085, "delay": 0.0, "vol": 0.14, "lp": 0.42},
@@ -307,6 +328,8 @@ func puddle_step() -> void:
 	)
 
 func pet_purr() -> void:
+	if cutscene_active:
+		return
 	_play_cached_sfx("pet_purr", func():
 		return _build_tone_seq([
 			[620.0, 760.0, 0.11, 0.00, "sine", 0.18],
@@ -315,6 +338,8 @@ func pet_purr() -> void:
 	)
 
 func pet_bark() -> void:
+	if cutscene_active:
+		return
 	_play_cached_sfx("pet_bark", func():
 		return _build_sfx_mix([
 			{"kind": "tone", "f0": 320.0, "f1": 210.0, "dur": 0.095, "delay": 0.00, "wave": "triangle", "vol": 0.26},
@@ -324,6 +349,8 @@ func pet_bark() -> void:
 	)
 
 func night_owl() -> void:
+	if cutscene_active:
+		return
 	_play_cached_sfx("night_owl", func():
 		return _build_tone_seq([
 			[440.0, 415.0, 0.18, 0.00, "sine", 0.14],
@@ -591,6 +618,8 @@ func pickup() -> void:
 	)
 
 func water_plop(big: bool = false) -> void:
+	if cutscene_active:
+		return
 	var key := "water_plop_big" if big else "water_plop_small"
 	_play_cached_sfx(key, func():
 		if big:
@@ -606,6 +635,8 @@ func water_plop(big: bool = false) -> void:
 	)
 
 func frog_ribbit() -> void:
+	if cutscene_active:
+		return
 	_play_cached_sfx("frog_ribbit", func():
 		return _build_sfx_mix([
 			{"kind": "tone", "f0": 240.0, "f1": 410.0, "dur": 0.065, "delay": 0.00, "wave": "triangle", "vol": 0.16},
@@ -711,6 +742,8 @@ func fire_stoke() -> void:
 	)
 
 func splash() -> void:
+	if cutscene_active:
+		return
 	_play_cached_sfx("splash", func():
 		return _build_sfx_mix([
 			{"kind": "noise", "dur": 0.20, "delay": 0.0, "vol": 0.32, "lp": 0.26},
@@ -755,6 +788,8 @@ func door_creak() -> void:
 	)
 
 func village_bird() -> void:
+	if cutscene_active:
+		return
 	_play_cached_sfx("village_bird", func():
 		return _build_tone_seq([
 			[1580.0, 2180.0, 0.065, 0.00, "sine", 0.14],
@@ -939,21 +974,17 @@ func _get_or_build_bgm(track_name: String) -> AudioStreamWAV:
 			elif s % 2 == 1:
 				_mix_bgm_hat(buf, total_samples, start_s, 0.06)
 		elif perc == "dramatic":
-			# Heavy cinematic timpani booms + tense urgent rim ticks!
+			# Clean orchestral deep timpani booms (ZERO scratchy white-noise hi-hat/snare static!)
 			if s % 8 == 0 or s % 8 == 3 or s % 8 == 6:
-				_mix_bgm_kick(buf, total_samples, start_s, 0.30)
-			if s % 8 == 4:
-				_mix_bgm_snare(buf, total_samples, start_s, 0.15)
-			elif s % 2 == 1:
-				_mix_bgm_hat(buf, total_samples, start_s, 0.05)
+				_mix_bgm_timpani(buf, total_samples, start_s, 87.31 if (s % 16 < 8) else 77.78, 0.28)
+			elif s % 8 == 4:
+				_mix_bgm_timpani(buf, total_samples, start_s, 116.54, 0.18)
 		elif perc == "heroic":
-			# Driving heroic anime action percussion (double-kick + crisp snare drive!)
+			# Clean driving orchestral timpani & tom pulse (ZERO scratchy white-noise hi-hat static!)
 			if s % 4 == 0 or s % 8 == 5:
-				_mix_bgm_kick(buf, total_samples, start_s, 0.27)
-			if s % 4 == 2:
-				_mix_bgm_snare(buf, total_samples, start_s, 0.17)
-			elif s % 2 == 1:
-				_mix_bgm_hat(buf, total_samples, start_s, 0.065)
+				_mix_bgm_timpani(buf, total_samples, start_s, 73.42, 0.25)
+			elif s % 4 == 2:
+				_mix_bgm_timpani(buf, total_samples, start_s, 110.0, 0.19)
 		elif perc == "route":
 			if s % 8 == 0 or s % 8 == 4:
 				_mix_bgm_kick(buf, total_samples, start_s, 0.12)
@@ -961,7 +992,7 @@ func _get_or_build_bgm(track_name: String) -> AudioStreamWAV:
 				_mix_bgm_hat(buf, total_samples, start_s, 0.045)
 
 	# Gentle warm one-pole low-pass polish so melodies sound like cozy storybook acoustics (zero harsh digital buzz!)
-	var lp_alpha := 0.42 if track_name in ["village", "mystic", "wonder_aftermath"] else 0.58
+	var lp_alpha := 0.42 if track_name in ["village", "mystic", "wonder_aftermath"] else (0.48 if track_name in ["rift_omen", "heroic_stand"] else 0.58)
 	var prev := 0.0
 	for i in range(total_samples):
 		prev = lerpf(prev, buf[i], lp_alpha)
@@ -992,6 +1023,21 @@ func _mix_bgm_kick(buf: PackedFloat32Array, total_n: int, start_s: float, vol: f
 		phase = fposmod(phase + hz / float(MIX_RATE), 1.0)
 		var env := pow(1.0 - u, 1.8)
 		buf[(start_i + i) % total_n] += sin(phase * TAU) * env * vol
+
+func _mix_bgm_timpani(buf: PackedFloat32Array, total_n: int, start_s: float, base_hz: float, vol: float) -> void:
+	var start_i := int(round(start_s * float(MIX_RATE)))
+	var count_i := int(0.26 * float(MIX_RATE))
+	var phase := 0.0
+	var phase2 := 0.0
+	for i in range(count_i):
+		var u := float(i) / float(count_i)
+		var hz := lerpf(base_hz * 1.28, base_hz, pow(u, 0.35))
+		phase = fposmod(phase + hz / float(MIX_RATE), 1.0)
+		phase2 = fposmod(phase2 + (hz * 1.5) / float(MIX_RATE), 1.0)
+		var atk := minf(1.0, float(i) / (0.008 * float(MIX_RATE)))
+		var env := atk * pow(1.0 - u, 2.2)
+		var s := sin(phase * TAU) * 0.78 + sin(phase2 * TAU) * 0.22 * pow(1.0 - u, 1.4)
+		buf[(start_i + i) % total_n] += s * env * vol
 
 func _mix_bgm_snare(buf: PackedFloat32Array, total_n: int, start_s: float, vol: float) -> void:
 	var start_i := int(round(start_s * float(MIX_RATE)))

@@ -557,6 +557,7 @@ func play_cutscene(cs_id: String, on_complete: Callable = Callable()) -> void:
 	_title_lbl.text = str(data["title"])
 	_active = true
 	visible = true
+	AudioManager.set_cutscene_mode(true)
 	_opened_msec = Time.get_ticks_msec()
 	_show_beat(0, str(data["default_bg"]))
 
@@ -768,6 +769,7 @@ func _finish_cutscene() -> void:
 	_active = false
 	visible = false
 	_root.position = Vector2.ZERO
+	AudioManager.set_cutscene_mode(false)
 	AudioManager.resume_overworld_music(0.45)
 	var finished_id := _cur_id
 	var cb := _on_complete

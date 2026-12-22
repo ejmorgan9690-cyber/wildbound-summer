@@ -5330,7 +5330,7 @@ func _process(delta: float) -> void:
 	_update_world_life_atmosphere(delta, t)
 
 	# Seamless Village <-> Wilderness BGM transition + occasional daytime birdsong!
-	if player != null and (hud == null or not hud._battle_active):
+	if player != null and (hud == null or not hud._battle_active) and not AudioManager.cutscene_active:
 		var desired_zone := _get_bgm_zone_for_pos(player.global_position)
 		if desired_zone != _bgm_zone:
 			_bgm_zone = desired_zone
