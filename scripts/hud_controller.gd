@@ -5046,7 +5046,7 @@ func _build_battle_overlay() -> void:
 
 	# LEFT COLUMN: Aether Prism Resonance Gauge & Aether Surge
 	var left_card := PanelContainer.new()
-	left_card.custom_minimum_size = Vector2(232, 0)
+	left_card.custom_minimum_size = Vector2(206, 0)
 	var card_st := _make_panel_style(Color(0.05, 0.09, 0.16, 0.96), Color(0.78, 0.64, 0.35, 0.58), 12, 1)
 	card_st.content_margin_left = 10; card_st.content_margin_right = 10; card_st.content_margin_top = 8; card_st.content_margin_bottom = 8
 	left_card.add_theme_stylebox_override("panel", card_st)
@@ -5114,7 +5114,7 @@ func _build_battle_overlay() -> void:
 	# RIGHT COLUMN: 2x2 Ornate Dark-Gold Utility Grid
 	var right_grid := GridContainer.new()
 	right_grid.columns = 2
-	right_grid.custom_minimum_size = Vector2(280, 0)
+	right_grid.custom_minimum_size = Vector2(252, 0)
 	right_grid.add_theme_constant_override("h_separation", 8)
 	right_grid.add_theme_constant_override("v_separation", 8)
 	dock_h.add_child(right_grid)
@@ -5375,30 +5375,36 @@ func _refresh_battle_ui() -> void:
 			var max_u := int(slot.get("max_uses", int(m_dict.get("max_uses", 30))))
 			var mc := _elem_colors(m_type)
 			var top_tag := ""
+			var is_sig := bool(m_dict.get("signature", false))
+			if is_sig:
+				top_tag += "  [★ SIG]"
 			if m_cat == "Support":
-				top_tag = "  [SUP]"
+				top_tag += "  [SUP]"
 			else:
 				var mult := GameState.type_multiplier(m_type, str(_battle_enemy["type"]))
-				if mult > 1.1: top_tag = "  [2×]"
-				elif mult < 0.9: top_tag = "  [½×]"
+				if mult > 1.1: top_tag += "  [2×]"
+				elif mult < 0.9: top_tag += "  [½×]"
 				if int(m_dict.get("priority", 0)) > 0:
 					top_tag += " [1ST]"
 			var sub_line := ""
+			var compact_mv := move_slots.size() >= 4
 			if m_cat == "Support":
 				sub_line = "%s • %s • %d/%d" % [m_type, _short_support_tag(m_dict), uses_left, max_u]
 			else:
 				var cat_s := "PHY" if m_cat == "Physical" else "SPI"
-				sub_line = "%s %s • %d PWR • %d/%d" % [m_type, cat_s, m_pwr, uses_left, max_u]
+				sub_line = ("%s %s • %d • %d/%d" if compact_mv else "%s %s • %d PWR • %d/%d") % [m_type, cat_s, m_pwr, uses_left, max_u]
 			var btn := Button.new()
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			btn.clip_text = true
+			btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			btn.disabled = _battle_busy or (uses_left <= 0 and any_usable)
 			btn.text = "%s%s\n%s" % [str(m_dict["name"]), top_tag, sub_line]
 			btn.tooltip_text = str(m_dict.get("desc", ""))
-			btn.add_theme_font_size_override("font_size", 12)
-			btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
-			var bdr_c: Color = Color(0.98, 0.84, 0.26) if _battle_surge_armed else mc["border"]
-			btn.add_theme_stylebox_override("normal", _make_panel_style(mc["bg"], bdr_c, 10, 2))
+			btn.add_theme_font_size_override("font_size", 11 if compact_mv else 12)
+			btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.72) if is_sig else Color(1.0, 1.0, 1.0))
+			var bdr_c: Color = Color(0.98, 0.84, 0.26) if (_battle_surge_armed or is_sig) else mc["border"]
+			btn.add_theme_stylebox_override("normal", _make_panel_style(mc["bg"], bdr_c, 10, 3 if is_sig else 2))
 			btn.add_theme_stylebox_override("hover", _make_panel_style(mc["bg"].lightened(0.14), Color(1.0, 0.95, 0.72), 10, 2))
 			btn.add_theme_stylebox_override("pressed", _make_panel_style(mc["bg"].darkened(0.15), bdr_c, 10, 2))
 			var cap_idx := m_idx
@@ -5409,6 +5415,7 @@ func _refresh_battle_ui() -> void:
 			{"id": "aether_prism", "label": "Aether Prism", "sub": "Capture Wildkin", "col": Color(0.10, 0.28, 0.46), "cb": _battle_throw_prism},
 		]
 		var heal_candidates: Array[String] = [
+			"solara_elixir", "aether_ether",
 			"cooked_sturgeon_feast", "cooked_starberry_tart", "cooked_cedar_salmon", "cooked_glowcap_broth",
 			"cooked_catfish_platter", "cooked_lavender_elixir", "cooked_smoked_pike", "cooked_golden_carp",
 			"cooked_silvermint_tea", "cooked_honey_bass", "cooked_chanterelle_stew", "cooked_roast_trout",
@@ -5420,12 +5427,18 @@ func _refresh_battle_ui() -> void:
 			var hq := int(GameState.inventory.get(hid, 0))
 			if hq > 0 or (hid in ["herb_tonic", "crisp_sunapple"] and added_heals < 2):
 				var hmeta: Dictionary = GameState.ITEMS_DB.get(hid, {})
-				var hamt := int(hmeta.get("heal", 20))
+				var hamt := int(hmeta.get("heal", 0))
+				var pp_amt := int(hmeta.get("pp_restore", 0))
 				var is_full_p := bool(hmeta.get("full_party_heal", false))
 				var has_bf := not str(hmeta.get("buff_type", "")).is_empty()
-				var sub_s := "Full Party" if is_full_p else ("+%d HP" % hamt if hamt > 0 else "+45% Surge")
-				if has_bf and hamt > 0:
-					sub_s += " +Surge"
+				var sub_parts: Array[String] = []
+				if is_full_p:
+					sub_parts.append("Full Party")
+				else:
+					if hamt > 0: sub_parts.append("+%d HP" % hamt)
+					if pp_amt > 0: sub_parts.append("Full Uses" if pp_amt >= 99 else "+%d Uses" % pp_amt)
+					if has_bf: sub_parts.append("+Surge")
+				var sub_s := " ".join(sub_parts) if not sub_parts.is_empty() else "+45% Surge"
 				var cap_id := hid
 				var cap_amt := hamt
 				var cap_full := is_full_p
@@ -5508,17 +5521,17 @@ func _short_support_tag(m_dict: Dictionary) -> String:
 	if m_dict.has("stat_change") and typeof(m_dict["stat_change"]) == TYPE_DICTIONARY:
 		var sc: Dictionary = m_dict["stat_change"]
 		var d := int(sc.get("stages", 0))
-		parts.append("%s %s%d" % [_stat_label_upper(str(sc.get("stat", "atk"))), "+" if d > 0 else "", d])
+		parts.append("%s%s%d" % [_stat_label_upper(str(sc.get("stat", "atk"))), "+" if d > 0 else "", d])
 	if m_dict.has("stat_change2") and typeof(m_dict["stat_change2"]) == TYPE_DICTIONARY:
 		var sc2: Dictionary = m_dict["stat_change2"]
 		var d2 := int(sc2.get("stages", 0))
-		parts.append("%s %s%d" % [_stat_label_upper(str(sc2.get("stat", "atk"))), "+" if d2 > 0 else "", d2])
+		parts.append("%s%s%d" % [_stat_label_upper(str(sc2.get("stat", "atk"))), "+" if d2 > 0 else "", d2])
 	if m_dict.has("status_effect") and typeof(m_dict["status_effect"]) == TYPE_DICTIONARY:
 		var se: Dictionary = m_dict["status_effect"]
 		var st_n := str(se.get("type", se.get("status", "Status")))
 		var ch := float(se.get("chance", 1.0))
 		parts.append("%s %d%%" % [st_n.to_upper(), int(round(ch * 100.0))] if ch < 0.99 else st_n.to_upper())
-	return " / ".join(parts) if not parts.is_empty() else "Support"
+	return "/".join(parts) if not parts.is_empty() else "Support"
 
 func _effective_battle_speed(wk: Dictionary, stages: Dictionary) -> float:
 	var s := clampi(int(stages.get("spd", 0)), -6, 6)
@@ -5991,7 +6004,8 @@ func _show_battle_move_learn_modal(pwk: Dictionary, queue: Array[String], xp_g: 
 		c.queue_free()
 
 	var hdr := Label.new()
-	hdr.text = "★ LEARN NEW MOVE? ★"
+	var is_sig_mv := bool(m_def.get("signature", false))
+	hdr.text = "★ SIGNATURE ULTIMATE UNLOCKED! ★" if is_sig_mv else "★ LEARN NEW MOVE? ★"
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hdr.add_theme_font_size_override("font_size", 16)
 	hdr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.32))
@@ -6112,10 +6126,18 @@ func _battle_use_heal_item(item_id: String, amt: int, target_idx: int = -1) -> v
 	var t_idx: int = _battle_active_party_idx if target_idx < 0 else clampi(target_idx, 0, GameState.party.size() - 1)
 	var meta: Dictionary = GameState.ITEMS_DB.get(item_id, {})
 	var pwk: Dictionary = GameState.party[t_idx]
+	GameState.normalize_wildkin(pwk)
 	var is_full_p := bool(meta.get("full_party_heal", false))
 	var has_bf := not str(meta.get("buff_type", "")).is_empty()
-	if not is_full_p and not has_bf and int(pwk["hp"]) >= int(pwk["max_hp"]):
-		_battle_log.text = "%s is already at full HP!" % str(pwk["name"])
+	var pp_amt := int(meta.get("pp_restore", 0))
+	var needs_pp := false
+	if pp_amt > 0:
+		for ms in pwk.get("moves", []):
+			if int(ms.get("uses", 0)) < int(ms.get("max_uses", 30)):
+				needs_pp = true
+				break
+	if not is_full_p and not has_bf and not needs_pp and int(pwk["hp"]) >= int(pwk["max_hp"]):
+		_battle_log.text = "%s is already at full HP%s!" % [str(pwk["name"]), " & Move Uses" if pp_amt > 0 else ""]
 		return
 	if not GameState.consume_item(item_id, 1):
 		_battle_log.text = "None left in your satchel!"
@@ -6123,30 +6145,38 @@ func _battle_use_heal_item(item_id: String, amt: int, target_idx: int = -1) -> v
 	_battle_busy = true
 	_battle_menu_tab = "skills"
 	var gained := 0
+	var pp_recharged := 0
 	if is_full_p:
 		GameState.heal_party_full()
 		gained = int(pwk["max_hp"])
-	elif amt > 0:
-		var before := int(pwk["hp"])
-		pwk["hp"] = mini(int(pwk["max_hp"]), before + amt)
-		gained = int(pwk["hp"]) - before
+	else:
+		if amt > 0:
+			var before := int(pwk["hp"])
+			pwk["hp"] = mini(int(pwk["max_hp"]), before + amt)
+			gained = int(pwk["hp"]) - before
+		if pp_amt > 0:
+			pp_recharged = GameState.restore_wildkin_move_uses(pwk, pp_amt)
 	var surge_add := 0
 	if has_bf:
 		surge_add = 50 if amt <= 0 else 35
 		_battle_aether_charge = mini(100, _battle_aether_charge + surge_add)
 	AudioManager.heal()
 	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_move("buff", "Aether" if (has_bf and amt <= 0) else "Verdant", _battle_stage_center(false), _battle_stage_center(false), has_bf, 0.52)
+		_battle_vfx_overlay.play_move("buff", "Aether" if (pp_amt > 0 or (has_bf and amt <= 0)) else "Verdant", _battle_stage_center(false), _battle_stage_center(false), has_bf or pp_amt > 0, 0.52)
 	if is_full_p:
-		_battle_flash_vfx(false, "FULL HEAL!", Color(0.40, 0.98, 0.64))
-		_battle_log.text = "Shared %s — your entire Bond Team was fully healed%s!" % [str(meta.get("name", "Feast")), (" (+%d%% Aether Surge)" % surge_add) if surge_add > 0 else ""]
+		_battle_flash_vfx(false, "FULL RESTORE!", Color(0.40, 0.98, 0.64))
+		_battle_log.text = "Shared %s — your entire Bond Team was fully restored%s!" % [str(meta.get("name", "Feast")), (" (+%d%% Aether Surge)" % surge_add) if surge_add > 0 else ""]
+	elif pp_recharged > 0 and gained <= 0:
+		if t_idx == _battle_active_party_idx:
+			_battle_flash_vfx(false, "USES RECHARGED!", Color(0.76, 0.56, 1.0))
+		_battle_log.text = "Used %s on %s — recharged move uses%s!" % [str(meta.get("name", "Dew")), pwk["name"], (" • +%d%% Surge" % surge_add) if surge_add > 0 else ""]
 	elif amt <= 0 and surge_add > 0:
 		_battle_flash_vfx(false, "+%d%% SURGE!" % surge_add, Color(0.38, 0.88, 1.0))
 		_battle_log.text = "%s drank %s — Aether Resonance surged by +%d%%!" % [pwk["name"], str(meta.get("name", "Elixir")), surge_add]
 	else:
 		if t_idx == _battle_active_party_idx:
-			_battle_flash_vfx(false, "+%d HP" % gained, Color(0.34, 0.94, 0.56))
-		_battle_log.text = "Used %s on %s (+%d HP%s)!" % [str(meta.get("name", "Meal")), pwk["name"], gained, (" • +%d%% Surge" % surge_add) if surge_add > 0 else ""]
+			_battle_flash_vfx(false, "+%d HP%s" % [gained, " +USES" if pp_recharged > 0 else ""], Color(0.34, 0.94, 0.56))
+		_battle_log.text = "Used %s on %s (+%d HP%s%s)!" % [str(meta.get("name", "Meal")), pwk["name"], gained, (" • Uses Recharged" if pp_recharged > 0 else ""), (" • +%d%% Surge" % surge_add) if surge_add > 0 else ""]
 	GameState.save_game()
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.65).timeout

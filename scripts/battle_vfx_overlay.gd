@@ -138,6 +138,36 @@ func _draw() -> void:
 			draw_arc(b, 35.0 + p * 115.0, 0.0, TAU, 36, Color(1.0, 0.86, 0.28, sa), 5.0, true)
 
 		match vfx:
+			"supernova":
+				_draw_supernova(a, b, p, surge)
+			"maelstrom":
+				_draw_maelstrom(b, p, surge)
+			"worldbloom":
+				_draw_worldbloom(a, b, p, surge)
+			"obsidian_guard":
+				_draw_obsidian_guard(a, p)
+			"tide_barrier":
+				_draw_tide_barrier(a, p)
+			"root_ward":
+				_draw_root_ward(a, p)
+			"ember_dash":
+				_draw_ember_dash(a, b, p)
+			"aqua_jet":
+				_draw_aqua_jet(a, b, p)
+			"abyssal_bite":
+				_draw_abyssal_bite(b, p)
+			"overdrive":
+				_draw_overdrive(a, p)
+			"meteor":
+				_draw_meteor(b, p, surge)
+			"inferno_vortex":
+				_draw_inferno_vortex(b, p, surge)
+			"tsunami":
+				_draw_tsunami(a, b, p, surge)
+			"thorn_barrage":
+				_draw_thorn_barrage(a, b, p, sd)
+			"aether_nova":
+				_draw_aether_nova(b, p, surge)
 			"tackle":
 				_draw_tackle(a, b, p, col, false)
 			"pounce":
@@ -645,3 +675,220 @@ func _draw_prism_throw(a: Vector2, b: Vector2, p: float) -> void:
 	])
 	draw_colored_polygon(pts, Color(0.42, 0.92, 1.0, 0.96))
 	draw_circle(pos, 7.0, Color(1.0, 1.0, 1.0, 0.98))
+
+# ==============================================================================
+# LV.50 EXCLUSIVE STARTER ULTIMATES & LATE-GAME BESPOKE VFX
+# ==============================================================================
+func _draw_supernova(a: Vector2, b: Vector2, p: float, surge: bool) -> void:
+	# Blazeling Lv.50 Exclusive: Gathering miniature sun -> blazing star detonation!
+	var sm := 1.18 if surge else 1.0
+	if p < 0.42:
+		var u := p / 0.42
+		var pos := a.lerp(b, u * u) + Vector2(0.0, -sin(u * PI) * 85.0)
+		var r := (18.0 + u * 34.0) * sm
+		draw_circle(pos, r * 1.45, Color(1.0, 0.32, 0.06, 0.42))
+		draw_circle(pos, r, Color(1.0, 0.68, 0.14, 0.92))
+		draw_circle(pos, r * 0.55, Color(1.0, 0.98, 0.80, 0.98))
+		draw_arc(pos, r * 1.35, u * 6.0, u * 6.0 + TAU * 0.72, 24, Color(1.0, 0.86, 0.30, 0.85), 5.0, true)
+	else:
+		var u := (p - 0.42) / 0.58
+		var alpha := 1.0 - u
+		draw_circle(b, (28.0 + u * 118.0) * sm, Color(1.0, 0.38, 0.08, alpha * 0.55))
+		draw_circle(b, (18.0 + u * 78.0) * sm, Color(1.0, 0.82, 0.24, alpha * 0.82))
+		draw_circle(b, (12.0 + u * 44.0) * sm, Color(1.0, 1.0, 0.92, alpha * 0.96))
+		draw_arc(b, (26.0 + u * 142.0) * sm, 0.0, TAU, 36, Color(1.0, 0.72, 0.18, alpha * 0.92), 8.0 * alpha + 1.5, true)
+		for k in range(12):
+			var ang := float(k) * (TAU / 12.0) + u * 0.55
+			var p0 := b + Vector2(cos(ang), sin(ang)) * (18.0 + u * 26.0) * sm
+			var p1 := b + Vector2(cos(ang), sin(ang)) * (56.0 + u * 112.0) * sm
+			draw_line(p0, p1, Color(1.0, 0.88, 0.36, alpha * 0.95), 5.5 * alpha + 1.2, true)
+
+func _draw_maelstrom(b: Vector2, p: float, surge: bool) -> void:
+	# Finspark Lv.50 Exclusive: Colossal abyssal whirlpool + luminescent sea-foam crests!
+	var sm := 1.18 if surge else 1.0
+	var alpha := sin(p * PI)
+	draw_circle(b, (44.0 + p * 74.0) * sm, Color(0.06, 0.28, 0.62, alpha * 0.42))
+	for ring_i in range(6):
+		var fi := float(ring_i)
+		var r := (112.0 - fi * 14.0) * sm * (0.78 + 0.25 * sin(p * PI))
+		var ang0 := p * 12.0 + fi * 1.15
+		var y_off := (fi - 2.5) * 14.0
+		draw_arc(b + Vector2(0.0, y_off), r, ang0, ang0 + PI * 1.55, 28, Color(0.14, 0.62, 1.0, alpha * 0.88), (9.0 - fi * 0.9) * sm, true)
+		draw_arc(b + Vector2(0.0, y_off), r - 6.0, ang0 + 0.35, ang0 + PI * 1.15, 20, Color(0.86, 0.98, 1.0, alpha * 0.85), 3.2, true)
+	for k in range(12):
+		var ang := float(k) * (TAU / 12.0) + p * 6.5
+		var dist := (32.0 + p * 92.0) * sm
+		var sp := b + Vector2(cos(ang) * dist, sin(ang) * dist * 0.68 - sin(p * PI) * 24.0)
+		draw_circle(sp, 6.0 * alpha + 1.5, Color(0.76, 0.96, 1.0, alpha * 0.92))
+
+func _draw_worldbloom(a: Vector2, b: Vector2, p: float, surge: bool) -> void:
+	# Bramblet Lv.50 Exclusive: Radiant emerald-gold spirit roots & giant blooming golden lotus + heal siphon!
+	var sm := 1.18 if surge else 1.0
+	var alpha := sin(p * PI)
+	draw_circle(b, (28.0 + p * 76.0) * sm, Color(0.20, 0.82, 0.42, alpha * 0.42))
+	for k in range(8):
+		var ang := float(k) * (TAU / 8.0) + p * 1.4
+		var fwd := Vector2(cos(ang), sin(ang))
+		var perp := Vector2(-fwd.y, fwd.x)
+		var reach := (34.0 + sin(p * PI) * 76.0) * sm
+		var tip := b + fwd * reach
+		var mid := b + fwd * (reach * 0.55)
+		var petal := PackedVector2Array([b, mid + perp * (18.0 * sm), tip, mid - perp * (18.0 * sm)])
+		draw_colored_polygon(petal, Color(0.28, 0.90, 0.48, alpha * 0.78) if k % 2 == 0 else Color(0.98, 0.88, 0.36, alpha * 0.82))
+	draw_circle(b, (18.0 + sin(p * PI) * 20.0) * sm, Color(1.0, 0.96, 0.68, alpha * 0.95))
+	draw_arc(b, (32.0 + p * 105.0) * sm, 0.0, TAU, 32, Color(0.62, 1.0, 0.56, alpha * 0.88), 5.0, true)
+	# Vitality siphon motes streaming back to Bramblet!
+	for m in range(6):
+		var u := clampf((p - 0.18 - float(m) * 0.06) / 0.52, 0.0, 1.0)
+		if u > 0.0 and u < 1.0:
+			var mp := b.lerp(a, u) + Vector2(0.0, -sin(u * PI) * 58.0 + sin(u * 12.0 + float(m)) * 12.0)
+			draw_circle(mp, 8.5, Color(0.96, 0.90, 0.38, 0.92))
+			draw_circle(mp, 4.0, Color(1.0, 1.0, 0.95, 0.98))
+
+func _draw_obsidian_guard(a: Vector2, p: float) -> void:
+	var alpha := sin(p * PI)
+	var r := 58.0 + sin(p * PI) * 14.0
+	var pts := PackedVector2Array()
+	for i in range(7):
+		var ang := float(i) * (TAU / 6.0) - PI * 0.5
+		pts.append(a + Vector2(cos(ang), sin(ang)) * r)
+	draw_polyline(pts, Color(0.26, 0.18, 0.22, alpha * 0.95), 9.0, true)
+	draw_polyline(pts, Color(1.0, 0.48, 0.14, alpha * 0.92), 3.5, true)
+	_draw_chevron(Vector2(a.x, a.y + 18.0 - p * 54.0), true, 12.0, Color(1.0, 0.66, 0.22, alpha * 0.95), 4.0)
+
+func _draw_tide_barrier(a: Vector2, p: float) -> void:
+	var alpha := sin(p * PI)
+	draw_circle(a, 54.0 + p * 14.0, Color(0.18, 0.68, 0.98, alpha * 0.28))
+	draw_arc(a, 56.0 + p * 14.0, 0.0, TAU, 32, Color(0.45, 0.90, 1.0, alpha * 0.92), 5.5, true)
+	draw_arc(a, 44.0 + p * 10.0, p * 6.0, p * 6.0 + PI * 1.4, 22, Color(0.92, 0.98, 1.0, alpha * 0.88), 3.5, true)
+	_draw_chevron(Vector2(a.x, a.y + 16.0 - p * 52.0), true, 12.0, Color(0.68, 0.96, 1.0, alpha * 0.95), 4.0)
+
+func _draw_root_ward(a: Vector2, p: float) -> void:
+	var alpha := sin(p * PI)
+	for k in range(3):
+		var ry := a.y + 42.0 - p * 88.0 - float(k) * 16.0
+		var r := 46.0 + float(k) * 8.0
+		draw_arc(Vector2(a.x, ry), r, p * 4.0, p * 4.0 + PI * 1.65, 24, Color(0.24, 0.82, 0.40, alpha * 0.90), 5.0, true)
+		var lx := a.x + cos(p * 5.0 + float(k) * 2.1) * r
+		draw_circle(Vector2(lx, ry), 6.0, Color(0.86, 0.98, 0.42, alpha * 0.92))
+	_draw_chevron(Vector2(a.x, a.y + 18.0 - p * 52.0), true, 12.0, Color(0.46, 0.98, 0.56, alpha * 0.95), 4.0)
+
+func _draw_ember_dash(a: Vector2, b: Vector2, p: float) -> void:
+	var u := clampf(p / 0.48, 0.0, 1.0)
+	var pos := a.lerp(b, u)
+	var fade := 1.0 - maxf(0.0, (p - 0.48) / 0.52)
+	for i in range(6):
+		var tu := maxf(0.0, u - float(i) * 0.06)
+		var tp := a.lerp(b, tu)
+		draw_circle(tp, 20.0 - float(i) * 2.6, Color(1.0, 0.46 + float(i) * 0.06, 0.12, fade * (0.78 - float(i) * 0.11)))
+	if p >= 0.44:
+		var iu := (p - 0.44) / 0.56
+		draw_arc(b, 18.0 + iu * 82.0, 0.0, TAU, 26, Color(1.0, 0.56, 0.16, (1.0 - iu) * 0.94), 6.0, true)
+
+func _draw_aqua_jet(a: Vector2, b: Vector2, p: float) -> void:
+	var u := clampf(p / 0.46, 0.0, 1.0)
+	var pos := a.lerp(b, u)
+	var fade := 1.0 - maxf(0.0, (p - 0.46) / 0.54)
+	draw_line(a.lerp(b, maxf(0.0, u - 0.35)), pos, Color(0.24, 0.80, 1.0, fade * 0.85), 18.0, true)
+	draw_line(a.lerp(b, maxf(0.0, u - 0.25)), pos, Color(0.92, 0.99, 1.0, fade * 0.96), 7.0, true)
+	if p >= 0.42:
+		var iu := (p - 0.42) / 0.58
+		draw_arc(b, 16.0 + iu * 84.0, 0.0, TAU, 24, Color(0.42, 0.90, 1.0, (1.0 - iu) * 0.92), 5.5, true)
+
+func _draw_abyssal_bite(b: Vector2, p: float) -> void:
+	var clamp_u := sin(clampf(p / 0.58, 0.0, 1.0) * PI)
+	var gap := lerpf(64.0, 4.0, clamp_u)
+	var alpha := 1.0 - maxf(0.0, (p - 0.64) / 0.36)
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		for ti in range(-2, 3):
+			var tx: float = b.x + float(ti) * 22.0
+			var base_y: float = b.y + side * (gap + absf(float(ti)) * 4.0)
+			var tip_y: float = base_y - side * 30.0
+			var tri := PackedVector2Array([Vector2(tx - 9.5, base_y), Vector2(tx + 9.5, base_y), Vector2(tx, tip_y)])
+			draw_colored_polygon(tri, Color(0.14, 0.56, 0.98, alpha * 0.95))
+			var inner := PackedVector2Array([Vector2(tx - 4.5, base_y), Vector2(tx + 4.5, base_y), Vector2(tx, tip_y + side * 6.0)])
+			draw_colored_polygon(inner, Color(0.84, 0.97, 1.0, alpha * 0.96))
+	if p > 0.28:
+		var cr := (p - 0.28) / 0.72
+		draw_arc(b, 18.0 + cr * 88.0, 0.0, TAU, 26, Color(0.24, 0.78, 1.0, (1.0 - cr) * 0.92), 6.0, true)
+
+func _draw_overdrive(a: Vector2, p: float) -> void:
+	var alpha := sin(p * PI)
+	for k in range(5):
+		var ox := (float(k) - 2.0) * 18.0
+		var y0 := a.y + 42.0
+		var y1 := y0 - (48.0 + sin(p * PI + float(k)) * 62.0)
+		draw_line(Vector2(a.x + ox, y0), Vector2(a.x + ox, y1), Color(1.0, 0.42, 0.12, alpha * 0.75), 9.0, true)
+		draw_line(Vector2(a.x + ox, y0), Vector2(a.x + ox, y1 + 12.0), Color(1.0, 0.88, 0.34, alpha * 0.90), 3.5, true)
+	for c_i in range(2):
+		_draw_chevron(Vector2(a.x, a.y + 18.0 - p * 68.0 - float(c_i) * 16.0), true, 14.0, Color(1.0, 0.86, 0.32, alpha * 0.96), 4.5)
+
+func _draw_meteor(b: Vector2, p: float, surge: bool) -> void:
+	var sm := 1.18 if surge else 1.0
+	var start_pt := b + Vector2(-185.0, -240.0)
+	if p < 0.52:
+		var u := p / 0.52
+		var pos := start_pt.lerp(b, u * u)
+		for i in range(6):
+			var tu := maxf(0.0, u - float(i) * 0.05)
+			var tp := start_pt.lerp(b, tu * tu)
+			draw_circle(tp, (24.0 - float(i) * 3.0) * sm, Color(1.0, 0.44 + float(i) * 0.07, 0.12, 0.78 - float(i) * 0.11))
+		draw_circle(pos, 26.0 * sm, Color(0.42, 0.24, 0.18, 0.96))
+		draw_circle(pos + Vector2(-5, -5), 14.0 * sm, Color(1.0, 0.76, 0.26, 0.92))
+	else:
+		var u := (p - 0.52) / 0.48
+		var alpha := 1.0 - u
+		draw_circle(b, (24.0 + u * 96.0) * sm, Color(1.0, 0.42, 0.10, alpha * 0.65))
+		draw_arc(b, (22.0 + u * 124.0) * sm, 0.0, TAU, 32, Color(1.0, 0.74, 0.24, alpha * 0.92), 7.5 * alpha + 1.5, true)
+
+func _draw_inferno_vortex(b: Vector2, p: float, surge: bool) -> void:
+	var sm := 1.18 if surge else 1.0
+	var alpha := sin(p * PI)
+	for ring_i in range(5):
+		var fi := float(ring_i)
+		var r := (84.0 - fi * 10.0) * sm
+		var ang0 := p * 11.0 + fi * 1.3
+		var y_off := 36.0 - fi * 22.0
+		draw_arc(b + Vector2(0.0, y_off), r, ang0, ang0 + PI * 1.4, 22, Color(1.0, 0.40 + fi * 0.08, 0.10, alpha * 0.90), 8.0, true)
+		draw_arc(b + Vector2(0.0, y_off), r - 5.0, ang0 + 0.25, ang0 + PI * 1.05, 16, Color(1.0, 0.88, 0.34, alpha * 0.85), 3.5, true)
+
+func _draw_tsunami(a: Vector2, b: Vector2, p: float, surge: bool) -> void:
+	var sm := 1.18 if surge else 1.0
+	var dir_s := 1.0 if b.x >= a.x else -1.0
+	var u := clampf(p / 0.62, 0.0, 1.0)
+	var fade := 1.0 - maxf(0.0, (p - 0.60) / 0.40)
+	var pos := a.lerp(b, u)
+	for layer_i in range(4):
+		var c := pos + Vector2(-dir_s * float(layer_i) * 22.0, -16.0 + float(layer_i) * 8.0)
+		var ang0 := -1.35 if dir_s > 0.0 else (PI - 1.35)
+		var ang1 := 1.35 if dir_s > 0.0 else (PI + 1.35)
+		draw_arc(c, (68.0 - float(layer_i) * 8.0) * sm, ang0, ang1, 24, Color(0.10, 0.48, 0.94, fade * (0.90 - float(layer_i) * 0.16)), 14.0 * sm, true)
+		draw_arc(c + Vector2(dir_s * 8.0, 0.0), (66.0 - float(layer_i) * 8.0) * sm, ang0, ang1, 20, Color(0.90, 0.98, 1.0, fade * 0.90), 4.5, true)
+
+func _draw_thorn_barrage(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	var dir := (b - a).normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	for k in range(6):
+		var u := clampf((p - float(k) * 0.05) / 0.48, 0.0, 1.0)
+		if u <= 0.0 or u >= 1.0:
+			continue
+		var lane := (float(k) - 2.5) * 16.0 + sin(sd + float(k)) * 6.0
+		var pos := a.lerp(b, u) + perp * lane
+		var tail := pos - dir * 34.0
+		draw_line(tail, pos, Color(0.18, 0.68, 0.28, 0.94), 6.0, true)
+		draw_line(pos - dir * 14.0, pos + dir * 10.0, Color(0.84, 1.0, 0.56, 0.96), 3.0, true)
+	if p > 0.42:
+		var iu := (p - 0.42) / 0.58
+		draw_arc(b, 18.0 + iu * 82.0, 0.0, TAU, 24, Color(0.32, 0.92, 0.46, (1.0 - iu) * 0.88), 5.0, true)
+
+func _draw_aether_nova(b: Vector2, p: float, surge: bool) -> void:
+	var sm := 1.18 if surge else 1.0
+	var alpha := sin(p * PI)
+	draw_circle(b, (24.0 + p * 82.0) * sm, Color(0.62, 0.36, 0.98, alpha * 0.42))
+	draw_arc(b, (22.0 + p * 110.0) * sm, 0.0, TAU, 32, Color(0.84, 0.68, 1.0, alpha * 0.92), 6.0, true)
+	for k in range(8):
+		var ang := float(k) * (TAU / 8.0) + p * 2.8
+		var p0 := b + Vector2(cos(ang), sin(ang)) * (16.0 + p * 24.0) * sm
+		var p1 := b + Vector2(cos(ang), sin(ang)) * (48.0 + p * 88.0) * sm
+		draw_line(p0, p1, Color(1.0, 0.90, 0.52, alpha * 0.94), 4.2, true)

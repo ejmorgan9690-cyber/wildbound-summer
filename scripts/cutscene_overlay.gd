@@ -823,8 +823,16 @@ func _finish_cutscene() -> void:
 	visible = false
 	_root.position = Vector2.ZERO
 	AudioManager.set_cutscene_mode(false)
-	AudioManager.resume_overworld_music(0.45)
 	var finished_id := _cur_id
+	if finished_id == "prologue_fracture" and not bool(GameState.flags.get("seen_guildhall_cutscene", false)):
+		# Keep the intense Rift Omen soundtrack rolling seamlessly until you enter the Guildhall!
+		AudioManager.set_overworld_music_memory("rift_omen")
+		AudioManager.play_music("rift_omen", 0.0)
+	elif finished_id == "chapter1_lab_bonding":
+		AudioManager.set_overworld_music_memory("mystic")
+		AudioManager.play_music("mystic", 0.65)
+	else:
+		AudioManager.resume_overworld_music(0.45)
 	var cb := _on_complete
 	_on_complete = Callable()
 	cutscene_finished.emit(finished_id)

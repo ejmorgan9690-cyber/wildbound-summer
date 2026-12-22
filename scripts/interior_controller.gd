@@ -81,8 +81,12 @@ func _ready() -> void:
 			player.set_facing_yaw_direct(GameState.saved_facing_yaw)
 	GameState.register_active_player(player, true, func(): return _floor_idx)
 
-	# Play serene mystic chimes in Guildhall & Sanctuary, cozy village theme in cottages/shops!
-	if _int_id in ["wayfarer_lab", "sanctuary_lodge"]:
+	# Keep dramatic Rift Omen music active until the Guildhall Ambush cutscene resolves!
+	var rift_crisis := bool(GameState.flags.get("seen_prologue_cutscene", false)) and not bool(GameState.flags.get("seen_guildhall_cutscene", false))
+	if rift_crisis:
+		AudioManager.set_overworld_music_memory("rift_omen")
+		AudioManager.play_music("rift_omen", 0.0)
+	elif _int_id in ["wayfarer_lab", "sanctuary_lodge"]:
 		AudioManager.play_music("mystic")
 	else:
 		AudioManager.play_music("village")

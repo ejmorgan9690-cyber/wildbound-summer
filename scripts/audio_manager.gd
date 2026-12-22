@@ -419,6 +419,10 @@ func azure_shockwave() -> void:
 func resume_overworld_music(fade_s: float = 0.40) -> void:
 	play_music(_overworld_track_memory if not _overworld_track_memory.is_empty() else "village", fade_s)
 
+func set_overworld_music_memory(track_name: String) -> void:
+	if not track_name.is_empty():
+		_overworld_track_memory = track_name
+
 func stop_music() -> void:
 	_current_track = ""
 	if _bgm_player != null:
@@ -574,6 +578,55 @@ func move_cast(vfx_type: String = "impact") -> void:
 				return _build_sfx_mix([
 					{"kind": "tone", "f0": 240.0, "f1": 620.0, "dur": 0.30, "delay": 0.0, "wave": "sine", "vol": 0.34},
 					{"kind": "noise", "dur": 0.30, "delay": 0.02, "vol": 0.28, "lp": 0.22},
+				])
+			"supernova", "meteor":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 180.0, "f1": 48.0, "dur": 0.44, "delay": 0.0, "wave": "saw", "vol": 0.44},
+					{"kind": "tone", "f0": 520.0, "f1": 1040.0, "dur": 0.24, "delay": 0.04, "wave": "triangle", "vol": 0.30},
+					{"kind": "noise", "dur": 0.46, "delay": 0.06, "vol": 0.38, "lp": 0.22},
+				])
+			"maelstrom", "tsunami":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 190.0, "f1": 680.0, "dur": 0.42, "delay": 0.0, "wave": "sine", "vol": 0.38},
+					{"kind": "noise", "dur": 0.46, "delay": 0.02, "vol": 0.34, "lp": 0.24},
+				])
+			"worldbloom", "aether_nova":
+				return _build_tone_seq([
+					[440.0, 659.25, 0.12, 0.00, "triangle", 0.34],
+					[554.37, 880.0, 0.14, 0.08, "sine", 0.36],
+					[659.25, 1174.6, 0.22, 0.16, "triangle", 0.38],
+				])
+			"obsidian_guard", "tide_barrier", "root_ward":
+				return _build_tone_seq([
+					[330.0, 440.0, 0.08, 0.00, "triangle", 0.32],
+					[523.0, 660.0, 0.14, 0.07, "sine", 0.36],
+				])
+			"ember_dash", "aqua_jet":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 680.0, "f1": 240.0, "dur": 0.18, "delay": 0.0, "wave": "saw", "vol": 0.32},
+					{"kind": "noise", "dur": 0.16, "delay": 0.01, "vol": 0.28, "lp": 0.38},
+				])
+			"abyssal_bite":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 260.0, "f1": 95.0, "dur": 0.16, "delay": 0.0, "wave": "saw", "vol": 0.38},
+					{"kind": "noise", "dur": 0.18, "delay": 0.02, "vol": 0.32, "lp": 0.26},
+				])
+			"overdrive":
+				return _build_tone_seq([
+					[330.0, 495.0, 0.09, 0.00, "saw", 0.30],
+					[495.0, 740.0, 0.11, 0.07, "saw", 0.32],
+					[740.0, 990.0, 0.15, 0.14, "triangle", 0.36],
+				])
+			"inferno_vortex":
+				return _build_sfx_mix([
+					{"kind": "tone", "f0": 300.0, "f1": 620.0, "dur": 0.36, "delay": 0.0, "wave": "saw", "vol": 0.34},
+					{"kind": "noise", "dur": 0.38, "delay": 0.02, "vol": 0.34, "lp": 0.24},
+				])
+			"thorn_barrage":
+				return _build_tone_seq([
+					[780.0, 420.0, 0.06, 0.00, "saw", 0.28],
+					[880.0, 460.0, 0.06, 0.05, "saw", 0.30],
+					[980.0, 520.0, 0.08, 0.10, "saw", 0.32],
 				])
 			"eruption":
 				return _build_sfx_mix([

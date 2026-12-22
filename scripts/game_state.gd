@@ -314,6 +314,57 @@ const MOVES_DB: Dictionary = {
 		"status_effect": {"type": "Scorched", "chance": 0.30},
 		"vfx": "eruption", "desc": "Unleashes an erupting volcanic wave of incandescent flame.",
 	},
+	"obsidian_guard": {
+		"id": "obsidian_guard", "name": "Obsidian Guard", "type": "Ember", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
+		"vfx": "obsidian_guard", "desc": "Cools magma plating into volcanic glass, raising DEF & RES.",
+	},
+	"solar_supernova": {
+		"id": "solar_supernova", "name": "Solar Supernova", "type": "Ember", "category": "Spirit",
+		"power": 135, "accuracy": 95, "max_uses": 5, "priority": 0, "high_crit": false,
+		"signature": true, "exclusive_species": "blazeling",
+		"status_effect": {"type": "Scorched", "chance": 0.30},
+		"vfx": "supernova", "desc": "BLAZELING Lv.50 EXCLUSIVE: Condenses its molten core into a blinding miniature sun (5 uses).",
+	},
+	"cinder_dash": {
+		"id": "cinder_dash", "name": "Cinder Dash", "type": "Ember", "category": "Physical",
+		"power": 72, "accuracy": 100, "max_uses": 15, "priority": 1, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.15},
+		"vfx": "ember_dash", "desc": "Strikes FIRST in a blazing comet streak. May Scorch.",
+	},
+	"pyroclasm_fang": {
+		"id": "pyroclasm_fang", "name": "Pyroclasm Fang", "type": "Ember", "category": "Physical",
+		"power": 102, "accuracy": 95, "max_uses": 12, "priority": 0, "high_crit": true,
+		"status_effect": {"type": "Scorched", "chance": 0.20},
+		"vfx": "ember_bite", "desc": "Rends with white-hot volcanic fangs. High crit & may Scorch.",
+	},
+	"forge_overdrive": {
+		"id": "forge_overdrive", "name": "Forge Overdrive", "type": "Ember", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 12, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "atk", "stages": 2, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"vfx": "overdrive", "desc": "Superheats internal magma to sharply raise ATK (+2) & SPD (+1).",
+	},
+	"meteor_crash": {
+		"id": "meteor_crash", "name": "Meteor Crash", "type": "Ember", "category": "Physical",
+		"power": 116, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.25},
+		"vfx": "meteor", "desc": "Plummets from above like a burning meteor. May Scorch.",
+	},
+	"inferno_tempest": {
+		"id": "inferno_tempest", "name": "Inferno Tempest", "type": "Ember", "category": "Spirit",
+		"power": 122, "accuracy": 90, "max_uses": 8, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.35},
+		"vfx": "inferno_vortex", "desc": "Engulfs the foe in a roaring cyclone of white flame.",
+	},
+	"cataclysmic_hearth": {
+		"id": "cataclysmic_hearth", "name": "Cataclysmic Hearth", "type": "Ember", "category": "Physical",
+		"power": 130, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
+		"status_effect": {"type": "Scorched", "chance": 0.30},
+		"vfx": "eruption", "desc": "Shatters the arena with seismic magma tremors. High crit.",
+	},
 	# --- TIDE (FINSPARK LINE) ---
 	"tide_flick": {
 		"id": "tide_flick", "name": "Tide Flick", "type": "Tide", "category": "Spirit",
@@ -340,6 +391,55 @@ const MOVES_DB: Dictionary = {
 		"id": "abyssal_surge", "name": "Abyssal Surge", "type": "Tide", "category": "Spirit",
 		"power": 96, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
 		"vfx": "wave", "desc": "Summons a crushing deep-sea torrent across the arena.",
+	},
+	"tidal_barrier": {
+		"id": "tidal_barrier", "name": "Tidal Barrier", "type": "Tide", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
+		"vfx": "tide_barrier", "desc": "Weaves swirling sea-foam armor, raising DEF & RES.",
+	},
+	"leviathan_maelstrom": {
+		"id": "leviathan_maelstrom", "name": "Leviathan Maelstrom", "type": "Tide", "category": "Spirit",
+		"power": 135, "accuracy": 95, "max_uses": 5, "priority": 0, "high_crit": false,
+		"signature": true, "exclusive_species": "finspark",
+		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.30},
+		"vfx": "maelstrom", "desc": "FINSPARK Lv.50 EXCLUSIVE: Summons a colossal abyssal maelstrom (5 uses).",
+	},
+	"riptide_jet": {
+		"id": "riptide_jet", "name": "Riptide Jet", "type": "Tide", "category": "Physical",
+		"power": 72, "accuracy": 100, "max_uses": 15, "priority": 1, "high_crit": false,
+		"vfx": "aqua_jet", "desc": "Strikes FIRST in a supersonic burst of river spray.",
+	},
+	"abyssal_jaws": {
+		"id": "abyssal_jaws", "name": "Abyssal Jaws", "type": "Tide", "category": "Physical",
+		"power": 102, "accuracy": 95, "max_uses": 12, "priority": 0, "high_crit": true,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
+		"vfx": "abyssal_bite", "desc": "Crushes the foe with deep-sea fangs. High crit & may lower DEF.",
+	},
+	"deep_focus": {
+		"id": "deep_focus", "name": "Deep Focus", "type": "Tide", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 12, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spi", "stages": 2, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"vfx": "haste", "desc": "Channels calm abyssal currents to sharply raise SPI (+2) & SPD (+1).",
+	},
+	"glacier_crush": {
+		"id": "glacier_crush", "name": "Glacier Crush", "type": "Frost", "category": "Physical",
+		"power": 112, "accuracy": 94, "max_uses": 10, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Chilled", "chance": 0.25},
+		"vfx": "frost", "desc": "Freezes ocean spray into a crushing ice ram. May Chill.",
+	},
+	"tsunami_roar": {
+		"id": "tsunami_roar", "name": "Tsunami Roar", "type": "Tide", "category": "Spirit",
+		"power": 122, "accuracy": 90, "max_uses": 8, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 0.25},
+		"vfx": "tsunami", "desc": "Unleashes a towering ocean wall that may lower foe ATK.",
+	},
+	"sovereign_deluge": {
+		"id": "sovereign_deluge", "name": "Sovereign Deluge", "type": "Tide", "category": "Spirit",
+		"power": 130, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
+		"vfx": "maelstrom", "desc": "Commands a sovereign storm of crushing tidal torrents. High crit.",
 	},
 	# --- VERDANT (BRAMBLET LINE) ---
 	"leaf_flick": {
@@ -374,7 +474,55 @@ const MOVES_DB: Dictionary = {
 		"power": 98, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
 		"vfx": "leaf", "desc": "Unleashes a storm of radiant emerald petals & Aether.",
 	},
-	# --- WILD SPECIES & EXTRA MOVES ---
+	"root_ward": {
+		"id": "root_ward", "name": "Root Ward", "type": "Verdant", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
+		"vfx": "root_ward", "desc": "Weaves living bark & mossy ward, raising DEF & RES.",
+	},
+	"solara_worldbloom": {
+		"id": "solara_worldbloom", "name": "Solara Worldbloom", "type": "Verdant", "category": "Spirit",
+		"power": 130, "accuracy": 95, "max_uses": 5, "priority": 0, "high_crit": false,
+		"signature": true, "exclusive_species": "bramblet",
+		"drain_fraction": 0.30,
+		"vfx": "worldbloom", "desc": "BRAMBLET Lv.50 EXCLUSIVE: Awakens ancient radiant spirit roots & heals 30% of damage (5 uses).",
+	},
+	"thorn_ambush": {
+		"id": "thorn_ambush", "name": "Thorn Ambush", "type": "Verdant", "category": "Physical",
+		"power": 72, "accuracy": 100, "max_uses": 15, "priority": 1, "high_crit": true,
+		"vfx": "thorn_barrage", "desc": "Strikes FIRST with snapping briar vines. High crit rate.",
+	},
+	"bramble_guillotine": {
+		"id": "bramble_guillotine", "name": "Bramble Guillotine", "type": "Verdant", "category": "Physical",
+		"power": 104, "accuracy": 95, "max_uses": 12, "priority": 0, "high_crit": true,
+		"vfx": "slash", "desc": "Carves through defenses with twin razor-vine blades. High crit.",
+	},
+	"verdant_bloom": {
+		"id": "verdant_bloom", "name": "Verdant Bloom", "type": "Verdant", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 12, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spi", "stages": 2, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
+		"vfx": "root_ward", "desc": "Bathes in sunlit canopy vigor to sharply raise SPI (+2) & RES (+1).",
+	},
+	"canopy_gale": {
+		"id": "canopy_gale", "name": "Canopy Gale", "type": "Verdant", "category": "Spirit",
+		"power": 112, "accuracy": 95, "max_uses": 10, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Toxified", "chance": 0.25},
+		"vfx": "leaf", "desc": "Whips up a fierce emerald storm of razor leaves. May Toxify.",
+	},
+	"heartwood_leech": {
+		"id": "heartwood_leech", "name": "Heartwood Leech", "type": "Verdant", "category": "Spirit",
+		"power": 116, "accuracy": 95, "max_uses": 8, "priority": 0, "high_crit": false,
+		"drain_fraction": 0.45,
+		"vfx": "drain", "desc": "Siphons deep forest vitality, restoring 45% of damage dealt.",
+	},
+	"elderwood_cataclysm": {
+		"id": "elderwood_cataclysm", "name": "Elderwood Cataclysm", "type": "Verdant", "category": "Physical",
+		"power": 130, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
+		"vfx": "thorn_barrage", "desc": "Summons ancient timber quakes & towering briar spears. High crit.",
+	},
+	# --- WILD SPECIES & SHARED LATE-GAME MOVES ---
 	"quick_peck": {
 		"id": "quick_peck", "name": "Quick Peck", "type": "Gale", "category": "Physical",
 		"power": 30, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
@@ -385,11 +533,33 @@ const MOVES_DB: Dictionary = {
 		"power": 34, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"vfx": "gust", "desc": "Beats wings briskly to send a crisp puff of wind.",
 	},
+	"gale_cutter": {
+		"id": "gale_cutter", "name": "Gale Cutter", "type": "Gale", "category": "Spirit",
+		"power": 68, "accuracy": 98, "max_uses": 20, "priority": 0, "high_crit": true,
+		"vfx": "gust", "desc": "Slices with crescent air blades. High critical rate.",
+	},
+	"sky_tempest": {
+		"id": "sky_tempest", "name": "Sky Tempest", "type": "Gale", "category": "Spirit",
+		"power": 104, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
+		"vfx": "gust", "desc": "Calls down a howling mountain squall that may slow foes.",
+	},
+	"hurricane_dive": {
+		"id": "hurricane_dive", "name": "Hurricane Dive", "type": "Gale", "category": "Physical",
+		"power": 120, "accuracy": 92, "max_uses": 8, "priority": 0, "high_crit": true,
+		"vfx": "pounce", "desc": "Plunges from the clouds in a roaring wind-sheathed strike.",
+	},
 	"spore_puff": {
 		"id": "spore_puff", "name": "Spore Puff", "type": "Verdant", "category": "Spirit",
 		"power": 34, "accuracy": 100, "max_uses": 28, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Toxified", "chance": 0.15},
 		"vfx": "spore", "desc": "Scatters stinging woodland spores.",
+	},
+	"venom_bloom": {
+		"id": "venom_bloom", "name": "Venom Bloom", "type": "Verdant", "category": "Spirit",
+		"power": 78, "accuracy": 96, "max_uses": 15, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Toxified", "chance": 0.30},
+		"vfx": "spore", "desc": "Bursts a dense cloud of toxic meadow spores.",
 	},
 	"star_gleam": {
 		"id": "star_gleam", "name": "Star Gleam", "type": "Aether", "category": "Spirit",
@@ -401,6 +571,22 @@ const MOVES_DB: Dictionary = {
 		"power": 58, "accuracy": 100, "max_uses": 22, "priority": 0, "high_crit": false,
 		"vfx": "beam", "desc": "Emits a shimmering wave of pure adaptable Aether.",
 	},
+	"aether_lance": {
+		"id": "aether_lance", "name": "Aether Lance", "type": "Aether", "category": "Spirit",
+		"power": 84, "accuracy": 98, "max_uses": 15, "priority": 0, "high_crit": true,
+		"vfx": "beam", "desc": "Fires a piercing lance of condensed starlight. High crit.",
+	},
+	"astral_barrage": {
+		"id": "astral_barrage", "name": "Astral Barrage", "type": "Aether", "category": "Spirit",
+		"power": 108, "accuracy": 94, "max_uses": 10, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "res", "stages": -1, "chance": 0.25},
+		"vfx": "aether_nova", "desc": "Rains resonant Aether comets that may lower RES.",
+	},
+	"starlight_nova": {
+		"id": "starlight_nova", "name": "Starlight Nova", "type": "Aether", "category": "Spirit",
+		"power": 124, "accuracy": 92, "max_uses": 8, "priority": 0, "high_crit": true,
+		"vfx": "aether_nova", "desc": "Detonates a dazzling ring of pure Solara starlight.",
+	},
 	"mud_slap": {
 		"id": "mud_slap", "name": "Mud Slap", "type": "Normal", "category": "Physical",
 		"power": 30, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
@@ -411,6 +597,35 @@ const MOVES_DB: Dictionary = {
 		"power": 32, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"vfx": "tackle", "desc": "Bumps the target with a sturdy glossy shell.",
 	},
+	"body_slam": {
+		"id": "body_slam", "name": "Heavy Slam", "type": "Normal", "category": "Physical",
+		"power": 78, "accuracy": 98, "max_uses": 18, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
+		"vfx": "tackle", "desc": "Crashes full weight into the foe. May lower Speed.",
+	},
+	"hyper_fang": {
+		"id": "hyper_fang", "name": "Hyper Fang", "type": "Normal", "category": "Physical",
+		"power": 94, "accuracy": 95, "max_uses": 14, "priority": 0, "high_crit": true,
+		"vfx": "bite", "desc": "Bites down with ferocious twin fangs. High crit rate.",
+	},
+	"seismic_stomp": {
+		"id": "seismic_stomp", "name": "Seismic Stomp", "type": "Normal", "category": "Physical",
+		"power": 106, "accuracy": 94, "max_uses": 10, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
+		"vfx": "rock", "desc": "Shakes the ground with a crushing stomp. May lower DEF.",
+	},
+	"wild_charge": {
+		"id": "wild_charge", "name": "Apex Stampede", "type": "Normal", "category": "Physical",
+		"power": 120, "accuracy": 92, "max_uses": 8, "priority": 0, "high_crit": true,
+		"vfx": "pounce", "desc": "Charges with untamed fury at full velocity. High crit.",
+	},
+	"iron_shell": {
+		"id": "iron_shell", "name": "Iron Shell", "type": "Normal", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 15, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 2, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
+		"vfx": "shield", "desc": "Fortifies outer plating to sharply raise DEF (+2) & RES (+1).",
+	},
 }
 
 const SPECIES_DB: Dictionary = {
@@ -419,15 +634,23 @@ const SPECIES_DB: Dictionary = {
 		"hp": 48, "atk": 58, "def": 46, "spi": 56, "res": 48, "spd": 68,
 		"sprite": "res://assets/sprites/bramblet.png",
 		"learnset": [
-			{"level": 1, "move_id": "tackle"},
-			{"level": 1, "move_id": "guard_curl"},
-			{"level": 5, "move_id": "leaf_flick"},
-			{"level": 9, "move_id": "quick_pounce"},
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 5,  "move_id": "leaf_flick"},
+			{"level": 9,  "move_id": "quick_pounce"},
 			{"level": 13, "move_id": "briar_swipe"},
 			{"level": 17, "move_id": "lullaby_spore"},
 			{"level": 21, "move_id": "razor_fern"},
 			{"level": 27, "move_id": "vital_sap"},
 			{"level": 34, "move_id": "sylvan_nova"},
+			{"level": 42, "move_id": "root_ward"},
+			{"level": 50, "move_id": "solara_worldbloom"},
+			{"level": 58, "move_id": "thorn_ambush"},
+			{"level": 66, "move_id": "bramble_guillotine"},
+			{"level": 74, "move_id": "verdant_bloom"},
+			{"level": 82, "move_id": "canopy_gale"},
+			{"level": 90, "move_id": "heartwood_leech"},
+			{"level": 98, "move_id": "elderwood_cataclysm"},
 		],
 	},
 	"blazeling": {
@@ -435,15 +658,23 @@ const SPECIES_DB: Dictionary = {
 		"hp": 54, "atk": 60, "def": 52, "spi": 50, "res": 46, "spd": 50,
 		"sprite": "res://assets/sprites/blazeling.png",
 		"learnset": [
-			{"level": 1, "move_id": "tackle"},
-			{"level": 1, "move_id": "hush_growl"},
-			{"level": 5, "move_id": "ember_bite"},
-			{"level": 9, "move_id": "smokescreen"},
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "hush_growl"},
+			{"level": 5,  "move_id": "ember_bite"},
+			{"level": 9,  "move_id": "smokescreen"},
 			{"level": 13, "move_id": "ember_flare"},
 			{"level": 17, "move_id": "rally_cry"},
 			{"level": 21, "move_id": "sear_bite"},
 			{"level": 27, "move_id": "magma_rush"},
 			{"level": 34, "move_id": "caldera_burst"},
+			{"level": 42, "move_id": "obsidian_guard"},
+			{"level": 50, "move_id": "solar_supernova"},
+			{"level": 58, "move_id": "cinder_dash"},
+			{"level": 66, "move_id": "pyroclasm_fang"},
+			{"level": 74, "move_id": "forge_overdrive"},
+			{"level": 82, "move_id": "meteor_crash"},
+			{"level": 90, "move_id": "inferno_tempest"},
+			{"level": 98, "move_id": "cataclysmic_hearth"},
 		],
 	},
 	"finspark": {
@@ -451,15 +682,23 @@ const SPECIES_DB: Dictionary = {
 		"hp": 52, "atk": 58, "def": 48, "spi": 50, "res": 46, "spd": 62,
 		"sprite": "res://assets/sprites/finspark.png",
 		"learnset": [
-			{"level": 1, "move_id": "tackle"},
-			{"level": 1, "move_id": "taunt_glare"},
-			{"level": 5, "move_id": "tide_flick"},
-			{"level": 9, "move_id": "nibble"},
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "taunt_glare"},
+			{"level": 5,  "move_id": "tide_flick"},
+			{"level": 9,  "move_id": "nibble"},
 			{"level": 13, "move_id": "aqua_dart"},
 			{"level": 17, "move_id": "swift_step"},
 			{"level": 21, "move_id": "reef_tail"},
 			{"level": 27, "move_id": "coral_vortex"},
 			{"level": 34, "move_id": "abyssal_surge"},
+			{"level": 42, "move_id": "tidal_barrier"},
+			{"level": 50, "move_id": "leviathan_maelstrom"},
+			{"level": 58, "move_id": "riptide_jet"},
+			{"level": 66, "move_id": "abyssal_jaws"},
+			{"level": 74, "move_id": "deep_focus"},
+			{"level": 82, "move_id": "glacier_crush"},
+			{"level": 90, "move_id": "tsunami_roar"},
+			{"level": 98, "move_id": "sovereign_deluge"},
 		],
 	},
 	"morphkin": {
@@ -467,10 +706,18 @@ const SPECIES_DB: Dictionary = {
 		"hp": 58, "atk": 54, "def": 54, "spi": 64, "res": 62, "spd": 64,
 		"sprite": "res://assets/sprites/morphkin.png",
 		"learnset": [
-			{"level": 1, "move_id": "tackle"},
-			{"level": 1, "move_id": "focus_mind"},
-			{"level": 5, "move_id": "star_gleam"},
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "focus_mind"},
+			{"level": 5,  "move_id": "star_gleam"},
 			{"level": 10, "move_id": "prism_pulse"},
+			{"level": 18, "move_id": "swift_step"},
+			{"level": 26, "move_id": "aether_lance"},
+			{"level": 34, "move_id": "body_slam"},
+			{"level": 44, "move_id": "iron_shell"},
+			{"level": 54, "move_id": "astral_barrage"},
+			{"level": 66, "move_id": "deep_focus"},
+			{"level": 78, "move_id": "starlight_nova"},
+			{"level": 90, "move_id": "wild_charge"},
 		],
 	},
 	"pipmouse": {
@@ -478,10 +725,18 @@ const SPECIES_DB: Dictionary = {
 		"hp": 34, "atk": 28, "def": 26, "spi": 22, "res": 24, "spd": 42,
 		"sprite": "res://assets/sprites/pipmouse.png",
 		"learnset": [
-			{"level": 1, "move_id": "tackle"},
-			{"level": 1, "move_id": "taunt_glare"},
-			{"level": 5, "move_id": "nibble"},
-			{"level": 9, "move_id": "swift_step"},
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "taunt_glare"},
+			{"level": 5,  "move_id": "nibble"},
+			{"level": 9,  "move_id": "swift_step"},
+			{"level": 17, "move_id": "quick_pounce"},
+			{"level": 25, "move_id": "rally_cry"},
+			{"level": 34, "move_id": "body_slam"},
+			{"level": 44, "move_id": "hyper_fang"},
+			{"level": 54, "move_id": "forge_overdrive"},
+			{"level": 66, "move_id": "seismic_stomp"},
+			{"level": 78, "move_id": "wild_charge"},
+			{"level": 90, "move_id": "iron_shell"},
 		],
 	},
 	"peepchick": {
@@ -489,10 +744,18 @@ const SPECIES_DB: Dictionary = {
 		"hp": 34, "atk": 30, "def": 26, "spi": 26, "res": 26, "spd": 42,
 		"sprite": "res://assets/sprites/peepchick.png",
 		"learnset": [
-			{"level": 1, "move_id": "quick_peck"},
-			{"level": 1, "move_id": "hush_growl"},
-			{"level": 5, "move_id": "wing_gust"},
-			{"level": 9, "move_id": "quick_pounce"},
+			{"level": 1,  "move_id": "quick_peck"},
+			{"level": 1,  "move_id": "hush_growl"},
+			{"level": 5,  "move_id": "wing_gust"},
+			{"level": 9,  "move_id": "quick_pounce"},
+			{"level": 17, "move_id": "swift_step"},
+			{"level": 25, "move_id": "gale_cutter"},
+			{"level": 35, "move_id": "rally_cry"},
+			{"level": 45, "move_id": "body_slam"},
+			{"level": 55, "move_id": "sky_tempest"},
+			{"level": 67, "move_id": "deep_focus"},
+			{"level": 79, "move_id": "hurricane_dive"},
+			{"level": 91, "move_id": "wild_charge"},
 		],
 	},
 	"cottontuft": {
@@ -500,9 +763,18 @@ const SPECIES_DB: Dictionary = {
 		"hp": 38, "atk": 26, "def": 28, "spi": 24, "res": 30, "spd": 44,
 		"sprite": "res://assets/sprites/cottontuft.png",
 		"learnset": [
-			{"level": 1, "move_id": "tackle"},
-			{"level": 1, "move_id": "guard_curl"},
-			{"level": 5, "move_id": "quick_pounce"},
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 5,  "move_id": "quick_pounce"},
+			{"level": 12, "move_id": "swift_step"},
+			{"level": 20, "move_id": "lullaby_spore"},
+			{"level": 29, "move_id": "body_slam"},
+			{"level": 38, "move_id": "iron_shell"},
+			{"level": 48, "move_id": "hyper_fang"},
+			{"level": 58, "move_id": "seismic_stomp"},
+			{"level": 70, "move_id": "verdant_bloom"},
+			{"level": 82, "move_id": "wild_charge"},
+			{"level": 92, "move_id": "starlight_nova"},
 		],
 	},
 	"twigsprout": {
@@ -510,10 +782,18 @@ const SPECIES_DB: Dictionary = {
 		"hp": 38, "atk": 26, "def": 30, "spi": 30, "res": 30, "spd": 26,
 		"sprite": "res://assets/sprites/twigsprout.png",
 		"learnset": [
-			{"level": 1, "move_id": "tackle"},
-			{"level": 1, "move_id": "guard_curl"},
-			{"level": 5, "move_id": "leaf_flick"},
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 5,  "move_id": "leaf_flick"},
 			{"level": 10, "move_id": "spore_puff"},
+			{"level": 18, "move_id": "briar_swipe"},
+			{"level": 26, "move_id": "vital_sap"},
+			{"level": 35, "move_id": "venom_bloom"},
+			{"level": 45, "move_id": "root_ward"},
+			{"level": 56, "move_id": "sylvan_nova"},
+			{"level": 68, "move_id": "canopy_gale"},
+			{"level": 80, "move_id": "heartwood_leech"},
+			{"level": 92, "move_id": "elderwood_cataclysm"},
 		],
 	},
 	"fluffseed": {
@@ -521,10 +801,18 @@ const SPECIES_DB: Dictionary = {
 		"hp": 36, "atk": 22, "def": 26, "spi": 30, "res": 34, "spd": 38,
 		"sprite": "res://assets/sprites/fluffseed.png",
 		"learnset": [
-			{"level": 1, "move_id": "tackle"},
-			{"level": 1, "move_id": "hush_growl"},
-			{"level": 5, "move_id": "spore_puff"},
-			{"level": 9, "move_id": "wing_gust"},
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "hush_growl"},
+			{"level": 5,  "move_id": "spore_puff"},
+			{"level": 9,  "move_id": "wing_gust"},
+			{"level": 17, "move_id": "lullaby_spore"},
+			{"level": 25, "move_id": "razor_fern"},
+			{"level": 35, "move_id": "gale_cutter"},
+			{"level": 45, "move_id": "venom_bloom"},
+			{"level": 56, "move_id": "sylvan_nova"},
+			{"level": 68, "move_id": "sky_tempest"},
+			{"level": 80, "move_id": "canopy_gale"},
+			{"level": 92, "move_id": "heartwood_leech"},
 		],
 	},
 	"puddletad": {
@@ -532,10 +820,18 @@ const SPECIES_DB: Dictionary = {
 		"hp": 36, "atk": 26, "def": 26, "spi": 30, "res": 28, "spd": 38,
 		"sprite": "res://assets/sprites/puddletad.png",
 		"learnset": [
-			{"level": 1, "move_id": "tackle"},
-			{"level": 1, "move_id": "taunt_glare"},
-			{"level": 5, "move_id": "tide_flick"},
-			{"level": 9, "move_id": "mud_slap"},
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "taunt_glare"},
+			{"level": 5,  "move_id": "tide_flick"},
+			{"level": 9,  "move_id": "mud_slap"},
+			{"level": 17, "move_id": "aqua_dart"},
+			{"level": 25, "move_id": "reef_tail"},
+			{"level": 35, "move_id": "coral_vortex"},
+			{"level": 45, "move_id": "tidal_barrier"},
+			{"level": 56, "move_id": "abyssal_surge"},
+			{"level": 68, "move_id": "riptide_jet"},
+			{"level": 80, "move_id": "tsunami_roar"},
+			{"level": 92, "move_id": "sovereign_deluge"},
 		],
 	},
 	"dewsnail": {
@@ -543,9 +839,18 @@ const SPECIES_DB: Dictionary = {
 		"hp": 42, "atk": 24, "def": 38, "spi": 28, "res": 34, "spd": 18,
 		"sprite": "res://assets/sprites/dewsnail.png",
 		"learnset": [
-			{"level": 1, "move_id": "shell_bump"},
-			{"level": 1, "move_id": "guard_curl"},
-			{"level": 5, "move_id": "tide_flick"},
+			{"level": 1,  "move_id": "shell_bump"},
+			{"level": 1,  "move_id": "guard_curl"},
+			{"level": 5,  "move_id": "tide_flick"},
+			{"level": 12, "move_id": "aqua_dart"},
+			{"level": 20, "move_id": "tidal_barrier"},
+			{"level": 29, "move_id": "body_slam"},
+			{"level": 38, "move_id": "coral_vortex"},
+			{"level": 48, "move_id": "iron_shell"},
+			{"level": 58, "move_id": "abyssal_surge"},
+			{"level": 70, "move_id": "glacier_crush"},
+			{"level": 82, "move_id": "seismic_stomp"},
+			{"level": 92, "move_id": "tsunami_roar"},
 		],
 	},
 	"nibblefin": {
@@ -553,10 +858,18 @@ const SPECIES_DB: Dictionary = {
 		"hp": 48, "atk": 58, "def": 42, "spi": 46, "res": 40, "spd": 66,
 		"sprite": "res://assets/sprites/nibblefin.png",
 		"learnset": [
-			{"level": 1, "move_id": "tackle"},
-			{"level": 1, "move_id": "taunt_glare"},
-			{"level": 5, "move_id": "tide_flick"},
-			{"level": 9, "move_id": "nibble"},
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "taunt_glare"},
+			{"level": 5,  "move_id": "tide_flick"},
+			{"level": 9,  "move_id": "nibble"},
+			{"level": 17, "move_id": "swift_step"},
+			{"level": 25, "move_id": "reef_tail"},
+			{"level": 34, "move_id": "coral_vortex"},
+			{"level": 44, "move_id": "riptide_jet"},
+			{"level": 54, "move_id": "abyssal_jaws"},
+			{"level": 66, "move_id": "glacier_crush"},
+			{"level": 78, "move_id": "tsunami_roar"},
+			{"level": 90, "move_id": "sovereign_deluge"},
 		],
 	},
 }
@@ -941,6 +1254,8 @@ const ITEMS_DB: Dictionary = {
 	"aether_prism": {"name": "Aether Prism", "desc": "Binds wild Wildkin in battle.", "price": 25, "sell": 10, "kind": "prism"},
 	"herb_tonic": {"name": "Herb Tonic", "desc": "Turn Use: Restores 35 HP to any chosen Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
 	"super_tonic": {"name": "Super Tonic", "desc": "Turn Use: Restores 90 HP to any chosen Wildkin.", "price": 55, "sell": 22, "kind": "heal", "heal": 90},
+	"aether_ether": {"name": "Aether Dew", "desc": "Turn Use: Recharges +5 Uses on ALL moves for a chosen Wildkin (recharges Lv.50 Ultimates!).", "price": 45, "sell": 18, "kind": "heal", "heal": 0, "pp_restore": 5},
+	"solara_elixir": {"name": "Solara Elixir", "desc": "Turn Use: Restores 60 HP & FULLY recharges all move Uses for a chosen Wildkin!", "price": 120, "sell": 48, "kind": "heal", "heal": 60, "pp_restore": 99},
 	"crisp_sunapple": {"name": "Crisp Sunapple", "desc": "Holdable or Use: Restores 18 HP (auto-eats in battle at ≤50% HP).", "price": 18, "sell": 7, "kind": "berry", "heal": 18, "holdable": true, "harvest_produce": true},
 	"blossom_peach": {"name": "Sweet Blossom Peach", "desc": "Holdable or Use: Restores 40 HP (auto-eats in battle at ≤50% HP).", "price": 45, "sell": 18, "kind": "berry", "heal": 40, "holdable": true, "harvest_produce": true},
 	"sunberry_tart": {"name": "Sunberry Tart", "desc": "Holdable or Use: Warm bakery treat restoring 50 HP (auto-eats at ≤50% HP).", "price": 32, "sell": 12, "kind": "heal", "heal": 50, "holdable": true},
@@ -1086,11 +1401,11 @@ const ITEMS_DB: Dictionary = {
 	"cooked_roast_trout":      {"name": "Hearth-Roasted Trout",        "desc": "Holdable Snack or Turn Use: Restores 68 HP to any Wildkin (auto-eats in battle at ≤50% HP).", "price": 44, "sell": 22, "kind": "food", "cooked_food": true, "holdable": true, "heal": 68},
 	"cooked_chanterelle_stew": {"name": "Woodland Chanterelle Stew",   "desc": "Turn Meal: Restores 55 HP to any chosen Wildkin + Grants +12% Fishing Bite & Trophy (5m).", "price": 84, "sell": 42, "kind": "food", "cooked_food": true, "heal": 55, "buff_type": "fishing", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% Fishing Bite & Trophy"},
 	"cooked_honey_bass":       {"name": "Honey-Glazed Bass",           "desc": "Holdable Snack or Turn Use: Restores 95 HP to any Wildkin (auto-eats in battle at ≤50% HP).", "price": 68, "sell": 34, "kind": "food", "cooked_food": true, "holdable": true, "heal": 95},
-	"cooked_silvermint_tea":   {"name": "Silvermint Focus Tea",        "desc": "Turn Drink: Restores 45 HP to any chosen Wildkin + Grants +12% Woodcutting & Harvest speed (5m).", "price": 120, "sell": 60, "kind": "food", "cooked_food": true, "heal": 45, "buff_type": "wc_harvest", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% WC & Harvest Speed"},
+	"cooked_silvermint_tea":   {"name": "Silvermint Focus Tea",        "desc": "Turn Drink: Restores 45 HP & +5 Move Uses to any Wildkin + Grants +12% WC & Harvest (5m).", "price": 120, "sell": 60, "kind": "food", "cooked_food": true, "heal": 45, "pp_restore": 5, "buff_type": "wc_harvest", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% WC & Harvest Speed"},
 	"cooked_golden_carp":      {"name": "Golden Carp Fillet",          "desc": "Turn Meal: Rich butter-seared carp steak restoring 125 HP to any chosen Wildkin.", "price": 100, "sell": 50, "kind": "food", "cooked_food": true, "heal": 125},
-	"cooked_lavender_elixir":  {"name": "Golden Lavender Elixir",      "desc": "Turn Drink: Restores 60 HP to any chosen Wildkin + Grants +15% Harvesting Yield & Rare Find (5m).", "price": 184, "sell": 92, "kind": "food", "cooked_food": true, "heal": 60, "buff_type": "harvesting", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Harvest Yield & Rare"},
+	"cooked_lavender_elixir":  {"name": "Golden Lavender Elixir",      "desc": "Turn Drink: Restores 60 HP & +8 Move Uses to any Wildkin + Grants +15% Harvest Yield (5m).", "price": 184, "sell": 92, "kind": "food", "cooked_food": true, "heal": 60, "pp_restore": 8, "buff_type": "harvesting", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Harvest Yield & Rare"},
 	"cooked_smoked_pike":      {"name": "Smoked River Pike",           "desc": "Turn Meal: Hearty wood-smoked pike fillet restoring 155 HP to any chosen Wildkin.", "price": 136, "sell": 68, "kind": "food", "cooked_food": true, "heal": 155},
-	"cooked_glowcap_broth":    {"name": "Glowcap Miner's Broth",       "desc": "Turn Drink: Restores 75 HP to any chosen Wildkin + Grants +15% Mining speed & Uncut Gems (5m).", "price": 290, "sell": 145, "kind": "food", "cooked_food": true, "heal": 75, "buff_type": "mining", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Mining Speed & Gems"},
+	"cooked_glowcap_broth":    {"name": "Glowcap Miner's Broth",       "desc": "Turn Drink: Restores 75 HP & +10 Move Uses to any Wildkin + Grants +15% Mining & Gems (5m).", "price": 290, "sell": 145, "kind": "food", "cooked_food": true, "heal": 75, "pp_restore": 10, "buff_type": "mining", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Mining Speed & Gems"},
 	"cooked_catfish_platter":  {"name": "Blackened Catfish Platter",   "desc": "Turn Meal: Cast-iron spiced river catfish restoring 195 HP to any chosen Wildkin.", "price": 192, "sell": 96, "kind": "food", "cooked_food": true, "heal": 195},
 	"cooked_starberry_tart":   {"name": "Starberry Blossom Tart",      "desc": "Turn Meal: Full Heal on any chosen Wildkin + Grants +12% Gathering XP across all skills (6m)!", "price": 380, "sell": 190, "kind": "food", "cooked_food": true, "heal": 999, "buff_type": "all_xp", "buff_val": 0.12, "buff_dur_s": 360.0, "buff_label": "+12% All Gathering XP"},
 	"cooked_cedar_salmon":     {"name": "Cedar-Planked Salmon",        "desc": "Turn Meal: Smoky cedar-roasted crimson salmon restoring 240 HP to any chosen Wildkin.", "price": 260, "sell": 130, "kind": "food", "cooked_food": true, "heal": 240},
@@ -1808,8 +2123,8 @@ func get_item_icon(item_id: String) -> Texture2D:
 	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	match item_id:
-		"herb_tonic", "super_tonic":
-			var liq := Color(0.24, 0.78, 0.36) if item_id == "herb_tonic" else Color(0.22, 0.62, 0.96)
+		"herb_tonic", "super_tonic", "aether_ether", "solara_elixir":
+			var liq := Color(0.24, 0.78, 0.36) if item_id == "herb_tonic" else (Color(0.22, 0.62, 0.96) if item_id == "super_tonic" else (Color(0.68, 0.36, 0.98) if item_id == "aether_ether" else Color(1.0, 0.78, 0.22)))
 			var glass := Color(0.84, 0.93, 0.98)
 			var cork := Color(0.68, 0.46, 0.24)
 			for y in range(4, 9):
@@ -2902,6 +3217,19 @@ func unequip_held_item_from_wildkin(target_party_idx: int) -> Dictionary:
 	state_changed.emit()
 	return {"ok": true, "msg": "Took %s back from %s." % [old_name, str(wk["name"])]}
 
+func restore_wildkin_move_uses(wk: Dictionary, amount: int) -> int:
+	normalize_wildkin(wk)
+	var restored_total := 0
+	for ms in wk.get("moves", []):
+		if typeof(ms) == TYPE_DICTIONARY:
+			var cur := int(ms.get("uses", 0))
+			var mx := int(ms.get("max_uses", 30))
+			if cur < mx:
+				var nxt := mini(mx, cur + amount)
+				restored_total += (nxt - cur)
+				ms["uses"] = nxt
+	return restored_total
+
 func heal_wildkin_with_item(item_id: String, target_party_idx: int = 0) -> Dictionary:
 	if int(inventory.get(item_id, 0)) <= 0:
 		return {"ok": false, "msg": "None left in your pack."}
@@ -2912,16 +3240,36 @@ func heal_wildkin_with_item(item_id: String, target_party_idx: int = 0) -> Dicti
 		return {"ok": false, "msg": "Bond with a Wildkin first!"}
 	var idx: int = clampi(target_party_idx, 0, party.size() - 1)
 	var wk: Dictionary = party[idx]
-	if int(wk["hp"]) >= int(wk["max_hp"]):
-		return {"ok": false, "msg": "%s is already at full HP!" % str(wk["name"])}
+	normalize_wildkin(wk)
+	var heal_amt := int(meta.get("heal", 0))
+	var pp_amt := int(meta.get("pp_restore", 0))
+	var needs_hp := heal_amt > 0 and int(wk["hp"]) < int(wk["max_hp"])
+	var needs_pp := false
+	if pp_amt > 0:
+		for ms in wk.get("moves", []):
+			if int(ms.get("uses", 0)) < int(ms.get("max_uses", 30)):
+				needs_pp = true
+				break
+	if not needs_hp and not needs_pp:
+		if pp_amt > 0 and heal_amt <= 0:
+			return {"ok": false, "msg": "%s's moves are already fully charged!" % str(wk["name"])}
+		return {"ok": false, "msg": "%s is already at full HP%s!" % [str(wk["name"]), " & Move Uses" if pp_amt > 0 else ""]}
 	if not consume_item(item_id, 1):
 		return {"ok": false, "msg": "None left in your pack."}
-	var before: int = int(wk["hp"])
-	wk["hp"] = mini(int(wk["max_hp"]), before + int(meta.get("heal", 20)))
-	var gained: int = int(wk["hp"]) - before
+	var gained := 0
+	if needs_hp:
+		var before: int = int(wk["hp"])
+		wk["hp"] = mini(int(wk["max_hp"]), before + heal_amt)
+		gained = int(wk["hp"]) - before
+	var pp_gained := restore_wildkin_move_uses(wk, pp_amt) if pp_amt > 0 else 0
 	save_game()
 	state_changed.emit()
-	return {"ok": true, "msg": "Healed %s for +%d HP with %s!" % [str(wk["name"]), gained, str(meta.get("name", item_id))]}
+	var notes: Array[String] = []
+	if gained > 0:
+		notes.append("+%d HP" % gained)
+	if pp_gained > 0:
+		notes.append("Move Uses recharged!")
+	return {"ok": true, "msg": "Used %s on %s (%s)!" % [str(meta.get("name", item_id)), str(wk["name"]), " • ".join(notes)]}
 
 func eat_cooked_food(item_id: String, target_party_idx: int = 0) -> Dictionary:
 	if int(inventory.get(item_id, 0)) <= 0:
@@ -2933,22 +3281,29 @@ func eat_cooked_food(item_id: String, target_party_idx: int = 0) -> Dictionary:
 		return {"ok": false, "msg": "Ugh — too charred to eat! Sell it for 1 G instead."}
 	var has_buff := not str(meta.get("buff_type", "")).is_empty()
 	var heal_amt := int(meta.get("heal", 0))
+	var pp_amt := int(meta.get("pp_restore", 0))
 	var full_party := bool(meta.get("full_party_heal", false))
 	var healed_any := false
 	var target_name := ""
 	var healed_hp := 0
+	var pp_recharged := 0
 	if full_party and not party.is_empty():
 		heal_party_full()
 		healed_any = true
-	elif heal_amt > 0 and not party.is_empty():
+	elif (heal_amt > 0 or pp_amt > 0) and not party.is_empty():
 		var idx: int = clampi(target_party_idx, 0, party.size() - 1)
 		var wk: Dictionary = party[idx]
+		normalize_wildkin(wk)
 		target_name = str(wk["name"])
-		if int(wk["hp"]) < int(wk["max_hp"]):
+		if heal_amt > 0 and int(wk["hp"]) < int(wk["max_hp"]):
 			var before: int = int(wk["hp"])
 			wk["hp"] = mini(int(wk["max_hp"]), before + heal_amt)
 			healed_hp = int(wk["hp"]) - before
 			healed_any = true
+		if pp_amt > 0:
+			pp_recharged = restore_wildkin_move_uses(wk, pp_amt)
+			if pp_recharged > 0:
+				healed_any = true
 	if not has_buff and not healed_any:
 		if party.is_empty():
 			return {"ok": false, "msg": "Bond with a Wildkin first to heal them with this meal (or sell it to Baker Talia)!"}
@@ -2957,7 +3312,13 @@ func eat_cooked_food(item_id: String, target_party_idx: int = 0) -> Dictionary:
 	consume_item(item_id, 1)
 	var parts: Array[String] = []
 	if healed_any:
-		parts.append("Full Party restored!" if full_party else ("Healed %s (+%d HP)!" % [target_name, healed_hp]))
+		if full_party:
+			parts.append("Full Party HP & Moves restored!")
+		else:
+			if healed_hp > 0:
+				parts.append("Healed %s (+%d HP)" % [target_name, healed_hp])
+			if pp_recharged > 0:
+				parts.append("Recharged %s's Move Uses!" % target_name)
 	if has_buff:
 		var dur_s := float(meta.get("buff_dur_s", 300.0))
 		active_food_buff = {

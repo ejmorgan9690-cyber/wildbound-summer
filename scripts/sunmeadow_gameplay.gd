@@ -178,7 +178,12 @@ func _get_zone_id() -> String:
 func _get_zone_title() -> String:
 	return "Sunmeadow Village"
 
+func _is_rift_crisis_active() -> bool:
+	return bool(GameState.flags.get("seen_prologue_cutscene", false)) and not bool(GameState.flags.get("seen_guildhall_cutscene", false))
+
 func _get_zone_bgm() -> String:
+	if _is_sunmeadow_village() and _is_rift_crisis_active():
+		return "rift_omen"
 	return "village"
 
 func _get_default_spawn_pos() -> Vector3:
@@ -441,6 +446,8 @@ func _get_wild_encounter_table() -> Array[Dictionary]:
 	]
 
 func _get_bgm_zone_for_pos(_pos: Vector3) -> String:
+	if _is_sunmeadow_village() and _is_rift_crisis_active():
+		return "rift_omen"
 	return "village"
 
 func _check_zone_gate_by_target(target_zone_id: String, push_back_pos: Vector3) -> bool:
@@ -2624,6 +2631,9 @@ func _ready() -> void:
 func _trigger_opening_prologue() -> void:
 	hud.play_cutscene("prologue_fracture", func():
 		GameState.flags["seen_prologue_cutscene"] = true
+		_bgm_zone = "rift_omen"
+		AudioManager.set_overworld_music_memory("rift_omen")
+		AudioManager.play_music("rift_omen", 0.0)
 		GameState.save_game()
 		hud.show_toast("A crash echoed from the NW Wildbound Guildhall! Hurry up the northwest path to check on Guildmaster Aldric.")
 	)
@@ -4317,7 +4327,7 @@ func _on_player_interact(target: Dictionary) -> void:
 			if shop_type == "market_grocer":
 				btns.append({"label": "Browse Market Stall", "callback": func(): hud.open_shop_modal("Grocer Claire's Stall", ["aether_prism", "crisp_sunapple", "blossom_peach"])})
 			elif shop_type == "herb_stall":
-				var bram_stock: Array[String] = ["herb_tonic", "super_tonic"]
+				var bram_stock: Array[String] = ["herb_tonic", "super_tonic", "aether_ether", "solara_elixir"]
 				for sk in GameState.HARVESTING_SICKLE_TIERS:
 					var sid: String = str(sk["id"])
 					if int(sk["price"]) > 0:
@@ -4965,8 +4975,8 @@ func resume_from_interior() -> void:
 		hud._refresh_top_bar()
 	_apply_time_of_day()
 	_apply_weather_fx()
-	_bgm_zone = "village"
-	AudioManager.play_music("village")
+	_bgm_zone = _get_zone_bgm()
+	AudioManager.play_music(_bgm_zone)
 
 var _rain_canvas: CanvasLayer = null
 var _rain_overlay_rect: ColorRect = null
