@@ -176,7 +176,7 @@ func _setup_lighting_and_camera() -> void:
 	_camera.add_child(_backdrop_mesh)
 
 func _set_backdrop_image(tex_path: String) -> Image:
-	var tex := GameState.load_tex(tex_path)
+	var tex := GameState.load_crisp_tex(tex_path)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = tex
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
