@@ -16,12 +16,22 @@ const BACKDROPS := {
 	"wayfarer_lab": "res://assets/cutscenes/cutscene-wayfarer_lab.jpg",
 	"rift_clearing": "res://assets/cutscenes/cutscene-rift_clearing.jpg",
 	"sanctum_hall": "res://assets/cutscenes/cutscene-sanctum_hall.jpg",
+	"cg_pro_01_rift_react": "res://assets/cutscenes/cg-pro-01-rift-react.jpg",
+	"cg_pro_02_pocket_hum": "res://assets/cutscenes/cg-pro-02-pocket-hum.jpg",
+	"cg_pro_03_guildhall_smoke": "res://assets/cutscenes/cg-pro-03-guildhall-smoke.jpg",
 	"cg_ch1_01_ambush": "res://assets/cutscenes/cg-ch1-01-ambush.jpg",
+	"cg_ch1_01b_aldric_defiant": "res://assets/cutscenes/cg-ch1-01b-aldric-defiant.jpg",
+	"cg_ch1_01c_vex_ambition": "res://assets/cutscenes/cg-ch1-01c-vex-ambition.jpg",
 	"cg_ch1_02_wildkin_stand": "res://assets/cutscenes/cg-ch1-02-wildkin-stand.jpg",
 	"cg_ch1_03_bind_prism": "res://assets/cutscenes/cg-ch1-03-bind-prism.jpg",
 	"cg_ch1_04_azure_pulse": "res://assets/cutscenes/cg-ch1-04-azure-pulse.jpg",
 	"cg_ch1_05_vex_retreat": "res://assets/cutscenes/cg-ch1-05-vex-retreat.jpg",
 	"cg_ch1_06_wildkin_gather": "res://assets/cutscenes/cg-ch1-06-wildkin-gather.jpg",
+	"cg_ch1_07_aldric_stone": "res://assets/cutscenes/cg-ch1-07-aldric-stone.jpg",
+	"cg_bond_bramblet": "res://assets/cutscenes/cg-bond-bramblet.jpg",
+	"cg_bond_blazeling": "res://assets/cutscenes/cg-bond-blazeling.jpg",
+	"cg_bond_finspark": "res://assets/cutscenes/cg-bond-finspark.jpg",
+	"cg_bond_briefing": "res://assets/cutscenes/cg-bond-briefing.jpg",
 }
 
 var _root: Control
@@ -136,8 +146,8 @@ void fragment() {
 
 	var bot_dim := ColorRect.new()
 	bot_dim.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bot_dim.offset_top = -280
-	bot_dim.color = Color(0.05, 0.04, 0.06, 0.56)
+	bot_dim.offset_top = -190
+	bot_dim.color = Color(0.05, 0.04, 0.06, 0.36)
 	bot_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bot_dim)
 
@@ -248,14 +258,14 @@ void fragment() {
 	_showcase_row.visible = false
 	_root.add_child(_showcase_row)
 
-	# 4. Ornate Bottom Storybook Dialogue Box (neatly inside screen with generous bottom margin!)
+	# 4. Ornate Bottom Storybook Dialogue Box (sleek cinema framing so full-bleed CGs breathe!)
 	var dlg := PanelContainer.new()
 	dlg.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	dlg.offset_left = 56
 	dlg.offset_right = -56
-	dlg.offset_top = -226
-	dlg.offset_bottom = -42
-	dlg.add_theme_stylebox_override("panel", _make_box(Color(0.11, 0.09, 0.07, 0.94), Color(0.90, 0.74, 0.34), 14, 3, 24, 16))
+	dlg.offset_top = -172
+	dlg.offset_bottom = -20
+	dlg.add_theme_stylebox_override("panel", _make_box(Color(0.11, 0.09, 0.07, 0.93), Color(0.90, 0.74, 0.34), 14, 3, 22, 12))
 	_root.add_child(dlg)
 
 	var dv := VBoxContainer.new()
@@ -367,33 +377,39 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 				"beats": [
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.96, 0.88, 0.60),
-						"bg": "sunmeadow_peaceful", "active": "center", "music": "village",
+						"bg": "sunmeadow_peaceful", "full_cg": true, "active": "center", "music": "village",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.0), "kb_p1": Vector2(0.008, -0.006),
 						"text": "For ages, humans and elemental creatures called Wildkin have lived side by side across the realm of Solara — while the ancient Waystones stood quiet in every village square.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.82, 0.64, 1.0),
-						"bg": "sunmeadow_dawn", "active": "center", "blackout": true, "flash": true, "shake": true,
+						"bg": "sunmeadow_dawn", "full_cg": true, "active": "center", "blackout": true, "flash": true,
 						"music": "rift_omen", "sfx": "rift_tear",
+						"kb_z0": 1.04, "kb_z1": 1.10, "kb_p0": Vector2(0.0, -0.010), "kb_p1": Vector2(0.0, -0.026),
 						"text": "Until this morning... when a jagged violet rift tore open above the northern peaks, sending a deep tremor rolling across Sunmeadow Valley.",
 					},
 					{
 						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
-						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "right",
+						"bg": "cg_pro_01_rift_react", "full_cg": true, "active": "right",
+						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(-0.008, 0.006), "kb_p1": Vector2(0.014, -0.004),
 						"text": "Whoa, %s — did you just feel that?! The sky literally split open over the northern ridge! Even the old Waystone in the square is humming right through my boots!" % pname,
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.62, 0.90, 1.0),
-						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "neutral", "active": "left",
+						"bg": "cg_pro_02_pocket_hum", "full_cg": true, "active": "left",
+						"kb_z0": 1.24, "kb_z1": 1.28, "kb_p0": Vector2(-0.022, 0.092), "kb_p1": Vector2(-0.036, 0.104),
 						"text": "Inside your coat pocket, something suddenly turns warm — the dull, strange old stone passed down in your family for generations. For the first time in your life, it gives a faint, steady hum.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.98, 0.68, 0.42),
-						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "center", "shake": true, "sfx": "guildhall_crash",
+						"bg": "cg_pro_03_guildhall_smoke", "full_cg": true, "active": "center", "flash": true, "sfx": "guildhall_crash",
+						"kb_z0": 1.04, "kb_z1": 1.10, "kb_p0": Vector2(-0.012, -0.004), "kb_p1": Vector2(-0.028, -0.012),
 						"text": "Before you can even pull it out, a loud crash and shouting echo from up the northwest cobblestone path — and pale smoke curls out of the Wildbound Guildhall!",
 					},
 					{
 						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
-						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "right",
+						"bg": "cg_pro_03_guildhall_smoke", "full_cg": true, "active": "right",
+						"kb_z0": 1.08, "kb_z1": 1.13, "kb_p0": Vector2(0.006, -0.004), "kb_p1": Vector2(0.026, -0.008),
 						"text": "Hey — that came from Guildmaster Aldric's hall! Someone's in there with him! Come on, %s — up the northwest path, hurry!" % pname,
 					},
 				],
@@ -407,72 +423,73 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.86, 0.68, 1.0),
 						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "center", "music": "rift_omen", "sfx": "guildhall_crash",
-						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(0.0, 0.0), "kb_p1": Vector2(0.012, 0.004),
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(0.0, 0.006), "kb_p1": Vector2(0.012, 0.012),
 						"text": "You and Kael burst through the heavy oak doors — just in time to see a jagged violet portal crackling behind a tall armored intruder cornering Guildmaster Aldric!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
 						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "right",
-						"kb_z0": 1.07, "kb_z1": 1.12, "kb_p0": Vector2(0.015, 0.004), "kb_p1": Vector2(0.028, 0.008),
+						"kb_z0": 1.08, "kb_z1": 1.13, "kb_p0": Vector2(0.016, 0.010), "kb_p1": Vector2(0.032, 0.014),
 						"text": "Still playing the humble village scholar, Aldric? My Rift-Anchor didn't drag me across half the realm for nothing. One of the ancient stones is in this valley — hand it over before I tear this hall apart.",
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
-						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "left",
-						"kb_z0": 1.07, "kb_z1": 1.12, "kb_p0": Vector2(-0.016, 0.004), "kb_p1": Vector2(-0.028, 0.008),
+						"bg": "cg_ch1_01b_aldric_defiant", "full_cg": true, "active": "left",
+						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.024, 0.008),
 						"text": "You're mad, Vex! Even when you studied under our Order, you chased fairy tales — and now you're tearing open the sky over a myth! Whatever stone you're hunting, it isn't here!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
-						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "right",
-						"kb_z0": 1.09, "kb_z1": 1.14, "kb_p0": Vector2(0.020, 0.006), "kb_p1": Vector2(0.034, 0.010),
+						"bg": "cg_ch1_01c_vex_ambition", "full_cg": true, "active": "right",
+						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(0.008, 0.004), "kb_p1": Vector2(0.022, 0.008),
 						"text": "A myth? Hah. I already hold one, old man. Once I gather the rest, I won't need to rely on Wildkin — or answer to any throne in this realm. Their elemental power will belong to me.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.96, 0.84, 0.48),
 						"bg": "cg_ch1_02_wildkin_stand", "full_cg": true, "active": "center", "music": "heroic_stand",
-						"kb_z0": 1.10, "kb_z1": 1.15, "kb_p0": Vector2(0.0, 0.032), "kb_p1": Vector2(0.0, 0.048),
+						"kb_z0": 1.14, "kb_z1": 1.19, "kb_p0": Vector2(-0.006, 0.052), "kb_p1": Vector2(0.008, 0.060),
 						"text": "Before Vex can take another step, three young rescued Wildkin Aldric shelters in the hall — Bramblet, Blazeling, and Finspark — dart out across the rug and plant themselves defiantly in front of him!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
 						"bg": "cg_ch1_03_bind_prism", "full_cg": true, "active": "right",
-						"kb_z0": 1.02, "kb_z1": 1.09, "kb_p0": Vector2(0.004, 0.0), "kb_p1": Vector2(-0.012, 0.006),
+						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(0.004, 0.0), "kb_p1": Vector2(-0.012, 0.006),
 						"text": "Three half-grown runts? How touching. Good thing I never travel unprepared... let's see how brave they feel under a Bind-Prism.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.58, 0.92, 1.0),
 						"bg": "cg_ch1_04_azure_pulse", "full_cg": true, "active": "center", "flash": true, "sfx": "azure_shockwave",
-						"kb_z0": 1.10, "kb_z1": 1.04, "kb_p0": Vector2(-0.004, 0.032), "kb_p1": Vector2(0.006, 0.040),
+						"kb_z0": 1.22, "kb_z1": 1.16, "kb_p0": Vector2(-0.008, 0.082), "kb_p1": Vector2(0.010, 0.066),
 						"text": "Before Vex can trigger the Bind-Prism, the old stone STILL HIDDEN INSIDE YOUR COAT POCKET unleashes a blinding shockwave of pale azure light! Every chandelier rings — and Vex's Rift-Anchor erupts in violent sparks!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
 						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "right",
-						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(-0.008, 0.0), "kb_p1": Vector2(0.018, 0.006),
+						"kb_z0": 1.12, "kb_z1": 1.17, "kb_p0": Vector2(-0.006, 0.042), "kb_p1": Vector2(0.018, 0.048),
 						"text": "Tch—! Still hiding old Guildhall defense wards under the floorboards, Aldric?! Fine. My scouts are already watching the valley roads. Nothing leaves Sunmeadow without me knowing!",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.82, 0.64, 1.0),
 						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "center", "flash": true, "sfx": "rift_tear",
-						"kb_z0": 1.08, "kb_z1": 1.14, "kb_p0": Vector2(0.018, 0.006), "kb_p1": Vector2(0.032, 0.010),
+						"kb_z0": 1.17, "kb_z1": 1.22, "kb_p0": Vector2(0.022, 0.048), "kb_p1": Vector2(0.046, 0.052),
 						"text": "Aldric braces against the rushing wind as Vex staggers halfway backward into his collapsing portal before it snaps shut. Dust drifts down over the silent Guildhall... and Vex never once saw what was in your pocket.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.62, 0.90, 1.0),
 						"bg": "cg_ch1_06_wildkin_gather", "full_cg": true, "active": "center", "music": "wonder_aftermath",
-						"kb_z0": 1.19, "kb_z1": 1.24, "kb_p0": Vector2(0.0, 0.082), "kb_p1": Vector2(0.0, 0.094),
+						"kb_z0": 1.24, "kb_z1": 1.28, "kb_p0": Vector2(0.0, 0.090), "kb_p1": Vector2(0.0, 0.100),
 						"text": "Instead of retreating to their alcove, Bramblet, Blazeling, and Finspark walk straight over to you on the rug — softly nudging your coat pocket where a faint, steady light still seeps through the cloth.",
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
-						"bg": "wayfarer_lab", "left": "aldric", "left_mood": "thinking", "right": "hero", "right_mood": "neutral", "active": "left", "flash": true,
+						"bg": "cg_ch1_07_aldric_stone", "full_cg": true, "active": "left", "flash": true,
+						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(-0.008, 0.006), "kb_p1": Vector2(0.006, 0.012),
 						"text": "Wait... let me see that. That wasn't any Guildhall ward — it was THIS stone?! Impossible... I've studied every archive in the Guild, and I don't recognize markings like these at all. Vex knows what this is, %s — and I don't. Not yet." % pname,
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
 						"bg": "cg_ch1_06_wildkin_gather", "full_cg": true, "active": "left",
-						"kb_z0": 1.22, "kb_z1": 1.26, "kb_p0": Vector2(0.0, 0.088), "kb_p1": Vector2(0.0, 0.098),
+						"kb_z0": 1.21, "kb_z1": 1.25, "kb_p0": Vector2(0.0, 0.072), "kb_p1": Vector2(0.0, 0.080),
 						"text": "Look at those three — they're completely drawn to its warmth after standing up to Vex. If his scouts are watching the trails beyond Sunmeadow, we need eyes out there — reach out to whichever Companion calls to you!",
 					},
 				],
@@ -481,34 +498,42 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 			var sp_name: String = str(GameState.SPECIES_DB.get(GameState.starter_species, {}).get("name", "your Wildkin"))
 			var kael_sp_id: String = GameState.get_kael_starter_species()
 			var kael_sp_name: String = str(GameState.SPECIES_DB.get(kael_sp_id, {}).get("name", "Finspark"))
+			var bond_bg: String = "cg_bond_" + GameState.starter_species
+			if not BACKDROPS.has(bond_bg):
+				bond_bg = "cg_bond_finspark"
 			return {
 				"chapter": "CHAPTER 1",
 				"title": "AN UNEXPECTED BOND",
-				"default_bg": "wayfarer_lab",
+				"default_bg": bond_bg,
 				"beats": [
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "right": "hero", "active": "left", "flash": true, "music": "wonder_aftermath",
+						"bg": bond_bg, "full_cg": true, "active": "left", "flash": true, "music": "wonder_aftermath",
+						"kb_z0": 1.24, "kb_z1": 1.28, "kb_p0": Vector2(-0.014, 0.096), "kb_p1": Vector2(-0.002, 0.104),
 						"text": "Incredible... the moment you reached out, the stone's light steadied — and %s bonded right to your side, %s! I'll keep the third little one safe here in the sanctuary." % [sp_name, pname],
 					},
 					{
 						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
-						"left": "hero", "right": "kael", "active": "right",
+						"bg": bond_bg, "full_cg": true, "active": "right",
+						"kb_z0": 1.26, "kb_z1": 1.30, "kb_p0": Vector2(0.006, 0.100), "kb_p1": Vector2(0.024, 0.108),
 						"text": "Whoa — %s actually chose you right on the spot! And look, %s hasn't left my heels since Vex bolted either! Guess we've both got Wildkin Companions now, %s." % [sp_name, kael_sp_name, pname],
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "left_mood": "serious", "right": "hero", "active": "left",
+						"bg": "cg_bond_briefing", "full_cg": true, "active": "left",
+						"kb_z0": 1.03, "kb_z1": 1.08, "kb_p0": Vector2(-0.012, 0.008), "kb_p1": Vector2(0.004, 0.012),
 						"text": "Keep that stone tucked out of sight for now — Vex thinks I triggered a Guild ward, which buys Sunmeadow precious time. Take these Aether Prisms and healing tonics, and don't charge straight at Syndicate scouts with brand-new Companions!",
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "left_mood": "neutral", "right": "hero", "active": "left",
+						"bg": "cg_bond_briefing", "full_cg": true, "active": "left",
+						"kb_z0": 1.07, "kb_z1": 1.11, "kb_p0": Vector2(-0.018, 0.010), "kb_p1": Vector2(-0.006, 0.012),
 						"text": "Train in the tall grass around the valley, gear up with the townsfolk, and when you're ready, head north into Whispering Timberland to warn Trailwarden Bram about Vex's scouts.",
 					},
 					{
 						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
-						"left": "hero", "right": "kael", "active": "right",
+						"bg": "cg_bond_briefing", "full_cg": true, "active": "right",
+						"kb_z0": 1.08, "kb_z1": 1.13, "kb_p0": Vector2(0.014, 0.010), "kb_p1": Vector2(0.032, 0.012),
 						"text": "I'm heading outside to grab my pack and start training %s by the northern trail! Meet you out there once our Companions have gotten a bit stronger!" % kael_sp_name,
 					},
 				],
