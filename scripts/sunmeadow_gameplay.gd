@@ -4230,7 +4230,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				if not GameState.starter_chosen and not GameState.has_any_fishing_rod():
 					lines_arr = [
 						"Howdy, %s! Fine afternoon down by Sunmeadow River, isn't it?" % GameState.player_name,
-						"You'll need a proper Fishing Rod before casting out here. Head up to the Wildbound Guildhall and bond with your first Wildkin partner first — then swing back down and I'll set you on the path to earning your first Reed Fishing Rod!",
+						"You'll need a proper Fishing Rod before casting out here. Head up to the Wildbound Guildhall and bond with your first Wildkin Companion first — then swing back down and I'll set you on the path to earning your first Reed Fishing Rod!",
 					]
 				elif not GameState.has_any_fishing_rod():
 					if bool(GameState.flags.get("found_brass_reel", false)):
@@ -4257,7 +4257,7 @@ func _on_player_interact(target: Dictionary) -> void:
 						GameState.state_changed.emit()
 						_sync_brass_reel_quest_prop()
 						lines_arr = [
-							"Ah, I see you've bonded with your Wildkin partner, %s! Ready to learn the art of Solara angling?" % GameState.player_name,
+							"Ah, I see you've bonded with your Wildkin Companion, %s! Ready to learn the art of Solara angling?" % GameState.player_name,
 							"I've got a spare Reed Fishing Rod with your name on it, but I dropped my Heirloom Brass Reel across the wooden bridge along the southern riverbank meadow! Fetch that gleaming brass reel for me and the rod is yours!",
 						]
 				else:

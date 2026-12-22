@@ -16,6 +16,12 @@ const BACKDROPS := {
 	"wayfarer_lab": "res://assets/cutscenes/cutscene-wayfarer_lab.jpg",
 	"rift_clearing": "res://assets/cutscenes/cutscene-rift_clearing.jpg",
 	"sanctum_hall": "res://assets/cutscenes/cutscene-sanctum_hall.jpg",
+	"cg_ch1_01_ambush": "res://assets/cutscenes/cg-ch1-01-ambush.jpg",
+	"cg_ch1_02_wildkin_stand": "res://assets/cutscenes/cg-ch1-02-wildkin-stand.jpg",
+	"cg_ch1_03_bind_prism": "res://assets/cutscenes/cg-ch1-03-bind-prism.jpg",
+	"cg_ch1_04_azure_pulse": "res://assets/cutscenes/cg-ch1-04-azure-pulse.jpg",
+	"cg_ch1_05_vex_retreat": "res://assets/cutscenes/cg-ch1-05-vex-retreat.jpg",
+	"cg_ch1_06_wildkin_gather": "res://assets/cutscenes/cg-ch1-06-wildkin-gather.jpg",
 }
 
 var _root: Control
@@ -50,6 +56,15 @@ var _shown_chars: float = 0.0
 var _shake_timer: float = 0.0
 var _opened_msec: int = 0
 var _on_complete: Callable = Callable()
+
+# Ken Burns anime camera motion state for full-bleed 16:9 CG panels!
+var _kb_active: bool = false
+var _kb_elapsed: float = 0.0
+var _kb_dur: float = 5.5
+var _kb_zoom_from: float = 1.03
+var _kb_zoom_to: float = 1.10
+var _kb_pan_from: Vector2 = Vector2.ZERO
+var _kb_pan_to: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	layer = 40
@@ -368,71 +383,78 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 			return {
 				"chapter": "CHAPTER 1",
 				"title": "THE AMBUSH AT SUNMEADOW",
-				"default_bg": "wayfarer_lab",
+				"default_bg": "cg_ch1_01_ambush",
 				"beats": [
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.86, 0.68, 1.0),
-						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "center", "shake": true,
+						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "center", "shake": true,
+						"kb_z0": 1.03, "kb_z1": 1.10, "kb_p0": Vector2(0.0, 0.0), "kb_p1": Vector2(-14.0, -6.0),
 						"text": "You and Kael burst through the heavy oak doors — just in time to see a jagged violet portal crackling behind a tall armored intruder cornering Guildmaster Aldric!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
-						"left": "aldric", "left_mood": "serious", "right": "vex", "active": "right",
+						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "right",
+						"kb_z0": 1.10, "kb_z1": 1.16, "kb_p0": Vector2(-18.0, -8.0), "kb_p1": Vector2(-34.0, -12.0),
 						"text": "Still playing the humble village scholar, Aldric? My Rift-Anchor didn't drag me across half the realm for nothing. One of the ancient stones is in this valley — hand it over before I tear this hall apart.",
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "left_mood": "serious", "right": "vex", "active": "left",
+						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "left",
+						"kb_z0": 1.10, "kb_z1": 1.16, "kb_p0": Vector2(20.0, -4.0), "kb_p1": Vector2(36.0, -10.0),
 						"text": "You're mad, Vex! Even when you studied under our Order, you chased fairy tales — and now you're tearing open the sky over a myth! Whatever stone you're hunting, it isn't here!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
-						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "right",
+						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "right",
+						"kb_z0": 1.12, "kb_z1": 1.19, "kb_p0": Vector2(-24.0, -10.0), "kb_p1": Vector2(-42.0, -14.0),
 						"text": "A myth? Hah. I already hold one, old man. Once I gather the rest, I won't need to rely on Wildkin — or answer to any throne in this realm. Their elemental power will belong to me.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.96, 0.84, 0.48),
-						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "center", "shake": true,
-						"showcase": ["bramblet", "blazeling", "finspark"],
-						"text": "Before Vex can take another step, three young rescued Wildkin Aldric shelters in the hall — Bramblet, Blazeling, and Finspark — dart out from cover and plant themselves defiantly in front of him!",
+						"bg": "cg_ch1_02_wildkin_stand", "full_cg": true, "active": "center", "shake": true,
+						"kb_z0": 1.12, "kb_z1": 1.18, "kb_p0": Vector2(0.0, -48.0), "kb_p1": Vector2(0.0, -68.0),
+						"text": "Before Vex can take another step, three young rescued Wildkin Aldric shelters in the hall — Bramblet, Blazeling, and Finspark — dart out across the rug and plant themselves defiantly in front of him!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
-						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "right",
-						"showcase": ["bramblet", "blazeling", "finspark"],
-						"text": "Three half-grown runts? How touching. Good thing I never travel unprepared... let's see how brave they feel under a Syndicate crystal dampener.",
+						"bg": "cg_ch1_03_bind_prism", "full_cg": true, "active": "right",
+						"kb_z0": 1.04, "kb_z1": 1.14, "kb_p0": Vector2(-6.0, 4.0), "kb_p1": Vector2(14.0, -8.0),
+						"text": "Three half-grown runts? How touching. Good thing I never travel unprepared... let's see how brave they feel under a Bind-Prism.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.58, 0.92, 1.0),
-						"left": "hero", "left_mood": "shocked", "right": "vex", "active": "center", "flash": true, "shake": true,
-						"text": "Before Vex can trigger the device, the old stone STILL HIDDEN INSIDE YOUR COAT POCKET unleashes a blinding shockwave of pale azure light! Every chandelier rings — and Vex's Rift-Anchor erupts in violent sparks!",
+						"bg": "cg_ch1_04_azure_pulse", "full_cg": true, "active": "center", "flash": true, "shake": true,
+						"kb_z0": 1.14, "kb_z1": 1.04, "kb_p0": Vector2(14.0, 0.0), "kb_p1": Vector2(-10.0, 0.0),
+						"text": "Before Vex can trigger the Bind-Prism, the old stone STILL HIDDEN INSIDE YOUR COAT POCKET unleashes a blinding shockwave of pale azure light! Every chandelier rings — and Vex's Rift-Anchor erupts in violent sparks!",
 					},
 					{
 						"speaker": "Commander Vex", "sub": "Syndicate of Cinders", "accent": Color(0.98, 0.34, 0.44),
-						"left": "aldric", "left_mood": "shocked", "right": "vex", "active": "right", "shake": true,
+						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "right", "shake": true,
+						"kb_z0": 1.03, "kb_z1": 1.11, "kb_p0": Vector2(10.0, 0.0), "kb_p1": Vector2(-24.0, -6.0),
 						"text": "Tch—! Still hiding old Guildhall defense wards under the floorboards, Aldric?! Fine. My scouts are already watching the valley roads. Nothing leaves Sunmeadow without me knowing!",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.82, 0.64, 1.0),
-						"active": "center", "flash": true,
-						"text": "With a thunderous crack, Vex dives backward into his collapsing portal before it snaps shut. Dust drifts down over the silent Guildhall... and Vex never once saw what was in your pocket.",
+						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "center", "flash": true,
+						"kb_z0": 1.11, "kb_z1": 1.19, "kb_p0": Vector2(-22.0, -6.0), "kb_p1": Vector2(-42.0, -10.0),
+						"text": "Aldric braces against the rushing wind as Vex staggers halfway backward into his collapsing portal before it snaps shut. Dust drifts down over the silent Guildhall... and Vex never once saw what was in your pocket.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.62, 0.90, 1.0),
-						"left": "hero", "left_mood": "neutral", "right": "kael", "right_mood": "shocked", "active": "center",
-						"showcase": ["bramblet", "blazeling", "finspark"],
-						"text": "Instead of retreating to their alcove, Bramblet, Blazeling, and Finspark walk straight over to you — softly nudging your coat pocket where a faint, steady light still seeps through the cloth.",
+						"bg": "cg_ch1_06_wildkin_gather", "full_cg": true, "active": "center",
+						"kb_z0": 1.18, "kb_z1": 1.24, "kb_p0": Vector2(0.0, -76.0), "kb_p1": Vector2(0.0, -98.0),
+						"text": "Instead of retreating to their alcove, Bramblet, Blazeling, and Finspark walk straight over to you on the rug — softly nudging your coat pocket where a faint, steady light still seeps through the cloth.",
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "left_mood": "thinking", "right": "hero", "right_mood": "neutral", "active": "left", "flash": true,
+						"bg": "wayfarer_lab", "left": "aldric", "left_mood": "thinking", "right": "hero", "right_mood": "neutral", "active": "left", "flash": true,
 						"text": "Wait... let me see that. That wasn't any Guildhall ward — it was THIS stone?! Impossible... I've studied every archive in the Guild, and I don't recognize markings like these at all. Vex knows what this is, %s — and I don't. Not yet." % pname,
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "left_mood": "neutral", "right": "hero", "active": "left",
-						"showcase": ["bramblet", "blazeling", "finspark"],
-						"text": "Look at those three — they're completely drawn to its warmth after standing up to Vex. If his scouts are watching the trails beyond Sunmeadow, we need eyes out there — reach out to whichever Wildkin calls to you!",
+						"bg": "cg_ch1_06_wildkin_gather", "full_cg": true, "active": "left",
+						"kb_z0": 1.20, "kb_z1": 1.26, "kb_p0": Vector2(0.0, -86.0), "kb_p1": Vector2(0.0, -104.0),
+						"text": "Look at those three — they're completely drawn to its warmth after standing up to Vex. If his scouts are watching the trails beyond Sunmeadow, we need eyes out there — reach out to whichever Companion calls to you!",
 					},
 				],
 			}
@@ -453,12 +475,12 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					{
 						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
 						"left": "hero", "right": "kael", "active": "right",
-						"text": "Whoa — %s actually chose you right on the spot! And look, %s hasn't left my heels since Vex bolted either! Guess we're both Wildkin partners now, %s." % [sp_name, kael_sp_name, pname],
+						"text": "Whoa — %s actually chose you right on the spot! And look, %s hasn't left my heels since Vex bolted either! Guess we've both got Wildkin Companions now, %s." % [sp_name, kael_sp_name, pname],
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
 						"left": "aldric", "left_mood": "serious", "right": "hero", "active": "left",
-						"text": "Keep that stone tucked out of sight for now — Vex thinks I triggered a Guild ward, which buys Sunmeadow precious time. Take these Aether Prisms and healing tonics, and don't charge straight at Syndicate scouts with brand-new partners!",
+						"text": "Keep that stone tucked out of sight for now — Vex thinks I triggered a Guild ward, which buys Sunmeadow precious time. Take these Aether Prisms and healing tonics, and don't charge straight at Syndicate scouts with brand-new Companions!",
 					},
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
@@ -468,7 +490,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					{
 						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
 						"left": "hero", "right": "kael", "active": "right",
-						"text": "I'm heading outside to grab my pack and start training %s by the northern trail! Meet you out there once we've both gotten a bit stronger!" % kael_sp_name,
+						"text": "I'm heading outside to grab my pack and start training %s by the northern trail! Meet you out there once our Companions have gotten a bit stronger!" % kael_sp_name,
 					},
 				],
 			}
@@ -542,11 +564,30 @@ func _show_beat(idx: int, default_bg: String) -> void:
 	if BACKDROPS.has(bg_key):
 		_bg_rect.texture = GameState.load_tex(str(BACKDROPS[bg_key]))
 
+	# Full-bleed 16:9 Anime CG Ken Burns camera pan/zoom!
+	var is_full_cg := bool(b.get("full_cg", false))
+	_kb_active = is_full_cg or b.has("kb_z0")
+	_kb_elapsed = 0.0
+	_kb_dur = float(b.get("kb_dur", 5.8))
+	_kb_zoom_from = float(b.get("kb_z0", 1.03 if is_full_cg else 1.0))
+	_kb_zoom_to = float(b.get("kb_z1", 1.10 if is_full_cg else 1.0))
+	_kb_pan_from = b.get("kb_p0", Vector2.ZERO)
+	_kb_pan_to = b.get("kb_p1", Vector2.ZERO)
+	if _bg_rect != null:
+		_bg_rect.pivot_offset = _bg_rect.size * 0.5
+		if _kb_active:
+			_bg_rect.scale = Vector2(_kb_zoom_from, _kb_zoom_from)
+			_bg_rect.position = Vector2(-14.0, -14.0) + _kb_pan_from
+		else:
+			_bg_rect.scale = Vector2.ONE
+			_bg_rect.position = Vector2(-14.0, -14.0)
+
 	var active_side: String = str(b.get("active", "center"))
-	var l_key: String = str(b.get("left", ""))
+	var l_key: String = "" if is_full_cg else str(b.get("left", ""))
 	var l_mood: String = str(b.get("left_mood", "neutral"))
+	var r_key: String = "" if is_full_cg else str(b.get("right", ""))
 	_apply_portrait(_left_portrait, _left_hero_mat, l_key, l_mood, active_side == "left" or active_side == "center")
-	_apply_portrait(_right_portrait, _right_hero_mat, str(b.get("right", "")), str(b.get("right_mood", "neutral")), active_side == "right" or active_side == "center")
+	_apply_portrait(_right_portrait, _right_hero_mat, r_key, str(b.get("right_mood", "neutral")), active_side == "right" or active_side == "center")
 
 	# Activate live animated azure Heartshard radiance whenever Aldric holds up the crystal!
 	_shard_glow_active = (l_key == "aldric" and l_mood == "thinking")
@@ -693,6 +734,16 @@ func _process(delta: float) -> void:
 	if int(_shown_chars) < _full_text.length():
 		_shown_chars = minf(float(_full_text.length()), _shown_chars + delta * 78.0)
 		_body_lbl.text = _full_text.substr(0, int(_shown_chars))
+	if _kb_active and _bg_rect != null:
+		_kb_elapsed = minf(_kb_dur, _kb_elapsed + delta)
+		var u_kb := clampf(_kb_elapsed / maxf(0.1, _kb_dur), 0.0, 1.0)
+		var ease_u := u_kb * u_kb * (3.0 - 2.0 * u_kb)
+		var cur_z := lerpf(_kb_zoom_from, _kb_zoom_to, ease_u)
+		var cur_p := _kb_pan_from.lerp(_kb_pan_to, ease_u)
+		_bg_rect.pivot_offset = _bg_rect.size * 0.5
+		_bg_rect.scale = Vector2(cur_z, cur_z)
+		_bg_rect.position = Vector2(-14.0, -14.0) + cur_p
+
 	if _shake_timer > 0.0:
 		_shake_timer = maxf(0.0, _shake_timer - delta)
 		var mag := (_shake_timer / 0.42) * 9.0

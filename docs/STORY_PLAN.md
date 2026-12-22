@@ -29,15 +29,15 @@
 ### 2. Chapter 1 Cutscene — *The Ambush at Sunmeadow* (`chapter1_lab_bonding`)
 - You and Kael burst into the Guildhall to find **Commander Vex** (who stepped through an unstable portal via a **Syndicate Rift-Anchor**) cornering **Guildmaster Aldric**, demanding the ancient stone his sensors tracked to this valley.
 - Aldric insists it's a myth; Vex hints he already holds one stone and plans to claim Wildkin power for himself.
-- The **3 young rescued Wildkin** sheltered in the Guildhall (**Bramblet**, **Blazeling**, **Finspark**) dart out together to defend Aldric. Vex raises a Syndicate crystal dampener, completely unconcerned.
+- The **3 young rescued Wildkin** sheltered in the Guildhall (**Bramblet**, **Blazeling**, **Finspark**) dart out together to defend Aldric. Vex raises a dark **Bind-Prism**, completely unconcerned.
 - **The Hidden Pulse:** Without you even pulling it out, the stone *still hidden inside your pocket* unleashes a shockwave of pale azure resonance that **overloads Vex's Rift-Anchor** and collapses his portal!
 - **Crucial Detail:** Vex **never sees your stone** — he assumes *Aldric* triggered an ancient Guildhall defense ward, warns that Syndicate scouts are already watching the valley borders, and retreats through the closing tear.
 - Once Vex vanishes, all 3 sheltered Wildkin walk straight up to *you*, drawn to your coat pocket. You show the stone to **Aldric**, who stares in stunned disbelief — **he has no idea what it is.**
 
 ### 3. Bonding & Setting Out — *An Unexpected Bond* (`chapter1_after_starter`)
-- You reach out and bond with whichever of the 3 Wildkin calls to you (**Bramblet**, **Blazeling**, or **Finspark**); **Kael** bonds naturally with one of the other two that stayed by his side; the third stays safely with Aldric.
-- **No forced Kael spar!** Kael heads outside cleanly to grab his gear and start training his new partner by the northern trail.
-- Aldric advises you to keep the stone hidden, train your Lv. 1 partner in the tall grass, pick up tools/supplies in town, and head north into **Route 1: Whispering Timberland** to warn **Trailwarden Bram**.
+- You reach out and bond with whichever of the 3 Wildkin calls to you (**Bramblet**, **Blazeling**, or **Finspark**) as your first **Companion**; **Kael** bonds naturally with one of the other two that stayed by his side; the third stays safely with Aldric.
+- **No forced Kael spar!** Kael heads outside cleanly to grab his gear and start training his new Companion by the northern trail.
+- Aldric advises you to keep the stone hidden, train your Lv. 1 Companion in the tall grass, pick up tools/supplies in town, and head north into **Route 1: Whispering Timberland** to warn **Trailwarden Bram**.
 
 ### 4. Route 1 Investigation — *Shadows on the Border* (Live in Route 1!)
 - **Talk to Trailwarden Bram (`warned_bram_r1`):** You warn Bram about Vex's ambush; he confirms dark-cloaked scouts were spotted near the northern treeline and sends you to the **NE Hunters' Camp** to see what tracks they found.

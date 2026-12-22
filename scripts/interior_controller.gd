@@ -1376,18 +1376,13 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			return Vector2(0.66, 0.52)
 
 func _build_starter_pedestals_uv() -> void:
-	var ped_stone := StandardMaterial3D.new()
-	ped_stone.albedo_color = Color(0.84, 0.80, 0.72)
-	ped_stone.albedo_texture = GameState.load_tex("res://assets/textures/tex-fieldstone.jpg")
-	ped_stone.uv1_triplanar = true
-	ped_stone.uv1_world_triplanar = true
-	ped_stone.uv1_scale = Vector3(0.65, 0.65, 0.65)
-	ped_stone.roughness = 0.86
-
+	# Sheltered young Wildkin standing naturally right on the Guildhall rug/floor (ZERO stone pillars!)
+	if GameState.starter_chosen:
+		return
 	var starters := [
-		{"id": "bramblet", "name": "Bramblet", "type": "Verdant", "uv": Vector2(0.45, 0.56), "color": Color(0.32, 0.84, 0.36)},
-		{"id": "blazeling", "name": "Blazeling", "type": "Ember", "uv": Vector2(0.53, 0.58), "color": Color(1.0, 0.45, 0.20)},
-		{"id": "finspark", "name": "Finspark", "type": "Tide", "uv": Vector2(0.61, 0.56), "color": Color(0.24, 0.78, 1.0)},
+		{"id": "bramblet", "name": "Bramblet", "type": "Verdant", "uv": Vector2(0.45, 0.585), "color": Color(0.32, 0.84, 0.36)},
+		{"id": "blazeling", "name": "Blazeling", "type": "Ember", "uv": Vector2(0.53, 0.605), "color": Color(1.0, 0.45, 0.20)},
+		{"id": "finspark", "name": "Finspark", "type": "Tide", "uv": Vector2(0.61, 0.585), "color": Color(0.24, 0.78, 1.0)},
 	]
 	for st in starters:
 		var uv: Vector2 = st["uv"]
@@ -1398,38 +1393,31 @@ func _build_starter_pedestals_uv() -> void:
 		pnode.scale = Vector3.ONE * INTERIOR_PEDESTAL_SCALE
 		_room_root.add_child(pnode)
 
-		var base := MeshInstance3D.new()
-		var cm := CylinderMesh.new(); cm.top_radius = 0.40; cm.bottom_radius = 0.50; cm.height = 0.56
-		base.mesh = cm; base.material_override = ped_stone
-		base.position = Vector3(0.0, 0.28, 0.0)
-		pnode.add_child(base)
-
-		var cap := MeshInstance3D.new()
-		var capm := CylinderMesh.new(); capm.top_radius = 0.45; capm.bottom_radius = 0.43; capm.height = 0.09
-		var capmat := StandardMaterial3D.new()
-		capmat.albedo_color = Color(0.68, 0.58, 0.40)
-		capmat.albedo_texture = GameState.load_tex("res://assets/textures/tex-fieldstone.jpg")
-		capmat.roughness = 0.80
-		cap.mesh = capm; cap.material_override = capmat
-		cap.position = Vector3(0.0, 0.58, 0.0)
-		pnode.add_child(cap)
-
-		# Subtle neutral warm pedestal rim light strictly below the stone cap (NO colored red/green/blue wash on the Wildkin!)
-		var gl := OmniLight3D.new()
-		gl.position = Vector3(0.0, 0.42, 0.35)
-		gl.light_color = Color(1.0, 0.98, 0.94)
-		gl.light_energy = 0.16
-		gl.omni_range = 1.6
-		pnode.add_child(gl)
+		# Soft grounded contact shadow right under each Wildkin's feet on the Guildhall rug!
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(0.86, 0.44)
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+		smat.albedo_color = Color(0.18, 0.14, 0.10, 0.72)
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = smat
+		ao.position = Vector3(0.0, 0.02, 0.0)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pnode.add_child(ao)
 
 		var wk_sp := Sprite3D.new()
 		var wtex := GameState.load_crisp_tex(str(GameState.SPECIES_DB[st["id"]]["sprite"]))
 		if wtex != null:
 			wk_sp.texture = wtex
-			wk_sp.pixel_size = 1.24 / maxf(1.0, float(wtex.get_height()))
+			wk_sp.pixel_size = 1.22 / maxf(1.0, float(wtex.get_height()))
 			wk_sp.centered = false
 			wk_sp.offset = Vector2(-float(wtex.get_width()) * 0.5, 0.0)
-		wk_sp.position = Vector3(0.0, 0.64, 0.0)
+		wk_sp.position = Vector3(0.0, -0.02, 0.0)
 		wk_sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 		wk_sp.shaded = false
 		wk_sp.double_sided = true
@@ -1446,16 +1434,12 @@ func _build_starter_pedestals_uv() -> void:
 		pnode.add_child(wk_sp)
 		_pedestal_nodes[st["id"]] = pnode
 
-		if not GameState.starter_chosen:
-			player.interactables.append({
-				"kind": "starter_pedestal",
-				"label": "Reach out to %s (%s)" % [st["name"], st["type"]],
-				"pos_xz": xz, "walk_xz": xz + Vector2(0.0, 1.25), "ring_xz": xz, "click_radius": 1.25,
-				"starter_data": st,
-			})
-		else:
-			# Once you bond with your starter, ALL 3 starter Wildkin leave the pedestals cleanly (yours follows you, Kael bonds his, Aldric returns the reserve!)
-			wk_sp.visible = false
+		player.interactables.append({
+			"kind": "starter_pedestal",
+			"label": "Reach out to %s (%s)" % [st["name"], st["type"]],
+			"pos_xz": xz, "walk_xz": xz + Vector2(0.0, 1.15), "ring_xz": xz, "click_radius": 1.25,
+			"starter_data": st,
+		})
 
 func _on_interactable_clicked(target: Dictionary) -> void:
 	var nkey := str(target.get("npc_key", ""))
@@ -1532,7 +1516,7 @@ func _on_interact(target: Dictionary) -> void:
 				]
 				var aldric_lines: Array[String] = [
 					"I still can't make sense of the markings on that stone, %s — it isn't in any Guild scroll I've ever seen, yet it blew Vex's Rift-Anchor clean apart." % GameState.player_name,
-					"Look at Bramblet (Verdant), Blazeling (Ember), and Finspark (Tide) — they're completely drawn to its warmth. Step up to one of them, or choose right here which partner you'd like to bond with!",
+					"Look at Bramblet (Verdant), Blazeling (Ember), and Finspark (Tide) — they're completely drawn to its warmth. Step up to one of them on the rug, or choose right here which Companion you'd like to bond with!",
 				]
 				hud.open_dialogue(
 					"Guildmaster Aldric",
@@ -1565,7 +1549,7 @@ func _on_interact(target: Dictionary) -> void:
 
 		"starter_pedestal":
 			if GameState.starter_chosen:
-				hud.show_toast("You have already bonded with your Wildkin partner!")
+				hud.show_toast("You have already bonded with your Wildkin Companion!")
 				return
 			var st: Dictionary = target["starter_data"]
 			var sp_id: String = str(st["id"])
@@ -1583,7 +1567,7 @@ func _on_interact(target: Dictionary) -> void:
 					"Healer Mira",
 					[
 						"Welcome to Sanctuary Lodge, %s! Did you hear that commotion over at the Wildbound Guildhall?" % GameState.player_name,
-						"You should check on Guildmaster Aldric across the square right away! Once you have a Wildkin partner traveling with you, bring them back here anytime and I'll heal your party for free.",
+						"You should check on Guildmaster Aldric across the square right away! Once you have a Wildkin Companion traveling with you, bring them back here anytime and I'll heal your party for free.",
 					],
 					"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
 				)
@@ -1654,13 +1638,11 @@ func _face_interior_npc_toward_player(npc_id: String) -> void:
 func _complete_bonding(sp_id: String) -> void:
 	AudioManager.capture_success()
 	GameState.choose_starter(sp_id)
-	# Hide ALL 3 starter Wildkin sprites from the pedestals right away so unchosen starters disappear cleanly!
+	# Hide ALL 3 floor Wildkin & their contact shadows right away once bonded!
 	for key_sp in _pedestal_nodes.keys():
 		var pn: Node3D = _pedestal_nodes[key_sp]
 		if pn != null and is_instance_valid(pn):
-			for c in pn.get_children():
-				if c is Sprite3D:
-					c.visible = false
+			pn.visible = false
 	var kept: Array[Dictionary] = []
 	for it in player.interactables:
 		if str(it.get("kind", "")) != "starter_pedestal" and str(it.get("kind", "")) != "rival_kael":
@@ -1855,11 +1837,11 @@ func _process(delta: float) -> void:
 			gm.scale = Vector3(sc, sc * (1.0 + sin(t * 10.2 + ph) * 0.06), 1.0)
 			gmat.albedo_color.a = clampf(0.38 + flick * 0.32, 0.22, 0.56)
 
-	# Clean, razor-sharp gentle idle hop for Starter Wildkin perched on Guildhall pedestals (ZERO Z-tilt or squash smear!)
+	# Clean, razor-sharp gentle idle hop for sheltered Wildkin standing on the Guildhall rug (ZERO Z-tilt or squash smear!)
 	var ped_i := 0
 	for sp_id in _pedestal_nodes.keys():
 		var pn: Node3D = _pedestal_nodes[sp_id]
-		if pn != null and is_instance_valid(pn):
+		if pn != null and is_instance_valid(pn) and pn.visible:
 			for c in pn.get_children():
 				if c is Sprite3D and c.visible:
 					var ph_p := float(ped_i) * 1.9
@@ -1868,7 +1850,7 @@ func _process(delta: float) -> void:
 					if hop_c < 0.34:
 						var u_h := hop_c / 0.34
 						hop_y = sin(u_h * PI) * 0.11
-					c.position.y = 0.64 + hop_y
+					c.position.y = -0.02 + hop_y
 					c.scale = Vector3.ONE
 					c.rotation_degrees.z = 0.0
 		ped_i += 1
