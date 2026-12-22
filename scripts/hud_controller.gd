@@ -173,9 +173,12 @@ var _battle_prism_state: String = "none" # "none" | "shaking" | "caught"
 var _battle_anim_t: float = 0.0
 var _battle_p_lunge: float = 0.0
 var _battle_e_lunge: float = 0.0
+var _battle_p_cast_col: Color = Color(1.0, 1.0, 1.0)
+var _battle_e_cast_col: Color = Color(1.0, 1.0, 1.0)
 var _battle_p_hit: float = 0.0
 var _battle_e_hit: float = 0.0
 var _battle_shake_t: float = 0.0
+var _battle_shake_amp: float = 7.0
 var _battle_arena_stage: Control
 var _battle_vs_label: Label
 var _battle_player_portrait: TextureRect
@@ -5644,13 +5647,16 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 	var res := GameState.compute_wildkin_damage(attacker, defender, m_dict, atk_s, def_s, false)
 
 	_battle_log.text = "%s used %s!" % [atk_name, mv_name]
+	var cast_elem_col := BattleVfxOverlay.element_color(mv_type)
 	if is_player:
 		_battle_p_lunge = 1.0
+		_battle_p_cast_col = cast_elem_col
 	else:
 		_battle_e_lunge = 1.0
+		_battle_e_cast_col = cast_elem_col
 	AudioManager.move_cast(vfx_type)
 	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, to_pt, false, 0.58)
+		_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, to_pt, false, 0.64)
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.28).timeout
 	if not _battle_active: return true
@@ -5667,14 +5673,16 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 	var is_crit := bool(res["is_crit"])
 
 	defender["hp"] = maxi(0, int(defender["hp"]) - dmg)
+	if _battle_vfx_overlay != null:
+		_battle_vfx_overlay.trigger_impact_burst(to_pt, mv_type, vfx_type, is_crit, eff > 1.1)
 	if is_player:
 		_battle_e_hit = 1.0
-		if eff > 1.1 or is_crit:
-			_battle_shake_t = 0.28
+		_battle_shake_t = 0.34 if (eff > 1.1 or is_crit) else 0.16
+		_battle_shake_amp = 13.0 if (eff > 1.1 or is_crit) else 6.0
 	else:
 		_battle_p_hit = 1.0
-		if eff > 1.1 or is_crit:
-			_battle_shake_t = 0.24
+		_battle_shake_t = 0.30 if (eff > 1.1 or is_crit) else 0.14
+		_battle_shake_amp = 11.0 if (eff > 1.1 or is_crit) else 5.5
 
 	AudioManager.hit(eff > 1.1 or is_crit, vfx_type)
 	var vfx_txt := "-%d SUPER!" % dmg if eff > 1.1 else ("-%d CRIT!" % dmg if is_crit else "-%d" % dmg)
@@ -6302,23 +6310,52 @@ func _process(delta: float) -> void:
 		var bob_p := sin(_battle_anim_t * 3.1) * 5.0
 		var bob_e := sin(_battle_anim_t * 3.1 + 1.4) * 5.0
 		if _battle_p_lunge > 0.0:
-			_battle_p_lunge = maxf(0.0, _battle_p_lunge - delta * 4.2)
+			_battle_p_lunge = maxf(0.0, _battle_p_lunge - delta * 3.4)
 		if _battle_e_lunge > 0.0:
-			_battle_e_lunge = maxf(0.0, _battle_e_lunge - delta * 4.2)
+			_battle_e_lunge = maxf(0.0, _battle_e_lunge - delta * 3.4)
 		if _battle_p_hit > 0.0:
-			_battle_p_hit = maxf(0.0, _battle_p_hit - delta * 3.5)
+			_battle_p_hit = maxf(0.0, _battle_p_hit - delta * 3.2)
 		if _battle_e_hit > 0.0:
-			_battle_e_hit = maxf(0.0, _battle_e_hit - delta * 3.5)
-		var p_dx := sin(_battle_p_lunge * PI) * 44.0 + sin(_battle_p_hit * PI * 6.0) * 8.0 * _battle_p_hit
-		var e_dx := -sin(_battle_e_lunge * PI) * 44.0 + sin(_battle_e_hit * PI * 6.0) * 8.0 * _battle_e_hit
-		_battle_player_sprite.position = Vector2(p_dx, bob_p)
-		_battle_enemy_sprite.position = Vector2(e_dx, bob_e)
-		if _battle_p_hit > 0.05:
-			_battle_player_sprite.modulate = Color(1.0, 0.55, 0.55, 1.0)
+			_battle_e_hit = maxf(0.0, _battle_e_hit - delta * 3.2)
+		# Crisp JRPG anticipation wind-up -> dynamic forward lunge arc & knockback recoil!
+		var p_lunge_x := 0.0
+		var p_lunge_y := 0.0
+		if _battle_p_lunge > 0.84:
+			p_lunge_x = -16.0 * ((_battle_p_lunge - 0.84) / 0.16)
+		elif _battle_p_lunge > 0.0:
+			var lu := _battle_p_lunge / 0.84
+			p_lunge_x = sin(lu * PI) * 78.0
+			p_lunge_y = -sin(lu * PI) * 18.0
+		var e_lunge_x := 0.0
+		var e_lunge_y := 0.0
+		if _battle_e_lunge > 0.84:
+			e_lunge_x = 16.0 * ((_battle_e_lunge - 0.84) / 0.16)
+		elif _battle_e_lunge > 0.0:
+			var lu := _battle_e_lunge / 0.84
+			e_lunge_x = -sin(lu * PI) * 78.0
+			e_lunge_y = -sin(lu * PI) * 18.0
+		var p_dx := p_lunge_x - _battle_p_hit * 24.0 + sin(_battle_p_hit * PI * 7.0) * 10.0 * _battle_p_hit
+		var e_dx := e_lunge_x + _battle_e_hit * 24.0 + sin(_battle_e_hit * PI * 7.0) * 10.0 * _battle_e_hit
+		_battle_player_sprite.position = Vector2(p_dx, bob_p + p_lunge_y)
+		_battle_enemy_sprite.position = Vector2(e_dx, bob_e + e_lunge_y)
+		_battle_player_sprite.rotation_degrees = sin(_battle_p_lunge * PI) * 6.5 - _battle_p_hit * 8.5
+		_battle_enemy_sprite.rotation_degrees = -sin(_battle_e_lunge * PI) * 6.5 + _battle_e_hit * 8.5
+		if _battle_p_hit > 0.68:
+			_battle_player_sprite.modulate = Color(2.6, 2.6, 2.8, 1.0)
+		elif _battle_p_hit > 0.05:
+			_battle_player_sprite.modulate = Color(1.0, 0.50, 0.48, 1.0)
+		elif _battle_p_lunge > 0.35:
+			var glow_k := sin(((_battle_p_lunge - 0.35) / 0.65) * PI) * 0.55
+			_battle_player_sprite.modulate = Color(1.0 + _battle_p_cast_col.r * glow_k, 1.0 + _battle_p_cast_col.g * glow_k, 1.0 + _battle_p_cast_col.b * glow_k, 1.0)
 		else:
 			_battle_player_sprite.modulate = Color(1, 1, 1, 1)
-		if _battle_e_hit > 0.05:
-			_battle_enemy_sprite.modulate = Color(1.0, 0.55, 0.55, 1.0)
+		if _battle_e_hit > 0.68:
+			_battle_enemy_sprite.modulate = Color(2.6, 2.6, 2.8, 1.0)
+		elif _battle_e_hit > 0.05:
+			_battle_enemy_sprite.modulate = Color(1.0, 0.50, 0.48, 1.0)
+		elif _battle_e_lunge > 0.35 and int(_battle_enemy.get("hp", 1)) > 0:
+			var glow_k := sin(((_battle_e_lunge - 0.35) / 0.65) * PI) * 0.55
+			_battle_enemy_sprite.modulate = Color(1.0 + _battle_e_cast_col.r * glow_k, 1.0 + _battle_e_cast_col.g * glow_k, 1.0 + _battle_e_cast_col.b * glow_k, 1.0)
 		elif int(_battle_enemy.get("hp", 1)) > 0:
 			_battle_enemy_sprite.modulate = Color(1, 1, 1, 1)
 		if _battle_enemy_prism_box.visible:
@@ -6328,7 +6365,8 @@ func _process(delta: float) -> void:
 				_battle_enemy_prism_icon.rotation_degrees = 0.0
 		if _battle_shake_t > 0.0:
 			_battle_shake_t = maxf(0.0, _battle_shake_t - delta)
-			_battle_arena_stage.position = Vector2(sin(_battle_anim_t * 62.0) * 7.0 * (_battle_shake_t / 0.26), cos(_battle_anim_t * 54.0) * 4.0 * (_battle_shake_t / 0.26))
+			var shk := clampf(_battle_shake_t / 0.28, 0.0, 1.2)
+			_battle_arena_stage.position = Vector2(sin(_battle_anim_t * 68.0) * _battle_shake_amp * shk, cos(_battle_anim_t * 58.0) * (_battle_shake_amp * 0.62) * shk)
 		else:
 			_battle_arena_stage.position = Vector2.ZERO
 

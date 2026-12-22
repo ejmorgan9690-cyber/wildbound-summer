@@ -7,10 +7,132 @@ class_name BattleVfxOverlay
 # directly across the side-by-side JRPG BattleView arena!
 
 var _effects: Array[Dictionary] = []
+var _particles: Array[Dictionary] = []
+var _glow_layer: Control = null
+var _screen_flash_col: Color = Color(0, 0, 0, 0)
+var _screen_flash_t: float = 0.0
+var _screen_flash_dur: float = 0.35
+
+static var _tex_glow: ImageTexture = null
+static var _tex_star: ImageTexture = null
+static var _tex_flame: ImageTexture = null
+static var _tex_slash: ImageTexture = null
+static var _tex_ring: ImageTexture = null
+static var _tex_leaf: ImageTexture = null
+static var _tex_drop: ImageTexture = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ensure_vfx_textures()
+	_glow_layer = Control.new()
+	_glow_layer.name = "AdditiveGlowLayer"
+	_glow_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glow_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var amat := CanvasItemMaterial.new()
+	amat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow_layer.material = amat
+	_glow_layer.draw.connect(_draw_additive_layer)
+	add_child(_glow_layer)
+
+static func _ensure_vfx_textures() -> void:
+	if _tex_glow != null:
+		return
+	# 1. Soft Quadratic Radiant Bloom Orb (64x64)
+	var ig := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in range(64):
+		for x in range(64):
+			var dx := (float(x) - 31.5) / 31.5
+			var dy := (float(y) - 31.5) / 31.5
+			var d := sqrt(dx * dx + dy * dy)
+			var a := pow(clampf(1.0 - d, 0.0, 1.0), 2.15)
+			var core := pow(clampf(1.0 - d * 1.65, 0.0, 1.0), 2.0) * 0.55
+			ig.set_pixel(x, y, Color(1.0, 1.0, 1.0, clampf(a + core, 0.0, 1.0)))
+	_tex_glow = ImageTexture.create_from_image(ig)
+
+	# 2. Crisp 4-Point Anime Lens-Flare Star (64x64)
+	var ist := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in range(64):
+		for x in range(64):
+			var dx := absf((float(x) - 31.5) / 31.5)
+			var dy := absf((float(y) - 31.5) / 31.5)
+			var d := sqrt(dx * dx + dy * dy)
+			var ray_h := pow(clampf(1.0 - dx, 0.0, 1.0), 1.6) * pow(clampf(1.0 - dy * 7.5, 0.0, 1.0), 1.8)
+			var ray_v := pow(clampf(1.0 - dy, 0.0, 1.0), 1.6) * pow(clampf(1.0 - dx * 7.5, 0.0, 1.0), 1.8)
+			var diag := pow(clampf(1.0 - d * 1.45, 0.0, 1.0), 2.4) * 0.85
+			var a := clampf(maxf(maxf(ray_h, ray_v), diag), 0.0, 1.0)
+			ist.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	_tex_star = ImageTexture.create_from_image(ist)
+
+	# 3. Feathered Painterly Flame / Wisp Tongue pointing RIGHT (+X) (64x64)
+	var ifl := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in range(64):
+		for x in range(64):
+			var nx := (float(x) - 31.5) / 31.5 # -1 left tail -> +1 right tip
+			var ny := (float(y) - 31.5) / 31.5
+			var width_at_x := clampf(0.58 * sin(clampf((nx + 1.0) * 0.5, 0.0, 1.0) * PI), 0.02, 0.65)
+			if nx > 0.0:
+				width_at_x *= (1.0 - nx * 0.45)
+			var wisp := sin(nx * 5.2) * 0.08
+			var ey := absf(ny - wisp) / maxf(0.05, width_at_x)
+			var ex := absf(nx - 0.12) / 0.88
+			var d := sqrt(ex * ex * 0.72 + ey * ey)
+			var a := pow(clampf(1.0 - d, 0.0, 1.0), 1.55)
+			var hot := clampf(1.0 - sqrt((nx - 0.28) * (nx - 0.28) + ny * ny) * 1.75, 0.0, 1.0)
+			ifl.set_pixel(x, y, Color(1.0, lerpf(0.68, 1.0, hot), lerpf(0.28, 0.96, hot * hot), a))
+	_tex_flame = ImageTexture.create_from_image(ifl)
+
+	# 4. Luminous Razor Crescent Slash Arc (96x96)
+	var isl := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+	for y in range(96):
+		for x in range(96):
+			var nx := (float(x) - 47.5) / 47.5
+			var ny := (float(y) - 47.5) / 47.5
+			var r := sqrt(nx * nx + ny * ny)
+			var ang := atan2(ny, nx)
+			var arc_env := clampf(1.0 - absf(ang) / 1.45, 0.0, 1.0)
+			var thick := 0.16 * pow(arc_env, 0.75)
+			var band := clampf(1.0 - absf(r - 0.72) / maxf(0.015, thick), 0.0, 1.0)
+			var a := pow(band, 1.4) * pow(arc_env, 0.8)
+			isl.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	_tex_slash = ImageTexture.create_from_image(isl)
+
+	# 5. Soft Feathered Shockwave Ring (96x96)
+	var ir := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+	for y in range(96):
+		for x in range(96):
+			var nx := (float(x) - 47.5) / 47.5
+			var ny := (float(y) - 47.5) / 47.5
+			var r := sqrt(nx * nx + ny * ny)
+			var band := clampf(1.0 - absf(r - 0.78) / 0.16, 0.0, 1.0)
+			ir.set_pixel(x, y, Color(1.0, 1.0, 1.0, pow(band, 1.8)))
+	_tex_ring = ImageTexture.create_from_image(ir)
+
+	# 6. Pointed Painterly Leaf / Petal Stamp (48x48)
+	var ilf := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	for y in range(48):
+		for x in range(48):
+			var nx := (float(x) - 23.5) / 23.5
+			var ny := (float(y) - 23.5) / 23.5
+			var env := clampf(1.0 - nx * nx, 0.0, 1.0)
+			var ly := absf(ny) / maxf(0.04, 0.46 * env)
+			var a := clampf((1.0 - ly) * 2.2, 0.0, 1.0) * clampf((1.0 - absf(nx)) * 3.0, 0.0, 1.0)
+			var vein := 1.0 - clampf(absf(ny) * 14.0, 0.0, 1.0) * 0.22
+			ilf.set_pixel(x, y, Color(vein, 1.0, vein * 0.92, a))
+	_tex_leaf = ImageTexture.create_from_image(ilf)
+
+	# 7. Glossy Water Splash Droplet (48x48)
+	var idr := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	for y in range(48):
+		for x in range(48):
+			var nx := (float(x) - 23.5) / 23.5
+			var ny := (float(y) - 23.5) / 23.5
+			var w_x := clampf(0.46 * (1.0 - nx * 0.55), 0.04, 0.60)
+			var d := sqrt((nx * 0.85) * (nx * 0.85) + (ny / w_x) * (ny / w_x))
+			var a := pow(clampf(1.0 - d, 0.0, 1.0), 1.35)
+			var spec := clampf(1.0 - sqrt((nx + 0.15) * (nx + 0.15) + (ny + 0.18) * (ny + 0.18)) * 3.0, 0.0, 1.0)
+			idr.set_pixel(x, y, Color(lerpf(0.75, 1.0, spec), lerpf(0.92, 1.0, spec), 1.0, a))
+	_tex_drop = ImageTexture.create_from_image(idr)
 
 static func resolve_move_vfx(move_name: String, move_type: String, explicit_vfx: String = "") -> String:
 	if not explicit_vfx.is_empty():
@@ -81,18 +203,114 @@ static func element_color(move_type: String) -> Color:
 		"Shadow": return Color(0.64, 0.34, 0.92)
 		_: return Color(0.98, 0.88, 0.62)
 
-func play_move(vfx_type: String, move_type: String, from_pos: Vector2, to_pos: Vector2, supercharged: bool = false, duration: float = 0.58) -> void:
-	_effects.append({
+func play_move(vfx_type: String, move_type: String, from_pos: Vector2, to_pos: Vector2, supercharged: bool = false, duration: float = 0.62) -> void:
+	var col := element_color(move_type)
+	var fx := {
 		"vfx": vfx_type,
-		"col": element_color(move_type),
+		"col": col,
+		"move_type": move_type,
 		"from": from_pos,
 		"to": to_pos,
 		"t": 0.0,
 		"dur": duration,
 		"surge": supercharged,
 		"seed": randi() % 997,
-	})
+		"impact_spawned": false,
+	}
+	_effects.append(fx)
+	# Atmospheric subtle elemental screen flash for dramatic Spirit/Ultimate/Elemental moves!
+	if vfx_type in ["supernova", "maelstrom", "worldbloom", "eruption", "meteor", "inferno_vortex", "tsunami", "aether_nova", "sky_plunge", "crystal_snap"]:
+		_screen_flash_col = col
+		_screen_flash_t = 0.0
+		_screen_flash_dur = 0.52
+	elif move_type != "Normal":
+		_screen_flash_col = col
+		_screen_flash_t = 0.0
+		_screen_flash_dur = 0.26
+	# Spawn immediate cast-origin burst particles + projectile trail particles!
+	_spawn_cast_particles(vfx_type, move_type, from_pos, to_pos, col, supercharged)
 	queue_redraw()
+	if _glow_layer != null:
+		_glow_layer.queue_redraw()
+
+func trigger_impact_burst(pos: Vector2, move_type: String, vfx_type: String, is_crit: bool = false, is_super: bool = false) -> void:
+	var col := element_color(move_type)
+	var count := 28 if (is_crit or is_super) else 18
+	var p_kind := _particle_kind_for(vfx_type, move_type)
+	# Expanding shockwave ring + bright lens-flare star on impact!
+	_particles.append({
+		"kind": "ring", "pos": pos, "vel": Vector2.ZERO, "grav": 0.0, "drag": 1.0,
+		"rot": 0.0, "vrot": 0.0, "sz0": 26.0, "sz1": 168.0 if (is_crit or is_super) else 124.0,
+		"col": Color(1.0, 0.94, 0.62) if is_crit else col, "t": 0.0, "dur": 0.34,
+	})
+	_particles.append({
+		"kind": "star", "pos": pos, "vel": Vector2.ZERO, "grav": 0.0, "drag": 1.0,
+		"rot": randf() * PI, "vrot": 2.4, "sz0": 135.0 if (is_crit or is_super) else 94.0, "sz1": 18.0,
+		"col": Color(1.0, 0.96, 0.78), "t": 0.0, "dur": 0.28,
+	})
+	if is_crit or is_super:
+		_screen_flash_col = Color(1.0, 0.90, 0.42) if is_crit else col
+		_screen_flash_t = 0.0
+		_screen_flash_dur = 0.28
+	for i in range(count):
+		var ang := randf() * TAU
+		var spd := randf_range(120.0, 440.0 if (is_crit or is_super) else 320.0)
+		var sz := randf_range(16.0, 42.0 if (is_crit or is_super) else 32.0)
+		_particles.append({
+			"kind": p_kind if (i % 3 != 0) else "star",
+			"pos": pos + Vector2(randf_range(-16, 16), randf_range(-16, 16)),
+			"vel": Vector2(cos(ang), sin(ang)) * spd,
+			"grav": 240.0 if p_kind in ["drop", "leaf"] else -45.0,
+			"drag": 0.92,
+			"rot": ang, "vrot": randf_range(-6.0, 6.0),
+			"sz0": sz, "sz1": sz * 0.18,
+			"col": col.lerp(Color(1.0, 0.98, 0.86), randf() * 0.45),
+			"t": 0.0, "dur": randf_range(0.28, 0.56),
+		})
+	queue_redraw()
+	if _glow_layer != null:
+		_glow_layer.queue_redraw()
+
+func _particle_kind_for(vfx_type: String, move_type: String) -> String:
+	if vfx_type in ["burst", "cinder_wisp", "ember_bite", "ember_dash", "eruption", "supernova", "meteor", "inferno_vortex", "overdrive"] or move_type == "Ember":
+		return "flame"
+	if vfx_type in ["wave", "aqua_jet", "vortex", "maelstrom", "tsunami", "dew_trail", "tide_barrier"] or move_type == "Tide":
+		return "drop"
+	if vfx_type in ["leaf", "thorn_barrage", "worldbloom", "root_ward", "root_snare", "pollen_drift", "spore", "lullaby"] or move_type == "Verdant":
+		return "leaf"
+	if vfx_type in ["slash", "crystal_snap", "gale_cutter", "sky_plunge"]:
+		return "slash"
+	return "star"
+
+func _spawn_cast_particles(vfx_type: String, move_type: String, a: Vector2, b: Vector2, col: Color, surge: bool) -> void:
+	var dir := (b - a).normalized()
+	if dir.length() < 0.01:
+		dir = Vector2.RIGHT
+	var perp := Vector2(-dir.y, dir.x)
+	var p_kind := _particle_kind_for(vfx_type, move_type)
+	# Cast aura ring around attacker!
+	_particles.append({
+		"kind": "ring", "pos": a, "vel": Vector2.ZERO, "grav": 0.0, "drag": 1.0,
+		"rot": 0.0, "vrot": 0.0, "sz0": 24.0, "sz1": 115.0 if surge else 86.0,
+		"col": col, "t": 0.0, "dur": 0.30,
+	})
+	var n := 22 if surge else 14
+	for i in range(n):
+		var spread := randf_range(-0.55, 0.55)
+		var vdir := dir.rotated(spread)
+		var spd := randf_range(140.0, 420.0)
+		var sz := randf_range(18.0, 44.0)
+		_particles.append({
+			"kind": p_kind,
+			"pos": a + perp * randf_range(-24.0, 24.0) + Vector2(0.0, randf_range(-16.0, 16.0)),
+			"vel": vdir * spd,
+			"grav": 180.0 if p_kind == "drop" else (-55.0 if p_kind == "flame" else 30.0),
+			"drag": 0.94,
+			"rot": atan2(vdir.y, vdir.x), "vrot": randf_range(-4.5, 4.5) if p_kind == "leaf" else 0.0,
+			"sz0": sz, "sz1": sz * 0.25,
+			"col": col.lerp(Color(1.0, 0.96, 0.80), randf() * 0.35),
+			"t": 0.0, "dur": randf_range(0.32, 0.58),
+		})
 
 func play_prism_throw(from_pos: Vector2, to_pos: Vector2, duration: float = 0.48) -> void:
 	_effects.append({
@@ -109,18 +327,152 @@ func play_prism_throw(from_pos: Vector2, to_pos: Vector2, duration: float = 0.48
 
 func clear_all() -> void:
 	_effects.clear()
+	_particles.clear()
+	_screen_flash_t = _screen_flash_dur
 	queue_redraw()
+	if _glow_layer != null:
+		_glow_layer.queue_redraw()
 
 func _process(delta: float) -> void:
-	if _effects.is_empty():
+	var dirty := false
+	if _screen_flash_t < _screen_flash_dur:
+		_screen_flash_t = minf(_screen_flash_dur, _screen_flash_t + delta)
+		dirty = true
+	if not _effects.is_empty():
+		var kept: Array[Dictionary] = []
+		for fx in _effects:
+			fx["t"] = float(fx["t"]) + delta
+			var p := clampf(float(fx["t"]) / maxf(0.01, float(fx["dur"])), 0.0, 1.0)
+			if p >= 0.44 and not bool(fx.get("impact_spawned", false)):
+				fx["impact_spawned"] = true
+				var dest: Vector2 = fx["to"]
+				var mtype := str(fx.get("move_type", "Normal"))
+				var vtype := str(fx.get("vfx", "impact"))
+				if vtype != "prism_throw":
+					trigger_impact_burst(dest, mtype, vtype, false, bool(fx.get("surge", false)))
+			if float(fx["t"]) < float(fx["dur"]):
+				kept.append(fx)
+		_effects = kept
+		dirty = true
+	if not _particles.is_empty():
+		var p_kept: Array[Dictionary] = []
+		for pt in _particles:
+			pt["t"] = float(pt["t"]) + delta
+			if float(pt["t"]) < float(pt["dur"]):
+				var vel: Vector2 = pt["vel"]
+				vel.y += float(pt["grav"]) * delta
+				vel *= pow(float(pt["drag"]), delta * 60.0)
+				pt["vel"] = vel
+				pt["pos"] = (pt["pos"] as Vector2) + vel * delta
+				var vr := float(pt["vrot"])
+				if absf(vr) > 0.01:
+					pt["rot"] = float(pt["rot"]) + vr * delta
+				elif vel.length() > 12.0:
+					pt["rot"] = atan2(vel.y, vel.x)
+				p_kept.append(pt)
+		_particles = p_kept
+		dirty = true
+	if dirty:
+		queue_redraw()
+		if _glow_layer != null:
+			_glow_layer.queue_redraw()
+
+func _draw_tex_centered(canvas: Control, tex: Texture2D, pos: Vector2, size_px: float, rot: float, col: Color, stretch_x: float = 1.0) -> void:
+	if tex == null or col.a <= 0.005:
 		return
-	var kept: Array[Dictionary] = []
+	var hs := size_px * 0.5
+	canvas.draw_set_transform(pos, rot, Vector2(stretch_x, 1.0))
+	canvas.draw_texture_rect(tex, Rect2(-hs, -hs, size_px, size_px), false, col)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_additive_layer() -> void:
+	if _glow_layer == null:
+		return
+	# 1. Atmospheric elemental wash during big casts / impacts!
+	if _screen_flash_t < _screen_flash_dur:
+		var fp := _screen_flash_t / maxf(0.01, _screen_flash_dur)
+		var fa := sin(fp * PI) * 0.16
+		_glow_layer.draw_rect(Rect2(Vector2.ZERO, size), Color(_screen_flash_col.r, _screen_flash_col.g, _screen_flash_col.b, fa), true)
+
+	# 2. Luminous additive glow halos, flame plumes, crescent slashes & star flares per active move!
 	for fx in _effects:
-		fx["t"] = float(fx["t"]) + delta
-		if float(fx["t"]) < float(fx["dur"]):
-			kept.append(fx)
-	_effects = kept
-	queue_redraw()
+		var p := clampf(float(fx["t"]) / maxf(0.01, float(fx["dur"])), 0.0, 1.0)
+		var vfx := str(fx["vfx"])
+		var col: Color = fx["col"]
+		var a: Vector2 = fx["from"]
+		var b: Vector2 = fx["to"]
+		var dir := (b - a).normalized()
+		if dir.length() < 0.01:
+			dir = Vector2.RIGHT
+		var ang := atan2(dir.y, dir.x)
+		var alpha := sin(p * PI)
+		if vfx == "prism_throw":
+			continue
+
+		# Cast-origin radiant glow pulse
+		if p < 0.55:
+			var ca := sin((p / 0.55) * PI)
+			_draw_tex_centered(_glow_layer, _tex_glow, a, 128.0 + p * 60.0, 0.0, Color(col.r, col.g, col.b, ca * 0.55))
+
+		# High-impact painterly additive blooms for projectiles & slashes!
+		if vfx in ["cinder_wisp", "burst", "ember_dash", "eruption", "supernova", "meteor", "inferno_vortex"]:
+			var u := clampf(p / 0.62, 0.0, 1.0)
+			var head := a.lerp(b, u)
+			_draw_tex_centered(_glow_layer, _tex_glow, head, 130.0 if vfx in ["supernova", "inferno_vortex"] else 92.0, 0.0, Color(1.0, 0.52, 0.14, alpha * 0.75))
+			_draw_tex_centered(_glow_layer, _tex_flame, head, 96.0, ang, Color(1.0, 0.88, 0.42, alpha * 0.92), 1.45)
+			if p > 0.36:
+				var iu := clampf((p - 0.36) / 0.64, 0.0, 1.0)
+				_draw_tex_centered(_glow_layer, _tex_glow, b, 150.0 + iu * 120.0, 0.0, Color(1.0, 0.46, 0.12, (1.0 - iu) * 0.80))
+				_draw_tex_centered(_glow_layer, _tex_star, b, 110.0 + iu * 40.0, iu * 2.5, Color(1.0, 0.94, 0.65, (1.0 - iu) * 0.92))
+		elif vfx in ["slash", "gale_cutter", "crystal_snap"]:
+			var su := clampf((p - 0.15) / 0.72, 0.0, 1.0)
+			if su > 0.0:
+				var sa := sin(su * PI)
+				_draw_tex_centered(_glow_layer, _tex_slash, b, 168.0, -0.65 + su * 1.1, Color(col.r, col.g, col.b, sa * 0.95), 1.25)
+				_draw_tex_centered(_glow_layer, _tex_slash, b, 142.0, 2.35 - su * 1.1, Color(1.0, 0.98, 0.92, sa * 0.88), 1.15)
+				_draw_tex_centered(_glow_layer, _tex_glow, b, 145.0, 0.0, Color(col.r, col.g, col.b, sa * 0.58))
+		elif vfx in ["wave", "aqua_jet", "vortex", "maelstrom", "tsunami", "dew_trail"]:
+			var u := clampf(p / 0.64, 0.0, 1.0)
+			var head := a.lerp(b, u)
+			_draw_tex_centered(_glow_layer, _tex_glow, head, 108.0, 0.0, Color(0.20, 0.82, 1.0, alpha * 0.68))
+			_draw_tex_centered(_glow_layer, _tex_drop, head, 78.0, ang, Color(0.75, 0.96, 1.0, alpha * 0.92), 1.55)
+			if p > 0.38:
+				var iu := clampf((p - 0.38) / 0.62, 0.0, 1.0)
+				_draw_tex_centered(_glow_layer, _tex_ring, b, 50.0 + iu * 165.0, 0.0, Color(0.38, 0.90, 1.0, (1.0 - iu) * 0.88))
+		elif vfx in ["beam", "aether_nova", "prism_shroud", "worldbloom"]:
+			var mid := a.lerp(b, 0.5)
+			_draw_tex_centered(_glow_layer, _tex_glow, mid, 140.0, ang, Color(col.r, col.g, col.b, alpha * 0.55), 2.4)
+			_draw_tex_centered(_glow_layer, _tex_star, b, 128.0 + p * 54.0, p * 4.0, Color(1.0, 0.95, 1.0, alpha * 0.92))
+		else:
+			if p > 0.34:
+				var iu := clampf((p - 0.34) / 0.66, 0.0, 1.0)
+				_draw_tex_centered(_glow_layer, _tex_glow, b, 118.0 + iu * 74.0, 0.0, Color(col.r, col.g, col.b, (1.0 - iu) * 0.62))
+
+	# 3. Real 60 FPS Additive Physics Particles!
+	for pt in _particles:
+		var u := clampf(float(pt["t"]) / maxf(0.01, float(pt["dur"])), 0.0, 1.0)
+		var fade := sin(u * PI) if u < 0.25 else (1.0 - u)
+		var sz := lerpf(float(pt["sz0"]), float(pt["sz1"]), u)
+		var col: Color = pt["col"]
+		var draw_col := Color(col.r, col.g, col.b, clampf(fade * 0.95, 0.0, 1.0))
+		var kind := str(pt["kind"])
+		var pos: Vector2 = pt["pos"]
+		var rot := float(pt["rot"])
+		match kind:
+			"flame":
+				_draw_tex_centered(_glow_layer, _tex_flame, pos, sz, rot, draw_col, 1.35)
+			"star":
+				_draw_tex_centered(_glow_layer, _tex_star, pos, sz, rot, draw_col, 1.0)
+			"slash":
+				_draw_tex_centered(_glow_layer, _tex_slash, pos, sz, rot, draw_col, 1.2)
+			"ring":
+				_draw_tex_centered(_glow_layer, _tex_ring, pos, sz, 0.0, draw_col, 1.0)
+			"leaf":
+				_draw_tex_centered(_glow_layer, _tex_leaf, pos, sz, rot, draw_col, 1.15)
+			"drop":
+				_draw_tex_centered(_glow_layer, _tex_drop, pos, sz, rot, draw_col, 1.35)
+			_:
+				_draw_tex_centered(_glow_layer, _tex_glow, pos, sz, 0.0, draw_col, 1.0)
 
 func _draw() -> void:
 	for fx in _effects:
@@ -803,25 +1155,32 @@ func _draw_root_ward(a: Vector2, p: float) -> void:
 
 func _draw_ember_dash(a: Vector2, b: Vector2, p: float) -> void:
 	var u := clampf(p / 0.48, 0.0, 1.0)
-	var pos := a.lerp(b, u)
+	var dir := (b - a).normalized()
+	var ang := atan2(dir.y, dir.x)
 	var fade := 1.0 - maxf(0.0, (p - 0.48) / 0.52)
 	for i in range(6):
-		var tu := maxf(0.0, u - float(i) * 0.06)
+		var tu := maxf(0.0, u - float(i) * 0.055)
 		var tp := a.lerp(b, tu)
-		draw_circle(tp, 20.0 - float(i) * 2.6, Color(1.0, 0.46 + float(i) * 0.06, 0.12, fade * (0.78 - float(i) * 0.11)))
+		var sz := 66.0 - float(i) * 8.0
+		_draw_tex_centered(self, _tex_flame, tp, sz, ang, Color(1.0, 0.46 + float(i) * 0.07, 0.14, fade * (0.86 - float(i) * 0.11)), 1.55)
 	if p >= 0.44:
 		var iu := (p - 0.44) / 0.56
-		draw_arc(b, 18.0 + iu * 82.0, 0.0, TAU, 26, Color(1.0, 0.56, 0.16, (1.0 - iu) * 0.94), 6.0, true)
+		_draw_tex_centered(self, _tex_ring, b, 42.0 + iu * 140.0, 0.0, Color(1.0, 0.56, 0.16, (1.0 - iu) * 0.90))
 
 func _draw_aqua_jet(a: Vector2, b: Vector2, p: float) -> void:
-	var u := clampf(p / 0.46, 0.0, 1.0)
-	var pos := a.lerp(b, u)
-	var fade := 1.0 - maxf(0.0, (p - 0.46) / 0.54)
-	draw_line(a.lerp(b, maxf(0.0, u - 0.35)), pos, Color(0.24, 0.80, 1.0, fade * 0.85), 18.0, true)
-	draw_line(a.lerp(b, maxf(0.0, u - 0.25)), pos, Color(0.92, 0.99, 1.0, fade * 0.96), 7.0, true)
+	var u := clampf(p / 0.48, 0.0, 1.0)
+	var dir := (b - a).normalized()
+	var ang := atan2(dir.y, dir.x)
+	var fade := 1.0 - maxf(0.0, (p - 0.48) / 0.52)
+	for i in range(7):
+		var tu := maxf(0.0, u - float(i) * 0.055)
+		var tp := a.lerp(b, tu) + Vector2(0.0, sin(float(i) * 1.6 + p * 18.0) * 6.0)
+		var sz := 62.0 - float(i) * 6.5
+		_draw_tex_centered(self, _tex_drop, tp, sz, ang, Color(0.24, 0.84, 1.0, fade * (0.88 - float(i) * 0.10)), 1.75)
+		_draw_tex_centered(self, _tex_glow, tp, sz * 0.72, 0.0, Color(0.88, 0.99, 1.0, fade * (0.62 - float(i) * 0.07)))
 	if p >= 0.42:
 		var iu := (p - 0.42) / 0.58
-		draw_arc(b, 16.0 + iu * 84.0, 0.0, TAU, 24, Color(0.42, 0.90, 1.0, (1.0 - iu) * 0.92), 5.5, true)
+		_draw_tex_centered(self, _tex_ring, b, 38.0 + iu * 144.0, 0.0, Color(0.42, 0.92, 1.0, (1.0 - iu) * 0.92))
 
 func _draw_abyssal_bite(b: Vector2, p: float) -> void:
 	var clamp_u := sin(clampf(p / 0.58, 0.0, 1.0) * PI)
@@ -1077,12 +1436,14 @@ func _draw_cobble_roll(a: Vector2, b: Vector2, p: float) -> void:
 		draw_arc(b, 20.0 + iu * 74.0, 0.0, TAU, 20, Color(0.88, 0.72, 0.44, (1.0 - iu) * 0.90), 5.0, true)
 
 func _draw_cinder_wisp(a: Vector2, b: Vector2, p: float, sd: float) -> void:
+	var dir := (b - a).normalized()
+	var base_ang := atan2(dir.y, dir.x)
 	for k in range(5):
-		var u := clampf((p - float(k) * 0.06) / 0.68, 0.0, 1.0)
-		if u <= 0.0:
+		var u := clampf((p - float(k) * 0.055) / 0.68, 0.0, 1.0)
+		if u <= 0.0 or u >= 1.0:
 			continue
-		var swirl := sin(u * TAU * 1.4 + float(k) * 1.2 + sd * 0.03) * 24.0
+		var swirl := sin(u * TAU * 1.3 + float(k) * 1.2 + sd * 0.03) * 26.0
 		var pos := a.lerp(b, u) + Vector2(0.0, swirl - 10.0)
 		var fade := sin(u * PI)
-		draw_circle(pos, 15.0, Color(1.0, 0.44, 0.12, fade * 0.72))
-		draw_circle(pos, 8.0, Color(1.0, 0.86, 0.34, fade * 0.96))
+		_draw_tex_centered(self, _tex_flame, pos, 54.0, base_ang, Color(1.0, 0.42, 0.10, fade * 0.90), 1.45)
+		_draw_tex_centered(self, _tex_glow, pos, 44.0, 0.0, Color(1.0, 0.86, 0.34, fade * 0.78))

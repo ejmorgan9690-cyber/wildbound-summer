@@ -914,7 +914,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"bramblet": {
 		"name": "Bramblet", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 45, "base_exp": 64,
-		"stage": 1, "evolves_to": "canopyrex", "evolve_level": 16,
+		"stage": 1, "evolves_to": "canopyrex", "evolve_level": 30,
 		"hp": 48, "atk": 58, "def": 46, "spi": 56, "res": 48, "spd": 68,
 		"sprite": "res://assets/sprites/bramblet.png",
 		"learnset": [
@@ -939,7 +939,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"canopyrex": {
 		"name": "Canopyrex", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 45, "base_exp": 142,
-		"stage": 2, "evolves_to": "verdantyr", "evolve_level": 32,
+		"stage": 2, "evolves_to": "verdantyr", "evolve_level": 60,
 		"hp": 70, "atk": 88, "def": 62, "spi": 76, "res": 66, "spd": 96,
 		"sprite": "res://assets/sprites/canopyrex.png",
 		"learnset": [
@@ -986,7 +986,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"blazeling": {
 		"name": "Blazeling", "type": "Ember", "trait": "Magma Core", "catch_rate": 45, "base_exp": 64,
-		"stage": 1, "evolves_to": "scorchrex", "evolve_level": 16,
+		"stage": 1, "evolves_to": "scorchrex", "evolve_level": 30,
 		"hp": 54, "atk": 60, "def": 52, "spi": 50, "res": 46, "spd": 50,
 		"sprite": "res://assets/sprites/blazeling.png",
 		"learnset": [
@@ -1011,7 +1011,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"scorchrex": {
 		"name": "Scorchrex", "type": "Ember", "trait": "Magma Core", "catch_rate": 45, "base_exp": 142,
-		"stage": 2, "evolves_to": "infernarch", "evolve_level": 32,
+		"stage": 2, "evolves_to": "infernarch", "evolve_level": 60,
 		"hp": 78, "atk": 92, "def": 80, "spi": 64, "res": 62, "spd": 66,
 		"sprite": "res://assets/sprites/scorchrex.png",
 		"learnset": [
@@ -1058,7 +1058,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"finspark": {
 		"name": "Finspark", "type": "Tide", "trait": "Tide Surge", "catch_rate": 45, "base_exp": 64,
-		"stage": 1, "evolves_to": "surgefang", "evolve_level": 16,
+		"stage": 1, "evolves_to": "surgefang", "evolve_level": 30,
 		"hp": 52, "atk": 58, "def": 48, "spi": 50, "res": 46, "spd": 62,
 		"sprite": "res://assets/sprites/finspark.png",
 		"learnset": [
@@ -1083,7 +1083,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"surgefang": {
 		"name": "Surgefang", "type": "Tide", "trait": "Tide Surge", "catch_rate": 45, "base_exp": 142,
-		"stage": 2, "evolves_to": "abyssaltusk", "evolve_level": 32,
+		"stage": 2, "evolves_to": "abyssaltusk", "evolve_level": 60,
 		"hp": 74, "atk": 90, "def": 70, "spi": 66, "res": 62, "spd": 90,
 		"sprite": "res://assets/sprites/surgefang.png",
 		"learnset": [
@@ -1134,7 +1134,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"pipmouse": {
 		"name": "Pipmouse", "type": "Normal", "trait": "Resilient", "catch_rate": 255, "base_exp": 38,
-		"stage": 1, "evolves_to": "burrowrat", "evolve_level": 12,
+		"stage": 1, "evolves_to": "burrowrat", "evolve_level": 22,
 		"hp": 34, "atk": 28, "def": 26, "spi": 22, "res": 24, "spd": 42,
 		"sprite": "res://assets/sprites/pipmouse.png",
 		"learnset": [
@@ -1156,7 +1156,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"burrowrat": {
 		"name": "Burrowrat", "type": "Normal", "trait": "Resilient", "catch_rate": 140, "base_exp": 118,
-		"stage": 2, "evolves_to": "cragvole", "evolve_level": 28,
+		"stage": 2, "evolves_to": "cragvole", "evolve_level": 50,
 		"hp": 62, "atk": 66, "def": 56, "spi": 36, "res": 48, "spd": 72,
 		"sprite": "res://assets/sprites/burrowrat.png",
 		"learnset": [
@@ -1201,7 +1201,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"peepchick": {
 		"name": "Peepchick", "type": "Gale", "trait": "Tailwind", "catch_rate": 255, "base_exp": 38,
-		"stage": 1, "evolves_to": "fieldlark", "evolve_level": 12,
+		"stage": 1, "evolves_to": "fieldlark", "evolve_level": 22,
 		"hp": 34, "atk": 30, "def": 26, "spi": 26, "res": 26, "spd": 42,
 		"sprite": "res://assets/sprites/peepchick.png",
 		"learnset": [
@@ -1223,7 +1223,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"fieldlark": {
 		"name": "Fieldlark", "type": "Gale", "trait": "Tailwind", "catch_rate": 135, "base_exp": 122,
-		"stage": 2, "evolves_to": "skycrest", "evolve_level": 28,
+		"stage": 2, "evolves_to": "skycrest", "evolve_level": 50,
 		"hp": 64, "atk": 66, "def": 54, "spi": 52, "res": 54, "spd": 82,
 		"sprite": "res://assets/sprites/fieldlark.png",
 		"learnset": [
@@ -1266,7 +1266,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"cottontuft": {
 		"name": "Cottontuft", "type": "Normal", "trait": "Resilient", "catch_rate": 255, "base_exp": 40,
-		"stage": 1, "evolves_to": "bramblehare", "evolve_level": 14,
+		"stage": 1, "evolves_to": "bramblehare", "evolve_level": 26,
 		"hp": 38, "atk": 26, "def": 28, "spi": 24, "res": 30, "spd": 44,
 		"sprite": "res://assets/sprites/cottontuft.png",
 		"learnset": [
@@ -1288,7 +1288,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"bramblehare": {
 		"name": "Bramblehare", "type": "Normal", "trait": "Resilient", "catch_rate": 130, "base_exp": 125,
-		"stage": 2, "evolves_to": "briarstride", "evolve_level": 30,
+		"stage": 2, "evolves_to": "briarstride", "evolve_level": 54,
 		"hp": 66, "atk": 68, "def": 56, "spi": 44, "res": 58, "spd": 84,
 		"sprite": "res://assets/sprites/bramblehare.png",
 		"learnset": [
@@ -1331,7 +1331,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"twigsprout": {
 		"name": "Twigsprout", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 255, "base_exp": 38,
-		"stage": 1, "evolves_to": "hedgebush", "evolve_level": 12,
+		"stage": 1, "evolves_to": "hedgebush", "evolve_level": 24,
 		"hp": 38, "atk": 26, "def": 30, "spi": 30, "res": 30, "spd": 26,
 		"sprite": "res://assets/sprites/twigsprout.png",
 		"learnset": [
@@ -1353,7 +1353,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"hedgebush": {
 		"name": "Hedgebush", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 135, "base_exp": 122,
-		"stage": 2, "evolves_to": "thornwarden", "evolve_level": 28,
+		"stage": 2, "evolves_to": "thornwarden", "evolve_level": 52,
 		"hp": 68, "atk": 56, "def": 68, "spi": 60, "res": 62, "spd": 46,
 		"sprite": "res://assets/sprites/hedgebush.png",
 		"learnset": [
@@ -1397,7 +1397,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"fluffseed": {
 		"name": "Fluffseed", "type": "Verdant", "trait": "Tailwind", "catch_rate": 255, "base_exp": 38,
-		"stage": 1, "evolves_to": "breezedown", "evolve_level": 13,
+		"stage": 1, "evolves_to": "breezedown", "evolve_level": 25,
 		"hp": 36, "atk": 22, "def": 26, "spi": 30, "res": 34, "spd": 38,
 		"sprite": "res://assets/sprites/fluffseed.png",
 		"learnset": [
@@ -1418,7 +1418,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"breezedown": {
 		"name": "Breezedown", "type": "Verdant", "trait": "Tailwind", "catch_rate": 135, "base_exp": 124,
-		"stage": 2, "evolves_to": "galebloom", "evolve_level": 29,
+		"stage": 2, "evolves_to": "galebloom", "evolve_level": 53,
 		"hp": 66, "atk": 46, "def": 54, "spi": 68, "res": 72, "spd": 74,
 		"sprite": "res://assets/sprites/breezedown.png",
 		"learnset": [
@@ -1459,7 +1459,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"puddletad": {
 		"name": "Puddletad", "type": "Tide", "trait": "Tide Surge", "catch_rate": 255, "base_exp": 38,
-		"stage": 1, "evolves_to": "creeknewt", "evolve_level": 12,
+		"stage": 1, "evolves_to": "creeknewt", "evolve_level": 24,
 		"hp": 36, "atk": 26, "def": 26, "spi": 30, "res": 28, "spd": 38,
 		"sprite": "res://assets/sprites/puddletad.png",
 		"learnset": [
@@ -1480,7 +1480,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"creeknewt": {
 		"name": "Creeknewt", "type": "Tide", "trait": "Tide Surge", "catch_rate": 135, "base_exp": 124,
-		"stage": 2, "evolves_to": "streamdrake", "evolve_level": 28,
+		"stage": 2, "evolves_to": "streamdrake", "evolve_level": 52,
 		"hp": 66, "atk": 58, "def": 56, "spi": 66, "res": 62, "spd": 68,
 		"sprite": "res://assets/sprites/creeknewt.png",
 		"learnset": [
@@ -1522,7 +1522,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"dewsnail": {
 		"name": "Dewsnail", "type": "Tide", "trait": "Tide Surge", "catch_rate": 255, "base_exp": 38,
-		"stage": 1, "evolves_to": "mosshell", "evolve_level": 13,
+		"stage": 1, "evolves_to": "mosshell", "evolve_level": 26,
 		"hp": 42, "atk": 24, "def": 38, "spi": 28, "res": 34, "spd": 18,
 		"sprite": "res://assets/sprites/dewsnail.png",
 		"learnset": [
@@ -1543,7 +1543,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"mosshell": {
 		"name": "Mosshell", "type": "Tide", "trait": "Tide Surge", "catch_rate": 130, "base_exp": 126,
-		"stage": 2, "evolves_to": "gladeshell", "evolve_level": 29,
+		"stage": 2, "evolves_to": "gladeshell", "evolve_level": 54,
 		"hp": 76, "atk": 50, "def": 78, "spi": 64, "res": 70, "spd": 30,
 		"sprite": "res://assets/sprites/mosshell.png",
 		"learnset": [
@@ -1585,7 +1585,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"nibblefin": {
 		"name": "Nibblefin", "type": "Tide", "trait": "Tide Surge", "catch_rate": 220, "base_exp": 58,
-		"stage": 1, "evolves_to": "ripjaw", "evolve_level": 14,
+		"stage": 1, "evolves_to": "ripjaw", "evolve_level": 28,
 		"hp": 48, "atk": 58, "def": 42, "spi": 46, "res": 40, "spd": 66,
 		"sprite": "res://assets/sprites/nibblefin.png",
 		"learnset": [
@@ -1606,7 +1606,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"ripjaw": {
 		"name": "Ripjaw", "type": "Tide", "trait": "Tide Surge", "catch_rate": 85, "base_exp": 156,
-		"stage": 2, "evolves_to": "crestfin", "evolve_level": 30,
+		"stage": 2, "evolves_to": "crestfin", "evolve_level": 56,
 		"hp": 74, "atk": 98, "def": 66, "spi": 72, "res": 62, "spd": 96,
 		"sprite": "res://assets/sprites/ripjaw.png",
 		"learnset": [
@@ -1646,7 +1646,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"pebblite": {
 		"name": "Pebblite", "type": "Stone", "trait": "Bedrock Guard", "catch_rate": 190, "base_exp": 46,
-		"stage": 1, "evolves_to": "cobblebug", "evolve_level": 14,
+		"stage": 1, "evolves_to": "cobblebug", "evolve_level": 28,
 		"hp": 42, "atk": 32, "def": 48, "spi": 20, "res": 30, "spd": 24,
 		"sprite": "res://assets/sprites/pebblite.png",
 		"learnset": [
@@ -1668,7 +1668,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"cobblebug": {
 		"name": "Cobblebug", "type": "Stone", "trait": "Bedrock Guard", "catch_rate": 115, "base_exp": 132,
-		"stage": 2, "evolves_to": "boulderback", "evolve_level": 30,
+		"stage": 2, "evolves_to": "boulderback", "evolve_level": 58,
 		"hp": 72, "atk": 68, "def": 90, "spi": 34, "res": 56, "spd": 38,
 		"sprite": "res://assets/sprites/cobblebug.png",
 		"learnset": [
@@ -1711,7 +1711,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"pyrofox": {
 		"name": "Pyrofox", "type": "Ember", "trait": "Magma Core", "catch_rate": 120, "base_exp": 68,
-		"stage": 1, "evolves_to": "cindervulp", "evolve_level": 16,
+		"stage": 1, "evolves_to": "cindervulp", "evolve_level": 32,
 		"hp": 46, "atk": 50, "def": 42, "spi": 58, "res": 48, "spd": 66,
 		"sprite": "res://assets/sprites/pyrofox.png",
 		"learnset": [
@@ -1733,7 +1733,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"cindervulp": {
 		"name": "Cindervulp", "type": "Ember", "trait": "Magma Core", "catch_rate": 65, "base_exp": 155,
-		"stage": 2, "evolves_to": "solakitsune", "evolve_level": 32,
+		"stage": 2, "evolves_to": "solakitsune", "evolve_level": 62,
 		"hp": 68, "atk": 78, "def": 62, "spi": 92, "res": 74, "spd": 98,
 		"sprite": "res://assets/sprites/cindervulp.png",
 		"learnset": [
@@ -1776,7 +1776,7 @@ const SPECIES_DB: Dictionary = {
 	# ==========================================================================
 	"morphkin": {
 		"name": "Morphkin", "type": "Aether", "trait": "Aether Pulse", "catch_rate": 85, "base_exp": 88,
-		"stage": 1, "evolves_to": "prismalix", "evolve_level": 16,
+		"stage": 1, "evolves_to": "prismalix", "evolve_level": 34,
 		"hp": 58, "atk": 54, "def": 54, "spi": 64, "res": 62, "spd": 64,
 		"sprite": "res://assets/sprites/morphkin.png",
 		"learnset": [
@@ -1797,7 +1797,7 @@ const SPECIES_DB: Dictionary = {
 	},
 	"prismalix": {
 		"name": "Prismalix", "type": "Aether", "trait": "Aether Pulse", "catch_rate": 55, "base_exp": 164,
-		"stage": 2, "evolves_to": "solaprism", "evolve_level": 32,
+		"stage": 2, "evolves_to": "solaprism", "evolve_level": 64,
 		"hp": 78, "atk": 74, "def": 74, "spi": 94, "res": 88, "spd": 88,
 		"sprite": "res://assets/sprites/prismalix.png",
 		"learnset": [
