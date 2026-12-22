@@ -331,7 +331,7 @@ func night_owl() -> void:
 		])
 	)
 
-func play_music(track_name: String) -> void:
+func play_music(track_name: String, fade_s: float = 0.0) -> void:
 	if track_name.is_empty():
 		stop_music()
 		return
@@ -345,12 +345,52 @@ func play_music(track_name: String) -> void:
 	var stream := _get_or_build_bgm(track_name)
 	if stream == null:
 		return
-	_bgm_player.stream = stream
-	_bgm_player.volume_db = music_volume_db
-	_bgm_player.play()
+	if fade_s > 0.05 and _bgm_player.playing:
+		var tw := create_tween()
+		tw.tween_property(_bgm_player, "volume_db", -34.0, fade_s * 0.45)
+		tw.tween_callback(func():
+			if _current_track == track_name and music_enabled and _bgm_player != null:
+				_bgm_player.stream = stream
+				_bgm_player.play()
+		)
+		tw.tween_property(_bgm_player, "volume_db", music_volume_db, fade_s * 0.55)
+	else:
+		_bgm_player.stream = stream
+		_bgm_player.volume_db = music_volume_db
+		_bgm_player.play()
 
-func resume_overworld_music() -> void:
-	play_music(_overworld_track_memory if not _overworld_track_memory.is_empty() else "village")
+func rift_tear() -> void:
+	_play_cached_sfx("rift_tear", func():
+		return _build_sfx_mix([
+			{"kind": "noise", "dur": 0.95, "delay": 0.0,  "vol": 0.44, "lp": 0.14},
+			{"kind": "tone",  "f0": 118.0, "f1": 36.0, "dur": 0.85, "delay": 0.0,  "wave": "saw",  "vol": 0.30},
+			{"kind": "tone",  "f0": 540.0, "f1": 165.0, "dur": 0.55, "delay": 0.05, "wave": "triangle", "vol": 0.22},
+			{"kind": "noise", "dur": 0.65, "delay": 0.22, "vol": 0.28, "lp": 0.06},
+		])
+	)
+
+func guildhall_crash() -> void:
+	_play_cached_sfx("guildhall_crash", func():
+		return _build_sfx_mix([
+			{"kind": "noise", "dur": 0.42, "delay": 0.0,  "vol": 0.48, "lp": 0.26},
+			{"kind": "tone",  "f0": 145.0, "f1": 42.0, "dur": 0.36, "delay": 0.0,  "wave": "triangle", "vol": 0.36},
+			{"kind": "noise", "dur": 0.28, "delay": 0.10, "vol": 0.30, "lp": 0.45},
+		])
+	)
+
+func azure_shockwave() -> void:
+	_play_cached_sfx("azure_shockwave", func():
+		return _build_sfx_mix([
+			{"kind": "tone",  "f0": 523.25, "f1": 1046.5, "dur": 0.45, "delay": 0.0,  "wave": "harp", "vol": 0.34},
+			{"kind": "tone",  "f0": 659.25, "f1": 1318.5, "dur": 0.55, "delay": 0.04, "wave": "sine", "vol": 0.28},
+			{"kind": "tone",  "f0": 160.0,  "f1": 48.0,   "dur": 0.72, "delay": 0.02, "wave": "sine", "vol": 0.38},
+			{"kind": "noise", "dur": 0.68,  "delay": 0.06, "vol": 0.32, "lp": 0.22},
+			{"kind": "tone",  "f0": 1174.6, "f1": 1568.0, "dur": 0.42, "delay": 0.16, "wave": "harp", "vol": 0.22},
+		])
+	)
+
+func resume_overworld_music(fade_s: float = 0.40) -> void:
+	play_music(_overworld_track_memory if not _overworld_track_memory.is_empty() else "village", fade_s)
 
 func stop_music() -> void:
 	_current_track = ""
@@ -898,6 +938,22 @@ func _get_or_build_bgm(track_name: String) -> AudioStreamWAV:
 				_mix_bgm_snare(buf, total_samples, start_s, 0.14)
 			elif s % 2 == 1:
 				_mix_bgm_hat(buf, total_samples, start_s, 0.06)
+		elif perc == "dramatic":
+			# Heavy cinematic timpani booms + tense urgent rim ticks!
+			if s % 8 == 0 or s % 8 == 3 or s % 8 == 6:
+				_mix_bgm_kick(buf, total_samples, start_s, 0.30)
+			if s % 8 == 4:
+				_mix_bgm_snare(buf, total_samples, start_s, 0.15)
+			elif s % 2 == 1:
+				_mix_bgm_hat(buf, total_samples, start_s, 0.05)
+		elif perc == "heroic":
+			# Driving heroic anime action percussion (double-kick + crisp snare drive!)
+			if s % 4 == 0 or s % 8 == 5:
+				_mix_bgm_kick(buf, total_samples, start_s, 0.27)
+			if s % 4 == 2:
+				_mix_bgm_snare(buf, total_samples, start_s, 0.17)
+			elif s % 2 == 1:
+				_mix_bgm_hat(buf, total_samples, start_s, 0.065)
 		elif perc == "route":
 			if s % 8 == 0 or s % 8 == 4:
 				_mix_bgm_kick(buf, total_samples, start_s, 0.12)
@@ -905,7 +961,7 @@ func _get_or_build_bgm(track_name: String) -> AudioStreamWAV:
 				_mix_bgm_hat(buf, total_samples, start_s, 0.045)
 
 	# Gentle warm one-pole low-pass polish so melodies sound like cozy storybook acoustics (zero harsh digital buzz!)
-	var lp_alpha := 0.42 if track_name in ["village", "mystic"] else 0.55
+	var lp_alpha := 0.42 if track_name in ["village", "mystic", "wonder_aftermath"] else 0.58
 	var prev := 0.0
 	for i in range(total_samples):
 		prev = lerpf(prev, buf[i], lp_alpha)
@@ -1014,6 +1070,63 @@ func _get_track_def(track_name: String) -> Dictionary:
 				],
 				"arp": [
 					62, 65, 69, 72, 69, 65, 62, 65, 60, 64, 67, 72, 67, 64, 60, 64,
+				],
+			}
+		"rift_omen":
+			# Dark, ominous F-Phrygian / F-Minor tension theme for Rift & Commander Vex ambush!
+			return {
+				"bpm": 112.0, "lead_wave": "brass", "bass_wave": "saw", "arp_wave": "triangle",
+				"lead_vol": 0.23, "bass_vol": 0.22, "arp_vol": 0.11, "perc": "dramatic",
+				"melody": [
+					65, 0, 0, 66, 65, 0, 63, 0, 61, 0, 60, 0, 60, 0, 0, 0,
+					65, 0, 68, 0, 72, 0, 70, 68, 66, 0, 65, 0, 63, 0, 0, 0,
+					72, 0, 0, 73, 72, 0, 70, 68, 66, 0, 65, 63, 61, 0, 60, 0,
+					65, 0, 66, 65, 63, 0, 61, 60, 53, 0, 0, 0, 60, 0, 0, 0,
+				],
+				"bass": [
+					41, 41, 0, 41, 41, 0, 42, 0, 39, 39, 0, 39, 36, 0, 36, 0,
+					41, 41, 0, 41, 44, 0, 42, 0, 37, 37, 0, 37, 36, 0, 39, 0,
+				],
+				"arp": [
+					53, 56, 60, 56, 54, 56, 61, 56, 51, 56, 60, 56, 48, 53, 56, 53,
+				],
+			}
+		"heroic_stand":
+			# Soaring, urgent D-Minor -> F-Major anime action theme when Bramblet, Blazeling & Finspark stand up to Vex!
+			return {
+				"bpm": 144.0, "lead_wave": "brass", "bass_wave": "saw", "arp_wave": "harp",
+				"lead_vol": 0.25, "bass_vol": 0.21, "arp_vol": 0.12, "perc": "heroic",
+				"melody": [
+					74, 0, 77, 81, 86, 0, 84, 81, 82, 0, 81, 79, 77, 0, 81, 0,
+					79, 0, 77, 76, 74, 0, 77, 79, 81, 0, 84, 86, 88, 0, 86, 0,
+					89, 0, 88, 86, 84, 0, 81, 84, 86, 0, 81, 79, 77, 0, 81, 0,
+					82, 81, 79, 77, 79, 81, 84, 86, 81, 0, 0, 0, 86, 0, 0, 0,
+				],
+				"bass": [
+					50, 50, 0, 50, 53, 0, 57, 0, 46, 46, 0, 46, 50, 0, 53, 0,
+					48, 48, 0, 48, 52, 0, 55, 0, 45, 45, 0, 45, 49, 0, 52, 0,
+				],
+				"arp": [
+					62, 65, 69, 74, 69, 65, 62, 69, 58, 62, 65, 70, 60, 64, 67, 72,
+				],
+			}
+		"wonder_aftermath":
+			# Warm, heartfelt A-Major / F#m shimmering aftermath theme as the 3 Wildkin gather around your glowing stone!
+			return {
+				"bpm": 86.0, "lead_wave": "flute", "bass_wave": "sine", "arp_wave": "harp",
+				"lead_vol": 0.23, "bass_vol": 0.18, "arp_vol": 0.13, "perc": "",
+				"melody": [
+					73, 0, 76, 81, 80, 0, 76, 0, 74, 0, 73, 71, 69, 0, 0, 0,
+					71, 0, 73, 76, 78, 0, 80, 0, 81, 0, 80, 76, 76, 0, 0, 0,
+					85, 0, 83, 81, 80, 0, 76, 74, 73, 0, 74, 76, 78, 0, 0, 0,
+					80, 0, 78, 76, 73, 0, 71, 0, 69, 0, 0, 0, 0, 0, 0, 0,
+				],
+				"bass": [
+					45, 0, 0, 0, 52, 0, 0, 0, 50, 0, 0, 0, 45, 0, 0, 0,
+					47, 0, 0, 0, 49, 0, 0, 0, 50, 0, 0, 0, 52, 0, 0, 0,
+				],
+				"arp": [
+					57, 61, 64, 69, 64, 61, 57, 61, 54, 57, 61, 66, 61, 57, 54, 57,
 				],
 			}
 		"battle_trainer":

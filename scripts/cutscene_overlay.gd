@@ -367,17 +367,18 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 				"beats": [
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.96, 0.88, 0.60),
-						"bg": "sunmeadow_peaceful", "active": "center",
+						"bg": "sunmeadow_peaceful", "active": "center", "music": "village",
 						"text": "For ages, humans and elemental creatures called Wildkin have lived side by side across the realm of Solara — while the ancient Waystones stood quiet in every village square.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.82, 0.64, 1.0),
 						"bg": "sunmeadow_dawn", "active": "center", "blackout": true, "flash": true, "shake": true,
+						"music": "rift_omen", "sfx": "rift_tear",
 						"text": "Until this morning... when a jagged violet rift tore open above the northern peaks, sending a deep tremor rolling across Sunmeadow Valley.",
 					},
 					{
 						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
-						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "right", "shake": true,
+						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "right",
 						"text": "Whoa, %s — did you just feel that?! The sky literally split open over the northern ridge! Even the old Waystone in the square is humming right through my boots!" % pname,
 					},
 					{
@@ -387,7 +388,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.98, 0.68, 0.42),
-						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "center", "shake": true,
+						"left": "hero", "left_mood": "shocked", "right": "kael", "right_mood": "shocked", "active": "center", "shake": true, "sfx": "guildhall_crash",
 						"text": "Before you can even pull it out, a loud crash and shouting echo from up the northwest cobblestone path — and pale smoke curls out of the Wildbound Guildhall!",
 					},
 					{
@@ -405,7 +406,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 				"beats": [
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.86, 0.68, 1.0),
-						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "center",
+						"bg": "cg_ch1_01_ambush", "full_cg": true, "active": "center", "music": "rift_omen", "sfx": "guildhall_crash",
 						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(0.0, 0.0), "kb_p1": Vector2(0.012, 0.004),
 						"text": "You and Kael burst through the heavy oak doors — just in time to see a jagged violet portal crackling behind a tall armored intruder cornering Guildmaster Aldric!",
 					},
@@ -429,7 +430,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.96, 0.84, 0.48),
-						"bg": "cg_ch1_02_wildkin_stand", "full_cg": true, "active": "center",
+						"bg": "cg_ch1_02_wildkin_stand", "full_cg": true, "active": "center", "music": "heroic_stand",
 						"kb_z0": 1.10, "kb_z1": 1.15, "kb_p0": Vector2(0.0, 0.032), "kb_p1": Vector2(0.0, 0.048),
 						"text": "Before Vex can take another step, three young rescued Wildkin Aldric shelters in the hall — Bramblet, Blazeling, and Finspark — dart out across the rug and plant themselves defiantly in front of him!",
 					},
@@ -441,8 +442,8 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.58, 0.92, 1.0),
-						"bg": "cg_ch1_04_azure_pulse", "full_cg": true, "active": "center", "flash": true,
-						"kb_z0": 1.18, "kb_z1": 1.14, "kb_p0": Vector2(-0.005, 0.092), "kb_p1": Vector2(0.005, 0.102),
+						"bg": "cg_ch1_04_azure_pulse", "full_cg": true, "active": "center", "flash": true, "sfx": "azure_shockwave",
+						"kb_z0": 1.10, "kb_z1": 1.04, "kb_p0": Vector2(-0.004, 0.032), "kb_p1": Vector2(0.006, 0.040),
 						"text": "Before Vex can trigger the Bind-Prism, the old stone STILL HIDDEN INSIDE YOUR COAT POCKET unleashes a blinding shockwave of pale azure light! Every chandelier rings — and Vex's Rift-Anchor erupts in violent sparks!",
 					},
 					{
@@ -453,13 +454,13 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.82, 0.64, 1.0),
-						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "center", "flash": true,
+						"bg": "cg_ch1_05_vex_retreat", "full_cg": true, "active": "center", "flash": true, "sfx": "rift_tear",
 						"kb_z0": 1.08, "kb_z1": 1.14, "kb_p0": Vector2(0.018, 0.006), "kb_p1": Vector2(0.032, 0.010),
 						"text": "Aldric braces against the rushing wind as Vex staggers halfway backward into his collapsing portal before it snaps shut. Dust drifts down over the silent Guildhall... and Vex never once saw what was in your pocket.",
 					},
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.62, 0.90, 1.0),
-						"bg": "cg_ch1_06_wildkin_gather", "full_cg": true, "active": "center",
+						"bg": "cg_ch1_06_wildkin_gather", "full_cg": true, "active": "center", "music": "wonder_aftermath",
 						"kb_z0": 1.19, "kb_z1": 1.24, "kb_p0": Vector2(0.0, 0.082), "kb_p1": Vector2(0.0, 0.094),
 						"text": "Instead of retreating to their alcove, Bramblet, Blazeling, and Finspark walk straight over to you on the rug — softly nudging your coat pocket where a faint, steady light still seeps through the cloth.",
 					},
@@ -487,7 +488,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 				"beats": [
 					{
 						"speaker": "Guildmaster Aldric", "sub": "Sunmeadow Guildmaster", "accent": Color(0.32, 0.88, 0.62),
-						"left": "aldric", "right": "hero", "active": "left", "flash": true,
+						"left": "aldric", "right": "hero", "active": "left", "flash": true, "music": "wonder_aftermath",
 						"text": "Incredible... the moment you reached out, the stone's light steadied — and %s bonded right to your side, %s! I'll keep the third little one safe here in the sanctuary." % [sp_name, pname],
 					},
 					{
@@ -703,6 +704,14 @@ func _show_beat(idx: int, default_bg: String) -> void:
 	_hint_lbl.text = "Click or press Space to continue  (%d / %d)" % [idx + 1, _beats.size()]
 	_next_btn.text = "Begin ->" if idx == _beats.size() - 1 else "Continue ->"
 
+	# Dynamic per-beat cutscene soundtrack & dramatic SFX cues!
+	var cue_music := str(b.get("music", ""))
+	if not cue_music.is_empty():
+		AudioManager.play_music(cue_music, 0.35)
+	var cue_sfx := str(b.get("sfx", ""))
+	if not cue_sfx.is_empty() and AudioManager.has_method(cue_sfx):
+		AudioManager.call(cue_sfx)
+
 	if bool(b.get("shake", false)):
 		_shake_timer = 0.42
 	if bool(b.get("blackout", false)):
@@ -734,6 +743,7 @@ func _finish_cutscene() -> void:
 	_active = false
 	visible = false
 	_root.position = Vector2.ZERO
+	AudioManager.resume_overworld_music(0.45)
 	var finished_id := _cur_id
 	var cb := _on_complete
 	_on_complete = Callable()
