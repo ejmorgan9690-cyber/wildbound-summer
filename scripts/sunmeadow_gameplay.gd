@@ -5083,9 +5083,14 @@ func _on_wild_grass_encounter() -> void:
 # ZERO-LOAD INSTANT BUILDING ENTER / EXIT (KEEPS SUNMEADOW CACHED IN MEMORY!)
 # ==============================================================================
 func _enter_interior_instant() -> void:
-	GameState.play_quick_door_fade(0.20)
 	player.reset_navigation()
 	player.input_locked = true
+	# Render a crisp dark doorway curtain BEFORE loading the interior/cutscene so the hero never appears frozen mid-step!
+	GameState.play_quick_door_fade(0.45)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(self):
+		return
 	var play_cam := get_node_or_null("GameplayCamera") as Camera3D
 	if play_cam != null:
 		play_cam.current = false
@@ -5103,6 +5108,7 @@ func _enter_interior_instant() -> void:
 		var inst := interior_scene.instantiate()
 		get_tree().root.add_child(inst)
 		get_tree().current_scene = inst
+		GameState.play_quick_door_fade(0.28)
 
 func resume_from_interior() -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT

@@ -809,18 +809,23 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		Vector2(0.65, 0.08),
 		Vector2(0.45, 0.67)
 	)
-	var g_door_xz := Vector2(-6.5 - 6.2 * 0.18, -25.8 + 6.2 * 0.24)
+	var g_door_xz := Vector2(-7.84, -25.60)
+	var g_door_gy := _sample_ground_y(g_door_xz.x, g_door_xz.y)
 	player.interactables.append({
 		"kind": "door",
 		"label": "Enter Old Garrick's Timber Cabin",
 		"pos_xz": g_door_xz,
-		"walk_xz": g_door_xz + Vector2(0.0, 1.35),
+		"pos_y": g_door_gy,
+		"walk_xz": Vector2(-7.84, -23.75),
 		"ring_xz": g_door_xz,
 		"click_radius": 2.05,
 		"door_data": {
 			"id": "garrick_cabin",
 			"name": "Old Garrick's Timber Cabin",
-			"exit_xz": g_door_xz + Vector2(0.0, 1.85),
+			"door_y": 0.96,
+			"door_w": 1.35,
+			"door_h": 2.10,
+			"exit_xz": Vector2(-7.84, -23.35),
 		},
 	})
 	_sync_garrick_woodpile_quest_prop()
@@ -1860,7 +1865,7 @@ func _sync_garrick_cabin_door_marker() -> void:
 	if tex == null:
 		return
 	if _garrick_door_marker == null or not is_instance_valid(_garrick_door_marker):
-		var door_xz := Vector2(-6.5 - 6.2 * 0.18, -25.8 + 6.2 * 0.24)
+		var door_xz := Vector2(-7.84, -24.31)
 		var gy := _sample_ground_y(door_xz.x, door_xz.y)
 		_garrick_door_marker = Sprite3D.new()
 		_garrick_door_marker.name = "GarrickCabinDoorQuestMarker"
@@ -1872,7 +1877,7 @@ func _sync_garrick_cabin_door_marker() -> void:
 		_garrick_door_marker.render_priority = 6
 		_garrick_door_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_garrick_door_marker_base_y = gy + 3.92
-		_garrick_door_marker.position = Vector3(door_xz.x - 0.12, _garrick_door_marker_base_y, door_xz.y + 0.18)
+		_garrick_door_marker.position = Vector3(door_xz.x, _garrick_door_marker_base_y, door_xz.y + 0.18)
 		add_child(_garrick_door_marker)
 	_garrick_door_marker.texture = tex
 	_garrick_door_marker.visible = true

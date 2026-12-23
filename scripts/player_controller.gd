@@ -992,7 +992,16 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 				_door_ring.visible = true
 			var p_xz_d := Vector2(global_position.x, global_position.z)
 			if p_xz_d.distance_to(walk_xz) <= 0.95 or p_xz_d.distance_to(ring_xz) <= 1.25:
-				_execute_interaction(clicked_obj)
+				_has_click_target = false
+				_path_waypoints.clear()
+				_pending_interact = {}
+				velocity = Vector3.ZERO
+				face_toward_xz(ring_xz)
+				var door_cap := clicked_obj
+				get_tree().create_timer(0.16).timeout.connect(func():
+					if is_instance_valid(self) and not input_locked:
+						_execute_interaction(door_cap)
+				)
 				return
 			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
 			_pending_interact = clicked_obj
