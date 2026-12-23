@@ -112,7 +112,9 @@ func _check_garrick_cabin_cutscene() -> void:
 			GameState.remove_item("garrick_birch_bundle", 1)
 			if not GameState.has_any_woodcutting_axe():
 				GameState.add_item("flintstone_axe", 1)
-				GameState.assign_tool_belt_slot("flintstone_axe", 1)
+				GameState.assign_tool_to_belt("flintstone_axe", 1)
+				if GameState.active_tool_id.is_empty():
+					GameState.active_tool_id = "flintstone_axe"
 			GameState.flags["garrick_wc_stage"] = 3
 			GameState.save_game()
 			GameState.state_changed.emit()
@@ -123,7 +125,9 @@ func _check_garrick_cabin_cutscene() -> void:
 		hud.play_cutscene("garrick_wc_complete", func():
 			if not GameState.has_any_woodcutting_axe():
 				GameState.add_item("flintstone_axe", 1)
-				GameState.assign_tool_belt_slot("flintstone_axe", 1)
+				GameState.assign_tool_to_belt("flintstone_axe", 1)
+				if GameState.active_tool_id.is_empty():
+					GameState.active_tool_id = "flintstone_axe"
 			GameState.flags["woodcutting_unlocked"] = true
 			GameState.flags["garrick_wc_stage"] = 5
 			if GameState.skills.has("woodcutting"):

@@ -82,6 +82,13 @@ var _cook_progress: float = 0.0
 var _cook_sizzle_done: bool = false
 var _cook_session_ok: int = 0
 var _cook_session_burnt: int = 0
+var _cook_anim_t: float = 0.0
+var _stoke_active: bool = false
+var _stoke_fire_id: String = ""
+var _stoke_log_id: String = ""
+var _stoke_remaining: int = 0
+var _stoke_progress: float = 0.0
+var _stoke_session_done: int = 0
 # Hand-painted Village Yard Scenery (flowers & mossy town stones) + Ambient Wildlife (butterflies & tree-roosting songbirds!)
 var _village_flower_spots: Array[Vector3] = []
 var _yard_flower_sprites: Array[Dictionary] = []
@@ -1857,6 +1864,7 @@ func _build_sunmeadow_seamless_horizon() -> void:
 		ring_mi.material_override = tmat
 		ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		horizon_root.add_child(ring_mi)
+		ring_mi.create_trimesh_collision()
 
 	# Continuous West & East River Extensions using Sunmeadow's EXACT RiverWater ShaderMaterial!
 	var rw := get_node_or_null("RiverWater") as MeshInstance3D
@@ -2624,11 +2632,14 @@ func _ready() -> void:
 	player.cooking_cancelled.connect(func():
 		if _cook_active:
 			_stop_cooking()
+		if _stoke_active:
+			_stop_stoking()
 	)
 	hud.fishing_state_changed.connect(_on_hud_fishing_state_changed)
 	hud.fishing_catch_visual.connect(_on_hud_fishing_catch_visual)
 	hud.light_fire_requested.connect(_on_light_fire_requested)
 	hud.stoke_fire_requested.connect(_on_stoke_fire_requested)
+	hud.stoke_batch_requested.connect(_on_stoke_batch_requested)
 	hud.cook_batch_requested.connect(_on_cook_batch_requested)
 	GameState.state_changed.connect(func():
 		if _player_fish_active and not GameState.is_fishing_rod_equipped():
@@ -9274,10 +9285,10 @@ func _on_light_fire_requested(log_id: String) -> void:
 		hud.show_toast("You don't have any %s left!" % str(GameState.ITEMS_DB.get(log_id, {}).get("name", "Logs")))
 		return
 	var fuel: Dictionary = GameState.CAMPFIRE_FUEL_DB[log_id]
-	var cook_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
+	var kindling_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
 	var req_lvl := int(fuel.get("min_level", 1))
-	if cook_lvl < req_lvl:
-		hud.show_toast("Lighting %s requires Cooking Lv.%d (currently Lv.%d)!" % [str(GameState.ITEMS_DB[log_id]["name"]), req_lvl, cook_lvl])
+	if kindling_lvl < req_lvl:
+		hud.show_toast("Lighting %s requires Kindling Lv.%d (currently Lv.%d)!" % [str(GameState.ITEMS_DB[log_id]["name"]), req_lvl, kindling_lvl])
 		return
 
 	var pxz := Vector2(player.global_position.x, player.global_position.z)
@@ -9285,7 +9296,7 @@ func _on_light_fire_requested(log_id: String) -> void:
 	for fid in _campfires.keys():
 		var cf: Dictionary = _campfires[fid]
 		if pxz.distance_to(cf["pos_xz"]) <= 2.35:
-			_on_stoke_fire_requested(fid, log_id)
+			_on_stoke_batch_requested(fid, log_id, 1)
 			return
 
 	# Prevent lighting inside water, on wooden bridge/pier planks, or directly blocking a building doorway!
@@ -9313,20 +9324,24 @@ func _on_light_fire_requested(log_id: String) -> void:
 		_stop_mining()
 	if _cook_active:
 		_stop_cooking()
+	if _stoke_active:
+		_stop_stoking()
 
-	# Consume 1 log & award OSRS-style Fire-Lighting Cooking XP!
+	# Consume 1 log & award Kindling XP!
 	GameState.consume_item(log_id, 1)
-	var light_xp := int(fuel.get("light_xp", 18))
-	GameState.add_skill_xp("cooking", light_xp, "")
+	var light_xp := int(fuel.get("light_xp", 22))
+	GameState.add_skill_xp("kindling", light_xp, "")
 	AudioManager.fire_stoke()
 
-	# Spawn crackling player campfire right where you stood, then step neatly aside facing the flames (classic OSRS!)
+	# Spawn crackling player campfire right where you stood, then step neatly aside facing the flames!
 	var fid := "player_fire_%d" % _campfire_seq
 	_campfire_seq += 1
 	var new_cf := _spawn_campfire_instance(fid, pxz, log_id, false)
+	var now_l := Time.get_ticks_msec() / 1000.0
+	new_cf["expires_at"] = now_l + float(fuel.get("burn_s", 90.0)) * GameState.get_kindling_burn_mult()
 
-	var step_offsets: Array[Vector2] = [Vector2(-1.45, 0.25), Vector2(1.45, 0.25), Vector2(0.0, 1.50), Vector2(0.0, -1.50)]
-	var step_xz := pxz + Vector2(0.0, 1.45)
+	var step_offsets: Array[Vector2] = [Vector2(-1.32, 0.14), Vector2(1.32, 0.14), Vector2(0.0, 1.35), Vector2(0.0, -1.35)]
+	var step_xz := pxz + Vector2(-1.32, 0.14)
 	for off in step_offsets:
 		var cand := pxz + off
 		var ok_cand := true
@@ -9341,7 +9356,37 @@ func _on_light_fire_requested(log_id: String) -> void:
 	player.face_toward_xz(pxz)
 	_spawn_cooking_burst_fx(pxz, fuel.get("flame_col", Color(1.0, 0.65, 0.22)), false)
 
+func _position_player_beside_campfire(fire_xz: Vector2) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var p_xz := Vector2(player.global_position.x, player.global_position.z)
+	var dist := p_xz.distance_to(fire_xz)
+	# Prefer a cozy side-profile kneeling flank ~1.28m from the flames so the skillet/log reaches cleanly over the coals!
+	if dist >= 1.05 and dist <= 1.52 and absf(p_xz.x - fire_xz.x) >= 0.72:
+		player.face_toward_xz(fire_xz)
+		return
+	var side_sign := -1.0 if p_xz.x <= fire_xz.x else 1.0
+	var candidates: Array[Vector2] = [
+		fire_xz + Vector2(side_sign * 1.28, 0.14),
+		fire_xz + Vector2(-side_sign * 1.28, 0.14),
+		fire_xz + Vector2(side_sign * 1.18, 0.55),
+		fire_xz + Vector2(0.0, 1.32),
+	]
+	for cand in candidates:
+		var ok := true
+		if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(cand.x, cand.y):
+			ok = false
+		if ok and pathfinder != null and pathfinder.has_method("is_walkable_xz") and not pathfinder.is_walkable_xz(cand.x, cand.y):
+			ok = false
+		if ok:
+			player.global_position = Vector3(cand.x, _sample_ground_y(cand.x, cand.y) + 0.12, cand.y)
+			break
+	player.face_toward_xz(fire_xz)
+
 func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
+	_on_stoke_batch_requested(fire_id, log_id, 1)
+
+func _on_stoke_batch_requested(fire_id: String, log_id: String, count: int) -> void:
 	if not _campfires.has(fire_id):
 		if hud != null:
 			if hud.has_method("is_cooking_modal_open_for") and hud.is_cooking_modal_open_for(fire_id):
@@ -9350,15 +9395,15 @@ func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 		return
 	if not GameState.CAMPFIRE_FUEL_DB.has(log_id):
 		return
-	if _cook_active:
-		_stop_cooking()
-	if int(GameState.inventory.get(log_id, 0)) <= 0:
+	var have_qty := int(GameState.inventory.get(log_id, 0))
+	var actual := mini(maxi(1, count), have_qty)
+	if actual <= 0:
 		hud.show_toast("No %s left to stoke the fire!" % str(GameState.ITEMS_DB.get(log_id, {}).get("name", "Logs")))
 		return
 	var fuel: Dictionary = GameState.CAMPFIRE_FUEL_DB[log_id]
-	var cook_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
-	if cook_lvl < int(fuel.get("min_level", 1)):
-		hud.show_toast("Stoking with %s requires Cooking Lv.%d!" % [str(GameState.ITEMS_DB[log_id]["name"]), int(fuel["min_level"])])
+	var kindling_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
+	if kindling_lvl < int(fuel.get("min_level", 1)):
+		hud.show_toast("Stoking with %s requires Kindling Lv.%d!" % [str(GameState.ITEMS_DB[log_id]["name"]), int(fuel["min_level"])])
 		return
 
 	var cf: Dictionary = _campfires[fire_id]
@@ -9371,9 +9416,56 @@ func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 		hud.show_toast("Stoke this %s with %s! (Step aside to light a new fire with different wood.)" % [str(cf["title"]), need_nm])
 		return
 
+	if _player_fish_active:
+		hud.stop_fishing()
+	if not _active_chop_tree_id.is_empty():
+		_stop_woodcutting()
+	if not _active_harvest_node_id.is_empty():
+		_stop_harvesting()
+	if not _active_mining_spot_id.is_empty():
+		_stop_mining()
+	if _cook_active:
+		_stop_cooking()
+	if _stoke_active:
+		_stop_stoking()
+
+	_stoke_active = true
+	_stoke_fire_id = fire_id
+	_stoke_log_id = log_id
+	_stoke_remaining = actual
+	_stoke_progress = 0.0
+	_stoke_session_done = 0
+
+	var pxz: Vector2 = cf["pos_xz"]
+	_position_player_beside_campfire(pxz)
+	player.set_cooking_stance(true, Vector3(pxz.x, _sample_ground_y(pxz.x, pxz.y) + 0.6, pxz.y), "stoke")
+	var log_nm := str(GameState.ITEMS_DB.get(log_id, {}).get("name", "Logs"))
+	hud.set_cooking_dock(true, log_nm, str(cf["title"]), 0.0, _stoke_remaining, _stoke_session_done, 0, true)
+
+func _stop_stoking(toast_msg: String = "") -> void:
+	_stoke_active = false
+	_stoke_fire_id = ""
+	_stoke_log_id = ""
+	_stoke_remaining = 0
+	_stoke_progress = 0.0
+	if player != null and is_instance_valid(player) and player.is_cooking and not _cook_active:
+		player.set_cooking_stance(false)
+	if hud != null and hud.has_method("set_cooking_dock") and not _cook_active:
+		hud.set_cooking_dock(false)
+	if not toast_msg.is_empty() and hud != null:
+		hud.show_toast(toast_msg)
+
+func _apply_single_stoke_log(fire_id: String, log_id: String) -> bool:
+	if not _campfires.has(fire_id) or int(GameState.inventory.get(log_id, 0)) <= 0:
+		return false
+	var fuel: Dictionary = GameState.CAMPFIRE_FUEL_DB[log_id]
+	var cf: Dictionary = _campfires[fire_id]
+	var now_s := Time.get_ticks_msec() / 1000.0
+	var is_perm := bool(cf["is_permanent"])
+
 	GameState.consume_item(log_id, 1)
-	var xp_g := maxi(10, int(round(float(fuel.get("light_xp", 18)) * 0.75)))
-	GameState.add_skill_xp("cooking", xp_g, "")
+	var xp_g := int(fuel.get("stoke_xp", maxi(10, int(round(float(fuel.get("light_xp", 22)) * 0.75)))))
+	GameState.add_skill_xp("kindling", xp_g, "")
 	AudioManager.fire_stoke()
 
 	var new_bonus := float(fuel.get("cook_bonus", 0.0))
@@ -9387,18 +9479,19 @@ func _on_stoke_fire_requested(fire_id: String, log_id: String) -> void:
 			cf["title"] = str(fuel["name"])
 			var inter_d: Dictionary = cf.get("interactable", {})
 			if not inter_d.is_empty():
-				inter_d["label"] = "Cook at %s" % str(cf["title"])
+				inter_d["label"] = "Cook / Stoke %s" % str(cf["title"])
+	var add_burn := float(fuel.get("burn_s", 90.0)) * GameState.get_kindling_burn_mult()
 	if is_perm:
-		cf["stoked_until"] = minf(now_s + 900.0, maxf(float(cf.get("stoked_until", now_s)), now_s) + float(fuel.get("burn_s", 120.0)))
+		cf["stoked_until"] = minf(now_s + 900.0, maxf(float(cf.get("stoked_until", now_s)), now_s) + add_burn)
 	else:
-		cf["expires_at"] = minf(now_s + 900.0, maxf(float(cf["expires_at"]), now_s) + float(fuel.get("burn_s", 90.0)))
+		cf["expires_at"] = minf(now_s + 900.0, maxf(float(cf["expires_at"]), now_s) + add_burn)
 	var flt: OmniLight3D = cf.get("light", null)
 	if flt != null and is_instance_valid(flt):
 		if upgraded:
 			flt.light_color = fuel.get("flame_col", Color(1.0, 0.62, 0.20))
-		flt.light_energy = 2.35
+		flt.light_energy = 2.45
 	_spawn_cooking_burst_fx(cf["pos_xz"], fuel.get("flame_col", Color(1.0, 0.65, 0.22)), false)
-	_open_campfire_cooking(fire_id)
+	return true
 
 func _open_campfire_cooking(fire_id: String) -> void:
 	if not _campfires.has(fire_id):
@@ -9453,6 +9546,8 @@ func _on_cook_batch_requested(station_info: Dictionary, recipe_id: String, count
 		_stop_harvesting()
 	if _cook_active:
 		_stop_cooking()
+	if _stoke_active:
+		_stop_stoking()
 	if not _active_mining_spot_id.is_empty():
 		_stop_mining()
 
@@ -9464,11 +9559,13 @@ func _on_cook_batch_requested(station_info: Dictionary, recipe_id: String, count
 	_cook_sizzle_done = false
 	_cook_session_ok = 0
 	_cook_session_burnt = 0
+	_cook_anim_t = 0.0
 
 	var pxz: Vector2 = cf["pos_xz"]
-	player.set_cooking_stance(true, Vector3(pxz.x, _sample_ground_y(pxz.x, pxz.y) + 0.6, pxz.y))
+	_position_player_beside_campfire(pxz)
+	player.set_cooking_stance(true, Vector3(pxz.x, _sample_ground_y(pxz.x, pxz.y) + 0.6, pxz.y), "cook")
 	var rec := GameState.get_cooking_recipe(recipe_id)
-	hud.set_cooking_dock(true, str(rec.get("name", "Dish")), str(cf["title"]), 0.0, _cook_remaining, _cook_session_ok, _cook_session_burnt)
+	hud.set_cooking_dock(true, str(rec.get("name", "Dish")), str(cf["title"]), 0.0, _cook_remaining, _cook_session_ok, _cook_session_burnt, false)
 
 func _stop_cooking(toast_msg: String = "") -> void:
 	_cook_active = false
@@ -9511,6 +9608,10 @@ func _process_cooking(delta: float, t: float) -> void:
 			_stop_cooking()
 			if hud != null and hud.has_method("show_overhead_note"):
 				hud.show_overhead_note("Fire burned out", Color(1.0, 0.72, 0.42))
+		if _stoke_active and _stoke_fire_id == eid:
+			_stop_stoking()
+			if hud != null and hud.has_method("show_overhead_note"):
+				hud.show_overhead_note("Fire burned out", Color(1.0, 0.72, 0.42))
 		if hud != null and hud.has_method("is_cooking_modal_open_for") and hud.is_cooking_modal_open_for(eid):
 			hud.close_all_modals(true)
 			hud.show_toast("Your campfire burned out!")
@@ -9523,6 +9624,35 @@ func _process_cooking(delta: float, t: float) -> void:
 			pathfinder.unmark_dynamic_circle(cf.get("pos_xz", Vector2.ZERO), 0.92)
 		_campfires.erase(eid)
 
+	if _stoke_active:
+		if not _campfires.has(_stoke_fire_id) or not player.is_cooking:
+			_stop_stoking()
+			return
+		var scf: Dictionary = _campfires[_stoke_fire_id]
+		var sfuel: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(_stoke_log_id, {})
+		if sfuel.is_empty() or _stoke_remaining <= 0 or int(GameState.inventory.get(_stoke_log_id, 0)) <= 0:
+			_stop_stoking()
+			return
+		var stoke_dur := maxf(0.95, float(sfuel.get("stoke_s", 1.75)))
+		_stoke_progress += delta / stoke_dur
+		if player.has_method("update_cooking_anim"):
+			player.update_cooking_anim(_stoke_progress, "stoke")
+		if _stoke_progress >= 1.0:
+			_stoke_progress = 0.0
+			if not _apply_single_stoke_log(_stoke_fire_id, _stoke_log_id):
+				_stop_stoking()
+				return
+			_stoke_remaining -= 1
+			_stoke_session_done += 1
+			if hud != null and hud.has_method("refresh_open_idle_modal"):
+				hud.refresh_open_idle_modal()
+			if _stoke_remaining <= 0 or int(GameState.inventory.get(_stoke_log_id, 0)) <= 0:
+				_stop_stoking()
+				return
+		var slog_nm := str(GameState.ITEMS_DB.get(_stoke_log_id, {}).get("name", "Logs"))
+		hud.set_cooking_dock(true, slog_nm, str(scf["title"]), clampf(_stoke_progress, 0.0, 1.0), _stoke_remaining, _stoke_session_done, 0, true)
+		return
+
 	if not _cook_active:
 		return
 	if not _campfires.has(_cook_fire_id) or not player.is_cooking:
@@ -9534,6 +9664,9 @@ func _process_cooking(delta: float, t: float) -> void:
 		_stop_cooking()
 		return
 
+	_cook_anim_t += delta
+	if player.has_method("update_cooking_anim"):
+		player.update_cooking_anim(_cook_anim_t, "cook")
 	var cook_dur := maxf(0.85, float(rec.get("cook_s", 1.85)) / maxf(1.0, float(cf.get("speed_mult", 1.0))))
 	_cook_progress += delta / cook_dur
 	if not _cook_sizzle_done and _cook_progress >= 0.35:
@@ -9544,7 +9677,7 @@ func _process_cooking(delta: float, t: float) -> void:
 	if _cook_progress >= 1.0:
 		_cook_progress = 0.0
 		_cook_sizzle_done = false
-		var res := GameState.execute_cook_attempt(_cook_recipe_id, float(cf["station_bonus"]), float(cf["fuel_bonus"]))
+		var res := GameState.execute_cook_attempt(_cook_recipe_id, float(cf["station_bonus"]), float(cf["fuel_bonus"]) + GameState.get_kindling_cook_bonus())
 		if not bool(res.get("ok", false)):
 			_stop_cooking(str(res.get("reason", "")))
 			return

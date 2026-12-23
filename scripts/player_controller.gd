@@ -46,6 +46,9 @@ var is_chopping: bool = false
 var is_harvesting: bool = false
 var is_mining: bool = false
 var is_cooking: bool = false
+var _cook_fire_target: Vector3 = Vector3.ZERO
+var _cook_mode: String = "cook"
+var _cook_anim_phase: float = 0.0
 var is_petting: bool = false
 var current_bench: Dictionary = {}
 var world_bounds_min: Vector2 = Vector2(-47.0, -41.5)
@@ -155,6 +158,7 @@ func _ready() -> void:
 	rmat.emission_energy_multiplier = 1.6
 	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.render_priority = 4
 	_target_ring.material_override = rmat
 	_target_ring.visible = false
 	_target_ring.top_level = true
@@ -434,21 +438,40 @@ func get_rod_tip_world_pos() -> Vector3:
 		return _hero_model.get_rod_tip_world_pos()
 	return global_position + Vector3(0.7, 1.5, 0.0)
 
-func set_cooking_stance(active: bool, face_fire_pos: Vector3 = Vector3.ZERO) -> void:
+func set_cooking_stance(active: bool, face_fire_pos: Vector3 = Vector3.ZERO, mode: String = "cook") -> void:
 	is_cooking = active
 	if active:
 		is_fishing = false
 		is_chopping = false
 		is_harvesting = false
 		is_mining = false
+		is_petting = false
 		_has_click_target = false
 		_pending_interact = {}
 		_target_ring.visible = false
 		velocity = Vector3.ZERO
+		_cook_fire_target = face_fire_pos
+		_cook_mode = mode
+		_cook_anim_phase = 0.0
 		if face_fire_pos != Vector3.ZERO:
 			face_toward_xz(Vector2(face_fire_pos.x, face_fire_pos.z))
+	else:
+		_cook_fire_target = Vector3.ZERO
+		_cook_mode = "cook"
+		_cook_anim_phase = 0.0
 	if _hero_model != null:
-		_hero_model.set_locomotion(0.0, false, false)
+		if _hero_model.has_method("set_cooking_pose"):
+			_hero_model.set_cooking_pose(active, face_fire_pos, 0.0, mode)
+		if not active:
+			_hero_model.set_locomotion(0.0, false, false)
+
+func update_cooking_anim(phase: float, mode: String = "cook") -> void:
+	if not is_cooking:
+		return
+	_cook_mode = mode
+	_cook_anim_phase = phase
+	if _hero_model != null and _hero_model.has_method("set_cooking_pose"):
+		_hero_model.set_cooking_pose(true, _cook_fire_target, phase, mode)
 
 func _refresh_hero_sprite() -> void:
 	_refresh_hero_visuals()
@@ -1102,11 +1125,11 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		# For route exit zone gates (including clicks past the border onto the continuing road!), show the gold
 		# click circle RIGHT WHERE THE PLAYER CLICKED so it feels completely open & seamless until the load screen triggers!
 		if clicked_kind == "zone_gate" and not str(clicked_obj.get("id", "")).ends_with("_sign"):
-			var vis_ring_x := clampf(hit_pos.x, world_bounds_min.x - 16.0, world_bounds_max.x + 16.0)
-			var vis_ring_z := clampf(hit_pos.z, world_bounds_min.y - 16.0, world_bounds_max.y + 16.0)
+			var vis_ring_x := clampf(hit_pos.x, world_bounds_min.x - 42.0, world_bounds_max.x + 42.0)
+			var vis_ring_z := clampf(hit_pos.z, world_bounds_min.y - 42.0, world_bounds_max.y + 42.0)
 			_visual_click_xz = Vector2(vis_ring_x, vis_ring_z)
 			_has_visual_click_xz = true
-			_target_ring.global_position = Vector3(vis_ring_x, maxf(hit_pos.y, 0.0) + 0.08, vis_ring_z)
+			_target_ring.global_position = Vector3(vis_ring_x, maxf(hit_pos.y, 0.0) + 0.12, vis_ring_z)
 		else:
 			_has_visual_click_xz = false
 			# Place glowing gold click ring directly on the NPC's feet / target spot!
@@ -1138,15 +1161,15 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	var ring_pos := hit_pos
 	if not is_interior_mode and raw_click_pos.distance_to(hit_pos) > 0.15:
 		ring_pos = Vector3(
-			clampf(raw_click_pos.x, world_bounds_min.x - 16.0, world_bounds_max.x + 16.0),
+			clampf(raw_click_pos.x, world_bounds_min.x - 42.0, world_bounds_max.x + 42.0),
 			maxf(raw_click_pos.y, 0.0),
-			clampf(raw_click_pos.z, world_bounds_min.y - 16.0, world_bounds_max.y + 16.0)
+			clampf(raw_click_pos.z, world_bounds_min.y - 42.0, world_bounds_max.y + 42.0)
 		)
 		_visual_click_xz = Vector2(ring_pos.x, ring_pos.z)
 		_has_visual_click_xz = true
 	else:
 		_has_visual_click_xz = false
-	_target_ring.global_position = ring_pos + Vector3(0.0, 0.08, 0.0)
+	_target_ring.global_position = ring_pos + Vector3(0.0, 0.12, 0.0)
 	_target_ring.visible = true
 
 func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
@@ -1622,9 +1645,9 @@ func walk_to_minimap_xz(world_xz: Vector2) -> Dictionary:
 		else:
 			gy = maxf(global_position.y, 0.0)
 	if _target_ring != null:
-		var vis_x := clampf(ring_xz.x, world_bounds_min.x - 16.0, world_bounds_max.x + 16.0)
-		var vis_z := clampf(ring_xz.y, world_bounds_min.y - 16.0, world_bounds_max.y + 16.0)
-		_target_ring.global_position = Vector3(vis_x, gy + 0.08, vis_z)
+		var vis_x := clampf(ring_xz.x, world_bounds_min.x - 42.0, world_bounds_max.x + 42.0)
+		var vis_z := clampf(ring_xz.y, world_bounds_min.y - 42.0, world_bounds_max.y + 42.0)
+		_target_ring.global_position = Vector3(vis_x, gy + 0.12, vis_z)
 		_target_ring.visible = true
 	return {"ok": true, "dest_xz": world_xz if _has_visual_click_xz else Vector2(final_wp.x, final_wp.z)}
 
@@ -1688,17 +1711,17 @@ func _find_beyond_border_zone_gate(hit_pos: Vector3) -> Dictionary:
 		var matched := false
 		var lateral_err := 999.0
 		if absf(gpos.x) >= absf(gpos.y):
-			if gpos.x <= -34.0 and hit_pos.x <= gpos.x + 5.5 and absf(hit_pos.z - gpos.y) <= 14.5:
+			if gpos.x <= -34.0 and hit_pos.x <= gpos.x + 5.5 and absf(hit_pos.z - gpos.y) <= 22.0:
 				matched = true
 				lateral_err = absf(hit_pos.z - gpos.y)
-			elif gpos.x >= 34.0 and hit_pos.x >= gpos.x - 5.5 and absf(hit_pos.z - gpos.y) <= 14.5:
+			elif gpos.x >= 34.0 and hit_pos.x >= gpos.x - 5.5 and absf(hit_pos.z - gpos.y) <= 22.0:
 				matched = true
 				lateral_err = absf(hit_pos.z - gpos.y)
 		else:
-			if gpos.y <= -34.0 and hit_pos.z <= gpos.y + 5.5 and absf(hit_pos.x - gpos.x) <= 13.5:
+			if gpos.y <= -34.0 and hit_pos.z <= gpos.y + 5.5 and absf(hit_pos.x - gpos.x) <= 18.0:
 				matched = true
 				lateral_err = absf(hit_pos.x - gpos.x)
-			elif gpos.y >= 34.0 and hit_pos.z >= gpos.y - 5.5 and absf(hit_pos.x - gpos.x) <= 13.5:
+			elif gpos.y >= 34.0 and hit_pos.z >= gpos.y - 5.5 and absf(hit_pos.x - gpos.x) <= 18.0:
 				matched = true
 				lateral_err = absf(hit_pos.x - gpos.x)
 		if matched and lateral_err < best_score:

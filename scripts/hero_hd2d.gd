@@ -298,6 +298,12 @@ var _is_harvesting: bool = false
 var _harvest_is_tree: bool = false
 var _is_mining: bool = false
 var _is_petting: bool = false
+var _is_cooking: bool = false
+var _cook_mode: String = "cook" # "cook" | "stoke"
+var _cook_phase: float = 0.0
+var _cook_prop_sprite: Sprite3D = null
+var _cook_skillet_tex: ImageTexture = null
+var _cook_log_tex: ImageTexture = null
 var _chop_tree_target: Vector3 = Vector3.ZERO
 var _chop_swing_t: float = 0.0 # 0.0..1.0 normalized rhythmic swing progress!
 var _chop_frame_idx: int = 0 # 0=Ready, 1=Wind-Up, 2=Impact Strike, 3=Follow-Through
@@ -385,6 +391,24 @@ func _ready() -> void:
 	_east_fist_sprite.visible = false
 	_sprite.add_child(_east_fist_sprite)
 
+	# Campfire Cooking Skillet & Stoking Log Prop (held cleanly in outstretched hand while kneeling by a fire!)
+	_cook_skillet_tex = _make_cook_skillet_tex()
+	_cook_log_tex = _make_stoke_log_tex()
+	_cook_prop_sprite = Sprite3D.new()
+	_cook_prop_sprite.name = "CookPropSprite"
+	_cook_prop_sprite.centered = true
+	_cook_prop_sprite.pixel_size = 0.0085
+	_cook_prop_sprite.shaded = true
+	_cook_prop_sprite.double_sided = true
+	_cook_prop_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_cook_prop_sprite.alpha_scissor_threshold = 0.35
+	_cook_prop_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_cook_prop_sprite.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	_cook_prop_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cook_prop_sprite.texture = _cook_skillet_tex
+	_cook_prop_sprite.visible = false
+	_sprite.add_child(_cook_prop_sprite)
+
 	# Grounded soft Contact AO oval right under his boots so he NEVER looks floating!
 	_shadow_disc = MeshInstance3D.new()
 	_shadow_disc.name = "BootContactAO"
@@ -406,6 +430,69 @@ func _ready() -> void:
 	_apply_dye_uniforms()
 	_apply_rod_style_uniforms()
 	_apply_frame()
+
+func _make_cook_skillet_tex() -> ImageTexture:
+	# Hand-painted 96x56 rustic cast-iron skillet with wooden handle & sizzling golden meal inside!
+	var w := 96
+	var h := 56
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	# Wooden handle extending from left (held in hand) -> pan center on right
+	for y in range(25, 34):
+		for x in range(4, 42):
+			var edge := (y == 25 or y == 33 or x == 4)
+			var col := Color(0.22, 0.14, 0.08, 1.0) if edge else (Color(0.58, 0.38, 0.20, 1.0) if y < 29 else Color(0.42, 0.26, 0.13, 1.0))
+			img.set_pixel(x, y, col)
+	# Iron collar & cast-iron pan body (ellipse on right half)
+	for y in range(16, 46):
+		for x in range(38, 92):
+			var nx := (float(x) - 65.0) / 25.0
+			var ny := (float(y) - 31.0) / 13.0
+			var d := nx * nx + ny * ny
+			if d <= 1.05:
+				var rim := (d > 0.78)
+				var col := Color(0.14, 0.14, 0.16, 1.0) if d > 0.92 else (Color(0.32, 0.34, 0.38, 1.0) if rim else Color(0.20, 0.21, 0.24, 1.0))
+				if y < 28 and not rim and d < 0.70:
+					# Warm golden-brown roasting fillet / meal sizzling inside pan
+					var fnx := (float(x) - 65.0) / 15.0
+					var fny := (float(y) - 26.0) / 6.5
+					if fnx * fnx + fny * fny <= 1.0:
+						col = Color(0.95, 0.66, 0.28, 1.0) if y < 25 else Color(0.76, 0.44, 0.18, 1.0)
+				img.set_pixel(x, y, col)
+	# Soft warm steam wisps rising above the skillet
+	for s_x in [56, 66, 74]:
+		for s_y in range(6, 17):
+			var wave := int(round(sin(float(s_y) * 0.65) * 1.4))
+			var px := clampi(s_x + wave, 0, w - 1)
+			var alpha := clampf(float(s_y - 5) / 12.0, 0.18, 0.62)
+			img.set_pixel(px, s_y, Color(1.0, 0.96, 0.86, alpha))
+			if px + 1 < w:
+				img.set_pixel(px + 1, s_y, Color(1.0, 0.96, 0.86, alpha * 0.6))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _make_stoke_log_tex() -> ImageTexture:
+	# Hand-painted 96x48 split firewood log with rough bark, warm cream heartwood & glowing ember tip!
+	var w := 96
+	var h := 48
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(14, 36):
+		for x in range(10, 86):
+			var edge := (y == 14 or y == 35 or x == 10 or x == 85)
+			var col := Color(0.20, 0.13, 0.08, 1.0)
+			if not edge:
+				if y < 22:
+					col = Color(0.84, 0.72, 0.50, 1.0) if ((x + y) % 5 != 0) else Color(0.72, 0.58, 0.38, 1.0)
+				else:
+					col = Color(0.46, 0.30, 0.17, 1.0) if ((x * 3 + y) % 7 != 0) else Color(0.32, 0.20, 0.11, 1.0)
+				# Warm orange-gold ember glow on the leading right tip going into the fire!
+				if x >= 74:
+					var gt := clampf(float(x - 74) / 11.0, 0.0, 1.0)
+					col = col.lerp(Color(1.0, 0.58, 0.14, 1.0), gt * 0.85)
+			img.set_pixel(x, y, col)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 func _make_starburst_tex(sz: int = 64, sharp_rays: bool = true) -> ImageTexture:
 	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
@@ -923,7 +1010,7 @@ func set_petting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, phase: 
 		if _sprite != null:
 			_sprite.position.y = 0.0
 			_sprite.rotation_degrees.z = 0.0
-		if not _is_chopping and not _is_harvesting and not _is_mining:
+		if not _is_chopping and not _is_harvesting and not _is_mining and not _is_cooking:
 			_chop_tree_target = Vector3.ZERO
 			_chop_frame_idx = 0
 			if _state == "Chop":
@@ -937,10 +1024,13 @@ func set_petting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, phase: 
 	var desired_f := int(floor(phase * 3.2)) % 2
 	var changed := (not _is_petting) or (desired_f != _chop_frame_idx)
 	_is_petting = true
+	_is_cooking = false
 	_is_fishing = false
 	_is_chopping = false
 	_is_harvesting = false
 	_is_mining = false
+	if _cook_prop_sprite != null:
+		_cook_prop_sprite.visible = false
 	_state = "Chop"
 	_chop_frame_idx = desired_f
 	if _sprite != null:
@@ -948,6 +1038,68 @@ func set_petting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, phase: 
 		_sprite.rotation_degrees.z = 0.0
 	if changed:
 		_apply_frame()
+
+func set_cooking_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, phase: float = 0.0, mode: String = "cook") -> void:
+	if not enabled:
+		if not _is_cooking:
+			return
+		_is_cooking = false
+		_cook_mode = "cook"
+		_cook_phase = 0.0
+		if _cook_prop_sprite != null:
+			_cook_prop_sprite.visible = false
+		if _sprite != null:
+			_sprite.position.y = 0.0 if _preview_flat else -0.04
+			_sprite.rotation_degrees.z = 0.0
+		if not _is_chopping and not _is_harvesting and not _is_mining and not _is_petting:
+			_chop_tree_target = Vector3.ZERO
+			_chop_frame_idx = 0
+			if _state == "Chop":
+				_state = "Idle"
+		_apply_frame()
+		return
+	if target_pos != Vector3.ZERO:
+		_chop_tree_target = target_pos
+	_cook_mode = mode
+	_cook_phase = phase
+	var desired_f := int(floor(phase * (2.2 if mode == "cook" else 1.8))) % 2
+	var changed := (not _is_cooking) or (desired_f != _chop_frame_idx)
+	_is_cooking = true
+	_is_petting = false
+	_is_fishing = false
+	_is_chopping = false
+	_is_harvesting = false
+	_is_mining = false
+	_state = "Chop"
+	_chop_frame_idx = desired_f
+	if changed:
+		_apply_frame()
+	else:
+		_update_cook_prop_transform()
+
+func _update_cook_prop_transform() -> void:
+	if _cook_prop_sprite == null:
+		return
+	if not _is_cooking:
+		_cook_prop_sprite.visible = false
+		return
+	var face_left_c := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
+	var sx := -1.0 if face_left_c else 1.0
+	_cook_prop_sprite.flip_h = face_left_c
+	_cook_prop_sprite.visible = true
+	if _cook_mode == "stoke":
+		_cook_prop_sprite.texture = _cook_log_tex
+		var push_t := 0.5 - 0.5 * cos(_cook_phase * TAU)
+		var reach_x := lerpf(0.42, 0.68, push_t)
+		var lift_y := lerpf(0.76, 0.56, push_t)
+		_cook_prop_sprite.position = Vector3(sx * reach_x, lift_y, 0.05)
+		_cook_prop_sprite.rotation_degrees = Vector3(0.0, 0.0, sx * lerpf(-12.0, -28.0, push_t))
+	else:
+		_cook_prop_sprite.texture = _cook_skillet_tex
+		var bob := sin(_cook_phase * 5.2) * 0.045
+		var tilt := sin(_cook_phase * 5.2 + 0.6) * 7.5
+		_cook_prop_sprite.position = Vector3(sx * 0.66, 0.68 + bob, 0.05)
+		_cook_prop_sprite.rotation_degrees = Vector3(0.0, 0.0, sx * (-6.0 + tilt))
 
 func set_mining_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t: float = 0.0) -> void:
 	if not enabled:
@@ -1009,7 +1161,7 @@ func set_locomotion(speed_ratio: float, is_running: bool, is_sitting: bool) -> v
 	var desired := "Idle"
 	if _is_fishing:
 		desired = "Fish"
-	elif _is_chopping or _is_harvesting or _is_mining or _is_petting:
+	elif _is_chopping or _is_harvesting or _is_mining or _is_petting or _is_cooking:
 		desired = "Chop"
 	elif is_sitting:
 		desired = "Sit"
@@ -1055,6 +1207,19 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		_update_held_tool_pose(0.0)
 		_update_rod_prestige_vfx(delta)
 	elif _state == "Chop":
+		if _is_cooking or _is_petting:
+			_sprite.position.y = 0.0
+			_sprite.rotation_degrees = Vector3(tilt_x, 0.0, 0.0)
+			_sprite.scale = Vector3.ONE
+			_shadow_disc.visible = not _preview_flat
+			if _tool_sprite != null:
+				_tool_sprite.visible = false
+			if _east_fist_sprite != null:
+				_east_fist_sprite.visible = false
+			if _is_cooking:
+				_update_cook_prop_transform()
+			_update_rod_prestige_vfx(0.0)
+			return
 		# Dedicated 4-frame full-body anime chop sprite sheet carries the torso twist & lunge;
 		# add just a subtle crisp tactile impact micro-pop when the axe bites the bark!
 		var chop_bob := 0.0
@@ -1653,8 +1818,8 @@ func _apply_frame() -> void:
 	if _sprite == null:
 		return
 
-	# Dedicated 2-Frame Kneeling & Hand-Petting Sprite Sheet (zero awkward torso bobbing!)
-	if _is_petting and _state != "Sit" and _preset_id == "hero-male-1":
+	# Dedicated 2-Frame Kneeling Sheet for Petting & Campfire Cooking / Stoking!
+	if (_is_petting or _is_cooking) and _state != "Sit" and _preset_id == "hero-male-1":
 		var pet_tex := _get_tex(TEX_PET_KNEEL)
 		if pet_tex != null:
 			var pf_idx := clampi(_chop_frame_idx, 0, 1)
@@ -1677,8 +1842,11 @@ func _apply_frame() -> void:
 				_tool_sprite.visible = false
 			if _east_fist_sprite != null:
 				_east_fist_sprite.visible = false
+			_update_cook_prop_transform()
 			_update_rod_prestige_vfx(0.0)
 			return
+	if _cook_prop_sprite != null and not _is_cooking:
+		_cook_prop_sprite.visible = false
 
 	# Dedicated 4-Directional Full-Body Harvesting (Low Botanical Reap) vs Woodcutting/Mining Chop Sheets!
 	if (_is_chopping or _is_harvesting or _is_mining or _is_petting or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":

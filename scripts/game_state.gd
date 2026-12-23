@@ -171,9 +171,6 @@ var inventory: Dictionary = {
 	"aether_prism": 5,
 	"herb_tonic": 3,
 	"crisp_sunapple": 2,
-	"flintstone_axe": 1,
-	"flint_sickle": 1,
-	"flint_pickaxe": 1,
 }
 # Individual Caught Fish Tracker (preserves exact weight, length, ★ Trophy status & exact Gold per fish!)
 var caught_fish: Array[Dictionary] = []
@@ -184,13 +181,14 @@ var _fish_uid_seq: int = 1
 var item_recent_seq: Dictionary = {}
 var _item_recent_counter: int = 1
 
-# RuneScape 1-99 Skills (OSRS XP curve!)
+# RuneScape 1-99 Skills (OSRS XP curve! Every skill unlocks via its own mentor quest!)
 var skills: Dictionary = {
-	"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
-	"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
-	"woodcutting": {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": true},
-	"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": true},
-	"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": true},
+	"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": false},
+	"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": false},
+	"woodcutting": {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": false},
+	"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": false},
+	"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": false},
+	"kindling": {"name": "Kindling", "level": 1, "xp": 0, "unlocked": false},
 }
 # Active Timed Culinary Buff from eating a cooked buff meal/tea/stew (e.g., Silvermint Tea, Glowcap Broth)
 var active_food_buff: Dictionary = {}
@@ -2183,13 +2181,13 @@ const MINING_ORE_DB: Dictionary = {
 # Connects Woodcutting (fire fuel) + Fishing (fish meals) + Harvesting (buff teas, stews & tarts) + Mining (broth)!
 # ==============================================================================
 const CAMPFIRE_FUEL_DB: Dictionary = {
-	"birch_logs":      {"id": "birch_logs",      "name": "Birch Campfire",           "min_level": 1,  "burn_s": 90.0,  "cook_bonus": 0.00, "speed_mult": 1.00, "light_xp": 18,  "flame_col": Color(1.00, 0.62, 0.20)},
-	"oak_logs":        {"id": "oak_logs",        "name": "Oak Campfire",             "min_level": 10, "burn_s": 120.0, "cook_bonus": 0.03, "speed_mult": 1.06, "light_xp": 28,  "flame_col": Color(1.00, 0.56, 0.16)},
-	"pine_logs":       {"id": "pine_logs",       "name": "Highland Pine Fire",       "min_level": 22, "burn_s": 150.0, "cook_bonus": 0.05, "speed_mult": 1.12, "light_xp": 42,  "flame_col": Color(1.00, 0.50, 0.14)},
-	"willow_logs":     {"id": "willow_logs",     "name": "Silver Willow Fire",       "min_level": 35, "burn_s": 185.0, "cook_bonus": 0.08, "speed_mult": 1.18, "light_xp": 62,  "flame_col": Color(1.00, 0.72, 0.28)},
-	"ironbark_logs":   {"id": "ironbark_logs",   "name": "Ironbark Hearth Fire",     "min_level": 50, "burn_s": 220.0, "cook_bonus": 0.11, "speed_mult": 1.24, "light_xp": 88,  "flame_col": Color(1.00, 0.44, 0.14)},
-	"yew_logs":        {"id": "yew_logs",        "name": "Golden Yew Bonfire",       "min_level": 65, "burn_s": 260.0, "cook_bonus": 0.14, "speed_mult": 1.30, "light_xp": 120, "flame_col": Color(1.00, 0.80, 0.24)},
-	"aetherwood_logs": {"id": "aetherwood_logs", "name": "Ancient Aetherwood Flame", "min_level": 80, "burn_s": 320.0, "cook_bonus": 0.18, "speed_mult": 1.38, "light_xp": 165, "flame_col": Color(0.32, 0.94, 0.98)},
+	"birch_logs":      {"id": "birch_logs",      "name": "Birch Campfire",           "min_level": 1,  "burn_s": 90.0,  "cook_bonus": 0.00, "speed_mult": 1.00, "light_xp": 22,  "stoke_xp": 16,  "stoke_s": 1.65, "flame_col": Color(1.00, 0.62, 0.20)},
+	"oak_logs":        {"id": "oak_logs",        "name": "Oak Campfire",             "min_level": 10, "burn_s": 120.0, "cook_bonus": 0.03, "speed_mult": 1.06, "light_xp": 36,  "stoke_xp": 26,  "stoke_s": 1.75, "flame_col": Color(1.00, 0.56, 0.16)},
+	"pine_logs":       {"id": "pine_logs",       "name": "Highland Pine Fire",       "min_level": 22, "burn_s": 150.0, "cook_bonus": 0.05, "speed_mult": 1.12, "light_xp": 54,  "stoke_xp": 40,  "stoke_s": 1.85, "flame_col": Color(1.00, 0.50, 0.14)},
+	"willow_logs":     {"id": "willow_logs",     "name": "Silver Willow Fire",       "min_level": 35, "burn_s": 185.0, "cook_bonus": 0.08, "speed_mult": 1.18, "light_xp": 78,  "stoke_xp": 58,  "stoke_s": 1.95, "flame_col": Color(1.00, 0.72, 0.28)},
+	"ironbark_logs":   {"id": "ironbark_logs",   "name": "Ironbark Hearth Fire",     "min_level": 50, "burn_s": 220.0, "cook_bonus": 0.11, "speed_mult": 1.24, "light_xp": 112, "stoke_xp": 84,  "stoke_s": 2.05, "flame_col": Color(1.00, 0.44, 0.14)},
+	"yew_logs":        {"id": "yew_logs",        "name": "Golden Yew Bonfire",       "min_level": 65, "burn_s": 260.0, "cook_bonus": 0.14, "speed_mult": 1.30, "light_xp": 152, "stoke_xp": 114, "stoke_s": 2.15, "flame_col": Color(1.00, 0.80, 0.24)},
+	"aetherwood_logs": {"id": "aetherwood_logs", "name": "Ancient Aetherwood Flame", "min_level": 80, "burn_s": 320.0, "cook_bonus": 0.18, "speed_mult": 1.38, "light_xp": 210, "stoke_xp": 158, "stoke_s": 2.25, "flame_col": Color(0.32, 0.94, 0.98)},
 }
 
 const COOKING_RECIPES: Array[Dictionary] = [
@@ -2379,7 +2377,7 @@ var active_bait_id: String = "none"
 var active_tool_id: String = "" # Currently held active tool in hand (e.g. "reed_rod", axes, sickles, future pickaxes)
 const TOOL_BELT_SIZE: int = 4
 # 4-Slot Quick Tool Belt: [0]=Fishing Rod, [1]=Woodcutting Axe, [2]=Harvesting Sickle, [3]=Mining Pickaxe
-var tool_belt: Array[String] = ["", "flintstone_axe", "flint_sickle", "flint_pickaxe"]
+var tool_belt: Array[String] = ["", "", "", ""]
 
 func reset_new_game(p_name: String, preset: String, top_name: String = "Classic", bottom_name: String = "Classic") -> void:
 	_save_session_initialized = true
@@ -2409,22 +2407,21 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"aether_prism": 5,
 		"herb_tonic": 3,
 		"crisp_sunapple": 2,
-		"flint_sickle": 1,
-		"flint_pickaxe": 1,
 	}
 	active_bait_id = "none"
 	active_tool_id = ""
-	tool_belt = ["", "", "flint_sickle", "flint_pickaxe"]
+	tool_belt = ["", "", "", ""]
 	caught_fish.clear()
 	fish_records.clear()
 	item_recent_seq.clear()
 	_item_recent_counter = 1
 	skills = {
-		"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
-		"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
+		"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": false},
+		"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": false},
 		"woodcutting": {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": false},
-		"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": true},
-		"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": true},
+		"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": false},
+		"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": false},
+		"kindling": {"name": "Kindling", "level": 1, "xp": 0, "unlocked": false},
 	}
 	active_food_buff.clear()
 	flags = {
@@ -2464,6 +2461,16 @@ func calc_wildkin_battle_xp(enemy_species_id: String, enemy_level: int, is_train
 	var base_exp := float(sp.get("base_exp", 40))
 	var mult := 1.55 if is_trainer else 1.0
 	return maxi(6, int(round(((base_exp * float(maxi(1, enemy_level))) / 4.0) * mult)))
+
+func calc_battle_gold_reward(enemy_level: int, is_trainer: bool = false, explicit_trainer_gold: int = 0) -> int:
+	if is_trainer and explicit_trainer_gold > 0:
+		return explicit_trainer_gold
+	var lv := maxi(1, enemy_level)
+	# Early wild Wildkin drop a modest 3-10 Gold, scaling gently by +8% per level for tougher late-game zones!
+	var base_roll := float(randi_range(3, 10))
+	var level_scale := 1.0 + float(lv - 1) * 0.08
+	var trainer_mult := 1.45 if is_trainer else 1.0
+	return maxi(3, int(round(base_roll * level_scale * trainer_mult)))
 
 func calc_wildkin_stats(species_id: String, level: int, ivs: Dictionary, mastery: Dictionary) -> Dictionary:
 	var sp: Dictionary = SPECIES_DB.get(species_id, SPECIES_DB["bramblet"])
@@ -2743,6 +2750,8 @@ func add_skill_xp(skill_id: String, amount: int, item_id: String = "", item_qty:
 	var xp_mult := 1.0 + get_food_buff_bonus("all_xp")
 	var eff_amount := maxi(1, int(round(float(amount) * xp_mult)))
 	var sk: Dictionary = skills[skill_id]
+	if not bool(sk.get("unlocked", false)):
+		sk["unlocked"] = true
 	sk["xp"] = int(sk["xp"]) + eff_amount
 	var cur_lvl: int = int(sk["level"])
 	var leveled_to := -1
@@ -4164,6 +4173,16 @@ func get_cooking_double_chance() -> float:
 	var norm := clampf(float(maxi(1, cook_lvl) - 1) / 98.0, 0.0, 1.0)
 	return clampf(0.25 * norm, 0.0, 0.25)
 
+func get_kindling_burn_mult() -> float:
+	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
+	var norm := clampf(float(maxi(1, k_lvl) - 1) / 98.0, 0.0, 1.0)
+	return 1.0 + norm * 0.50
+
+func get_kindling_cook_bonus() -> float:
+	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
+	var norm := clampf(float(maxi(1, k_lvl) - 1) / 98.0, 0.0, 1.0)
+	return norm * 0.05
+
 func _consume_regular_fish_for_cooking(species_id: String, qty: int) -> bool:
 	var regs := get_fish_by_species(species_id, false, true)
 	if regs.size() < qty:
@@ -4878,9 +4897,11 @@ func load_game() -> bool:
 	if typeof(d.get("skills", null)) == TYPE_DICTIONARY:
 		skills = d["skills"]
 	if not skills.has("woodcutting"):
-		skills["woodcutting"] = {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": true}
+		skills["woodcutting"] = {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": false}
 	if not skills.has("cooking"):
-		skills["cooking"] = {"name": "Cooking", "level": 1, "xp": 0, "unlocked": true}
+		skills["cooking"] = {"name": "Cooking", "level": 1, "xp": 0, "unlocked": false}
+	if not skills.has("kindling"):
+		skills["kindling"] = {"name": "Kindling", "level": 1, "xp": 0, "unlocked": false}
 	if typeof(d.get("active_food_buff", null)) == TYPE_DICTIONARY:
 		active_food_buff = d["active_food_buff"]
 		if not active_food_buff.is_empty():
@@ -4895,14 +4916,6 @@ func load_game() -> bool:
 		active_food_buff = {}
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
-	var wc_stage := int(flags.get("garrick_wc_stage", 0))
-	var wc_already_trained := int(skills.get("woodcutting", {}).get("level", 1)) > 1
-	if not has_any_woodcutting_axe() and (bool(flags.get("woodcutting_unlocked", false)) or wc_stage >= 3 or wc_already_trained):
-		inventory["flintstone_axe"] = 1
-	if not has_any_harvesting_sickle():
-		inventory["flint_sickle"] = 1
-	if not has_any_mining_pickaxe():
-		inventory["flint_pickaxe"] = 1
 	active_bait_id = str(d.get("active_bait_id", "none"))
 	active_tool_id = str(d.get("active_tool_id", ""))
 	if not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) <= 0:

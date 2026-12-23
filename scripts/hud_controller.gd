@@ -16,6 +16,7 @@ signal mobile_vector_changed(vec: Vector2)
 signal mobile_interact_pressed
 signal light_fire_requested(log_id: String)
 signal stoke_fire_requested(fire_id: String, log_id: String)
+signal stoke_batch_requested(fire_id: String, log_id: String, count: int)
 signal cook_batch_requested(station_info: Dictionary, recipe_id: String, count: int)
 
 const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
@@ -151,6 +152,7 @@ var _cook_sub_lbl: Label
 var _cook_progress_bar: ProgressBar
 var _cook_status_lbl: Label
 var _cook_filter_tab: String = "all"
+var _cook_mode_tab: String = "cook" # "cook" | "stoke"
 
 # Live Active Food Buff Pill (Top-Left below Tool Pill!)
 var _food_buff_panel: PanelContainer = null
@@ -1073,6 +1075,22 @@ func _get_skill_icon(skill_id: String) -> ImageTexture:
 					img.set_pixel(x, y, steel)
 					if y + 1 < sz:
 						img.set_pixel(x, y + 1, steel)
+		"kindling":
+			# Crossed firewood logs with blazing orange-gold campfire flame!
+			var bark := Color(0.52, 0.32, 0.16)
+			for i in range(6, 23):
+				img.set_pixel(i, 24, bark)
+				img.set_pixel(i, 25, bark)
+				if i >= 9 and i <= 20:
+					img.set_pixel(i, 22, Color(0.68, 0.44, 0.22))
+			for y in range(6, 23):
+				for x in range(8, 21):
+					var dx := (float(x) - 14.0) / maxf(1.2, 5.5 * (1.0 - float(22 - y) / 18.0))
+					var dy := (float(y) - 15.0) / 8.5
+					var d := dx * dx + dy * dy * 0.7
+					if d <= 1.0:
+						var fcol := Color(1.0, 0.94, 0.46) if (d < 0.35 and y > 13) else (Color(1.0, 0.62, 0.16) if d < 0.72 else Color(0.92, 0.28, 0.10))
+						img.set_pixel(x, y, fcol)
 	var tex := ImageTexture.create_from_image(img)
 	_skill_icon_cache[skill_id] = tex
 	return tex
@@ -1197,7 +1215,7 @@ func _on_local_skill_xp_gained(skill_id: String, amount: int, item_id: String, i
 	_xp_stagger_count += 1
 
 	# 1. Floating Overhead "[Skill Icon] +28 XP" badge right over the local player's head!
-	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else (Color(0.72, 0.98, 0.44) if skill_id == "woodcutting" else (Color(1.0, 0.62, 0.24) if skill_id == "cooking" else Color(1.0, 0.86, 0.40))))
+	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else (Color(0.72, 0.98, 0.44) if skill_id == "woodcutting" else (Color(1.0, 0.56, 0.20) if skill_id == "kindling" else (Color(1.0, 0.68, 0.28) if skill_id == "cooking" else Color(1.0, 0.86, 0.40)))))
 	_spawn_local_overhead_pop(
 		head_s + Vector2(0.0, -14.0 - stagger_y),
 		_get_skill_icon(skill_id),
@@ -1347,7 +1365,7 @@ func _show_mini_xp_tracker(skill_id: String) -> void:
 	var pct := 100.0 if lvl >= 99 else clampf(float(xp - cur_base) / span * 100.0, 0.0, 100.0)
 	var rem := 0 if lvl >= 99 else maxi(0, next_req - xp)
 
-	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else (Color(0.96, 0.50, 0.16) if skill_id == "cooking" else Color(0.94, 0.72, 0.28))))
+	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else (Color(0.98, 0.42, 0.14) if skill_id == "kindling" else (Color(0.96, 0.58, 0.18) if skill_id == "cooking" else Color(0.94, 0.72, 0.28)))))
 	var base_y := 86.0
 	if _food_buff_panel != null and _food_buff_panel.visible:
 		base_y += 40.0
@@ -2549,16 +2567,16 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		elif kind == "log":
 			var log_cap: String = item_id
 			var fuel_meta: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(log_cap, {})
-			var req_cook := int(fuel_meta.get("min_level", 1))
-			var cook_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
-			var can_light := (not fuel_meta.is_empty()) and cook_lvl >= req_cook
-			var fire_lbl := "Light Fire" if can_light else ("Cook Lv.%d" % req_cook)
+			var req_kindling := int(fuel_meta.get("min_level", 1))
+			var kindling_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
+			var can_light := (not fuel_meta.is_empty()) and kindling_lvl >= req_kindling
+			var fire_lbl := "Light Fire" if can_light else ("Kindling Lv.%d" % req_kindling)
 			var fire_bg := Color(0.62, 0.28, 0.10) if can_light else Color(0.28, 0.22, 0.18)
 			var fire_btn := _make_btn(fire_lbl, fire_bg, Color(1.0, 0.72, 0.32) if can_light else Color(0.55, 0.45, 0.35))
-			fire_btn.custom_minimum_size = Vector2(114, 32)
+			fire_btn.custom_minimum_size = Vector2(118, 32)
 			fire_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			fire_btn.disabled = not can_light
-			fire_btn.tooltip_text = "Light an OSRS-style campfire right on the ground to cook fish, berries & herbs! (%ds burn)" % int(fuel_meta.get("burn_s", 90))
+			fire_btn.tooltip_text = "Light a campfire on dry ground (+%d Kindling XP, %ds burn) to cook meals or stoke logs!" % [int(fuel_meta.get("light_xp", 22)), int(round(float(fuel_meta.get("burn_s", 90.0)) * GameState.get_kindling_burn_mult()))]
 			fire_btn.pressed.connect(func():
 				AudioManager.confirm()
 				close_all_modals(true)
@@ -2679,11 +2697,12 @@ func open_skills_modal(silent: bool = false) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	_window_body.add_child(grid)
 
-	var skill_order := ["harvesting", "fishing", "woodcutting", "mining", "cooking"]
+	var skill_order := ["harvesting", "fishing", "woodcutting", "mining", "cooking", "kindling"]
 	for sk_id in skill_order:
 		if not GameState.skills.has(sk_id):
 			continue
 		var sk: Dictionary = GameState.skills[sk_id]
+		var is_unlocked := bool(sk.get("unlocked", false))
 		var lvl: int = int(sk["level"])
 		var xp: int = int(sk["xp"])
 		var cur_base := GameState.xp_for_level(lvl)
@@ -2691,36 +2710,51 @@ func open_skills_modal(silent: bool = false) -> void:
 
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.13), Color(0.84, 0.68, 0.34), 10, 2))
+		if is_unlocked:
+			card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.13), Color(0.84, 0.68, 0.34), 10, 2))
+		else:
+			card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.15, 0.13, 0.11, 0.86), Color(0.42, 0.36, 0.26), 10, 1))
 		grid.add_child(card)
 		var v := VBoxContainer.new()
 		card.add_child(v)
 
 		var l1 := Label.new()
-		l1.text = "%s   Lv. %d / 99" % [sk["name"], lvl]
+		if is_unlocked:
+			l1.text = "%s   Lv. %d / 99" % [sk["name"], lvl]
+			l1.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45))
+		else:
+			l1.text = "%s   (Locked)" % sk["name"]
+			l1.add_theme_color_override("font_color", Color(0.66, 0.60, 0.50))
 		l1.add_theme_font_size_override("font_size", 17)
-		l1.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45))
 		v.add_child(l1)
 
-		var bar := ProgressBar.new()
-		bar.min_value = 0.0
-		if lvl >= 99:
-			bar.max_value = 100.0
-			bar.value = 100.0
+		if is_unlocked:
+			var bar := ProgressBar.new()
+			bar.min_value = 0.0
+			if lvl >= 99:
+				bar.max_value = 100.0
+				bar.value = 100.0
+			else:
+				bar.max_value = maxf(1.0, float(next_xp - cur_base))
+				bar.value = float(xp - cur_base)
+			bar.custom_minimum_size = Vector2(0, 16)
+			_style_bar(bar, Color(0.96, 0.78, 0.22) if lvl >= 99 else Color(0.90, 0.68, 0.18))
+			v.add_child(bar)
+
+			var l2 := Label.new()
+			l2.text = ("XP: %d  •  ★ MAX LEVEL (99)" % xp) if lvl >= 99 else ("XP: %d  (Next Lv: %d XP)" % [xp, maxi(0, next_xp - xp)])
+			l2.add_theme_font_size_override("font_size", 12)
+			v.add_child(l2)
 		else:
-			bar.max_value = maxf(1.0, float(next_xp - cur_base))
-			bar.value = float(xp - cur_base)
-		bar.custom_minimum_size = Vector2(0, 16)
-		_style_bar(bar, Color(0.96, 0.78, 0.22) if lvl >= 99 else Color(0.90, 0.68, 0.18))
-		v.add_child(bar)
+			var lock_l := Label.new()
+			lock_l.text = "Complete a starter mentor quest in the Sunmeadow region to unlock."
+			lock_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+			lock_l.add_theme_font_size_override("font_size", 12)
+			lock_l.add_theme_color_override("font_color", Color(0.62, 0.56, 0.46))
+			v.add_child(lock_l)
 
-		var l2 := Label.new()
-		l2.text = ("XP: %d  •  ★ MAX LEVEL (99)" % xp) if lvl >= 99 else ("XP: %d  (Next Lv: %d XP)" % [xp, maxi(0, next_xp - xp)])
-		l2.add_theme_font_size_override("font_size", 12)
-		v.add_child(l2)
-
-	# Show upcoming locked skills (5 remaining out of the 10-skill launch roadmap)
-	var upcoming := ["Foraging", "Crafting", "Alchemy", "Taming", "Exploration"]
+	# Show upcoming locked skills (4 remaining out of the 10-skill launch roadmap)
+	var upcoming := ["Hunting", "Crafting", "Alchemy", "Taming"]
 	for uname in upcoming:
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3887,7 +3921,7 @@ func _build_cooking_overlay() -> void:
 	_cook_status_lbl.add_theme_color_override("font_color", Color(0.96, 0.88, 0.76))
 	v.add_child(_cook_status_lbl)
 
-func set_cooking_dock(active: bool, dish_name: String = "", station_name: String = "", progress: float = 0.0, remaining: int = 0, session_ok: int = 0, session_burnt: int = 0) -> void:
+func set_cooking_dock(active: bool, dish_name: String = "", station_name: String = "", progress: float = 0.0, remaining: int = 0, session_ok: int = 0, session_burnt: int = 0, is_stoking: bool = false) -> void:
 	if _cook_panel == null:
 		return
 	_cook_panel.visible = active
@@ -3897,6 +3931,13 @@ func set_cooking_dock(active: bool, dish_name: String = "", station_name: String
 		_toast_panel.offset_left = -360
 		_toast_panel.offset_right = 110
 		_toast_panel.pivot_offset = Vector2(235, 37)
+	if is_stoking:
+		var k_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
+		_cook_title_lbl.text = "STOKING %s • KINDLING LV. %d" % [dish_name.to_upper(), k_lvl]
+		_cook_sub_lbl.text = "%s  •  Burn Bonus: +%d%%" % [station_name, int(round((GameState.get_kindling_burn_mult() - 1.0) * 100.0))]
+		_cook_progress_bar.value = clampf(progress, 0.0, 1.0)
+		_cook_status_lbl.text = "Remaining: %d  •  Stoked: %d" % [maxi(0, remaining), session_ok]
+		return
 	var c_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
 	_cook_title_lbl.text = "%s • COOKING LV. %d" % [dish_name.to_upper(), c_lvl]
 	var dbl_pct := int(round(GameState.get_cooking_double_chance() * 100.0))
@@ -3910,14 +3951,18 @@ var _open_cooking_fire_id: String = ""
 func is_cooking_modal_open_for(fire_id: String) -> bool:
 	return _window_panel != null and _window_panel.visible and _active_window_kind == "cooking" and _open_cooking_fire_id == fire_id
 
-func open_cooking_modal(station_info: Dictionary, filter_override: String = "") -> void:
+func open_cooking_modal(station_info: Dictionary, filter_override: String = "", mode_override: String = "") -> void:
 	if not filter_override.is_empty():
 		_cook_filter_tab = filter_override
+	if not mode_override.is_empty():
+		_cook_mode_tab = mode_override
 	var station_title := str(station_info.get("title", "Campfire Hearth"))
 	var station_bonus := float(station_info.get("station_bonus", 0.0))
-	var fuel_bonus := float(station_info.get("fuel_bonus", 0.0))
+	var fuel_bonus := float(station_info.get("fuel_bonus", 0.0)) + GameState.get_kindling_cook_bonus()
 	var speed_mult := float(station_info.get("speed_mult", 1.0))
 	var can_stoke := bool(station_info.get("can_stoke", false))
+	if not can_stoke:
+		_cook_mode_tab = "cook"
 	var fire_id := str(station_info.get("fire_id", ""))
 	var current_fuel_id := str(station_info.get("fuel_id", "birch_logs"))
 	var is_perm_fire := bool(station_info.get("is_permanent", false))
@@ -3927,9 +3972,11 @@ func open_cooking_modal(station_info: Dictionary, filter_override: String = "") 
 		burn_left = maxf(0.0, burn_end_s - (Time.get_ticks_msec() / 1000.0))
 	var require_same_wood := (not is_perm_fire) or (burn_left > 0.0)
 	var cook_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
+	var kindling_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
 	var dbl_pct := int(round(GameState.get_cooking_double_chance() * 100.0))
 
-	_open_window("%s  —  Cooking Lv. %d / 99" % [station_title, cook_lvl], "cooking", false, false)
+	var modal_hdr := ("%s  —  Kindling Lv. %d / 99" % [station_title, kindling_lvl]) if _cook_mode_tab == "stoke" else ("%s  —  Cooking Lv. %d / 99" % [station_title, cook_lvl])
+	_open_window(modal_hdr, "cooking", false, false)
 	_open_cooking_fire_id = fire_id
 
 	# 1. Warm Hearth Station Summary Banner
@@ -3947,62 +3994,180 @@ func open_cooking_modal(station_info: Dictionary, filter_override: String = "") 
 		var bs := int(burn_left) % 60
 		burn_tag = "   •   Flame: %d:%02d left" % [bm, bs]
 	var info_l := Label.new()
-	info_l.text = "Burn Protection: +%d%%   •   Cook Speed: %.2fx   •   Chef's 2x Batch: %d%%%s" % [total_bonus_pct, speed_mult, dbl_pct, burn_tag]
+	if _cook_mode_tab == "stoke":
+		info_l.text = "Kindling Lv. %d   •   Flame Duration Bonus: +%d%%   •   Kindling Cook Boost: +%d%%%s" % [kindling_lvl, int(round((GameState.get_kindling_burn_mult() - 1.0) * 100.0)), int(round(GameState.get_kindling_cook_bonus() * 100.0)), burn_tag]
+	else:
+		info_l.text = "Burn Protection: +%d%%   •   Cook Speed: %.2fx   •   Chef's 2x Batch: %d%%%s" % [total_bonus_pct, speed_mult, dbl_pct, burn_tag]
 	info_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	info_l.add_theme_font_size_override("font_size", 13)
 	info_l.add_theme_color_override("font_color", Color(1.0, 0.92, 0.68))
 	hv.add_child(info_l)
 
 	var tip_l := Label.new()
-	tip_l.text = "★ Trophy fish are always protected — only regular fish are used when cooking. Burn rates drop to 0% as your Cooking level rises!"
+	if _cook_mode_tab == "stoke":
+		tip_l.text = "Feed matching timber logs onto the flames to train Kindling! Higher Kindling unlocks hotter, longer-burning fires with stronger cooking bonuses."
+	else:
+		tip_l.text = "★ Trophy fish are always protected — only regular fish are used when cooking. Burn rates drop to 0% as your Cooking level rises!"
 	tip_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	tip_l.add_theme_font_size_override("font_size", 11)
 	tip_l.add_theme_color_override("font_color", Color(0.88, 0.80, 0.68))
 	hv.add_child(tip_l)
 
-	# 2. OSRS Stoke Fire Strip (feed chopped timber logs onto any outdoor campfire for stronger flames & bonus XP!)
+	# 2. Primary Mode Switcher: Cook Food vs Stoke Fire (Kindling)
 	if can_stoke:
-		var log_order := ["birch_logs", "oak_logs", "pine_logs", "willow_logs", "ironbark_logs", "yew_logs", "aetherwood_logs"]
-		var owned_logs: Array[String] = []
+		var mode_row := HBoxContainer.new()
+		mode_row.add_theme_constant_override("separation", 8)
+		_window_body.add_child(mode_row)
+		var b_cook := _make_btn("Cook Food  (Cooking Lv.%d)" % cook_lvl, Color(0.58, 0.30, 0.10) if _cook_mode_tab == "cook" else Color(0.18, 0.14, 0.10), Color(1.0, 0.82, 0.36) if _cook_mode_tab == "cook" else Color(0.48, 0.40, 0.28))
+		b_cook.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_cook.custom_minimum_size = Vector2(0, 34)
+		b_cook.add_theme_font_size_override("font_size", 13)
+		b_cook.pressed.connect(func(): open_cooking_modal(station_info, "", "cook"))
+		mode_row.add_child(b_cook)
+
+		var b_stoke := _make_btn("Stoke Fire  (Kindling Lv.%d)" % kindling_lvl, Color(0.64, 0.26, 0.08) if _cook_mode_tab == "stoke" else Color(0.18, 0.14, 0.10), Color(1.0, 0.72, 0.28) if _cook_mode_tab == "stoke" else Color(0.48, 0.40, 0.28))
+		b_stoke.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_stoke.custom_minimum_size = Vector2(0, 34)
+		b_stoke.add_theme_font_size_override("font_size", 13)
+		b_stoke.pressed.connect(func(): open_cooking_modal(station_info, "", "stoke"))
+		mode_row.add_child(b_stoke)
+
+	# 2B. STOKE FIRE (KINDLING) TAB — Batch Timber Stoking!
+	if _cook_mode_tab == "stoke" and can_stoke:
+		var log_order: Array[String] = ["birch_logs", "oak_logs", "pine_logs", "willow_logs", "ironbark_logs", "yew_logs", "aetherwood_logs"]
+		var sgrid := GridContainer.new()
+		sgrid.columns = 2
+		sgrid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sgrid.add_theme_constant_override("h_separation", 12)
+		sgrid.add_theme_constant_override("v_separation", 10)
+		_window_body.add_child(sgrid)
+
+		var burn_mult := GameState.get_kindling_burn_mult()
 		for lid in log_order:
-			if int(GameState.inventory.get(lid, 0)) > 0:
-				owned_logs.append(lid)
-		var stoke_row := HBoxContainer.new()
-		stoke_row.add_theme_constant_override("separation", 6)
-		hv.add_child(stoke_row)
-		var slbl := Label.new()
-		slbl.text = "Stoke Fire:" if not owned_logs.is_empty() else "Stoke Fire: (Chop timber logs to fuel hotter flames!)"
-		slbl.add_theme_font_size_override("font_size", 12)
-		slbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.42))
-		stoke_row.add_child(slbl)
-		for lid in owned_logs:
 			var fmeta: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(lid, {})
+			if fmeta.is_empty():
+				continue
 			var qty := int(GameState.inventory.get(lid, 0))
 			var req_l := int(fmeta.get("min_level", 1))
-			var unlocked := cook_lvl >= req_l
+			var unlocked := kindling_lvl >= req_l
 			var matches_tier := (not require_same_wood) or (lid == current_fuel_id)
-			var can_click_stoke := unlocked and matches_tier
-			var short_nm := str(GameState.ITEMS_DB.get(lid, {}).get("name", lid)).replace(" Logs", "")
+			var can_stoke_log := unlocked and matches_tier and qty > 0
+			var log_nm := str(GameState.ITEMS_DB.get(lid, {}).get("name", lid))
+			var xp_per := int(fmeta.get("stoke_xp", 16))
+			var add_s := int(round(float(fmeta.get("burn_s", 90.0)) * burn_mult))
 			var bon_p := int(round(float(fmeta.get("cook_bonus", 0.0)) * 100.0))
-			var btxt := "%s (%d)%s" % [short_nm, qty, (" +%d%%" % bon_p) if bon_p > 0 else ""]
-			var lid_cap := lid
-			var sbtn := _make_btn(btxt, Color(0.54, 0.24, 0.08) if can_click_stoke else Color(0.24, 0.18, 0.14), Color(1.0, 0.70, 0.30) if can_click_stoke else Color(0.46, 0.38, 0.30))
-			sbtn.add_theme_font_size_override("font_size", 11)
-			sbtn.custom_minimum_size = Vector2(0, 26)
-			sbtn.disabled = not can_click_stoke
-			if not unlocked:
-				sbtn.tooltip_text = "Requires Cooking Lv.%d to stoke with %s." % [req_l, short_nm]
-			elif not matches_tier:
-				var need_nm := str(GameState.ITEMS_DB.get(current_fuel_id, {}).get("name", current_fuel_id))
-				sbtn.tooltip_text = "Same-tier wood required! Use %s to stoke this fire (or light a new fire for %s)." % [need_nm, short_nm]
-			else:
-				sbtn.tooltip_text = "Stoke fire with %s (Cook Lv.%d, +%ds, +%d%% mastery, %.2fx speed)" % [short_nm, req_l, int(fmeta.get("burn_s", 90)), bon_p, float(fmeta.get("speed_mult", 1.0))]
-			sbtn.pressed.connect(func():
-				stoke_fire_requested.emit(fire_id, lid_cap)
-			)
-			stoke_row.add_child(sbtn)
 
-	# 3. Filter Pills
+			var scard := PanelContainer.new()
+			scard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var sbg := Color(0.24, 0.16, 0.10, 0.96) if can_stoke_log else Color(0.15, 0.12, 0.09, 0.90)
+			var sbrd := Color(1.0, 0.72, 0.28) if can_stoke_log else (Color(0.54, 0.44, 0.28) if matches_tier else Color(0.34, 0.28, 0.22))
+			var ssb := _make_panel_style(sbg, sbrd, 10, 2 if can_stoke_log else 1)
+			ssb.content_margin_left = 10; ssb.content_margin_right = 10; ssb.content_margin_top = 8; ssb.content_margin_bottom = 8
+			scard.add_theme_stylebox_override("panel", ssb)
+			sgrid.add_child(scard)
+
+			var sv := VBoxContainer.new()
+			sv.add_theme_constant_override("separation", 6)
+			scard.add_child(sv)
+
+			var sr := HBoxContainer.new()
+			sr.add_theme_constant_override("separation", 10)
+			sv.add_child(sr)
+
+			var sic_box := PanelContainer.new()
+			var sic_sb := _make_panel_style(Color(0.12, 0.09, 0.06), sbrd, 8, 1)
+			sic_sb.content_margin_left = 4; sic_sb.content_margin_right = 4; sic_sb.content_margin_top = 4; sic_sb.content_margin_bottom = 4
+			sic_sb.shadow_size = 0
+			sic_box.add_theme_stylebox_override("panel", sic_sb)
+			sic_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			sr.add_child(sic_box)
+
+			var sic := TextureRect.new()
+			sic.custom_minimum_size = Vector2(40, 40)
+			sic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			sic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			sic.texture = GameState.get_item_icon(lid)
+			if not can_stoke_log:
+				sic.modulate = Color(0.62, 0.56, 0.50, 0.75)
+			sic_box.add_child(sic)
+
+			var stv := VBoxContainer.new()
+			stv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			stv.add_theme_constant_override("separation", 2)
+			sr.add_child(stv)
+
+			var snr := HBoxContainer.new()
+			stv.add_child(snr)
+			var snl := Label.new()
+			snl.text = "%s  (In Bag: %d)" % [log_nm, qty]
+			snl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			snl.add_theme_font_size_override("font_size", 14)
+			snl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.74) if can_stoke_log else Color(0.68, 0.62, 0.54))
+			snr.add_child(snl)
+
+			var slvl := Label.new()
+			slvl.text = "Lv.%d" % req_l
+			slvl.add_theme_font_size_override("font_size", 12)
+			slvl.add_theme_color_override("font_color", Color(0.56, 0.96, 0.62) if unlocked else Color(0.92, 0.44, 0.38))
+			snr.add_child(slvl)
+
+			var smeta := Label.new()
+			smeta.autowrap_mode = TextServer.AUTOWRAP_WORD
+			smeta.text = "+%d Kindling XP / log  •  +%ds flame%s" % [xp_per, add_s, ("  •  +%d%% cook" % bon_p) if bon_p > 0 else ""]
+			smeta.add_theme_font_size_override("font_size", 11)
+			smeta.add_theme_color_override("font_color", Color(1.0, 0.80, 0.42) if unlocked else Color(0.84, 0.54, 0.46))
+			stv.add_child(smeta)
+
+			if not matches_tier:
+				var need_nm := str(GameState.ITEMS_DB.get(current_fuel_id, {}).get("name", current_fuel_id))
+				var snote := Label.new()
+				snote.text = "This fire burns %s — step aside to light a new %s fire." % [need_nm, log_nm.replace(" Logs", "")]
+				snote.autowrap_mode = TextServer.AUTOWRAP_WORD
+				snote.add_theme_font_size_override("font_size", 10)
+				snote.add_theme_color_override("font_color", Color(0.76, 0.66, 0.54))
+				stv.add_child(snote)
+
+			var sbrow := HBoxContainer.new()
+			sbrow.alignment = BoxContainer.ALIGNMENT_END
+			sbrow.add_theme_constant_override("separation", 6)
+			sv.add_child(sbrow)
+
+			var lid_cap := lid
+			var sb1 := _make_btn("Stoke 1", Color(0.58, 0.26, 0.08) if can_stoke_log else Color(0.24, 0.20, 0.16), Color(1.0, 0.74, 0.30))
+			sb1.custom_minimum_size = Vector2(72, 28)
+			sb1.add_theme_font_size_override("font_size", 11)
+			sb1.disabled = not can_stoke_log
+			sb1.pressed.connect(func():
+				AudioManager.confirm()
+				close_all_modals(true)
+				stoke_batch_requested.emit(fire_id, lid_cap, 1)
+			)
+			sbrow.add_child(sb1)
+
+			var sb5 := _make_btn("Stoke 5", Color(0.48, 0.24, 0.08) if (can_stoke_log and qty >= 2) else Color(0.22, 0.18, 0.15), Color(0.96, 0.70, 0.30))
+			sb5.custom_minimum_size = Vector2(72, 28)
+			sb5.add_theme_font_size_override("font_size", 11)
+			sb5.disabled = not (can_stoke_log and qty >= 2)
+			sb5.pressed.connect(func():
+				AudioManager.confirm()
+				close_all_modals(true)
+				stoke_batch_requested.emit(fire_id, lid_cap, 5)
+			)
+			sbrow.add_child(sb5)
+
+			var sball := _make_btn("Stoke All (%d)" % qty if qty > 0 else "Stoke All", Color(0.22, 0.46, 0.24) if can_stoke_log else Color(0.22, 0.18, 0.15), Color(0.76, 0.96, 0.62))
+			sball.custom_minimum_size = Vector2(98, 28)
+			sball.add_theme_font_size_override("font_size", 11)
+			sball.disabled = not can_stoke_log
+			sball.pressed.connect(func():
+				AudioManager.confirm()
+				close_all_modals(true)
+				stoke_batch_requested.emit(fire_id, lid_cap, qty)
+			)
+			sbrow.add_child(sball)
+		return
+
+	# 3. Filter Pills (Cook Food Mode)
 	var fbar := HBoxContainer.new()
 	fbar.add_theme_constant_override("separation", 6)
 	_window_body.add_child(fbar)
@@ -5851,7 +6016,7 @@ func _battle_handle_victory() -> void:
 	if not _battle_active: return
 
 	var xp_gain := GameState.calc_wildkin_battle_xp(str(_battle_enemy["species_id"]), int(_battle_enemy["level"]), _battle_is_trainer)
-	var gold_gain := _battle_reward_gold if (_battle_is_trainer and _battle_reward_gold > 0) else (10 + int(_battle_enemy["level"]) * 4 + _battle_bonus_gold)
+	var gold_gain := GameState.calc_battle_gold_reward(int(_battle_enemy["level"]), _battle_is_trainer, _battle_reward_gold) + _battle_bonus_gold
 	_battle_bonus_gold = 0
 	GameState.gold += gold_gain
 	var xp_res: Dictionary = GameState.gain_wildkin_xp(pwk, xp_gain)
