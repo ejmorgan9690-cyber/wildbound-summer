@@ -623,7 +623,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"speaker": "Old Garrick", "sub": "Retired Master Woodsman", "accent": Color(0.95, 0.72, 0.36),
 						"bg": "cg_wc_03_garrick_loan_axe", "full_cg": true, "active": "left",
 						"kb_z0": 1.06, "kb_z1": 1.12, "kb_p0": Vector2(-0.004, 0.004), "kb_p1": Vector2(0.014, 0.008),
-						"text": "Much obliged, %s — you've got sturdy hands! Tell you what: borrow my old Flintstone Hatchet, step outside, and fell ONE Meadow Birch to prove your swing. Come back in once she drops, and the axe — and the Woodcutting craft — are yours for good!" % pname,
+						"text": "Much obliged, %s — you've got sturdy hands! Tell you what: borrow my old Flintstone Hatchet, step outside, and fell one Meadow Birch to prove your swing. Come back in once she drops, and the axe is yours for good!" % pname,
 					},
 				],
 			}
@@ -643,7 +643,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"speaker": "Old Garrick", "sub": "Retired Master Woodsman", "accent": Color(0.95, 0.72, 0.36),
 						"bg": "cg_wc_04_garrick_mastery", "full_cg": true, "active": "left",
 						"kb_z0": 1.07, "kb_z1": 1.12, "kb_p0": Vector2(0.006, 0.006), "kb_p1": Vector2(0.018, 0.010),
-						"text": "That Flintstone Hatchet is officially yours to keep. Respect the forest, listen for the creak before the fall, and upgrade your axe as your Woodcutting level climbs. The woods of Solara are open to you now!",
+						"text": "That Flintstone Hatchet is officially yours to keep. Respect the forest, listen for the creak before the fall, and keep a sharper blade on hand as your skill grows. The woods of Solara are open to you now!",
 					},
 				],
 			}

@@ -1327,13 +1327,13 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				]
 			elif wc_stage == 3:
 				g_lines = [
-					"Take my Flintstone Hatchet outside and fell ONE Meadow Birch to prove your swing, %s!" % GameState.player_name,
-					"Come right back inside once it drops, and I'll teach you the full Woodcutting craft!",
+					"Take my Flintstone Hatchet outside and fell a Meadow Birch to prove your swing, %s!" % GameState.player_name,
+					"Come right back inside once it drops, and the axe is yours for good!",
 				]
 			else:
 				g_lines = [
 					"Good to see you back by the fire, %s! That hearth's been roaring warm ever since you brought in that birch." % GameState.player_name,
-					"Keep training your Woodcutting out in Willowmist and Whispering Timberland — once you hit Lv.15 and Lv.45, those sturdy Oaks and riverbank Silver Willows yield prime timber!",
+					"Keep swinging out in Willowmist and Whispering Timberland — once you've got a steadier hand, those sturdy Oaks and riverbank Silver Willows yield the finest timber around!",
 				]
 			player.interactables.append({
 				"kind": "resident", "is_npc": true, "npc_key": "host",
