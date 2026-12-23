@@ -1314,7 +1314,8 @@ func _find_screen_clicked_campfire(screen_pos: Vector2) -> Dictionary:
 	var best: Dictionary = {}
 	var best_score := 99999.0
 	for item in interactables:
-		if str(item.get("kind", "")) != "cooking_fire":
+		var ikind := str(item.get("kind", ""))
+		if ikind != "cooking_fire" and ikind != "garrick_woodpile":
 			continue
 		var pos_xz: Vector2 = item["pos_xz"]
 		var py: float = float(item.get("pos_y", 0.0))
