@@ -1062,19 +1062,6 @@ func _get_skill_icon(skill_id: String) -> ImageTexture:
 							img.set_pixel(x, y, mid_f)
 						else:
 							img.set_pixel(x, y, outer_f)
-		_:
-			# Crisp golden-steel mining pickaxe
-			var wood := Color(0.62, 0.40, 0.20)
-			var steel := Color(0.76, 0.82, 0.90)
-			for i in range(6, 23):
-				img.set_pixel(i, 27 - i, wood)
-				img.set_pixel(mini(27, i + 1), 27 - i, wood)
-			for x in range(6, 22):
-				var y := int(round(6.0 + absf(float(x) - 14.0) * 0.48))
-				if y >= 0 and y < sz:
-					img.set_pixel(x, y, steel)
-					if y + 1 < sz:
-						img.set_pixel(x, y + 1, steel)
 		"kindling":
 			# Crossed firewood logs with blazing orange-gold campfire flame!
 			var bark := Color(0.52, 0.32, 0.16)
@@ -1091,6 +1078,19 @@ func _get_skill_icon(skill_id: String) -> ImageTexture:
 					if d <= 1.0:
 						var fcol := Color(1.0, 0.94, 0.46) if (d < 0.35 and y > 13) else (Color(1.0, 0.62, 0.16) if d < 0.72 else Color(0.92, 0.28, 0.10))
 						img.set_pixel(x, y, fcol)
+		_:
+			# Crisp golden-steel mining pickaxe
+			var wood := Color(0.62, 0.40, 0.20)
+			var steel := Color(0.76, 0.82, 0.90)
+			for i in range(6, 23):
+				img.set_pixel(i, 27 - i, wood)
+				img.set_pixel(mini(27, i + 1), 27 - i, wood)
+			for x in range(6, 22):
+				var y := int(round(6.0 + absf(float(x) - 14.0) * 0.48))
+				if y >= 0 and y < sz:
+					img.set_pixel(x, y, steel)
+					if y + 1 < sz:
+						img.set_pixel(x, y + 1, steel)
 	var tex := ImageTexture.create_from_image(img)
 	_skill_icon_cache[skill_id] = tex
 	return tex
@@ -5337,6 +5337,14 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_e_charge_t = 0.0
 	_battle_p_hit = 0.0
 	_battle_e_hit = 0.0
+	if _battle_player_stage != null:
+		_battle_player_stage.z_index = 1
+	if _battle_enemy_stage != null:
+		_battle_enemy_stage.z_index = 1
+	_battle_enemy_sprite.position = Vector2.ZERO
+	_battle_enemy_sprite.rotation_degrees = 0.0
+	_battle_player_sprite.position = Vector2.ZERO
+	_battle_player_sprite.rotation_degrees = 0.0
 	_battle_enemy_sprite.visible = true
 	_battle_enemy_sprite.modulate = Color(1, 1, 1, 1)
 	_battle_player_sprite.modulate = Color(1, 1, 1, 1)

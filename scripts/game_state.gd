@@ -4896,12 +4896,17 @@ func load_game() -> bool:
 		fish_records = d["fish_records"]
 	if typeof(d.get("skills", null)) == TYPE_DICTIONARY:
 		skills = d["skills"]
-	if not skills.has("woodcutting"):
-		skills["woodcutting"] = {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": false}
-	if not skills.has("cooking"):
-		skills["cooking"] = {"name": "Cooking", "level": 1, "xp": 0, "unlocked": false}
-	if not skills.has("kindling"):
-		skills["kindling"] = {"name": "Kindling", "level": 1, "xp": 0, "unlocked": false}
+	var default_skill_names := {
+		"harvesting": "Harvesting",
+		"fishing": "Fishing",
+		"woodcutting": "Woodcutting",
+		"mining": "Mining",
+		"cooking": "Cooking",
+		"kindling": "Kindling",
+	}
+	for req_sk in default_skill_names.keys():
+		if not skills.has(req_sk) or typeof(skills[req_sk]) != TYPE_DICTIONARY:
+			skills[req_sk] = {"name": default_skill_names[req_sk], "level": 1, "xp": 0, "unlocked": false}
 	if typeof(d.get("active_food_buff", null)) == TYPE_DICTIONARY:
 		active_food_buff = d["active_food_buff"]
 		if not active_food_buff.is_empty():
@@ -4931,11 +4936,19 @@ func load_game() -> bool:
 		if rt_q > 0:
 			inventory["silver_trout"] = int(inventory.get("silver_trout", 0)) + rt_q
 	_backfill_legacy_fish_if_needed()
-	# Recalculate skill levels cleanly against the active 1-99 XP curve & refresh fish sell prices
+	# Recalculate skill levels cleanly against the active 1-99 XP curve & backfill legacy unlock flags
 	for sk_key in skills.keys():
 		if typeof(skills[sk_key]) == TYPE_DICTIONARY:
 			var sk_xp := int(skills[sk_key].get("xp", 0))
-			skills[sk_key]["level"] = level_for_xp(sk_xp)
+			var sk_lvl := level_for_xp(sk_xp)
+			skills[sk_key]["level"] = sk_lvl
+			if not skills[sk_key].has("unlocked"):
+				var inferred_unlock := (sk_xp > 0 or sk_lvl > 1)
+				if sk_key == "woodcutting" and bool(flags.get("woodcutting_unlocked", false)):
+					inferred_unlock = true
+				skills[sk_key]["unlocked"] = inferred_unlock
+			elif sk_xp > 0 and not bool(skills[sk_key].get("unlocked", false)):
+				skills[sk_key]["unlocked"] = true
 	if not active_tool_id.is_empty() and not bool(can_use_tool(active_tool_id).get("ok", false)):
 		active_tool_id = ""
 	var has_saved_belt := d.has("tool_belt") and typeof(d.get("tool_belt", null)) == TYPE_ARRAY

@@ -866,7 +866,7 @@ func _spawn_r2_landmarks_and_gates() -> void:
 			"River Angler Hal's weathered timber drying rack along the Willowmist bank, freshly strung with silver trout and golden carp.",
 		]
 	)
-	var r2_solo_tent_xz := _ensure_r2_off_road(Vector2(-6.2, -8.6), 1.35)
+	var r2_solo_tent_xz := _ensure_r2_off_road(Vector2(-8.1, -10.3), 1.35)
 	_spawn_scenery_landmark(
 		props_root, "R2HalSoloTent", "res://assets/sprites/prop-solo-angler-tent.png", r2_solo_tent_xz, 2.12, false, 1.15, -0.06,
 		"r2_hal_solo_tent", "Angler Hal's Solo Tent",
@@ -1021,7 +1021,7 @@ func _spawn_r2_ranger_npc() -> void:
 	var hal_x := -6.2
 	var hal_river_z := _r2_river_z_at(hal_x)
 	var hal_pos := Vector2(hal_x, hal_river_z - 4.65)
-	var hal_bobber := Vector3(hal_x + 3.05, -0.50, _r2_river_z_at(hal_x + 3.05) - 0.95)
+	var hal_bobber := Vector3(hal_x + 2.65, -0.50, _r2_river_z_at(hal_x + 2.65) - 2.15)
 	_spawn_river_angler_npc(npc_root, {
 		"id": "river_angler_hal",
 		"name": "River Angler Hal",
@@ -1467,7 +1467,7 @@ func _spawn_r2_forest_floor_details() -> void:
 		["res://assets/sprites/prop-town-rock-b.png",       0.55, 0.78],
 	]
 	var r2_fish_clear := _ensure_r2_off_road(Vector2(-10.5, -7.2), 1.25)
-	var r2_tent_clear := _ensure_r2_off_road(Vector2(-6.2, -8.6), 1.35)
+	var r2_tent_clear := _ensure_r2_off_road(Vector2(-8.1, -10.3), 1.35)
 	_village_flower_spots.clear()
 	for i in range(150):
 		var rx := rng.randf_range(-40.0, 40.0)

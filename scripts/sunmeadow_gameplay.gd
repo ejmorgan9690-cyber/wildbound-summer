@@ -565,6 +565,8 @@ func _transition_to_zone(target_zone_id: String, spawn_pos: Vector3, facing: Str
 		_stop_mining()
 	if _cook_active:
 		_stop_cooking()
+	if _stoke_active:
+		_stop_stoking()
 	if player != null:
 		player.reset_navigation()
 		player.input_locked = true
@@ -4240,6 +4242,8 @@ func _on_player_interact(target: Dictionary) -> void:
 		"door":
 			if _cook_active:
 				_stop_cooking()
+			if _stoke_active:
+				_stop_stoking()
 			AudioManager.door_creak()
 			var d: Dictionary = target["door_data"]
 			GameState.clear_active_player()
@@ -4516,6 +4520,8 @@ func _on_player_interact(target: Dictionary) -> void:
 				_stop_mining()
 			if _cook_active:
 				_stop_cooking()
+			if _stoke_active:
+				_stop_stoking()
 			var spot_xz: Vector2 = target["pos_xz"]
 			_player_fish_water_pos = Vector3(spot_xz.x, -0.54, spot_xz.y)
 			_player_fish_spot_id = str(target.get("id", ""))
@@ -6920,6 +6926,8 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 		_stop_mining()
 	if _cook_active:
 		_stop_cooking()
+	if _stoke_active:
+		_stop_stoking()
 
 	_active_chop_tree_id = tree_id
 	_chop_swing_accum = 0.0
@@ -7472,6 +7480,8 @@ func _start_harvesting_node(node_id: String) -> void:
 		_stop_mining()
 	if _cook_active:
 		_stop_cooking()
+	if _stoke_active:
+		_stop_stoking()
 
 	_active_harvest_node_id = node_id
 	_harvest_swing_accum = 0.0
@@ -7886,6 +7896,8 @@ func _start_mining_spot(spot_id: String) -> void:
 		_stop_harvesting()
 	if _cook_active:
 		_stop_cooking()
+	if _stoke_active:
+		_stop_stoking()
 
 	_active_mining_spot_id = spot_id
 	_mine_swing_accum = 0.0
@@ -9500,6 +9512,8 @@ func _open_campfire_cooking(fire_id: String) -> void:
 		return
 	if _cook_active:
 		_stop_cooking()
+	if _stoke_active:
+		_stop_stoking()
 	var cf: Dictionary = _campfires[fire_id]
 	player.face_toward_xz(cf["pos_xz"])
 	var now_s := Time.get_ticks_msec() / 1000.0

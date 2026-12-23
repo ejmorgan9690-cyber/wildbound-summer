@@ -105,11 +105,12 @@ func _check_garrick_cabin_cutscene() -> void:
 			GameState.flags["garrick_wc_stage"] = 1
 			GameState.save_game()
 			GameState.state_changed.emit()
+			_load_floor(1, Vector2(0.50, 0.72))
 			hud.show_toast("Quest Started: Gather seasoned birch logs from the glowing woodpile on the east side of Garrick's cabin!")
 		)
 	elif stg == 2:
 		hud.play_cutscene("garrick_wc_loan", func():
-			GameState.remove_item("garrick_birch_bundle", 1)
+			GameState.consume_item("garrick_birch_bundle", 1)
 			if not GameState.has_any_woodcutting_axe():
 				GameState.add_item("flintstone_axe", 1)
 				GameState.assign_tool_to_belt("flintstone_axe", 1)
@@ -136,6 +137,7 @@ func _check_garrick_cabin_cutscene() -> void:
 			GameState.skill_unlocked.emit("woodcutting")
 			GameState.save_game()
 			GameState.state_changed.emit()
+			_load_floor(1, Vector2(0.50, 0.72))
 			hud.show_toast("WOODCUTTING UNLOCKED! Old Garrick gifted you the Flintstone Hatchet (+50 Woodcutting XP)!")
 		)
 

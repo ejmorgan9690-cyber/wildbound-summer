@@ -301,11 +301,15 @@ func _refresh_hero_visuals() -> void:
 		_hero_model.set_mining_pose(false)
 	if not is_petting and _hero_model.has_method("set_petting_pose"):
 		_hero_model.set_petting_pose(false)
+	if not is_cooking and _hero_model.has_method("set_cooking_pose"):
+		_hero_model.set_cooking_pose(false)
 	_hero_model.set_locomotion(1.0 if _is_walking else 0.0, false, is_sitting)
 
 func set_chopping_stance(active: bool, face_tree_pos: Vector3 = Vector3.ZERO) -> void:
 	is_chopping = active
 	if active:
+		is_cooking = false
+		is_petting = false
 		is_fishing = false
 		is_harvesting = false
 		is_mining = false
@@ -334,6 +338,8 @@ func set_chop_swing_phase(swing_t: float) -> void:
 func set_harvesting_stance(active: bool, face_node_pos: Vector3 = Vector3.ZERO, is_tree: bool = false) -> void:
 	is_harvesting = active
 	if active:
+		is_cooking = false
+		is_petting = false
 		is_fishing = false
 		is_chopping = false
 		is_mining = false
@@ -414,6 +420,8 @@ func set_petting_stance(active: bool, face_pet_pos: Vector3 = Vector3.ZERO, phas
 func set_fishing_stance(active: bool, face_water_pos: Vector3 = Vector3.ZERO) -> void:
 	is_fishing = active
 	if active:
+		is_cooking = false
+		is_petting = false
 		is_chopping = false
 		is_harvesting = false
 		is_mining = false
@@ -700,6 +708,10 @@ func reset_navigation() -> void:
 	is_harvesting = false
 	is_mining = false
 	is_cooking = false
+	is_petting = false
+	_cook_fire_target = Vector3.ZERO
+	_cook_mode = "cook"
+	_cook_anim_phase = 0.0
 	current_bench = {}
 	_door_walk_cooldown = 1.15
 	if _target_ring != null:
@@ -707,6 +719,18 @@ func reset_navigation() -> void:
 	if _door_ring != null:
 		_door_ring.visible = false
 	if _hero_model != null:
+		if _hero_model.has_method("set_cooking_pose"):
+			_hero_model.set_cooking_pose(false)
+		if _hero_model.has_method("set_petting_pose"):
+			_hero_model.set_petting_pose(false)
+		if _hero_model.has_method("set_fishing_pose"):
+			_hero_model.set_fishing_pose(false)
+		if _hero_model.has_method("set_chopping_pose"):
+			_hero_model.set_chopping_pose(false)
+		if _hero_model.has_method("set_harvesting_pose"):
+			_hero_model.set_harvesting_pose(false)
+		if _hero_model.has_method("set_mining_pose"):
+			_hero_model.set_mining_pose(false)
 		_hero_model.set_locomotion(0.0, false, false)
 
 func face_toward_xz(target_xz: Vector2) -> void:
