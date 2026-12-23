@@ -34,6 +34,8 @@ var _hearth_effects: Array[Dictionary] = []
 var _fountain_rings: Array[MeshInstance3D] = []
 var _interior_npcs: Dictionary = {}
 var _interior_animals: Array[Dictionary] = []
+var _garrick_marker_sprite: Sprite3D = null
+var _garrick_marker_base_y: float = 0.0
 var _npc_flash_timers: Dictionary = {}
 var _soft_glow_tex: Texture2D = null
 var _room_char_scale: float = INTERIOR_NPC_SCALE
@@ -133,12 +135,11 @@ func _check_garrick_cabin_cutscene() -> void:
 			GameState.flags["garrick_wc_stage"] = 5
 			if GameState.skills.has("woodcutting"):
 				GameState.skills["woodcutting"]["unlocked"] = true
-			GameState.add_skill_xp("woodcutting", 50, "flintstone_axe")
 			GameState.skill_unlocked.emit("woodcutting")
 			GameState.save_game()
 			GameState.state_changed.emit()
 			_load_floor(1, Vector2(0.50, 0.72))
-			hud.show_toast("WOODCUTTING UNLOCKED! Old Garrick gifted you the Flintstone Hatchet (+50 Woodcutting XP)!")
+			hud.show_toast("WOODCUTTING UNLOCKED! Old Garrick gifted you the Flintstone Hatchet — Woodcutting starts at Lv. 1!")
 		)
 
 func _trigger_guildhall_cutscene() -> void:
@@ -1318,7 +1319,8 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_exit_uv(0.50, 0.84, 0.50, 0.76)
 
 			var garrick_uv := Vector2(0.565, 0.56)
-			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-old-garrick.png", garrick_uv.x, garrick_uv.y, 2.18)
+			var garrick_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-old-garrick.png", garrick_uv.x, garrick_uv.y, 2.18)
+			_setup_garrick_head_marker(garrick_holder, 2.18 * _room_char_scale)
 			var g_lines: Array[String] = []
 			if wc_stage == 1:
 				g_lines = [
@@ -1336,7 +1338,8 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 					"Keep swinging out in Willowmist and Whispering Timberland — once you've got a steadier hand, those sturdy Oaks and riverbank Silver Willows yield the finest timber around!",
 				]
 			player.interactables.append({
-				"kind": "resident", "is_npc": true, "npc_key": "host",
+				"kind": "garrick_host" if wc_stage >= 5 else "resident",
+				"is_npc": true, "npc_key": "host",
 				"label": "Talk with Old Garrick",
 				"pos_xz": _uv_to_xz(garrick_uv.x, garrick_uv.y),
 				"walk_xz": _uv_to_xz(0.56, 0.63),
@@ -1696,12 +1699,121 @@ func _on_interact(target: Dictionary) -> void:
 				GameState.save_game()
 				hud.show_toast("Rested warmly in your cozy bed — your Wildkin are fully healed and your adventure is saved!")
 
+		"garrick_host":
+			_open_garrick_daily_dialogue()
+
 		"resident":
 			_face_interior_npc_toward_player(str(target.get("id", "")))
 			var lns: Array[String] = []
 			for ln in target["lines"]:
 				lns.append(str(ln))
 			hud.open_dialogue(str(target["speaker"]), lns, str(target.get("portrait", "")))
+
+func _setup_garrick_head_marker(holder: Node3D, npc_h: float) -> void:
+	if holder == null:
+		return
+	var sp := Sprite3D.new()
+	sp.name = "GarrickHeadQuestMarker"
+	sp.centered = true
+	sp.pixel_size = 0.0115
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = false
+	sp.render_priority = 6
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_garrick_marker_base_y = npc_h + 0.88
+	sp.position = Vector3(0.0, _garrick_marker_base_y, -0.96)
+	holder.add_child(sp)
+	_garrick_marker_sprite = sp
+	_sync_garrick_head_marker()
+
+func _sync_garrick_head_marker() -> void:
+	if _garrick_marker_sprite == null or not is_instance_valid(_garrick_marker_sprite):
+		return
+	var mk := GameState.get_garrick_quest_marker()
+	if mk.is_empty():
+		_garrick_marker_sprite.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		_garrick_marker_sprite.visible = false
+		return
+	_garrick_marker_sprite.texture = tex
+	_garrick_marker_sprite.visible = true
+
+func _open_garrick_daily_dialogue() -> void:
+	var portrait := "res://assets/sprites/npc_hd2d/npc-old-garrick.png"
+	var ds := GameState.get_garrick_daily_status()
+	var st := str(ds.get("state", "cooldown"))
+	var spec: Dictionary = ds["next_spec"]
+	var lid := str(spec.get("log_id", "birch_logs"))
+	var log_nm := str(GameState.ITEMS_DB.get(lid, {}).get("name", lid))
+	var qty := int(spec.get("qty", 10))
+	var req_lvl := int(spec.get("req_lvl", 1))
+	var xp_r := int(spec.get("xp", 120))
+	var gold_r := int(spec.get("gold", 85))
+	var have_q := int(ds.get("have_qty", 0))
+	var wc_lvl := int(GameState.skills.get("woodcutting", {}).get("level", 1))
+	var order_num := int(spec.get("num", 1))
+	var cap_tag := " (Max Tier)" if order_num >= GameState.GARRICK_DAILY_MAX_TIER else (" (#%d)" % order_num)
+
+	match st:
+		"available":
+			var lines: Array[String] = [
+				"Good to see you back by the fire, %s! I've got a fresh Daily Timber Order%s if your axe is sharp." % [GameState.player_name, cap_tag],
+				"Bring me %d %s and I'll pay you %d Gold plus +%d Woodcutting XP for the haul." % [qty, log_nm, gold_r, xp_r],
+			]
+			if wc_lvl < req_lvl:
+				lines.append("Heads up — you'll need a steadier swing before you can fell those trees (Woodcutting Lv.%d). You can still take the order now and work your way up to it!" % req_lvl)
+			var accept_cb := func():
+				var res := GameState.accept_garrick_daily()
+				if bool(res.get("ok", false)):
+					AudioManager.confirm()
+					_sync_garrick_head_marker()
+					hud.show_toast("Accepted Daily Timber Order: Gather %d %s for Old Garrick!" % [qty, log_nm])
+			var btns: Array[Dictionary] = [
+				{
+					"label": "Accept Daily Order (%d %s)" % [qty, log_nm],
+					"color": Color(0.20, 0.46, 0.24),
+					"callback": accept_cb,
+				},
+			]
+			hud.open_dialogue("Old Garrick", lines, portrait, btns)
+		"ready_turn_in":
+			var lines: Array[String] = [
+				"Well look at that stack of timber! You've got all %d %s right there in your pack, %s." % [qty, log_nm, GameState.player_name],
+				"Hand 'em over and I'll settle up: %d Gold and +%d Woodcutting XP!" % [gold_r, xp_r],
+			]
+			var deliver_cb := func():
+				var res := GameState.complete_garrick_daily()
+				if bool(res.get("ok", false)):
+					AudioManager.item_received()
+					_sync_garrick_head_marker()
+					hud.show_toast("Daily Complete! Delivered %d %s (+%d Woodcutting XP, +%d Gold)!" % [qty, log_nm, xp_r, gold_r])
+			var btns: Array[Dictionary] = [
+				{
+					"label": "Deliver %d %s (+%d XP, +%dg)" % [qty, log_nm, xp_r, gold_r],
+					"color": Color(0.58, 0.36, 0.10),
+					"callback": deliver_cb,
+				},
+			]
+			hud.open_dialogue("Old Garrick", lines, portrait, btns)
+		"in_progress":
+			var lines: Array[String] = [
+				"How's that timber order coming along, %s? You've got %d of the %d %s I asked for." % [GameState.player_name, have_q, qty, log_nm],
+			]
+			if wc_lvl < req_lvl:
+				lines.append("Remember, those trees take Woodcutting Lv.%d — keep chopping nearby timber to build your strength, then bring back the logs whenever you're ready!" % req_lvl)
+			else:
+				lines.append("Bring all %d %s back here once your pack is ready and I'll pay you %d Gold plus +%d Woodcutting XP!" % [qty, log_nm, gold_r, xp_r])
+			hud.open_dialogue("Old Garrick", lines, portrait)
+		_:
+			var rem_txt := GameState.format_cooldown_hm(int(ds.get("cooldown_s", 0)))
+			var done_c := int(ds.get("completed_count", 0))
+			hud.open_dialogue("Old Garrick", [
+				"Good to see you back by the fire, %s! That hearth's been roaring warm ever since you brought in that birch." % GameState.player_name,
+				"My woodshed's stacked full for today (%d orders delivered so far). Swing back by in %s and I'll have a fresh timber order waiting for you!" % [done_c, rem_txt],
+			], portrait)
 
 func _face_interior_npc_toward_player(npc_id: String) -> void:
 	if player == null or npc_id.is_empty():
@@ -1920,6 +2032,10 @@ func _animate_kael_exit_guildhall() -> void:
 
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
+
+	# Gently bob Old Garrick's floating RPG quest marker (! / ?) overhead!
+	if _garrick_marker_sprite != null and is_instance_valid(_garrick_marker_sprite) and _garrick_marker_sprite.visible:
+		_garrick_marker_sprite.position.y = _garrick_marker_base_y + sin(t * 3.4) * 0.11
 
 	# Organic warm fireplace hearth flicker (soft glow pulse + warm room light!)
 	for hf in _hearth_effects:

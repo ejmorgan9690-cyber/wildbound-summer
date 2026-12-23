@@ -153,6 +153,7 @@ var _cook_progress_bar: ProgressBar
 var _cook_status_lbl: Label
 var _cook_filter_tab: String = "all"
 var _cook_mode_tab: String = "cook" # "cook" | "stoke"
+var _quest_journal_tab: String = "active" # "active" | "dailies" | "completed"
 
 # Live Active Food Buff Pill (Top-Left below Tool Pill!)
 var _food_buff_panel: PanelContainer = null
@@ -416,6 +417,23 @@ func _get_hud_icon(icon_id: String) -> ImageTexture:
 					if (ax + ay <= 7.2) or (ax <= 1.8 and ay <= 8.5) or (ay <= 1.8 and ax <= 8.5):
 						var c := Color(0.45, 0.82, 1.0) if (ax + ay < 3.2) else Color(0.98, 0.82, 0.34)
 						img.set_pixel(x, y, c)
+		"quests":
+			# Warm rolled parchment quest scroll with golden wax seal & exclamation ribbon!
+			for y in range(4, 20):
+				for x in range(6, 18):
+					var is_edge := (x == 6 or x == 17 or y == 4 or y == 19)
+					var col := Color(0.76, 0.58, 0.28) if is_edge else Color(0.97, 0.91, 0.74)
+					img.set_pixel(x, y, col)
+			for x in range(5, 19):
+				img.set_pixel(x, 4, Color(0.84, 0.64, 0.28))
+				img.set_pixel(x, 5, Color(0.68, 0.46, 0.20))
+				img.set_pixel(x, 18, Color(0.68, 0.46, 0.20))
+				img.set_pixel(x, 19, Color(0.84, 0.64, 0.28))
+			for y in range(8, 13):
+				img.set_pixel(11, y, Color(0.86, 0.24, 0.14))
+				img.set_pixel(12, y, Color(0.86, 0.24, 0.14))
+			img.set_pixel(11, 15, Color(0.86, 0.24, 0.14))
+			img.set_pixel(12, 15, Color(0.86, 0.24, 0.14))
 		"day":
 			# Radiant golden sun
 			for y in range(6, 18):
@@ -557,7 +575,7 @@ func _build_top_bar() -> void:
 	var dock := PanelContainer.new()
 	dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	dock.offset_left = 14
-	dock.offset_right = 498
+	dock.offset_right = 560
 	dock.offset_top = 10
 	dock.offset_bottom = 78
 	var d_st := _make_panel_style(Color(0.12, 0.09, 0.06, 0.92), Color(0.86, 0.68, 0.34), 14, 2)
@@ -586,6 +604,12 @@ func _build_top_bar() -> void:
 			close_all_modals(true)
 		else:
 			open_skills_modal()
+	)["btn"])
+	tab_row.add_child(_make_icon_tab("Quests", "quests", Color(0.32, 0.24, 0.10), Color(0.98, 0.82, 0.36), func():
+		if _window_panel.visible and _active_window_kind == "quests":
+			close_all_modals(true)
+		else:
+			open_quests_modal()
 	)["btn"])
 
 	var sky_t := _make_icon_tab("Day", "day", Color(0.24, 0.20, 0.34), Color(0.76, 0.72, 0.94), func(): time_cycle_requested.emit())
@@ -2766,6 +2790,258 @@ func open_skills_modal(silent: bool = false) -> void:
 		l.add_theme_color_override("font_color", Color(0.60, 0.56, 0.48))
 		card.add_child(l)
 
+func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
+	if not tab_override.is_empty():
+		_quest_journal_tab = tab_override
+	var qdata: Dictionary = GameState.get_quest_journal_data()
+	var active_arr: Array = qdata.get("active", [])
+	var daily_arr: Array = qdata.get("dailies", [])
+	var done_arr: Array = qdata.get("completed", [])
+
+	_open_window("Wayfarer Quest Journal", "quests", false, silent)
+
+	# 1. Clean 3-Tab Switcher: Active Quests | Dailies | Completed
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 8)
+	_window_body.add_child(tab_row)
+
+	var tabs := [
+		["active",    "Active Quests (%d)" % active_arr.size(), Color(0.54, 0.36, 0.12), Color(1.0, 0.86, 0.40)],
+		["dailies",   "Daily Commissions (%d)" % daily_arr.size(), Color(0.18, 0.42, 0.24), Color(0.62, 0.96, 0.56)],
+		["completed", "Completed (%d)" % done_arr.size(), Color(0.22, 0.32, 0.44), Color(0.66, 0.86, 1.0)],
+	]
+	for tb in tabs:
+		var tid: String = str(tb[0])
+		var is_sel := (_quest_journal_tab == tid)
+		var b := _make_btn(str(tb[1]), tb[2] if is_sel else Color(0.18, 0.14, 0.10), tb[3] if is_sel else Color(0.46, 0.38, 0.28))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 34)
+		b.add_theme_font_size_override("font_size", 13)
+		b.pressed.connect(func():
+			AudioManager.confirm()
+			open_quests_modal(tid, true)
+		)
+		tab_row.add_child(b)
+
+	# 2. Active Quests Tab
+	if _quest_journal_tab == "active":
+		if active_arr.is_empty():
+			var empty_l := Label.new()
+			empty_l.text = "All current regional quests are complete! Check the Daily Commissions tab or explore Solara's routes."
+			empty_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+			empty_l.add_theme_font_size_override("font_size", 14)
+			empty_l.add_theme_color_override("font_color", Color(0.84, 0.78, 0.66))
+			_window_body.add_child(empty_l)
+			return
+		for q in active_arr:
+			var is_story := str(q.get("category", "")) == "Main Story"
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var c_sb := _make_panel_style(Color(0.22, 0.17, 0.11, 0.96), Color(0.96, 0.78, 0.32) if is_story else Color(0.56, 0.84, 0.48), 10, 2)
+			c_sb.content_margin_left = 12; c_sb.content_margin_right = 12; c_sb.content_margin_top = 10; c_sb.content_margin_bottom = 10
+			card.add_theme_stylebox_override("panel", c_sb)
+			_window_body.add_child(card)
+			var cv := VBoxContainer.new()
+			cv.add_theme_constant_override("separation", 4)
+			card.add_child(cv)
+
+			var hdr := HBoxContainer.new()
+			cv.add_child(hdr)
+			var tl := Label.new()
+			tl.text = str(q.get("title", "Quest"))
+			tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tl.add_theme_font_size_override("font_size", 16)
+			tl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56) if is_story else Color(0.76, 0.98, 0.64))
+			hdr.add_child(tl)
+
+			var reg := Label.new()
+			reg.text = "[%s]  •  %s" % [str(q.get("category", "Quest")), str(q.get("region", "Solara"))]
+			reg.add_theme_font_size_override("font_size", 12)
+			reg.add_theme_color_override("font_color", Color(0.86, 0.78, 0.62))
+			hdr.add_child(reg)
+
+			var obj := Label.new()
+			obj.text = "Objective: %s" % str(q.get("objective", ""))
+			obj.autowrap_mode = TextServer.AUTOWRAP_WORD
+			obj.add_theme_font_size_override("font_size", 13)
+			obj.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
+			cv.add_child(obj)
+
+			if not str(q.get("giver", "")).is_empty():
+				var gl := Label.new()
+				gl.text = "Quest Giver: %s" % str(q["giver"])
+				gl.add_theme_font_size_override("font_size", 11)
+				gl.add_theme_color_override("font_color", Color(0.72, 0.66, 0.54))
+				cv.add_child(gl)
+
+	# 3. Daily Commissions Tab
+	elif _quest_journal_tab == "dailies":
+		var intro_l := Label.new()
+		intro_l.text = "Daily Commissions reset 24 hours after completion. Rewards scale higher as you complete more orders until reaching Max Tier!"
+		intro_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		intro_l.add_theme_font_size_override("font_size", 12)
+		intro_l.add_theme_color_override("font_color", Color(0.86, 0.80, 0.66))
+		_window_body.add_child(intro_l)
+
+		for d in daily_arr:
+			var dst := str(d.get("state", "locked"))
+			var brd := Color(0.98, 0.84, 0.34) if dst in ["available", "ready_turn_in"] else (Color(0.46, 0.76, 0.96) if dst == "in_progress" else Color(0.44, 0.38, 0.30))
+			var bg := Color(0.22, 0.17, 0.11, 0.96) if dst != "locked" else Color(0.15, 0.13, 0.11, 0.88)
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var c_sb := _make_panel_style(bg, brd, 10, 2 if dst in ["available", "ready_turn_in", "in_progress"] else 1)
+			c_sb.content_margin_left = 12; c_sb.content_margin_right = 12; c_sb.content_margin_top = 10; c_sb.content_margin_bottom = 10
+			card.add_theme_stylebox_override("panel", c_sb)
+			_window_body.add_child(card)
+			var cv := VBoxContainer.new()
+			cv.add_theme_constant_override("separation", 6)
+			card.add_child(cv)
+
+			var hdr := HBoxContainer.new()
+			cv.add_child(hdr)
+			var t_num := int(d.get("tier_num", 1))
+			var is_max := bool(d.get("is_max_cap", false))
+			var tier_str := "★ MAX TIER" if is_max else ("Order #%d / %d" % [t_num, GameState.GARRICK_DAILY_MAX_TIER])
+			var tl := Label.new()
+			tl.text = "%s   (%s)" % [str(d.get("title", "Daily Commission")), tier_str]
+			tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tl.add_theme_font_size_override("font_size", 16)
+			tl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56) if dst != "locked" else Color(0.68, 0.62, 0.52))
+			hdr.add_child(tl)
+
+			var badge := Label.new()
+			match dst:
+				"available":
+					badge.text = "● AVAILABLE!"
+					badge.add_theme_color_override("font_color", Color(1.0, 0.88, 0.32))
+				"ready_turn_in":
+					badge.text = "★ READY TO TURN IN!"
+					badge.add_theme_color_override("font_color", Color(0.56, 0.98, 0.54))
+				"in_progress":
+					badge.text = "◆ IN PROGRESS"
+					badge.add_theme_color_override("font_color", Color(0.56, 0.84, 1.0))
+				"cooldown":
+					badge.text = "⏱ Resets in %s" % GameState.format_cooldown_hm(int(d.get("cooldown_s", 0)))
+					badge.add_theme_color_override("font_color", Color(0.84, 0.72, 0.54))
+				_:
+					badge.text = "LOCKED"
+					badge.add_theme_color_override("font_color", Color(0.60, 0.54, 0.46))
+			badge.add_theme_font_size_override("font_size", 13)
+			hdr.add_child(badge)
+
+			if dst == "locked":
+				var ll := Label.new()
+				ll.text = "Complete Old Garrick's Hearth in Willowmist Riverway to unlock Woodcutting and Daily Timber Orders."
+				ll.autowrap_mode = TextServer.AUTOWRAP_WORD
+				ll.add_theme_font_size_override("font_size", 12)
+				ll.add_theme_color_override("font_color", Color(0.66, 0.60, 0.50))
+				cv.add_child(ll)
+			else:
+				var body_r := HBoxContainer.new()
+				body_r.add_theme_constant_override("separation", 10)
+				cv.add_child(body_r)
+
+				var lid := str(d.get("log_id", "birch_logs"))
+				var ic := TextureRect.new()
+				ic.custom_minimum_size = Vector2(40, 40)
+				ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				ic.texture = GameState.get_item_icon(lid)
+				body_r.add_child(ic)
+
+				var bv := VBoxContainer.new()
+				bv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				bv.add_theme_constant_override("separation", 3)
+				body_r.add_child(bv)
+
+				var qty := int(d.get("qty", 10))
+				var have_q := int(d.get("have_qty", 0))
+				var req_lvl := int(d.get("req_lvl", 1))
+				var lnm := str(d.get("log_name", lid))
+				var desc_l := Label.new()
+				if dst == "cooldown":
+					desc_l.text = "Next Order: %d %s (Requires Woodcutting Lv.%d)  •  Visit %s (%s)" % [qty, lnm, req_lvl, str(d["giver"]), str(d["region"])]
+				elif dst == "available":
+					desc_l.text = "Visit %s in %s to accept: %d %s (Woodcutting Lv.%d)" % [str(d["giver"]), str(d["region"]), qty, lnm, req_lvl]
+				else:
+					desc_l.text = "Gather %d %s (%d / %d in Bag)  •  Woodcutting Lv.%d  •  Deliver to %s" % [qty, lnm, mini(have_q, qty), qty, req_lvl, str(d["giver"])]
+				desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+				desc_l.add_theme_font_size_override("font_size", 13)
+				desc_l.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
+				bv.add_child(desc_l)
+
+				if dst in ["in_progress", "ready_turn_in"]:
+					var pbar := ProgressBar.new()
+					pbar.min_value = 0.0
+					pbar.max_value = float(maxi(1, qty))
+					pbar.value = float(mini(have_q, qty))
+					pbar.custom_minimum_size = Vector2(0, 14)
+					_style_bar(pbar, Color(0.36, 0.88, 0.42) if dst == "ready_turn_in" else Color(0.42, 0.74, 0.96))
+					bv.add_child(pbar)
+
+				var rew_l := Label.new()
+				rew_l.text = "Reward: +%d Woodcutting XP  •  +%d Gold  •  Lifetime Completed: %d" % [int(d.get("xp", 120)), int(d.get("gold", 85)), int(d.get("completed_count", 0))]
+				rew_l.add_theme_font_size_override("font_size", 12)
+				rew_l.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
+				bv.add_child(rew_l)
+
+	# 4. Completed Quests Tab
+	else:
+		var total_d := int(GameState.flags.get("garrick_daily_count", 0))
+		if total_d > 0:
+			var sum_p := PanelContainer.new()
+			sum_p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var s_sb := _make_panel_style(Color(0.18, 0.24, 0.16, 0.94), Color(0.62, 0.90, 0.52), 10, 1)
+			s_sb.content_margin_left = 12; s_sb.content_margin_right = 12; s_sb.content_margin_top = 8; s_sb.content_margin_bottom = 8
+			sum_p.add_theme_stylebox_override("panel", s_sb)
+			_window_body.add_child(sum_p)
+			var sl := Label.new()
+			sl.text = "★ Lifetime Daily Timber Commissions Completed: %d" % total_d
+			sl.add_theme_font_size_override("font_size", 13)
+			sl.add_theme_color_override("font_color", Color(0.84, 0.98, 0.72))
+			sum_p.add_child(sl)
+
+		if done_arr.is_empty():
+			var empty_c := Label.new()
+			empty_c.text = "No completed quests yet — your completed adventures and skill unlocks will be recorded here!"
+			empty_c.autowrap_mode = TextServer.AUTOWRAP_WORD
+			empty_c.add_theme_font_size_override("font_size", 14)
+			empty_c.add_theme_color_override("font_color", Color(0.80, 0.74, 0.62))
+			_window_body.add_child(empty_c)
+			return
+		for cq in done_arr:
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var c_sb := _make_panel_style(Color(0.17, 0.15, 0.12, 0.92), Color(0.64, 0.56, 0.36), 10, 1)
+			c_sb.content_margin_left = 12; c_sb.content_margin_right = 12; c_sb.content_margin_top = 8; c_sb.content_margin_bottom = 8
+			card.add_theme_stylebox_override("panel", c_sb)
+			_window_body.add_child(card)
+			var cv := VBoxContainer.new()
+			cv.add_theme_constant_override("separation", 3)
+			card.add_child(cv)
+
+			var hdr := HBoxContainer.new()
+			cv.add_child(hdr)
+			var tl := Label.new()
+			tl.text = "✓  %s" % str(cq.get("title", "Quest"))
+			tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tl.add_theme_font_size_override("font_size", 15)
+			tl.add_theme_color_override("font_color", Color(0.76, 0.96, 0.64))
+			hdr.add_child(tl)
+
+			var reg := Label.new()
+			reg.text = "[%s]  •  %s" % [str(cq.get("category", "Quest")), str(cq.get("region", "Solara"))]
+			reg.add_theme_font_size_override("font_size", 11)
+			reg.add_theme_color_override("font_color", Color(0.74, 0.68, 0.56))
+			hdr.add_child(reg)
+
+			var sl2 := Label.new()
+			sl2.text = str(cq.get("summary", ""))
+			sl2.autowrap_mode = TextServer.AUTOWRAP_WORD
+			sl2.add_theme_font_size_override("font_size", 12)
+			sl2.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+			cv.add_child(sl2)
+
 func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 	var low := shop_title.to_lower()
 	if "bakery" in low or "talia" in low:
@@ -4369,6 +4645,8 @@ func refresh_open_idle_modal() -> void:
 			open_skills_modal(true)
 		elif _active_window_kind == "bag":
 			open_pack_modal(_pack_active_tab, true)
+		elif _active_window_kind == "quests":
+			open_quests_modal(_quest_journal_tab, true)
 
 func _build_fishing_overlay() -> void:
 	_fish_panel = PanelContainer.new()

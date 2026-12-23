@@ -824,6 +824,9 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		},
 	})
 	_sync_garrick_woodpile_quest_prop()
+	_sync_garrick_cabin_door_marker()
+	if not GameState.state_changed.is_connected(_sync_garrick_cabin_door_marker):
+		GameState.state_changed.connect(_sync_garrick_cabin_door_marker)
 	_spawn_woodland_shack(
 		props_root,
 		"R2SouthWoodlandShack",
@@ -1730,9 +1733,16 @@ func _spawn_r2_world_vignettes() -> void:
 
 var _garrick_woodpile_fx: Node3D = null
 var _garrick_woodpile_ring: MeshInstance3D = null
+var _garrick_door_marker: Sprite3D = null
+var _garrick_door_marker_base_y: float = 0.0
+
+func _exit_tree() -> void:
+	if GameState.state_changed.is_connected(_sync_garrick_cabin_door_marker):
+		GameState.state_changed.disconnect(_sync_garrick_cabin_door_marker)
 
 func _on_resume_from_interior_hook() -> void:
 	_sync_garrick_woodpile_quest_prop()
+	_sync_garrick_cabin_door_marker()
 
 func _sync_garrick_woodpile_quest_prop() -> void:
 	var active := (int(GameState.flags.get("garrick_wc_stage", 0)) == 1)
@@ -1830,10 +1840,41 @@ func _sync_garrick_woodpile_quest_prop() -> void:
 				"click_radius": 1.35,
 			})
 
+func _sync_garrick_cabin_door_marker() -> void:
+	if not is_inside_tree():
+		return
+	var mk := GameState.get_garrick_quest_marker()
+	if mk.is_empty():
+		if _garrick_door_marker != null and is_instance_valid(_garrick_door_marker):
+			_garrick_door_marker.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		return
+	if _garrick_door_marker == null or not is_instance_valid(_garrick_door_marker):
+		var door_xz := Vector2(-6.5 - 6.2 * 0.18, -25.8 + 6.2 * 0.24)
+		var gy := _sample_ground_y(door_xz.x, door_xz.y)
+		_garrick_door_marker = Sprite3D.new()
+		_garrick_door_marker.name = "GarrickCabinDoorQuestMarker"
+		_garrick_door_marker.centered = true
+		_garrick_door_marker.pixel_size = 0.0125
+		_garrick_door_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_garrick_door_marker.shaded = false
+		_garrick_door_marker.no_depth_test = false
+		_garrick_door_marker.render_priority = 6
+		_garrick_door_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_garrick_door_marker_base_y = gy + 3.92
+		_garrick_door_marker.position = Vector3(door_xz.x - 0.12, _garrick_door_marker_base_y, door_xz.y + 0.18)
+		add_child(_garrick_door_marker)
+	_garrick_door_marker.texture = tex
+	_garrick_door_marker.visible = true
+
 func _process(delta: float) -> void:
 	super._process(delta)
+	var t := Time.get_ticks_msec() * 0.001
 	if _garrick_woodpile_ring != null and is_instance_valid(_garrick_woodpile_ring):
-		var t := Time.get_ticks_msec() * 0.001
 		var s := 0.94 + 0.10 * sin(t * 3.8)
 		_garrick_woodpile_ring.scale = Vector3(s, 1.0, s)
 		_garrick_woodpile_ring.position.y = 0.04 * sin(t * 3.8)
+	if _garrick_door_marker != null and is_instance_valid(_garrick_door_marker) and _garrick_door_marker.visible:
+		_garrick_door_marker.position.y = _garrick_door_marker_base_y + sin(t * 3.4) * 0.12

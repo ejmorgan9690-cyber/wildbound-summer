@@ -2436,6 +2436,9 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"earned_fishing_rod": false,
 		"garrick_wc_stage": 0,
 		"woodcutting_unlocked": false,
+		"garrick_daily_count": 0,
+		"garrick_daily_active": {},
+		"garrick_daily_next_unix": 0.0,
 		"caught_first_fish": false,
 		"harvested_first_fruit": false,
 		"seen_prologue_cutscene": false,
@@ -2744,14 +2747,20 @@ func level_for_xp(xp_val: int) -> int:
 		lvl += 1
 	return lvl
 
-func add_skill_xp(skill_id: String, amount: int, item_id: String = "", item_qty: int = 1) -> void:
+func is_skill_unlocked(skill_id: String) -> bool:
 	if not skills.has(skill_id):
+		return false
+	return bool(skills[skill_id].get("unlocked", false))
+
+func add_skill_xp(skill_id: String, amount: int, item_id: String = "", item_qty: int = 1) -> void:
+	if not skills.has(skill_id) or amount <= 0:
+		return
+	var sk: Dictionary = skills[skill_id]
+	# Strict progression rule: NEVER award XP or auto-unlock a skill until its mentor quest unlocks it!
+	if not bool(sk.get("unlocked", false)):
 		return
 	var xp_mult := 1.0 + get_food_buff_bonus("all_xp")
 	var eff_amount := maxi(1, int(round(float(amount) * xp_mult)))
-	var sk: Dictionary = skills[skill_id]
-	if not bool(sk.get("unlocked", false)):
-		sk["unlocked"] = true
 	sk["xp"] = int(sk["xp"]) + eff_amount
 	var cur_lvl: int = int(sk["level"])
 	var leveled_to := -1
@@ -2765,6 +2774,399 @@ func add_skill_xp(skill_id: String, amount: int, item_id: String = "", item_qty:
 	if leveled_to > 0:
 		skill_leveled_up.emit(skill_id, leveled_to)
 	state_changed.emit()
+
+# ==============================================================================
+# OLD GARRICK'S DAILY TIMBER COMMISSIONS & UNIFIED QUEST JOURNAL DATA
+# ==============================================================================
+const GARRICK_DAILY_COOLDOWN_S: float = 86400.0 # 24 real-world hours after completion
+const GARRICK_DAILY_MAX_TIER: int = 16
+const GARRICK_DAILY_LADDER: Array[Dictionary] = [
+	{"num": 1,  "log_id": "birch_logs",  "qty": 10, "req_lvl": 1,  "xp": 120,  "gold": 85},
+	{"num": 2,  "log_id": "birch_logs",  "qty": 10, "req_lvl": 1,  "xp": 145,  "gold": 95},
+	{"num": 3,  "log_id": "birch_logs",  "qty": 12, "req_lvl": 1,  "xp": 175,  "gold": 110},
+	{"num": 4,  "log_id": "birch_logs",  "qty": 14, "req_lvl": 1,  "xp": 200,  "gold": 125},
+	{"num": 5,  "log_id": "oak_logs",    "qty": 6,  "req_lvl": 15, "xp": 260,  "gold": 135},
+	{"num": 6,  "log_id": "oak_logs",    "qty": 8,  "req_lvl": 15, "xp": 310,  "gold": 165},
+	{"num": 7,  "log_id": "oak_logs",    "qty": 9,  "req_lvl": 15, "xp": 355,  "gold": 190},
+	{"num": 8,  "log_id": "oak_logs",    "qty": 10, "req_lvl": 15, "xp": 400,  "gold": 215},
+	{"num": 9,  "log_id": "pine_logs",   "qty": 6,  "req_lvl": 30, "xp": 480,  "gold": 230},
+	{"num": 10, "log_id": "pine_logs",   "qty": 8,  "req_lvl": 30, "xp": 545,  "gold": 275},
+	{"num": 11, "log_id": "pine_logs",   "qty": 9,  "req_lvl": 30, "xp": 610,  "gold": 315},
+	{"num": 12, "log_id": "pine_logs",   "qty": 10, "req_lvl": 30, "xp": 680,  "gold": 360},
+	{"num": 13, "log_id": "willow_logs", "qty": 6,  "req_lvl": 45, "xp": 780,  "gold": 365},
+	{"num": 14, "log_id": "willow_logs", "qty": 8,  "req_lvl": 45, "xp": 885,  "gold": 430},
+	{"num": 15, "log_id": "willow_logs", "qty": 9,  "req_lvl": 45, "xp": 990,  "gold": 490},
+	{"num": 16, "log_id": "willow_logs", "qty": 10, "req_lvl": 45, "xp": 1100, "gold": 550},
+]
+
+func format_cooldown_hm(seconds: int) -> String:
+	var s := maxi(0, seconds)
+	var hrs := int(s / 3600)
+	var mins := int((s % 3600) / 60)
+	if hrs > 0:
+		return "%dh %02dm" % [hrs, mins]
+	return "%dm" % maxi(1, mins)
+
+func get_garrick_daily_spec(next_num: int) -> Dictionary:
+	var n := maxi(1, next_num)
+	if n <= GARRICK_DAILY_LADDER.size():
+		return GARRICK_DAILY_LADDER[n - 1].duplicate(true)
+	# Past Completion #16 (MAX CAP): rotate cleanly across Oak, Pine & Silver Willow (10 logs each, capped +1,100 XP / 550g!)
+	var day_bucket := int(floor(Time.get_unix_time_from_system() / 86400.0))
+	var rot_idx := int(abs((n * 7 + day_bucket * 3) % 3))
+	var pool: Array[Dictionary] = [
+		{"log_id": "willow_logs", "qty": 10, "req_lvl": 45},
+		{"log_id": "pine_logs",   "qty": 10, "req_lvl": 30},
+		{"log_id": "oak_logs",    "qty": 10, "req_lvl": 15},
+	]
+	var pick: Dictionary = pool[rot_idx]
+	return {
+		"num": n,
+		"log_id": str(pick["log_id"]),
+		"qty": int(pick["qty"]),
+		"req_lvl": int(pick["req_lvl"]),
+		"xp": 1100,
+		"gold": 550,
+		"is_max_cap": true,
+	}
+
+func get_garrick_daily_status() -> Dictionary:
+	var wc_stage := int(flags.get("garrick_wc_stage", 0))
+	var done_cnt := int(flags.get("garrick_daily_count", 0))
+	if wc_stage < 5 or not is_skill_unlocked("woodcutting"):
+		return {
+			"state": "locked",
+			"active": {},
+			"next_spec": get_garrick_daily_spec(1),
+			"have_qty": 0,
+			"cooldown_s": 0,
+			"completed_count": done_cnt,
+		}
+	var act_raw: Variant = flags.get("garrick_daily_active", {})
+	var act: Dictionary = act_raw if (typeof(act_raw) == TYPE_DICTIONARY) else {}
+	if not act.is_empty() and act.has("log_id"):
+		var lid := str(act["log_id"])
+		var need_q := int(act.get("qty", 10))
+		var have_q := int(inventory.get(lid, 0))
+		return {
+			"state": "ready_turn_in" if have_q >= need_q else "in_progress",
+			"active": act,
+			"next_spec": act,
+			"have_qty": have_q,
+			"cooldown_s": 0,
+			"completed_count": done_cnt,
+		}
+	var now_u := float(Time.get_unix_time_from_system())
+	var next_u := float(flags.get("garrick_daily_next_unix", 0.0))
+	var rem_s := int(ceil(maxf(0.0, next_u - now_u)))
+	var next_spec := get_garrick_daily_spec(done_cnt + 1)
+	if rem_s > 0:
+		return {
+			"state": "cooldown",
+			"active": {},
+			"next_spec": next_spec,
+			"have_qty": int(inventory.get(str(next_spec["log_id"]), 0)),
+			"cooldown_s": rem_s,
+			"completed_count": done_cnt,
+		}
+	return {
+		"state": "available",
+		"active": {},
+		"next_spec": next_spec,
+		"have_qty": int(inventory.get(str(next_spec["log_id"]), 0)),
+		"cooldown_s": 0,
+		"completed_count": done_cnt,
+	}
+
+func get_garrick_quest_marker() -> String:
+	var wc_stage := int(flags.get("garrick_wc_stage", 0))
+	if wc_stage == 0:
+		return "gold_exclaim"
+	if wc_stage == 1 or wc_stage == 3:
+		return "silver_question"
+	if wc_stage == 2 or wc_stage == 4:
+		return "gold_question"
+	var ds := get_garrick_daily_status()
+	match str(ds.get("state", "")):
+		"available":
+			return "gold_exclaim"
+		"in_progress":
+			return "silver_question"
+		"ready_turn_in":
+			return "gold_question"
+	return ""
+
+func accept_garrick_daily() -> Dictionary:
+	var ds := get_garrick_daily_status()
+	if str(ds.get("state", "")) != "available":
+		return {"ok": false, "reason": "No daily timber commission is ready right now."}
+	var spec: Dictionary = ds["next_spec"].duplicate(true)
+	spec["accepted_unix"] = float(Time.get_unix_time_from_system())
+	flags["garrick_daily_active"] = spec
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "spec": spec}
+
+func complete_garrick_daily() -> Dictionary:
+	var ds := get_garrick_daily_status()
+	if str(ds.get("state", "")) != "ready_turn_in":
+		return {"ok": false, "reason": "You don't have enough logs for Old Garrick's order yet."}
+	var act: Dictionary = ds["active"]
+	var lid := str(act["log_id"])
+	var qty := int(act.get("qty", 10))
+	if not consume_item(lid, qty):
+		return {"ok": false, "reason": "Missing logs in your bag."}
+	var xp_reward := int(act.get("xp", 120))
+	var gold_reward := int(act.get("gold", 85))
+	gold += gold_reward
+	flags["garrick_daily_count"] = int(flags.get("garrick_daily_count", 0)) + 1
+	flags["garrick_daily_active"] = {}
+	flags["garrick_daily_next_unix"] = float(Time.get_unix_time_from_system()) + GARRICK_DAILY_COOLDOWN_S
+	add_skill_xp("woodcutting", xp_reward, lid, qty)
+	save_game()
+	state_changed.emit()
+	return {
+		"ok": true,
+		"xp": xp_reward,
+		"gold": gold_reward,
+		"count": int(flags["garrick_daily_count"]),
+		"log_name": str(ITEMS_DB.get(lid, {}).get("name", lid)),
+		"qty": qty,
+	}
+
+func get_quest_journal_data() -> Dictionary:
+	var active_list: Array[Dictionary] = []
+	var daily_list: Array[Dictionary] = []
+	var completed_list: Array[Dictionary] = []
+
+	# 1. Main Story Arc — Sunmeadow Village & Whispering Timberland
+	if bool(flags.get("seen_prologue_cutscene", false)):
+		completed_list.append({
+			"title": "The Rift Over Sunmeadow",
+			"region": "Sunmeadow Village",
+			"category": "Main Story",
+			"summary": "Witnessed the violet rift tear open over Sunmeadow while the heirloom stone in your pocket stirred awake.",
+		})
+	if not starter_chosen:
+		active_list.append({
+			"title": "The Ambush at Sunmeadow",
+			"region": "Sunmeadow Village",
+			"category": "Main Story",
+			"objective": "Reach out to Bramblet, Blazeling, or Finspark inside the Wildbound Guildhall to form your bond." if bool(flags.get("seen_guildhall_cutscene", false)) else "Hurry inside the NW Wildbound Guildhall to check on Guildmaster Aldric!",
+			"giver": "Guildmaster Aldric",
+		})
+	else:
+		completed_list.append({
+			"title": "The Ambush at Sunmeadow",
+			"region": "Sunmeadow Village",
+			"category": "Main Story",
+			"summary": "Repelled Commander Vex's Syndicate ambush and bonded with your starter Wildkin Companion.",
+		})
+		if not bool(flags.get("warned_bram_r1", false)):
+			active_list.append({
+				"title": "Warn Trailwarden Bram",
+				"region": "Whispering Timberland (North)",
+				"category": "Main Story",
+				"objective": "Head north out of Sunmeadow into Whispering Timberland and warn Trailwarden Bram about Vex's scouts.",
+				"giver": "Guildmaster Aldric",
+			})
+		else:
+			completed_list.append({
+				"title": "Warn Trailwarden Bram",
+				"region": "Whispering Timberland",
+				"category": "Main Story",
+				"summary": "Delivered Aldric's warning about Syndicate scouts watching the northern trails.",
+			})
+			if not bool(flags.get("checked_hunters_camp_r1", false)):
+				active_list.append({
+					"title": "Tracks at the Hunters' Camp",
+					"region": "Whispering Timberland (NE)",
+					"category": "Main Story",
+					"objective": "Visit Huntsman Dain and Scout Kestrel at the NE Hunters' Camp to inspect the scout tracks.",
+					"giver": "Trailwarden Bram",
+				})
+			else:
+				completed_list.append({
+					"title": "Tracks at the Hunters' Camp",
+					"region": "Whispering Timberland",
+					"category": "Main Story",
+					"summary": "Investigated the charred Syndicate prism casing with Huntsman Dain and Scout Kestrel.",
+				})
+
+	# 2. Skill Unlock Quest — Old Garrick's Hearth (Woodcutting, Willowmist Riverway)
+	var wc_stg := int(flags.get("garrick_wc_stage", 0))
+	if wc_stg >= 5:
+		completed_list.append({
+			"title": "Old Garrick's Hearth",
+			"region": "Willowmist Riverway",
+			"category": "Skill Unlock",
+			"summary": "Reignited Old Garrick's fireplace, proved your swing on a Meadow Birch, earned the Flintstone Hatchet, and unlocked Woodcutting.",
+		})
+	elif wc_stg > 0:
+		var wc_obj := ""
+		match wc_stg:
+			1: wc_obj = "Gather a Seasoned Birch Bundle from the glowing firewood stack under the east eaves of Old Garrick's cabin."
+			2: wc_obj = "Bring the Seasoned Birch Bundle back inside Old Garrick's cabin to rekindle his hearth."
+			3: wc_obj = "Use Old Garrick's loaned Flintstone Hatchet outside and fell 1 Meadow Birch tree to prove your swing."
+			4: wc_obj = "Return inside Old Garrick's cabin in Willowmist Riverway to keep the hatchet and unlock Woodcutting!"
+		active_list.append({
+			"title": "Old Garrick's Hearth",
+			"region": "Willowmist Riverway (North Trail)",
+			"category": "Skill Unlock",
+			"objective": wc_obj,
+			"giver": "Old Garrick",
+		})
+	else:
+		active_list.append({
+			"title": "Old Garrick's Hearth (Available)",
+			"region": "Willowmist Riverway (North Trail)",
+			"category": "Skill Unlock",
+			"objective": "Visit Old Garrick in his timber cabin up the north trail of Willowmist Riverway to learn Woodcutting.",
+			"giver": "Old Garrick",
+		})
+
+	# 3. Skill Unlock Quest — Angler Barnaby's Lost Brass Reel (Fishing, Sunmeadow)
+	var has_rod := has_any_fishing_rod() or bool(flags.get("earned_fishing_rod", false))
+	if has_rod:
+		completed_list.append({
+			"title": "Barnaby's Heirloom Brass Reel",
+			"region": "Sunmeadow Village",
+			"category": "Skill Unlock",
+			"summary": "Recovered Angler Barnaby's lost Brass Reel along the riverbank and earned your first Fishing Rod.",
+		})
+	elif bool(flags.get("barnaby_rod_quest_started", false)):
+		active_list.append({
+			"title": "Barnaby's Heirloom Brass Reel",
+			"region": "Sunmeadow Village (West Riverbank)",
+			"category": "Skill Unlock",
+			"objective": "Return the Heirloom Brass Reel to Angler Barnaby at the West Riverbank!" if bool(flags.get("found_brass_reel", false)) else "Search the southern riverbank meadow in Sunmeadow for Angler Barnaby's lost Brass Reel.",
+			"giver": "Angler Barnaby",
+		})
+
+	# 4. Daily Commissions Tab (Old Garrick's Daily Timber Commission + extensible for future skills!)
+	var gds := get_garrick_daily_status()
+	var gspec: Dictionary = gds["next_spec"]
+	var g_lid := str(gspec.get("log_id", "birch_logs"))
+	var g_lnm := str(ITEMS_DB.get(g_lid, {}).get("name", g_lid))
+	var g_req_lvl := int(gspec.get("req_lvl", 1))
+	var g_qty := int(gspec.get("qty", 10))
+	var g_have := int(gds.get("have_qty", 0))
+	var g_num := int(gspec.get("num", 1))
+	daily_list.append({
+		"id": "garrick_daily_timber",
+		"title": "Old Garrick's Daily Timber Order",
+		"giver": "Old Garrick",
+		"region": "Willowmist Riverway (North Cabin)",
+		"skill": "Woodcutting",
+		"state": str(gds["state"]),
+		"tier_num": g_num,
+		"is_max_cap": g_num >= GARRICK_DAILY_MAX_TIER,
+		"completed_count": int(gds["completed_count"]),
+		"log_id": g_lid,
+		"log_name": g_lnm,
+		"qty": g_qty,
+		"have_qty": g_have,
+		"req_lvl": g_req_lvl,
+		"xp": int(gspec.get("xp", 120)),
+		"gold": int(gspec.get("gold", 85)),
+		"cooldown_s": int(gds["cooldown_s"]),
+	})
+
+	return {
+		"active": active_list,
+		"dailies": daily_list,
+		"completed": completed_list,
+	}
+
+var _quest_marker_tex_cache: Dictionary = {}
+
+func get_quest_marker_texture(marker_kind: String) -> ImageTexture:
+	if marker_kind.is_empty():
+		return null
+	if _quest_marker_tex_cache.has(marker_kind):
+		return _quest_marker_tex_cache[marker_kind]
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var is_gold := marker_kind.begins_with("gold")
+	var is_exclaim := marker_kind.ends_with("exclaim")
+	var c_dark := Color(0.14, 0.09, 0.04, 1.0)
+	var c_rim := Color(1.0, 0.86, 0.34, 1.0) if is_gold else Color(0.84, 0.88, 0.94, 1.0)
+	var c_bg_top := Color(0.30, 0.21, 0.08, 0.96) if is_gold else Color(0.20, 0.23, 0.28, 0.95)
+	var c_bg_bot := Color(0.16, 0.11, 0.04, 0.96) if is_gold else Color(0.12, 0.14, 0.18, 0.95)
+	var c_glyph_hi := Color(1.0, 0.97, 0.72, 1.0) if is_gold else Color(0.95, 0.97, 1.0, 1.0)
+	var c_glyph_lo := Color(1.0, 0.76, 0.18, 1.0) if is_gold else Color(0.72, 0.78, 0.86, 1.0)
+
+	# Crisp round heraldic RPG medallion with warm golden/silver rim & dark ink outline
+	var cx := 31.5
+	var cy := 31.5
+	for y in range(sz):
+		for x in range(sz):
+			var dx := float(x) - cx
+			var dy := float(y) - cy
+			var r := sqrt(dx * dx + dy * dy)
+			if r <= 27.5:
+				var col: Color
+				if r >= 25.0:
+					col = c_dark
+				elif r >= 21.5:
+					var rim_t := clampf((cy - float(y)) / 26.0 * 0.5 + 0.5, 0.0, 1.0)
+					col = c_rim.lerp(c_glyph_hi, rim_t * 0.35)
+				elif r >= 19.6:
+					col = c_dark
+				else:
+					var bg_t := clampf((float(y) - 10.0) / 42.0, 0.0, 1.0)
+					col = c_bg_top.lerp(c_bg_bot, bg_t)
+				img.set_pixel(x, y, col)
+
+	# Bold crisp '!' or '?' glyph with 2px dark outline
+	var glyph_mask := PackedByteArray()
+	glyph_mask.resize(sz * sz)
+	for y in range(sz):
+		for x in range(sz):
+			var inside := false
+			if is_exclaim:
+				# Tapered exclamation stem (y=15..38) + round dot (y=43..50)
+				if y >= 15 and y <= 37:
+					var t_w := lerpf(4.4, 2.7, float(y - 15) / 22.0)
+					if absf(float(x) - cx) <= t_w:
+						inside = true
+				var dot_d := Vector2(float(x) - cx, float(y) - 45.5).length()
+				if dot_d <= 3.8:
+					inside = true
+			else:
+				# Classic bold question mark: upper hook + stem + dot
+				var hook_d := Vector2(float(x) - cx, float(y) - 23.0).length()
+				if hook_d >= 4.2 and hook_d <= 9.6 and (y <= 25 or x >= 31):
+					inside = true
+				if x >= 29 and x <= 35 and y >= 28 and y <= 37:
+					inside = true
+				var qdot_d := Vector2(float(x) - cx, float(y) - 45.5).length()
+				if qdot_d <= 3.8:
+					inside = true
+			if inside:
+				glyph_mask[y * sz + x] = 1
+
+	for y in range(2, sz - 2):
+		for x in range(2, sz - 2):
+			if glyph_mask[y * sz + x] == 1:
+				var gt := clampf(float(y - 14) / 34.0, 0.0, 1.0)
+				img.set_pixel(x, y, c_glyph_hi.lerp(c_glyph_lo, gt))
+			else:
+				var near_g := false
+				for oy in range(-2, 3):
+					for ox in range(-2, 3):
+						if glyph_mask[(y + oy) * sz + (x + ox)] == 1:
+							near_g = true
+							break
+					if near_g:
+						break
+				if near_g:
+					img.set_pixel(x, y, c_dark)
+
+	var tex := ImageTexture.create_from_image(img)
+	_quest_marker_tex_cache[marker_kind] = tex
+	return tex
 
 var _tex_cache: Dictionary = {}
 var _crisp_tex_cache: Dictionary = {}
