@@ -1001,6 +1001,18 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		if _door_ring != null:
 			_door_ring.visible = false
 
+		# For Old Garrick's Quest Woodpile: never spawn a second ground circle beside it — keep only the woodpile's own golden glow!
+		if clicked_kind == "garrick_woodpile":
+			if _target_ring != null:
+				_target_ring.visible = false
+			var p_xz_wp := Vector2(global_position.x, global_position.z)
+			if p_xz_wp.distance_to(walk_xz) <= 1.25 or p_xz_wp.distance_to(clicked_obj["pos_xz"]) <= 2.25:
+				_execute_interaction(clicked_obj)
+				return
+			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
+			_pending_interact = clicked_obj
+			return
+
 		# For Interior Exit Rugs & Staircases: if already standing on/near the rug or steps, trigger immediately!
 		if clicked_kind in ["exit_door", "stairs_up", "stairs_down"]:
 			var p_xz0 := Vector2(global_position.x, global_position.z)
@@ -2088,7 +2100,7 @@ func _physics_process(delta: float) -> void:
 						_pending_interact = {}
 						_execute_interaction(door_target)
 						return
-				if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) in ["timber_tree", "harvest_node", "mining_vein"]:
+				if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) in ["timber_tree", "harvest_node", "mining_vein", "garrick_woodpile"]:
 					var p_xz_tr := Vector2(global_position.x, global_position.z)
 					var tr_pos_xz: Vector2 = _pending_interact["pos_xz"]
 					if p_xz_tr.distance_to(tr_pos_xz) <= 2.45:

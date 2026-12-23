@@ -11,7 +11,7 @@ const SFX_VOICE_COUNT := 10
 var sfx_enabled: bool = true
 var music_enabled: bool = true
 var master_volume_db: float = -4.0
-var music_volume_db: float = -10.5
+var music_volume_db: float = -13.6
 var sfx_volume_db: float = -5.5
 
 var _sfx_cache: Dictionary = {}
@@ -1141,7 +1141,7 @@ func _get_or_build_bgm(track_name: String) -> AudioStreamWAV:
 				_mix_bgm_hat(buf, total_samples, start_s, 0.045)
 
 	# Gentle warm one-pole low-pass polish so melodies sound like cozy storybook acoustics (zero harsh digital buzz!)
-	var lp_alpha := 0.42 if track_name in ["village", "mystic", "wonder_aftermath"] else (0.48 if track_name in ["rift_omen", "heroic_stand"] else 0.58)
+	var lp_alpha := 0.38 if track_name == "hearth_cabin" else (0.42 if track_name in ["village", "mystic", "wonder_aftermath"] else (0.48 if track_name in ["rift_omen", "heroic_stand"] else 0.58))
 	var prev := 0.0
 	for i in range(total_samples):
 		prev = lerpf(prev, buf[i], lp_alpha)
@@ -1303,6 +1303,28 @@ func _get_track_def(track_name: String) -> Dictionary:
 				],
 				"arp": [
 					62, 65, 69, 74, 69, 65, 62, 69, 58, 62, 65, 70, 60, 64, 67, 72,
+				],
+			}
+		"hearth_cabin":
+			# Warm rustic D-Major / B-Minor fireside folk ballad for Old Garrick's timber cabin!
+			return {
+				"bpm": 78.0, "lead_wave": "harp", "bass_wave": "triangle", "arp_wave": "sine",
+				"lead_vol": 0.25, "bass_vol": 0.19, "arp_vol": 0.11, "perc": "",
+				"melody": [
+					66, 0, 69, 74, 73, 0, 69, 0, 67, 0, 66, 64, 62, 0, 0, 0,
+					64, 0, 66, 69, 71, 0, 69, 0, 67, 66, 64, 0, 69, 0, 0, 0,
+					74, 0, 73, 71, 69, 0, 66, 64, 67, 0, 69, 71, 74, 0, 0, 0,
+					71, 0, 69, 67, 66, 0, 64, 61, 62, 0, 0, 0, 0, 0, 0, 0,
+				],
+				"bass": [
+					50, 0, 0, 0, 45, 0, 0, 0, 47, 0, 0, 0, 42, 0, 0, 0,
+					43, 0, 0, 0, 50, 0, 0, 0, 45, 0, 0, 0, 45, 0, 0, 0,
+					50, 0, 0, 0, 47, 0, 0, 0, 43, 0, 0, 0, 50, 0, 0, 0,
+					43, 0, 0, 0, 45, 0, 0, 0, 50, 0, 0, 0, 50, 0, 0, 0,
+				],
+				"arp": [
+					57, 62, 66, 62, 57, 61, 64, 61, 59, 62, 66, 62, 54, 57, 62, 57,
+					55, 59, 62, 59, 57, 62, 66, 62, 55, 57, 61, 57, 57, 61, 64, 61,
 				],
 			}
 		"wonder_aftermath":

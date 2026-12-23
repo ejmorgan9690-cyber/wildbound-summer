@@ -589,7 +589,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 				"beats": [
 					{
 						"speaker": "Old Garrick", "sub": "Retired Master Woodsman", "accent": Color(0.95, 0.72, 0.36),
-						"bg": "cg_wc_01_garrick_meet", "full_cg": true, "active": "left", "music": "village",
+						"bg": "cg_wc_01_garrick_meet", "full_cg": true, "active": "left", "music": "hearth_cabin",
 						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.020, 0.008),
 						"text": "Well now, step on in out of the woods! Name's Garrick. Back in my prime, folks from Sunmeadow to the highland ridges knew nobody swung a sharper axe than mine.",
 					},
@@ -615,7 +615,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 				"beats": [
 					{
 						"speaker": "Narrator", "sub": "", "accent": Color(0.98, 0.78, 0.42),
-						"bg": "cg_wc_03_garrick_loan_axe", "full_cg": true, "active": "center", "music": "wonder_aftermath", "sfx": "fire_stoke",
+						"bg": "cg_wc_03_garrick_loan_axe", "full_cg": true, "active": "center", "music": "hearth_cabin", "sfx": "fire_stoke",
 						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.020, 0.004), "kb_p1": Vector2(-0.006, 0.008),
 						"text": "You stack the dry seasoned birch onto the coals — within moments, the stone hearth roars warmly back to life as Garrick lifts his old starter hatchet down from the wall pegs.",
 					},
@@ -635,7 +635,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 				"beats": [
 					{
 						"speaker": "Old Garrick", "sub": "Retired Master Woodsman", "accent": Color(0.95, 0.72, 0.36),
-						"bg": "cg_wc_04_garrick_mastery", "full_cg": true, "active": "left", "music": "wonder_aftermath", "sfx": "skill_level_up",
+						"bg": "cg_wc_04_garrick_mastery", "full_cg": true, "active": "left", "music": "hearth_cabin", "sfx": "skill_level_up",
 						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(0.008, 0.008),
 						"text": "Hah! Clean notches and a textbook drop — I could hear that Meadow Birch come down from right here by the hearth! You've got natural woodsman's timber in you, %s!" % pname,
 					},

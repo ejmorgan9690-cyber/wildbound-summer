@@ -1749,20 +1749,20 @@ func _sync_garrick_woodpile_quest_prop() -> void:
 			player.interactables = kept
 		return
 
-	# Exact 3D center of the stacked birch firewood tucked under Old Garrick's east lean-to eaves!
-	# Cabin is at (-6.5, -25.8), world_h=6.2, tex=733x720, tilted -18 deg X -> woodpile center u=0.915, v_bot=0.235.
-	var wp_xz := Vector2(-3.88, -26.20)
+	# Exact 3D dead-center of the stacked birch firewood tucked under Old Garrick's east lean-to eaves!
+	# Cabin is at (-6.5, -25.8), world_h=6.2, tex=733x720, tilted -18 deg X -> centered squarely on the log stack.
+	var wp_xz := Vector2(-3.78, -26.15)
 	var wy := _sample_ground_y(wp_xz.x, wp_xz.y)
 	if _garrick_woodpile_fx == null or not is_instance_valid(_garrick_woodpile_fx):
 		_garrick_woodpile_fx = Node3D.new()
 		_garrick_woodpile_fx.name = "GarrickWoodpileQuestHighlight"
-		_garrick_woodpile_fx.position = Vector3(wp_xz.x, wy + 1.18, wp_xz.y + 0.34)
+		_garrick_woodpile_fx.position = Vector3(wp_xz.x, wy + 1.66, wp_xz.y + 0.16)
 		add_child(_garrick_woodpile_fx)
 
-		# Pulsing golden RPG quest ring framed directly OVER the stacked birch logs under the eaves!
+		# Pulsing golden RPG quest ring centered squarely in the middle of the stacked birch logs!
 		var ring_m := TorusMesh.new()
-		ring_m.inner_radius = 0.44
-		ring_m.outer_radius = 0.54
+		ring_m.inner_radius = 0.35
+		ring_m.outer_radius = 0.43
 		ring_m.rings = 24
 		ring_m.ring_segments = 10
 		var rmat := StandardMaterial3D.new()
@@ -1784,8 +1784,8 @@ func _sync_garrick_woodpile_quest_prop() -> void:
 		var ql := OmniLight3D.new()
 		ql.light_color = Color(1.0, 0.86, 0.36)
 		ql.light_energy = 1.9
-		ql.omni_range = 3.2
-		ql.position = Vector3(0.0, 0.05, 0.42)
+		ql.omni_range = 3.0
+		ql.position = Vector3(0.0, 0.0, 0.42)
 		ql.shadow_enabled = false
 		_garrick_woodpile_fx.add_child(ql)
 
@@ -1794,13 +1794,13 @@ func _sync_garrick_woodpile_quest_prop() -> void:
 		spk.amount = 14
 		spk.lifetime = 1.25
 		spk.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		spk.emission_box_extents = Vector3(0.42, 0.40, 0.14)
+		spk.emission_box_extents = Vector3(0.36, 0.38, 0.12)
 		spk.direction = Vector3(0.0, 1.0, 0.0)
 		spk.spread = 20.0
-		spk.initial_velocity_min = 0.38
-		spk.initial_velocity_max = 0.82
+		spk.initial_velocity_min = 0.36
+		spk.initial_velocity_max = 0.78
 		spk.gravity = Vector3.ZERO
-		var sm := SphereMesh.new(); sm.radius = 0.055; sm.height = 0.11
+		var sm := SphereMesh.new(); sm.radius = 0.05; sm.height = 0.10
 		var smat := StandardMaterial3D.new()
 		smat.albedo_color = Color(1.0, 0.94, 0.48, 0.95)
 		smat.emission_enabled = true
@@ -1810,7 +1810,7 @@ func _sync_garrick_woodpile_quest_prop() -> void:
 		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.material = smat
 		spk.mesh = sm
-		spk.position = Vector3(0.0, 0.02, 0.12)
+		spk.position = Vector3(0.0, 0.0, 0.12)
 		_garrick_woodpile_fx.add_child(spk)
 
 	if player != null:
@@ -1824,9 +1824,9 @@ func _sync_garrick_woodpile_quest_prop() -> void:
 				"kind": "garrick_woodpile",
 				"label": "Gather Seasoned Birch Logs (Quest)",
 				"pos_xz": wp_xz,
-				"pos_y": wy + 0.62,
+				"pos_y": wy + 0.85,
 				"walk_xz": Vector2(-3.15, -24.70),
-				"ring_xz": Vector2(-3.15, -24.70),
+				"ring_xz": wp_xz,
 				"click_radius": 1.35,
 			})
 
