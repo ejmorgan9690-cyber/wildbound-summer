@@ -95,6 +95,45 @@ func _ready() -> void:
 	# Trigger Chapter 1 Guildhall Ambush Cutscene (Commander Vex Rift Ambush + Sheltered Wildkin + Mystery Stone!) on first visit!
 	if _int_id == "wayfarer_lab" and not bool(GameState.flags.get("seen_guildhall_cutscene", false)):
 		call_deferred("_trigger_guildhall_cutscene")
+	elif _int_id == "garrick_cabin":
+		call_deferred("_check_garrick_cabin_cutscene")
+
+func _check_garrick_cabin_cutscene() -> void:
+	var stg := int(GameState.flags.get("garrick_wc_stage", 0))
+	if stg == 0:
+		hud.play_cutscene("garrick_wc_intro", func():
+			GameState.flags["garrick_wc_stage"] = 1
+			GameState.save_game()
+			GameState.state_changed.emit()
+			hud.show_toast("Quest Started: Gather seasoned birch logs from the glowing woodpile on the east side of Garrick's cabin!")
+		)
+	elif stg == 2:
+		hud.play_cutscene("garrick_wc_loan", func():
+			GameState.remove_item("garrick_birch_bundle", 1)
+			if not GameState.has_any_woodcutting_axe():
+				GameState.add_item("flintstone_axe", 1)
+				GameState.assign_tool_belt_slot("flintstone_axe", 1)
+			GameState.flags["garrick_wc_stage"] = 3
+			GameState.save_game()
+			GameState.state_changed.emit()
+			_load_floor(1, Vector2(0.50, 0.72))
+			hud.show_toast("Borrowed Garrick's Flintstone Hatchet! Step outside and chop 1 Meadow Birch to prove your swing!")
+		)
+	elif stg == 4:
+		hud.play_cutscene("garrick_wc_complete", func():
+			if not GameState.has_any_woodcutting_axe():
+				GameState.add_item("flintstone_axe", 1)
+				GameState.assign_tool_belt_slot("flintstone_axe", 1)
+			GameState.flags["woodcutting_unlocked"] = true
+			GameState.flags["garrick_wc_stage"] = 5
+			if GameState.skills.has("woodcutting"):
+				GameState.skills["woodcutting"]["unlocked"] = true
+			GameState.add_skill_xp("woodcutting", 50, "flintstone_axe")
+			GameState.skill_unlocked.emit("woodcutting")
+			GameState.save_game()
+			GameState.state_changed.emit()
+			hud.show_toast("WOODCUTTING UNLOCKED! Old Garrick gifted you the Flintstone Hatchet (+50 Woodcutting XP)!")
+		)
 
 func _trigger_guildhall_cutscene() -> void:
 	hud.play_cutscene("chapter1_lab_bonding", func():
@@ -116,6 +155,8 @@ func _uv_to_xz(u: float, v: float) -> Vector2:
 	return Vector2(p.x, p.z)
 
 func _get_interior_title(int_id: String) -> String:
+	if int_id == "garrick_cabin":
+		return "Old Garrick's Timber Cabin"
 	for d in GameState.BUILDING_DOORS:
 		if str(d["id"]) == int_id:
 			return str(d["name"])
@@ -781,9 +822,10 @@ func _place_animal_uv(sprite_path: String, u: float, v: float, height: float, fl
 
 func _register_exit_uv(u: float, v: float, walk_u: float, walk_v: float) -> void:
 	var pos_xz := _uv_to_xz(u, v)
+	var exit_lbl := "Step Outside to Willowmist Riverway" if _int_id == "garrick_cabin" else "Step Outside to Sunmeadow Village"
 	player.interactables.append({
 		"kind": "exit_door",
-		"label": "Step Outside to Sunmeadow Village",
+		"label": exit_lbl,
 		"pos_xz": pos_xz,
 		"walk_xz": _uv_to_xz(walk_u, walk_v),
 		"ring_xz": pos_xz,
@@ -1253,6 +1295,52 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			})
 			return Vector2(0.50, 0.67)
 
+		"garrick_cabin":
+			# Old Garrick's Cozy Rustic Timber Cabin (Willowmist Riverway Woodcutting Master!)
+			var img := _set_backdrop_image("res://assets/interiors/int-lumberjack-1f.jpg")
+			_add_room_perimeter_uv(0.14, 0.44, 0.86, 0.77, 0.44, 0.56, 0.12)
+			_add_wall_uv(0.14, 0.43, 0.34, 0.60) # Left wooden bunk & nightstand
+			_add_wall_uv(0.36, 0.44, 0.46, 0.55) # Fireside wooden rocking chair
+			_add_wall_uv(0.44, 0.40, 0.56, 0.51) # Central cobblestone fireplace hearth
+			_add_wall_uv(0.72, 0.44, 0.87, 0.69) # Right timber carpenter's workbench
+			var wc_stage := int(GameState.flags.get("garrick_wc_stage", 0))
+			if wc_stage >= 2:
+				_add_hearth_fire_uv(0.50, 0.448, 1.15, 1.65, "fireplace")
+			else:
+				_add_hearth_fire_uv(0.50, 0.458, 0.62, 0.55, "fireplace")
+			_add_hearth_fire_uv(0.346, 0.410, 0.68, 0.35, "lantern")
+			_register_exit_uv(0.50, 0.84, 0.50, 0.76)
+
+			var garrick_uv := Vector2(0.565, 0.56)
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-old-garrick.png", garrick_uv.x, garrick_uv.y, 2.18)
+			var g_lines: Array[String] = []
+			if wc_stage == 1:
+				g_lines = [
+					"The firewood stack is tucked right under the east eaves outside my cabin, %s — you can't miss it!" % GameState.player_name,
+					"Grab an armload of seasoned birch and bring it on back inside so we can get this hearth roaring.",
+				]
+			elif wc_stage == 3:
+				g_lines = [
+					"Take my Flintstone Hatchet outside and fell ONE Meadow Birch to prove your swing, %s!" % GameState.player_name,
+					"Come right back inside once it drops, and I'll teach you the full Woodcutting craft!",
+				]
+			else:
+				g_lines = [
+					"Good to see you back by the fire, %s! That hearth's been roaring warm ever since you brought in that birch." % GameState.player_name,
+					"Keep training your Woodcutting out in Willowmist and Whispering Timberland — once you hit Lv.15 and Lv.45, those sturdy Oaks and riverbank Silver Willows yield prime timber!",
+				]
+			player.interactables.append({
+				"kind": "resident", "is_npc": true, "npc_key": "host",
+				"label": "Talk with Old Garrick",
+				"pos_xz": _uv_to_xz(garrick_uv.x, garrick_uv.y),
+				"walk_xz": _uv_to_xz(0.56, 0.63),
+				"ring_xz": _uv_to_xz(garrick_uv.x, garrick_uv.y),
+				"click_radius": 1.65,
+				"speaker": "Old Garrick", "portrait": "res://assets/sprites/npc_hd2d/npc-old-garrick.png",
+				"lines": g_lines,
+			})
+			return Vector2(0.50, 0.72)
+
 		_:
 			# Herbalist Fern's Multi-Room Apothecary & Cottage!
 			var img := _set_backdrop_image("res://assets/interiors/int-cottage-herb-1f.jpg")
@@ -1482,7 +1570,7 @@ func _on_interact(target: Dictionary) -> void:
 				ow.resume_from_interior()
 				queue_free()
 			else:
-				get_tree().change_scene_to_file("res://scenes/sunmeadow_playable.tscn")
+				get_tree().change_scene_to_file(GameState.get_zone_scene_path(GameState.current_zone_id))
 
 		"stairs_up":
 			AudioManager.blip()

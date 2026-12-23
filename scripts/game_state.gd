@@ -2222,6 +2222,7 @@ const ITEMS_DB: Dictionary = {
 	"sunberry_tart": {"name": "Sunberry Tart", "desc": "Holdable or Use: Warm bakery treat restoring 50 HP (auto-eats at ≤50% HP).", "price": 32, "sell": 12, "kind": "heal", "heal": 50, "holdable": true},
 	# Quest & 20 Progressive Fishing Rods (Lv. 1 -> Lv. 95, major driver of higher-level fish & Trophy odds!)
 	"brass_reel": {"name": "Heirloom Brass Reel", "desc": "Angler Barnaby's lost brass fishing reel. Return it to him by the West Riverbank!", "price": 0, "sell": 0, "kind": "quest"},
+	"garrick_birch_bundle": {"name": "Seasoned Birch Bundle", "desc": "Dry, split birch firewood gathered from Old Garrick's woodshed. Bring it inside to stoke his hearth!", "price": 0, "sell": 0, "kind": "quest"},
 	"reed_rod": {"name": "Reed Fishing Rod", "desc": "Tier 1 Rod (Lv. 1) — Starter river rod. Unlocks fishing across Solara's waters.", "price": 0, "sell": 0, "kind": "tool", "min_fishing_level": 1, "unique_tool": true},
 	"bamboo_rod": {"name": "Bamboo River Rod", "desc": "Tier 2 Rod (Lv. 5) — 1.05x cast pace, +22% higher-tier fish odds, +0.8% Trophy.", "price": 130, "sell": 0, "kind": "tool", "min_fishing_level": 5, "unique_tool": true},
 	"ashwood_rod": {"name": "Ashwood Creek Rod", "desc": "Tier 3 Rod (Lv. 10) — 1.10x cast pace, +45% higher-tier fish odds, +1.6% Trophy.", "price": 280, "sell": 0, "kind": "tool", "min_fishing_level": 10, "unique_tool": true},
@@ -2408,13 +2409,12 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"aether_prism": 5,
 		"herb_tonic": 3,
 		"crisp_sunapple": 2,
-		"flintstone_axe": 1,
 		"flint_sickle": 1,
 		"flint_pickaxe": 1,
 	}
 	active_bait_id = "none"
 	active_tool_id = ""
-	tool_belt = ["", "flintstone_axe", "flint_sickle", "flint_pickaxe"]
+	tool_belt = ["", "", "flint_sickle", "flint_pickaxe"]
 	caught_fish.clear()
 	fish_records.clear()
 	item_recent_seq.clear()
@@ -2422,7 +2422,7 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	skills = {
 		"harvesting": {"name": "Harvesting", "level": 1, "xp": 0, "unlocked": true},
 		"fishing": {"name": "Fishing", "level": 1, "xp": 0, "unlocked": true},
-		"woodcutting": {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": true},
+		"woodcutting": {"name": "Woodcutting", "level": 1, "xp": 0, "unlocked": false},
 		"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": true},
 		"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": true},
 	}
@@ -2437,6 +2437,8 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"barnaby_rod_quest_started": false,
 		"found_brass_reel": false,
 		"earned_fishing_rod": false,
+		"garrick_wc_stage": 0,
+		"woodcutting_unlocked": false,
 		"caught_first_fish": false,
 		"harvested_first_fruit": false,
 		"seen_prologue_cutscene": false,
@@ -4891,14 +4893,16 @@ func load_game() -> bool:
 				active_food_buff.clear()
 	else:
 		active_food_buff = {}
-	if not has_any_woodcutting_axe():
+	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
+		flags = d["flags"]
+	var wc_stage := int(flags.get("garrick_wc_stage", 0))
+	var wc_already_trained := int(skills.get("woodcutting", {}).get("level", 1)) > 1
+	if not has_any_woodcutting_axe() and (bool(flags.get("woodcutting_unlocked", false)) or wc_stage >= 3 or wc_already_trained):
 		inventory["flintstone_axe"] = 1
 	if not has_any_harvesting_sickle():
 		inventory["flint_sickle"] = 1
 	if not has_any_mining_pickaxe():
 		inventory["flint_pickaxe"] = 1
-	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
-		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))
 	active_tool_id = str(d.get("active_tool_id", ""))
 	if not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) <= 0:

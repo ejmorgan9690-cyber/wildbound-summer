@@ -33,6 +33,10 @@ const BACKDROPS := {
 	"cg_bond_blazeling": "res://assets/cutscenes/cg-bond-blazeling.jpg",
 	"cg_bond_finspark": "res://assets/cutscenes/cg-bond-finspark.jpg",
 	"cg_bond_briefing": "res://assets/cutscenes/cg-bond-briefing.jpg",
+	"cg_wc_01_garrick_meet": "res://assets/cutscenes/cg-wc-01-garrick-meet.jpg",
+	"cg_wc_02_garrick_ask": "res://assets/cutscenes/cg-wc-02-garrick-ask.jpg",
+	"cg_wc_03_garrick_loan_axe": "res://assets/cutscenes/cg-wc-03-garrick-loan-axe.jpg",
+	"cg_wc_04_garrick_mastery": "res://assets/cutscenes/cg-wc-04-garrick-mastery.jpg",
 }
 
 var _root: Control
@@ -574,6 +578,72 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"bg": "cg_bond_briefing", "full_cg": true, "active": "right",
 						"kb_z0": 1.08, "kb_z1": 1.13, "kb_p0": Vector2(0.014, 0.010), "kb_p1": Vector2(0.032, 0.012),
 						"text": "I'm heading outside to grab my pack and start training %s by the northern trail! Meet you out there once our Companions have gotten a bit stronger!" % kael_sp_name,
+					},
+				],
+			}
+		"garrick_wc_intro":
+			return {
+				"chapter": "WOODCUTTING QUEST",
+				"title": "OLD GARRICK'S HEARTH",
+				"default_bg": "cg_wc_01_garrick_meet",
+				"beats": [
+					{
+						"speaker": "Old Garrick", "sub": "Retired Master Woodsman", "accent": Color(0.95, 0.72, 0.36),
+						"bg": "cg_wc_01_garrick_meet", "full_cg": true, "active": "left", "music": "village",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.020, 0.008),
+						"text": "Well now, step on in out of the woods! Name's Garrick. Back in my prime, folks from Sunmeadow to the highland ridges knew nobody swung a sharper axe than mine.",
+					},
+					{
+						"speaker": "Old Garrick", "sub": "Retired Master Woodsman", "accent": Color(0.95, 0.72, 0.36),
+						"bg": "cg_wc_01_garrick_meet", "full_cg": true, "active": "left",
+						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.016, 0.006), "kb_p1": Vector2(-0.028, 0.012),
+						"text": "Used to fell Silver Willows and towering Ironbarks all day long... 'til this stubborn old knee finally decided it was time to hang my hatchet up on the wall.",
+					},
+					{
+						"speaker": "Old Garrick", "sub": "Retired Master Woodsman", "accent": Color(0.95, 0.72, 0.36),
+						"bg": "cg_wc_02_garrick_ask", "full_cg": true, "active": "left",
+						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(-0.006, 0.004), "kb_p1": Vector2(0.012, 0.008),
+						"text": "Say, %s — my hearth is nearly down to embers and this damp air is murder on my joints. Would you step out to the firewood stack on the east side of my cabin and bring me an armload of seasoned birch?" % pname,
+					},
+				],
+			}
+		"garrick_wc_loan":
+			return {
+				"chapter": "WOODCUTTING QUEST",
+				"title": "TEST OF THE AXE",
+				"default_bg": "cg_wc_03_garrick_loan_axe",
+				"beats": [
+					{
+						"speaker": "Narrator", "sub": "", "accent": Color(0.98, 0.78, 0.42),
+						"bg": "cg_wc_03_garrick_loan_axe", "full_cg": true, "active": "center", "music": "wonder_aftermath", "sfx": "fire_stoke",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.020, 0.004), "kb_p1": Vector2(-0.006, 0.008),
+						"text": "You stack the dry seasoned birch onto the coals — within moments, the stone hearth roars warmly back to life as Garrick lifts his old starter hatchet down from the wall pegs.",
+					},
+					{
+						"speaker": "Old Garrick", "sub": "Retired Master Woodsman", "accent": Color(0.95, 0.72, 0.36),
+						"bg": "cg_wc_03_garrick_loan_axe", "full_cg": true, "active": "left",
+						"kb_z0": 1.06, "kb_z1": 1.12, "kb_p0": Vector2(-0.004, 0.004), "kb_p1": Vector2(0.014, 0.008),
+						"text": "Much obliged, %s — you've got sturdy hands! Tell you what: borrow my old Flintstone Hatchet, step outside, and fell ONE Meadow Birch to prove your swing. Come back in once she drops, and the axe — and the Woodcutting craft — are yours for good!" % pname,
+					},
+				],
+			}
+		"garrick_wc_complete":
+			return {
+				"chapter": "WOODCUTTING UNLOCKED",
+				"title": "THE WOODSMAN'S CRAFT",
+				"default_bg": "cg_wc_04_garrick_mastery",
+				"beats": [
+					{
+						"speaker": "Old Garrick", "sub": "Retired Master Woodsman", "accent": Color(0.95, 0.72, 0.36),
+						"bg": "cg_wc_04_garrick_mastery", "full_cg": true, "active": "left", "music": "wonder_aftermath", "sfx": "skill_level_up",
+						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(0.008, 0.008),
+						"text": "Hah! Clean notches and a textbook drop — I could hear that Meadow Birch come down from right here by the hearth! You've got natural woodsman's timber in you, %s!" % pname,
+					},
+					{
+						"speaker": "Old Garrick", "sub": "Retired Master Woodsman", "accent": Color(0.95, 0.72, 0.36),
+						"bg": "cg_wc_04_garrick_mastery", "full_cg": true, "active": "left",
+						"kb_z0": 1.07, "kb_z1": 1.12, "kb_p0": Vector2(0.006, 0.006), "kb_p1": Vector2(0.018, 0.010),
+						"text": "That Flintstone Hatchet is officially yours to keep. Respect the forest, listen for the creak before the fall, and upgrade your axe as your Woodcutting level climbs. The woods of Solara are open to you now!",
 					},
 				],
 			}

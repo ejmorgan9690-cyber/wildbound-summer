@@ -4391,6 +4391,15 @@ func _on_player_interact(target: Dictionary) -> void:
 			_sync_brass_reel_quest_prop()
 			hud.show_toast("Found Angler Barnaby's Heirloom Brass Reel! Bring it back to him at the West Riverbank.")
 
+		"garrick_woodpile":
+			AudioManager.item_received()
+			GameState.add_item("garrick_birch_bundle", 1)
+			GameState.flags["garrick_wc_stage"] = 2
+			GameState.save_game()
+			GameState.state_changed.emit()
+			_on_resume_from_interior_hook()
+			hud.show_toast("Gathered Seasoned Birch Bundle! Bring it back inside Old Garrick's cabin.")
+
 		"quest_board":
 			hud.open_dialogue("Sunmeadow Daily Quest Board", [
 				"Current Notice: %s" % GameState.get_active_quest_text(),
@@ -5009,6 +5018,10 @@ func resume_from_interior() -> void:
 	_apply_weather_fx()
 	_bgm_zone = _get_zone_bgm()
 	AudioManager.play_music(_bgm_zone)
+	_on_resume_from_interior_hook()
+
+func _on_resume_from_interior_hook() -> void:
+	pass
 
 var _rain_canvas: CanvasLayer = null
 var _rain_overlay_rect: ColorRect = null
@@ -6880,7 +6893,7 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 		return
 
 	if not GameState.has_any_woodcutting_axe():
-		hud.show_toast("You need a Woodcutting Axe! Visit Carpenter Rowan by the timber shed.")
+		hud.show_toast("You need a Woodcutting Axe! Visit Old Garrick in his timber cabin up the north trail of Willowmist Riverway.")
 		return
 
 	if not GameState.is_woodcutting_axe_equipped():
@@ -7075,6 +7088,14 @@ func _fell_timber_tree(tr: Dictionary, cache_item_name: String = "") -> void:
 	AudioManager.tree_fall()
 	_play_tree_shake_fx(str(tr["id"]), pos_xz, def.get("leaf_col", Color(0.38, 0.76, 0.26)))
 	_stop_woodcutting()
+
+	# Old Garrick Woodcutting Unlock Quest Stage 3 -> 4: Fell 1 Meadow Birch to prove your swing!
+	if int(GameState.flags.get("garrick_wc_stage", 0)) == 3 and str(def.get("id", "")) == "meadow_birch":
+		GameState.flags["garrick_wc_stage"] = 4
+		GameState.save_game()
+		GameState.state_changed.emit()
+		if hud != null:
+			hud.show_toast("Clean fell! Head back inside Old Garrick's cabin to claim your hatchet & unlock Woodcutting!")
 
 	if stump_sp != null and is_instance_valid(stump_sp):
 		stump_sp.visible = true

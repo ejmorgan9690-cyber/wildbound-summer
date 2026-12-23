@@ -795,7 +795,7 @@ func _spawn_r2_landmarks_and_gates() -> void:
 	# Permanent warm Riverside Campfire tucked cleanly OFF the path in the grassy meadow beside Lena's tent!
 	_spawn_campfire_instance("r2_riverside_campfire", Vector2(-19.5, 16.4), "oak_logs", true)
 
-	# 4. Weathered Wooden Woodland Shacks at BOTH dead-end trail spurs (future story-character homes!)
+	# 4. Old Garrick's Enterable Timber Cabin (North Spur — Woodcutting Master Quest!) & Southern Shack
 	_spawn_woodland_shack(
 		props_root,
 		"R2NorthWoodlandShack",
@@ -803,15 +803,27 @@ func _spawn_r2_landmarks_and_gates() -> void:
 		Vector2(-6.5, -25.8),
 		6.2,
 		false,
-		"r2_north_shack_door",
-		"Weathered Woodland Shack",
-		[
-			"A sturdy old timber shack tucked beneath the northern cliffs, with fresh split firewood stacked neatly beneath the eaves.",
-			"The wooden door is latched from the inside — whoever lives out here must be deep in the woods right now.",
-		],
+		"",
+		"Old Garrick's Timber Cabin",
+		[],
 		Vector2(0.65, 0.08),
 		Vector2(0.45, 0.67)
 	)
+	var g_door_xz := Vector2(-6.5 - 6.2 * 0.18, -25.8 + 6.2 * 0.24)
+	player.interactables.append({
+		"kind": "door",
+		"label": "Enter Old Garrick's Timber Cabin",
+		"pos_xz": g_door_xz,
+		"walk_xz": g_door_xz + Vector2(0.0, 1.35),
+		"ring_xz": g_door_xz,
+		"click_radius": 2.05,
+		"door_data": {
+			"id": "garrick_cabin",
+			"name": "Old Garrick's Timber Cabin",
+			"exit_xz": g_door_xz + Vector2(0.0, 1.85),
+		},
+	})
+	_sync_garrick_woodpile_quest_prop()
 	_spawn_woodland_shack(
 		props_root,
 		"R2SouthWoodlandShack",
@@ -1005,11 +1017,11 @@ func _spawn_r2_ranger_npc() -> void:
 		"River Scout Lena pitched her camp in the grassy clearing just past the bridge. You can smell her cedar campfire clear across the water at dusk!",
 	])
 
-	# Spawn NEW Fisherman character ("River Angler Hal") fishing peacefully right beside the Willowmist Wooden Bridge!
+	# Spawn NEW Fisherman character ("River Angler Hal") fishing peacefully on the dry north bank beside the bridge!
 	var hal_x := -6.2
 	var hal_river_z := _r2_river_z_at(hal_x)
-	var hal_pos := Vector2(hal_x, hal_river_z - 3.35)
-	var hal_bobber := Vector3(hal_x + 3.05, -0.50, _r2_river_z_at(hal_x + 3.05) - 0.85)
+	var hal_pos := Vector2(hal_x, hal_river_z - 4.65)
+	var hal_bobber := Vector3(hal_x + 3.05, -0.50, _r2_river_z_at(hal_x + 3.05) - 0.95)
 	_spawn_river_angler_npc(npc_root, {
 		"id": "river_angler_hal",
 		"name": "River Angler Hal",
@@ -1714,3 +1726,108 @@ func _spawn_r2_world_vignettes() -> void:
 				"dive_t": 0.0,
 				"phase": float(ti) * 1.8,
 			})
+
+var _garrick_woodpile_fx: Node3D = null
+var _garrick_woodpile_ring: MeshInstance3D = null
+
+func _on_resume_from_interior_hook() -> void:
+	_sync_garrick_woodpile_quest_prop()
+
+func _sync_garrick_woodpile_quest_prop() -> void:
+	var active := (int(GameState.flags.get("garrick_wc_stage", 0)) == 1)
+	if not active:
+		if _garrick_woodpile_fx != null and is_instance_valid(_garrick_woodpile_fx):
+			_garrick_woodpile_fx.queue_free()
+			_garrick_woodpile_fx = null
+			_garrick_woodpile_ring = null
+		if player != null:
+			var kept: Array[Dictionary] = []
+			for it in player.interactables:
+				if str(it.get("kind", "")) != "garrick_woodpile":
+					kept.append(it)
+			player.interactables = kept
+		return
+
+	var wp_xz := Vector2(-6.5 + 2.38, -25.8 + 0.45)
+	if _garrick_woodpile_fx == null or not is_instance_valid(_garrick_woodpile_fx):
+		var wy := _sample_ground_y(wp_xz.x, wp_xz.y)
+		_garrick_woodpile_fx = Node3D.new()
+		_garrick_woodpile_fx.name = "GarrickWoodpileQuestHighlight"
+		_garrick_woodpile_fx.position = Vector3(wp_xz.x, wy, wp_xz.y)
+		add_child(_garrick_woodpile_fx)
+
+		# Pulsing golden RPG quest ring right on the east firewood stack!
+		var ring_m := TorusMesh.new()
+		ring_m.inner_radius = 0.72
+		ring_m.outer_radius = 0.88
+		ring_m.rings = 24
+		ring_m.ring_segments = 10
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(1.0, 0.88, 0.34, 0.92)
+		rmat.emission_enabled = true
+		rmat.emission = Color(1.0, 0.82, 0.24)
+		rmat.emission_energy_multiplier = 2.1
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ring_m.material = rmat
+		_garrick_woodpile_ring = MeshInstance3D.new()
+		_garrick_woodpile_ring.mesh = ring_m
+		_garrick_woodpile_ring.position = Vector3(0.0, 0.14, 0.15)
+		_garrick_woodpile_fx.add_child(_garrick_woodpile_ring)
+
+		# Warm glowing golden quest beacon light illuminating the stacked birch logs!
+		var ql := OmniLight3D.new()
+		ql.light_color = Color(1.0, 0.86, 0.36)
+		ql.light_energy = 2.4
+		ql.omni_range = 4.6
+		ql.position = Vector3(0.0, 0.95, 0.25)
+		ql.shadow_enabled = false
+		_garrick_woodpile_fx.add_child(ql)
+
+		# Rising golden quest sparkles right off the firewood pile!
+		var spk := CPUParticles3D.new()
+		spk.amount = 14
+		spk.lifetime = 1.35
+		spk.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		spk.emission_box_extents = Vector3(0.55, 0.35, 0.35)
+		spk.direction = Vector3(0.0, 1.0, 0.0)
+		spk.spread = 22.0
+		spk.initial_velocity_min = 0.45
+		spk.initial_velocity_max = 0.95
+		spk.gravity = Vector3.ZERO
+		var sm := SphereMesh.new(); sm.radius = 0.065; sm.height = 0.13
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(1.0, 0.94, 0.48, 0.95)
+		smat.emission_enabled = true
+		smat.emission = Color(1.0, 0.88, 0.32)
+		smat.emission_energy_multiplier = 2.6
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.material = smat
+		spk.mesh = sm
+		spk.position = Vector3(0.0, 0.65, 0.10)
+		_garrick_woodpile_fx.add_child(spk)
+
+	if player != null:
+		var exists := false
+		for it in player.interactables:
+			if str(it.get("kind", "")) == "garrick_woodpile":
+				exists = true
+				break
+		if not exists:
+			player.interactables.append({
+				"kind": "garrick_woodpile",
+				"label": "Gather Seasoned Birch Logs (Quest)",
+				"pos_xz": wp_xz,
+				"walk_xz": wp_xz + Vector2(0.45, 1.35),
+				"ring_xz": wp_xz,
+				"click_radius": 2.0,
+			})
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if _garrick_woodpile_ring != null and is_instance_valid(_garrick_woodpile_ring):
+		var t := Time.get_ticks_msec() * 0.001
+		var s := 0.94 + 0.12 * sin(t * 3.8)
+		_garrick_woodpile_ring.scale = Vector3(s, 1.0, s)
+		_garrick_woodpile_ring.position.y = 0.14 + 0.05 * sin(t * 3.8)
