@@ -96,32 +96,30 @@ func _is_pos_near_water(pos: Vector3) -> bool:
 	return min_d <= 13.5
 
 func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
-	# Route 3: Amberleaf Foothills (~90% common sunlit foothill species, ~10% rarer Pebblite/Pyrofox/Morphkin)
-	# Amphibious Tide Wildkin gather near the SW creek bend & only stray rarely up in the dry foothills!
+	# Route 3: Amberleaf Foothills — Sunlit foothill commons + uncommon Pebblite (~5.3%) + Rare Pyrofox (exact 4/600 = 1 in 150)!
+	# Total weight = 600. No Morphkin here (Morphkin is Route 1 Whispering Timberland exclusive!).
 	if near_water:
 		return [
-			{"id": "puddletad",  "w": 22},
-			{"id": "dewsnail",   "w": 16},
-			{"id": "peepchick",  "w": 14},
-			{"id": "pipmouse",   "w": 12},
-			{"id": "twigsprout", "w": 11},
-			{"id": "cottontuft", "w": 8},
-			{"id": "fluffseed",  "w": 7},
-			{"id": "pebblite",   "w": 4},
+			{"id": "puddletad",  "w": 132},
+			{"id": "dewsnail",   "w": 96},
+			{"id": "peepchick",  "w": 90},
+			{"id": "pipmouse",   "w": 78},
+			{"id": "twigsprout", "w": 72},
+			{"id": "cottontuft", "w": 54},
+			{"id": "fluffseed",  "w": 42},
+			{"id": "pebblite",   "w": 32},
 			{"id": "pyrofox",    "w": 4},
-			{"id": "morphkin",   "w": 2},
 		]
 	return [
-		{"id": "peepchick",  "w": 22},
-		{"id": "pipmouse",   "w": 20},
-		{"id": "twigsprout", "w": 17},
-		{"id": "cottontuft", "w": 15},
-		{"id": "fluffseed",  "w": 12},
-		{"id": "puddletad",  "w": 2},
-		{"id": "dewsnail",   "w": 2},
-		{"id": "pebblite",   "w": 4},
+		{"id": "peepchick",  "w": 138},
+		{"id": "pipmouse",   "w": 126},
+		{"id": "twigsprout", "w": 108},
+		{"id": "cottontuft", "w": 96},
+		{"id": "fluffseed",  "w": 72},
+		{"id": "puddletad",  "w": 12},
+		{"id": "dewsnail",   "w": 12},
+		{"id": "pebblite",   "w": 32},
 		{"id": "pyrofox",    "w": 4},
-		{"id": "morphkin",   "w": 2},
 	]
 
 func _check_zone_gate_transitions() -> void:

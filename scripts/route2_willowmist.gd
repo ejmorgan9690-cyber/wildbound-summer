@@ -95,32 +95,26 @@ func _is_pos_near_water(pos: Vector3) -> bool:
 	return _r2_river_dist_at(pos.x, pos.z) <= 13.5
 
 func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
-	# Route 2: Willowmist Riverway (~90% common riverside/woodland, ~10% rarer Pebblite/Pyrofox/Morphkin)
-	# Amphibious Tide Wildkin (Puddletad & Dewsnail) thrive along the riverbanks & only stray rarely far inland!
+	# Route 2: Willowmist Riverway — Pure riverside & willow-woodland species (no Pyrofox or Morphkin here!).
+	# Total weight = 600. Nibblefin is caught by fishing Willowmist River!
 	if near_water:
 		return [
-			{"id": "puddletad",  "w": 26},
-			{"id": "dewsnail",   "w": 18},
-			{"id": "twigsprout", "w": 15},
-			{"id": "fluffseed",  "w": 12},
-			{"id": "cottontuft", "w": 9},
-			{"id": "peepchick",  "w": 6},
-			{"id": "pipmouse",   "w": 4},
-			{"id": "pebblite",   "w": 4},
-			{"id": "pyrofox",    "w": 4},
-			{"id": "morphkin",   "w": 2},
+			{"id": "puddletad",  "w": 168},
+			{"id": "dewsnail",   "w": 126},
+			{"id": "twigsprout", "w": 102},
+			{"id": "fluffseed",  "w": 84},
+			{"id": "cottontuft", "w": 54},
+			{"id": "peepchick",  "w": 36},
+			{"id": "pipmouse",   "w": 30},
 		]
 	return [
-		{"id": "twigsprout", "w": 22},
-		{"id": "fluffseed",  "w": 19},
-		{"id": "cottontuft", "w": 17},
-		{"id": "peepchick",  "w": 15},
-		{"id": "pipmouse",   "w": 12},
-		{"id": "puddletad",  "w": 3},
-		{"id": "dewsnail",   "w": 2},
-		{"id": "pebblite",   "w": 4},
-		{"id": "pyrofox",    "w": 4},
-		{"id": "morphkin",   "w": 2},
+		{"id": "twigsprout", "w": 150},
+		{"id": "fluffseed",  "w": 132},
+		{"id": "cottontuft", "w": 114},
+		{"id": "peepchick",  "w": 96},
+		{"id": "pipmouse",   "w": 72},
+		{"id": "puddletad",  "w": 21},
+		{"id": "dewsnail",   "w": 15},
 	]
 
 func _check_zone_gate_transitions() -> void:

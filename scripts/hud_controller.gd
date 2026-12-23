@@ -171,6 +171,13 @@ var _battle_bonus_gold: int = 0
 var _battle_encounter_source: String = "grass"
 var _battle_p_stages: Dictionary = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
 var _battle_e_stages: Dictionary = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+var _battle_turn_num: int = 0
+var _battle_p_hazard: Dictionary = {} # {"id": "shard_spikes", "name": "Shard Spikes", "turns": 4, "tick_pct": 0.09}
+var _battle_e_hazard: Dictionary = {}
+var _battle_p_thorns_turns: int = 0
+var _battle_e_thorns_turns: int = 0
+var _battle_p_status_turns: int = 0
+var _battle_e_status_turns: int = 0
 var _battle_pending_moves: Array[String] = []
 var _battle_prism_state: String = "none" # "none" | "shaking" | "caught"
 var _battle_anim_t: float = 0.0
@@ -1924,12 +1931,397 @@ func _open_holdable_snack_picker(party_idx: int) -> void:
 			var res := GameState.equip_held_item_on_wildkin(cap_sid, party_idx)
 			AudioManager.confirm()
 			show_toast(str(res["msg"]))
-			open_party_modal()
+			open_wildkin_profile_modal(party_idx)
 		)
 		r.add_child(gbtn)
 
+func _open_care_item_picker_for_wildkin(party_idx: int) -> void:
+	if party_idx < 0 or party_idx >= GameState.party.size():
+		return
+	var wk: Dictionary = GameState.party[party_idx]
+	var usable_ids: Array[String] = []
+	for item_id in GameState.inventory.keys():
+		var iid := str(item_id)
+		if int(GameState.inventory.get(iid, 0)) <= 0:
+			continue
+		var meta: Dictionary = GameState.ITEMS_DB.get(iid, {})
+		var kind := str(meta.get("kind", ""))
+		if iid == "burnt_dish":
+			continue
+		if kind in ["heal", "berry", "food"] or bool(meta.get("cooked_food", false)):
+			if int(meta.get("heal", 0)) > 0 or int(meta.get("pp_restore", 0)) > 0 or not str(meta.get("buff_type", "")).is_empty():
+				usable_ids.append(iid)
+	if usable_ids.is_empty():
+		show_toast("No potions, berries, or cooked meals in your Bag right now!")
+		return
+	_close_wildkin_picker()
+	_wildkin_picker_layer = Control.new()
+	_wildkin_picker_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_wildkin_picker_layer.z_index = 90
+	add_child(_wildkin_picker_layer)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.03, 0.04, 0.06, 0.72)
+	_wildkin_picker_layer.add_child(dim)
+
+	var card := PanelContainer.new()
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -265; card.offset_right = 265; card.offset_top = -225; card.offset_bottom = 225
+	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.12, 0.09, 0.98), Color(0.95, 0.76, 0.34), 14, 2))
+	_wildkin_picker_layer.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	card.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	v.add_child(hdr)
+	var tl := Label.new()
+	tl.text = "Use Potion / Food / Buff on %s" % str(wk["name"])
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl.add_theme_font_size_override("font_size", 16)
+	tl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62))
+	hdr.add_child(tl)
+	var cancel_x := _make_btn("Close", Color(0.36, 0.16, 0.16))
+	cancel_x.custom_minimum_size = Vector2(76, 28)
+	cancel_x.pressed.connect(func(): _close_wildkin_picker())
+	hdr.add_child(cancel_x)
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+	var list_v := VBoxContainer.new()
+	list_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_v.add_theme_constant_override("separation", 6)
+	sc.add_child(list_v)
+
+	for iid in usable_ids:
+		var imeta: Dictionary = GameState.ITEMS_DB.get(iid, {})
+		var qty := int(GameState.inventory.get(iid, 0))
+		var pcard := PanelContainer.new()
+		pcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), Color(0.70, 0.58, 0.34), 8, 1))
+		list_v.add_child(pcard)
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		pcard.add_child(r)
+
+		var ic := TextureRect.new()
+		ic.custom_minimum_size = Vector2(36, 36)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture = GameState.get_item_icon(iid)
+		r.add_child(ic)
+
+		var iv := VBoxContainer.new()
+		iv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(iv)
+		var l1 := Label.new()
+		l1.text = "%s (×%d)" % [str(imeta.get("name", iid)), qty]
+		l1.add_theme_font_size_override("font_size", 13)
+		l1.add_theme_color_override("font_color", Color(1.0, 0.94, 0.74))
+		iv.add_child(l1)
+		var l2 := Label.new()
+		l2.text = str(imeta.get("desc", ""))
+		l2.autowrap_mode = TextServer.AUTOWRAP_WORD
+		l2.add_theme_font_size_override("font_size", 11)
+		l2.add_theme_color_override("font_color", Color(0.76, 0.90, 0.80))
+		iv.add_child(l2)
+
+		var cap_iid := iid
+		var ubtn := _make_btn("Use", Color(0.22, 0.48, 0.26))
+		ubtn.custom_minimum_size = Vector2(72, 28)
+		ubtn.pressed.connect(func():
+			_close_wildkin_picker()
+			var res := GameState.use_supply_item_on_wildkin(cap_iid, party_idx)
+			if bool(res.get("ok", false)):
+				AudioManager.heal()
+				_refresh_food_buff_pill()
+			else:
+				AudioManager.blip()
+			show_toast(str(res.get("msg", "")))
+			open_wildkin_profile_modal(party_idx)
+		)
+		r.add_child(ubtn)
+
+func open_wildkin_profile_modal(party_idx: int) -> void:
+	if party_idx < 0 or party_idx >= GameState.party.size():
+		open_party_modal()
+		return
+	var wk: Dictionary = GameState.party[party_idx]
+	GameState.normalize_wildkin(wk)
+	var sp_id := str(wk["species_id"])
+	var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
+	var is_elite := bool(wk.get("is_elite", false))
+	var lean: Dictionary = GameState.get_wildkin_lean(wk)
+	var inst: Dictionary = GameState.get_wildkin_instinct(wk)
+	var pot_lbl := GameState.get_wildkin_potential_label(wk)
+	var bond_val := int(wk.get("bond", 10))
+	var elite_prefix := "★ ELITE " if is_elite else ""
+
+	_open_window("%s%s  —  Lv.%d Companion Profile" % [elite_prefix, str(wk["name"]), int(wk["level"])], "party", false, false)
+
+	# Top Nav Row: Back to Bond Team + Set Lead
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 8)
+	_window_body.add_child(nav)
+	var back_b := _make_btn("← Back to Bond Team", Color(0.22, 0.20, 0.16), Color(0.84, 0.68, 0.34))
+	back_b.custom_minimum_size = Vector2(165, 30)
+	back_b.add_theme_font_size_override("font_size", 12)
+	back_b.pressed.connect(func(): open_party_modal())
+	nav.add_child(back_b)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(spacer)
+
+	if party_idx > 0:
+		var lead_b := _make_btn("★ Set as Lead Follower", Color(0.22, 0.44, 0.24), Color(0.72, 0.96, 0.62))
+		lead_b.custom_minimum_size = Vector2(165, 30)
+		lead_b.add_theme_font_size_override("font_size", 12)
+		lead_b.pressed.connect(func():
+			var chosen: Dictionary = GameState.party[party_idx]
+			GameState.party.remove_at(party_idx)
+			GameState.party.push_front(chosen)
+			GameState.save_game()
+			GameState.state_changed.emit()
+			AudioManager.confirm()
+			open_wildkin_profile_modal(0)
+		)
+		nav.add_child(lead_b)
+
+	# 1. Heroic Header Card (Portrait + Identity + HP/XP/Bond + Natural Lean & Bond Instinct!)
+	var hero_card := PanelContainer.new()
+	var h_brd := Color(1.0, 0.84, 0.26) if is_elite else Color(0.76, 0.60, 0.30)
+	hero_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.20, 0.16, 0.12, 0.96), h_brd, 12, 2))
+	_window_body.add_child(hero_card)
+
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", 14)
+	hero_card.add_child(hrow)
+
+	var port_frame := PanelContainer.new()
+	port_frame.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.11, 0.08), h_brd, 10, 2))
+	port_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hrow.add_child(port_frame)
+	var port_ic := TextureRect.new()
+	port_ic.custom_minimum_size = Vector2(116, 116)
+	port_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	port_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	port_ic.texture = GameState.load_crisp_tex(GameState.get_wildkin_battle_sprite_path(wk))
+	port_frame.add_child(port_ic)
+
+	var hv := VBoxContainer.new()
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.add_theme_constant_override("separation", 4)
+	hrow.add_child(hv)
+
+	var evo_next_id := str(sp_meta.get("evolves_to", ""))
+	var evo_lv := int(sp_meta.get("evolve_level", 0))
+	var evo_str := ("Evolves Lv.%d" % evo_lv) if (not evo_next_id.is_empty() and evo_lv > 0) else "Final Stage ★"
+	var name_l := Label.new()
+	name_l.text = "%s%s   Lv.%d   [%s]   •   %s" % [elite_prefix, str(wk["name"]), int(wk["level"]), str(wk["type"]), evo_str]
+	name_l.add_theme_font_size_override("font_size", 17)
+	name_l.add_theme_color_override("font_color", Color(1.0, 0.90, 0.36) if is_elite else Color(1.0, 0.94, 0.72))
+	hv.add_child(name_l)
+
+	var meta_l := Label.new()
+	meta_l.text = "HP: %d / %d   •   XP: %d / %d   •   Potential: %s   •   Bond: %d / 100%s" % [
+		int(wk["hp"]), int(wk["max_hp"]), int(wk.get("xp", 0)), int(wk.get("next_xp", 64)),
+		pot_lbl, bond_val, " (AWAKENED ★)" if bond_val >= 50 else " (Awakens at 50)"
+	]
+	meta_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	meta_l.add_theme_font_size_override("font_size", 12)
+	meta_l.add_theme_color_override("font_color", Color(0.88, 0.92, 0.84))
+	hv.add_child(meta_l)
+
+	var lean_l := Label.new()
+	lean_l.text = "Natural Lean: %s (%s)" % [str(lean["name"]), str(lean["summary"])]
+	lean_l.add_theme_font_size_override("font_size", 13)
+	lean_l.add_theme_color_override("font_color", Color(0.68, 0.94, 1.0))
+	hv.add_child(lean_l)
+
+	var inst_l := Label.new()
+	var inst_desc := str(inst["awakened_desc"]) if bool(inst["awakened"]) else str(inst["base_desc"])
+	inst_l.text = "Bond Instinct — %s: %s" % [str(inst["name"]), inst_desc]
+	inst_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	inst_l.add_theme_font_size_override("font_size", 12)
+	inst_l.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44) if bool(inst["awakened"]) else Color(0.92, 0.84, 0.68))
+	hv.add_child(inst_l)
+
+	if is_elite and not str(inst.get("elite_desc", "")).is_empty():
+		var el_l := Label.new()
+		el_l.text = "★ " + str(inst["elite_desc"])
+		el_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		el_l.add_theme_font_size_override("font_size", 12)
+		el_l.add_theme_color_override("font_color", Color(1.0, 0.92, 0.36))
+		hv.add_child(el_l)
+
+	# 2. Direct Care & Held Item Action Bar
+	var care_card := PanelContainer.new()
+	care_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.18, 0.15, 0.12), Color(0.56, 0.46, 0.28), 10, 1))
+	_window_body.add_child(care_card)
+	var crow := HBoxContainer.new()
+	crow.add_theme_constant_override("separation", 8)
+	care_card.add_child(crow)
+
+	var held_id := str(wk.get("held_item", ""))
+	var held_lbl := Label.new()
+	if not held_id.is_empty() and GameState.ITEMS_DB.has(held_id):
+		held_lbl.text = "Held Item: %s (+%d HP auto at ≤50%% HP)" % [str(GameState.ITEMS_DB[held_id]["name"]), int(GameState.ITEMS_DB[held_id].get("heal", 18))]
+		held_lbl.add_theme_color_override("font_color", Color(0.68, 0.96, 0.80))
+	else:
+		held_lbl.text = "Held Item: None"
+		held_lbl.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
+	held_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	held_lbl.add_theme_font_size_override("font_size", 13)
+	crow.add_child(held_lbl)
+
+	var care_btn := _make_btn("Use Potion / Food / Buff", Color(0.22, 0.48, 0.28), Color(0.76, 0.96, 0.62))
+	care_btn.custom_minimum_size = Vector2(168, 30)
+	care_btn.add_theme_font_size_override("font_size", 12)
+	care_btn.pressed.connect(func(): _open_care_item_picker_for_wildkin(party_idx))
+	crow.add_child(care_btn)
+
+	var hold_btn := _make_btn("Swap Held Item" if not held_id.is_empty() else "Give Held Item", Color(0.22, 0.36, 0.54), Color(0.62, 0.88, 1.0))
+	hold_btn.custom_minimum_size = Vector2(126, 30)
+	hold_btn.add_theme_font_size_override("font_size", 12)
+	hold_btn.pressed.connect(func(): _open_holdable_snack_picker(party_idx))
+	crow.add_child(hold_btn)
+
+	if not held_id.is_empty():
+		var take_b := _make_btn("Take", Color(0.42, 0.22, 0.18))
+		take_b.custom_minimum_size = Vector2(60, 30)
+		take_b.add_theme_font_size_override("font_size", 12)
+		take_b.pressed.connect(func():
+			var ures := GameState.unequip_held_item_from_wildkin(party_idx)
+			AudioManager.blip()
+			show_toast(str(ures["msg"]))
+			open_wildkin_profile_modal(party_idx)
+		)
+		crow.add_child(take_b)
+
+	# 3. Full Stat Breakdown Grid (Highlights Natural Lean boosted stats in gold!)
+	var stat_card := PanelContainer.new()
+	stat_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.18, 0.15, 0.12), Color(0.56, 0.46, 0.28), 10, 1))
+	_window_body.add_child(stat_card)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 6)
+	stat_card.add_child(sv)
+	var st_hdr := Label.new()
+	st_hdr.text = "Attributes Breakdown (Gold = Boosted by %s Natural Lean)" % str(lean["name"])
+	st_hdr.add_theme_font_size_override("font_size", 13)
+	st_hdr.add_theme_color_override("font_color", Color(1.0, 0.90, 0.54))
+	sv.add_child(st_hdr)
+
+	var sgrid := GridContainer.new()
+	sgrid.columns = 2
+	sgrid.add_theme_constant_override("h_separation", 18)
+	sgrid.add_theme_constant_override("v_separation", 6)
+	sv.add_child(sgrid)
+	var lean_bonuses: Dictionary = lean.get("bonuses", {})
+	var stat_defs := [
+		["hp", "HP", int(wk["max_hp"]), Color(0.32, 0.86, 0.48)],
+		["atk", "Attack (PHY)", int(wk["atk"]), Color(0.96, 0.46, 0.30)],
+		["def", "Defense", int(wk["def"]), Color(0.94, 0.74, 0.28)],
+		["spi", "Spirit (SPI)", int(wk["spi"]), Color(0.46, 0.78, 1.0)],
+		["res", "Resistance", int(wk["res"]), Color(0.76, 0.56, 1.0)],
+		["spd", "Speed", int(wk["spd"]), Color(0.38, 0.92, 0.76)],
+	]
+	var max_stat_scale := maxf(30.0, float(int(wk["level"]) * 3 + 35))
+	for sd in stat_defs:
+		var skey: String = str(sd[0])
+		var sname: String = str(sd[1])
+		var sval: int = int(sd[2])
+		var scol: Color = sd[3]
+		var boosted := lean_bonuses.has(skey)
+		var sr := HBoxContainer.new()
+		sr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sr.add_theme_constant_override("separation", 8)
+		sgrid.add_child(sr)
+		var sl := Label.new()
+		sl.text = ("%s ★" % sname) if boosted else sname
+		sl.custom_minimum_size = Vector2(112, 0)
+		sl.add_theme_font_size_override("font_size", 12)
+		sl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.38) if boosted else Color(0.90, 0.86, 0.78))
+		sr.add_child(sl)
+		var sbar := ProgressBar.new()
+		sbar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sbar.custom_minimum_size = Vector2(0, 14)
+		sbar.min_value = 0.0
+		sbar.max_value = max_stat_scale
+		sbar.value = minf(max_stat_scale, float(sval))
+		sbar.show_percentage = false
+		_style_bar(sbar, Color(1.0, 0.84, 0.28) if boosted else scol)
+		sr.add_child(sbar)
+		var svl := Label.new()
+		svl.text = str(sval)
+		svl.custom_minimum_size = Vector2(36, 0)
+		svl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		svl.add_theme_font_size_override("font_size", 12)
+		svl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.44) if boosted else Color(0.96, 0.94, 0.88))
+		sr.add_child(svl)
+
+	# 4. Battle Moveset with Live Reordering (▲ / ▼)
+	var mv_hdr := Label.new()
+	mv_hdr.text = "Battle Moveset (Use ▲ / ▼ to reorder how moves appear in combat)"
+	mv_hdr.add_theme_font_size_override("font_size", 14)
+	mv_hdr.add_theme_color_override("font_color", Color(1.0, 0.90, 0.54))
+	_window_body.add_child(mv_hdr)
+
+	var moves_arr: Array = wk.get("moves", [])
+	for mi in range(moves_arr.size()):
+		var ms: Dictionary = moves_arr[mi]
+		var mid := str(ms.get("move_id", "tackle"))
+		var md := GameState.get_move_def(mid)
+		var ec := _elem_colors(str(md.get("type", "Feral")))
+		var mcard := PanelContainer.new()
+		mcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.20, 0.17, 0.13), ec["border"], 8, 1))
+		_window_body.add_child(mcard)
+		var mr := HBoxContainer.new()
+		mr.add_theme_constant_override("separation", 8)
+		mcard.add_child(mr)
+
+		var mv_v := VBoxContainer.new()
+		mv_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mv_v.add_theme_constant_override("separation", 2)
+		mr.add_child(mv_v)
+		var cat_short := "PHY" if str(md.get("category", "")) == "Physical" else ("SPI" if str(md.get("category", "")) == "Spirit" else "SUP")
+		var pwr_txt := (" • %d PWR" % int(md.get("power", 0))) if int(md.get("power", 0)) > 0 else ""
+		var m1 := Label.new()
+		m1.text = "%d. %s   [%s • %s%s]   Uses: %d/%d" % [mi + 1, str(md["name"]), str(md["type"]), cat_short, pwr_txt, int(ms.get("uses", 0)), int(ms.get("max_uses", 30))]
+		m1.add_theme_font_size_override("font_size", 13)
+		m1.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
+		mv_v.add_child(m1)
+		var m2 := Label.new()
+		m2.text = str(md.get("desc", ""))
+		m2.autowrap_mode = TextServer.AUTOWRAP_WORD
+		m2.add_theme_font_size_override("font_size", 11)
+		m2.add_theme_color_override("font_color", Color(0.84, 0.82, 0.74))
+		mv_v.add_child(m2)
+
+		var cap_mi := mi
+		var up_b := _make_btn("▲", Color(0.24, 0.28, 0.36))
+		up_b.custom_minimum_size = Vector2(34, 28)
+		up_b.disabled = (mi == 0)
+		up_b.pressed.connect(func():
+			if GameState.reorder_wildkin_move(party_idx, cap_mi, cap_mi - 1):
+				AudioManager.blip()
+				open_wildkin_profile_modal(party_idx)
+		)
+		mr.add_child(up_b)
+		var dn_b := _make_btn("▼", Color(0.24, 0.28, 0.36))
+		dn_b.custom_minimum_size = Vector2(34, 28)
+		dn_b.disabled = (mi >= moves_arr.size() - 1)
+		dn_b.pressed.connect(func():
+			if GameState.reorder_wildkin_move(party_idx, cap_mi, cap_mi + 1):
+				AudioManager.blip()
+				open_wildkin_profile_modal(party_idx)
+		)
+		mr.add_child(dn_b)
+
 func open_party_modal() -> void:
-	_open_window("Wildkin Party (%d / 6)" % GameState.party.size(), "party")
+	_open_window("Wildkin Bond Team (%d / 6) — Click Inspect for Stats, Traits & Moves" % GameState.party.size(), "party")
 	if GameState.party.is_empty():
 		var l := Label.new()
 		l.text = "You have not bonded with a Wildkin yet! Visit Guildmaster Aldric inside the NW Wildbound Guildhall."
@@ -1940,8 +2332,11 @@ func open_party_modal() -> void:
 	for i in range(GameState.party.size()):
 		var wk: Dictionary = GameState.party[i]
 		GameState.normalize_wildkin(wk)
+		var is_elite := bool(wk.get("is_elite", false))
+		var lean: Dictionary = GameState.get_wildkin_lean(wk)
+		var inst: Dictionary = GameState.get_wildkin_instinct(wk)
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), Color(0.65, 0.52, 0.30), 8, 1))
+		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), Color(1.0, 0.84, 0.28) if is_elite else Color(0.65, 0.52, 0.30), 8, 2 if is_elite else 1))
 		_window_body.add_child(card)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
@@ -1949,24 +2344,25 @@ func open_party_modal() -> void:
 
 		var sp_id: String = str(wk.get("species_id", "bramblet"))
 		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(56, 56)
+		icon.custom_minimum_size = Vector2(58, 58)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture = GameState.load_crisp_tex(str(GameState.SPECIES_DB[sp_id]["sprite"]))
+		icon.texture = GameState.load_crisp_tex(GameState.get_wildkin_battle_sprite_path(wk))
 		row.add_child(icon)
 
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
-		var lead_tag := "  [LEAD FOLLOWER]" if i == 0 else ""
+		var lead_tag := "  [LEAD]" if i == 0 else ""
+		var elite_tag := "★ ELITE " if is_elite else ""
 		var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
 		var evo_next_id := str(sp_meta.get("evolves_to", ""))
 		var evo_lv := int(sp_meta.get("evolve_level", 0))
 		var evo_tag := ("  •  Evolves Lv.%d" % evo_lv) if (not evo_next_id.is_empty() and evo_lv > 0) else "  •  Final Form ★"
 		var t1 := Label.new()
-		t1.text = "%s  Lv.%d  (%s)  •  XP %d/%d%s%s" % [wk["name"], int(wk["level"]), wk["type"], int(wk.get("xp", 0)), int(wk.get("next_xp", 64)), evo_tag, lead_tag]
-		t1.add_theme_font_size_override("font_size", 15)
-		t1.add_theme_color_override("font_color", Color(1.0, 0.92, 0.64))
+		t1.text = "%s%s  Lv.%d  (%s)  •  %s  •  %s%s%s" % [elite_tag, wk["name"], int(wk["level"]), wk["type"], str(lean["name"]), str(inst["name"]), evo_tag, lead_tag]
+		t1.add_theme_font_size_override("font_size", 14)
+		t1.add_theme_color_override("font_color", Color(1.0, 0.90, 0.36) if is_elite else Color(1.0, 0.92, 0.64))
 		info.add_child(t1)
 
 		var held_str := "None"
@@ -1997,30 +2393,19 @@ func open_party_modal() -> void:
 		btns_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(btns_v)
 
-		var hold_row := HBoxContainer.new()
-		hold_row.add_theme_constant_override("separation", 4)
-		btns_v.add_child(hold_row)
-		var give_btn := _make_btn("Swap Snack" if not held_id.is_empty() else "Give Snack", Color(0.22, 0.36, 0.52))
-		give_btn.add_theme_font_size_override("font_size", 11)
-		give_btn.custom_minimum_size = Vector2(88, 26)
-		give_btn.pressed.connect(func(): _open_holdable_snack_picker(idx))
-		hold_row.add_child(give_btn)
-		if not held_id.is_empty():
-			var take_btn := _make_btn("Take", Color(0.42, 0.24, 0.18))
-			take_btn.add_theme_font_size_override("font_size", 11)
-			take_btn.custom_minimum_size = Vector2(54, 26)
-			take_btn.pressed.connect(func():
-				var ures := GameState.unequip_held_item_from_wildkin(idx)
-				AudioManager.blip()
-				show_toast(str(ures["msg"]))
-				open_party_modal()
-			)
-			hold_row.add_child(take_btn)
+		var insp_btn := _make_btn("Inspect / Manage", Color(0.52, 0.34, 0.12), Color(1.0, 0.84, 0.36))
+		insp_btn.add_theme_font_size_override("font_size", 11)
+		insp_btn.custom_minimum_size = Vector2(124, 28)
+		insp_btn.pressed.connect(func():
+			AudioManager.confirm()
+			open_wildkin_profile_modal(idx)
+		)
+		btns_v.add_child(insp_btn)
 
 		if i > 0:
 			var lead_btn := _make_btn("Set Lead", Color(0.22, 0.40, 0.24))
 			lead_btn.add_theme_font_size_override("font_size", 11)
-			lead_btn.custom_minimum_size = Vector2(88, 26)
+			lead_btn.custom_minimum_size = Vector2(124, 24)
 			lead_btn.pressed.connect(func():
 				var chosen: Dictionary = GameState.party[idx]
 				GameState.party.remove_at(idx)
@@ -5599,9 +5984,17 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_on_complete = on_complete
 	_battle_active_party_idx = first_alive
 	GameState.normalize_wildkin(GameState.party[_battle_active_party_idx])
-	_battle_enemy = GameState.create_wildkin(species_id, level)
+	var wild_is_elite := (not is_trainer) and GameState.roll_is_elite(species_id)
+	_battle_enemy = GameState.create_wildkin(species_id, level, 1 if wild_is_elite else 0)
 	_battle_p_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
 	_battle_e_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+	_battle_turn_num = 0
+	_battle_p_hazard.clear()
+	_battle_e_hazard.clear()
+	_battle_p_thorns_turns = 0
+	_battle_e_thorns_turns = 0
+	_battle_p_status_turns = 0
+	_battle_e_status_turns = 0
 	_battle_pending_moves.clear()
 	_battle_menu_tab = "skills"
 	_battle_busy = false
@@ -5638,6 +6031,10 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	AudioManager.play_music("battle_trainer" if is_trainer else "battle_wild")
 	if is_trainer:
 		_battle_log.text = "%s sent out %s! Show them your bond!" % [trainer_name, _battle_enemy["name"]]
+	elif bool(_battle_enemy.get("is_elite", false)):
+		AudioManager.level_up()
+		_battle_flash_vfx(true, "★ ELITE WILDKIN! ★", Color(1.0, 0.88, 0.28))
+		_battle_log.text = "✦ AN ELITE WILD %s APPEARED! A rare radiant aura shimmers around it! ✦" % str(_battle_enemy["name"]).to_upper()
 	elif _battle_encounter_source == "water":
 		_battle_log.text = "A wild %s burst from the rippling river!" % _battle_enemy["name"]
 	else:
@@ -5659,13 +6056,15 @@ func _refresh_battle_ui() -> void:
 	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
 	var p_sp_id := str(pwk["species_id"])
 	var e_sp_id := str(_battle_enemy["species_id"])
-	var p_tex := GameState.load_crisp_tex(str(GameState.SPECIES_DB[p_sp_id]["sprite"]))
-	var e_tex := GameState.load_crisp_tex(str(GameState.SPECIES_DB[e_sp_id]["sprite"]))
+	var p_is_elite := bool(pwk.get("is_elite", false))
+	var e_is_elite := bool(_battle_enemy.get("is_elite", false))
+	var p_tex := GameState.load_crisp_tex(GameState.get_wildkin_battle_sprite_path(pwk))
+	var e_tex := GameState.load_crisp_tex(GameState.get_wildkin_battle_sprite_path(_battle_enemy))
 
 	# Top-Left Player Crest Plate
 	_battle_player_portrait.texture = p_tex
 	_battle_player_portrait.flip_h = GameState.should_flip_battle_sprite(p_sp_id, true)
-	_battle_player_name.text = str(pwk["name"]).to_upper()
+	_battle_player_name.text = ("★ " + str(pwk["name"]).to_upper()) if p_is_elite else str(pwk["name"]).to_upper()
 	_battle_player_lvl.text = "Lv.%d" % int(pwk["level"])
 	var p_ec := _elem_colors(str(pwk["type"]))
 	var p_st_tag := _format_battle_badges(pwk, _battle_p_stages)
@@ -5697,16 +6096,16 @@ func _refresh_battle_ui() -> void:
 	else:
 		_battle_vs_label.text = "%s   VS   WILD %s" % [GameState.player_name.to_upper(), str(_battle_enemy["name"]).to_upper()]
 
-	# Top-Right Enemy Crest Plate
+	# Top-Right Enemy Crest Plate (Traits & Natural Leans stay HIDDEN until caught!)
 	_battle_enemy_portrait.texture = e_tex
 	_battle_enemy_portrait.flip_h = GameState.should_flip_battle_sprite(e_sp_id, false)
-	_battle_enemy_name.text = str(_battle_enemy["name"]).to_upper()
+	_battle_enemy_name.text = ("★ ELITE " + str(_battle_enemy["name"]).to_upper()) if e_is_elite else str(_battle_enemy["name"]).to_upper()
 	_battle_enemy_lvl.text = "Lv.%d" % int(_battle_enemy["level"])
 	var e_ec := _elem_colors(str(_battle_enemy["type"]))
 	var e_st_tag := _format_battle_badges(_battle_enemy, _battle_e_stages)
 	_battle_enemy_elem.text = " [%s]%s " % [str(_battle_enemy["type"]).to_upper(), e_st_tag]
-	_battle_enemy_elem.add_theme_color_override("font_color", e_ec["border"])
-	_battle_enemy_elem_sub.text = ("%s's Companion" % _battle_trainer_name) if _battle_is_trainer else "Wild Wildkin"
+	_battle_enemy_elem.add_theme_color_override("font_color", Color(1.0, 0.88, 0.30) if e_is_elite else e_ec["border"])
+	_battle_enemy_elem_sub.text = ("%s's Companion" % _battle_trainer_name) if _battle_is_trainer else ("★ Elite Wildkin" if e_is_elite else "Wild Wildkin")
 	var e_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
 	_battle_enemy_hp.max_value = float(_battle_enemy["max_hp"])
 	_battle_enemy_hp.value = float(_battle_enemy["hp"])
@@ -6073,6 +6472,10 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 				var tgt_self := str(sc.get("target", "target")) == "self"
 				var target_stages: Dictionary = atk_stages if tgt_self else def_stages
 				var who_n := atk_name if tgt_self else def_name
+				var def_inst_chk := GameState.get_wildkin_instinct(defender)
+				if not tgt_self and delta < 0 and str(def_inst_chk["id"]) == "rootbound":
+					notes.append("%s's Rootbound blocked the stat drop!" % def_name)
+					continue
 				var applied := _apply_stat_stage(target_stages, st_stat, delta)
 				var s_lbl := _stat_label_upper(st_stat)
 				if applied != 0:
@@ -6081,13 +6484,43 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 				else:
 					notes.append("%s's %s won't go %s!" % [who_n, s_lbl, "higher" if delta > 0 else "lower"])
 
+		# Lingering Field Hazards (e.g., Shard Spikes — persists 3-5 turns even if user faints!)
+		if m_dict.has("hazard_effect") and typeof(m_dict["hazard_effect"]) == TYPE_DICTIONARY:
+			var hz: Dictionary = m_dict["hazard_effect"]
+			var h_turns := randi_range(int(hz.get("min_turns", 3)), int(hz.get("max_turns", 5)))
+			var h_obj := {"id": str(hz.get("id", "shard_spikes")), "name": str(hz.get("name", "Shard Spikes")), "turns": h_turns, "tick_pct": float(hz.get("tick_pct", 0.09))}
+			if is_player:
+				_battle_e_hazard = h_obj
+			else:
+				_battle_p_hazard = h_obj
+			flash_tags.append("%s!" % str(h_obj["name"]).to_upper())
+			notes.append("%s scattered across %s's ground!" % [str(h_obj["name"]), def_name])
+
+		# Defensive Thorn Counter-Stance (Spiked Shell)
+		var th_turns := int(m_dict.get("thorns_turns", 0))
+		if th_turns > 0:
+			if is_player:
+				_battle_p_thorns_turns = th_turns
+			else:
+				_battle_e_thorns_turns = th_turns
+			flash_tags.append("THORNS!")
+			notes.append("%s bristled with sharp thorns!" % atk_name)
+
 		if m_dict.has("status_effect") and typeof(m_dict["status_effect"]) == TYPE_DICTIONARY:
 			var se: Dictionary = m_dict["status_effect"]
 			var st_name := str(se.get("type", se.get("status", "Drowsy")))
 			var st_ch := float(se.get("chance", 1.0))
-			if randf() < st_ch:
+			var def_inst_s := GameState.get_wildkin_instinct(defender)
+			if st_name == "Scorched" and str(def_inst_s["id"]) == "tide_veil":
+				notes.append("%s's Tide Veil shrugged off the Scorch!" % def_name)
+			elif randf() < st_ch:
 				if str(defender.get("status", "None")) == "None":
 					defender["status"] = st_name
+					var s_turns := randi_range(int(se.get("min_turns", 3)), int(se.get("max_turns", 5)))
+					if is_player:
+						_battle_e_status_turns = s_turns
+					else:
+						_battle_p_status_turns = s_turns
 					flash_tags.append("%s!" % st_name.to_upper())
 					notes.append("%s became %s!" % [def_name, st_name])
 				elif st_ch >= 0.99:
@@ -6177,8 +6610,8 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 	var crit_msg := " Critical strike!" if is_crit else ""
 	var extra_msgs: Array[String] = []
 
-	# Drain moves (Vital Sap)
-	var drain_frac := float(m_dict.get("drain_fraction", 0.0))
+	# Drain moves (Vital Sap, Solara Blossom Burst, Nautilus Sanctuary)
+	var drain_frac := maxf(float(m_dict.get("drain_fraction", 0.0)), float(m_dict.get("drain_pct", 0.0)))
 	if drain_frac > 0.0 and dmg > 0 and int(attacker["hp"]) > 0:
 		var heal_amt := maxi(1, int(round(float(dmg) * drain_frac)))
 		var before_a := int(attacker["hp"])
@@ -6189,6 +6622,32 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 			_battle_flash_vfx(not is_player, "+%d HP" % gained_a, Color(0.36, 0.96, 0.56))
 			extra_msgs.append("%s drained +%d HP!" % [atk_name, gained_a])
 
+	# Contact Bond Instincts & Spiked Shell Thorns on Physical Hits!
+	if mv_cat == "Physical" and dmg > 0 and int(attacker["hp"]) > 0:
+		var def_inst := GameState.get_wildkin_instinct(defender)
+		var def_iid := str(def_inst["id"])
+		var def_awk := bool(def_inst["awakened"])
+		var def_thorns := _battle_e_thorns_turns if is_player else _battle_p_thorns_turns
+		var recoil_frac := 0.0
+		if def_iid == "crag_shell":
+			recoil_frac += (0.125 if def_awk else 0.10)
+		if def_thorns > 0:
+			recoil_frac += 0.125
+		if recoil_frac > 0.0:
+			var thorn_dmg := maxi(1, int(round(float(int(attacker["max_hp"])) * recoil_frac)))
+			attacker["hp"] = maxi(0, int(attacker["hp"]) - thorn_dmg)
+			_battle_flash_vfx(not is_player, "-%d THORNS!" % thorn_dmg, Color(0.98, 0.70, 0.28))
+			extra_msgs.append("%s took %d thorn recoil!" % [atk_name, thorn_dmg])
+		elif def_iid == "ember_heart" and str(attacker.get("status", "None")) == "None" and int(defender["hp"]) > 0:
+			var atk_inst := GameState.get_wildkin_instinct(attacker)
+			if str(atk_inst["id"]) != "tide_veil" and randf() < (0.25 if def_awk else 0.15):
+				attacker["status"] = "Scorched"
+				if is_player:
+					_battle_p_status_turns = randi_range(3, 5)
+				else:
+					_battle_e_status_turns = randi_range(3, 5)
+				extra_msgs.append("%s was Scorched by Ember Heart!" % atk_name)
+
 	# Secondary stat drop / status proc (e.g. Ember Bite Scorch, Coral Vortex SPD-1)
 	if int(defender["hp"]) > 0:
 		if m_dict.has("stat_change") and typeof(m_dict["stat_change"]) == TYPE_DICTIONARY:
@@ -6197,15 +6656,26 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 				var tgt_self := str(sc.get("target", "target")) == "self"
 				var st_stat := str(sc.get("stat", "spd"))
 				var d := int(sc.get("stages", -1))
-				var applied := _apply_stat_stage(atk_stages if tgt_self else def_stages, st_stat, d)
-				if applied != 0:
-					extra_msgs.append("%s's %s %s!" % [atk_name if tgt_self else def_name, _stat_label_upper(st_stat), "rose" if applied > 0 else "fell"])
+				var def_inst_sc := GameState.get_wildkin_instinct(defender)
+				if not tgt_self and d < 0 and str(def_inst_sc["id"]) == "rootbound":
+					extra_msgs.append("%s's Rootbound blocked the drop!" % def_name)
+				else:
+					var applied := _apply_stat_stage(atk_stages if tgt_self else def_stages, st_stat, d)
+					if applied != 0:
+						extra_msgs.append("%s's %s %s!" % [atk_name if tgt_self else def_name, _stat_label_upper(st_stat), "rose" if applied > 0 else "fell"])
 		if m_dict.has("status_effect") and typeof(m_dict["status_effect"]) == TYPE_DICTIONARY:
 			var se: Dictionary = m_dict["status_effect"]
 			if str(defender.get("status", "None")) == "None" and randf() < float(se.get("chance", 0.15)):
 				var st_name := str(se.get("type", se.get("status", "Scorched")))
-				defender["status"] = st_name
-				extra_msgs.append("%s was %s!" % [def_name, st_name])
+				var def_inst_st := GameState.get_wildkin_instinct(defender)
+				if not (st_name == "Scorched" and str(def_inst_st["id"]) == "tide_veil"):
+					defender["status"] = st_name
+					var s_t := randi_range(int(se.get("min_turns", 3)), int(se.get("max_turns", 5)))
+					if is_player:
+						_battle_e_status_turns = s_t
+					else:
+						_battle_p_status_turns = s_t
+					extra_msgs.append("%s was %s!" % [def_name, st_name])
 
 	_battle_log.text = "%s dealt %d damage!%s%s%s" % [mv_name, dmg, eff_msg, crit_msg, (" " + " ".join(extra_msgs)) if not extra_msgs.is_empty() else ""]
 
@@ -6237,19 +6707,59 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 func _battle_end_of_round_status() -> bool:
 	if not _battle_active:
 		return true
+	_battle_turn_num += 1
+	if _battle_p_thorns_turns > 0:
+		_battle_p_thorns_turns -= 1
+	if _battle_e_thorns_turns > 0:
+		_battle_e_thorns_turns -= 1
 	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
 	for is_enemy in [false, true]:
 		var wk: Dictionary = _battle_enemy if is_enemy else pwk
 		if int(wk["hp"]) <= 0:
 			continue
+		# 1. Multi-Turn Status DoTs (Scorched, Toxified, Poisoned)
 		var st := str(wk.get("status", "None"))
-		if st == "Scorched" or st == "Toxified":
+		if st == "Scorched" or st == "Toxified" or st == "Poisoned":
 			var chip := maxi(1, int(floor(float(int(wk["max_hp"])) / 10.0)))
 			wk["hp"] = maxi(0, int(wk["hp"]) - chip)
-			var tag := "-%d BURN!" % chip if st == "Scorched" else "-%d TOXIN!" % chip
+			var tag := "-%d BURN!" % chip if st == "Scorched" else ("-%d POISON!" % chip if st == "Poisoned" else "-%d TOXIN!" % chip)
 			var col := Color(1.0, 0.45, 0.16) if st == "Scorched" else Color(0.70, 0.36, 0.96)
 			_battle_flash_vfx(is_enemy, tag, col)
 			_battle_log.text = "%s took %d damage from %s!" % [wk["name"], chip, st]
+			# Decrement random multi-turn duration (Primal Grit shakes off status faster!)
+			var w_inst := GameState.get_wildkin_instinct(wk)
+			var dec := 2 if (str(w_inst["id"]) == "primal_grit" and bool(w_inst["awakened"])) else 1
+			if is_enemy:
+				_battle_e_status_turns -= dec
+				if _battle_e_status_turns <= 0 and st == "Poisoned":
+					wk["status"] = "None"
+					_battle_log.text += " The poison wore off!"
+			else:
+				_battle_p_status_turns -= dec
+				if _battle_p_status_turns <= 0 and st == "Poisoned":
+					wk["status"] = "None"
+					_battle_log.text += " The poison wore off!"
+			_refresh_battle_ui()
+			await get_tree().create_timer(0.45).timeout
+			if not _battle_active: return true
+			if int(_battle_enemy["hp"]) <= 0:
+				await _battle_handle_victory()
+				return true
+			if int(pwk["hp"]) <= 0:
+				return await _battle_handle_player_faint()
+
+		# 2. Lingering Field Traps / Hazards (Shard Spikes — persists even after user faints!)
+		var hz: Dictionary = _battle_e_hazard if is_enemy else _battle_p_hazard
+		if not hz.is_empty() and int(wk["hp"]) > 0:
+			var h_chip := maxi(1, int(round(float(int(wk["max_hp"])) * float(hz.get("tick_pct", 0.09)))))
+			wk["hp"] = maxi(0, int(wk["hp"]) - h_chip)
+			hz["turns"] = int(hz.get("turns", 1)) - 1
+			_battle_flash_vfx(is_enemy, "-%d SPIKES!" % h_chip, Color(0.86, 0.72, 0.44))
+			_battle_log.text = "%s was cut by %s for %d damage!" % [wk["name"], str(hz.get("name", "Shard Spikes")), h_chip]
+			if int(hz["turns"]) <= 0:
+				if is_enemy: _battle_e_hazard.clear()
+				else: _battle_p_hazard.clear()
+				_battle_log.text += " The spikes crumbled away."
 			_refresh_battle_ui()
 			await get_tree().create_timer(0.45).timeout
 			if not _battle_active: return true

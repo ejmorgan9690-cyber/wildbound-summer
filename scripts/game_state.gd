@@ -904,6 +904,167 @@ const MOVES_DB: Dictionary = {
 		"status_effect": {"type": "Scorched", "chance": 0.30},
 		"vfx": "supernova", "desc": "Ignites a radiant ring of dawn flames over the arena. High crit.",
 	},
+	# --- SELECTIVE MID/HIGH-LEVEL TACTICAL MOVES (SPECIALIST LINES ONLY!) ---
+	"spore_venom": {
+		"id": "spore_venom", "name": "Spore Venom", "type": "Verdant", "category": "Support",
+		"power": 0, "accuracy": 92, "max_uses": 18, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Poisoned", "chance": 1.0, "min_turns": 3, "max_turns": 5},
+		"vfx": "spore", "desc": "Drifts toxic meadow spores onto the foe, dealing steady Poison damage for 3–5 turns.",
+	},
+	"shard_spikes": {
+		"id": "shard_spikes", "name": "Shard Spikes", "type": "Stone", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 16, "priority": 0, "high_crit": false,
+		"hazard_effect": {"id": "shard_spikes", "name": "Shard Spikes", "min_turns": 3, "max_turns": 5, "tick_pct": 0.09},
+		"vfx": "stone", "desc": "Scatters razor stone spikes across the foe's ground for 3–5 turns — persists even if the user faints!",
+	},
+	"spiked_shell": {
+		"id": "spiked_shell", "name": "Spiked Shell", "type": "Stone", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 16, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"thorns_turns": 4,
+		"vfx": "shield", "desc": "Hardens armor (+1 DEF) and bristles with sharp thorns for 4 turns, reflecting damage at physical attackers.",
+	},
+	# --- LV. 50 ELITE-EXCLUSIVE SIGNATURE MOVES (UNLOCKED ONLY BY ELITE WILDKIN!) ---
+	"gilded_fang_blitz": {
+		"id": "gilded_fang_blitz", "name": "Gilded Fang Blitz", "type": "Feral", "category": "Physical",
+		"power": 98, "accuracy": 100, "max_uses": 6, "priority": 1, "high_crit": true,
+		"elite_signature": true, "vfx": "bite",
+		"desc": "ELITE Lv.50 EXCLUSIVE: A blinding priority golden-fang strike with high critical odds.",
+	},
+	"zephyr_sovereign": {
+		"id": "zephyr_sovereign", "name": "Zephyr Sovereign", "type": "Gale", "category": "Spirit",
+		"power": 104, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": true,
+		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"elite_signature": true, "vfx": "gale",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Calls down a gilded storm-crest cyclone that boosts the user's Speed.",
+	},
+	"starlight_vault": {
+		"id": "starlight_vault", "name": "Starlight Vault", "type": "Feral", "category": "Physical",
+		"power": 106, "accuracy": 98, "max_uses": 6, "priority": 1, "high_crit": true,
+		"elite_signature": true, "vfx": "pounce",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Leaps through starlit wind in a priority meteor-kick strike.",
+	},
+	"solara_blossom_burst": {
+		"id": "solara_blossom_burst", "name": "Solara Blossom Burst", "type": "Verdant", "category": "Spirit",
+		"power": 102, "accuracy": 98, "max_uses": 6, "priority": 0, "high_crit": false,
+		"drain_pct": 0.30, "elite_signature": true, "vfx": "worldbloom",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Unleashes a radiant golden forest bloom, healing 30% of damage dealt.",
+	},
+	"celestial_spore_drift": {
+		"id": "celestial_spore_drift", "name": "Celestial Spore Drift", "type": "Verdant", "category": "Spirit",
+		"power": 96, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Poisoned", "chance": 0.55, "min_turns": 3, "max_turns": 5},
+		"elite_signature": true, "vfx": "spore",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Rains luminous star-spores over the arena with high Poison chance.",
+	},
+	"koi_ribbon_deluge": {
+		"id": "koi_ribbon_deluge", "name": "Koi Ribbon Deluge", "type": "Tide", "category": "Spirit",
+		"power": 106, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": true,
+		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.65},
+		"elite_signature": true, "vfx": "vortex",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Twin golden-azure water ribbons surge forth, slowing the target.",
+	},
+	"nautilus_sanctuary": {
+		"id": "nautilus_sanctuary", "name": "Nautilus Sanctuary", "type": "Tide", "category": "Spirit",
+		"power": 94, "accuracy": 100, "max_uses": 6, "priority": 0, "high_crit": false,
+		"drain_pct": 0.35, "stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"elite_signature": true, "vfx": "vortex",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Channels its crystal dew-orb to strike, heal 35% of damage & raise DEF.",
+	},
+	"gilded_rapids_rend": {
+		"id": "gilded_rapids_rend", "name": "Gilded Rapids Rend", "type": "Tide", "category": "Physical",
+		"power": 108, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": true,
+		"elite_signature": true, "vfx": "slash",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Slices through whitewater with crowned golden fins. High critical odds.",
+	},
+	"amethyst_bastion_crush": {
+		"id": "amethyst_bastion_crush", "name": "Amethyst Bastion Crush", "type": "Stone", "category": "Physical",
+		"power": 110, "accuracy": 95, "max_uses": 6, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"elite_signature": true, "vfx": "stone",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Slams the foe with amethyst-studded basalt plates while fortifying Defense.",
+	},
+	"azure_kitsune_flare": {
+		"id": "azure_kitsune_flare", "name": "Azure Kitsune Flare", "type": "Ember", "category": "Spirit",
+		"power": 112, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": true,
+		"status_effect": {"type": "Scorched", "chance": 0.40},
+		"elite_signature": true, "vfx": "supernova",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Unleashes twin azure spirit-fire tails that sear and Scorch the target.",
+	},
+	"astral_crown_prism": {
+		"id": "astral_crown_prism", "name": "Astral Crown Prism", "type": "Aether", "category": "Spirit",
+		"power": 116, "accuracy": 96, "max_uses": 5, "priority": 0, "high_crit": true,
+		"stat_change": {"target": "self", "stat": "spi", "stages": 1, "chance": 0.60},
+		"elite_signature": true, "vfx": "aether_nova",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Focuses orbiting royal amethyst shards into a piercing starlight beam.",
+	},
+}
+
+# ==============================================================================
+# WILDBOUND ORIGINAL SYSTEMS: NATURAL LEANS, BOND INSTINCTS & ELITE WILDKIN!
+# ==============================================================================
+const NATURAL_LEANS_DB: Dictionary = {
+	"fierce":    {"id": "fierce",    "name": "Fierce",    "bonuses": {"atk": 1.08}, "summary": "+8% ATK"},
+	"stalwart":  {"id": "stalwart",  "name": "Stalwart",  "bonuses": {"def": 1.08}, "summary": "+8% DEF"},
+	"luminous":  {"id": "luminous",  "name": "Luminous",  "bonuses": {"spi": 1.08}, "summary": "+8% SPI"},
+	"resolute":  {"id": "resolute",  "name": "Resolute",  "bonuses": {"res": 1.08}, "summary": "+8% RES"},
+	"swiftfoot": {"id": "swiftfoot", "name": "Swiftfoot", "bonuses": {"spd": 1.08}, "summary": "+8% SPD"},
+	"hearty":    {"id": "hearty",    "name": "Hearty",    "bonuses": {"hp":  1.08}, "summary": "+8% HP"},
+	"vanguard":  {"id": "vanguard",  "name": "Vanguard",  "bonuses": {"atk": 1.04, "def": 1.04}, "summary": "+4% ATK, +4% DEF"},
+	"zephyr":    {"id": "zephyr",    "name": "Zephyr",    "bonuses": {"spd": 1.04, "spi": 1.04}, "summary": "+4% SPD, +4% SPI"},
+	"bastion":   {"id": "bastion",   "name": "Bastion",   "bonuses": {"hp":  1.04, "res": 1.04}, "summary": "+4% HP, +4% RES"},
+}
+
+const BOND_INSTINCTS_DB: Dictionary = {
+	"crag_shell": {
+		"id": "crag_shell", "name": "Crag Shell",
+		"base_desc": "Reflects 1/10 HP thorn recoil at physical attackers & softens critical hits.",
+		"awakened_desc": "Awakened (Bond 50+): Reflects 1/8 HP thorn recoil & further blunts crits.",
+	},
+	"ember_heart": {
+		"id": "ember_heart", "name": "Ember Heart",
+		"base_desc": "15% chance to Scorch melee attackers; +15% Ember power below 35% HP.",
+		"awakened_desc": "Awakened (Bond 50+): 25% Scorch on contact & +24% Ember power below 35% HP.",
+	},
+	"rootbound": {
+		"id": "rootbound", "name": "Rootbound",
+		"base_desc": "Resists enemy stat-lowering moves & gains +15% Verdant power below 35% HP.",
+		"awakened_desc": "Awakened (Bond 50+): Blocks stat drops & gains +24% Verdant power below 35% HP.",
+	},
+	"gale_stride": {
+		"id": "gale_stride", "name": "Gale Stride",
+		"base_desc": "Rides the wind for +20% Speed on Turn 1 of battle.",
+		"awakened_desc": "Awakened (Bond 50+): +30% Speed on Turn 1 & +8% Gale move power.",
+	},
+	"tide_veil": {
+		"id": "tide_veil", "name": "Tide Veil",
+		"base_desc": "Immune to Scorch & reduces incoming Spirit damage by 12%.",
+		"awakened_desc": "Awakened (Bond 50+): Immune to Scorch, -18% Spirit damage & +18% Tide power low HP.",
+	},
+	"primal_grit": {
+		"id": "primal_grit", "name": "Primal Grit",
+		"base_desc": "+15% Physical ATK below 50% HP & shakes off status faster.",
+		"awakened_desc": "Awakened (Bond 50+): +22% Physical ATK below 50% HP & rapid status recovery.",
+	},
+	"prism_aegis": {
+		"id": "prism_aegis", "name": "Prism Aegis",
+		"base_desc": "Refracts super-effective hits (-15% damage) & boosts Spirit power by 8%.",
+		"awakened_desc": "Awakened (Bond 50+): -22% super-effective damage & +14% Spirit power.",
+	},
+}
+
+const ELITE_LV50_MOVES: Dictionary = {
+	"pipmouse": "gilded_fang_blitz", "burrowrat": "gilded_fang_blitz", "cragvole": "gilded_fang_blitz",
+	"peepchick": "zephyr_sovereign", "fieldlark": "zephyr_sovereign", "skycrest": "zephyr_sovereign",
+	"cottontuft": "starlight_vault", "bramblehare": "starlight_vault", "briarstride": "starlight_vault",
+	"twigsprout": "solara_blossom_burst", "hedgebush": "solara_blossom_burst", "thornwarden": "solara_blossom_burst",
+	"fluffseed": "celestial_spore_drift", "breezedown": "celestial_spore_drift", "galebloom": "celestial_spore_drift",
+	"puddletad": "koi_ribbon_deluge", "creeknewt": "koi_ribbon_deluge", "streamdrake": "koi_ribbon_deluge",
+	"dewsnail": "nautilus_sanctuary", "mosshell": "nautilus_sanctuary", "gladeshell": "nautilus_sanctuary",
+	"nibblefin": "gilded_rapids_rend", "ripjaw": "gilded_rapids_rend", "crestfin": "gilded_rapids_rend",
+	"pebblite": "amethyst_bastion_crush", "cobblebug": "amethyst_bastion_crush", "boulderback": "amethyst_bastion_crush",
+	"pyrofox": "azure_kitsune_flare", "cindervulp": "azure_kitsune_flare", "solakitsune": "azure_kitsune_flare",
+	"morphkin": "astral_crown_prism", "prismalix": "astral_crown_prism", "solaprism": "astral_crown_prism",
 }
 
 const SPECIES_DB: Dictionary = {
@@ -911,7 +1072,7 @@ const SPECIES_DB: Dictionary = {
 	# 1-3: STARTER LINES (3 STAGES EACH: BASE -> Lv.16 -> Lv.32 + Lv.50 SIGNATURE)
 	# ==========================================================================
 	"bramblet": {
-		"name": "Bramblet", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 45, "base_exp": 64,
+		"name": "Bramblet", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 64,
 		"stage": 1, "evolves_to": "canopyrex", "evolve_level": 30,
 		"hp": 48, "atk": 58, "def": 46, "spi": 56, "res": 48, "spd": 68,
 		"sprite": "res://assets/sprites/bramblet.png",
@@ -936,7 +1097,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"canopyrex": {
-		"name": "Canopyrex", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 45, "base_exp": 142,
+		"name": "Canopyrex", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 142,
 		"stage": 2, "evolves_to": "verdantyr", "evolve_level": 60,
 		"hp": 70, "atk": 88, "def": 62, "spi": 76, "res": 66, "spd": 96,
 		"sprite": "res://assets/sprites/canopyrex.png",
@@ -962,7 +1123,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"verdantyr": {
-		"name": "Verdantyr", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 30, "base_exp": 235,
+		"name": "Verdantyr", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 235,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 96, "atk": 112, "def": 90, "spi": 88, "res": 82, "spd": 92,
 		"sprite": "res://assets/sprites/verdantyr.png",
@@ -983,7 +1144,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"blazeling": {
-		"name": "Blazeling", "type": "Ember", "trait": "Magma Core", "catch_rate": 45, "base_exp": 64,
+		"name": "Blazeling", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 64,
 		"stage": 1, "evolves_to": "scorchrex", "evolve_level": 30,
 		"hp": 54, "atk": 60, "def": 52, "spi": 50, "res": 46, "spd": 50,
 		"sprite": "res://assets/sprites/blazeling.png",
@@ -1008,7 +1169,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"scorchrex": {
-		"name": "Scorchrex", "type": "Ember", "trait": "Magma Core", "catch_rate": 45, "base_exp": 142,
+		"name": "Scorchrex", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 142,
 		"stage": 2, "evolves_to": "infernarch", "evolve_level": 60,
 		"hp": 78, "atk": 92, "def": 80, "spi": 64, "res": 62, "spd": 66,
 		"sprite": "res://assets/sprites/scorchrex.png",
@@ -1034,7 +1195,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"infernarch": {
-		"name": "Infernarch", "type": "Ember", "trait": "Magma Core", "catch_rate": 30, "base_exp": 235,
+		"name": "Infernarch", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 235,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 102, "atk": 118, "def": 110, "spi": 80, "res": 76, "spd": 70,
 		"sprite": "res://assets/sprites/infernarch.png",
@@ -1055,7 +1216,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"finspark": {
-		"name": "Finspark", "type": "Tide", "trait": "Tide Surge", "catch_rate": 45, "base_exp": 64,
+		"name": "Finspark", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 64,
 		"stage": 1, "evolves_to": "surgefang", "evolve_level": 30,
 		"hp": 52, "atk": 58, "def": 48, "spi": 50, "res": 46, "spd": 62,
 		"sprite": "res://assets/sprites/finspark.png",
@@ -1080,7 +1241,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"surgefang": {
-		"name": "Surgefang", "type": "Tide", "trait": "Tide Surge", "catch_rate": 45, "base_exp": 142,
+		"name": "Surgefang", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 142,
 		"stage": 2, "evolves_to": "abyssaltusk", "evolve_level": 60,
 		"hp": 74, "atk": 90, "def": 70, "spi": 66, "res": 62, "spd": 90,
 		"sprite": "res://assets/sprites/surgefang.png",
@@ -1106,9 +1267,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"abyssaltusk": {
-		"name": "Abyssaltusk", "type": "Tide", "trait": "Tide Surge", "catch_rate": 30, "base_exp": 235,
+		"name": "Abyssaltusk", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 235,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 96, "atk": 114, "def": 88, "spi": 80, "res": 76, "spd": 98,
+		"hp": 96, "atk": 114, "def": 88, "spi": 80, "res": 76, "spd": 104,
 		"sprite": "res://assets/sprites/abyssaltusk.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tide_flick"},
@@ -1131,7 +1292,7 @@ const SPECIES_DB: Dictionary = {
 	# 4: PIPMOUSE -> BURROWRAT (Lv.12) -> CRAGVOLE (Lv.28)
 	# ==========================================================================
 	"pipmouse": {
-		"name": "Pipmouse", "type": "Feral", "trait": "Resilient", "catch_rate": 255, "base_exp": 38,
+		"name": "Pipmouse", "type": "Feral", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "burrowrat", "evolve_level": 22,
 		"hp": 34, "atk": 28, "def": 26, "spi": 22, "res": 24, "spd": 42,
 		"sprite": "res://assets/sprites/pipmouse.png",
@@ -1153,9 +1314,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"burrowrat": {
-		"name": "Burrowrat", "type": "Feral", "trait": "Resilient", "catch_rate": 140, "base_exp": 118,
+		"name": "Burrowrat", "type": "Feral", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 140, "base_exp": 118,
 		"stage": 2, "evolves_to": "cragvole", "evolve_level": 50,
-		"hp": 62, "atk": 66, "def": 56, "spi": 36, "res": 48, "spd": 72,
+		"hp": 54, "atk": 58, "def": 50, "spi": 32, "res": 42, "spd": 66,
 		"sprite": "res://assets/sprites/burrowrat.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tackle"},
@@ -1176,9 +1337,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"cragvole": {
-		"name": "Cragvole", "type": "Stone", "trait": "Bedrock Guard", "catch_rate": 65, "base_exp": 205,
+		"name": "Cragvole", "type": "Stone", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 65, "base_exp": 185,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 88, "atk": 96, "def": 86, "spi": 50, "res": 68, "spd": 88,
+		"hp": 80, "atk": 88, "def": 78, "spi": 44, "res": 62, "spd": 84,
 		"sprite": "res://assets/sprites/cragvole.png",
 		"learnset": [
 			{"level": 1,  "move_id": "scurry_dash"},
@@ -1198,7 +1359,7 @@ const SPECIES_DB: Dictionary = {
 	# 5: PEEPCHICK -> FIELDLARK (Lv.12) -> SKYCREST (Lv.28)
 	# ==========================================================================
 	"peepchick": {
-		"name": "Peepchick", "type": "Gale", "trait": "Tailwind", "catch_rate": 255, "base_exp": 38,
+		"name": "Peepchick", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "fieldlark", "evolve_level": 22,
 		"hp": 34, "atk": 30, "def": 26, "spi": 26, "res": 26, "spd": 42,
 		"sprite": "res://assets/sprites/peepchick.png",
@@ -1220,9 +1381,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"fieldlark": {
-		"name": "Fieldlark", "type": "Gale", "trait": "Tailwind", "catch_rate": 135, "base_exp": 122,
+		"name": "Fieldlark", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 135, "base_exp": 118,
 		"stage": 2, "evolves_to": "skycrest", "evolve_level": 50,
-		"hp": 64, "atk": 66, "def": 54, "spi": 52, "res": 54, "spd": 82,
+		"hp": 54, "atk": 58, "def": 46, "spi": 44, "res": 46, "spd": 70,
 		"sprite": "res://assets/sprites/fieldlark.png",
 		"learnset": [
 			{"level": 1,  "move_id": "quick_peck"},
@@ -1242,9 +1403,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"skycrest": {
-		"name": "Skycrest", "type": "Gale", "trait": "Tailwind", "catch_rate": 60, "base_exp": 212,
+		"name": "Skycrest", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 60, "base_exp": 190,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 84, "atk": 94, "def": 72, "spi": 86, "res": 74, "spd": 112,
+		"hp": 74, "atk": 84, "def": 64, "spi": 74, "res": 64, "spd": 94,
 		"sprite": "res://assets/sprites/skycrest.png",
 		"learnset": [
 			{"level": 1,  "move_id": "wing_gust"},
@@ -1263,7 +1424,7 @@ const SPECIES_DB: Dictionary = {
 	# 6: COTTONTUFT -> BRAMBLEHARE (Lv.14) -> BRIARSTRIDE (Lv.30)
 	# ==========================================================================
 	"cottontuft": {
-		"name": "Cottontuft", "type": "Feral", "trait": "Resilient", "catch_rate": 255, "base_exp": 40,
+		"name": "Cottontuft", "type": "Feral", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 255, "base_exp": 40,
 		"stage": 1, "evolves_to": "bramblehare", "evolve_level": 26,
 		"hp": 38, "atk": 26, "def": 28, "spi": 24, "res": 30, "spd": 44,
 		"sprite": "res://assets/sprites/cottontuft.png",
@@ -1285,9 +1446,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"bramblehare": {
-		"name": "Bramblehare", "type": "Feral", "trait": "Resilient", "catch_rate": 130, "base_exp": 125,
+		"name": "Bramblehare", "type": "Feral", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 130, "base_exp": 120,
 		"stage": 2, "evolves_to": "briarstride", "evolve_level": 54,
-		"hp": 66, "atk": 68, "def": 56, "spi": 44, "res": 58, "spd": 84,
+		"hp": 56, "atk": 58, "def": 48, "spi": 38, "res": 48, "spd": 74,
 		"sprite": "res://assets/sprites/bramblehare.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tackle"},
@@ -1307,9 +1468,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"briarstride": {
-		"name": "Briarstride", "type": "Feral", "trait": "Resilient", "catch_rate": 60, "base_exp": 215,
+		"name": "Briarstride", "type": "Feral", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 60, "base_exp": 192,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 90, "atk": 96, "def": 78, "spi": 60, "res": 80, "spd": 110,
+		"hp": 80, "atk": 86, "def": 68, "spi": 52, "res": 72, "spd": 100,
 		"sprite": "res://assets/sprites/briarstride.png",
 		"learnset": [
 			{"level": 1,  "move_id": "spring_hop"},
@@ -1328,7 +1489,7 @@ const SPECIES_DB: Dictionary = {
 	# 7: TWIGSPROUT -> HEDGEBUSH (Lv.12) -> THORNWARDEN (Lv.28)
 	# ==========================================================================
 	"twigsprout": {
-		"name": "Twigsprout", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 255, "base_exp": 38,
+		"name": "Twigsprout", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "hedgebush", "evolve_level": 24,
 		"hp": 38, "atk": 26, "def": 30, "spi": 30, "res": 30, "spd": 26,
 		"sprite": "res://assets/sprites/twigsprout.png",
@@ -1350,9 +1511,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"hedgebush": {
-		"name": "Hedgebush", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 135, "base_exp": 122,
+		"name": "Hedgebush", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "common", "catch_rate": 135, "base_exp": 118,
 		"stage": 2, "evolves_to": "thornwarden", "evolve_level": 52,
-		"hp": 68, "atk": 56, "def": 68, "spi": 60, "res": 62, "spd": 46,
+		"hp": 60, "atk": 48, "def": 60, "spi": 52, "res": 54, "spd": 42,
 		"sprite": "res://assets/sprites/hedgebush.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tackle"},
@@ -1372,9 +1533,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"thornwarden": {
-		"name": "Thornwarden", "type": "Verdant", "trait": "Overgrowth", "catch_rate": 60, "base_exp": 212,
+		"name": "Thornwarden", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "common", "catch_rate": 60, "base_exp": 190,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 98, "atk": 86, "def": 98, "spi": 86, "res": 90, "spd": 64,
+		"hp": 88, "atk": 74, "def": 86, "spi": 74, "res": 76, "spd": 54,
 		"sprite": "res://assets/sprites/thornwarden.png",
 		"learnset": [
 			{"level": 1,  "move_id": "briar_swipe"},
@@ -1394,7 +1555,7 @@ const SPECIES_DB: Dictionary = {
 	# 8: FLUFFSEED -> BREEZEDOWN (Lv.13) -> GALEBLOOM (Lv.29)
 	# ==========================================================================
 	"fluffseed": {
-		"name": "Fluffseed", "type": "Verdant", "trait": "Tailwind", "catch_rate": 255, "base_exp": 38,
+		"name": "Fluffseed", "type": "Verdant", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "breezedown", "evolve_level": 25,
 		"hp": 36, "atk": 22, "def": 26, "spi": 30, "res": 34, "spd": 38,
 		"sprite": "res://assets/sprites/fluffseed.png",
@@ -1407,17 +1568,18 @@ const SPECIES_DB: Dictionary = {
 			{"level": 18, "move_id": "razor_fern"},
 			{"level": 26, "move_id": "thermal_lift"},
 			{"level": 34, "move_id": "gale_cutter"},
-			{"level": 44, "move_id": "venom_bloom"},
-			{"level": 54, "move_id": "sylvan_nova"},
-			{"level": 64, "move_id": "sky_tempest"},
+			{"level": 42, "move_id": "spore_venom"},
+			{"level": 48, "move_id": "venom_bloom"},
+			{"level": 56, "move_id": "sylvan_nova"},
+			{"level": 66, "move_id": "sky_tempest"},
 			{"level": 76, "move_id": "canopy_gale"},
 			{"level": 88, "move_id": "heartwood_leech"},
 		],
 	},
 	"breezedown": {
-		"name": "Breezedown", "type": "Verdant", "trait": "Tailwind", "catch_rate": 135, "base_exp": 124,
+		"name": "Breezedown", "type": "Verdant", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 135, "base_exp": 120,
 		"stage": 2, "evolves_to": "galebloom", "evolve_level": 53,
-		"hp": 66, "atk": 46, "def": 54, "spi": 68, "res": 72, "spd": 74,
+		"hp": 56, "atk": 38, "def": 46, "spi": 58, "res": 60, "spd": 62,
 		"sprite": "res://assets/sprites/breezedown.png",
 		"learnset": [
 			{"level": 1,  "move_id": "puff_bump"},
@@ -1428,25 +1590,27 @@ const SPECIES_DB: Dictionary = {
 			{"level": 13, "move_id": "razor_fern"},
 			{"level": 26, "move_id": "thermal_lift"},
 			{"level": 34, "move_id": "gale_cutter"},
-			{"level": 44, "move_id": "venom_bloom"},
-			{"level": 54, "move_id": "sylvan_nova"},
-			{"level": 64, "move_id": "sky_tempest"},
+			{"level": 42, "move_id": "spore_venom"},
+			{"level": 48, "move_id": "venom_bloom"},
+			{"level": 56, "move_id": "sylvan_nova"},
+			{"level": 66, "move_id": "sky_tempest"},
 			{"level": 76, "move_id": "canopy_gale"},
 			{"level": 88, "move_id": "heartwood_leech"},
 		],
 	},
 	"galebloom": {
-		"name": "Galebloom", "type": "Verdant", "trait": "Tailwind", "catch_rate": 60, "base_exp": 212,
+		"name": "Galebloom", "type": "Verdant", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 60, "base_exp": 192,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 86, "atk": 62, "def": 74, "spi": 98, "res": 100, "spd": 104,
+		"hp": 76, "atk": 54, "def": 64, "spi": 86, "res": 88, "spd": 88,
 		"sprite": "res://assets/sprites/galebloom.png",
 		"learnset": [
 			{"level": 1,  "move_id": "razor_fern"},
 			{"level": 1,  "move_id": "lullaby_spore"},
 			{"level": 29, "move_id": "gale_cutter"},
-			{"level": 44, "move_id": "venom_bloom"},
-			{"level": 54, "move_id": "sylvan_nova"},
-			{"level": 64, "move_id": "sky_tempest"},
+			{"level": 42, "move_id": "spore_venom"},
+			{"level": 48, "move_id": "venom_bloom"},
+			{"level": 56, "move_id": "sylvan_nova"},
+			{"level": 66, "move_id": "sky_tempest"},
 			{"level": 76, "move_id": "canopy_gale"},
 			{"level": 88, "move_id": "heartwood_leech"},
 		],
@@ -1456,7 +1620,7 @@ const SPECIES_DB: Dictionary = {
 	# 9: PUDDLETAD -> CREEKNEWT (Lv.12) -> STREAMDRAKE (Lv.28)
 	# ==========================================================================
 	"puddletad": {
-		"name": "Puddletad", "type": "Tide", "trait": "Tide Surge", "catch_rate": 255, "base_exp": 38,
+		"name": "Puddletad", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "creeknewt", "evolve_level": 24,
 		"hp": 36, "atk": 26, "def": 26, "spi": 30, "res": 28, "spd": 38,
 		"sprite": "res://assets/sprites/puddletad.png",
@@ -1477,9 +1641,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"creeknewt": {
-		"name": "Creeknewt", "type": "Tide", "trait": "Tide Surge", "catch_rate": 135, "base_exp": 124,
+		"name": "Creeknewt", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 135, "base_exp": 120,
 		"stage": 2, "evolves_to": "streamdrake", "evolve_level": 52,
-		"hp": 66, "atk": 58, "def": 56, "spi": 66, "res": 62, "spd": 68,
+		"hp": 56, "atk": 50, "def": 48, "spi": 56, "res": 52, "spd": 58,
 		"sprite": "res://assets/sprites/creeknewt.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tackle"},
@@ -1498,9 +1662,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"streamdrake": {
-		"name": "Streamdrake", "type": "Tide", "trait": "Tide Surge", "catch_rate": 60, "base_exp": 214,
+		"name": "Streamdrake", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 60, "base_exp": 192,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 92, "atk": 84, "def": 80, "spi": 98, "res": 88, "spd": 94,
+		"hp": 80, "atk": 72, "def": 68, "spi": 84, "res": 76, "spd": 80,
 		"sprite": "res://assets/sprites/streamdrake.png",
 		"learnset": [
 			{"level": 1,  "move_id": "aqua_dart"},
@@ -1519,7 +1683,7 @@ const SPECIES_DB: Dictionary = {
 	# 10: DEWSNAIL -> MOSSHELL (Lv.13) -> GLADESHELL (Lv.29)
 	# ==========================================================================
 	"dewsnail": {
-		"name": "Dewsnail", "type": "Tide", "trait": "Tide Surge", "catch_rate": 255, "base_exp": 38,
+		"name": "Dewsnail", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "mosshell", "evolve_level": 26,
 		"hp": 42, "atk": 24, "def": 38, "spi": 28, "res": 34, "spd": 18,
 		"sprite": "res://assets/sprites/dewsnail.png",
@@ -1540,9 +1704,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"mosshell": {
-		"name": "Mosshell", "type": "Tide", "trait": "Tide Surge", "catch_rate": 130, "base_exp": 126,
+		"name": "Mosshell", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 130, "base_exp": 120,
 		"stage": 2, "evolves_to": "gladeshell", "evolve_level": 54,
-		"hp": 76, "atk": 50, "def": 78, "spi": 64, "res": 70, "spd": 30,
+		"hp": 66, "atk": 44, "def": 68, "spi": 56, "res": 62, "spd": 28,
 		"sprite": "res://assets/sprites/mosshell.png",
 		"learnset": [
 			{"level": 1,  "move_id": "shell_bump"},
@@ -1561,9 +1725,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"gladeshell": {
-		"name": "Gladeshell", "type": "Tide", "trait": "Tide Surge", "catch_rate": 58, "base_exp": 216,
+		"name": "Gladeshell", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 58, "base_exp": 195,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 108, "atk": 68, "def": 108, "spi": 94, "res": 102, "spd": 42,
+		"hp": 96, "atk": 58, "def": 96, "spi": 82, "res": 90, "spd": 40,
 		"sprite": "res://assets/sprites/gladeshell.png",
 		"learnset": [
 			{"level": 1,  "move_id": "aqua_dart"},
@@ -1582,9 +1746,9 @@ const SPECIES_DB: Dictionary = {
 	# 11: NIBBLEFIN -> RIPJAW (Lv.14) -> CRESTFIN (Lv.30) [FISHING ONLY!]
 	# ==========================================================================
 	"nibblefin": {
-		"name": "Nibblefin", "type": "Tide", "trait": "Tide Surge", "catch_rate": 220, "base_exp": 58,
+		"name": "Nibblefin", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "uncommon", "catch_rate": 220, "base_exp": 56,
 		"stage": 1, "evolves_to": "ripjaw", "evolve_level": 28,
-		"hp": 48, "atk": 58, "def": 42, "spi": 46, "res": 40, "spd": 66,
+		"hp": 42, "atk": 48, "def": 36, "spi": 38, "res": 34, "spd": 50,
 		"sprite": "res://assets/sprites/nibblefin.png",
 		"learnset": [
 			{"level": 1,  "move_id": "fin_slap"},
@@ -1603,9 +1767,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"ripjaw": {
-		"name": "Ripjaw", "type": "Tide", "trait": "Tide Surge", "catch_rate": 85, "base_exp": 156,
+		"name": "Ripjaw", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "uncommon", "catch_rate": 85, "base_exp": 146,
 		"stage": 2, "evolves_to": "crestfin", "evolve_level": 56,
-		"hp": 74, "atk": 98, "def": 66, "spi": 72, "res": 62, "spd": 96,
+		"hp": 64, "atk": 82, "def": 54, "spi": 58, "res": 50, "spd": 70,
 		"sprite": "res://assets/sprites/ripjaw.png",
 		"learnset": [
 			{"level": 1,  "move_id": "fin_slap"},
@@ -1623,9 +1787,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"crestfin": {
-		"name": "Crestfin", "type": "Tide", "trait": "Tide Surge", "catch_rate": 45, "base_exp": 228,
+		"name": "Crestfin", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "uncommon", "catch_rate": 45, "base_exp": 212,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 94, "atk": 118, "def": 84, "spi": 90, "res": 78, "spd": 114,
+		"hp": 84, "atk": 106, "def": 72, "spi": 76, "res": 66, "spd": 100,
 		"sprite": "res://assets/sprites/crestfin.png",
 		"learnset": [
 			{"level": 1,  "move_id": "reef_tail"},
@@ -1643,9 +1807,9 @@ const SPECIES_DB: Dictionary = {
 	# 12: PEBBLITE -> COBBLEBUG (Lv.14) -> BOULDERBACK (Lv.30) [RARER ROUTE CATCH!]
 	# ==========================================================================
 	"pebblite": {
-		"name": "Pebblite", "type": "Stone", "trait": "Bedrock Guard", "catch_rate": 190, "base_exp": 46,
+		"name": "Pebblite", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "uncommon", "catch_rate": 190, "base_exp": 50,
 		"stage": 1, "evolves_to": "cobblebug", "evolve_level": 28,
-		"hp": 42, "atk": 32, "def": 48, "spi": 20, "res": 30, "spd": 24,
+		"hp": 46, "atk": 38, "def": 58, "spi": 22, "res": 36, "spd": 26,
 		"sprite": "res://assets/sprites/pebblite.png",
 		"learnset": [
 			{"level": 1,  "move_id": "shell_bump"},
@@ -1656,8 +1820,9 @@ const SPECIES_DB: Dictionary = {
 			{"level": 16, "move_id": "quartz_toss"},
 			{"level": 23, "move_id": "cobble_roll"},
 			{"level": 32, "move_id": "basalt_crash"},
-			{"level": 42, "move_id": "quartz_aegis"},
-			{"level": 52, "move_id": "burrow_ambush"},
+			{"level": 44, "move_id": "shard_spikes"},
+			{"level": 48, "move_id": "spiked_shell"},
+			{"level": 54, "move_id": "burrow_ambush"},
 			{"level": 62, "move_id": "seismic_stomp"},
 			{"level": 74, "move_id": "tectonic_rift"},
 			{"level": 86, "move_id": "iron_shell"},
@@ -1665,9 +1830,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"cobblebug": {
-		"name": "Cobblebug", "type": "Stone", "trait": "Bedrock Guard", "catch_rate": 115, "base_exp": 132,
+		"name": "Cobblebug", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "uncommon", "catch_rate": 115, "base_exp": 138,
 		"stage": 2, "evolves_to": "boulderback", "evolve_level": 58,
-		"hp": 72, "atk": 68, "def": 90, "spi": 34, "res": 56, "spd": 38,
+		"hp": 74, "atk": 70, "def": 94, "spi": 34, "res": 56, "spd": 38,
 		"sprite": "res://assets/sprites/cobblebug.png",
 		"learnset": [
 			{"level": 1,  "move_id": "shell_bump"},
@@ -1678,8 +1843,9 @@ const SPECIES_DB: Dictionary = {
 			{"level": 14, "move_id": "quartz_toss"},
 			{"level": 23, "move_id": "cobble_roll"},
 			{"level": 32, "move_id": "basalt_crash"},
-			{"level": 42, "move_id": "quartz_aegis"},
-			{"level": 52, "move_id": "burrow_ambush"},
+			{"level": 44, "move_id": "shard_spikes"},
+			{"level": 48, "move_id": "spiked_shell"},
+			{"level": 54, "move_id": "burrow_ambush"},
 			{"level": 62, "move_id": "seismic_stomp"},
 			{"level": 74, "move_id": "tectonic_rift"},
 			{"level": 86, "move_id": "iron_shell"},
@@ -1687,7 +1853,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"boulderback": {
-		"name": "Boulderback", "type": "Stone", "trait": "Bedrock Guard", "catch_rate": 50, "base_exp": 222,
+		"name": "Boulderback", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "uncommon", "catch_rate": 50, "base_exp": 218,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 104, "atk": 102, "def": 122, "spi": 48, "res": 80, "spd": 48,
 		"sprite": "res://assets/sprites/boulderback.png",
@@ -1695,8 +1861,9 @@ const SPECIES_DB: Dictionary = {
 			{"level": 1,  "move_id": "quartz_toss"},
 			{"level": 1,  "move_id": "cobble_roll"},
 			{"level": 30, "move_id": "basalt_crash"},
-			{"level": 42, "move_id": "quartz_aegis"},
-			{"level": 52, "move_id": "burrow_ambush"},
+			{"level": 44, "move_id": "shard_spikes"},
+			{"level": 48, "move_id": "spiked_shell"},
+			{"level": 54, "move_id": "burrow_ambush"},
 			{"level": 62, "move_id": "seismic_stomp"},
 			{"level": 74, "move_id": "tectonic_rift"},
 			{"level": 86, "move_id": "iron_shell"},
@@ -1708,9 +1875,9 @@ const SPECIES_DB: Dictionary = {
 	# 13: PYROFOX -> CINDERVULP (Lv.16) -> SOLAKITSUNE (Lv.32) [RARER ROUTE CATCH!]
 	# ==========================================================================
 	"pyrofox": {
-		"name": "Pyrofox", "type": "Ember", "trait": "Magma Core", "catch_rate": 120, "base_exp": 68,
+		"name": "Pyrofox", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 120, "base_exp": 66,
 		"stage": 1, "evolves_to": "cindervulp", "evolve_level": 32,
-		"hp": 46, "atk": 50, "def": 42, "spi": 58, "res": 48, "spd": 66,
+		"hp": 42, "atk": 44, "def": 36, "spi": 50, "res": 42, "spd": 56,
 		"sprite": "res://assets/sprites/pyrofox.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tackle"},
@@ -1730,9 +1897,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"cindervulp": {
-		"name": "Cindervulp", "type": "Ember", "trait": "Magma Core", "catch_rate": 65, "base_exp": 155,
+		"name": "Cindervulp", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 65, "base_exp": 152,
 		"stage": 2, "evolves_to": "solakitsune", "evolve_level": 62,
-		"hp": 68, "atk": 78, "def": 62, "spi": 92, "res": 74, "spd": 98,
+		"hp": 62, "atk": 72, "def": 56, "spi": 84, "res": 64, "spd": 72,
 		"sprite": "res://assets/sprites/cindervulp.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tackle"},
@@ -1752,9 +1919,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"solakitsune": {
-		"name": "Solakitsune", "type": "Ember", "trait": "Magma Core", "catch_rate": 30, "base_exp": 245,
+		"name": "Solakitsune", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 232,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 86, "atk": 94, "def": 78, "spi": 122, "res": 96, "spd": 114,
+		"hp": 80, "atk": 86, "def": 70, "spi": 112, "res": 88, "spd": 108,
 		"sprite": "res://assets/sprites/solakitsune.png",
 		"learnset": [
 			{"level": 1,  "move_id": "ember_flare"},
@@ -1773,9 +1940,9 @@ const SPECIES_DB: Dictionary = {
 	# 14: MORPHKIN -> PRISMALIX (Lv.16) -> SOLAPRISM (Lv.32) [RARE AETHER CATCH!]
 	# ==========================================================================
 	"morphkin": {
-		"name": "Morphkin", "type": "Aether", "trait": "Aether Pulse", "catch_rate": 85, "base_exp": 88,
+		"name": "Morphkin", "type": "Aether", "trait": "Prism Aegis", "instinct_id": "prism_aegis", "rarity_tier": "ultra_rare", "catch_rate": 85, "base_exp": 78,
 		"stage": 1, "evolves_to": "prismalix", "evolve_level": 34,
-		"hp": 58, "atk": 54, "def": 54, "spi": 64, "res": 62, "spd": 64,
+		"hp": 46, "atk": 42, "def": 42, "spi": 50, "res": 48, "spd": 48,
 		"sprite": "res://assets/sprites/morphkin.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tackle"},
@@ -1794,9 +1961,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"prismalix": {
-		"name": "Prismalix", "type": "Aether", "trait": "Aether Pulse", "catch_rate": 55, "base_exp": 164,
+		"name": "Prismalix", "type": "Aether", "trait": "Prism Aegis", "instinct_id": "prism_aegis", "rarity_tier": "ultra_rare", "catch_rate": 55, "base_exp": 164,
 		"stage": 2, "evolves_to": "solaprism", "evolve_level": 64,
-		"hp": 78, "atk": 74, "def": 74, "spi": 94, "res": 88, "spd": 88,
+		"hp": 72, "atk": 66, "def": 66, "spi": 86, "res": 78, "spd": 76,
 		"sprite": "res://assets/sprites/prismalix.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tackle"},
@@ -1816,9 +1983,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"solaprism": {
-		"name": "Solaprism", "type": "Aether", "trait": "Aether Pulse", "catch_rate": 30, "base_exp": 248,
+		"name": "Solaprism", "type": "Aether", "trait": "Prism Aegis", "instinct_id": "prism_aegis", "rarity_tier": "ultra_rare", "catch_rate": 30, "base_exp": 250,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 100, "atk": 94, "def": 92, "spi": 124, "res": 114, "spd": 108,
+		"hp": 96, "atk": 90, "def": 88, "spi": 120, "res": 110, "spd": 108,
 		"sprite": "res://assets/sprites/solaprism.png",
 		"learnset": [
 			{"level": 1,  "move_id": "prism_pulse"},
@@ -2475,17 +2642,135 @@ func calc_battle_gold_reward(enemy_level: int, is_trainer: bool = false, explici
 	var trainer_mult := 1.45 if is_trainer else 1.0
 	return maxi(3, int(round(base_roll * level_scale * trainer_mult)))
 
-func calc_wildkin_stats(species_id: String, level: int, ivs: Dictionary, mastery: Dictionary) -> Dictionary:
+func get_species_rarity_tier(species_id: String) -> String:
+	return str(SPECIES_DB.get(species_id, {}).get("rarity_tier", "common"))
+
+func get_elite_odds_denom(species_id: String) -> int:
+	var tier := get_species_rarity_tier(species_id)
+	if tier in ["ultra_rare", "legendary", "mythic"]:
+		return 6000
+	return 5000
+
+func roll_is_elite(species_id: String) -> bool:
+	var denom := get_elite_odds_denom(species_id)
+	return randi_range(1, denom) == 1
+
+func roll_natural_lean_id() -> String:
+	var keys := NATURAL_LEANS_DB.keys()
+	return str(keys[randi() % keys.size()])
+
+func get_wildkin_lean(wk: Dictionary) -> Dictionary:
+	var lid := str(wk.get("natural_lean", "vanguard"))
+	if not NATURAL_LEANS_DB.has(lid):
+		lid = "vanguard"
+	return NATURAL_LEANS_DB[lid]
+
+func get_wildkin_instinct(wk: Dictionary) -> Dictionary:
+	var sp_id := str(wk.get("species_id", "bramblet"))
+	var sp: Dictionary = SPECIES_DB.get(sp_id, {})
+	var iid := str(wk.get("instinct_id", sp.get("instinct_id", "primal_grit")))
+	if not BOND_INSTINCTS_DB.has(iid):
+		iid = "primal_grit"
+	var base: Dictionary = BOND_INSTINCTS_DB[iid].duplicate()
+	base["awakened"] = int(wk.get("bond", 10)) >= 50
+	if bool(wk.get("is_elite", false)):
+		base["is_elite_trait"] = true
+		base["name"] = "Sovereign " + str(base["name"])
+		base["elite_desc"] = "ELITE TRAIT — Sovereign Aura: +8% crit rate, +6% all move power, and reduces incoming damage by 6% (only Elite Wildkin possess this!)."
+	else:
+		base["is_elite_trait"] = false
+		base["elite_desc"] = ""
+	return base
+
+func get_wildkin_battle_sprite_path(wk: Dictionary) -> String:
+	var sp_id := str(wk.get("species_id", "bramblet"))
+	if bool(wk.get("is_elite", false)):
+		var ep := "res://assets/sprites/elite-%s.png" % sp_id
+		if ResourceLoader.exists(ep) or FileAccess.file_exists(ProjectSettings.globalize_path(ep)):
+			return ep
+	return str(SPECIES_DB.get(sp_id, SPECIES_DB["bramblet"]).get("sprite", "res://assets/sprites/bramblet.png"))
+
+func get_wildkin_potential_label(wk: Dictionary) -> String:
+	var ivs: Dictionary = wk.get("ivs", {})
+	var total := 0
+	for k in ["hp", "atk", "def", "spi", "res", "spd"]:
+		total += int(ivs.get(k, 15))
+	if bool(wk.get("is_elite", false)) or total >= 152:
+		return "Radiant Potential"
+	if total >= 122:
+		return "Exceptional"
+	if total >= 88:
+		return "Strong"
+	return "Steady"
+
+func reorder_wildkin_move(party_idx: int, from_idx: int, to_idx: int) -> bool:
+	if party_idx < 0 or party_idx >= party.size():
+		return false
+	var wk: Dictionary = party[party_idx]
+	var moves: Array = wk.get("moves", [])
+	if from_idx < 0 or from_idx >= moves.size() or to_idx < 0 or to_idx >= moves.size() or from_idx == to_idx:
+		return false
+	var tmp: Variant = moves[from_idx]
+	moves[from_idx] = moves[to_idx]
+	moves[to_idx] = tmp
+	wk["moves"] = moves
+	save_game()
+	state_changed.emit()
+	return true
+
+func use_supply_item_on_wildkin(item_id: String, target_party_idx: int) -> Dictionary:
+	if target_party_idx < 0 or target_party_idx >= party.size():
+		return {"ok": false, "msg": "No Wildkin selected!"}
+	if int(inventory.get(item_id, 0)) <= 0:
+		return {"ok": false, "msg": "You don't have any left!"}
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	if meta.is_empty():
+		return {"ok": false, "msg": "Unknown item!"}
+	if str(meta.get("kind", "")) == "food" or bool(meta.get("cooked_food", false)):
+		return eat_cooked_food(item_id, target_party_idx)
+	var wk: Dictionary = party[target_party_idx]
+	normalize_wildkin(wk)
+	var heal_amt := int(meta.get("heal", 0))
+	var pp_amt := int(meta.get("pp_restore", 0))
+	var did_any := false
+	var notes: Array[String] = []
+	if heal_amt > 0 and int(wk["hp"]) < int(wk["max_hp"]):
+		var before_hp := int(wk["hp"])
+		wk["hp"] = mini(int(wk["max_hp"]), before_hp + heal_amt)
+		did_any = true
+		notes.append("+%d HP" % (int(wk["hp"]) - before_hp))
+	if pp_amt > 0:
+		var restored_any := false
+		for ms in wk.get("moves", []):
+			if typeof(ms) == TYPE_DICTIONARY and int(ms.get("uses", 0)) < int(ms.get("max_uses", 30)):
+				ms["uses"] = mini(int(ms.get("max_uses", 30)), int(ms.get("uses", 0)) + pp_amt)
+				restored_any = true
+		if restored_any:
+			did_any = true
+			notes.append("Moves recharged")
+	if not did_any:
+		return {"ok": false, "msg": "%s is already at full health & uses!" % str(wk["name"])}
+	consume_item(item_id, 1)
+	wk["bond"] = mini(100, int(wk.get("bond", 10)) + 1)
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "msg": "Used %s on %s (%s)!" % [str(meta["name"]), str(wk["name"]), ", ".join(notes)]}
+
+func calc_wildkin_stats(species_id: String, level: int, ivs: Dictionary, mastery: Dictionary, natural_lean: String = "", is_elite: bool = false) -> Dictionary:
 	var sp: Dictionary = SPECIES_DB.get(species_id, SPECIES_DB["bramblet"])
 	var lv := maxi(1, level)
+	var lean_bonuses: Dictionary = NATURAL_LEANS_DB.get(natural_lean, {}).get("bonuses", {})
+	var elite_mult := 1.10 if is_elite else 1.0
 	var b_hp := float(sp.get("hp", 45))
 	var base_hp_off := maxi(8, int(round(b_hp / 3.1)))
-	var hp := int(floor(((2.0 * b_hp + float(ivs.get("hp", 14)) + floor(float(mastery.get("hp", 0)) * 0.5)) * float(lv)) / 50.0)) + lv + base_hp_off
+	var raw_hp := float(int(floor(((2.0 * b_hp + float(ivs.get("hp", 14)) + floor(float(mastery.get("hp", 0)) * 0.5)) * float(lv)) / 50.0)) + lv + base_hp_off)
+	var hp := maxi(10, int(round(raw_hp * float(lean_bonuses.get("hp", 1.0)) * elite_mult)))
 	var calc_one := func(stat_key: String) -> int:
 		var base_v := float(sp.get(stat_key, 40))
 		var iv_v := float(ivs.get(stat_key, 14))
 		var m_v := float(mastery.get(stat_key, 0))
-		return int(floor(((2.0 * base_v + iv_v + floor(m_v * 0.5)) * float(lv)) / 50.0)) + maxi(3, int(round(base_v / 6.5)))
+		var raw_v := float(int(floor(((2.0 * base_v + iv_v + floor(m_v * 0.5)) * float(lv)) / 50.0)) + maxi(3, int(round(base_v / 6.5))))
+		return maxi(4, int(round(raw_v * float(lean_bonuses.get(stat_key, 1.0)) * elite_mult)))
 	return {
 		"hp": hp,
 		"atk": calc_one.call("atk"),
@@ -2498,19 +2783,23 @@ func calc_wildkin_stats(species_id: String, level: int, ivs: Dictionary, mastery
 func get_move_def(move_id: String) -> Dictionary:
 	return MOVES_DB.get(move_id, MOVES_DB["tackle"])
 
-func create_wildkin(species_id: String, level: int = 1) -> Dictionary:
+func create_wildkin(species_id: String, level: int = 1, force_elite: int = -1) -> Dictionary:
 	var sp: Dictionary = SPECIES_DB.get(species_id, SPECIES_DB["bramblet"])
 	var lv := clampi(level, 1, 100)
+	var is_elite := (force_elite == 1) if force_elite >= 0 else false
+	var iv_lo := 24 if is_elite else 0
 	var ivs := {
-		"hp": randi_range(8, 23),
-		"atk": randi_range(8, 23),
-		"def": randi_range(8, 23),
-		"spi": randi_range(8, 23),
-		"res": randi_range(8, 23),
-		"spd": randi_range(8, 23),
+		"hp": randi_range(iv_lo, 31),
+		"atk": randi_range(iv_lo, 31),
+		"def": randi_range(iv_lo, 31),
+		"spi": randi_range(iv_lo, 31),
+		"res": randi_range(iv_lo, 31),
+		"spd": randi_range(iv_lo, 31),
 	}
+	var lean_id := roll_natural_lean_id()
+	var instinct_id := str(sp.get("instinct_id", "primal_grit"))
 	var mastery := {"hp": 0, "atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
-	var st := calc_wildkin_stats(species_id, lv, ivs, mastery)
+	var st := calc_wildkin_stats(species_id, lv, ivs, mastery, lean_id, is_elite)
 
 	var learned_ids: Array[String] = []
 	for entry in sp.get("learnset", []):
@@ -2518,6 +2807,10 @@ func create_wildkin(species_id: String, level: int = 1) -> Dictionary:
 			var mid := str(entry.get("move_id", ""))
 			if MOVES_DB.has(mid) and not (mid in learned_ids):
 				learned_ids.append(mid)
+	if is_elite and lv >= 50 and ELITE_LV50_MOVES.has(species_id):
+		var emid := str(ELITE_LV50_MOVES[species_id])
+		if MOVES_DB.has(emid) and not (emid in learned_ids):
+			learned_ids.append(emid)
 	if learned_ids.size() > 4:
 		learned_ids = learned_ids.slice(learned_ids.size() - 4)
 	if learned_ids.is_empty():
@@ -2545,6 +2838,9 @@ func create_wildkin(species_id: String, level: int = 1) -> Dictionary:
 		"spd": int(st["spd"]),
 		"ivs": ivs,
 		"mastery": mastery,
+		"natural_lean": lean_id,
+		"instinct_id": instinct_id,
+		"is_elite": is_elite,
 		"moves": moves,
 		"status": "None",
 		"bond": 10,
@@ -2566,7 +2862,13 @@ func normalize_wildkin(wk: Dictionary) -> Dictionary:
 	if typeof(wk.get("mastery", null)) != TYPE_DICTIONARY or (wk["mastery"] as Dictionary).is_empty():
 		var m_lv := mini(40, maxi(0, lv - 1))
 		wk["mastery"] = {"hp": m_lv, "atk": m_lv, "def": m_lv, "spi": m_lv, "res": m_lv, "spd": m_lv}
-	var st := calc_wildkin_stats(sp_id, lv, wk["ivs"], wk["mastery"])
+	if not wk.has("natural_lean") or not NATURAL_LEANS_DB.has(str(wk.get("natural_lean", ""))):
+		wk["natural_lean"] = roll_natural_lean_id()
+	if not wk.has("instinct_id") or not BOND_INSTINCTS_DB.has(str(wk.get("instinct_id", ""))):
+		wk["instinct_id"] = str(sp.get("instinct_id", "primal_grit"))
+	if not wk.has("is_elite"):
+		wk["is_elite"] = false
+	var st := calc_wildkin_stats(sp_id, lv, wk["ivs"], wk["mastery"], str(wk["natural_lean"]), bool(wk["is_elite"]))
 	var old_max := maxi(1, int(wk.get("max_hp", st["hp"])))
 	var old_hp := int(wk.get("hp", st["hp"]))
 	var hp_ratio := clampf(float(old_hp) / float(old_max), 0.0, 1.0)
@@ -2643,25 +2945,48 @@ func compute_wildkin_damage(attacker: Dictionary, defender: Dictionary, move_def
 	var stab := 1.25 if str(attacker.get("type", "")) == mv_type else 1.0
 	var eff := type_multiplier(mv_type, str(defender.get("type", "Feral")))
 
-	# Passive Starter Traits (+30% matching elemental power when <= 35% HP!)
+	# Wildbound Bond Instincts (Base -> Awakened at Bond 50+!)
 	var trait_mult := 1.0
-	var a_sp: Dictionary = SPECIES_DB.get(str(attacker.get("species_id", "")), {})
-	var a_trait := str(a_sp.get("trait", ""))
-	var low_hp := float(attacker.get("hp", 1)) / maxf(1.0, float(attacker.get("max_hp", 1))) <= 0.35
-	if low_hp:
-		if a_trait == "Magma Core" and mv_type == "Ember": trait_mult = 1.30
-		elif a_trait == "Tide Surge" and mv_type == "Tide": trait_mult = 1.30
-		elif a_trait == "Overgrowth" and mv_type == "Verdant": trait_mult = 1.30
-	if a_trait == "Bedrock Guard" and cat == "Physical":
-		trait_mult *= 1.10
-	elif a_trait == "Aether Pulse" and cat == "Spirit":
-		trait_mult *= 1.10
+	var a_inst := get_wildkin_instinct(attacker)
+	var d_inst := get_wildkin_instinct(defender)
+	var a_iid := str(a_inst["id"])
+	var a_awk := bool(a_inst["awakened"])
+	var d_iid := str(d_inst["id"])
+	var d_awk := bool(d_inst["awakened"])
+	var hp_frac := float(attacker.get("hp", 1)) / maxf(1.0, float(attacker.get("max_hp", 1)))
+	if hp_frac <= 0.35:
+		if a_iid == "ember_heart" and mv_type == "Ember":
+			trait_mult *= (1.24 if a_awk else 1.15)
+		elif a_iid == "rootbound" and mv_type == "Verdant":
+			trait_mult *= (1.24 if a_awk else 1.15)
+		elif a_iid == "tide_veil" and a_awk and mv_type == "Tide":
+			trait_mult *= 1.18
+	if a_iid == "primal_grit" and cat == "Physical" and hp_frac <= 0.50:
+		trait_mult *= (1.22 if a_awk else 1.15)
+	elif a_iid == "gale_stride" and a_awk and mv_type == "Gale":
+		trait_mult *= 1.08
+	elif a_iid == "prism_aegis" and cat == "Spirit":
+		trait_mult *= (1.14 if a_awk else 1.08)
+
+	# Defensive Bond Instinct mitigation
+	if d_iid == "tide_veil" and cat == "Spirit":
+		trait_mult *= (0.82 if d_awk else 0.88)
+	elif d_iid == "prism_aegis" and eff > 1.0:
+		trait_mult *= (0.78 if d_awk else 0.85)
+
+	# Elite-Exclusive Sovereign Aura Trait (+6% power, +8% crit chance, -6% damage taken!)
+	if bool(attacker.get("is_elite", false)):
+		trait_mult *= 1.06
+	if bool(defender.get("is_elite", false)):
+		trait_mult *= 0.94
 
 	# Scorched reduces physical attack damage by 20%
 	var burn_mult := 0.80 if (str(attacker.get("status", "None")) == "Scorched" and cat == "Physical") else 1.0
-	var crit_chance := 0.167 if bool(move_def.get("high_crit", false)) else 0.0625
+	var crit_chance := (0.167 if bool(move_def.get("high_crit", false)) else 0.0625) + (0.08 if bool(attacker.get("is_elite", false)) else 0.0)
 	var is_crit := randf() < crit_chance
-	var crit_mult := 1.50 if is_crit else 1.0
+	var crit_mult := 1.0
+	if is_crit:
+		crit_mult = (1.15 if d_awk else 1.25) if (d_iid == "crag_shell" and cat == "Physical") else 1.50
 	var surge_mult := 1.50 if used_surge else 1.0
 	var variance := randf_range(0.88, 1.02)
 
@@ -3677,7 +4002,7 @@ func gain_wildkin_xp(wk: Dictionary, amount: int) -> Dictionary:
 		var m_dict: Dictionary = wk["mastery"]
 		for k in ["hp", "atk", "def", "spi", "res", "spd"]:
 			m_dict[k] = mini(40, int(m_dict.get(k, 0)) + 1)
-		var st := calc_wildkin_stats(sp_id, int(wk["level"]), wk["ivs"], m_dict)
+		var st := calc_wildkin_stats(sp_id, int(wk["level"]), wk["ivs"], m_dict, str(wk.get("natural_lean", "")), bool(wk.get("is_elite", false)))
 		wk["max_hp"] = int(st["hp"])
 		wk["hp"] = int(st["hp"]) # Full HP heal + PP restore on level-up!
 		wk["status"] = "None"
@@ -3691,27 +4016,31 @@ func gain_wildkin_xp(wk: Dictionary, amount: int) -> Dictionary:
 			if typeof(ms) == TYPE_DICTIONARY:
 				ms["uses"] = int(ms.get("max_uses", 30))
 
-		# Check newly unlocked moves at this exact level!
+		# Check newly unlocked moves at this exact level (plus Lv.50 Elite Signature Move!)
 		var cur_moves: Array = wk.get("moves", [])
+		var unlock_ids: Array[String] = []
 		for entry in sp.get("learnset", []):
 			if int(entry.get("level", 0)) == int(wk["level"]):
-				var mid := str(entry.get("move_id", ""))
-				if not MOVES_DB.has(mid) or (mid in pending_move_ids):
-					continue
-				var already := false
-				for ms in cur_moves:
-					if str(ms.get("move_id", "")) == mid:
-						already = true
-						break
-				if already:
-					continue
-				var md: Dictionary = MOVES_DB[mid]
-				if cur_moves.size() < 4:
-					var mu := int(md.get("max_uses", 30))
-					cur_moves.append({"move_id": mid, "uses": mu, "max_uses": mu})
-					learned_moves.append(str(md["name"]))
-				else:
-					pending_move_ids.append(mid)
+				unlock_ids.append(str(entry.get("move_id", "")))
+		if int(wk["level"]) == 50 and bool(wk.get("is_elite", false)) and ELITE_LV50_MOVES.has(sp_id):
+			unlock_ids.append(str(ELITE_LV50_MOVES[sp_id]))
+		for mid in unlock_ids:
+			if not MOVES_DB.has(mid) or (mid in pending_move_ids):
+				continue
+			var already := false
+			for ms in cur_moves:
+				if str(ms.get("move_id", "")) == mid:
+					already = true
+					break
+			if already:
+				continue
+			var md: Dictionary = MOVES_DB[mid]
+			if cur_moves.size() < 4:
+				var mu := int(md.get("max_uses", 30))
+				cur_moves.append({"move_id": mid, "uses": mu, "max_uses": mu})
+				learned_moves.append(str(md["name"]))
+			else:
+				pending_move_ids.append(mid)
 		wk["moves"] = cur_moves
 
 	var evo_info := get_pending_evolution(wk)
