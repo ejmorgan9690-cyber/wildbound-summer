@@ -220,45 +220,45 @@ var flags: Dictionary = {
 const MOVES_DB: Dictionary = {
 	# --- BASIC / NORMAL & STRATEGY MOVES ---
 	"tackle": {
-		"id": "tackle", "name": "Ramming Tackle", "type": "Normal", "category": "Physical",
+		"id": "tackle", "name": "Ramming Tackle", "type": "Feral", "category": "Physical",
 		"power": 30, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
 		"vfx": "tackle", "desc": "A sturdy full-body charge into the target.",
 	},
 	"scratch": {
-		"id": "scratch", "name": "Claw Scratch", "type": "Normal", "category": "Physical",
+		"id": "scratch", "name": "Claw Scratch", "type": "Feral", "category": "Physical",
 		"power": 30, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
 		"vfx": "slash", "desc": "Rakes the foe with sharp little claws.",
 	},
 	"nibble": {
-		"id": "nibble", "name": "Quick Nibble", "type": "Normal", "category": "Physical",
+		"id": "nibble", "name": "Quick Nibble", "type": "Feral", "category": "Physical",
 		"power": 40, "accuracy": 100, "max_uses": 30, "priority": 1, "high_crit": false,
 		"vfx": "bite", "desc": "A swift darting snap that always strikes first.",
 	},
 	"quick_pounce": {
-		"id": "quick_pounce", "name": "Quick Pounce", "type": "Normal", "category": "Physical",
+		"id": "quick_pounce", "name": "Quick Pounce", "type": "Feral", "category": "Physical",
 		"power": 40, "accuracy": 100, "max_uses": 30, "priority": 1, "high_crit": false,
 		"vfx": "pounce", "desc": "Lunges at blinding speed, always striking first.",
 	},
 	"hush_growl": {
-		"id": "hush_growl", "name": "Hush Growl", "type": "Normal", "category": "Support",
+		"id": "hush_growl", "name": "Hush Growl", "type": "Feral", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
 		"vfx": "growl", "desc": "A low warning rumble that lowers the foe's Attack.",
 	},
 	"taunt_glare": {
-		"id": "taunt_glare", "name": "Taunt Glare", "type": "Normal", "category": "Support",
+		"id": "taunt_glare", "name": "Taunt Glare", "type": "Feral", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 1.0},
 		"vfx": "glare", "desc": "Unnerves the foe with a piercing stare, lowering Defense.",
 	},
 	"guard_curl": {
-		"id": "guard_curl", "name": "Guard Curl", "type": "Normal", "category": "Support",
+		"id": "guard_curl", "name": "Guard Curl", "type": "Feral", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"vfx": "shield", "desc": "Tightens stance into a tough guard, raising Defense.",
 	},
 	"rally_cry": {
-		"id": "rally_cry", "name": "Rally Cry", "type": "Normal", "category": "Support",
+		"id": "rally_cry", "name": "Rally Cry", "type": "Feral", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "atk", "stages": 1, "chance": 1.0},
 		"vfx": "rally", "desc": "Lets out a fierce battle cry, raising Attack.",
@@ -594,34 +594,34 @@ const MOVES_DB: Dictionary = {
 		"vfx": "rock", "desc": "Flings damp riverbank silt into the target's face. May lower Speed.",
 	},
 	"shell_bump": {
-		"id": "shell_bump", "name": "Shell Bump", "type": "Normal", "category": "Physical",
+		"id": "shell_bump", "name": "Shell Bump", "type": "Feral", "category": "Physical",
 		"power": 32, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"vfx": "tackle", "desc": "Bumps the target with a sturdy glossy shell.",
 	},
 	"body_slam": {
-		"id": "body_slam", "name": "Crushing Impact", "type": "Normal", "category": "Physical",
+		"id": "body_slam", "name": "Crushing Impact", "type": "Feral", "category": "Physical",
 		"power": 78, "accuracy": 98, "max_uses": 18, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
 		"vfx": "tackle", "desc": "Crashes full weight into the foe. May lower Speed.",
 	},
 	"hyper_fang": {
-		"id": "hyper_fang", "name": "Fierce Chomp", "type": "Normal", "category": "Physical",
+		"id": "hyper_fang", "name": "Fierce Chomp", "type": "Feral", "category": "Physical",
 		"power": 94, "accuracy": 95, "max_uses": 14, "priority": 0, "high_crit": true,
 		"vfx": "bite", "desc": "Bites down with ferocious twin fangs. High crit rate.",
 	},
 	"seismic_stomp": {
-		"id": "seismic_stomp", "name": "Seismic Stomp", "type": "Normal", "category": "Physical",
+		"id": "seismic_stomp", "name": "Seismic Stomp", "type": "Feral", "category": "Physical",
 		"power": 106, "accuracy": 94, "max_uses": 10, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
 		"vfx": "rock", "desc": "Shakes the ground with a crushing stomp. May lower DEF.",
 	},
 	"wild_charge": {
-		"id": "wild_charge", "name": "Apex Stampede", "type": "Normal", "category": "Physical",
+		"id": "wild_charge", "name": "Apex Stampede", "type": "Feral", "category": "Physical",
 		"power": 120, "accuracy": 92, "max_uses": 8, "priority": 0, "high_crit": true,
 		"vfx": "pounce", "desc": "Charges with untamed fury at full velocity. High crit.",
 	},
 	"iron_shell": {
-		"id": "iron_shell", "name": "Iron Shell", "type": "Normal", "category": "Support",
+		"id": "iron_shell", "name": "Iron Shell", "type": "Feral", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 15, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 2, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
@@ -629,7 +629,7 @@ const MOVES_DB: Dictionary = {
 	},
 	# --- ORIGINAL WILDBOUND SPECIES-ACCURATE MOVES (ZERO EXTERNAL COPIES) ---
 	"tail_flick": {
-		"id": "tail_flick", "name": "Tail Flick", "type": "Normal", "category": "Support",
+		"id": "tail_flick", "name": "Tail Flick", "type": "Feral", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 1.0},
 		"vfx": "tail_flick", "desc": "Distracts the foe with a nimble tail flick, lowering Defense.",
@@ -642,12 +642,12 @@ const MOVES_DB: Dictionary = {
 		"vfx": "dust_kick", "desc": "Kicks trail grit into the foe's path, lowering ATK & SPD.",
 	},
 	"scurry_dash": {
-		"id": "scurry_dash", "name": "Scurry Dash", "type": "Normal", "category": "Physical",
+		"id": "scurry_dash", "name": "Scurry Dash", "type": "Feral", "category": "Physical",
 		"power": 52, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"vfx": "pounce", "desc": "Darts rapidly across the ground to strike the foe's flank.",
 	},
 	"gnaw_crunch": {
-		"id": "gnaw_crunch", "name": "Gnaw Crunch", "type": "Normal", "category": "Physical",
+		"id": "gnaw_crunch", "name": "Gnaw Crunch", "type": "Feral", "category": "Physical",
 		"power": 68, "accuracy": 98, "max_uses": 20, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
 		"vfx": "bite", "desc": "Chews down with sturdy incisors. May lower Defense.",
@@ -658,14 +658,14 @@ const MOVES_DB: Dictionary = {
 		"vfx": "burrow_ambush", "desc": "Tunnels quickly and erupts FIRST from beneath the foe.",
 	},
 	"nimble_scurry": {
-		"id": "nimble_scurry", "name": "Nimble Scurry", "type": "Normal", "category": "Support",
+		"id": "nimble_scurry", "name": "Nimble Scurry", "type": "Feral", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 15, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "spd", "stages": 2, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "atk", "stages": 1, "chance": 1.0},
 		"vfx": "haste", "desc": "Limbers up into a blazing sprint, raising SPD (+2) & ATK (+1).",
 	},
 	"frenzy_chomp": {
-		"id": "frenzy_chomp", "name": "Frenzy Chomp", "type": "Normal", "category": "Physical",
+		"id": "frenzy_chomp", "name": "Frenzy Chomp", "type": "Feral", "category": "Physical",
 		"power": 112, "accuracy": 94, "max_uses": 10, "priority": 0, "high_crit": true,
 		"vfx": "bite", "desc": "Unleashes a relentless flurry of crushing bites. High crit.",
 	},
@@ -718,46 +718,46 @@ const MOVES_DB: Dictionary = {
 		"vfx": "gust", "desc": "Commands a roaring highland gale. High crit & may slow foe.",
 	},
 	"downy_fluff": {
-		"id": "downy_fluff", "name": "Downy Fluff", "type": "Normal", "category": "Support",
+		"id": "downy_fluff", "name": "Downy Fluff", "type": "Feral", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"vfx": "cotton_fluff", "desc": "Puffs up soft meadow fur to cushion hits, raising Defense.",
 	},
 	"spring_hop": {
-		"id": "spring_hop", "name": "Spring Hop", "type": "Normal", "category": "Physical",
+		"id": "spring_hop", "name": "Spring Hop", "type": "Feral", "category": "Physical",
 		"power": 40, "accuracy": 100, "max_uses": 30, "priority": 1, "high_crit": false,
 		"vfx": "pounce", "desc": "Springs forward with snappy hind legs, striking FIRST.",
 	},
 	"meadow_wink": {
-		"id": "meadow_wink", "name": "Meadow Wink", "type": "Normal", "category": "Support",
+		"id": "meadow_wink", "name": "Meadow Wink", "type": "Feral", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
 		"vfx": "chirp", "desc": "Catches the foe off-guard with innocent charm, lowering ATK.",
 	},
 	"twin_thump": {
-		"id": "twin_thump", "name": "Twin Thump", "type": "Normal", "category": "Physical",
+		"id": "twin_thump", "name": "Twin Thump", "type": "Feral", "category": "Physical",
 		"power": 56, "accuracy": 100, "max_uses": 22, "priority": 0, "high_crit": false,
 		"vfx": "tackle", "desc": "Delivers a rapid one-two hind-leg kick combo.",
 	},
 	"downy_cushion": {
-		"id": "downy_cushion", "name": "Downy Cushion", "type": "Normal", "category": "Support",
+		"id": "downy_cushion", "name": "Downy Cushion", "type": "Feral", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 18, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 2, "chance": 1.0},
 		"vfx": "cotton_fluff", "desc": "Wraps in thick springy wool-fur, sharply raising DEF (+2).",
 	},
 	"bound_kick": {
-		"id": "bound_kick", "name": "Bound Kick", "type": "Normal", "category": "Physical",
+		"id": "bound_kick", "name": "Bound Kick", "type": "Feral", "category": "Physical",
 		"power": 78, "accuracy": 98, "max_uses": 16, "priority": 0, "high_crit": true,
 		"vfx": "pounce", "desc": "Vaults high and drives a powerful leaping kick. High crit.",
 	},
 	"thump_tremor": {
-		"id": "thump_tremor", "name": "Thump Tremor", "type": "Normal", "category": "Physical",
+		"id": "thump_tremor", "name": "Thump Tremor", "type": "Feral", "category": "Physical",
 		"power": 94, "accuracy": 95, "max_uses": 12, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
 		"vfx": "rock", "desc": "Slams mighty hind feet to rattle the ground. May lower DEF.",
 	},
 	"meadow_blitz": {
-		"id": "meadow_blitz", "name": "Meadow Blitz", "type": "Normal", "category": "Physical",
+		"id": "meadow_blitz", "name": "Meadow Blitz", "type": "Feral", "category": "Physical",
 		"power": 126, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
 		"vfx": "pounce", "desc": "Blurs across the field in a dazzling high-speed strike. High crit.",
 	},
@@ -768,7 +768,7 @@ const MOVES_DB: Dictionary = {
 		"vfx": "root_snare", "desc": "Sends creeping tendrils underfoot to lower the foe's Speed.",
 	},
 	"puff_bump": {
-		"id": "puff_bump", "name": "Puff Bump", "type": "Normal", "category": "Physical",
+		"id": "puff_bump", "name": "Puff Bump", "type": "Feral", "category": "Physical",
 		"power": 28, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
 		"vfx": "tackle", "desc": "Floats forward for a light, springy dandelion bump.",
 	},
@@ -798,7 +798,7 @@ const MOVES_DB: Dictionary = {
 		"vfx": "dew_trail", "desc": "Leaves slick glistening dew underfoot, sharply slowing foe (-2).",
 	},
 	"fin_slap": {
-		"id": "fin_slap", "name": "Fin Slap", "type": "Normal", "category": "Physical",
+		"id": "fin_slap", "name": "Fin Slap", "type": "Feral", "category": "Physical",
 		"power": 32, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
 		"vfx": "wave", "desc": "Whips the foe with a brisk, splashy tail-fin slap.",
 	},
@@ -1133,7 +1133,7 @@ const SPECIES_DB: Dictionary = {
 	# 4: PIPMOUSE -> BURROWRAT (Lv.12) -> CRAGVOLE (Lv.28)
 	# ==========================================================================
 	"pipmouse": {
-		"name": "Pipmouse", "type": "Normal", "trait": "Resilient", "catch_rate": 255, "base_exp": 38,
+		"name": "Pipmouse", "type": "Feral", "trait": "Resilient", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "burrowrat", "evolve_level": 22,
 		"hp": 34, "atk": 28, "def": 26, "spi": 22, "res": 24, "spd": 42,
 		"sprite": "res://assets/sprites/pipmouse.png",
@@ -1155,7 +1155,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"burrowrat": {
-		"name": "Burrowrat", "type": "Normal", "trait": "Resilient", "catch_rate": 140, "base_exp": 118,
+		"name": "Burrowrat", "type": "Feral", "trait": "Resilient", "catch_rate": 140, "base_exp": 118,
 		"stage": 2, "evolves_to": "cragvole", "evolve_level": 50,
 		"hp": 62, "atk": 66, "def": 56, "spi": 36, "res": 48, "spd": 72,
 		"sprite": "res://assets/sprites/burrowrat.png",
@@ -1265,7 +1265,7 @@ const SPECIES_DB: Dictionary = {
 	# 6: COTTONTUFT -> BRAMBLEHARE (Lv.14) -> BRIARSTRIDE (Lv.30)
 	# ==========================================================================
 	"cottontuft": {
-		"name": "Cottontuft", "type": "Normal", "trait": "Resilient", "catch_rate": 255, "base_exp": 40,
+		"name": "Cottontuft", "type": "Feral", "trait": "Resilient", "catch_rate": 255, "base_exp": 40,
 		"stage": 1, "evolves_to": "bramblehare", "evolve_level": 26,
 		"hp": 38, "atk": 26, "def": 28, "spi": 24, "res": 30, "spd": 44,
 		"sprite": "res://assets/sprites/cottontuft.png",
@@ -1287,7 +1287,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"bramblehare": {
-		"name": "Bramblehare", "type": "Normal", "trait": "Resilient", "catch_rate": 130, "base_exp": 125,
+		"name": "Bramblehare", "type": "Feral", "trait": "Resilient", "catch_rate": 130, "base_exp": 125,
 		"stage": 2, "evolves_to": "briarstride", "evolve_level": 54,
 		"hp": 66, "atk": 68, "def": 56, "spi": 44, "res": 58, "spd": 84,
 		"sprite": "res://assets/sprites/bramblehare.png",
@@ -1309,7 +1309,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"briarstride": {
-		"name": "Briarstride", "type": "Normal", "trait": "Resilient", "catch_rate": 60, "base_exp": 215,
+		"name": "Briarstride", "type": "Feral", "trait": "Resilient", "catch_rate": 60, "base_exp": 215,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 90, "atk": 96, "def": 78, "spi": 60, "res": 80, "spd": 110,
 		"sprite": "res://assets/sprites/briarstride.png",
@@ -2627,9 +2627,9 @@ func compute_wildkin_damage(attacker: Dictionary, defender: Dictionary, move_def
 	var atk_stat: float = float(attacker.get("atk" if cat == "Physical" else "spi", 12)) * float(stage_mult.call(atk_stage))
 	var def_stat: float = float(defender.get("def" if cat == "Physical" else "res", 10)) * float(stage_mult.call(def_stage))
 
-	var mv_type := str(move_def.get("type", "Normal"))
+	var mv_type := str(move_def.get("type", "Feral"))
 	var stab := 1.25 if str(attacker.get("type", "")) == mv_type else 1.0
-	var eff := type_multiplier(mv_type, str(defender.get("type", "Normal")))
+	var eff := type_multiplier(mv_type, str(defender.get("type", "Feral")))
 
 	# Passive Starter Traits (+30% matching elemental power when <= 35% HP!)
 	var trait_mult := 1.0

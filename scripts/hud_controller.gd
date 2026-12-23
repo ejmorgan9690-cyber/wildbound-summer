@@ -173,6 +173,14 @@ var _battle_prism_state: String = "none" # "none" | "shaking" | "caught"
 var _battle_anim_t: float = 0.0
 var _battle_p_lunge: float = 0.0
 var _battle_e_lunge: float = 0.0
+var _battle_p_charge_t: float = 0.0
+var _battle_e_charge_t: float = 0.0
+var _battle_p_charge_dur: float = 0.72
+var _battle_e_charge_dur: float = 0.72
+var _battle_p_charge_style: String = "tackle"
+var _battle_e_charge_style: String = "tackle"
+var _battle_p_base_sc: float = 0.96
+var _battle_e_base_sc: float = 0.96
 var _battle_p_cast_col: Color = Color(1.0, 1.0, 1.0)
 var _battle_e_cast_col: Color = Color(1.0, 1.0, 1.0)
 var _battle_p_hit: float = 0.0
@@ -4619,8 +4627,10 @@ func _elem_colors(el: String) -> Dictionary:
 			return {"bg": Color(0.12, 0.42, 0.48), "border": Color(0.42, 0.88, 0.88), "text": Color(0.86, 1.0, 0.98)}
 		"Aether":
 			return {"bg": Color(0.34, 0.18, 0.56), "border": Color(0.76, 0.54, 0.98), "text": Color(0.94, 0.88, 1.0)}
+		"Feral":
+			return {"bg": Color(0.34, 0.27, 0.20), "border": Color(0.86, 0.76, 0.56), "text": Color(0.98, 0.95, 0.86)}
 		_:
-			return {"bg": Color(0.22, 0.27, 0.36), "border": Color(0.62, 0.68, 0.78), "text": Color(0.94, 0.95, 0.98)}
+			return {"bg": Color(0.28, 0.26, 0.24), "border": Color(0.78, 0.72, 0.62), "text": Color(0.96, 0.94, 0.90)}
 
 func _make_runic_circle_tex(is_enemy: bool) -> ImageTexture:
 	var w := 260
@@ -4855,12 +4865,9 @@ func _build_battle_overlay() -> void:
 	var e_hdr := HBoxContainer.new()
 	e_hdr.add_theme_constant_override("separation", 6)
 	e_pv.add_child(e_hdr)
-	_battle_enemy_elem = Label.new()
-	_battle_enemy_elem.add_theme_font_size_override("font_size", 10)
-	e_hdr.add_child(_battle_enemy_elem)
 	_battle_enemy_name = Label.new()
 	_battle_enemy_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_battle_enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_battle_enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_battle_enemy_name.add_theme_font_size_override("font_size", 14)
 	_battle_enemy_name.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88))
 	e_hdr.add_child(_battle_enemy_name)
@@ -4868,6 +4875,9 @@ func _build_battle_overlay() -> void:
 	_battle_enemy_lvl.add_theme_font_size_override("font_size", 12)
 	_battle_enemy_lvl.add_theme_color_override("font_color", Color(0.95, 0.82, 0.52))
 	e_hdr.add_child(_battle_enemy_lvl)
+	_battle_enemy_elem = Label.new()
+	_battle_enemy_elem.add_theme_font_size_override("font_size", 10)
+	e_hdr.add_child(_battle_enemy_elem)
 
 	var e_hp_wrap := Control.new()
 	e_hp_wrap.custom_minimum_size = Vector2(0, 16)
@@ -5158,6 +5168,8 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_prism_state = "none"
 	_battle_p_lunge = 0.0
 	_battle_e_lunge = 0.0
+	_battle_p_charge_t = 0.0
+	_battle_e_charge_t = 0.0
 	_battle_p_hit = 0.0
 	_battle_e_hit = 0.0
 	_battle_enemy_sprite.visible = true
@@ -5246,7 +5258,7 @@ func _refresh_battle_ui() -> void:
 	var e_st_tag := _format_battle_badges(_battle_enemy, _battle_e_stages)
 	_battle_enemy_elem.text = " [%s]%s " % [str(_battle_enemy["type"]).to_upper(), e_st_tag]
 	_battle_enemy_elem.add_theme_color_override("font_color", e_ec["border"])
-	_battle_enemy_elem_sub.text = ("%s's Partner • %s Element" % [_battle_trainer_name, str(_battle_enemy["type"])]) if _battle_is_trainer else ("Wild • %s Element" % str(_battle_enemy["type"]))
+	_battle_enemy_elem_sub.text = ("%s's Companion" % _battle_trainer_name) if _battle_is_trainer else "Wild Wildkin"
 	var e_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
 	_battle_enemy_hp.max_value = float(_battle_enemy["max_hp"])
 	_battle_enemy_hp.value = float(_battle_enemy["hp"])
@@ -5256,13 +5268,13 @@ func _refresh_battle_ui() -> void:
 	# Duel Stage Wildkin Sprites (Facing each other + authentic tiny-species battle scale!)
 	_battle_player_sprite.texture = p_tex
 	_battle_player_sprite.flip_h = GameState.should_flip_battle_sprite(p_sp_id, true)
-	var p_sc := 0.74 if (p_sp_id in GameState.TINY_BATTLE_SPECIES) else 0.96
-	_battle_player_sprite.scale = Vector2(p_sc, p_sc)
+	_battle_p_base_sc = 0.74 if (p_sp_id in GameState.TINY_BATTLE_SPECIES) else 0.96
+	_battle_player_sprite.scale = Vector2(_battle_p_base_sc, _battle_p_base_sc)
 
 	_battle_enemy_sprite.texture = e_tex
 	_battle_enemy_sprite.flip_h = GameState.should_flip_battle_sprite(e_sp_id, false)
-	var e_sc := 0.74 if (e_sp_id in GameState.TINY_BATTLE_SPECIES) else 0.96
-	_battle_enemy_sprite.scale = Vector2(e_sc, e_sc)
+	_battle_e_base_sc = 0.74 if (e_sp_id in GameState.TINY_BATTLE_SPECIES) else 0.96
+	_battle_enemy_sprite.scale = Vector2(_battle_e_base_sc, _battle_e_base_sc)
 
 	# Utility buttons
 	var prism_cnt := int(GameState.inventory.get("aether_prism", 0))
@@ -5289,7 +5301,7 @@ func _refresh_battle_ui() -> void:
 			var slot: Dictionary = move_slots[m_idx]
 			var mid := str(slot.get("move_id", "tackle"))
 			var m_dict: Dictionary = GameState.get_move_def(mid)
-			var m_type := str(m_dict.get("type", "Normal"))
+			var m_type := str(m_dict.get("type", "Feral"))
 			var m_cat := str(m_dict.get("category", "Physical"))
 			var m_pwr := int(m_dict.get("power", 0))
 			var uses_left := int(slot.get("uses", 0))
@@ -5569,7 +5581,7 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 		move_slot["uses"] = int(move_slot["uses"]) - 1
 
 	var mv_name := str(m_dict["name"])
-	var mv_type := str(m_dict.get("type", "Normal"))
+	var mv_type := str(m_dict.get("type", "Feral"))
 	var mv_cat := str(m_dict.get("category", "Physical"))
 	var vfx_type := BattleVfxScript.resolve_move_vfx(mv_name, mv_type, str(m_dict.get("vfx", "")))
 	var from_pt := _battle_stage_center(not is_player)
@@ -5648,18 +5660,43 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 
 	_battle_log.text = "%s used %s!" % [atk_name, mv_name]
 	var cast_elem_col := BattleVfxOverlay.element_color(mv_type)
-	if is_player:
-		_battle_p_lunge = 1.0
-		_battle_p_cast_col = cast_elem_col
+	var is_contact_charge := (vfx_type in ["tackle", "pounce", "bite", "ember_bite", "slash", "peck", "ember_dash"])
+	if is_contact_charge:
+		var c_dur := 0.68 if vfx_type in ["pounce", "ember_dash"] else 0.74
+		if is_player:
+			_battle_p_charge_dur = c_dur
+			_battle_p_charge_t = c_dur
+			_battle_p_charge_style = vfx_type
+			_battle_p_cast_col = cast_elem_col
+			if _battle_player_stage != null: _battle_player_stage.z_index = 4
+			if _battle_enemy_stage != null: _battle_enemy_stage.z_index = 1
+		else:
+			_battle_e_charge_dur = c_dur
+			_battle_e_charge_t = c_dur
+			_battle_e_charge_style = vfx_type
+			_battle_e_cast_col = cast_elem_col
+			if _battle_enemy_stage != null: _battle_enemy_stage.z_index = 4
+			if _battle_player_stage != null: _battle_player_stage.z_index = 1
+		AudioManager.move_cast(vfx_type)
+		if _battle_vfx_overlay != null:
+			_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, to_pt, false, c_dur)
+		_refresh_battle_ui()
+		# Wait until the exact millisecond the charging body slams into the defender (50% of charge)!
+		await get_tree().create_timer(c_dur * 0.50).timeout
+		if not _battle_active: return true
 	else:
-		_battle_e_lunge = 1.0
-		_battle_e_cast_col = cast_elem_col
-	AudioManager.move_cast(vfx_type)
-	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, to_pt, false, 0.64)
-	_refresh_battle_ui()
-	await get_tree().create_timer(0.28).timeout
-	if not _battle_active: return true
+		if is_player:
+			_battle_p_lunge = 1.0
+			_battle_p_cast_col = cast_elem_col
+		else:
+			_battle_e_lunge = 1.0
+			_battle_e_cast_col = cast_elem_col
+		AudioManager.move_cast(vfx_type)
+		if _battle_vfx_overlay != null:
+			_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, to_pt, false, 0.64)
+		_refresh_battle_ui()
+		await get_tree().create_timer(0.28).timeout
+		if not _battle_active: return true
 
 	if bool(res["missed"]):
 		_battle_flash_vfx(is_player, "MISS!", Color(0.82, 0.86, 0.94))
@@ -6313,33 +6350,137 @@ func _process(delta: float) -> void:
 			_battle_p_lunge = maxf(0.0, _battle_p_lunge - delta * 3.4)
 		if _battle_e_lunge > 0.0:
 			_battle_e_lunge = maxf(0.0, _battle_e_lunge - delta * 3.4)
+		if _battle_p_charge_t > 0.0:
+			_battle_p_charge_t = maxf(0.0, _battle_p_charge_t - delta)
+			if _battle_p_charge_t <= 0.0 and _battle_player_stage != null:
+				_battle_player_stage.z_index = 1
+		if _battle_e_charge_t > 0.0:
+			_battle_e_charge_t = maxf(0.0, _battle_e_charge_t - delta)
+			if _battle_e_charge_t <= 0.0 and _battle_enemy_stage != null:
+				_battle_enemy_stage.z_index = 1
 		if _battle_p_hit > 0.0:
-			_battle_p_hit = maxf(0.0, _battle_p_hit - delta * 3.2)
+			_battle_p_hit = maxf(0.0, _battle_p_hit - delta * 3.0)
 		if _battle_e_hit > 0.0:
-			_battle_e_hit = maxf(0.0, _battle_e_hit - delta * 3.2)
-		# Crisp JRPG anticipation wind-up -> dynamic forward lunge arc & knockback recoil!
+			_battle_e_hit = maxf(0.0, _battle_e_hit - delta * 3.0)
+
+		# Live distance across the battle arena so full-body tackles collide accurately at any window size!
+		var arena_span := 660.0
+		if _battle_player_stage != null and _battle_enemy_stage != null:
+			arena_span = maxf(240.0, absf(_battle_enemy_stage.position.x - _battle_player_stage.position.x) - 108.0)
+
+		# Evaluate Player physical body motion (either full-arena melee charge OR ranged cast lunge)
 		var p_lunge_x := 0.0
 		var p_lunge_y := 0.0
-		if _battle_p_lunge > 0.84:
+		var p_rot := 0.0
+		var p_sx := 1.0
+		var p_sy := 1.0
+		if _battle_p_charge_t > 0.0:
+			var cu := 1.0 - (_battle_p_charge_t / maxf(0.1, _battle_p_charge_dur))
+			var is_leap := _battle_p_charge_style in ["pounce", "ember_dash"]
+			if cu < 0.22:
+				# Phase 1: Anticipation coil / crouch
+				var w := cu / 0.22
+				var ew := sin(w * PI * 0.5)
+				p_lunge_x = -26.0 * ew
+				p_lunge_y = 6.0 * ew
+				p_rot = -8.0 * ew
+				p_sx = lerpf(1.0, 1.12, ew)
+				p_sy = lerpf(1.0, 0.86, ew)
+			elif cu < 0.50:
+				# Phase 2: Full-body sprint/leap across the arena straight into contact!
+				var s := (cu - 0.22) / 0.28
+				var es := pow(s, 1.55)
+				p_lunge_x = lerpf(-26.0, arena_span, es)
+				p_lunge_y = (-sin(s * PI) * 58.0) if is_leap else (-absf(sin(s * PI * 2.0)) * 13.0)
+				p_rot = lerpf(-6.0, 16.0, s)
+				p_sx = 1.14
+				p_sy = 0.90
+			elif cu < 0.60:
+				# Phase 3: Heavy impact crunch & brief anime hit-stop right at collision!
+				p_lunge_x = arena_span
+				p_lunge_y = 2.0
+				p_rot = 14.0
+				p_sx = 0.90
+				p_sy = 1.10
+			else:
+				# Phase 4: Athletic parabolic rebound leap back onto starting pad!
+				var r := (cu - 0.60) / 0.40
+				var er := 1.0 - pow(1.0 - r, 2.2)
+				p_lunge_x = lerpf(arena_span, 0.0, er)
+				p_lunge_y = -sin(r * PI) * 62.0
+				p_rot = -sin(r * PI) * 11.0
+				if r > 0.85:
+					var land := sin(((r - 0.85) / 0.15) * PI)
+					p_sx = 1.0 + land * 0.08
+					p_sy = 1.0 - land * 0.08
+		elif _battle_p_lunge > 0.84:
 			p_lunge_x = -16.0 * ((_battle_p_lunge - 0.84) / 0.16)
 		elif _battle_p_lunge > 0.0:
 			var lu := _battle_p_lunge / 0.84
-			p_lunge_x = sin(lu * PI) * 78.0
-			p_lunge_y = -sin(lu * PI) * 18.0
+			p_lunge_x = sin(lu * PI) * 64.0
+			p_lunge_y = -sin(lu * PI) * 16.0
+			p_rot = sin(_battle_p_lunge * PI) * 6.5
+
+		# Evaluate Enemy physical body motion (mirrored full-arena melee charge OR ranged cast lunge)
 		var e_lunge_x := 0.0
 		var e_lunge_y := 0.0
-		if _battle_e_lunge > 0.84:
+		var e_rot := 0.0
+		var e_sx := 1.0
+		var e_sy := 1.0
+		if _battle_e_charge_t > 0.0:
+			var cu := 1.0 - (_battle_e_charge_t / maxf(0.1, _battle_e_charge_dur))
+			var is_leap := _battle_e_charge_style in ["pounce", "ember_dash"]
+			if cu < 0.22:
+				var w := cu / 0.22
+				var ew := sin(w * PI * 0.5)
+				e_lunge_x = 26.0 * ew
+				e_lunge_y = 6.0 * ew
+				e_rot = 8.0 * ew
+				e_sx = lerpf(1.0, 1.12, ew)
+				e_sy = lerpf(1.0, 0.86, ew)
+			elif cu < 0.50:
+				var s := (cu - 0.22) / 0.28
+				var es := pow(s, 1.55)
+				e_lunge_x = lerpf(26.0, -arena_span, es)
+				e_lunge_y = (-sin(s * PI) * 58.0) if is_leap else (-absf(sin(s * PI * 2.0)) * 13.0)
+				e_rot = lerpf(6.0, -16.0, s)
+				e_sx = 1.14
+				e_sy = 0.90
+			elif cu < 0.60:
+				e_lunge_x = -arena_span
+				e_lunge_y = 2.0
+				e_rot = -14.0
+				e_sx = 0.90
+				e_sy = 1.10
+			else:
+				var r := (cu - 0.60) / 0.40
+				var er := 1.0 - pow(1.0 - r, 2.2)
+				e_lunge_x = lerpf(-arena_span, 0.0, er)
+				e_lunge_y = -sin(r * PI) * 62.0
+				e_rot = sin(r * PI) * 11.0
+				if r > 0.85:
+					var land := sin(((r - 0.85) / 0.15) * PI)
+					e_sx = 1.0 + land * 0.08
+					e_sy = 1.0 - land * 0.08
+		elif _battle_e_lunge > 0.84:
 			e_lunge_x = 16.0 * ((_battle_e_lunge - 0.84) / 0.16)
 		elif _battle_e_lunge > 0.0:
 			var lu := _battle_e_lunge / 0.84
-			e_lunge_x = -sin(lu * PI) * 78.0
-			e_lunge_y = -sin(lu * PI) * 18.0
-		var p_dx := p_lunge_x - _battle_p_hit * 24.0 + sin(_battle_p_hit * PI * 7.0) * 10.0 * _battle_p_hit
-		var e_dx := e_lunge_x + _battle_e_hit * 24.0 + sin(_battle_e_hit * PI * 7.0) * 10.0 * _battle_e_hit
-		_battle_player_sprite.position = Vector2(p_dx, bob_p + p_lunge_y)
-		_battle_enemy_sprite.position = Vector2(e_dx, bob_e + e_lunge_y)
-		_battle_player_sprite.rotation_degrees = sin(_battle_p_lunge * PI) * 6.5 - _battle_p_hit * 8.5
-		_battle_enemy_sprite.rotation_degrees = -sin(_battle_e_lunge * PI) * 6.5 + _battle_e_hit * 8.5
+			e_lunge_x = -sin(lu * PI) * 64.0
+			e_lunge_y = -sin(lu * PI) * 16.0
+			e_rot = -sin(_battle_e_lunge * PI) * 6.5
+
+		# Apply heavy knockback recoil & hit-squash on impact!
+		var p_hit_sq := sin(clampf(_battle_p_hit, 0.0, 1.0) * PI)
+		var e_hit_sq := sin(clampf(_battle_e_hit, 0.0, 1.0) * PI)
+		var p_dx := p_lunge_x - _battle_p_hit * 44.0 + sin(_battle_p_hit * PI * 6.0) * 8.0 * _battle_p_hit
+		var e_dx := e_lunge_x + _battle_e_hit * 44.0 + sin(_battle_e_hit * PI * 6.0) * 8.0 * _battle_e_hit
+		_battle_player_sprite.position = Vector2(p_dx, (0.0 if _battle_p_charge_t > 0.0 else bob_p) + p_lunge_y)
+		_battle_enemy_sprite.position = Vector2(e_dx, (0.0 if _battle_e_charge_t > 0.0 else bob_e) + e_lunge_y)
+		_battle_player_sprite.rotation_degrees = p_rot - _battle_p_hit * 13.0
+		_battle_enemy_sprite.rotation_degrees = e_rot + _battle_e_hit * 13.0
+		_battle_player_sprite.scale = Vector2(_battle_p_base_sc * p_sx * (1.0 - p_hit_sq * 0.14), _battle_p_base_sc * p_sy * (1.0 + p_hit_sq * 0.14))
+		_battle_enemy_sprite.scale = Vector2(_battle_e_base_sc * e_sx * (1.0 - e_hit_sq * 0.14), _battle_e_base_sc * e_sy * (1.0 + e_hit_sq * 0.14))
 		if _battle_p_hit > 0.68:
 			_battle_player_sprite.modulate = Color(2.6, 2.6, 2.8, 1.0)
 		elif _battle_p_hit > 0.05:

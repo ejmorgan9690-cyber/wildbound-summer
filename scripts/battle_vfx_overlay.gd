@@ -201,7 +201,8 @@ static func element_color(move_type: String) -> Color:
 		"Frost": return Color(0.68, 0.94, 1.0)
 		"Stone": return Color(0.84, 0.66, 0.42)
 		"Shadow": return Color(0.64, 0.34, 0.92)
-		_: return Color(0.98, 0.88, 0.62)
+		"Feral": return Color(0.88, 0.78, 0.58)
+		_: return Color(0.94, 0.86, 0.66)
 
 func play_move(vfx_type: String, move_type: String, from_pos: Vector2, to_pos: Vector2, supercharged: bool = false, duration: float = 0.62) -> void:
 	var col := element_color(move_type)
@@ -223,7 +224,7 @@ func play_move(vfx_type: String, move_type: String, from_pos: Vector2, to_pos: V
 		_screen_flash_col = col
 		_screen_flash_t = 0.0
 		_screen_flash_dur = 0.52
-	elif move_type != "Normal":
+	elif move_type != "Feral":
 		_screen_flash_col = col
 		_screen_flash_t = 0.0
 		_screen_flash_dur = 0.26
@@ -287,6 +288,23 @@ func _spawn_cast_particles(vfx_type: String, move_type: String, a: Vector2, b: V
 	if dir.length() < 0.01:
 		dir = Vector2.RIGHT
 	var perp := Vector2(-dir.y, dir.x)
+	# Physical melee contact moves do NOT throw glowing stars across the arena!
+	# Only kick up soft earthy push-off dust puffs behind the attacker's feet.
+	if vfx_type in ["tackle", "pounce", "bite", "ember_bite", "slash", "peck", "ember_dash"]:
+		for i in range(6):
+			var back_dir := (-dir).rotated(randf_range(-0.55, 0.35))
+			var spd := randf_range(55.0, 145.0)
+			_particles.append({
+				"kind": "flame" if vfx_type in ["ember_bite", "ember_dash"] else "dust",
+				"pos": a + Vector2(-dir.x * 24.0 + randf_range(-16.0, 16.0), 56.0 + randf_range(-8.0, 10.0)),
+				"vel": back_dir * spd + Vector2(0.0, -randf_range(16.0, 48.0)),
+				"grav": 70.0, "drag": 0.90,
+				"rot": randf() * TAU, "vrot": randf_range(-2.2, 2.2),
+				"sz0": randf_range(14.0, 24.0), "sz1": randf_range(24.0, 38.0),
+				"col": Color(1.0, 0.54, 0.20, 0.78) if vfx_type in ["ember_bite", "ember_dash"] else Color(0.84, 0.78, 0.64, 0.60),
+				"t": 0.0, "dur": randf_range(0.24, 0.40),
+			})
+		return
 	var p_kind := _particle_kind_for(vfx_type, move_type)
 	# Cast aura ring around attacker!
 	_particles.append({
@@ -346,9 +364,9 @@ func _process(delta: float) -> void:
 			if p >= 0.44 and not bool(fx.get("impact_spawned", false)):
 				fx["impact_spawned"] = true
 				var dest: Vector2 = fx["to"]
-				var mtype := str(fx.get("move_type", "Normal"))
+				var mtype := str(fx.get("move_type", "Feral"))
 				var vtype := str(fx.get("vfx", "impact"))
-				if vtype != "prism_throw":
+				if vtype != "prism_throw" and not (vtype in ["tackle", "pounce", "bite", "ember_bite", "slash", "peck", "ember_dash"]):
 					trigger_impact_burst(dest, mtype, vtype, false, bool(fx.get("surge", false)))
 			if float(fx["t"]) < float(fx["dur"]):
 				kept.append(fx)
@@ -443,19 +461,27 @@ func _draw_additive_layer() -> void:
 			var mid := a.lerp(b, 0.5)
 			_draw_tex_centered(_glow_layer, _tex_glow, mid, 140.0, ang, Color(col.r, col.g, col.b, alpha * 0.55), 2.4)
 			_draw_tex_centered(_glow_layer, _tex_star, b, 128.0 + p * 54.0, p * 4.0, Color(1.0, 0.95, 1.0, alpha * 0.92))
+		elif vfx in ["tackle", "pounce", "bite", "peck"]:
+			if p >= 0.48:
+				var iu := clampf((p - 0.48) / 0.52, 0.0, 1.0)
+				var hit_pt := b - dir * 32.0
+				_draw_tex_centered(_glow_layer, _tex_glow, hit_pt, 96.0 + iu * 64.0, 0.0, Color(1.0, 0.94, 0.76, (1.0 - iu) * 0.58))
+				_draw_tex_centered(_glow_layer, _tex_star, hit_pt, 84.0 + iu * 36.0, iu * 2.2, Color(1.0, 0.97, 0.84, (1.0 - iu) * 0.72))
 		else:
 			if p > 0.34:
 				var iu := clampf((p - 0.34) / 0.66, 0.0, 1.0)
 				_draw_tex_centered(_glow_layer, _tex_glow, b, 118.0 + iu * 74.0, 0.0, Color(col.r, col.g, col.b, (1.0 - iu) * 0.62))
 
-	# 3. Real 60 FPS Additive Physics Particles!
+	# 3. Real 60 FPS Additive Physics Particles (skip opaque earthy dust clouds, drawn in _draw())!
 	for pt in _particles:
+		var kind := str(pt["kind"])
+		if kind == "dust":
+			continue
 		var u := clampf(float(pt["t"]) / maxf(0.01, float(pt["dur"])), 0.0, 1.0)
 		var fade := sin(u * PI) if u < 0.25 else (1.0 - u)
 		var sz := lerpf(float(pt["sz0"]), float(pt["sz1"]), u)
 		var col: Color = pt["col"]
 		var draw_col := Color(col.r, col.g, col.b, clampf(fade * 0.95, 0.0, 1.0))
-		var kind := str(pt["kind"])
 		var pos: Vector2 = pt["pos"]
 		var rot := float(pt["rot"])
 		match kind:
@@ -475,6 +501,17 @@ func _draw_additive_layer() -> void:
 				_draw_tex_centered(_glow_layer, _tex_glow, pos, sz, 0.0, draw_col, 1.0)
 
 func _draw() -> void:
+	for pt in _particles:
+		if str(pt["kind"]) != "dust":
+			continue
+		var u := clampf(float(pt["t"]) / maxf(0.01, float(pt["dur"])), 0.0, 1.0)
+		var fade := (sin(u * PI) if u < 0.25 else (1.0 - u)) * 0.56
+		var sz := lerpf(float(pt["sz0"]), float(pt["sz1"]), u) * 0.5
+		var pos: Vector2 = pt["pos"]
+		var c: Color = pt["col"]
+		draw_circle(pos, sz, Color(c.r, c.g, c.b, fade))
+		draw_circle(pos + Vector2(sz * 0.45, sz * 0.15), sz * 0.72, Color(c.r * 1.04, c.g * 1.04, c.b * 1.02, fade * 0.8))
+
 	for fx in _effects:
 		var p := clampf(float(fx["t"]) / maxf(0.01, float(fx["dur"])), 0.0, 1.0)
 		var vfx: String = str(fx["vfx"])
@@ -616,29 +653,34 @@ func _draw_chevron(center: Vector2, dir_up: bool, sz: float, col: Color, width: 
 	draw_line(p1, p2, col, width, true)
 
 func _draw_tackle(a: Vector2, b: Vector2, p: float, col: Color, is_fast: bool) -> void:
+	# Pure physical melee contact VFX — ZERO thrown projectiles across the field!
+	# 1. Soft earthy dust puffs kicked up behind the charging attacker's stride (p = 0.16..0.60)
 	var dir := (b - a).normalized()
-	var perp := Vector2(-dir.y, dir.x)
-	# 1. Speed dash streaks from attacker toward target!
-	if p < 0.50:
-		var u := p / 0.50
-		for i in range(5 if is_fast else 3):
-			var lat := (float(i) - (2.0 if is_fast else 1.0)) * 18.0
-			var head := a.lerp(b, minf(1.0, u * 1.15)) + perp * lat
-			var tail := head - dir * (74.0 if is_fast else 46.0)
-			draw_line(tail, head, Color(col.r, col.g, col.b, (1.0 - u * 0.35) * 0.78), 5.0 if is_fast else 4.0, true)
-		# Dust kick behind attacker
-		for d in range(3):
-			var dp := a - dir * (18.0 + u * 36.0) + Vector2(float(d - 1) * 14.0, 26.0 - u * 14.0)
-			draw_circle(dp, (11.0 - u * 5.0), Color(0.86, 0.80, 0.68, (1.0 - u) * 0.55))
-	# 2. Crisp impact shockburst on contact!
-	if p >= 0.34:
-		var iu := clampf((p - 0.34) / 0.66, 0.0, 1.0)
-		var alpha := 1.0 - iu
-		draw_circle(b, 14.0 + iu * 48.0, Color(1.0, 0.96, 0.84, alpha * 0.62))
-		draw_arc(b, 16.0 + iu * 82.0, 0.0, TAU, 28, Color(col.r, col.g, col.b, alpha * 0.92), 5.5 * (1.0 - iu * 0.45), true)
-		for k in range(8):
-			var ang := float(k) * (TAU / 8.0) + (0.4 if is_fast else 0.15)
-			draw_line(b + Vector2(cos(ang), sin(ang)) * (14.0 + iu * 18.0), b + Vector2(cos(ang), sin(ang)) * (36.0 + iu * 66.0), Color(1.0, 0.94, 0.70, alpha), 4.2, true)
+	var contact_pt := b - dir * 34.0
+	if p >= 0.14 and p < 0.66:
+		var steps := 5 if is_fast else 4
+		for i in range(steps):
+			var t0 := 0.18 + float(i) * 0.072
+			var du := clampf((p - t0) / 0.28, 0.0, 1.0)
+			if du <= 0.0 or du >= 1.0:
+				continue
+			var frac := clampf(float(i) / float(steps), 0.06, 0.80)
+			var base_p := a.lerp(contact_pt, frac) + Vector2(-dir.x * (16.0 + du * 24.0), 62.0 - du * 18.0)
+			var rad := (11.0 + du * 13.0) * (1.0 - du * 0.25)
+			var al := (1.0 - du) * 0.46
+			draw_circle(base_p, rad, Color(0.86, 0.81, 0.68, al))
+			draw_circle(base_p + Vector2(-dir.x * 10.0, 4.0), rad * 0.68, Color(0.92, 0.88, 0.76, al * 0.72))
+	# 2. Heavy physical collision crunch right where the two bodies slam together (p >= 0.48)!
+	if p >= 0.48:
+		var iu := clampf((p - 0.48) / 0.52, 0.0, 1.0)
+		var alpha := pow(1.0 - iu, 1.25)
+		draw_circle(contact_pt, 18.0 + iu * 42.0, Color(1.0, 0.96, 0.86, alpha * 0.56))
+		draw_arc(contact_pt, 20.0 + iu * 72.0, 0.0, TAU, 28, Color(col.r, col.g, col.b, alpha * 0.88), 5.5 * (1.0 - iu * 0.5), true)
+		for k in range(10):
+			var ang := float(k) * (TAU / 10.0) + (0.35 if is_fast else 0.12)
+			var r0 := 16.0 + iu * 22.0
+			var r1 := 34.0 + iu * 62.0
+			draw_line(contact_pt + Vector2(cos(ang), sin(ang)) * r0, contact_pt + Vector2(cos(ang), sin(ang)) * r1, Color(1.0, 0.95, 0.78, alpha), 3.8, true)
 
 func _draw_growl(a: Vector2, b: Vector2, p: float) -> void:
 	# Concentric amber soundwaves pulsing out from caster toward enemy + red ATK-down chevrons on enemy!
