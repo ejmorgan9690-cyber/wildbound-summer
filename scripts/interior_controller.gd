@@ -772,6 +772,16 @@ func _place_npc_uv(npc_key: String, sprite_path: String, u: float, v: float, hei
 	ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(ao)
 
+	holder.set_meta("scaled_h", scaled_h)
+	holder.set_meta("dir_tex_down", tex)
+	var base_p := sprite_path.get_basename()
+	var ext_p := "." + sprite_path.get_extension()
+	var right_p := base_p + "-right" + ext_p
+	var up_p := base_p + "-up" + ext_p
+	if ResourceLoader.exists(right_p) or FileAccess.file_exists(right_p):
+		holder.set_meta("dir_tex_right", GameState.load_crisp_tex(right_p))
+	if ResourceLoader.exists(up_p) or FileAccess.file_exists(up_p):
+		holder.set_meta("dir_tex_up", GameState.load_crisp_tex(up_p))
 	_interior_npcs[npc_key] = holder
 	return holder
 
@@ -1339,7 +1349,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				]
 			player.interactables.append({
 				"kind": "garrick_host" if wc_stage >= 5 else "resident",
-				"is_npc": true, "npc_key": "host",
+				"is_npc": true, "has_4dir": true, "npc_key": "host",
 				"label": "Talk with Old Garrick",
 				"pos_xz": _uv_to_xz(garrick_uv.x, garrick_uv.y),
 				"walk_xz": _uv_to_xz(0.56, 0.63),
@@ -1700,10 +1710,11 @@ func _on_interact(target: Dictionary) -> void:
 				hud.show_toast("Rested warmly in your cozy bed — your Wildkin are fully healed and your adventure is saved!")
 
 		"garrick_host":
+			_face_interior_npc_toward_player(str(target.get("npc_key", "host")))
 			_open_garrick_daily_dialogue()
 
 		"resident":
-			_face_interior_npc_toward_player(str(target.get("id", "")))
+			_face_interior_npc_toward_player(str(target.get("npc_key", target.get("id", ""))))
 			var lns: Array[String] = []
 			for ln in target["lines"]:
 				lns.append(str(ln))
@@ -1754,26 +1765,24 @@ func _open_garrick_daily_dialogue() -> void:
 	var gold_r := int(spec.get("gold", 85))
 	var have_q := int(ds.get("have_qty", 0))
 	var wc_lvl := int(GameState.skills.get("woodcutting", {}).get("level", 1))
-	var order_num := int(spec.get("num", 1))
-	var cap_tag := " (Max Tier)" if order_num >= GameState.GARRICK_DAILY_MAX_TIER else (" (#%d)" % order_num)
 
 	match st:
 		"available":
 			var lines: Array[String] = [
-				"Good to see you back by the fire, %s! I've got a fresh Daily Timber Order%s if your axe is sharp." % [GameState.player_name, cap_tag],
-				"Bring me %d %s and I'll pay you %d Gold plus +%d Woodcutting XP for the haul." % [qty, log_nm, gold_r, xp_r],
+				"Good to see you back by the fire, %s! My woodshed could use a fresh stack of timber if your axe is sharp." % GameState.player_name,
+				"Bring me %d %s and I'll pay you %d Gold for the haul." % [qty, log_nm, gold_r],
 			]
 			if wc_lvl < req_lvl:
-				lines.append("Heads up — you'll need a steadier swing before you can fell those trees (Woodcutting Lv.%d). You can still take the order now and work your way up to it!" % req_lvl)
+				lines.append("Fair warning — those trees are tougher than Birch. Keep sharpening your swing till you're strong enough to fell 'em, and bring the logs by whenever you're ready!")
 			var accept_cb := func():
 				var res := GameState.accept_garrick_daily()
 				if bool(res.get("ok", false)):
 					AudioManager.confirm()
 					_sync_garrick_head_marker()
-					hud.show_toast("Accepted Daily Timber Order: Gather %d %s for Old Garrick!" % [qty, log_nm])
+					hud.show_toast("Accepted Timber Order: Gather %d %s for Old Garrick!" % [qty, log_nm])
 			var btns: Array[Dictionary] = [
 				{
-					"label": "Accept Daily Order (%d %s)" % [qty, log_nm],
+					"label": "Accept Timber Order (%d %s)" % [qty, log_nm],
 					"color": Color(0.20, 0.46, 0.24),
 					"callback": accept_cb,
 				},
@@ -1781,15 +1790,15 @@ func _open_garrick_daily_dialogue() -> void:
 			hud.open_dialogue("Old Garrick", lines, portrait, btns)
 		"ready_turn_in":
 			var lines: Array[String] = [
-				"Well look at that stack of timber! You've got all %d %s right there in your pack, %s." % [qty, log_nm, GameState.player_name],
-				"Hand 'em over and I'll settle up: %d Gold and +%d Woodcutting XP!" % [gold_r, xp_r],
+				"Well look at that fine stack of timber! You've got all %d %s right there in your pack, %s." % [qty, log_nm, GameState.player_name],
+				"Drop 'em by the woodshed and I'll pay you fair for the haul!",
 			]
 			var deliver_cb := func():
 				var res := GameState.complete_garrick_daily()
 				if bool(res.get("ok", false)):
 					AudioManager.item_received()
 					_sync_garrick_head_marker()
-					hud.show_toast("Daily Complete! Delivered %d %s (+%d Woodcutting XP, +%d Gold)!" % [qty, log_nm, xp_r, gold_r])
+					hud.show_toast("Timber Order Complete! Delivered %d %s (+%d Woodcutting XP, +%d Gold)!" % [qty, log_nm, xp_r, gold_r])
 			var btns: Array[Dictionary] = [
 				{
 					"label": "Deliver %d %s (+%d XP, +%dg)" % [qty, log_nm, xp_r, gold_r],
@@ -1800,19 +1809,18 @@ func _open_garrick_daily_dialogue() -> void:
 			hud.open_dialogue("Old Garrick", lines, portrait, btns)
 		"in_progress":
 			var lines: Array[String] = [
-				"How's that timber order coming along, %s? You've got %d of the %d %s I asked for." % [GameState.player_name, have_q, qty, log_nm],
+				"How's that timber haul coming along, %s? Looks like you've got %d of the %d %s I asked for." % [GameState.player_name, have_q, qty, log_nm],
 			]
 			if wc_lvl < req_lvl:
-				lines.append("Remember, those trees take Woodcutting Lv.%d — keep chopping nearby timber to build your strength, then bring back the logs whenever you're ready!" % req_lvl)
+				lines.append("Take your time building your strength on easier trees first — those trunks won't go down easy until your swing is ready!")
 			else:
-				lines.append("Bring all %d %s back here once your pack is ready and I'll pay you %d Gold plus +%d Woodcutting XP!" % [qty, log_nm, gold_r, xp_r])
+				lines.append("Bring the rest on back whenever your pack's full and I'll settle up with you!")
 			hud.open_dialogue("Old Garrick", lines, portrait)
 		_:
 			var rem_txt := GameState.format_cooldown_hm(int(ds.get("cooldown_s", 0)))
-			var done_c := int(ds.get("completed_count", 0))
 			hud.open_dialogue("Old Garrick", [
 				"Good to see you back by the fire, %s! That hearth's been roaring warm ever since you brought in that birch." % GameState.player_name,
-				"My woodshed's stacked full for today (%d orders delivered so far). Swing back by in %s and I'll have a fresh timber order waiting for you!" % [done_c, rem_txt],
+				"My woodshed's stacked full for today. Swing back by in %s and I'll have another job waiting for you!" % rem_txt,
 			], portrait)
 
 func _face_interior_npc_toward_player(npc_id: String) -> void:
@@ -1841,8 +1849,37 @@ func _face_interior_npc_toward_player(npc_id: String) -> void:
 		return
 	var dx := player.global_position.x - n_node.position.x
 	var dz := player.global_position.z - n_node.position.z
-	sp.flip_h = false
-	sp.rotation_degrees.y = clampf(rad_to_deg(atan2(dx, maxf(dz, 0.35))) * 0.45, -24.0, 24.0)
+	var scaled_h: float = float(n_node.get_meta("scaled_h", 2.10 * _room_char_scale))
+	var tex_down: Texture2D = n_node.get_meta("dir_tex_down", null)
+	var tex_right: Texture2D = n_node.get_meta("dir_tex_right", null)
+	var tex_up: Texture2D = n_node.get_meta("dir_tex_up", null)
+
+	# True 4-directional mutual face-to-face turning whenever directional sprites exist!
+	var chosen_tex: Texture2D = tex_down
+	var flip_x := false
+	var use_yaw := true
+	if tex_right != null and absf(dx) > absf(dz) * 0.72:
+		chosen_tex = tex_right
+		flip_x = (dx < 0.0)
+		use_yaw = false
+	elif tex_up != null and dz < -0.25 and absf(dz) >= absf(dx) * 0.72:
+		chosen_tex = tex_up
+		flip_x = false
+		use_yaw = false
+	elif tex_down != null:
+		chosen_tex = tex_down
+		flip_x = false
+
+	if chosen_tex != null:
+		sp.texture = chosen_tex
+		sp.pixel_size = scaled_h / maxf(1.0, float(chosen_tex.get_height()))
+		sp.offset = Vector2(-float(chosen_tex.get_width()) * 0.5, 0.0)
+		var cmat := sp.material_override as ShaderMaterial
+		if cmat != null:
+			cmat.set_shader_parameter("sprite_tex", chosen_tex)
+	sp.flip_h = flip_x
+	sp.rotation_degrees.y = clampf(rad_to_deg(atan2(dx, maxf(dz, 0.35))) * 0.45, -24.0, 24.0) if use_yaw else 0.0
+	# Always turn the player cleanly face-to-face toward the NPC from ANY approach angle!
 	player.face_toward_xz(Vector2(n_node.position.x, n_node.position.z))
 
 func _complete_bonding(sp_id: String) -> void:

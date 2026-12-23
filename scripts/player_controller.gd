@@ -1465,14 +1465,26 @@ func _compute_npc_face_to_face_spot(npc_item: Dictionary, live_pos: Vector2) -> 
 	# Stationary front-facing NPCs (Bram, Claire, Talia, Rowan, interior NPCs) -> walk directly IN FRONT (+Z) so you look right into each other's eyes!
 	if not bool(npc_item.get("has_4dir", false)):
 		return live_pos + Vector2(0.0, 1.42)
-	# 4-directional roaming NPCs -> stand cleanly aligned on the nearest cardinal axis (East<->West or North<->South) so both lock straight onto each other!
-	var rel := Vector2(global_position.x, global_position.z) - live_pos
-	if absf(rel.x) >= absf(rel.y):
-		return live_pos + Vector2(-1.42 if rel.x < 0.0 else 1.42, 0.0)
-	elif rel.y < 0.0:
-		return live_pos + Vector2(0.0, -1.42)
-	else:
-		return live_pos + Vector2(0.0, 1.42)
+	# 4-directional NPCs -> pick the closest unobstructed cardinal axis (East<->West or North<->South) so both turn cleanly face-to-face!
+	var p_xz := Vector2(global_position.x, global_position.z)
+	var card_spots: Array[Vector2] = [
+		live_pos + Vector2(-1.42, 0.0),
+		live_pos + Vector2(1.42, 0.0),
+		live_pos + Vector2(0.0, 1.42),
+		live_pos + Vector2(0.0, -1.42),
+	]
+	var best_spot := live_pos + Vector2(0.0, 1.42)
+	var best_d := 99999.0
+	for cs in card_spots:
+		var ok := true
+		if pathfinder != null and pathfinder.has_method("is_walkable_xz") and not pathfinder.is_walkable_xz(cs.x, cs.y):
+			ok = false
+		if ok:
+			var d := p_xz.distance_to(cs)
+			if d < best_d:
+				best_d = d
+				best_spot = cs
+	return best_spot
 
 func _find_screen_clicked_npc(screen_pos: Vector2) -> Dictionary:
 	if _camera == null:

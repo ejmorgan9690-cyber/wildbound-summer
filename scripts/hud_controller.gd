@@ -2899,11 +2899,8 @@ func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 
 			var hdr := HBoxContainer.new()
 			cv.add_child(hdr)
-			var t_num := int(d.get("tier_num", 1))
-			var is_max := bool(d.get("is_max_cap", false))
-			var tier_str := "★ MAX TIER" if is_max else ("Order #%d / %d" % [t_num, GameState.GARRICK_DAILY_MAX_TIER])
 			var tl := Label.new()
-			tl.text = "%s   (%s)" % [str(d.get("title", "Daily Commission")), tier_str]
+			tl.text = str(d.get("title", "Daily Timber Commission"))
 			tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			tl.add_theme_font_size_override("font_size", 16)
 			tl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56) if dst != "locked" else Color(0.68, 0.62, 0.52))

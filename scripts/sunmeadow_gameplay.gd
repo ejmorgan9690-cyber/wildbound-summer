@@ -6263,18 +6263,30 @@ func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 		_set_npc_walk_frame(ag, d8, 1)
 	else:
 		var itex: Texture2D = ag["idle_tex"]
-		if itex != null:
+		var chosen_tex: Texture2D = itex
+		var flip_x := false
+		var use_yaw := true
+		var rtex: Texture2D = ag.get("dir_tex_right", null)
+		var utex: Texture2D = ag.get("dir_tex_up", null)
+		if rtex != null and absf(dx) > absf(dz) * 0.72:
+			chosen_tex = rtex
+			flip_x = (dx < 0.0)
+			use_yaw = false
+		elif utex != null and dz < -0.25 and absf(dz) >= absf(dx) * 0.72:
+			chosen_tex = utex
+			flip_x = false
+			use_yaw = false
+		if chosen_tex != null:
 			sp.region_enabled = false
-			sp.texture = itex
-			sp.pixel_size = float(ag["height"]) / maxf(1.0, float(itex.get_height()))
-			sp.offset = Vector2(-float(itex.get_width()) * 0.5, 0.0)
-			sp.flip_h = false
-			# Gently pivot stationary front-facing NPCs toward the player so they visibly turn to meet your gaze!
-			var yaw_deg := clampf(rad_to_deg(atan2(dx, maxf(dz, 0.35))) * 0.42, -22.0, 22.0)
+			sp.texture = chosen_tex
+			sp.pixel_size = float(ag["height"]) / maxf(1.0, float(chosen_tex.get_height()))
+			sp.offset = Vector2(-float(chosen_tex.get_width()) * 0.5, 0.0)
+			sp.flip_h = flip_x
+			var yaw_deg := clampf(rad_to_deg(atan2(dx, maxf(dz, 0.35))) * 0.42, -22.0, 22.0) if use_yaw else 0.0
 			sp.rotation_degrees.y = yaw_deg
 			var cmat := sp.material_override as ShaderMaterial
 			if cmat != null:
-				cmat.set_shader_parameter("sprite_tex", itex)
+				cmat.set_shader_parameter("sprite_tex", chosen_tex)
 
 func _update_pond_angler_routine(ag: Dictionary, delta: float, t: float) -> void:
 	var node: Node3D = ag["node"]
