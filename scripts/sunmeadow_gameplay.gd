@@ -4114,6 +4114,10 @@ func _update_barnaby_fishing_rig(t: float) -> void:
 			rmat.albedo_color.a = (1.0 - rc) * 0.58
 
 func _on_interactable_clicked(target: Dictionary) -> void:
+	if bool(target.get("is_quest_objective", false)) or str(target.get("kind", "")) in ["garrick_woodpile", "brass_reel_pickup"]:
+		_play_quest_objective_click_fx(target)
+		_on_quest_objective_clicked_hook(target)
+		return
 	if str(target.get("kind", "")) != "npc":
 		return
 	var tid: String = str(target.get("id", ""))
@@ -4185,6 +4189,94 @@ func _register_world_interactables() -> void:
 	# 6. Angler Barnaby's Lost Brass Fishing Reel (appears across the bridge once Barnaby gives his Rod Quest!)
 	_sync_brass_reel_quest_prop()
 
+func _on_quest_objective_clicked_hook(_target: Dictionary) -> void:
+	pass
+
+func _play_quest_objective_click_fx(target: Dictionary) -> void:
+	# Universal tactile lock-on feedback for ANY clickable world quest objective (chime + golden flash + expanding ripple + sparks!)
+	AudioManager.quest_objective_click()
+	var fx_pos := Vector3.ZERO
+	if target.has("fx_world_pos") and target["fx_world_pos"] is Vector3:
+		fx_pos = target["fx_world_pos"]
+	else:
+		var pxz: Vector2 = target.get("pos_xz", Vector2.ZERO)
+		fx_pos = Vector3(pxz.x, _sample_ground_y(pxz.x, pxz.y) + 0.22, pxz.y)
+	var is_upright := bool(target.get("fx_upright", false))
+
+	var fx_root := Node3D.new()
+	fx_root.name = "QuestObjectiveClickFX"
+	fx_root.position = fx_pos
+	add_child(fx_root)
+
+	# 1. Expanding white-gold confirmation ripple ring right off the clicked objective!
+	var rip_m := TorusMesh.new()
+	rip_m.inner_radius = 0.36
+	rip_m.outer_radius = 0.46
+	rip_m.rings = 24
+	rip_m.ring_segments = 10
+	var rip_mat := StandardMaterial3D.new()
+	rip_mat.albedo_color = Color(1.0, 0.97, 0.72, 0.95)
+	rip_mat.emission_enabled = true
+	rip_mat.emission = Color(1.0, 0.92, 0.45)
+	rip_mat.emission_energy_multiplier = 3.6
+	rip_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rip_mat.render_priority = 6
+	rip_m.material = rip_mat
+	var rip := MeshInstance3D.new()
+	rip.mesh = rip_m
+	if is_upright:
+		rip.rotation_degrees = Vector3(72.0, 0.0, 0.0)
+		rip.position = Vector3(0.0, 0.0, 0.08)
+	else:
+		rip.position = Vector3(0.0, 0.04, 0.0)
+	rip.scale = Vector3(0.85, 1.0, 0.85)
+	fx_root.add_child(rip)
+
+	# 2. Bright warm golden confirmation flash light illuminating the objective!
+	var flash_lt := OmniLight3D.new()
+	flash_lt.light_color = Color(1.0, 0.94, 0.56)
+	flash_lt.light_energy = 4.4
+	flash_lt.omni_range = 3.8
+	flash_lt.position = Vector3(0.0, 0.12, 0.45 if is_upright else 0.12)
+	flash_lt.shadow_enabled = false
+	fx_root.add_child(flash_lt)
+
+	# 3. Crisp burst of 12 bright golden sparks popping off the clicked objective!
+	var burst := CPUParticles3D.new()
+	burst.amount = 12
+	burst.lifetime = 0.52
+	burst.one_shot = true
+	burst.explosiveness = 0.92
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = 0.30
+	burst.direction = Vector3(0.0, 1.0, 0.25 if is_upright else 0.0).normalized()
+	burst.spread = 52.0
+	burst.initial_velocity_min = 1.15
+	burst.initial_velocity_max = 2.35
+	burst.gravity = Vector3(0.0, -2.4, 0.0)
+	var sm := SphereMesh.new(); sm.radius = 0.06; sm.height = 0.12
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(1.0, 0.98, 0.72, 1.0)
+	smat.emission_enabled = true
+	smat.emission = Color(1.0, 0.90, 0.36)
+	smat.emission_energy_multiplier = 3.2
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = smat
+	burst.mesh = sm
+	fx_root.add_child(burst)
+	burst.emitting = true
+
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(rip, "scale", Vector3(2.35, 1.0, 2.35), 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(rip_mat, "albedo_color:a", 0.0, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(flash_lt, "light_energy", 0.0, 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	get_tree().create_timer(0.68).timeout.connect(func():
+		if is_instance_valid(fx_root):
+			fx_root.queue_free()
+	)
+
 func _sync_brass_reel_quest_prop() -> void:
 	var should_show := bool(GameState.flags.get("barnaby_rod_quest_started", false)) and not bool(GameState.flags.get("found_brass_reel", false)) and not GameState.has_any_fishing_rod()
 	if not should_show:
@@ -4229,6 +4321,9 @@ func _sync_brass_reel_quest_prop() -> void:
 		player.interactables.append({
 			"kind": "brass_reel_pickup",
 			"id": "brass_reel_pickup",
+			"is_quest_objective": true,
+			"fx_world_pos": Vector3(rxz.x, ry + 0.18, rxz.y),
+			"fx_upright": false,
 			"label": "Pick up Gleaming Brass Fishing Reel",
 			"pos_xz": rxz,
 			"walk_xz": rxz + Vector2(0.0, 1.15),

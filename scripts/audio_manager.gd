@@ -957,6 +957,15 @@ func item_received() -> void:
 		])
 	)
 
+func quest_objective_click() -> void:
+	# Crisp, tactile two-note golden bell lock-on ping when clicking any world quest objective!
+	_play_cached_sfx("quest_objective_click", func():
+		return _build_tone_seq([
+			[783.99, 783.99, 0.065, 0.00, "harp", 0.34],
+			[1174.66, 1174.66, 0.14, 0.055, "sine", 0.36],
+		])
+	)
+
 # ==============================================================================
 # INTERNAL SFX SYNTHESIS ENGINE (16-bit PCM AudioStreamWAV)
 # ==============================================================================

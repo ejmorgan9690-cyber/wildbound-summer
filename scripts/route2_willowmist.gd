@@ -1733,6 +1733,7 @@ func _spawn_r2_world_vignettes() -> void:
 
 var _garrick_woodpile_fx: Node3D = null
 var _garrick_woodpile_ring: MeshInstance3D = null
+var _garrick_woodpile_click_pulse: float = 0.0
 var _garrick_door_marker: Sprite3D = null
 var _garrick_door_marker_base_y: float = 0.0
 
@@ -1832,6 +1833,9 @@ func _sync_garrick_woodpile_quest_prop() -> void:
 		if not exists:
 			player.interactables.append({
 				"kind": "garrick_woodpile",
+				"is_quest_objective": true,
+				"fx_world_pos": Vector3(wp_xz.x, wy + 1.66, wp_xz.y + 0.16),
+				"fx_upright": true,
 				"label": "Gather Seasoned Birch Logs (Quest)",
 				"pos_xz": wp_xz,
 				"pos_y": wy + 0.85,
@@ -1839,6 +1843,10 @@ func _sync_garrick_woodpile_quest_prop() -> void:
 				"ring_xz": wp_xz,
 				"click_radius": 1.35,
 			})
+
+func _on_quest_objective_clicked_hook(target: Dictionary) -> void:
+	if str(target.get("kind", "")) == "garrick_woodpile":
+		_garrick_woodpile_click_pulse = 1.0
 
 func _sync_garrick_cabin_door_marker() -> void:
 	if not is_inside_tree():
@@ -1873,8 +1881,18 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	var t := Time.get_ticks_msec() * 0.001
 	if _garrick_woodpile_ring != null and is_instance_valid(_garrick_woodpile_ring):
-		var s := 0.94 + 0.10 * sin(t * 3.8)
+		if _garrick_woodpile_click_pulse > 0.0:
+			_garrick_woodpile_click_pulse = maxf(0.0, _garrick_woodpile_click_pulse - delta * 2.4)
+		var locked_on := (player != null and str(player._pending_interact.get("kind", "")) == "garrick_woodpile")
+		var pop_bonus := sin(_garrick_woodpile_click_pulse * PI) * 0.42
+		var pulse_spd := 6.8 if locked_on else 3.8
+		var s := 0.94 + 0.10 * sin(t * pulse_spd) + pop_bonus
 		_garrick_woodpile_ring.scale = Vector3(s, 1.0, s)
-		_garrick_woodpile_ring.position.y = 0.04 * sin(t * 3.8)
+		_garrick_woodpile_ring.position.y = 0.04 * sin(t * pulse_spd)
+		var tm := _garrick_woodpile_ring.mesh as TorusMesh
+		if tm != null and tm.material is StandardMaterial3D:
+			var rmat := tm.material as StandardMaterial3D
+			var target_e := (4.8 if _garrick_woodpile_click_pulse > 0.05 else (3.3 if locked_on else 2.2))
+			rmat.emission_energy_multiplier = lerpf(rmat.emission_energy_multiplier, target_e, clampf(delta * 14.0, 0.0, 1.0))
 	if _garrick_door_marker != null and is_instance_valid(_garrick_door_marker) and _garrick_door_marker.visible:
 		_garrick_door_marker.position.y = _garrick_door_marker_base_y + sin(t * 3.4) * 0.12

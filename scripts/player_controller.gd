@@ -1001,8 +1001,9 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		if _door_ring != null:
 			_door_ring.visible = false
 
-		# For Old Garrick's Quest Woodpile: never spawn a second ground circle beside it — keep only the woodpile's own golden glow!
-		if clicked_kind == "garrick_woodpile":
+		# For World Quest Objectives (Old Garrick's woodpile, Barnaby's Brass Reel, future quest props):
+		# Hide the duplicate ground circle & let the universal golden ripple/flare on the objective confirm the click!
+		if clicked_kind == "garrick_woodpile" or bool(clicked_obj.get("is_quest_objective", false)):
 			if _target_ring != null:
 				_target_ring.visible = false
 			var p_xz_wp := Vector2(global_position.x, global_position.z)
