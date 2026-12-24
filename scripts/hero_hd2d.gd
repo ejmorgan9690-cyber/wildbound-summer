@@ -225,6 +225,16 @@ const PICKAXE_VISUAL_STYLES := {
 	"celestial_pickaxe":     {"glow": Color(0.92, 0.94, 1.00), "metal": 0.66, "gstr": 0.58, "fx": 6.0, "motes": 15, "orbit": 1, "light": 0.62},
 	"solara_apex_pickaxe":   {"glow": Color(1.00, 0.86, 0.32), "metal": 0.72, "gstr": 0.64, "fx": 7.0, "motes": 18, "orbit": 2, "light": 0.76},
 }
+const BOW_VISUAL_STYLES := {
+	"ashwood_shortbow":      {"glow": Color(0.76, 0.58, 0.36), "metal": 0.06, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"willow_hunting_bow":    {"glow": Color(0.62, 0.72, 0.44), "metal": 0.10, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"birch_recurve_bow":     {"glow": Color(0.86, 0.80, 0.66), "metal": 0.16, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"oak_longbow":           {"glow": Color(0.80, 0.58, 0.28), "metal": 0.22, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"pine_composite_bow":    {"glow": Color(0.64, 0.50, 0.34), "metal": 0.28, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"ironbark_warbow":       {"glow": Color(0.68, 0.36, 0.28), "metal": 0.36, "gstr": 0.00, "fx": 0.0, "motes": 0,  "orbit": 0, "light": 0.00},
+	"yew_greatbow":          {"glow": Color(0.96, 0.78, 0.28), "metal": 0.48, "gstr": 0.36, "fx": 3.0, "motes": 8,  "orbit": 0, "light": 0.28},
+	"solara_sovereign_bow":  {"glow": Color(0.36, 0.94, 1.00), "metal": 0.68, "gstr": 0.60, "fx": 7.0, "motes": 16, "orbit": 2, "light": 0.68},
+}
 const ROD_WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down.png", "frames": 6, "flip": false},
 	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_walk_down_right.png", "frames": 4, "flip": false},
@@ -286,11 +296,12 @@ var _preview_flat: bool = false
 
 var _dir8: String = "down"
 var _state: String = "Idle" # "Idle" | "Walk" | "Run" | "Sit" | "Fish" | "Chop"
-var _active_tool_kind: String = "" # "" | "fishing_rod" | "woodcutting_axe" | "harvesting_sickle" | "mining_pickaxe"
+var _active_tool_kind: String = "" # "" | "fishing_rod" | "woodcutting_axe" | "harvesting_sickle" | "mining_pickaxe" | "hunting_bow"
 var _active_rod_id: String = "reed_rod"
 var _active_axe_id: String = "flintstone_axe"
 var _active_sickle_id: String = "flint_sickle"
 var _active_pickaxe_id: String = "flint_pickaxe"
+var _active_bow_id: String = "ashwood_shortbow"
 var _is_fishing: bool = false
 var _fish_water_target: Vector3 = Vector3.ZERO
 var _is_chopping: bool = false
@@ -654,6 +665,8 @@ func _get_rod_style() -> Dictionary:
 		return SICKLE_VISUAL_STYLES.get(_active_sickle_id, SICKLE_VISUAL_STYLES["flint_sickle"])
 	if _is_chopping or _active_tool_kind == "woodcutting_axe":
 		return AXE_VISUAL_STYLES.get(_active_axe_id, AXE_VISUAL_STYLES["flintstone_axe"])
+	if _active_tool_kind == "hunting_bow" and not _is_fishing:
+		return BOW_VISUAL_STYLES.get(_active_bow_id, BOW_VISUAL_STYLES["ashwood_shortbow"])
 	return ROD_VISUAL_STYLES.get(_active_rod_id, ROD_VISUAL_STYLES["reed_rod"])
 
 func _apply_rod_style_uniforms() -> void:
@@ -674,6 +687,8 @@ func _apply_rod_style_uniforms() -> void:
 			tool_tex = _get_tex("res://assets/sprites/axes_hi/axe_hi-%s.png" % _active_axe_id)
 			if tool_tex == null:
 				tool_tex = _get_tex("res://assets/sprites/axe-%s.png" % _active_axe_id)
+		elif _active_tool_kind == "hunting_bow" and not _is_fishing:
+			tool_tex = _get_tex("res://assets/sprites/hunt-%s.png" % _active_bow_id)
 		else:
 			tool_tex = _get_tex("res://assets/sprites/rods_long/rod_long-%s.png" % _active_rod_id)
 			if tool_tex == null:
@@ -869,6 +884,13 @@ func set_active_pickaxe_id(pick_id: String) -> void:
 	var eff := pick_id if PICKAXE_VISUAL_STYLES.has(pick_id) else "flint_pickaxe"
 	if eff != _active_pickaxe_id:
 		_active_pickaxe_id = eff
+		_apply_rod_style_uniforms()
+		_update_rod_prestige_vfx(0.0)
+
+func set_active_bow_id(bow_id: String) -> void:
+	var eff := bow_id if BOW_VISUAL_STYLES.has(bow_id) else "ashwood_shortbow"
+	if eff != _active_bow_id:
+		_active_bow_id = eff
 		_apply_rod_style_uniforms()
 		_update_rod_prestige_vfx(0.0)
 
@@ -1282,8 +1304,9 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 		return
 	var is_pick_mode := _is_mining or (_active_tool_kind == "mining_pickaxe" and not _is_fishing and not _is_chopping and not _is_harvesting)
 	var is_sickle_mode := _is_harvesting or (_active_tool_kind == "harvesting_sickle" and not _is_fishing and not _is_chopping and not _is_mining)
-	var is_axe_mode := _is_chopping or is_sickle_mode or is_pick_mode or _state == "Chop" or (_active_tool_kind == "woodcutting_axe" and not _is_fishing)
-	var show_tool := (_is_fishing or _is_chopping or _is_harvesting or _is_mining or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe"]) and (_state != "Sit") and (not _preview_flat)
+	var is_bow_mode := (_active_tool_kind == "hunting_bow" and not _is_fishing and not _is_chopping and not _is_harvesting and not _is_mining)
+	var is_axe_mode := _is_chopping or is_sickle_mode or is_pick_mode or is_bow_mode or _state == "Chop" or (_active_tool_kind == "woodcutting_axe" and not _is_fishing)
+	var show_tool := (_is_fishing or _is_chopping or _is_harvesting or _is_mining or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe", "hunting_bow"]) and (_state != "Sit") and (not _preview_flat)
 	_tool_sprite.visible = show_tool
 	if _east_fist_sprite != null:
 		_east_fist_sprite.visible = false
@@ -1651,6 +1674,44 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 
 		if _rod_mat != null:
 			_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
+		if is_bow_mode:
+			# 8-Direction Backpack-Slung Hunting Bow (curved stave slung diagonally across backpack!)
+			var b_tex := _tool_sprite.texture
+			var tw_b := float(b_tex.get_width()) if b_tex != null else 128.0
+			var th_b := float(b_tex.get_height()) if b_tex != null else 128.0
+			var bow_scale := (512.0 / maxf(64.0, th_b)) * 0.36
+			if _active_bow_id in ["ironbark_warbow", "yew_greatbow"]:
+				bow_scale *= 1.06
+			elif _active_bow_id == "solara_sovereign_bow":
+				bow_scale *= 1.12
+			var bpos := Vector3(0.0, 1.24, 0.03)
+			var brot_y := 0.0
+			var brot_z := -34.0
+			var bis_left := false
+			match _dir8:
+				"up":
+					bpos = Vector3(0.01, 1.24, 0.032); brot_y = 0.0; brot_z = -34.0; bis_left = false
+				"up_right":
+					bpos = Vector3(-0.06, 1.28, 0.19); brot_y = -36.0; brot_z = -30.0; bis_left = false
+				"right":
+					bpos = Vector3(-0.235, 1.27, 0.026); brot_y = -66.0; brot_z = -18.0; bis_left = false
+				"down_right":
+					bpos = Vector3(-0.10, 1.26, -0.23); brot_y = 36.0; brot_z = 30.0; bis_left = true
+				"down":
+					bpos = Vector3(-0.01, 1.24, -0.030); brot_y = 0.0; brot_z = 34.0; bis_left = true
+				"down_left":
+					bpos = Vector3(0.04, 1.26, -0.23); brot_y = -40.0; brot_z = 30.0; bis_left = true
+				"left":
+					bpos = Vector3(0.240, 1.27, 0.018); brot_y = 66.0; brot_z = -18.0; bis_left = false
+				"up_left":
+					bpos = Vector3(0.06, 1.28, 0.19); brot_y = 36.0; brot_z = -30.0; bis_left = false
+			_tool_sprite.basis = Basis.IDENTITY
+			_tool_sprite.position = bpos
+			_tool_sprite.scale = Vector3.ONE * bow_scale
+			_tool_sprite.flip_h = bis_left
+			_tool_sprite.offset = Vector2(-tw_b * 0.5, -th_b * 0.5)
+			_tool_sprite.rotation_degrees = Vector3(0.0, brot_y, brot_z + sway_deg * (-asway_mult if bis_left else asway_mult))
+			return
 		_tool_sprite.basis = Basis.IDENTITY
 		_tool_sprite.position = apos
 		_tool_sprite.scale = Vector3.ONE * axe_scale

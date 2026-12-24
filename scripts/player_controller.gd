@@ -289,6 +289,8 @@ func _refresh_hero_visuals() -> void:
 		_hero_model.set_active_sickle_id(GameState.active_tool_id)
 	if _hero_model.has_method("set_active_pickaxe_id"):
 		_hero_model.set_active_pickaxe_id(GameState.active_tool_id)
+	if _hero_model.has_method("set_active_bow_id"):
+		_hero_model.set_active_bow_id(GameState.active_tool_id)
 	# Only clear inactive gathering poses here so GameState.state_changed during active
 	# chopping/harvesting/mining/fishing NEVER resets swing phase, target, or _harvest_is_tree!
 	if not is_fishing and _hero_model.has_method("set_fishing_pose"):
