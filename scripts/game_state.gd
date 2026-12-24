@@ -196,7 +196,9 @@ var active_food_buff: Dictionary = {}
 # Active Timed Kindling Hearth Warmth Buff (10-12m) & Herb Smoke Infusion (5m)
 var active_hearth_buff: Dictionary = {}
 var active_smoke_buff: Dictionary = {}
-# Hunting Skill State: Equipped Quiver Arrow, Persistent Deployed Field Traps & Personal Hunting Records
+# Hunting Skill State: Equipped Quiver Arrow, Persistent Deployed Field Traps, Hunter Vitality & Personal Hunting Records
+const HUNTER_MAX_VITALITY: int = 3
+var hunter_vitality: int = HUNTER_MAX_VITALITY
 var active_arrow_id: String = ""
 var active_traps: Array[Dictionary] = []
 var hunting_records: Dictionary = {}
@@ -3307,7 +3309,16 @@ func heal_party_full() -> void:
 		for ms in wk.get("moves", []):
 			if typeof(ms) == TYPE_DICTIONARY:
 				ms["uses"] = int(ms.get("max_uses", 30))
+	hunter_vitality = HUNTER_MAX_VITALITY
 	state_changed.emit()
+
+func restore_hunter_vitality(amount: int = HUNTER_MAX_VITALITY) -> int:
+	var before := hunter_vitality
+	hunter_vitality = clampi(hunter_vitality + amount, 0, HUNTER_MAX_VITALITY)
+	var gained := hunter_vitality - before
+	if gained > 0:
+		state_changed.emit()
+	return gained
 
 func mark_item_recent(item_id: String) -> void:
 	if item_id.is_empty():
@@ -5791,6 +5802,10 @@ func eat_cooked_food(item_id: String, target_party_idx: int = 0) -> Dictionary:
 			pp_recharged = restore_wildkin_move_uses(wk, pp_amt)
 			if pp_recharged > 0:
 				healed_any = true
+	var healed_hunter := 0
+	if heal_amt > 0 and hunter_vitality < HUNTER_MAX_VITALITY:
+		healed_hunter = restore_hunter_vitality(HUNTER_MAX_VITALITY)
+		healed_any = true
 	if not has_buff and not healed_any:
 		if party.is_empty():
 			return {"ok": false, "msg": "Bond with a Wildkin first to heal them with this meal (or sell it to Baker Talia)!"}
@@ -5806,6 +5821,8 @@ func eat_cooked_food(item_id: String, target_party_idx: int = 0) -> Dictionary:
 				parts.append("Healed %s (+%d HP)" % [target_name, healed_hp])
 			if pp_recharged > 0:
 				parts.append("Recharged %s's Move Uses!" % target_name)
+		if healed_hunter > 0:
+			parts.append("Hunter Vitality Restored!")
 	if has_buff:
 		var dur_s := float(meta.get("buff_dur_s", 300.0))
 		active_food_buff = {

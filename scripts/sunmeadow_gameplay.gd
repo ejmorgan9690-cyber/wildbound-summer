@@ -100,6 +100,12 @@ var _ambient_water_ripples: Array[Dictionary] = []
 var _woodland_fauna: Array[Dictionary] = [] # Natural wandering Rabbits & Deer on wilderness routes (8-Dir + Skittish Hunting AI!)
 var _hunting_trap_nodes: Dictionary = {} # trap_uid -> {root, lbl, interactable}
 var _hunting_target_fauna: Dictionary = {}
+var _hunting_track_prints: Array[Dictionary] = [] # Clean ground hoof/paw prints left by wounded wildlife
+var _hunt_hoof_tex: ImageTexture = null
+var _hunt_paw_tex: ImageTexture = null
+var _hunter_invuln_t: float = 0.0
+var _hunter_regen_t: float = 0.0
+var _hunter_knockout_active: bool = false
 var _tex_rabbit_8dir: Texture2D = null
 var _tex_deer_8dir: Texture2D = null
 var _tex_doe_8dir: Texture2D = null
@@ -5526,6 +5532,8 @@ func _process(delta: float) -> void:
 	_update_tall_grass_sway(delta, t)
 	_update_ambient_wildlife(delta, t)
 	_update_woodland_fauna(delta, t)
+	_update_hunting_track_prints(delta)
+	_update_hunter_vitality(delta)
 	_update_zone_hunting_trap_visuals(t)
 	_update_magical_tree_fx(t)
 	_update_micro_particles(delta)
@@ -10483,17 +10491,24 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 			holder.visible = false
 			if rt <= 0.0:
 				var pkey_r := _get_fauna_prey_id(f)
-				f["hunt_hp"] = int(GameState.HUNTING_PREY_DB.get(pkey_r, {}).get("hp", 20))
+				var max_h_r := int(GameState.HUNTING_PREY_DB.get(pkey_r, {}).get("hp", 20))
+				f["hunt_hp"] = max_h_r
+				f["max_hp"] = max_h_r
+				f["track_dist"] = 0.0
 				f["state"] = "idle" if str(f["species"]) == "rabbit" else "stand"
 				f["pos"] = f["home"]
 				holder.visible = true
+				_update_fauna_hp_bar(f)
 			continue
 		holder.visible = true
 		# Lazy-register each live animal as a clickable wild_prey target & keep its live XZ synced!
 		if not f.has("interactable") and player != null and is_instance_valid(player):
 			var pkey_i := _get_fauna_prey_id(f)
 			var pmeta_i: Dictionary = GameState.HUNTING_PREY_DB.get(pkey_i, {})
-			f["hunt_hp"] = int(pmeta_i.get("hp", 20))
+			var max_h_i := int(pmeta_i.get("hp", 20))
+			f["hunt_hp"] = max_h_i
+			f["max_hp"] = max_h_i
+			f["track_dist"] = 0.0
 			var inter_f := {
 				"kind": "wild_prey",
 				"id": str(f["id"]),
@@ -10554,7 +10569,8 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 					break
 
 		var dist_to_p := pos.distance_to(p_xz)
-		if triggered_predator or (dist_to_p < spook_r and (st != "flee" or (flee_cd <= 0.0 and dist_to_p < spook_r * 0.72))):
+		var is_charging_pred: bool = (st == "charge")
+		if not is_charging_pred and (triggered_predator or (dist_to_p < spook_r and (st != "flee" or (flee_cd <= 0.0 and dist_to_p < spook_r * 0.72)))):
 			var escape_dist := 18.0 if is_rabbit else (22.0 if (is_bear or is_boar) else (28.0 if is_wolf else (30.0 if d_var == "ghost_stag" else 26.0)))
 			var esc_tgt := _pick_safe_fauna_target(pos, home, escape_dist, threat_xz)
 			f["state"] = "flee"
@@ -10564,7 +10580,46 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 			f["flee_cd"] = 0.85
 			st = "flee"
 
-		if st == "hop" or st == "walk" or st == "flee":
+		if st == "charge":
+			# Aggressive wounded predator (Boar, Wolf, Bear) charging directly at the hunter!
+			var c_timer := float(f.get("charge_timer", 0.0)) - delta
+			f["charge_timer"] = c_timer
+			var atk_cd := maxf(0.0, float(f.get("attack_cd", 0.0)) - delta)
+			f["attack_cd"] = atk_cd
+			if _hunter_knockout_active or player == null or not is_instance_valid(player) or c_timer <= 0.0 or dist_to_p > 22.5:
+				# Hunter outran/kited the charge — predator breaks off into the woods!
+				var esc_c := _pick_safe_fauna_target(pos, home, 22.0, p_xz)
+				f["state"] = "flee"
+				_fauna_set_path(f, esc_c, p_xz)
+				f["home"] = esc_c
+				f["timer"] = 4.2
+				_update_fauna_hp_bar(f)
+			else:
+				var to_p := p_xz - pos
+				var d_p := to_p.length()
+				var dir_p := to_p / maxf(0.001, d_p)
+				var c_spd := 6.5 if is_bear else (6.9 if is_boar else 7.7)
+				if atk_cd > 1.15:
+					# Brief recoil pause right after landing a hit so hunter has room to kite
+					c_spd *= 0.25
+				var step_c := minf(maxf(0.0, d_p - 1.15), c_spd * delta)
+				pos += dir_p * step_c
+				f["pos"] = pos
+				var d8c := _fauna_dir8_from_vec(dir_p)
+				f["dir_row"] = int(d8c["row"])
+				f["facing_left"] = bool(d8c["flip"])
+				var wph_c := float(f["walk_phase"]) + delta * (11.5 if is_bear else 13.5)
+				f["walk_phase"] = wph_c
+				_fauna_apply_pose(f, "flee", int(wph_c) % 4)
+				# Leave clean ground hoof/paw tracking prints while charging
+				var td_c := float(f.get("track_dist", 0.0)) + step_c
+				if td_c >= 1.75:
+					td_c = 0.0
+					_spawn_hunting_track_print(pos, dir_p, sp_id)
+				f["track_dist"] = td_c
+				if d_p <= 1.72 and atk_cd <= 0.0 and _hunter_invuln_t <= 0.0:
+					_on_predator_strike_player(f)
+		elif st == "hop" or st == "walk" or st == "flee":
 			var wpath: Array = f.get("path", [])
 			while not wpath.is_empty() and pos.distance_to(wpath[0]) < 0.35:
 				wpath.remove_at(0)
@@ -10591,7 +10646,7 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 					var next_st := "idle" if is_rabbit else ("graze" if ((not is_bear and not is_wolf and not is_boar) and int(f.get("dir_row", 2)) == 2 and randf() < 0.55) else "stand")
 					f["state"] = next_st
 					f["timer"] = randf_range(2.4, 5.8) if is_rabbit else randf_range(3.8, 8.2)
-					_fauna_apply_pose(f, next_st, 0 if (is_rabbit or is_bear or is_wolf) else 1)
+					_fauna_apply_pose(f, next_st, 0 if (is_rabbit or is_bear or is_wolf or is_boar) else 1)
 			else:
 				var tgt: Vector2 = wpath[0]
 				var to_t := tgt - pos
@@ -10616,6 +10671,13 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 				f["walk_phase"] = wph
 				f["timer"] = float(f["timer"]) - delta
 				_fauna_apply_pose(f, st, int(wph) % 4)
+				# Leave clean dark-earth hoof/paw tracking prints behind wounded wildlife as they flee!
+				if int(f.get("hunt_hp", 999)) < int(f.get("max_hp", 999)):
+					var td := float(f.get("track_dist", 0.0)) + step
+					if td >= 1.75:
+						td = 0.0
+						_spawn_hunting_track_print(pos, dir, sp_id)
+					f["track_dist"] = td
 		else:
 			f["timer"] = float(f["timer"]) - delta
 			if float(f["timer"]) <= 0.0:
@@ -10632,7 +10694,7 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 						f["facing_left"] = (randf() < 0.5) if (nr >= 1 and nr <= 3) else false
 						f["timer"] = randf_range(2.0, 4.5)
 						_fauna_apply_pose(f, "idle", 0)
-				elif is_bear or is_wolf:
+				elif is_bear or is_wolf or is_boar:
 					if roll < 0.62:
 						f["state"] = "walk"
 						var btgt := _pick_safe_fauna_target(pos, home, float(f["roam_r"]))
@@ -11764,9 +11826,11 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 	var dmg := int(res["damage"])
 	var rem_hp := int(f.get("hunt_hp", 20)) - dmg
 	f["hunt_hp"] = rem_hp
+	_update_fauna_hp_bar(f)
 	if rem_hp <= 0:
 		f["state"] = "hunted"
 		f["respawn_t"] = 55.0
+		_update_fauna_hp_bar(f)
 		var holder: Node3D = f.get("node", null)
 		if holder != null and is_instance_valid(holder):
 			holder.visible = false
@@ -11775,12 +11839,323 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 		hud.show_toast("%s%s (+%d Hunting XP • %s)" % [crit_tag, str(aw["prey_name"]), int(aw["xp"]), str(aw["loot_txt"])])
 	else:
 		var defl_note := " (Need higher-tier arrows to pierce hide!)" if bool(res.get("deflected", false)) else ""
-		hud.show_toast("Hit %s for %d dmg (%d HP left)%s — it bolted!" % [str(res["prey_name"]), dmg, rem_hp, defl_note])
-		var esc2 := _pick_safe_fauna_target(f_xz, f["home"], 20.0, Vector2(player.global_position.x, player.global_position.z))
-		f["state"] = "flee"
-		_fauna_set_path(f, esc2, Vector2(player.global_position.x, player.global_position.z))
-		f["home"] = esc2
-		f["timer"] = 4.5
+		var sp_now := str(f.get("species", ""))
+		var p_xz_now := Vector2(player.global_position.x, player.global_position.z)
+		var shot_dist := p_xz_now.distance_to(f_xz)
+		# Predators (Boar, Wolf, Bear) can turn & CHARGE when wounded — closer shots trigger charges much more often!
+		var is_pred := sp_now in ["boar", "wolf", "bear"]
+		var charge_odds := 0.0
+		if is_pred:
+			if shot_dist <= 11.5:
+				charge_odds = 0.92
+			elif shot_dist <= 16.5:
+				charge_odds = 0.55 if (sp_now == "bear" or sp_now == "boar") else 0.45
+			else:
+				charge_odds = 0.18
+		if is_pred and (str(f.get("state", "")) == "charge" or randf() < charge_odds):
+			f["state"] = "charge"
+			f["charge_timer"] = 8.0
+			f["attack_cd"] = maxf(0.22, float(f.get("attack_cd", 0.0)))
+			f["track_dist"] = 0.0
+			_spawn_hunting_track_print(f_xz, (p_xz_now - f_xz).normalized(), sp_now)
+			_update_fauna_hp_bar(f)
+			AudioManager.encounter()
+			hud.show_toast("Hit %s for %d dmg (%d HP left)%s — IT'S CHARGING! Run back or shoot!" % [str(res["prey_name"]), dmg, rem_hp, defl_note])
+		else:
+			hud.show_toast("Hit %s for %d dmg (%d HP left)%s — follow its tracks!" % [str(res["prey_name"]), dmg, rem_hp, defl_note])
+			var esc2 := _pick_safe_fauna_target(f_xz, f["home"], 20.0, p_xz_now)
+			f["state"] = "flee"
+			f["track_dist"] = 0.0
+			_spawn_hunting_track_print(f_xz, (esc2 - f_xz).normalized(), sp_now)
+			_fauna_set_path(f, esc2, p_xz_now)
+			f["home"] = esc2
+			f["timer"] = 4.5
+			_update_fauna_hp_bar(f)
+
+func _get_fauna_bar_height(f: Dictionary) -> float:
+	var sp := str(f.get("species", "deer"))
+	if sp == "rabbit":
+		return 0.78
+	elif sp == "boar":
+		return 1.12
+	elif sp == "wolf":
+		return 1.24
+	elif sp == "bear":
+		return 1.76
+	elif str(f.get("variant", "")) == "ghost_stag":
+		return 1.96
+	return 1.68
+
+func _ensure_fauna_hp_bar(f: Dictionary) -> void:
+	if f.has("hp_bar_root") and is_instance_valid(f["hp_bar_root"]):
+		return
+	var holder: Node3D = f.get("node", null)
+	if holder == null or not is_instance_valid(holder):
+		return
+	var bar_root := Node3D.new()
+	bar_root.name = "HuntingHPBar"
+	bar_root.position = Vector3(0.0, _get_fauna_bar_height(f), 0.0)
+	bar_root.visible = false
+	holder.add_child(bar_root)
+
+	var bg_m := MeshInstance3D.new()
+	var bg_q := QuadMesh.new()
+	bg_q.size = Vector2(1.06, 0.16)
+	var bg_mat := StandardMaterial3D.new()
+	bg_mat.albedo_color = Color(0.10, 0.07, 0.06, 0.90)
+	bg_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bg_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	bg_mat.no_depth_test = true
+	bg_m.mesh = bg_q
+	bg_m.material_override = bg_mat
+	bg_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bar_root.add_child(bg_m)
+
+	var fill_m := MeshInstance3D.new()
+	var fill_q := QuadMesh.new()
+	fill_q.size = Vector2(0.98, 0.10)
+	var fill_mat := StandardMaterial3D.new()
+	fill_mat.albedo_color = Color(0.32, 0.86, 0.34, 0.98)
+	fill_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fill_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fill_mat.no_depth_test = true
+	fill_m.mesh = fill_q
+	fill_m.material_override = fill_mat
+	fill_m.position = Vector3(0.0, 0.0, 0.01)
+	fill_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bar_root.add_child(fill_m)
+
+	var alert_lbl := Label3D.new()
+	alert_lbl.text = "!"
+	alert_lbl.font_size = 56
+	alert_lbl.pixel_size = 0.0082
+	alert_lbl.modulate = Color(1.0, 0.24, 0.18, 1.0)
+	alert_lbl.outline_modulate = Color(0.16, 0.03, 0.03, 1.0)
+	alert_lbl.outline_size = 10
+	alert_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	alert_lbl.no_depth_test = true
+	alert_lbl.position = Vector3(0.0, 0.32, 0.0)
+	alert_lbl.visible = false
+	bar_root.add_child(alert_lbl)
+
+	f["hp_bar_root"] = bar_root
+	f["hp_fill_mesh"] = fill_m
+	f["hp_fill_mat"] = fill_mat
+	f["hp_alert_lbl"] = alert_lbl
+
+func _update_fauna_hp_bar(f: Dictionary) -> void:
+	var max_hp := maxi(1, int(f.get("max_hp", 20)))
+	var cur_hp := int(f.get("hunt_hp", max_hp))
+	var st := str(f.get("state", ""))
+	var should_show := (st != "hunted") and (cur_hp > 0) and (cur_hp < max_hp or st == "charge")
+	if not should_show:
+		if f.has("hp_bar_root") and is_instance_valid(f["hp_bar_root"]):
+			(f["hp_bar_root"] as Node3D).visible = false
+		return
+	_ensure_fauna_hp_bar(f)
+	var bar_root: Node3D = f.get("hp_bar_root", null)
+	if bar_root == null or not is_instance_valid(bar_root):
+		return
+	bar_root.visible = true
+	var ratio := clampf(float(cur_hp) / float(max_hp), 0.04, 1.0)
+	var fill_m: MeshInstance3D = f.get("hp_fill_mesh", null)
+	var fill_mat: StandardMaterial3D = f.get("hp_fill_mat", null)
+	if fill_m != null and is_instance_valid(fill_m):
+		fill_m.scale.x = ratio
+		fill_m.position.x = -(1.0 - ratio) * 0.49
+	if fill_mat != null:
+		if ratio > 0.55:
+			fill_mat.albedo_color = Color(0.32, 0.86, 0.36, 0.98)
+		elif ratio > 0.28:
+			fill_mat.albedo_color = Color(0.96, 0.74, 0.20, 0.98)
+		else:
+			fill_mat.albedo_color = Color(0.94, 0.24, 0.20, 0.98)
+	var alert_lbl: Label3D = f.get("hp_alert_lbl", null)
+	if alert_lbl != null and is_instance_valid(alert_lbl):
+		alert_lbl.visible = (st == "charge")
+
+func _get_pawprint_tex() -> ImageTexture:
+	if _hunt_paw_tex != null:
+		return _hunt_paw_tex
+	var w := 128
+	var h := 76
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.28, 0.18, 0.10, 0.0))
+	var paws: Array[Vector2] = [
+		Vector2(22.0, 26.0),
+		Vector2(52.0, 48.0),
+		Vector2(82.0, 25.0),
+		Vector2(108.0, 46.0),
+	]
+	for py in range(h):
+		for px in range(w):
+			var a := 0.0
+			for c: Vector2 in paws:
+				# Central heel pad
+				var mx := (float(px) - (c.x - 2.5)) / 5.4
+				var my := (float(py) - c.y) / 4.8
+				var md := sqrt(mx * mx + my * my)
+				if md < 1.0:
+					a = maxf(a, (1.0 - smoothstep(0.45, 1.0, md)) * 0.94)
+				# 4 distinct forward toe pads
+				for toff: Vector2 in [Vector2(4.5, -5.0), Vector2(6.8, -1.8), Vector2(6.8, 1.8), Vector2(4.5, 5.0)]:
+					var tx := (float(px) - (c.x + toff.x)) / 2.6
+					var ty := (float(py) - (c.y + toff.y)) / 2.2
+					var td := sqrt(tx * tx + ty * ty)
+					if td < 1.0:
+						a = maxf(a, (1.0 - smoothstep(0.42, 1.0, td)) * 0.92)
+				# Subtle pressed soil scuff around paw
+				var rx := (float(px) - c.x) / 11.0
+				var ry := (float(py) - c.y) / 9.2
+				var rd := sqrt(rx * rx + ry * ry)
+				if rd < 1.0:
+					a = maxf(a, (1.0 - smoothstep(0.32, 1.0, rd)) * 0.24)
+			if a > 0.01:
+				img.set_pixel(px, py, Color(1.0, 1.0, 1.0, clampf(a, 0.0, 1.0)))
+	_hunt_paw_tex = ImageTexture.create_from_image(img)
+	return _hunt_paw_tex
+
+func _spawn_hunting_track_print(pos_xz: Vector2, move_dir: Vector2, species: String) -> void:
+	if _hunting_track_prints.size() >= 64:
+		var old_d: Dictionary = _hunting_track_prints.pop_front()
+		var old_n: Node3D = old_d.get("node", null)
+		if old_n != null and is_instance_valid(old_n):
+			old_n.queue_free()
+	var is_hoof := (species == "deer" or species == "boar")
+	if is_hoof and _hunt_hoof_tex == null:
+		_hunt_hoof_tex = _get_deer_hoofprint_tex()
+	var tex: ImageTexture = _hunt_hoof_tex if is_hoof else _get_pawprint_tex()
+	var pm := PlaneMesh.new()
+	if species == "rabbit":
+		pm.size = Vector2(1.05, 0.62)
+	elif species == "bear":
+		pm.size = Vector2(2.20, 1.32)
+	elif species == "boar":
+		pm.size = Vector2(1.55, 0.92)
+	else:
+		pm.size = Vector2(1.85, 1.05)
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.albedo_color = Color(0.16, 0.10, 0.05, 0.62)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mi.material_override = mat
+	mi.position = Vector3(pos_xz.x, _sample_ground_y(pos_xz.x, pos_xz.y) + 0.032, pos_xz.y)
+	var yaw := atan2(-move_dir.y, move_dir.x)
+	mi.rotation.y = yaw
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	_hunting_track_prints.append({"node": mi, "mat": mat, "age": 0.0, "max_age": 28.0})
+
+func _update_hunting_track_prints(delta: float) -> void:
+	if _hunting_track_prints.is_empty():
+		return
+	for i in range(_hunting_track_prints.size() - 1, -1, -1):
+		var tr: Dictionary = _hunting_track_prints[i]
+		var age := float(tr.get("age", 0.0)) + delta
+		var max_a := float(tr.get("max_age", 28.0))
+		tr["age"] = age
+		var nd: Node3D = tr.get("node", null)
+		var mat: StandardMaterial3D = tr.get("mat", null)
+		if age >= max_a or nd == null or not is_instance_valid(nd):
+			if nd != null and is_instance_valid(nd):
+				nd.queue_free()
+			_hunting_track_prints.remove_at(i)
+		elif mat != null and age > max_a - 8.0:
+			var frac := clampf((max_a - age) / 8.0, 0.0, 1.0)
+			mat.albedo_color.a = 0.62 * frac
+
+func _on_predator_strike_player(f: Dictionary) -> void:
+	if _hunter_knockout_active or player == null or not is_instance_valid(player):
+		return
+	var sp := str(f.get("species", "boar"))
+	var prey_id := _get_fauna_prey_id(f)
+	var pred_name := str(GameState.HUNTING_PREY_DB.get(prey_id, {}).get("name", "Wild Predator"))
+	var heart_dmg := 2 if sp == "bear" else 1
+	GameState.hunter_vitality = maxi(0, GameState.hunter_vitality - heart_dmg)
+	_hunter_invuln_t = 1.85
+	_hunter_regen_t = 14.0
+	f["attack_cd"] = 1.95
+	AudioManager.hit(true, "impact")
+	if hud != null:
+		hud.flash_hunter_damage()
+	# Gentle knockback away from predator so you never get stuck overlapping
+	var f_xz: Vector2 = f["pos"]
+	var p_xz := Vector2(player.global_position.x, player.global_position.z)
+	var push_dir := (p_xz - f_xz).normalized()
+	if push_dir.length_squared() < 0.01:
+		push_dir = Vector2(0.0, 1.0)
+	var dest_xz := p_xz + push_dir * 1.45
+	if pathfinder == null or not pathfinder.has_method("is_river_water") or not pathfinder.is_river_water(dest_xz.x, dest_xz.y):
+		player.global_position.x = dest_xz.x
+		player.global_position.z = dest_xz.y
+	if GameState.hunter_vitality <= 0:
+		_trigger_hunter_knockout(pred_name)
+	else:
+		if hud != null:
+			hud.show_toast("%s struck you! (-%d Heart • %d/%d Vitality left — run back or eat cooked food!)" % [pred_name, heart_dmg, GameState.hunter_vitality, GameState.HUNTER_MAX_VITALITY])
+
+func _trigger_hunter_knockout(pred_name: String) -> void:
+	if _hunter_knockout_active:
+		return
+	_hunter_knockout_active = true
+	AudioManager.faint()
+	# Calm all charging predators cleanly
+	for f in _woodland_fauna:
+		if str(f.get("state", "")) == "charge":
+			f["state"] = "stand"
+			f["timer"] = 3.5
+			_update_fauna_hp_bar(f)
+	if player != null and is_instance_valid(player):
+		player.reset_navigation()
+		player.input_locked = true
+	var recover_cb := func():
+		GameState.hunter_vitality = GameState.HUNTER_MAX_VITALITY
+		_hunter_invuln_t = 2.0
+		_hunter_regen_t = 0.0
+		_hunter_knockout_active = false
+		if _is_sunmeadow_village():
+			if player != null and is_instance_valid(player):
+				player.global_position = Vector3(10.0, _sample_ground_y(10.0, -12.2), -12.2)
+				player.input_locked = false
+			AudioManager.heal()
+			if hud != null:
+				hud.show_toast("Recovered safely at Sunmeadow Sanctuary! All your gear & loot are intact.")
+		else:
+			_zone_transitioning = false
+			_transition_to_zone("sunmeadow_village", Vector3(10.0, 0.0, -12.2), "south")
+	if hud != null:
+		hud.play_hunter_knockout_fade(pred_name, recover_cb)
+	else:
+		recover_cb.call()
+
+func _update_hunter_vitality(delta: float) -> void:
+	if _hunter_invuln_t > 0.0:
+		_hunter_invuln_t = maxf(0.0, _hunter_invuln_t - delta)
+	var any_charging := false
+	for f in _woodland_fauna:
+		if str(f.get("state", "")) == "charge":
+			any_charging = true
+			break
+	if any_charging:
+		_hunter_regen_t = 14.0
+	elif GameState.hunter_vitality < GameState.HUNTER_MAX_VITALITY and not _hunter_knockout_active:
+		if _hunter_regen_t <= 0.0:
+			_hunter_regen_t = 14.0
+		_hunter_regen_t -= delta
+		if _hunter_regen_t <= 0.0:
+			GameState.restore_hunter_vitality(1)
+			AudioManager.heal()
+			_hunter_regen_t = 14.0 if GameState.hunter_vitality < GameState.HUNTER_MAX_VITALITY else 0.0
+	if hud != null and hud.has_method("update_hunter_vitality_ui"):
+		hud.update_hunter_vitality_ui(GameState.hunter_vitality, GameState.HUNTER_MAX_VITALITY, any_charging, _hunter_regen_t)
 
 func _on_place_trap_requested(trap_id: String, bait_id: String) -> void:
 	if player == null or not is_instance_valid(player):

@@ -709,6 +709,16 @@ var _hunt_aim_sub: Label = null
 var _hunt_aim_cursor: ColorRect = null
 var _hunt_aim_track: Control = null
 
+# Hunter Vitality 3-Heart Bar (Option B — Hidden unless a predator aggros or vitality < 3!)
+var _hunter_vit_panel: PanelContainer = null
+var _hunter_vit_hearts: Array[TextureRect] = []
+var _hunter_vit_status: Label = null
+var _hunter_vit_heart_full_tex: ImageTexture = null
+var _hunter_vit_heart_empty_tex: ImageTexture = null
+var _hunter_hit_flash: ColorRect = null
+var _hunter_ko_overlay: ColorRect = null
+var _hunter_ko_label: Label = null
+
 # Drag-and-Drop Wildkin Bond Team Reordering State
 var _party_cards: Array[Dictionary] = []
 var _party_drag_idx: int = -1
@@ -8043,3 +8053,151 @@ func close_hunting_aim_bar() -> void:
 	_hunt_aim_prey_uid = ""
 	if _hunt_aim_panel != null:
 		_hunt_aim_panel.visible = false
+
+func _make_hunter_heart_tex(filled: bool) -> ImageTexture:
+	const SZ := 28
+	var img := Image.create(SZ, SZ, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	for y in range(SZ):
+		for x in range(SZ):
+			# Classic crisp parametric heart curve centered in 28x28
+			var nx := (float(x) - 13.5) / 10.6
+			var ny := -(float(y) - 14.2) / 10.6
+			var a := nx * nx + ny * ny - 0.88
+			var val := a * a * a - nx * nx * ny * ny * ny
+			if val <= 0.0:
+				var edge := clampf(-val * 3.8, 0.0, 1.0)
+				if filled:
+					var spec := 1.0 if (nx < -0.10 and ny > 0.14 and (nx + 0.36) * (nx + 0.36) + (ny - 0.36) * (ny - 0.36) < 0.085) else 0.0
+					var col := Color(0.92, 0.18, 0.22, 1.0).lerp(Color(0.68, 0.09, 0.14, 1.0), clampf(-ny * 0.5 + 0.35, 0.0, 1.0))
+					if edge < 0.28:
+						col = Color(0.36, 0.05, 0.08, 1.0)
+					elif spec > 0.5:
+						col = Color(1.0, 0.78, 0.80, 1.0)
+					img.set_pixel(x, y, col)
+				else:
+					var col_e := Color(0.24, 0.18, 0.18, 0.88) if edge >= 0.28 else Color(0.56, 0.38, 0.34, 0.92)
+					img.set_pixel(x, y, col_e)
+	return ImageTexture.create_from_image(img)
+
+func _ensure_hunter_vitality_ui() -> void:
+	if _hunter_vit_panel != null:
+		return
+	_hunter_vit_heart_full_tex = _make_hunter_heart_tex(true)
+	_hunter_vit_heart_empty_tex = _make_hunter_heart_tex(false)
+
+	_hunter_vit_panel = PanelContainer.new()
+	_hunter_vit_panel.name = "HunterVitalityBar"
+	_hunter_vit_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hunter_vit_panel.offset_left = -146; _hunter_vit_panel.offset_right = 146
+	_hunter_vit_panel.offset_top = -54; _hunter_vit_panel.offset_bottom = -12
+	_hunter_vit_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := _make_panel_style(Color(0.14, 0.10, 0.09, 0.94), Color(0.92, 0.36, 0.32), 11, 2)
+	sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 5; sb.content_margin_bottom = 5
+	_hunter_vit_panel.add_theme_stylebox_override("panel", sb)
+	_hunter_vit_panel.visible = false
+	add_child(_hunter_vit_panel)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	_hunter_vit_panel.add_child(row)
+
+	var title_l := Label.new()
+	title_l.text = "VITALITY"
+	title_l.add_theme_font_size_override("font_size", 11)
+	title_l.add_theme_color_override("font_color", Color(0.98, 0.84, 0.56))
+	row.add_child(title_l)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 4)
+	row.add_child(hbox)
+	_hunter_vit_hearts.clear()
+	for _i in range(GameState.HUNTER_MAX_VITALITY):
+		var tr := TextureRect.new()
+		tr.custom_minimum_size = Vector2(22, 22)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture = _hunter_vit_heart_full_tex
+		hbox.add_child(tr)
+		_hunter_vit_hearts.append(tr)
+
+	_hunter_vit_status = Label.new()
+	_hunter_vit_status.text = ""
+	_hunter_vit_status.add_theme_font_size_override("font_size", 11)
+	_hunter_vit_status.add_theme_color_override("font_color", Color(1.0, 0.54, 0.44))
+	row.add_child(_hunter_vit_status)
+
+	_hunter_hit_flash = ColorRect.new()
+	_hunter_hit_flash.name = "HunterHitFlash"
+	_hunter_hit_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hunter_hit_flash.color = Color(0.86, 0.10, 0.08, 0.0)
+	_hunter_hit_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hunter_hit_flash)
+
+	_hunter_ko_overlay = ColorRect.new()
+	_hunter_ko_overlay.name = "HunterRecoveryOverlay"
+	_hunter_ko_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hunter_ko_overlay.color = Color(0.05, 0.04, 0.06, 0.0)
+	_hunter_ko_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hunter_ko_overlay.visible = false
+	add_child(_hunter_ko_overlay)
+
+	_hunter_ko_label = Label.new()
+	_hunter_ko_label.set_anchors_preset(Control.PRESET_CENTER)
+	_hunter_ko_label.offset_left = -280; _hunter_ko_label.offset_right = 280
+	_hunter_ko_label.offset_top = -44; _hunter_ko_label.offset_bottom = 44
+	_hunter_ko_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hunter_ko_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hunter_ko_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_hunter_ko_label.add_theme_font_size_override("font_size", 22)
+	_hunter_ko_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78))
+	_hunter_ko_overlay.add_child(_hunter_ko_label)
+
+func update_hunter_vitality_ui(cur_hearts: int, max_hearts: int, predator_charging: bool, regen_left_s: float = -1.0) -> void:
+	_ensure_hunter_vitality_ui()
+	var should_show := predator_charging or cur_hearts < max_hearts
+	if _battle_active or (_cutscene_overlay != null and _cutscene_overlay.visible):
+		should_show = false
+	_hunter_vit_panel.visible = should_show
+	if not should_show:
+		return
+	for i in range(_hunter_vit_hearts.size()):
+		_hunter_vit_hearts[i].texture = _hunter_vit_heart_full_tex if i < cur_hearts else _hunter_vit_heart_empty_tex
+	var sb := _hunter_vit_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb != null:
+		sb.border_color = Color(1.0, 0.30, 0.24) if predator_charging else Color(0.86, 0.70, 0.36)
+	if predator_charging:
+		_hunter_vit_status.text = "CHARGING!"
+		_hunter_vit_status.add_theme_color_override("font_color", Color(1.0, 0.44, 0.36))
+	elif cur_hearts < max_hearts and regen_left_s > 0.0:
+		_hunter_vit_status.text = "+1 in %ds" % int(ceil(regen_left_s))
+		_hunter_vit_status.add_theme_color_override("font_color", Color(0.68, 0.94, 0.66))
+	else:
+		_hunter_vit_status.text = "SAFE"
+		_hunter_vit_status.add_theme_color_override("font_color", Color(0.88, 0.86, 0.72))
+
+func flash_hunter_damage() -> void:
+	_ensure_hunter_vitality_ui()
+	_hunter_hit_flash.color.a = 0.34
+	var tw := create_tween()
+	tw.tween_property(_hunter_hit_flash, "color:a", 0.0, 0.36)
+
+func play_hunter_knockout_fade(predator_name: String, on_recover: Callable) -> void:
+	_ensure_hunter_vitality_ui()
+	close_hunting_aim_bar()
+	_hunter_ko_label.text = "Knocked winded by %s!\nRetreating safely to Sunmeadow Sanctuary..." % predator_name
+	_hunter_ko_overlay.color.a = 0.0
+	_hunter_ko_overlay.visible = true
+	var tw := create_tween()
+	tw.tween_property(_hunter_ko_overlay, "color:a", 0.92, 0.45)
+	tw.tween_interval(0.95)
+	tw.tween_callback(func():
+		if on_recover.is_valid():
+			on_recover.call()
+	)
+	tw.tween_property(_hunter_ko_overlay, "color:a", 0.0, 0.45)
+	tw.tween_callback(func():
+		if is_instance_valid(_hunter_ko_overlay):
+			_hunter_ko_overlay.visible = false
+	)
