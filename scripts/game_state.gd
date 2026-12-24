@@ -189,9 +189,18 @@ var skills: Dictionary = {
 	"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": false},
 	"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": false},
 	"kindling": {"name": "Kindling", "level": 1, "xp": 0, "unlocked": false},
+	"hunting": {"name": "Hunting", "level": 1, "xp": 0, "unlocked": false},
 }
 # Active Timed Culinary Buff from eating a cooked buff meal/tea/stew (e.g., Silvermint Tea, Glowcap Broth)
 var active_food_buff: Dictionary = {}
+# Active Timed Kindling Hearth Warmth Buff (10-12m) & Herb Smoke Infusion (5m)
+var active_hearth_buff: Dictionary = {}
+var active_smoke_buff: Dictionary = {}
+# Hunting Skill State: Equipped Quiver Arrow, Persistent Deployed Field Traps & Personal Hunting Records
+var active_arrow_id: String = ""
+var active_traps: Array[Dictionary] = []
+var hunting_records: Dictionary = {}
+var _trap_uid_seq: int = 1
 
 # Story & Quests
 var flags: Dictionary = {
@@ -2357,6 +2366,76 @@ const CAMPFIRE_FUEL_DB: Dictionary = {
 	"aetherwood_logs": {"id": "aetherwood_logs", "name": "Ancient Aetherwood Flame", "min_level": 80, "burn_s": 320.0, "cook_bonus": 0.18, "speed_mult": 1.38, "light_xp": 210, "stoke_xp": 158, "stoke_s": 2.25, "flame_col": Color(0.32, 0.94, 0.98)},
 }
 
+# Kindling Pillar 2: Hearth Warmth Bonfire Buffs (10-12 min duration when resting or stoking a lit fire!)
+const HEARTH_WARMTH_DB: Dictionary = {
+	"birch_logs":      {"id": "birch_logs",      "name": "Cozy Embers",           "dur_s": 600.0, "buff_type": "camp_rest",    "buff_val": 0.15, "desc": "Warm firelight restores party HP & steady spirit (+15% rest recovery)."},
+	"oak_logs":        {"id": "oak_logs",        "name": "Trailblazer Warmth",    "dur_s": 600.0, "buff_type": "skill_xp",     "buff_val": 0.05, "desc": "+5% Skill XP across all gathering & crafting skills (10m)."},
+	"pine_logs":       {"id": "pine_logs",       "name": "Clear Skies Hearth",    "dur_s": 600.0, "buff_type": "battle_xp",    "buff_val": 0.06, "desc": "+6% Wildkin Battle XP & shrugs off rain gloom (10m)."},
+	"willow_logs":     {"id": "willow_logs",     "name": "Soothing Mist",         "dur_s": 600.0, "buff_type": "post_heal",    "buff_val": 0.08, "desc": "Restores 8% HP to your party after every battle (10m)."},
+	"ironbark_logs":   {"id": "ironbark_logs",   "name": "Forgefire Guard",       "dur_s": 600.0, "buff_type": "battle_def",   "buff_val": 0.06, "desc": "+6% Wildkin DEF & RES in battle (10m)."},
+	"yew_logs":        {"id": "yew_logs",        "name": "Golden Canopy Aura",    "dur_s": 600.0, "buff_type": "gather_rare",  "buff_val": 0.10, "desc": "+10% Gathering Skill XP & +5% rare find odds (10m)."},
+	"aetherwood_logs": {"id": "aetherwood_logs", "name": "Solara Flame Blessing", "dur_s": 720.0, "buff_type": "solara_flame", "buff_val": 0.08, "desc": "+8% Battle & Skill XP + subtle Rare Wildkin resonance (12m)."},
+}
+
+# Kindling Pillar 3: Aromatic Herb Smoke Infusions (toss herbs onto a lit campfire!)
+const KINDLING_SMOKE_DB: Dictionary = {
+	"ward_smoke":    {"id": "ward_smoke",    "name": "Ward Smoke",    "min_level": 15, "dur_s": 300.0, "xp": 34, "herbs": ["silvermint_leaf", "sunberries"], "herb_qty": 1, "desc": "Calms weak common wild encounters for 5m so you can travel peacefully."},
+	"ember_incense": {"id": "ember_incense", "name": "Ember Incense", "min_level": 30, "dur_s": 300.0, "xp": 58, "herbs": ["golden_lavender", "sunberries"], "herb_qty": 1, "desc": "Fragrant ember smoke gently attracts Ember & rarer Wildkin for 5m."},
+}
+
+# ==============================================================================
+# HUNTING SKILL SYSTEM (Lv. 1 -> Lv. 99): BOWS, ARROWS, TRAPS, BAITS & WILD PREY
+# ==============================================================================
+const HUNTING_BOW_TIERS: Array[Dictionary] = [
+	{"id": "ashwood_shortbow",    "name": "Ashwood Shortbow",    "tier": 1, "min_level": 1,  "price": 0,     "power": 12, "range_m": 13.5, "aim_bonus": 0.00, "crit": 0.08, "accent": Color(0.68, 0.52, 0.34)},
+	{"id": "willow_hunting_bow",  "name": "Willow Hunting Bow",  "tier": 2, "min_level": 10, "price": 240,   "power": 18, "range_m": 14.5, "aim_bonus": 0.05, "crit": 0.12, "accent": Color(0.58, 0.66, 0.44)},
+	{"id": "birch_recurve_bow",   "name": "Birch Recurve Bow",   "tier": 3, "min_level": 20, "price": 780,   "power": 26, "range_m": 15.5, "aim_bonus": 0.10, "crit": 0.16, "accent": Color(0.84, 0.78, 0.64)},
+	{"id": "oak_longbow",         "name": "Sunmeadow Oak Longbow","tier": 4,"min_level": 30, "price": 1850,  "power": 35, "range_m": 16.5, "aim_bonus": 0.15, "crit": 0.20, "accent": Color(0.76, 0.56, 0.28)},
+	{"id": "pine_composite_bow",  "name": "Pine Composite Bow",  "tier": 5, "min_level": 40, "price": 3600,  "power": 46, "range_m": 17.5, "aim_bonus": 0.20, "crit": 0.24, "accent": Color(0.60, 0.46, 0.30)},
+	{"id": "ironbark_warbow",     "name": "Ironbark Warbow",     "tier": 6, "min_level": 50, "price": 6800,  "power": 60, "range_m": 18.5, "aim_bonus": 0.25, "crit": 0.28, "accent": Color(0.58, 0.30, 0.24)},
+	{"id": "yew_greatbow",        "name": "Golden Yew Greatbow", "tier": 7, "min_level": 65, "price": 14500, "power": 78, "range_m": 20.0, "aim_bonus": 0.32, "crit": 0.34, "accent": Color(0.92, 0.74, 0.26)},
+	{"id": "solara_sovereign_bow","name": "Solara Sovereign Bow","tier": 8, "min_level": 80, "price": 32000, "power": 98, "range_m": 22.0, "aim_bonus": 0.40, "crit": 0.42, "accent": Color(0.36, 0.92, 0.96)},
+]
+
+const HUNTING_ARROW_TIERS: Array[Dictionary] = [
+	{"id": "flint_arrows",          "name": "Flint Arrows",          "tier": 1, "min_level": 1,  "price": 2,  "power": 8,  "pierce": 1},
+	{"id": "copperhead_arrows",     "name": "Copperhead Arrows",     "tier": 2, "min_level": 10, "price": 5,  "power": 14, "pierce": 2},
+	{"id": "bronze_bodkin_arrows",  "name": "Bronze Bodkin Arrows",  "tier": 3, "min_level": 20, "price": 10, "power": 22, "pierce": 3},
+	{"id": "iron_broadhead_arrows", "name": "Iron Broadhead Arrows", "tier": 4, "min_level": 30, "price": 18, "power": 32, "pierce": 4},
+	{"id": "steel_barbed_arrows",   "name": "Steel Barbed Arrows",   "tier": 5, "min_level": 45, "price": 32, "power": 46, "pierce": 5},
+	{"id": "mythril_piercer_arrows","name": "Mythril Piercer Arrows","tier": 6, "min_level": 60, "price": 56, "power": 64, "pierce": 6},
+	{"id": "solara_sunfire_arrows", "name": "Solara Sunfire Arrows", "tier": 7, "min_level": 75, "price": 95, "power": 84, "pierce": 7},
+]
+
+const HUNTING_TRAP_TIERS: Array[Dictionary] = [
+	{"id": "twig_snare",           "name": "Twig Snare",           "tier": 1, "min_level": 8,  "price": 35,   "targets": ["rabbit"],      "catch_s": 45.0, "base_rate": 0.72, "xp": 38,  "pristine_bonus": 0.00, "preferred_diet": "herb"},
+	{"id": "woven_box_trap",       "name": "Woven Box Trap",       "tier": 2, "min_level": 18, "price": 110,  "targets": ["rabbit"],      "catch_s": 40.0, "base_rate": 0.88, "xp": 62,  "pristine_bonus": 0.25, "preferred_diet": "herb"},
+	{"id": "cord_trail_snare",     "name": "Cord Trail Snare",     "tier": 3, "min_level": 32, "price": 340,  "targets": ["doe", "buck"], "catch_s": 65.0, "base_rate": 0.76, "xp": 118, "pristine_bonus": 0.15, "preferred_diet": "fruit"},
+	{"id": "ironjaw_wolf_snare",   "name": "Ironjaw Wolf Snare",   "tier": 4, "min_level": 48, "price": 860,  "targets": ["wolf"],        "catch_s": 75.0, "base_rate": 0.74, "xp": 185, "pristine_bonus": 0.15, "preferred_diet": "meat"},
+	{"id": "reinforced_bear_cage", "name": "Reinforced Bear Cage", "tier": 5, "min_level": 62, "price": 1950, "targets": ["bear"],        "catch_s": 90.0, "base_rate": 0.78, "xp": 290, "pristine_bonus": 0.25, "preferred_diet": "fish_meat"},
+]
+
+const HUNTING_BAIT_DB: Dictionary = {
+	"sunberries":       {"id": "sunberries",       "diet": "herb",      "rate_bonus": 0.12, "speed_mult": 1.10},
+	"crisp_sunapple":   {"id": "crisp_sunapple",   "diet": "fruit",     "rate_bonus": 0.18, "speed_mult": 1.15},
+	"blossom_peach":    {"id": "blossom_peach",    "diet": "fruit",     "rate_bonus": 0.24, "speed_mult": 1.22},
+	"silvermint_leaf":  {"id": "silvermint_leaf",  "diet": "herb",      "rate_bonus": 0.16, "speed_mult": 1.15},
+	"brook_perch":      {"id": "brook_perch",      "diet": "fish_meat", "rate_bonus": 0.16, "speed_mult": 1.12},
+	"silver_trout":     {"id": "silver_trout",     "diet": "fish_meat", "rate_bonus": 0.20, "speed_mult": 1.18},
+	"crimson_salmon":   {"id": "crimson_salmon",   "diet": "fish_meat", "rate_bonus": 0.28, "speed_mult": 1.28},
+	"raw_rabbit":       {"id": "raw_rabbit",       "diet": "meat",      "rate_bonus": 0.18, "speed_mult": 1.15},
+	"raw_venison":      {"id": "raw_venison",      "diet": "meat",      "rate_bonus": 0.24, "speed_mult": 1.24},
+}
+
+const HUNTING_PREY_DB: Dictionary = {
+	"rabbit":     {"id": "rabbit",     "name": "Meadow Rabbit",       "min_level": 1,  "hp": 18,  "armor": 1, "xp": 32,  "meat": "raw_rabbit",      "pelt": "rabbit_pelt",     "trophy": ""},
+	"doe":        {"id": "doe",        "name": "Woodland Doe",        "min_level": 12, "hp": 36,  "armor": 2, "xp": 74,  "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": ""},
+	"buck":       {"id": "buck",       "name": "Antlered Stag",       "min_level": 22, "hp": 54,  "armor": 3, "xp": 120, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "stag_antlers"},
+	"ghost_stag": {"id": "ghost_stag", "name": "Royal Crowned Stag",  "min_level": 40, "hp": 112, "armor": 5, "xp": 360, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "royal_crown_antlers"},
+	"wolf":       {"id": "wolf",       "name": "Wild Gray Wolf",      "min_level": 34, "hp": 76,  "armor": 4, "xp": 168, "meat": "raw_wolf_haunch", "pelt": "sturdy_wolf_pelt","trophy": ""},
+	"bear":       {"id": "bear",       "name": "Wild Brown Bear",     "min_level": 48, "hp": 126, "armor": 5, "xp": 255, "meat": "raw_bear_steak",  "pelt": "thick_bear_hide", "trophy": ""},
+}
+
 const COOKING_RECIPES: Array[Dictionary] = [
 	{"id": "cooked_minnow_skewer",    "name": "Pan-Seared Minnow Skewer",   "category": "fish", "min_level": 1,  "no_burn_level": 18, "xp": 28,  "cook_s": 1.65, "ingredients": {"sunmeadow_minnow": 1}, "summary": "Holdable Auto-Heal (+25 HP at ≤50% HP) or Use on any Wildkin • 7 G"},
 	{"id": "cooked_sunberry_jam",     "name": "Sunberry Campfire Jam",      "category": "buff", "min_level": 5,  "no_burn_level": 22, "xp": 36,  "cook_s": 1.75, "ingredients": {"sunberries": 2}, "summary": "Holdable Auto-Heal (+35 HP at ≤50% HP) or Use on any Wildkin • 16 G"},
@@ -2374,6 +2453,11 @@ const COOKING_RECIPES: Array[Dictionary] = [
 	{"id": "cooked_starberry_tart",   "name": "Starberry Blossom Tart",     "category": "buff", "min_level": 72, "no_burn_level": 90, "xp": 275, "cook_s": 2.40, "ingredients": {"starberry": 1, "blossom_peach": 1}, "summary": "Turn Meal: Full Heal on any Wildkin + BUFF (6m): +12% Gathering XP • 190 G"},
 	{"id": "cooked_cedar_salmon",     "name": "Cedar-Planked Salmon",       "category": "fish", "min_level": 76, "no_burn_level": 93, "xp": 285, "cook_s": 2.45, "ingredients": {"crimson_salmon": 1}, "summary": "Turn Meal: Restores 240 HP to any chosen Wildkin • 130 G"},
 	{"id": "cooked_sturgeon_feast",   "name": "Royal Solara Sturgeon Feast","category": "fish", "min_level": 90, "no_burn_level": 99, "xp": 440, "cook_s": 2.60, "ingredients": {"solara_sturgeon": 1, "aetherbloom_petal": 1}, "summary": "Turn Feast: Full Party Heal + BUFF (8m): +15% ALL Gathering Skills • 310 G"},
+	# Hunting Game Meat Campfire Recipes!
+	{"id": "cooked_roast_rabbit",     "name": "Campfire Roast Rabbit",     "category": "buff", "min_level": 6,  "no_burn_level": 24, "xp": 42,  "cook_s": 1.80, "ingredients": {"raw_rabbit": 1}, "summary": "Holdable Auto-Heal (+42 HP at ≤50% HP) or Use on any Wildkin • 16 G"},
+	{"id": "cooked_venison_roast",    "name": "Herb-Crusted Venison",      "category": "buff", "min_level": 20, "no_burn_level": 40, "xp": 82,  "cook_s": 2.00, "ingredients": {"raw_venison": 1}, "summary": "Turn Meal: +82 HP to any Wildkin + BUFF (5m): +10% Hunting Aim & Traps • 38 G"},
+	{"id": "cooked_wolf_jerky",       "name": "Smoked Trail Jerky",        "category": "buff", "min_level": 38, "no_burn_level": 58, "xp": 128, "cook_s": 2.15, "ingredients": {"raw_wolf_haunch": 1}, "summary": "Holdable Auto-Heal (+115 HP at ≤50% HP) or Use on any Wildkin • 56 G"},
+	{"id": "cooked_bear_steak",       "name": "Hearty Bear Hearth Steak",  "category": "buff", "min_level": 54, "no_burn_level": 76, "xp": 195, "cook_s": 2.30, "ingredients": {"raw_bear_steak": 1}, "summary": "Turn Meal: +185 HP to any Wildkin + BUFF (6m): +10% All Gathering XP • 94 G"},
 ]
 
 const ITEMS_DB: Dictionary = {
@@ -2538,13 +2622,54 @@ const ITEMS_DB: Dictionary = {
 	"cooked_cedar_salmon":     {"name": "Cedar-Planked Salmon",        "desc": "Turn Meal: Smoky cedar-roasted crimson salmon restoring 240 HP to any chosen Wildkin.", "price": 260, "sell": 130, "kind": "food", "cooked_food": true, "heal": 240},
 	"cooked_sturgeon_feast":   {"name": "Royal Solara Sturgeon Feast", "desc": "Turn Feast: Full Party Heal + Grants +15% ALL Gathering Skills & XP for 8 minutes!", "price": 620, "sell": 310, "kind": "food", "cooked_food": true, "heal": 999, "full_party_heal": true, "buff_type": "all_gather", "buff_val": 0.15, "buff_dur_s": 480.0, "buff_label": "+15% ALL Gathering & XP"},
 	"burnt_dish":              {"name": "Charred Skillet Scrap",       "desc": "Left over the coals a little too long! Still worth 1 G to scrap.", "price": 2, "sell": 1, "kind": "food", "cooked_food": true},
+	# Kindling Charcoal Byproduct
+	"seasoned_charcoal":       {"name": "Seasoned Charcoal",           "desc": "Dense hearth charcoal left behind by stoking Oak or higher timber. Used in future forging & crafting!", "price": 28, "sell": 14, "kind": "material"},
+	# Hunting Bows (8 Progressive Hunting Tools — Slot 5 on Tool Belt!)
+	"ashwood_shortbow":        {"name": "Ashwood Shortbow",            "desc": "Tier 1 Bow (Lv. 1) — Starter hunting bow. Power 12 • Range 13.5m • +8% Clean Crit.", "price": 0,     "sell": 0, "kind": "tool", "tool_kind": "hunting_bow", "min_hunting_level": 1,  "unique_tool": true},
+	"willow_hunting_bow":      {"name": "Willow Hunting Bow",          "desc": "Tier 2 Bow (Lv. 10) — Supple draw. Power 18 • Range 14.5m • +5% Aim • +12% Crit.", "price": 240,   "sell": 0, "kind": "tool", "tool_kind": "hunting_bow", "min_hunting_level": 10, "unique_tool": true},
+	"birch_recurve_bow":       {"name": "Birch Recurve Bow",           "desc": "Tier 3 Bow (Lv. 20) — Crisp recurve limbs. Power 26 • Range 15.5m • +10% Aim • +16% Crit.", "price": 780,   "sell": 0, "kind": "tool", "tool_kind": "hunting_bow", "min_hunting_level": 20, "unique_tool": true},
+	"oak_longbow":             {"name": "Sunmeadow Oak Longbow",       "desc": "Tier 4 Bow (Lv. 30) — Heavy stag-hunter draw. Power 35 • Range 16.5m • +15% Aim • +20% Crit.", "price": 1850,  "sell": 0, "kind": "tool", "tool_kind": "hunting_bow", "min_hunting_level": 30, "unique_tool": true},
+	"pine_composite_bow":      {"name": "Pine Composite Bow",          "desc": "Tier 5 Bow (Lv. 40) — Horn-backed range bow. Power 46 • Range 17.5m • +20% Aim • +24% Crit.", "price": 3600,  "sell": 0, "kind": "tool", "tool_kind": "hunting_bow", "min_hunting_level": 40, "unique_tool": true},
+	"ironbark_warbow":         {"name": "Ironbark Warbow",             "desc": "Tier 6 Bow (Lv. 50) — Bear & wolf grade draw. Power 60 • Range 18.5m • +25% Aim • +28% Crit.", "price": 6800,  "sell": 0, "kind": "tool", "tool_kind": "hunting_bow", "min_hunting_level": 50, "unique_tool": true},
+	"yew_greatbow":            {"name": "Golden Yew Greatbow",         "desc": "Tier 7 Bow (Lv. 65) — Master ranger greatbow. Power 78 • Range 20.0m • +32% Aim • +34% Crit.", "price": 14500, "sell": 0, "kind": "tool", "tool_kind": "hunting_bow", "min_hunting_level": 65, "unique_tool": true},
+	"solara_sovereign_bow":    {"name": "Solara Sovereign Bow",        "desc": "Tier 8 Bow (Lv. 80) — Radiant apex bow. Power 98 • Range 22.0m • +40% Aim • +42% Crit!", "price": 32000, "sell": 0, "kind": "tool", "tool_kind": "hunting_bow", "min_hunting_level": 80, "unique_tool": true},
+	# Hunting Arrows (7 Quiver Ammunition Tiers)
+	"flint_arrows":            {"name": "Flint Arrows",                "desc": "Tier 1 Arrows (Lv. 1) — Power +8 • Pierce 1. Ideal for Meadow Rabbits.", "price": 2,  "sell": 1,  "kind": "ammo", "min_hunting_level": 1},
+	"copperhead_arrows":       {"name": "Copperhead Arrows",           "desc": "Tier 2 Arrows (Lv. 10) — Power +14 • Pierce 2. Clean penetration on Woodland Does.", "price": 5,  "sell": 2,  "kind": "ammo", "min_hunting_level": 10},
+	"bronze_bodkin_arrows":    {"name": "Bronze Bodkin Arrows",        "desc": "Tier 3 Arrows (Lv. 20) — Power +22 • Pierce 3. Pierces Antlered Stag hide cleanly.", "price": 10, "sell": 4,  "kind": "ammo", "min_hunting_level": 20},
+	"iron_broadhead_arrows":   {"name": "Iron Broadhead Arrows",       "desc": "Tier 4 Arrows (Lv. 30) — Power +32 • Pierce 4. Built for Gray Wolves & Stags.", "price": 18, "sell": 8,  "kind": "ammo", "min_hunting_level": 30},
+	"steel_barbed_arrows":     {"name": "Steel Barbed Arrows",         "desc": "Tier 5 Arrows (Lv. 45) — Power +46 • Pierce 5. Pierces thick Brown Bear & Crowned Stag hide!", "price": 32, "sell": 15, "kind": "ammo", "min_hunting_level": 45},
+	"mythril_piercer_arrows":  {"name": "Mythril Piercer Arrows",      "desc": "Tier 6 Arrows (Lv. 60) — Power +64 • Pierce 6. Feather-light master ranger arrows.", "price": 56, "sell": 26, "kind": "ammo", "min_hunting_level": 60},
+	"solara_sunfire_arrows":   {"name": "Solara Sunfire Arrows",       "desc": "Tier 7 Arrows (Lv. 75) — Power +84 • Pierce 7. Legendary apex hunting ammunition!", "price": 95, "sell": 44, "kind": "ammo", "min_hunting_level": 75},
+	# Deployable Hunting Traps & Cages (5 Tiers)
+	"twig_snare":              {"name": "Twig Snare",                  "desc": "Trap (Hunting Lv. 8) — Set & bait on route grass to catch Meadow Rabbits.", "price": 35,   "sell": 15,  "kind": "trap", "min_hunting_level": 8},
+	"woven_box_trap":          {"name": "Woven Box Trap",              "desc": "Cage Trap (Hunting Lv. 18) — High-success rabbit cage that preserves pristine pelts!", "price": 110,  "sell": 48,  "kind": "trap", "min_hunting_level": 18},
+	"cord_trail_snare":        {"name": "Cord Trail Snare",            "desc": "Trap (Hunting Lv. 32) — Heavy woodland snare baited with fruit for Does & Stags.", "price": 340,  "sell": 150, "kind": "trap", "min_hunting_level": 32},
+	"ironjaw_wolf_snare":      {"name": "Ironjaw Wolf Snare",          "desc": "Trap (Hunting Lv. 48) — Reinforced meat-baited trap built for Wild Gray Wolves.", "price": 860,  "sell": 390, "kind": "trap", "min_hunting_level": 48},
+	"reinforced_bear_cage":    {"name": "Reinforced Bear Cage",        "desc": "Heavy Cage (Hunting Lv. 62) — Timber-and-iron trap baited with fish or meat for Brown Bears!", "price": 1950, "sell": 880, "kind": "trap", "min_hunting_level": 62},
+	# Raw Game Meats, Pelts, Hides & Antler Trophies
+	"raw_rabbit":              {"name": "Raw Rabbit",                  "desc": "Fresh wild rabbit meat. Roast over a Kindling campfire or use as wolf bait!", "price": 14,  "sell": 7,   "kind": "meat", "hunting_loot": true},
+	"raw_venison":             {"name": "Raw Venison",                 "desc": "Tender woodland venison cut. Cooks into Hunter's Venison or baits predator traps!", "price": 30,  "sell": 15,  "kind": "meat", "hunting_loot": true},
+	"raw_wolf_haunch":         {"name": "Raw Wolf Haunch",             "desc": "Lean wild game meat ideal for smoking into long-lasting Trail Jerky.", "price": 46,  "sell": 23,  "kind": "meat", "hunting_loot": true},
+	"raw_bear_steak":          {"name": "Raw Bear Steak",              "desc": "Thick prime bear cut that sears into a hearty restorative hearth steak!", "price": 76,  "sell": 38,  "kind": "meat", "hunting_loot": true},
+	"rabbit_pelt":             {"name": "Soft Rabbit Pelt",            "desc": "Warm woodland rabbit fur prized by village outfitters and leatherworkers.", "price": 18,  "sell": 9,   "kind": "pelt", "hunting_loot": true},
+	"soft_deerskin":           {"name": "Soft Deerskin",               "desc": "Supple woodland deerskin hide — valuable to outfitters & future crafting.", "price": 44,  "sell": 22,  "kind": "pelt", "hunting_loot": true},
+	"sturdy_wolf_pelt":        {"name": "Sturdy Wolf Pelt",            "desc": "Thick silver-gray wolf fur prized by northern rangers and tailors.", "price": 88,  "sell": 44,  "kind": "pelt", "hunting_loot": true},
+	"thick_bear_hide":         {"name": "Thick Bear Hide",             "desc": "Heavy rugged brown bear hide worth a hefty pouch of gold.", "price": 148, "sell": 74,  "kind": "pelt", "hunting_loot": true},
+	"stag_antlers":            {"name": "Stag Antlers",                "desc": "Fine branching antlers from a wild woodland buck — prized hunter's trophy!", "price": 96,  "sell": 48,  "kind": "trophy", "hunting_loot": true},
+	"royal_crown_antlers":     {"name": "Royal Crowned Antlers",       "desc": "★ ULTRA-RARE TROPHY: Magnificent pale-ivory antlers from a legendary Royal Crowned Stag!", "price": 420, "sell": 210, "kind": "trophy", "hunting_loot": true},
+	# 4 New Cooked Game Meat Meals
+	"cooked_roast_rabbit":     {"name": "Campfire Roast Rabbit",       "desc": "Holdable Snack or Turn Use: Restores 42 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 32,  "sell": 16,  "kind": "food", "cooked_food": true, "holdable": true, "heal": 42},
+	"cooked_venison_roast":    {"name": "Herb-Crusted Venison",        "desc": "Turn Meal: Restores 82 HP to any Wildkin + Grants +10% Hunting Aim & Trap Luck (5m).", "price": 76,  "sell": 38,  "kind": "food", "cooked_food": true, "heal": 82, "buff_type": "hunting", "buff_val": 0.10, "buff_dur_s": 300.0, "buff_label": "+10% Hunting Aim & Traps"},
+	"cooked_wolf_jerky":       {"name": "Smoked Trail Jerky",          "desc": "Holdable Snack or Turn Use: Restores 115 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 112, "sell": 56,  "kind": "food", "cooked_food": true, "holdable": true, "heal": 115},
+	"cooked_bear_steak":       {"name": "Hearty Bear Hearth Steak",    "desc": "Turn Meal: Restores 185 HP to any Wildkin + Grants +10% All Gathering XP (6m).", "price": 188, "sell": 94,  "kind": "food", "cooked_food": true, "heal": 185, "buff_type": "all_xp", "buff_val": 0.10, "buff_dur_s": 360.0, "buff_label": "+10% All Gathering XP"},
 }
 
 var active_bait_id: String = "none"
-var active_tool_id: String = "" # Currently held active tool in hand (e.g. "reed_rod", axes, sickles, future pickaxes)
-const TOOL_BELT_SIZE: int = 4
-# 4-Slot Quick Tool Belt: [0]=Fishing Rod, [1]=Woodcutting Axe, [2]=Harvesting Sickle, [3]=Mining Pickaxe
-var tool_belt: Array[String] = ["", "", "", ""]
+var active_tool_id: String = "" # Currently held active tool in hand (rods, axes, sickles, pickaxes, hunting bows)
+const TOOL_BELT_SIZE: int = 5
+# 5-Slot Quick Tool Belt: [0]=Fishing Rod, [1]=Woodcutting Axe, [2]=Harvesting Sickle, [3]=Mining Pickaxe, [4]=Hunting Bow
+var tool_belt: Array[String] = ["", "", "", "", ""]
 
 func reset_new_game(p_name: String, preset: String, top_name: String = "Classic", bottom_name: String = "Classic") -> void:
 	_save_session_initialized = true
@@ -2577,7 +2702,7 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	}
 	active_bait_id = "none"
 	active_tool_id = ""
-	tool_belt = ["", "", "", ""]
+	tool_belt = ["", "", "", "", ""]
 	caught_fish.clear()
 	fish_records.clear()
 	item_recent_seq.clear()
@@ -2589,8 +2714,15 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"mining": {"name": "Mining", "level": 1, "xp": 0, "unlocked": false},
 		"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": false},
 		"kindling": {"name": "Kindling", "level": 1, "xp": 0, "unlocked": false},
+		"hunting": {"name": "Hunting", "level": 1, "xp": 0, "unlocked": false},
 	}
 	active_food_buff.clear()
+	active_hearth_buff.clear()
+	active_smoke_buff.clear()
+	active_arrow_id = ""
+	active_traps.clear()
+	hunting_records.clear()
+	_trap_uid_seq = 1
 	flags = {
 		"met_aldric": false,
 		"bonded_starter": false,
@@ -3673,6 +3805,50 @@ func _process(delta: float) -> void:
 			state_changed.emit()
 		else:
 			active_food_buff["remaining_s"] = rem_s
+	# Tick Kindling Hearth Warmth Buff, Herb Smoke Buff & Active Hunting Traps during live gameplay!
+	if not _zone_load_active and _active_player_node != null and is_instance_valid(_active_player_node):
+		if not active_hearth_buff.is_empty():
+			var h_rem := float(active_hearth_buff.get("remaining_s", 0.0)) - delta
+			if h_rem <= 0.0:
+				var h_nm := str(active_hearth_buff.get("name", "Hearth Warmth"))
+				active_hearth_buff.clear()
+				toast_requested.emit("%s has faded." % h_nm)
+				state_changed.emit()
+			else:
+				active_hearth_buff["remaining_s"] = h_rem
+		if not active_smoke_buff.is_empty():
+			var s_rem := float(active_smoke_buff.get("remaining_s", 0.0)) - delta
+			if s_rem <= 0.0:
+				var s_nm := str(active_smoke_buff.get("name", "Campfire Smoke"))
+				active_smoke_buff.clear()
+				toast_requested.emit("%s has drifted away." % s_nm)
+				state_changed.emit()
+			else:
+				active_smoke_buff["remaining_s"] = s_rem
+		if not active_traps.is_empty():
+			var traps_dirty := false
+			for tr in active_traps:
+				if str(tr.get("state", "")) == "armed":
+					var t_rem := float(tr.get("remaining_s", 0.0)) - delta
+					if t_rem <= 0.0:
+						tr["remaining_s"] = 0.0
+						var catch_rate := clampf(float(tr.get("catch_rate", 0.72)), 0.25, 0.98)
+						if randf() <= catch_rate:
+							tr["state"] = "caught"
+							var prey_id := str(tr.get("rolled_prey", "rabbit"))
+							var prey_nm := str(HUNTING_PREY_DB.get(prey_id, {}).get("name", "Wild Game"))
+							var tr_nm := str(ITEMS_DB.get(str(tr.get("trap_id", "")), {}).get("name", "Trap"))
+							toast_requested.emit("★ Your %s caught a %s! Return to collect it." % [tr_nm, prey_nm])
+						else:
+							tr["state"] = "sprung_empty"
+							var tr_nm2 := str(ITEMS_DB.get(str(tr.get("trap_id", "")), {}).get("name", "Trap"))
+							toast_requested.emit("Your %s snapped empty — retrieve & rebait it!" % tr_nm2)
+						traps_dirty = true
+					else:
+						tr["remaining_s"] = t_rem
+			if traps_dirty:
+				save_game()
+				state_changed.emit()
 
 	if not _zone_load_active:
 		return
@@ -4177,6 +4353,10 @@ func can_use_tool(item_id: String) -> Dictionary:
 	if req_mine > 0:
 		var cur_m := int(skills.get("mining", {}).get("level", 1))
 		return {"ok": cur_m >= req_mine, "skill": "Mining", "req_lvl": req_mine, "cur_lvl": cur_m}
+	var req_hunt := int(meta.get("min_hunting_level", 0))
+	if req_hunt > 0:
+		var cur_hu := int(skills.get("hunting", {}).get("level", 1))
+		return {"ok": cur_hu >= req_hunt, "skill": "Hunting", "req_lvl": req_hunt, "cur_lvl": cur_hu}
 	return {"ok": true, "skill": "", "req_lvl": 0, "cur_lvl": 0}
 
 func has_any_fishing_rod() -> bool:
@@ -4283,6 +4463,57 @@ func get_equipped_mining_pickaxe() -> Dictionary:
 func is_mining_pickaxe_equipped() -> bool:
 	return not get_equipped_mining_pickaxe().is_empty()
 
+func has_any_hunting_bow() -> bool:
+	for b in HUNTING_BOW_TIERS:
+		if int(inventory.get(str(b["id"]), 0)) > 0:
+			return true
+	return false
+
+func get_best_hunting_bow() -> Dictionary:
+	var best: Dictionary = {}
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	for b in HUNTING_BOW_TIERS:
+		if int(inventory.get(str(b["id"]), 0)) > 0 and hu_lvl >= int(b.get("min_level", 1)):
+			if best.is_empty() or int(b["tier"]) > int(best["tier"]):
+				best = b
+	return best
+
+func get_equipped_hunting_bow() -> Dictionary:
+	if not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) > 0:
+		var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+		for b in HUNTING_BOW_TIERS:
+			if str(b["id"]) == active_tool_id and hu_lvl >= int(b.get("min_level", 1)):
+				return b
+	return {}
+
+func is_hunting_bow_equipped() -> bool:
+	return not get_equipped_hunting_bow().is_empty()
+
+func get_active_arrow() -> Dictionary:
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	if not active_arrow_id.is_empty() and int(inventory.get(active_arrow_id, 0)) > 0:
+		for ar in HUNTING_ARROW_TIERS:
+			if str(ar["id"]) == active_arrow_id and hu_lvl >= int(ar.get("min_level", 1)):
+				return ar
+	# Auto-pick highest usable arrow in bag if none explicitly selected or current ran dry!
+	var best: Dictionary = {}
+	for ar in HUNTING_ARROW_TIERS:
+		if int(inventory.get(str(ar["id"]), 0)) > 0 and hu_lvl >= int(ar.get("min_level", 1)):
+			if best.is_empty() or int(ar["tier"]) > int(best["tier"]):
+				best = ar
+	if not best.is_empty():
+		active_arrow_id = str(best["id"])
+	return best
+
+func set_active_arrow(arrow_id: String) -> bool:
+	var chk := can_use_tool(arrow_id)
+	if not bool(chk.get("ok", false)):
+		return false
+	active_arrow_id = arrow_id
+	save_game()
+	state_changed.emit()
+	return true
+
 func get_tool_kind_for_item(item_id: String) -> String:
 	if item_id.is_empty():
 		return ""
@@ -4298,6 +4529,9 @@ func get_tool_kind_for_item(item_id: String) -> String:
 	for p in MINING_PICKAXE_TIERS:
 		if str(p["id"]) == item_id:
 			return "mining_pickaxe"
+	for b in HUNTING_BOW_TIERS:
+		if str(b["id"]) == item_id:
+			return "hunting_bow"
 	var meta: Dictionary = ITEMS_DB.get(item_id, {})
 	if str(meta.get("kind", "")) == "tool":
 		return str(meta.get("tool_kind", "other_tool"))
@@ -4309,6 +4543,7 @@ func get_tool_belt_slot_for_item(item_id: String) -> int:
 		"woodcutting_axe": return 1
 		"harvesting_sickle": return 2
 		"other_tool", "mining_pickaxe": return 3
+		"hunting_bow": return 4
 		_: return -1
 
 func is_tool_on_belt(item_id: String) -> bool:
@@ -4345,6 +4580,10 @@ func _sanitize_tool_belt(auto_fill_defaults: bool = false) -> void:
 			var bp := get_best_mining_pickaxe()
 			if not bp.is_empty():
 				tool_belt[3] = str(bp["id"])
+		if tool_belt[4].is_empty():
+			var bb := get_best_hunting_bow()
+			if not bb.is_empty():
+				tool_belt[4] = str(bb["id"])
 
 func assign_tool_to_belt(item_id: String, explicit_slot: int = -1) -> int:
 	var chk := can_use_tool(item_id)
@@ -4993,7 +5232,272 @@ func get_food_buff_bonus(buff_key: String) -> float:
 		return bval
 	if buff_key == "mining" and btype == "mining":
 		return bval
+	if buff_key == "hunting" and btype == "hunting":
+		return bval
 	return 0.0
+
+# ==============================================================================
+# KINDLING PILLARS 2 & 3: HEARTH WARMTH BONFIRE BUFFS & HERB SMOKE INFUSIONS
+# ==============================================================================
+func activate_hearth_warmth(fuel_id: String, heal_party: bool = true) -> Dictionary:
+	var hmeta: Dictionary = HEARTH_WARMTH_DB.get(fuel_id, HEARTH_WARMTH_DB["birch_logs"])
+	active_hearth_buff = {
+		"id": str(hmeta["id"]),
+		"name": str(hmeta["name"]),
+		"buff_type": str(hmeta["buff_type"]),
+		"buff_val": float(hmeta["buff_val"]),
+		"desc": str(hmeta["desc"]),
+		"remaining_s": float(hmeta["dur_s"]),
+	}
+	var healed_any := false
+	if heal_party:
+		for wk in party:
+			var mhp := int(wk.get("max_hp", 20))
+			var chp := int(wk.get("hp", mhp))
+			if chp < mhp:
+				wk["hp"] = mini(mhp, chp + maxi(6, int(round(float(mhp) * 0.35))))
+				healed_any = true
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "name": str(hmeta["name"]), "desc": str(hmeta["desc"]), "healed": healed_any}
+
+func get_hearth_buff_bonus(buff_key: String) -> float:
+	if active_hearth_buff.is_empty() or float(active_hearth_buff.get("remaining_s", 0.0)) <= 0.0:
+		return 0.0
+	var bt := str(active_hearth_buff.get("buff_type", ""))
+	var bv := float(active_hearth_buff.get("buff_val", 0.0))
+	if bt == "solara_flame" and buff_key in ["skill_xp", "battle_xp", "rare_odds"]:
+		return bv
+	if bt == "gather_rare" and buff_key in ["skill_xp", "rare_odds"]:
+		return bv if buff_key == "skill_xp" else 0.05
+	if bt == buff_key:
+		return bv
+	return 0.0
+
+func activate_kindling_smoke(smoke_id: String) -> Dictionary:
+	var sm: Dictionary = KINDLING_SMOKE_DB.get(smoke_id, {})
+	if sm.is_empty():
+		return {"ok": false, "msg": "Unknown smoke infusion."}
+	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
+	var req_l := int(sm.get("min_level", 15))
+	if k_lvl < req_l:
+		return {"ok": false, "msg": "Requires Kindling Lv.%d!" % req_l}
+	var used_herb := ""
+	var qty_need := maxi(1, int(sm.get("herb_qty", 1)))
+	for h_id in sm.get("herbs", []):
+		if int(inventory.get(str(h_id), 0)) >= qty_need:
+			used_herb = str(h_id)
+			break
+	if used_herb.is_empty():
+		return {"ok": false, "msg": "Need a fragrant herb (Silvermint, Lavender, or Sunberries) in your bag!"}
+	consume_item(used_herb, qty_need)
+	active_smoke_buff = {
+		"id": smoke_id,
+		"name": str(sm["name"]),
+		"desc": str(sm["desc"]),
+		"remaining_s": float(sm["dur_s"]),
+	}
+	var xp_g := int(sm.get("xp", 35))
+	add_skill_xp("kindling", xp_g, "")
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "name": str(sm["name"]), "xp": xp_g, "herb": str(ITEMS_DB.get(used_herb, {}).get("name", used_herb))}
+
+func has_ward_smoke_active() -> bool:
+	return str(active_smoke_buff.get("id", "")) == "ward_smoke" and float(active_smoke_buff.get("remaining_s", 0.0)) > 0.0
+
+func has_ember_incense_active() -> bool:
+	return str(active_smoke_buff.get("id", "")) == "ember_incense" and float(active_smoke_buff.get("remaining_s", 0.0)) > 0.0
+
+# ==============================================================================
+# HUNTING ENGINE: LIVE BOW SHOTS & PERSISTENT BAITED FIELD TRAPS / CAGES
+# ==============================================================================
+func get_max_hunting_traps() -> int:
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	if hu_lvl >= 55:
+		return 3
+	if hu_lvl >= 30:
+		return 2
+	return 1
+
+func get_hunting_trap_tier(trap_id: String) -> Dictionary:
+	for tr in HUNTING_TRAP_TIERS:
+		if str(tr["id"]) == trap_id:
+			return tr
+	return {}
+
+func place_hunting_trap(trap_id: String, bait_id: String, zone_id: String, pos_xz: Vector2) -> Dictionary:
+	var tmeta := get_hunting_trap_tier(trap_id)
+	if tmeta.is_empty():
+		return {"ok": false, "msg": "Unknown hunting trap."}
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var req_l := int(tmeta.get("min_level", 8))
+	if hu_lvl < req_l:
+		return {"ok": false, "msg": "Requires Hunting Lv.%d to set %s!" % [req_l, str(tmeta["name"])]}
+	if int(inventory.get(trap_id, 0)) <= 0:
+		return {"ok": false, "msg": "You don't have a %s in your pack." % str(tmeta["name"])}
+	var max_t := get_max_hunting_traps()
+	if active_traps.size() >= max_t:
+		return {"ok": false, "msg": "Trap limit reached (%d/%d active — unlock more at Hunting Lv.30 & Lv.55)!" % [active_traps.size(), max_t]}
+	var bmeta: Dictionary = HUNTING_BAIT_DB.get(bait_id, {})
+	if bmeta.is_empty() or get_available_ingredient_count(bait_id) <= 0:
+		return {"ok": false, "msg": "Choose a valid food bait from your pack to lure prey!"}
+	# Consume 1 trap item (returned when retrieved!) + 1 bait food
+	if not consume_item(trap_id, 1):
+		return {"ok": false, "msg": "Trap unavailable."}
+	if FISH_SPECIES_DB.has(bait_id):
+		if not _consume_regular_fish_for_cooking(bait_id, 1):
+			add_item(trap_id, 1)
+			return {"ok": false, "msg": "Need a regular non-Trophy fish for bait!"}
+	elif not consume_item(bait_id, 1):
+		add_item(trap_id, 1)
+		return {"ok": false, "msg": "Bait unavailable."}
+
+	var pref_diet := str(tmeta.get("preferred_diet", "herb"))
+	var bait_diet := str(bmeta.get("diet", "herb"))
+	var diet_match := (pref_diet == bait_diet) or (pref_diet == "fish_meat" and bait_diet in ["fish_meat", "meat"]) or (pref_diet == "fruit" and bait_diet in ["fruit", "herb"])
+	var rate_b := float(bmeta.get("rate_bonus", 0.10)) * (1.0 if diet_match else 0.45)
+	var spd_m := float(bmeta.get("speed_mult", 1.10)) * (1.0 if diet_match else 0.90)
+	var hunt_food_b := get_food_buff_bonus("hunting")
+	var lvl_bonus := clampf(float(maxi(0, hu_lvl - req_l)) * 0.004, 0.0, 0.16)
+	var final_rate := clampf(float(tmeta.get("base_rate", 0.72)) + rate_b + lvl_bonus + hunt_food_b, 0.40, 0.96)
+	var final_dur := maxf(24.0, float(tmeta.get("catch_s", 50.0)) / maxf(0.8, spd_m))
+	var tgts: Array = tmeta.get("targets", ["rabbit"])
+	var rolled_prey: String = str(tgts[randi() % maxi(1, tgts.size())])
+
+	var uid := "trap_%d_%d" % [Time.get_unix_time_from_system(), _trap_uid_seq]
+	_trap_uid_seq += 1
+	var entry := {
+		"uid": uid,
+		"trap_id": trap_id,
+		"bait_id": bait_id,
+		"zone_id": zone_id,
+		"pos_x": pos_xz.x,
+		"pos_z": pos_xz.y,
+		"state": "armed",
+		"remaining_s": final_dur,
+		"total_s": final_dur,
+		"catch_rate": final_rate,
+		"rolled_prey": rolled_prey,
+		"pristine_bonus": float(tmeta.get("pristine_bonus", 0.0)),
+	}
+	active_traps.append(entry)
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "trap": entry, "msg": "Set %s baited with %s — check back in ~%ds!" % [str(tmeta["name"]), str(ITEMS_DB.get(bait_id, {}).get("name", bait_id)), int(round(final_dur))]}
+
+func collect_hunting_trap(trap_uid: String) -> Dictionary:
+	var idx := -1
+	for i in range(active_traps.size()):
+		if str(active_traps[i].get("uid", "")) == trap_uid:
+			idx = i
+			break
+	if idx < 0:
+		return {"ok": false, "msg": "Trap not found."}
+	var tr: Dictionary = active_traps[idx]
+	var trap_id := str(tr.get("trap_id", ""))
+	var st := str(tr.get("state", "armed"))
+	active_traps.remove_at(idx)
+	# Always return the reusable trap/cage to your bag!
+	add_item(trap_id, 1)
+
+	if st != "caught":
+		save_game()
+		state_changed.emit()
+		var msg_e := "Retrieved %s (sprung empty — rebait to try again!)." % str(ITEMS_DB.get(trap_id, {}).get("name", trap_id)) if st == "sprung_empty" else "Picked up %s." % str(ITEMS_DB.get(trap_id, {}).get("name", trap_id))
+		return {"ok": true, "caught": false, "msg": msg_e}
+
+	var prey_id := str(tr.get("rolled_prey", "rabbit"))
+	var pmeta: Dictionary = HUNTING_PREY_DB.get(prey_id, HUNTING_PREY_DB["rabbit"])
+	var tmeta := get_hunting_trap_tier(trap_id)
+	var meat_id := str(pmeta.get("meat", "raw_rabbit"))
+	var pelt_id := str(pmeta.get("pelt", "rabbit_pelt"))
+	var trophy_id := str(pmeta.get("trophy", ""))
+	var pelt_qty := 2 if (randf() < float(tr.get("pristine_bonus", 0.0))) else 1
+	add_item(meat_id, 1)
+	add_item(pelt_id, pelt_qty)
+	var got_trophy := false
+	if not trophy_id.is_empty() and randf() < 0.45:
+		add_item(trophy_id, 1)
+		got_trophy = true
+	var xp_g := maxi(int(tmeta.get("xp", 40)), int(pmeta.get("xp", 32)))
+	add_skill_xp("hunting", xp_g, pelt_id, pelt_qty)
+	hunting_records[prey_id] = int(hunting_records.get(prey_id, 0)) + 1
+	save_game()
+	state_changed.emit()
+	var loot_txt := "+1 %s, +%d %s%s" % [
+		str(ITEMS_DB.get(meat_id, {}).get("name", meat_id)),
+		pelt_qty,
+		str(ITEMS_DB.get(pelt_id, {}).get("name", pelt_id)),
+		(", +1 ★ %s" % str(ITEMS_DB.get(trophy_id, {}).get("name", trophy_id))) if got_trophy else ""
+	]
+	return {"ok": true, "caught": true, "prey_id": prey_id, "prey_name": str(pmeta["name"]), "xp": xp_g, "loot_txt": loot_txt, "msg": "Collected %s! (+%d Hunting XP • %s)" % [str(pmeta["name"]), xp_g, loot_txt]}
+
+func resolve_hunting_bow_shot(prey_id: String, aim_quality: float, is_sneaking: bool) -> Dictionary:
+	var pmeta: Dictionary = HUNTING_PREY_DB.get(prey_id, {})
+	if pmeta.is_empty():
+		return {"ok": false, "msg": "Unknown wild prey."}
+	var bow := get_equipped_hunting_bow()
+	if bow.is_empty():
+		bow = get_best_hunting_bow()
+	if bow.is_empty():
+		return {"ok": false, "msg": "You need a Hunting Bow equipped to shoot!"}
+	var arrow := get_active_arrow()
+	if arrow.is_empty():
+		return {"ok": false, "msg": "Out of usable Hunting Arrows!"}
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var req_l := int(pmeta.get("min_level", 1))
+	if hu_lvl < req_l:
+		return {"ok": false, "msg": "Requires Hunting Lv.%d to hunt %s!" % [req_l, str(pmeta["name"])]}
+	# Consume 1 arrow per shot
+	consume_item(str(arrow["id"]), 1)
+
+	var aim_q := clampf(aim_quality, 0.0, 1.0)
+	var armor := int(pmeta.get("armor", 1))
+	var pierce := int(arrow.get("pierce", 1))
+	var hide_mult := 1.0 if pierce >= armor else (0.55 if pierce == armor - 1 else 0.25)
+	var base_dmg := float(int(bow.get("power", 12)) + int(arrow.get("power", 8)))
+	var lvl_mult := 1.0 + float(maxi(0, hu_lvl - req_l)) * 0.015
+	var sneak_mult := 1.22 if is_sneaking else 1.0
+	var is_crit := (aim_q >= 0.84) or (randf() < (float(bow.get("crit", 0.08)) + get_food_buff_bonus("hunting")))
+	var hit_mult := 0.0 if aim_q < 0.22 else (1.45 if is_crit else lerpf(0.65, 1.15, aim_q))
+	var damage := int(round(base_dmg * hide_mult * lvl_mult * sneak_mult * hit_mult))
+	var deflected := (pierce < armor and damage > 0)
+	return {
+		"ok": true,
+		"hit": damage > 0,
+		"crit": is_crit and damage > 0,
+		"deflected": deflected,
+		"damage": damage,
+		"arrow_name": str(arrow["name"]),
+		"prey_name": str(pmeta["name"]),
+		"need_pierce": armor,
+	}
+
+func award_hunting_prey_kill(prey_id: String, clean_crit: bool = false) -> Dictionary:
+	var pmeta: Dictionary = HUNTING_PREY_DB.get(prey_id, HUNTING_PREY_DB["rabbit"])
+	var meat_id := str(pmeta.get("meat", "raw_rabbit"))
+	var pelt_id := str(pmeta.get("pelt", "rabbit_pelt"))
+	var trophy_id := str(pmeta.get("trophy", ""))
+	var meat_qty := 2 if (prey_id == "ghost_stag" or clean_crit) else 1
+	var pelt_qty := 2 if (clean_crit and randf() < 0.45) else 1
+	add_item(meat_id, meat_qty)
+	add_item(pelt_id, pelt_qty)
+	var got_trophy := false
+	if not trophy_id.is_empty() and (prey_id == "ghost_stag" or clean_crit or randf() < 0.55):
+		add_item(trophy_id, 1)
+		got_trophy = true
+	var xp_g := int(round(float(pmeta.get("xp", 32)) * (1.25 if clean_crit else 1.0)))
+	add_skill_xp("hunting", xp_g, pelt_id, pelt_qty)
+	hunting_records[prey_id] = int(hunting_records.get(prey_id, 0)) + 1
+	save_game()
+	state_changed.emit()
+	var loot_txt := "+%d %s, +%d %s%s" % [
+		meat_qty, str(ITEMS_DB.get(meat_id, {}).get("name", meat_id)),
+		pelt_qty, str(ITEMS_DB.get(pelt_id, {}).get("name", pelt_id)),
+		(", +1 ★ %s" % str(ITEMS_DB.get(trophy_id, {}).get("name", trophy_id))) if got_trophy else ""
+	]
+	return {"xp": xp_g, "loot_txt": loot_txt, "trophy": got_trophy, "prey_name": str(pmeta["name"])}
 
 func is_item_holdable(item_id: String) -> bool:
 	var meta: Dictionary = ITEMS_DB.get(item_id, {})
@@ -5541,6 +6045,12 @@ func save_game() -> void:
 		"tool_belt": tool_belt,
 		"skills": skills,
 		"active_food_buff": active_food_buff,
+		"active_hearth_buff": active_hearth_buff,
+		"active_smoke_buff": active_smoke_buff,
+		"active_arrow_id": active_arrow_id,
+		"active_traps": active_traps,
+		"hunting_records": hunting_records,
+		"trap_uid_seq": _trap_uid_seq,
 		"flags": flags,
 	}
 	var json_str := JSON.stringify(data, "\t")
@@ -5634,6 +6144,7 @@ func load_game() -> bool:
 		"mining": "Mining",
 		"cooking": "Cooking",
 		"kindling": "Kindling",
+		"hunting": "Hunting",
 	}
 	for req_sk in default_skill_names.keys():
 		if not skills.has(req_sk) or typeof(skills[req_sk]) != TYPE_DICTIONARY:
@@ -5650,6 +6161,20 @@ func load_game() -> bool:
 				active_food_buff.clear()
 	else:
 		active_food_buff = {}
+	active_hearth_buff = d["active_hearth_buff"] if typeof(d.get("active_hearth_buff", null)) == TYPE_DICTIONARY else {}
+	if float(active_hearth_buff.get("remaining_s", 0.0)) <= 0.0:
+		active_hearth_buff.clear()
+	active_smoke_buff = d["active_smoke_buff"] if typeof(d.get("active_smoke_buff", null)) == TYPE_DICTIONARY else {}
+	if float(active_smoke_buff.get("remaining_s", 0.0)) <= 0.0:
+		active_smoke_buff.clear()
+	active_arrow_id = str(d.get("active_arrow_id", ""))
+	active_traps.clear()
+	if typeof(d.get("active_traps", null)) == TYPE_ARRAY:
+		for tr_d in d["active_traps"]:
+			if typeof(tr_d) == TYPE_DICTIONARY:
+				active_traps.append(tr_d)
+	hunting_records = d["hunting_records"] if typeof(d.get("hunting_records", null)) == TYPE_DICTIONARY else {}
+	_trap_uid_seq = maxi(1, int(d.get("trap_uid_seq", 1)))
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))
@@ -5688,13 +6213,17 @@ func load_game() -> bool:
 		for tb_item in d["tool_belt"]:
 			tool_belt.append(str(tb_item))
 	else:
-		tool_belt = ["", "", "", ""]
+		tool_belt = ["", "", "", "", ""]
 	_sanitize_tool_belt(not has_saved_belt)
-	# Also welcome newly introduced Mining Pickaxe into Slot 4 if Slot 4 was previously open/empty!
+	# Also welcome newly introduced Mining Pickaxe (Slot 4) & Hunting Bow (Slot 5) if open!
 	if tool_belt[3].is_empty():
 		var bp_mig := get_best_mining_pickaxe()
 		if not bp_mig.is_empty():
 			tool_belt[3] = str(bp_mig["id"])
+	if tool_belt[4].is_empty():
+		var bb_mig := get_best_hunting_bow()
+		if not bb_mig.is_empty():
+			tool_belt[4] = str(bb_mig["id"])
 	for cf_entry in caught_fish:
 		var sid := str(cf_entry.get("species_id", ""))
 		if FISH_SPECIES_DB.has(sid):

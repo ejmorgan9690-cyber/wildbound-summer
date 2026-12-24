@@ -18,6 +18,8 @@ signal light_fire_requested(log_id: String)
 signal stoke_fire_requested(fire_id: String, log_id: String)
 signal stoke_batch_requested(fire_id: String, log_id: String, count: int)
 signal cook_batch_requested(station_info: Dictionary, recipe_id: String, count: int)
+signal place_trap_requested(trap_id: String, bait_id: String)
+signal hunting_shot_released(prey_uid: String, aim_quality: float)
 
 const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
 const CutsceneOverlayScript := preload("res://scripts/cutscene_overlay.gd")
@@ -692,7 +694,20 @@ const _BELT_SLOT_META: Array[Dictionary] = [
 	{"idx": 1, "tag": "AXE",    "subtab": "woodcutting_axe",   "skill": "woodcutting", "empty_hint": "Woodcutting Axe Slot"},
 	{"idx": 2, "tag": "SICKLE", "subtab": "harvesting_sickle", "skill": "harvesting",  "empty_hint": "Harvesting Sickle Slot"},
 	{"idx": 3, "tag": "PICK",   "subtab": "mining_pickaxe",    "skill": "mining",      "empty_hint": "Mining Pickaxe Slot"},
+	{"idx": 4, "tag": "BOW",    "subtab": "hunting_bow",       "skill": "hunting",     "empty_hint": "Hunting Bow Slot"},
 ]
+
+# Interactive Hunting Bow Steady-Aim Overlay State
+var _hunt_aim_active: bool = false
+var _hunt_aim_prey_uid: String = ""
+var _hunt_aim_pos: float = 0.0
+var _hunt_aim_dir: float = 1.0
+var _hunt_aim_speed: float = 1.45
+var _hunt_aim_panel: PanelContainer = null
+var _hunt_aim_title: Label = null
+var _hunt_aim_sub: Label = null
+var _hunt_aim_cursor: ColorRect = null
+var _hunt_aim_track: Control = null
 
 func _build_food_buff_pill() -> void:
 	_food_buff_panel = PanelContainer.new()
@@ -770,7 +785,7 @@ func _build_tool_belt() -> void:
 	hdr.add_child(ttl)
 
 	var hint := Label.new()
-	hint.text = "[1–4] Equip • R-Click Swap"
+	hint.text = "[1–5] Equip • R-Click Swap"
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", Color(0.80, 0.74, 0.62))
 	hdr.add_child(hint)
@@ -1109,6 +1124,20 @@ func _get_skill_icon(skill_id: String) -> ImageTexture:
 					if d <= 1.0:
 						var fcol := Color(1.0, 0.94, 0.46) if (d < 0.35 and y > 13) else (Color(1.0, 0.62, 0.16) if d < 0.72 else Color(0.92, 0.28, 0.10))
 						img.set_pixel(x, y, fcol)
+		"hunting":
+			# Curved wooden hunter's bow + notched steel-tipped arrow!
+			var bow_w := Color(0.76, 0.54, 0.28)
+			var str_c := Color(0.92, 0.90, 0.84)
+			var tip_c := Color(0.84, 0.90, 0.98)
+			for y in range(5, 23):
+				var t := (float(y) - 14.0) / 9.0
+				var bx := int(round(10.0 + (1.0 - t * t) * 7.5))
+				img.set_pixel(bx, y, bow_w)
+				if bx + 1 < sz: img.set_pixel(bx + 1, y, bow_w)
+				img.set_pixel(10, y, str_c)
+			for x in range(6, 23):
+				img.set_pixel(x, 14, Color(0.86, 0.72, 0.46))
+			img.set_pixel(22, 13, tip_c); img.set_pixel(23, 14, tip_c); img.set_pixel(22, 15, tip_c)
 		_:
 			# Crisp golden-steel mining pickaxe
 			var wood := Color(0.62, 0.40, 0.20)
@@ -1246,7 +1275,7 @@ func _on_local_skill_xp_gained(skill_id: String, amount: int, item_id: String, i
 	_xp_stagger_count += 1
 
 	# 1. Floating Overhead "[Skill Icon] +28 XP" badge right over the local player's head!
-	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else (Color(0.72, 0.98, 0.44) if skill_id == "woodcutting" else (Color(1.0, 0.56, 0.20) if skill_id == "kindling" else (Color(1.0, 0.68, 0.28) if skill_id == "cooking" else Color(1.0, 0.86, 0.40)))))
+	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else (Color(0.72, 0.98, 0.44) if skill_id == "woodcutting" else (Color(1.0, 0.56, 0.20) if skill_id == "kindling" else (Color(0.86, 0.66, 0.34) if skill_id == "hunting" else (Color(1.0, 0.68, 0.28) if skill_id == "cooking" else Color(1.0, 0.86, 0.40))))))
 	_spawn_local_overhead_pop(
 		head_s + Vector2(0.0, -14.0 - stagger_y),
 		_get_skill_icon(skill_id),
@@ -1396,7 +1425,7 @@ func _show_mini_xp_tracker(skill_id: String) -> void:
 	var pct := 100.0 if lvl >= 99 else clampf(float(xp - cur_base) / span * 100.0, 0.0, 100.0)
 	var rem := 0 if lvl >= 99 else maxi(0, next_req - xp)
 
-	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else (Color(0.98, 0.42, 0.14) if skill_id == "kindling" else (Color(0.96, 0.58, 0.18) if skill_id == "cooking" else Color(0.94, 0.72, 0.28)))))
+	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else (Color(0.98, 0.42, 0.14) if skill_id == "kindling" else (Color(0.78, 0.54, 0.24) if skill_id == "hunting" else (Color(0.96, 0.58, 0.18) if skill_id == "cooking" else Color(0.94, 0.72, 0.28))))))
 	var base_y := 86.0
 	if _food_buff_panel != null and _food_buff_panel.visible:
 		base_y += 40.0
@@ -2440,9 +2469,9 @@ func _pack_category_for_kind(kind: String) -> String:
 			return "cooked"
 		"prism", "heal", "berry":
 			return "supplies"
-		"bait":
+		"bait", "ammo", "trap":
 			return "bait"
-		"fish", "material":
+		"fish", "material", "meat", "pelt", "trophy":
 			return "loot"
 		"quest":
 			return "key"
@@ -2570,8 +2599,8 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		)
 		tab_bar.add_child(tbtn)
 
-	# Per-Skill Tool Sub-Tabs right inside Tools (All Tools + Rods + Axes + Sickles + Pickaxes!)
-	var tool_sub_counts := {"all_tools": 0, "fishing_rod": 0, "woodcutting_axe": 0, "harvesting_sickle": 0, "mining_pickaxe": 0}
+	# Per-Skill Tool Sub-Tabs right inside Tools (All Tools + Rods + Axes + Sickles + Pickaxes + Bows!)
+	var tool_sub_counts := {"all_tools": 0, "fishing_rod": 0, "woodcutting_axe": 0, "harvesting_sickle": 0, "mining_pickaxe": 0, "hunting_bow": 0}
 	for e in all_entries:
 		if str(e["cat"]) == "tools":
 			tool_sub_counts["all_tools"] = int(tool_sub_counts["all_tools"]) + 1
@@ -2586,10 +2615,11 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 
 		var sub_tabs: Array[Dictionary] = [
 			{"id": "all_tools",         "label": "All Tools",     "bg": Color(0.42, 0.32, 0.14), "brd": Color(0.96, 0.80, 0.38)},
-			{"id": "fishing_rod",       "label": "Fishing Rods",  "bg": Color(0.14, 0.34, 0.50), "brd": Color(0.46, 0.84, 0.98)},
+			{"id": "fishing_rod",       "label": "Rods",          "bg": Color(0.14, 0.34, 0.50), "brd": Color(0.46, 0.84, 0.98)},
 			{"id": "woodcutting_axe",   "label": "Axes",          "bg": Color(0.38, 0.24, 0.12), "brd": Color(0.92, 0.66, 0.34)},
 			{"id": "harvesting_sickle", "label": "Sickles",       "bg": Color(0.14, 0.36, 0.24), "brd": Color(0.46, 0.90, 0.56)},
 			{"id": "mining_pickaxe",    "label": "Pickaxes",      "bg": Color(0.24, 0.28, 0.38), "brd": Color(0.76, 0.84, 0.96)},
+			{"id": "hunting_bow",       "label": "Bows",          "bg": Color(0.40, 0.28, 0.14), "brd": Color(0.96, 0.74, 0.38)},
 		]
 		for stdef in sub_tabs:
 			var stid: String = str(stdef["id"])
@@ -2992,6 +3022,35 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				light_fire_requested.emit(log_cap)
 			)
 			row.add_child(fire_btn)
+		elif kind == "ammo":
+			var ar_cap: String = item_id
+			var is_loaded := (GameState.active_arrow_id == ar_cap)
+			var ar_chk := GameState.can_use_tool(ar_cap)
+			var ar_ok := bool(ar_chk.get("ok", true))
+			var ar_btn := _make_btn("★ In Quiver" if is_loaded else ("Hunting Lv.%d" % int(ar_chk.get("req_lvl", 1)) if not ar_ok else "Load Quiver"), Color(0.22, 0.44, 0.24) if is_loaded else (Color(0.30, 0.22, 0.18) if not ar_ok else Color(0.48, 0.32, 0.14)))
+			ar_btn.custom_minimum_size = Vector2(118, 30)
+			ar_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			ar_btn.disabled = (not ar_ok) or is_loaded
+			ar_btn.pressed.connect(func():
+				if GameState.set_active_arrow(ar_cap):
+					AudioManager.confirm()
+					show_toast("Loaded %s into your quiver!" % str(GameState.ITEMS_DB.get(ar_cap, {}).get("name", ar_cap)))
+					open_pack_modal(_pack_active_tab, true)
+			)
+			row.add_child(ar_btn)
+		elif kind == "trap":
+			var tr_cap: String = item_id
+			var tr_chk := GameState.can_use_tool(tr_cap)
+			var tr_ok := bool(tr_chk.get("ok", true))
+			var tr_btn := _make_btn("Set & Bait Trap" if tr_ok else ("Hunting Lv.%d" % int(tr_chk.get("req_lvl", 8))), Color(0.36, 0.44, 0.18) if tr_ok else Color(0.30, 0.22, 0.18), Color(0.96, 0.80, 0.38))
+			tr_btn.custom_minimum_size = Vector2(126, 30)
+			tr_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			tr_btn.disabled = not tr_ok
+			tr_btn.pressed.connect(func():
+				AudioManager.confirm()
+				open_trap_bait_modal(tr_cap)
+			)
+			row.add_child(tr_btn)
 		elif kind == "food" and item_id != "burnt_dish":
 			var food_cap: String = item_id
 			var has_buff := not str(meta.get("buff_type", "")).is_empty()
@@ -3106,7 +3165,7 @@ func open_skills_modal(silent: bool = false) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	_window_body.add_child(grid)
 
-	var skill_order := ["harvesting", "fishing", "woodcutting", "mining", "cooking", "kindling"]
+	var skill_order := ["harvesting", "fishing", "woodcutting", "mining", "cooking", "kindling", "hunting"]
 	for sk_id in skill_order:
 		if not GameState.skills.has(sk_id):
 			continue
@@ -4690,8 +4749,74 @@ func open_cooking_modal(station_info: Dictionary, filter_override: String = "", 
 		b_stoke.pressed.connect(func(): open_cooking_modal(station_info, "", "stoke"))
 		mode_row.add_child(b_stoke)
 
-	# 2B. STOKE FIRE (KINDLING) TAB — Batch Timber Stoking!
+	# 2B. STOKE FIRE (KINDLING) TAB — Hearth Warmth Buffs, Herb Smoke & Batch Timber Stoking!
 	if _cook_mode_tab == "stoke" and can_stoke:
+		var hearth_card := PanelContainer.new()
+		hearth_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.13, 0.08, 0.96), Color(0.98, 0.72, 0.32), 10, 2))
+		_window_body.add_child(hearth_card)
+		var hbox_wrap := VBoxContainer.new()
+		hbox_wrap.add_theme_constant_override("separation", 6)
+		hearth_card.add_child(hbox_wrap)
+
+		var hmeta_cur: Dictionary = GameState.HEARTH_WARMTH_DB.get(current_fuel_id, GameState.HEARTH_WARMTH_DB["birch_logs"])
+		var h_desc := Label.new()
+		h_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+		h_desc.text = "Hearth Warmth (%s): %s" % [str(hmeta_cur["name"]), str(hmeta_cur["desc"])]
+		h_desc.add_theme_font_size_override("font_size", 12)
+		h_desc.add_theme_color_override("font_color", Color(1.0, 0.90, 0.64))
+		hbox_wrap.add_child(h_desc)
+
+		var hbtn_row := HBoxContainer.new()
+		hbtn_row.add_theme_constant_override("separation", 8)
+		hbox_wrap.add_child(hbtn_row)
+
+		var fuel_cap_h := current_fuel_id
+		var b_warm := _make_btn("Warm Up & Rest (+Buff)", Color(0.54, 0.28, 0.10), Color(1.0, 0.80, 0.36))
+		b_warm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_warm.custom_minimum_size = Vector2(0, 30)
+		b_warm.add_theme_font_size_override("font_size", 12)
+		b_warm.pressed.connect(func():
+			var wres := GameState.activate_hearth_warmth(fuel_cap_h, true)
+			AudioManager.heal()
+			show_toast("★ %s active! %s" % [str(wres["name"]), str(wres["desc"])])
+			open_cooking_modal(station_info, "", "stoke")
+		)
+		hbtn_row.add_child(b_warm)
+
+		var b_ward := _make_btn("Ward Smoke (Lv.15)", Color(0.20, 0.40, 0.34) if kindling_lvl >= 15 else Color(0.22, 0.18, 0.16), Color(0.56, 0.94, 0.80))
+		b_ward.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_ward.custom_minimum_size = Vector2(0, 30)
+		b_ward.add_theme_font_size_override("font_size", 12)
+		b_ward.disabled = kindling_lvl < 15
+		b_ward.tooltip_text = "Toss 1 Silvermint Leaf or Sunberry onto the coals: calms weak common encounters for 5m (+34 Kindling XP)."
+		b_ward.pressed.connect(func():
+			var sres := GameState.activate_kindling_smoke("ward_smoke")
+			if bool(sres.get("ok", false)):
+				AudioManager.fire_stoke()
+				show_toast("★ Ward Smoke rising! Weak wild encounters calmed for 5m (+%d Kindling XP)." % int(sres["xp"]))
+				open_cooking_modal(station_info, "", "stoke")
+			else:
+				show_toast(str(sres.get("msg", "Cannot infuse Ward Smoke.")))
+		)
+		hbtn_row.add_child(b_ward)
+
+		var b_inc := _make_btn("Ember Incense (Lv.30)", Color(0.52, 0.22, 0.16) if kindling_lvl >= 30 else Color(0.22, 0.18, 0.16), Color(1.0, 0.62, 0.34))
+		b_inc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_inc.custom_minimum_size = Vector2(0, 30)
+		b_inc.add_theme_font_size_override("font_size", 12)
+		b_inc.disabled = kindling_lvl < 30
+		b_inc.tooltip_text = "Toss 1 Golden Lavender or Sunberry onto the coals: gently lures Ember & rarer Wildkin for 5m (+58 Kindling XP)."
+		b_inc.pressed.connect(func():
+			var sres := GameState.activate_kindling_smoke("ember_incense")
+			if bool(sres.get("ok", false)):
+				AudioManager.fire_stoke()
+				show_toast("★ Ember Incense glowing! Ember & rare Wildkin resonance boosted for 5m (+%d Kindling XP)." % int(sres["xp"]))
+				open_cooking_modal(station_info, "", "stoke")
+			else:
+				show_toast(str(sres.get("msg", "Cannot infuse Ember Incense.")))
+		)
+		hbtn_row.add_child(b_inc)
+
 		var log_order: Array[String] = ["birch_logs", "oak_logs", "pine_logs", "willow_logs", "ironbark_logs", "yew_logs", "aetherwood_logs"]
 		var sgrid := GridContainer.new()
 		sgrid.columns = 2
@@ -7300,6 +7425,16 @@ func _toggle_touch_pad() -> void:
 # FRAME UPDATE (TOAST TIMER + FISHING BOBBER MOTION)
 # ==============================================================================
 func _process(delta: float) -> void:
+	if _hunt_aim_active and _hunt_aim_panel != null and _hunt_aim_panel.visible and _hunt_aim_cursor != null and _hunt_aim_track != null:
+		_hunt_aim_pos += _hunt_aim_dir * _hunt_aim_speed * delta
+		if _hunt_aim_pos >= 1.0:
+			_hunt_aim_pos = 1.0
+			_hunt_aim_dir = -1.0
+		elif _hunt_aim_pos <= 0.0:
+			_hunt_aim_pos = 0.0
+			_hunt_aim_dir = 1.0
+		var tw := maxf(40.0, _hunt_aim_track.size.x - 10.0)
+		_hunt_aim_cursor.position.x = _hunt_aim_pos * tw
 	if _battle_active:
 		_battle_anim_t += delta
 		var bob_p := sin(_battle_anim_t * 3.1) * 5.0
@@ -7581,6 +7716,22 @@ func _unhandled_input(event: InputEvent) -> void:
 					_on_tool_belt_slot_activated(3)
 					get_viewport().set_input_as_handled()
 					return
+				KEY_5:
+					_on_tool_belt_slot_activated(4)
+					get_viewport().set_input_as_handled()
+					return
+	if _hunt_aim_active:
+		if event is InputEventKey:
+			var hk := event as InputEventKey
+			if hk.pressed and not hk.echo:
+				if hk.keycode == KEY_SPACE or hk.keycode == KEY_E or hk.keycode == KEY_ENTER:
+					_release_hunting_aim_shot()
+					get_viewport().set_input_as_handled()
+					return
+				elif hk.keycode == KEY_ESCAPE:
+					close_hunting_aim_bar()
+					get_viewport().set_input_as_handled()
+					return
 	if _any_modal_open and not _battle_active and event.is_action_pressed("cancel"):
 		close_all_modals(true)
 		get_viewport().set_input_as_handled()
@@ -7619,3 +7770,153 @@ func _unhandled_input(event: InputEvent) -> void:
 				_local_player.cooking_cancelled.emit()
 		set_cooking_dock(false)
 		get_viewport().set_input_as_handled()
+
+# ==============================================================================
+# HUNTING UI: BAIT PICKER FOR DEPLOYABLE TRAPS & STEADY-AIM BOW SHOT BAR
+# ==============================================================================
+func open_trap_bait_modal(trap_id: String) -> void:
+	var tmeta := GameState.get_hunting_trap_tier(trap_id)
+	if tmeta.is_empty():
+		return
+	var tr_nm := str(tmeta["name"])
+	var max_t := GameState.get_max_hunting_traps()
+	_open_window("Set %s  (%d / %d Active Traps)" % [tr_nm, GameState.active_traps.size(), max_t], "trap_bait", false, false)
+
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.text = "Pick food bait from your pack to lure prey (~%ds wait). Preferred diet (%s) gives higher catch odds & faster lure! Traps are always returned when collected." % [int(round(float(tmeta.get("catch_s", 50.0)))), str(tmeta.get("preferred_diet", "herb")).to_upper()]
+	intro.add_theme_font_size_override("font_size", 13)
+	intro.add_theme_color_override("font_color", Color(0.96, 0.90, 0.72))
+	_window_body.add_child(intro)
+
+	var any_bait := false
+	for bait_id in GameState.HUNTING_BAIT_DB.keys():
+		var have := GameState.get_available_ingredient_count(str(bait_id))
+		if have <= 0:
+			continue
+		any_bait = true
+		var bmeta: Dictionary = GameState.HUNTING_BAIT_DB[bait_id]
+		var imeta: Dictionary = GameState.ITEMS_DB.get(bait_id, {})
+		var pref := str(tmeta.get("preferred_diet", "herb"))
+		var bdiet := str(bmeta.get("diet", "herb"))
+		var is_match := (pref == bdiet) or (pref == "fish_meat" and bdiet in ["fish_meat", "meat"]) or (pref == "fruit" and bdiet in ["fruit", "herb"])
+
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.19, 0.12) if is_match else Color(0.16, 0.14, 0.11), Color(0.96, 0.80, 0.36) if is_match else Color(0.46, 0.40, 0.30), 9, 2 if is_match else 1))
+		_window_body.add_child(card)
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		card.add_child(r)
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.text = "%s  (x%d)   •   %s" % [str(imeta.get("name", bait_id)), have, "★ Ideal Bait!" if is_match else "Usable Bait"]
+		lbl.add_theme_font_size_override("font_size", 14)
+		lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72) if is_match else Color(0.84, 0.80, 0.72))
+		r.add_child(lbl)
+
+		var bid_cap := str(bait_id)
+		var btn := _make_btn("Set Trap Here", Color(0.32, 0.46, 0.18), Color(0.96, 0.82, 0.38))
+		btn.custom_minimum_size = Vector2(126, 30)
+		btn.pressed.connect(func():
+			AudioManager.confirm()
+			close_all_modals(true)
+			place_trap_requested.emit(trap_id, bid_cap)
+		)
+		r.add_child(btn)
+
+	if not any_bait:
+		var none_l := Label.new()
+		none_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		none_l.text = "No trap bait food in your pack yet! Gather Sunberries / Apples, catch regular Brook Perch / Trout, or hunt Raw Rabbit / Venison to bait traps."
+		none_l.add_theme_font_size_override("font_size", 13)
+		none_l.add_theme_color_override("font_color", Color(0.94, 0.68, 0.56))
+		_window_body.add_child(none_l)
+
+func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String, arrow_name: String, aim_speed: float = 1.45) -> void:
+	if _hunt_aim_panel == null:
+		_hunt_aim_panel = PanelContainer.new()
+		_hunt_aim_panel.name = "HuntingSteadyAimBar"
+		_hunt_aim_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		_hunt_aim_panel.offset_left = -210; _hunt_aim_panel.offset_right = 210
+		_hunt_aim_panel.offset_top = -170; _hunt_aim_panel.offset_bottom = -64
+		var sb := _make_panel_style(Color(0.14, 0.11, 0.08, 0.96), Color(0.98, 0.78, 0.34), 12, 2)
+		sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 10; sb.content_margin_bottom = 10
+		_hunt_aim_panel.add_theme_stylebox_override("panel", sb)
+		add_child(_hunt_aim_panel)
+
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 6)
+		_hunt_aim_panel.add_child(v)
+
+		_hunt_aim_title = Label.new()
+		_hunt_aim_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_hunt_aim_title.add_theme_font_size_override("font_size", 14)
+		_hunt_aim_title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
+		v.add_child(_hunt_aim_title)
+
+		_hunt_aim_track = Control.new()
+		_hunt_aim_track.custom_minimum_size = Vector2(380, 24)
+		v.add_child(_hunt_aim_track)
+
+		var bg := ColorRect.new()
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.color = Color(0.22, 0.14, 0.10, 1.0)
+		_hunt_aim_track.add_child(bg)
+
+		var good_z := ColorRect.new()
+		good_z.set_anchors_preset(Control.PRESET_FULL_RECT)
+		good_z.anchor_left = 0.25; good_z.anchor_right = 0.75
+		good_z.color = Color(0.26, 0.56, 0.28, 0.85)
+		_hunt_aim_track.add_child(good_z)
+
+		var bull_z := ColorRect.new()
+		bull_z.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bull_z.anchor_left = 0.42; bull_z.anchor_right = 0.58
+		bull_z.color = Color(1.0, 0.82, 0.24, 0.95)
+		_hunt_aim_track.add_child(bull_z)
+
+		_hunt_aim_cursor = ColorRect.new()
+		_hunt_aim_cursor.size = Vector2(10, 28)
+		_hunt_aim_cursor.position = Vector2(0, -2)
+		_hunt_aim_cursor.color = Color(1.0, 1.0, 1.0, 1.0)
+		_hunt_aim_track.add_child(_hunt_aim_cursor)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		v.add_child(row)
+		_hunt_aim_sub = Label.new()
+		_hunt_aim_sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_hunt_aim_sub.add_theme_font_size_override("font_size", 11)
+		_hunt_aim_sub.add_theme_color_override("font_color", Color(0.88, 0.84, 0.72))
+		row.add_child(_hunt_aim_sub)
+
+		var b_fire := _make_btn("LOOSE ARROW [Space]", Color(0.56, 0.28, 0.10), Color(1.0, 0.82, 0.36))
+		b_fire.custom_minimum_size = Vector2(150, 26)
+		b_fire.add_theme_font_size_override("font_size", 12)
+		b_fire.pressed.connect(_release_hunting_aim_shot)
+		row.add_child(b_fire)
+
+	_hunt_aim_active = true
+	_hunt_aim_prey_uid = prey_uid
+	_hunt_aim_pos = 0.05
+	_hunt_aim_dir = 1.0
+	_hunt_aim_speed = clampf(aim_speed, 0.85, 2.2)
+	_hunt_aim_title.text = "AIMING AT %s" % prey_name.to_upper()
+	_hunt_aim_sub.text = "%s • %s • Hit gold center for Clean Crit!" % [bow_name, arrow_name]
+	_hunt_aim_panel.visible = true
+
+func _release_hunting_aim_shot() -> void:
+	if not _hunt_aim_active:
+		return
+	var dist_from_center := absf(_hunt_aim_pos - 0.5) * 2.0
+	var aim_quality := clampf(1.0 - dist_from_center, 0.0, 1.0)
+	var uid := _hunt_aim_prey_uid
+	close_hunting_aim_bar()
+	hunting_shot_released.emit(uid, aim_quality)
+
+func close_hunting_aim_bar() -> void:
+	_hunt_aim_active = false
+	_hunt_aim_prey_uid = ""
+	if _hunt_aim_panel != null:
+		_hunt_aim_panel.visible = false

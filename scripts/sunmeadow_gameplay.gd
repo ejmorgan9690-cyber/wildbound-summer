@@ -98,6 +98,8 @@ var _ambient_frogs: Array[Dictionary] = []
 var _ambient_jump_fish: Array[Dictionary] = []
 var _ambient_water_ripples: Array[Dictionary] = []
 var _woodland_fauna: Array[Dictionary] = [] # Natural wandering Rabbits & Deer on wilderness routes (8-Dir + Skittish Hunting AI!)
+var _hunting_trap_nodes: Dictionary = {} # trap_uid -> {root, lbl, interactable}
+var _hunting_target_fauna: Dictionary = {}
 var _tex_rabbit_8dir: Texture2D = null
 var _tex_deer_8dir: Texture2D = null
 var _tex_doe_8dir: Texture2D = null
@@ -2643,6 +2645,8 @@ func _ready() -> void:
 	hud.stoke_fire_requested.connect(_on_stoke_fire_requested)
 	hud.stoke_batch_requested.connect(_on_stoke_batch_requested)
 	hud.cook_batch_requested.connect(_on_cook_batch_requested)
+	hud.place_trap_requested.connect(_on_place_trap_requested)
+	hud.hunting_shot_released.connect(_on_hunting_shot_released)
 	GameState.state_changed.connect(func():
 		if _player_fish_active and not GameState.is_fishing_rod_equipped():
 			hud.stop_fishing()
@@ -2657,6 +2661,7 @@ func _ready() -> void:
 	# Build player fishing rig & populate zone-specific NPCs, nodes, foliage & wildlife!
 	_build_player_fishing_rig()
 	_populate_zone_content()
+	_sync_zone_hunting_traps()
 	_init_world_life_atmosphere()
 	hud.init_minimap(self, pathfinder, _get_minimap_config())
 	_apply_time_of_day()
@@ -4533,6 +4538,12 @@ func _on_player_interact(target: Dictionary) -> void:
 		"mining_vein":
 			_start_mining_spot(str(target.get("id", "")))
 
+		"hunting_trap":
+			_on_collect_hunting_trap(str(target.get("id", "")))
+
+		"wild_prey":
+			_try_hunt_woodland_fauna(str(target.get("id", "")))
+
 		"cooking_fire":
 			_open_campfire_cooking(str(target.get("id", "")))
 
@@ -5064,15 +5075,31 @@ func _on_wild_grass_encounter() -> void:
 			hud.show_toast("Wild Wildkin rustle in the tall grass! Visit Guildmaster Aldric in the NW Guildhall to bond with your first Wildkin first.")
 		return
 	var near_water := (player != null and _is_pos_near_water(player.global_position))
+	# Kindling Pillar 3: Ward Smoke calms weak common encounters (~70% peaceful bypass!)
+	if GameState.has_ward_smoke_active() and randf() < 0.70:
+		return
 	var table: Array[Dictionary] = _get_wild_encounter_table(near_water)
+	var use_incense := GameState.has_ember_incense_active()
 	var total_w := 0
 	for entry in table:
-		total_w += int(entry["w"])
+		var ew := int(entry["w"])
+		if use_incense:
+			var sp_id := str(entry["id"])
+			var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
+			if str(sp_meta.get("type", "")) == "Ember" or str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]:
+				ew = int(round(float(ew) * 2.4))
+		total_w += ew
 	var roll: int = randi() % maxi(1, total_w)
 	var chosen: Dictionary = table[0]
 	var acc := 0
 	for entry in table:
-		acc += int(entry["w"])
+		var ew := int(entry["w"])
+		if use_incense:
+			var sp_id := str(entry["id"])
+			var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
+			if str(sp_meta.get("type", "")) == "Ember" or str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]:
+				ew = int(round(float(ew) * 2.4))
+		acc += ew
 		if roll < acc:
 			chosen = entry
 			break
@@ -5498,6 +5525,7 @@ func _process(delta: float) -> void:
 	_update_tall_grass_sway(delta, t)
 	_update_ambient_wildlife(delta, t)
 	_update_woodland_fauna(delta, t)
+	_update_zone_hunting_trap_visuals(t)
 	_update_magical_tree_fx(t)
 	_update_micro_particles(delta)
 	_update_world_life_atmosphere(delta, t)
@@ -9591,6 +9619,11 @@ func _apply_single_stoke_log(fire_id: String, log_id: String) -> bool:
 	GameState.consume_item(log_id, 1)
 	var xp_g := int(fuel.get("stoke_xp", maxi(10, int(round(float(fuel.get("light_xp", 22)) * 0.75)))))
 	GameState.add_skill_xp("kindling", xp_g, "")
+	GameState.activate_hearth_warmth(log_id, false)
+	if log_id != "birch_logs":
+		var k_lvl_c := int(GameState.skills.get("kindling", {}).get("level", 1))
+		if randf() < clampf(0.35 + float(k_lvl_c) * 0.005, 0.35, 0.75):
+			GameState.add_item("seasoned_charcoal", 1)
 	AudioManager.fire_stoke()
 
 	var new_bonus := float(fuel.get("cook_bonus", 0.0))
@@ -10356,6 +10389,40 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 		var holder: Node3D = f["node"]
 		if holder == null or not is_instance_valid(holder):
 			continue
+		# Handle hunted wildlife respawn cooldown cleanly!
+		if str(f.get("state", "")) == "hunted":
+			var rt := float(f.get("respawn_t", 0.0)) - delta
+			f["respawn_t"] = rt
+			holder.visible = false
+			if rt <= 0.0:
+				var pkey_r := _get_fauna_prey_id(f)
+				f["hunt_hp"] = int(GameState.HUNTING_PREY_DB.get(pkey_r, {}).get("hp", 20))
+				f["state"] = "idle" if str(f["species"]) == "rabbit" else "stand"
+				f["pos"] = f["home"]
+				holder.visible = true
+			continue
+		# Lazy-register each live animal as a clickable wild_prey target & keep its live XZ synced!
+		if not f.has("interactable") and player != null and is_instance_valid(player):
+			var pkey_i := _get_fauna_prey_id(f)
+			var pmeta_i: Dictionary = GameState.HUNTING_PREY_DB.get(pkey_i, {})
+			f["hunt_hp"] = int(pmeta_i.get("hp", 20))
+			var inter_f := {
+				"kind": "wild_prey",
+				"id": str(f["id"]),
+				"label": "Hunt %s (Bow)" % str(pmeta_i.get("name", "Wild Game")),
+				"pos_xz": f["pos"],
+				"walk_xz": f["pos"],
+				"ring_xz": f["pos"],
+				"click_radius": 1.35 if str(f["species"]) == "rabbit" else 1.85,
+				"interact_range": 16.5,
+			}
+			f["interactable"] = inter_f
+			player.interactables.append(inter_f)
+		elif f.has("interactable"):
+			var inter_u: Dictionary = f["interactable"]
+			inter_u["pos_xz"] = f["pos"]
+			inter_u["walk_xz"] = f["pos"]
+			inter_u["ring_xz"] = f["pos"]
 		var sp_id: String = str(f["species"])
 		var is_rabbit: bool = (sp_id == "rabbit")
 		var is_bear: bool = (sp_id == "bear")
@@ -11479,3 +11546,246 @@ func _spawn_raindrop_ring(pos_xz: Vector2) -> void:
 		"dur": 0.62,
 		"max_s": 1.65,
 	})
+
+# ==============================================================================
+# LIVE HUNTING ENGINE: BOW AIMING, 3D ARROW STREAK & DEPLOYABLE BAITED TRAPS
+# ==============================================================================
+func _get_fauna_prey_id(f: Dictionary) -> String:
+	var sp := str(f.get("species", "rabbit"))
+	if sp == "deer":
+		var v := str(f.get("variant", "buck"))
+		if v == "ghost_stag": return "ghost_stag"
+		if v == "doe": return "doe"
+		return "buck"
+	return sp
+
+func _find_fauna_by_id(fid: String) -> Dictionary:
+	for f in _woodland_fauna:
+		if str(f.get("id", "")) == fid:
+			return f
+	return {}
+
+func _try_hunt_woodland_fauna(fauna_id: String) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var f := _find_fauna_by_id(fauna_id)
+	if f.is_empty() or str(f.get("state", "")) == "hunted":
+		return
+	var prey_id := _get_fauna_prey_id(f)
+	var pmeta: Dictionary = GameState.HUNTING_PREY_DB.get(prey_id, {})
+	var prey_nm := str(pmeta.get("name", "Wild Game"))
+	var bow := GameState.get_equipped_hunting_bow()
+	if bow.is_empty():
+		var auto_b := GameState.auto_equip_belt_tool_for_kind("hunting_bow")
+		if not auto_b.is_empty():
+			bow = GameState.get_equipped_hunting_bow()
+	if bow.is_empty():
+		bow = GameState.get_best_hunting_bow()
+	if bow.is_empty():
+		hud.show_toast("You need a Hunting Bow & Arrows to hunt %s! (Sneak with Ctrl/C to approach closely.)" % prey_nm)
+		return
+	var arrow := GameState.get_active_arrow()
+	if arrow.is_empty():
+		hud.show_toast("Out of usable Hunting Arrows! Load arrows into your quiver from your Bag.")
+		return
+	var hu_lvl := int(GameState.skills.get("hunting", {}).get("level", 1))
+	var req_l := int(pmeta.get("min_level", 1))
+	if hu_lvl < req_l:
+		hud.show_toast("Hunting %s requires Hunting Level %d (currently Lv.%d)!" % [prey_nm, req_l, hu_lvl])
+		return
+	var p_xz := Vector2(player.global_position.x, player.global_position.z)
+	var f_xz: Vector2 = f["pos"]
+	var max_r := float(bow.get("range_m", 13.5))
+	if p_xz.distance_to(f_xz) > max_r + 1.5:
+		hud.show_toast("%s is out of %s range (%.0fm) — sneak closer with Ctrl/C!" % [prey_nm, str(bow["name"]), max_r])
+		return
+	player.face_toward_xz(f_xz)
+	_hunting_target_fauna = f
+	var aim_spd := maxf(0.90, 1.55 - float(bow.get("aim_bonus", 0.0)) * 1.1)
+	if bool(player.get("is_sneaking")):
+		aim_spd *= 0.85
+	hud.open_hunting_aim_bar(fauna_id, prey_nm, str(bow["name"]), str(arrow["name"]), aim_spd)
+
+func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool) -> void:
+	var arrow_root := Node3D.new()
+	var shaft := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.022; cyl.bottom_radius = 0.022; cyl.height = 0.78
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.88, 0.34) if is_crit else Color(0.88, 0.76, 0.52)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.76, 0.24) if is_crit else Color(0.92, 0.82, 0.60)
+	mat.emission_energy_multiplier = 1.6 if is_crit else 0.7
+	shaft.mesh = cyl
+	shaft.material_override = mat
+	shaft.rotation_degrees.x = 90.0
+	arrow_root.add_child(shaft)
+	add_child(arrow_root)
+	arrow_root.global_position = from_pos
+	arrow_root.look_at(to_pos, Vector3.UP)
+	var tw := create_tween()
+	tw.tween_property(arrow_root, "global_position", to_pos, 0.18)
+	tw.tween_callback(func():
+		if is_instance_valid(arrow_root):
+			arrow_root.queue_free()
+	)
+
+func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
+	var f := _find_fauna_by_id(prey_uid)
+	if f.is_empty() or str(f.get("state", "")) == "hunted":
+		return
+	var prey_id := _get_fauna_prey_id(f)
+	var is_sneak := (player != null and is_instance_valid(player) and bool(player.get("is_sneaking")))
+	var res := GameState.resolve_hunting_bow_shot(prey_id, aim_quality, is_sneak)
+	if not bool(res.get("ok", false)):
+		hud.show_toast(str(res.get("msg", "Shot failed.")))
+		return
+	var p_pos := player.global_position + Vector3(0.0, 1.1, 0.0)
+	var f_xz: Vector2 = f["pos"]
+	var t_pos := Vector3(f_xz.x, _sample_ground_y(f_xz.x, f_xz.y) + 0.55, f_xz.y)
+	_spawn_hunting_arrow_fx(p_pos, t_pos, bool(res.get("crit", false)))
+	AudioManager.confirm()
+
+	if not bool(res.get("hit", false)):
+		hud.show_toast("Arrow flew wide — %s bolted!" % str(res["prey_name"]))
+		f["flee_cd"] = 0.0
+		var esc := _pick_safe_fauna_target(f_xz, f["home"], 22.0, Vector2(player.global_position.x, player.global_position.z))
+		f["state"] = "flee"
+		_fauna_set_path(f, esc, Vector2(player.global_position.x, player.global_position.z))
+		f["home"] = esc
+		f["timer"] = 4.6
+		return
+
+	var dmg := int(res["damage"])
+	var rem_hp := int(f.get("hunt_hp", 20)) - dmg
+	f["hunt_hp"] = rem_hp
+	if rem_hp <= 0:
+		f["state"] = "hunted"
+		f["respawn_t"] = 55.0
+		var holder: Node3D = f.get("node", null)
+		if holder != null and is_instance_valid(holder):
+			holder.visible = false
+		var aw := GameState.award_hunting_prey_kill(prey_id, bool(res.get("crit", false)))
+		var crit_tag := "★ CLEAN CRITICAL HUNT! " if bool(res.get("crit", false)) else "Clean Hunt! "
+		hud.show_toast("%s%s (+%d Hunting XP • %s)" % [crit_tag, str(aw["prey_name"]), int(aw["xp"]), str(aw["loot_txt"])])
+	else:
+		var defl_note := " (Need higher-tier arrows to pierce hide!)" if bool(res.get("deflected", false)) else ""
+		hud.show_toast("Hit %s for %d dmg (%d HP left)%s — it bolted!" % [str(res["prey_name"]), dmg, rem_hp, defl_note])
+		var esc2 := _pick_safe_fauna_target(f_xz, f["home"], 20.0, Vector2(player.global_position.x, player.global_position.z))
+		f["state"] = "flee"
+		_fauna_set_path(f, esc2, Vector2(player.global_position.x, player.global_position.z))
+		f["home"] = esc2
+		f["timer"] = 4.5
+
+func _on_place_trap_requested(trap_id: String, bait_id: String) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if _is_sunmeadow_village():
+		hud.show_toast("Set hunting traps out on the wilderness routes (Routes 1, 2, or 3) where wild game roams!")
+		return
+	var p_xz := Vector2(player.global_position.x, player.global_position.z) + Vector2(0.0, 0.9)
+	if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(p_xz.x, p_xz.y):
+		hud.show_toast("Step onto dry woodland grass to set a hunting trap!")
+		return
+	var res := GameState.place_hunting_trap(trap_id, bait_id, _get_zone_id(), p_xz)
+	if not bool(res.get("ok", false)):
+		hud.show_toast(str(res.get("msg", "Could not set trap.")))
+		return
+	AudioManager.confirm()
+	hud.show_toast(str(res["msg"]))
+	_sync_zone_hunting_traps()
+
+func _on_collect_hunting_trap(trap_uid: String) -> void:
+	var res := GameState.collect_hunting_trap(trap_uid)
+	if bool(res.get("ok", false)):
+		AudioManager.confirm()
+		hud.show_toast(str(res.get("msg", "Trap retrieved.")))
+		_sync_zone_hunting_traps()
+
+func _sync_zone_hunting_traps() -> void:
+	var z_id := _get_zone_id()
+	# Remove visuals for traps no longer active in this zone
+	var valid_uids: Dictionary = {}
+	for tr in GameState.active_traps:
+		if str(tr.get("zone_id", "")) == z_id:
+			valid_uids[str(tr["uid"])] = tr
+	for uid in _hunting_trap_nodes.keys():
+		if not valid_uids.has(uid):
+			var td: Dictionary = _hunting_trap_nodes[uid]
+			var rn: Node3D = td.get("root", null)
+			if rn != null and is_instance_valid(rn):
+				rn.queue_free()
+			var inter_rm: Dictionary = td.get("interactable", {})
+			if player != null and is_instance_valid(player) and not inter_rm.is_empty():
+				player.interactables.erase(inter_rm)
+			_hunting_trap_nodes.erase(uid)
+	# Spawn 3D rustic trap/cage markers for every active trap in this zone
+	for uid in valid_uids.keys():
+		if _hunting_trap_nodes.has(uid):
+			continue
+		var tr: Dictionary = valid_uids[uid]
+		var px := float(tr.get("pos_x", 0.0))
+		var pz := float(tr.get("pos_z", 0.0))
+		var gy := _sample_ground_y(px, pz)
+		var root_n := Node3D.new()
+		root_n.name = "HuntingTrap_%s" % uid
+		root_n.position = Vector3(px, gy, pz)
+		add_child(root_n)
+
+		var is_cage := ("cage" in str(tr.get("trap_id", "")) or "box" in str(tr.get("trap_id", "")))
+		var mesh_n := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.72, 0.44, 0.56) if is_cage else Vector3(0.56, 0.14, 0.56)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.46, 0.34, 0.22) if not is_cage else Color(0.52, 0.40, 0.26)
+		mesh_n.mesh = bm
+		mesh_n.material_override = mat
+		mesh_n.position.y = bm.size.y * 0.5
+		root_n.add_child(mesh_n)
+
+		var lbl := Label3D.new()
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.pixel_size = 0.0085
+		lbl.font_size = 24
+		lbl.outline_size = 6
+		lbl.position = Vector3(0.0, bm.size.y + 0.48, 0.0)
+		root_n.add_child(lbl)
+
+		var inter_t := {
+			"kind": "hunting_trap",
+			"id": uid,
+			"label": "Check / Collect %s" % str(GameState.ITEMS_DB.get(str(tr["trap_id"]), {}).get("name", "Trap")),
+			"pos_xz": Vector2(px, pz),
+			"walk_xz": Vector2(px, pz + 0.9),
+			"ring_xz": Vector2(px, pz),
+			"click_radius": 1.35,
+		}
+		if player != null and is_instance_valid(player):
+			player.interactables.append(inter_t)
+		_hunting_trap_nodes[uid] = {"root": root_n, "lbl": lbl, "interactable": inter_t}
+
+func _update_zone_hunting_trap_visuals(_t: float) -> void:
+	if _hunting_trap_nodes.is_empty():
+		return
+	var by_uid: Dictionary = {}
+	for tr in GameState.active_traps:
+		by_uid[str(tr.get("uid", ""))] = tr
+	for uid in _hunting_trap_nodes.keys():
+		if not by_uid.has(uid):
+			continue
+		var tr: Dictionary = by_uid[uid]
+		var lbl: Label3D = _hunting_trap_nodes[uid].get("lbl", null)
+		if lbl == null or not is_instance_valid(lbl):
+			continue
+		var st := str(tr.get("state", "armed"))
+		var tr_nm := str(GameState.ITEMS_DB.get(str(tr["trap_id"]), {}).get("name", "Trap"))
+		if st == "caught":
+			lbl.text = "★ CATCH READY!\nClick %s" % tr_nm
+			lbl.modulate = Color(1.0, 0.88, 0.30)
+		elif st == "sprung_empty":
+			lbl.text = "Sprung Empty\nRetrieve %s" % tr_nm
+			lbl.modulate = Color(0.95, 0.62, 0.36)
+		else:
+			var rs := maxi(0, int(ceil(float(tr.get("remaining_s", 0.0)))))
+			lbl.text = "%s\nArmed • %d:%02d" % [tr_nm, rs / 60, rs % 60]
+			lbl.modulate = Color(0.92, 0.96, 0.88)
