@@ -2661,6 +2661,8 @@ func _ready() -> void:
 	hud.place_trap_requested.connect(_on_place_trap_requested)
 	hud.hunting_shot_released.connect(_on_hunting_shot_released)
 	hud.hunting_aim_cancelled.connect(_on_hunting_aim_cancelled)
+	hud.hunting_loot_take_one_requested.connect(_on_take_one_hunting_loot)
+	hud.hunting_loot_take_all_requested.connect(_on_collect_hunting_loot_bag)
 	GameState.state_changed.connect(func():
 		if _player_fish_active and not GameState.is_fishing_rod_equipped():
 			hud.stop_fishing()
@@ -4556,7 +4558,7 @@ func _on_player_interact(target: Dictionary) -> void:
 			_on_collect_hunting_trap(str(target.get("id", "")))
 
 		"hunting_loot_bag":
-			_on_collect_hunting_loot_bag(str(target.get("id", "")))
+			_on_open_hunting_loot_bag(str(target.get("id", "")))
 
 		"wild_prey":
 			_try_hunt_woodland_fauna(str(target.get("id", "")))
@@ -11782,10 +11784,8 @@ func _try_hunt_woodland_fauna(fauna_id: String) -> void:
 	player.set_bow_aim_stance(true, target_3d)
 	_hunting_target_fauna = f
 	_hunting_aim_origin_xz = p_xz
-	var aim_spd := maxf(0.90, 1.55 - float(bow.get("aim_bonus", 0.0)) * 1.1)
-	if bool(player.get("is_sneaking")):
-		aim_spd *= 0.85
-	hud.open_hunting_aim_bar(fauna_id, prey_nm, str(bow["name"]), str(arrow["name"]), aim_spd)
+	var aim_prof := GameState.get_hunting_aim_profile(bool(player.get("is_sneaking")))
+	hud.open_hunting_aim_bar(fauna_id, prey_nm, str(bow["name"]), str(arrow["name"]), float(aim_prof["speed"]), float(aim_prof["hit_half"]), float(aim_prof["crit_half"]))
 
 func _on_hunting_aim_cancelled() -> void:
 	_hunting_target_fauna = {}
@@ -11820,44 +11820,45 @@ func _update_hunting_aim_watch(_delta: float) -> void:
 	if player._hero_model != null and player._hero_model.has_method("set_bow_aim_pose"):
 		player._hero_model._bow_aim_target = Vector3(f_xz.x, _sample_ground_y(f_xz.x, f_xz.y) + 0.60, f_xz.y)
 
-func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool, did_hit: bool = true) -> void:
+func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool, did_hit: bool = true, arrow_id: String = "") -> void:
+	var ast := GameState.get_arrow_visual_style(arrow_id)
 	var arrow_root := Node3D.new()
-	# Timber shaft
+	# Timber shaft matching equipped arrow tier!
 	var shaft := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.018; cyl.bottom_radius = 0.018; cyl.height = 0.82
+	cyl.top_radius = 0.018; cyl.bottom_radius = 0.018; cyl.height = 0.84
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.56, 0.36, 0.18)
+	mat.albedo_color = ast["shaft"]
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shaft.mesh = cyl
 	shaft.material_override = mat
 	shaft.rotation_degrees.x = 90.0
 	arrow_root.add_child(shaft)
-	# Gleaming steel / golden broadhead tip
+	# Gleaming broadhead tip matching equipped arrow tier (Flint, Copper, Bronze, Iron, Steel, Mythril, Solara!)
 	var tip := MeshInstance3D.new()
 	var cone := CylinderMesh.new()
-	cone.top_radius = 0.003; cone.bottom_radius = 0.044; cone.height = 0.16
+	cone.top_radius = 0.003; cone.bottom_radius = 0.046; cone.height = 0.17
 	var tmat := StandardMaterial3D.new()
-	tmat.albedo_color = Color(1.0, 0.86, 0.28) if is_crit else Color(0.92, 0.94, 0.98)
+	tmat.albedo_color = Color(1.0, 0.88, 0.30) if is_crit else ast["tip"]
 	tmat.emission_enabled = true
-	tmat.emission = Color(1.0, 0.78, 0.22) if is_crit else Color(0.86, 0.92, 1.0)
-	tmat.emission_energy_multiplier = 1.8 if is_crit else 0.75
+	tmat.emission = Color(1.0, 0.82, 0.24) if is_crit else ast["tip"]
+	tmat.emission_energy_multiplier = maxf(float(ast["glow"]), 1.8 if is_crit else 0.75)
 	tip.mesh = cone
 	tip.material_override = tmat
 	tip.rotation_degrees.x = -90.0
-	tip.position = Vector3(0.0, 0.0, -0.44)
+	tip.position = Vector3(0.0, 0.0, -0.45)
 	arrow_root.add_child(tip)
-	# Bright crossed fletching feathers at tail so the arrow reads crisply in flight!
+	# Crossed fletching feathers matching equipped arrow tier!
 	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(1.0, 0.88, 0.38) if is_crit else Color(0.96, 0.94, 0.88)
+	fmat.albedo_color = ast["fletch"]
 	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for rot_z in [0.0, 90.0]:
 		var fl := MeshInstance3D.new()
 		var fbm := BoxMesh.new()
-		fbm.size = Vector3(0.085, 0.012, 0.16)
+		fbm.size = Vector3(0.09, 0.012, 0.17)
 		fl.mesh = fbm
 		fl.material_override = fmat
-		fl.position = Vector3(0.0, 0.0, 0.34)
+		fl.position = Vector3(0.0, 0.0, 0.35)
 		fl.rotation_degrees.z = rot_z
 		arrow_root.add_child(fl)
 	add_child(arrow_root)
@@ -11920,7 +11921,7 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 	if player != null and is_instance_valid(player) and player.has_method("trigger_bow_release_anim"):
 		player.trigger_bow_release_anim()
 	AudioManager.bow_release(is_crit)
-	_spawn_hunting_arrow_fx(p_pos, t_pos, is_crit, did_hit)
+	_spawn_hunting_arrow_fx(p_pos, t_pos, is_crit, did_hit, str(res.get("arrow_id", "")))
 
 	if not did_hit:
 		hud.show_toast("Missed! Arrow flew wide — %s bolted! (Release in the green or gold zone!)" % str(res["prey_name"]))
@@ -12293,80 +12294,77 @@ func _spawn_hunting_loot_bag(pos_xz: Vector2, loot_data: Dictionary) -> void:
 	root_n.position = Vector3(pos_xz.x, gy, pos_xz.y)
 	add_child(root_n)
 
-	# Soft glowing golden ground beacon ring so you spot the loot pouch immediately in grass!
-	var ring_m := MeshInstance3D.new()
-	var r_mesh := TorusMesh.new()
-	r_mesh.inner_radius = 0.34; r_mesh.outer_radius = 0.46
-	var r_mat := StandardMaterial3D.new()
-	r_mat.albedo_color = Color(1.0, 0.84, 0.30, 0.85)
-	r_mat.emission_enabled = true
-	r_mat.emission = Color(1.0, 0.80, 0.24)
-	r_mat.emission_energy_multiplier = 1.15
-	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_m.mesh = r_mesh
-	ring_m.material_override = r_mat
-	ring_m.position.y = 0.04
-	ring_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root_n.add_child(ring_m)
+	# Soft grounded contact shadow underneath the hand-drawn leather satchel (no neon hula-hoop!)
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if ao_tex != null:
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new(); pm.size = Vector2(0.86, 0.56)
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = ao_tex
+		smat.albedo_color = Color(0.06, 0.08, 0.04, 0.72)
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = smat
+		ao.position = Vector3(0.0, 0.022, 0.0)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root_n.add_child(ao)
 
-	# Stylized 3D Leather Hunter's Loot Sack (rounded pouch + cinched neck + gold tie cord)
+	# Hand-Painted Storybook Leather Hunter's Satchel Sprite matching Wildbound's exact art style!
 	var sack_holder := Node3D.new()
-	sack_holder.position.y = 0.02
+	sack_holder.position.y = 0.0
 	root_n.add_child(sack_holder)
+	var bag_tex := GameState.load_crisp_tex("res://assets/sprites/prop-hunting-loot-bag.png")
+	if bag_tex != null:
+		var sp := Sprite3D.new()
+		sp.name = "LootSatchelSprite"
+		sp.texture = bag_tex
+		sp.centered = false
+		sp.pixel_size = 0.68 / maxf(1.0, float(bag_tex.get_height()))
+		sp.offset = Vector2(-float(bag_tex.get_width()) * 0.5, 0.0)
+		sp.position = Vector3(0.0, -0.02, 0.0)
+		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		sp.shaded = true
+		sp.double_sided = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.alpha_scissor_threshold = 0.35
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		sack_holder.add_child(sp)
 
-	var body_m := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.24; sph.height = 0.38
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.50, 0.31, 0.16)
-	bmat.roughness = 0.82
-	body_m.mesh = sph
-	body_m.material_override = bmat
-	body_m.position.y = 0.18
-	body_m.scale = Vector3(1.05, 0.92, 0.95)
-	sack_holder.add_child(body_m)
-
-	var neck_m := MeshInstance3D.new()
-	var ncyl := CylinderMesh.new()
-	ncyl.top_radius = 0.14; ncyl.bottom_radius = 0.09; ncyl.height = 0.14
-	neck_m.mesh = ncyl
-	neck_m.material_override = bmat
-	neck_m.position.y = 0.38
-	sack_holder.add_child(neck_m)
-
-	var cord_m := MeshInstance3D.new()
-	var ctor := TorusMesh.new()
-	ctor.inner_radius = 0.07; ctor.outer_radius = 0.115
-	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = Color(0.96, 0.78, 0.28)
-	cmat.emission_enabled = true
-	cmat.emission = Color(0.96, 0.76, 0.24)
-	cmat.emission_energy_multiplier = 0.65
-	cord_m.mesh = ctor
-	cord_m.material_override = cmat
-	cord_m.position.y = 0.33
-	sack_holder.add_child(cord_m)
+	# Subtle warm glint mote hovering gently above the pouch so you can spot it in tall grass!
+	var glint := Sprite3D.new()
+	glint.texture = _get_lantern_glow_tex()
+	glint.pixel_size = 0.42 / 64.0
+	glint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	glint.shaded = false
+	glint.modulate = Color(1.0, 0.90, 0.46, 0.52)
+	glint.position = Vector3(0.0, 0.52, 0.04)
+	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root_n.add_child(glint)
 
 	var lbl := Label3D.new()
 	lbl.text = "Loot: %s" % str(loot_data.get("prey_name", "Wild Game"))
-	lbl.font_size = 24
-	lbl.pixel_size = 0.0056
-	lbl.modulate = Color(1.0, 0.94, 0.62)
+	lbl.font_size = 22
+	lbl.pixel_size = 0.0054
+	lbl.modulate = Color(1.0, 0.95, 0.68)
 	lbl.outline_modulate = Color(0.12, 0.08, 0.04)
 	lbl.outline_size = 6
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.position = Vector3(0.0, 0.86, 0.0)
+	lbl.position = Vector3(0.0, 0.92, 0.0)
 	root_n.add_child(lbl)
 
-	# Pop-in bounce as the bag drops to the grass!
-	sack_holder.scale = Vector3(0.2, 0.2, 0.2)
+	# Pop-in bounce as the satchel lands on the grass!
+	sack_holder.scale = Vector3(0.25, 0.25, 0.25)
 	var btw := create_tween()
 	btw.tween_property(sack_holder, "scale", Vector3.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	var inter_b := {
 		"kind": "hunting_loot_bag",
 		"id": bag_id,
-		"label": "Loot %s Pouch" % str(loot_data.get("prey_name", "Hunting")),
+		"label": "Inspect %s Loot Satchel" % str(loot_data.get("prey_name", "Hunting")),
 		"pos_xz": pos_xz,
 		"walk_xz": pos_xz + Vector2(0.0, 0.85),
 		"ring_xz": pos_xz,
@@ -12377,7 +12375,7 @@ func _spawn_hunting_loot_bag(pos_xz: Vector2, loot_data: Dictionary) -> void:
 	_hunting_loot_bags.append({
 		"id": bag_id,
 		"root": root_n,
-		"ring": ring_m,
+		"glint": glint,
 		"sack": sack_holder,
 		"loot": loot_data,
 		"interactable": inter_b,
@@ -12399,27 +12397,65 @@ func _update_hunting_loot_bags(delta: float, t: float) -> void:
 				player.interactables.erase(inter_rm)
 			_hunting_loot_bags.remove_at(i)
 			continue
-		var ring_m: MeshInstance3D = bd.get("ring", null)
-		if ring_m != null and is_instance_valid(ring_m):
-			var sc := 0.94 + 0.10 * sin(t * 3.4 + float(i))
-			ring_m.scale = Vector3(sc, 1.0, sc)
+		var gl: Sprite3D = bd.get("glint", null)
+		if gl != null and is_instance_valid(gl):
+			gl.position.y = 0.50 + 0.06 * sin(t * 2.8 + float(i))
+			gl.modulate.a = 0.34 + 0.24 * (0.5 + 0.5 * sin(t * 3.4 + float(i)))
+
+func _find_hunting_loot_bag_idx(bag_id: String) -> int:
+	for i in range(_hunting_loot_bags.size()):
+		if str(_hunting_loot_bags[i].get("id", "")) == bag_id:
+			return i
+	return -1
+
+func _remove_hunting_loot_bag_at(idx: int) -> void:
+	if idx < 0 or idx >= _hunting_loot_bags.size():
+		return
+	var bd: Dictionary = _hunting_loot_bags[idx]
+	var rn: Node3D = bd.get("root", null)
+	if rn != null and is_instance_valid(rn):
+		rn.queue_free()
+	var inter_rm: Dictionary = bd.get("interactable", {})
+	if player != null and is_instance_valid(player) and not inter_rm.is_empty():
+		player.interactables.erase(inter_rm)
+	_hunting_loot_bags.remove_at(idx)
+
+func _on_open_hunting_loot_bag(bag_id: String) -> void:
+	var idx := _find_hunting_loot_bag_idx(bag_id)
+	if idx < 0:
+		return
+	AudioManager.confirm()
+	hud.open_hunting_loot_modal(bag_id, _hunting_loot_bags[idx]["loot"])
+
+func _on_take_one_hunting_loot(bag_id: String, item_idx: int) -> void:
+	var idx := _find_hunting_loot_bag_idx(bag_id)
+	if idx < 0:
+		hud.close_all_modals(true)
+		return
+	var loot_d: Dictionary = _hunting_loot_bags[idx]["loot"]
+	var res := GameState.take_hunting_loot_item(loot_d, item_idx)
+	if not bool(res.get("ok", false)):
+		return
+	AudioManager.pickup()
+	var xp_str := " (+%d Hunting XP)" % int(res["xp"]) if int(res["xp"]) > 0 else ""
+	hud.show_toast("Took %s ×%d%s" % [str(res["item_name"]), int(res["qty"]), xp_str])
+	if bool(res.get("empty", false)):
+		_remove_hunting_loot_bag_at(idx)
+		hud.close_all_modals(true)
+	else:
+		hud.open_hunting_loot_modal(bag_id, loot_d)
 
 func _on_collect_hunting_loot_bag(bag_id: String) -> void:
-	for i in range(_hunting_loot_bags.size() - 1, -1, -1):
-		var bd: Dictionary = _hunting_loot_bags[i]
-		if str(bd.get("id", "")) == bag_id:
-			var aw := GameState.collect_hunting_loot_bag(bd["loot"])
-			AudioManager.pickup()
-			var rn: Node3D = bd.get("root", null)
-			if rn != null and is_instance_valid(rn):
-				rn.queue_free()
-			var inter_rm: Dictionary = bd.get("interactable", {})
-			if player != null and is_instance_valid(player) and not inter_rm.is_empty():
-				player.interactables.erase(inter_rm)
-			_hunting_loot_bags.remove_at(i)
-			var crit_tag := "★ CLEAN CRITICAL LOOT! " if bool(bd["loot"].get("clean_crit", false)) else "Harvested "
-			hud.show_toast("%s%s (+%d Hunting XP • %s)" % [crit_tag, str(aw["prey_name"]), int(aw["xp"]), str(aw["loot_txt"])])
-			return
+	var idx := _find_hunting_loot_bag_idx(bag_id)
+	if idx < 0:
+		return
+	var bd: Dictionary = _hunting_loot_bags[idx]
+	var aw := GameState.collect_hunting_loot_bag(bd["loot"])
+	AudioManager.pickup()
+	_remove_hunting_loot_bag_at(idx)
+	var crit_tag := "★ CLEAN CRITICAL LOOT! " if bool(bd["loot"].get("clean_crit", false)) else "Harvested "
+	var xp_note := "+%d Hunting XP • " % int(aw["xp"]) if int(aw["xp"]) > 0 else ""
+	hud.show_toast("%s%s (%s%s)" % [crit_tag, str(aw["prey_name"]), xp_note, str(aw["loot_txt"])])
 
 func _on_place_trap_requested(trap_id: String, bait_id: String) -> void:
 	if player == null or not is_instance_valid(player):

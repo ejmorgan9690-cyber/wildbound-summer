@@ -309,11 +309,20 @@ var _is_harvesting: bool = false
 var _harvest_is_tree: bool = false
 var _is_mining: bool = false
 var _is_petting: bool = false
+const TEX_BOW_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_right.png"
+const TEX_BOW_UP := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_up.png"
+const TEX_BOW_DOWN := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_down.png"
+const BOW_CELL_W := 620
+const BOW_CELL_H := 440
+
 var _is_cooking: bool = false
 var _is_bow_aiming: bool = false
 var _bow_aim_target: Vector3 = Vector3.ZERO
 var _bow_release_t: float = 0.0
 var _bow_nocked_arrow: Node3D = null
+var _bow_arrow_shaft_mat: StandardMaterial3D = null
+var _bow_arrow_tip_mat: StandardMaterial3D = null
+var _bow_arrow_fletch_mat: StandardMaterial3D = null
 var _cook_mode: String = "cook" # "cook" | "stoke"
 var _cook_phase: float = 0.0
 var _cook_prop_sprite: Sprite3D = null
@@ -929,39 +938,63 @@ func _ensure_bow_nocked_arrow() -> void:
 	ar.name = "BowNockedArrow"
 	var shaft := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.014; cyl.bottom_radius = 0.014; cyl.height = 0.54
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.54, 0.36, 0.18)
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cyl.top_radius = 0.015; cyl.bottom_radius = 0.015; cyl.height = 0.68
+	_bow_arrow_shaft_mat = StandardMaterial3D.new()
+	_bow_arrow_shaft_mat.albedo_color = Color(0.54, 0.36, 0.18)
+	_bow_arrow_shaft_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shaft.mesh = cyl
-	shaft.material_override = smat
+	shaft.material_override = _bow_arrow_shaft_mat
 	shaft.rotation_degrees.z = 90.0
 	ar.add_child(shaft)
 	var tip := MeshInstance3D.new()
 	var cone := CylinderMesh.new()
-	cone.top_radius = 0.002; cone.bottom_radius = 0.036; cone.height = 0.11
-	var tmat := StandardMaterial3D.new()
-	tmat.albedo_color = Color(0.92, 0.94, 0.98)
-	tmat.emission_enabled = true
-	tmat.emission = Color(1.0, 0.90, 0.56)
-	tmat.emission_energy_multiplier = 0.85
+	cone.top_radius = 0.002; cone.bottom_radius = 0.042; cone.height = 0.14
+	_bow_arrow_tip_mat = StandardMaterial3D.new()
+	_bow_arrow_tip_mat.albedo_color = Color(0.92, 0.94, 0.98)
+	_bow_arrow_tip_mat.emission_enabled = true
+	_bow_arrow_tip_mat.emission = Color(1.0, 0.90, 0.56)
+	_bow_arrow_tip_mat.emission_energy_multiplier = 0.85
 	tip.mesh = cone
-	tip.material_override = tmat
+	tip.material_override = _bow_arrow_tip_mat
 	tip.rotation_degrees.z = -90.0
-	tip.position = Vector3(0.30, 0.0, 0.0)
+	tip.position = Vector3(0.38, 0.0, 0.0)
 	ar.add_child(tip)
 	var fletch := MeshInstance3D.new()
 	var fbm := BoxMesh.new()
-	fbm.size = Vector3(0.11, 0.055, 0.012)
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(0.96, 0.94, 0.88)
-	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fbm.size = Vector3(0.14, 0.068, 0.014)
+	_bow_arrow_fletch_mat = StandardMaterial3D.new()
+	_bow_arrow_fletch_mat.albedo_color = Color(0.96, 0.94, 0.88)
+	_bow_arrow_fletch_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fletch.mesh = fbm
-	fletch.material_override = fmat
-	fletch.position = Vector3(-0.24, 0.0, 0.0)
+	fletch.material_override = _bow_arrow_fletch_mat
+	fletch.position = Vector3(-0.30, 0.0, 0.0)
 	ar.add_child(fletch)
 	_sprite.add_child(ar)
 	_bow_nocked_arrow = ar
+
+func _sync_nocked_arrow_colors() -> void:
+	if _bow_arrow_shaft_mat == null:
+		return
+	var ast := GameState.get_arrow_visual_style()
+	_bow_arrow_shaft_mat.albedo_color = ast["shaft"]
+	_bow_arrow_tip_mat.albedo_color = ast["tip"]
+	_bow_arrow_tip_mat.emission = ast["tip"]
+	_bow_arrow_tip_mat.emission_energy_multiplier = float(ast["glow"])
+	_bow_arrow_fletch_mat.albedo_color = ast["fletch"]
+
+func _get_bow_aim_pose_spec() -> Dictionary:
+	var to_t := Vector2(_bow_aim_target.x - global_position.x, _bow_aim_target.z - global_position.z)
+	if to_t.length_squared() < 0.01:
+		to_t = Vector2(1.0, 0.0)
+	if absf(to_t.y) > absf(to_t.x) * 1.15:
+		if to_t.y < 0.0:
+			var fl_u := (to_t.x > 0.15)
+			return {"path": TEX_BOW_UP, "flip": fl_u, "grip_px": Vector2(118.0 if fl_u else -118.0, 348.0), "draw_px": Vector2(-32.0 if fl_u else 32.0, 304.0), "tilt_deg": -14.0 if fl_u else 14.0, "bow_flip": fl_u, "z_off": 0.045}
+		else:
+			var fl_d := (to_t.x < -0.15)
+			return {"path": TEX_BOW_DOWN, "flip": fl_d, "grip_px": Vector2(-88.0 if fl_d else 88.0, 308.0), "draw_px": Vector2(36.0 if fl_d else -36.0, 306.0), "tilt_deg": 8.0 if fl_d else -8.0, "bow_flip": not fl_d, "z_off": 0.055}
+	var fl_r := (to_t.x < 0.0)
+	return {"path": TEX_BOW_RIGHT, "flip": fl_r, "grip_px": Vector2(-158.0 if fl_r else 158.0, 313.0), "draw_px": Vector2(22.0 if fl_r else -22.0, 313.0), "tilt_deg": 0.0, "bow_flip": not fl_r, "z_off": 0.052}
 
 func set_fishing_pose(enabled: bool, water_target: Vector3 = Vector3.ZERO) -> void:
 	if not enabled:
@@ -1285,7 +1318,11 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 	if _bow_release_t > 0.0:
 		_bow_release_t = maxf(0.0, _bow_release_t - delta)
 		if _bow_release_t <= 0.0:
+			_apply_frame()
+		else:
 			_update_held_tool_pose(0.0)
+	elif _is_bow_aiming:
+		_update_held_tool_pose(0.0)
 	var tilt_x := 0.0 if _preview_flat else TILT_X_DEG
 	var base_y := 0.0 if _preview_flat else -0.04
 	if _state == "Walk" or _state == "Run":
@@ -1757,33 +1794,43 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			elif _active_bow_id == "solara_sovereign_bow":
 				bow_scale *= 1.12
 			if _is_bow_aiming or _bow_release_t > 0.0:
-				# ACTIVE DRAWN BOW AIM / RELEASE FOLLOW-THROUGH POSE (off the back, raised toward the target!)
-				var to_t := Vector2(_bow_aim_target.x - global_position.x, _bow_aim_target.z - global_position.z)
-				if to_t.length_squared() < 0.01:
-					to_t = Vector2(1.0, 0.0)
-				var aim_dir := to_t.normalized()
-				var aim_left := (aim_dir.x < -0.15)
+				# PIXEL-EXACT ARCHERY HAND-LOCKED BOW & EQUIPPED ARROW (mounted straight inside the hero's outstretched gripping fist!)
+				var bspec := _get_bow_aim_pose_spec()
+				var px_m := WORLD_STAND_H / float(CELL_H)
+				var gpx: Vector2 = bspec["grip_px"]
+				var dpx: Vector2 = bspec["draw_px"]
+				var hold_x := gpx.x * px_m
+				var hold_y := gpx.y * px_m
+				var draw_x := dpx.x * px_m
+				var draw_y := dpx.y * px_m
+				var hold_z := float(bspec["z_off"])
+				var bow_flip := bool(bspec["bow_flip"])
+				var base_tilt := float(bspec["tilt_deg"])
 				var t_now := float(Time.get_ticks_msec()) * 0.001
-				var breathe := sin(t_now * 4.2) * 0.014 if _is_bow_aiming else 0.0
+				var breathe := sin(t_now * 4.2) * 0.008 if _is_bow_aiming else 0.0
 				var recoil := clampf(_bow_release_t / 0.42, 0.0, 1.0)
-				var kick_z := (-18.0 if not aim_left else 18.0) * sin(recoil * PI)
-				var hold_x := (-0.42 if aim_left else 0.42) + aim_dir.x * 0.08
-				var hold_y := 1.16 + breathe + 0.07 * sin(recoil * PI)
-				var hold_z := 0.24 if aim_dir.y >= -0.25 else -0.18
+				var kick_z := (-12.0 if bow_flip else 12.0) * sin(recoil * PI)
+				# hunt-*.png has leather handle grip at center-left of bow stave (~42% width, 50% height)
+				var grip_u := tw_b * 0.42
+				var grip_v := th_b * 0.50
 				_tool_sprite.basis = Basis.IDENTITY
-				_tool_sprite.position = Vector3(hold_x, hold_y, hold_z)
-				_tool_sprite.scale = Vector3.ONE * (bow_scale * 1.18)
-				# hunt-*.png has curved stave on LEFT, string on RIGHT -> flip_h = not aim_left puts stave pointing toward target!
-				_tool_sprite.flip_h = not aim_left
-				_tool_sprite.offset = Vector2(-tw_b * 0.5, -th_b * 0.5)
-				_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, kick_z)
+				_tool_sprite.position = Vector3(hold_x, hold_y + breathe + 0.03 * sin(recoil * PI), hold_z)
+				_tool_sprite.scale = Vector3.ONE * (bow_scale * 1.15)
+				_tool_sprite.flip_h = bow_flip
+				_tool_sprite.offset = Vector2(-(tw_b - grip_u) if bow_flip else -grip_u, -grip_v)
+				_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, base_tilt + kick_z)
 				_ensure_bow_nocked_arrow()
 				if _bow_nocked_arrow != null:
 					_bow_nocked_arrow.visible = _is_bow_aiming
 					if _is_bow_aiming:
-						var pull_back := -0.06 + sin(t_now * 5.0) * 0.012
-						_bow_nocked_arrow.position = Vector3(hold_x + (pull_back if not aim_left else -pull_back), hold_y, hold_z + 0.04)
-						_bow_nocked_arrow.rotation_degrees = Vector3(0.0, 0.0, 180.0 if aim_left else 0.0)
+						_sync_nocked_arrow_colors()
+						var span_v := Vector2(hold_x - draw_x, hold_y - draw_y)
+						var ang := atan2(span_v.y, span_v.x)
+						var pull_osc := sin(t_now * 4.8) * 0.010
+						var mid_x := lerpf(draw_x, hold_x, 0.58) + cos(ang) * pull_osc
+						var mid_y := lerpf(draw_y, hold_y, 0.58) + sin(ang) * pull_osc + breathe
+						_bow_nocked_arrow.position = Vector3(mid_x, mid_y, hold_z + 0.025)
+						_bow_nocked_arrow.rotation_degrees = Vector3(0.0, 0.0, rad_to_deg(ang))
 				return
 			if _bow_nocked_arrow != null:
 				_bow_nocked_arrow.visible = false
@@ -2028,6 +2075,29 @@ func _apply_frame() -> void:
 			return
 	if _cook_prop_sprite != null and not _is_cooking:
 		_cook_prop_sprite.visible = false
+
+	# Dedicated 4-Directional 2-Frame Hero Archery Draw & Release Sheets (mounted with ANY equipped Bow & Arrow!)
+	if (_is_bow_aiming or _bow_release_t > 0.0) and _state != "Sit" and _preset_id == "hero-male-1":
+		var bspec := _get_bow_aim_pose_spec()
+		var bow_tex := _get_tex(str(bspec["path"]))
+		if bow_tex != null:
+			var bf_idx := 0 if _is_bow_aiming else 1
+			var tw_b := maxf(1.0, float(bow_tex.get_width()))
+			var th_b := maxf(1.0, float(bow_tex.get_height()))
+			_sprite.region_enabled = true
+			_sprite.texture = bow_tex
+			_sprite.region_rect = Rect2(float(bf_idx * BOW_CELL_W), 0.0, float(BOW_CELL_W), float(BOW_CELL_H))
+			_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
+			_sprite.offset = Vector2(-float(BOW_CELL_W) * 0.5, 0.0)
+			_sprite.flip_h = bool(bspec["flip"])
+			if _outfit_mat != null:
+				_outfit_mat.set_shader_parameter("sprite_tex", bow_tex)
+				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(bf_idx * BOW_CELL_W) / tw_b, 0.0, float(BOW_CELL_W) / tw_b, float(BOW_CELL_H) / th_b))
+				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+			_apply_rod_style_uniforms()
+			_update_held_tool_pose(0.0)
+			_update_rod_prestige_vfx(0.0)
+			return
 
 	# Dedicated 4-Directional Full-Body Harvesting (Low Botanical Reap) vs Woodcutting/Mining Chop Sheets!
 	if (_is_chopping or _is_harvesting or _is_mining or _is_petting or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":

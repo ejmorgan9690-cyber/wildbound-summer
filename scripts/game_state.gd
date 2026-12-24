@@ -5616,6 +5616,48 @@ func collect_hunting_trap(trap_uid: String) -> Dictionary:
 	]
 	return {"ok": true, "caught": true, "prey_id": prey_id, "prey_name": str(pmeta["name"]), "xp": xp_g, "loot_txt": loot_txt, "msg": "Collected %s! (+%d Hunting XP • %s)" % [str(pmeta["name"]), xp_g, loot_txt]}
 
+func get_hunting_aim_profile(is_sneaking: bool = false) -> Dictionary:
+	var bow := get_equipped_hunting_bow()
+	if bow.is_empty():
+		bow = get_best_hunting_bow()
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var aim_b := float(bow.get("aim_bonus", 0.0))
+	var lvl_step := float(maxi(0, hu_lvl - 1))
+	# Higher Hunting level + better Bow steadily widen Green Hit & Gold Bullseye zones and slow the sweep!
+	var hit_half := clampf(0.22 + minf(0.11, lvl_step * 0.0019) + aim_b * 0.08, 0.22, 0.34)
+	var crit_half := clampf(0.06 + minf(0.055, lvl_step * 0.0010) + aim_b * 0.05, 0.06, 0.13)
+	var speed := clampf(1.62 - minf(0.36, lvl_step * 0.0055) - aim_b * 0.85, 0.72, 1.62)
+	if is_sneaking:
+		speed = maxf(0.66, speed * 0.86)
+	return {
+		"hit_half": hit_half,
+		"crit_half": crit_half,
+		"speed": speed,
+		"hit_min_q": 1.0 - hit_half * 2.0,
+		"crit_min_q": 1.0 - crit_half * 2.0,
+	}
+
+func get_arrow_visual_style(arrow_id: String = "") -> Dictionary:
+	var aid := arrow_id
+	if aid.is_empty():
+		var ar := get_active_arrow()
+		aid = str(ar.get("id", "flint_arrows"))
+	match aid:
+		"copperhead_arrows":
+			return {"id": aid, "shaft": Color(0.58, 0.38, 0.20), "tip": Color(0.92, 0.54, 0.28), "fletch": Color(0.96, 0.86, 0.68), "glow": 0.65}
+		"bronze_bodkin_arrows":
+			return {"id": aid, "shaft": Color(0.52, 0.34, 0.18), "tip": Color(0.86, 0.68, 0.34), "fletch": Color(0.88, 0.76, 0.44), "glow": 0.75}
+		"iron_broadhead_arrows":
+			return {"id": aid, "shaft": Color(0.46, 0.30, 0.16), "tip": Color(0.76, 0.80, 0.86), "fletch": Color(0.86, 0.26, 0.22), "glow": 0.80}
+		"steel_barbed_arrows":
+			return {"id": aid, "shaft": Color(0.40, 0.26, 0.15), "tip": Color(0.92, 0.95, 1.00), "fletch": Color(0.24, 0.56, 0.86), "glow": 0.95}
+		"mythril_piercer_arrows":
+			return {"id": aid, "shaft": Color(0.36, 0.48, 0.58), "tip": Color(0.44, 0.92, 1.00), "fletch": Color(0.76, 0.96, 1.00), "glow": 1.45}
+		"solara_sunfire_arrows":
+			return {"id": aid, "shaft": Color(0.68, 0.48, 0.16), "tip": Color(1.00, 0.84, 0.24), "fletch": Color(1.00, 0.52, 0.16), "glow": 1.85}
+		_:
+			return {"id": "flint_arrows", "shaft": Color(0.58, 0.40, 0.22), "tip": Color(0.68, 0.66, 0.60), "fletch": Color(0.94, 0.92, 0.86), "glow": 0.45}
+
 func resolve_hunting_bow_shot(prey_id: String, aim_quality: float, is_sneaking: bool) -> Dictionary:
 	var pmeta: Dictionary = HUNTING_PREY_DB.get(prey_id, {})
 	if pmeta.is_empty():
@@ -5633,8 +5675,12 @@ func resolve_hunting_bow_shot(prey_id: String, aim_quality: float, is_sneaking: 
 	if hu_lvl < req_l:
 		return {"ok": false, "msg": "Requires Hunting Lv.%d to hunt %s!" % [req_l, str(pmeta["name"])]}
 	# Consume 1 arrow per shot
-	consume_item(str(arrow["id"]), 1)
+	var arrow_id := str(arrow["id"])
+	consume_item(arrow_id, 1)
 
+	var prof := get_hunting_aim_profile(is_sneaking)
+	var hit_min_q := float(prof["hit_min_q"])
+	var crit_min_q := float(prof["crit_min_q"])
 	var aim_q := clampf(aim_quality, 0.0, 1.0)
 	var armor := int(pmeta.get("armor", 1))
 	var pierce := int(arrow.get("pierce", 1))
@@ -5642,13 +5688,14 @@ func resolve_hunting_bow_shot(prey_id: String, aim_quality: float, is_sneaking: 
 	var base_dmg := float(int(bow.get("power", 12)) + int(arrow.get("power", 8)))
 	var lvl_mult := 1.0 + float(maxi(0, hu_lvl - req_l)) * 0.015
 	var sneak_mult := 1.22 if is_sneaking else 1.0
-	var is_crit := (aim_q >= 0.84)
-	# 100% honest WYSIWYG Aim Bar: Dark Brown outer zone (<0.50) = MISS, Green (0.50..0.84) = HIT, Gold (>=0.84) = CRIT!
+	var is_crit := (aim_q >= crit_min_q)
+	# 100% honest WYSIWYG Aim Bar synced to the live level-scaled Green & Gold zones!
 	var hit_mult := 0.0
-	if aim_q >= 0.84:
+	if aim_q >= crit_min_q:
 		hit_mult = 1.50
-	elif aim_q >= 0.50:
-		var green_t := (aim_q - 0.50) / 0.34
+	elif aim_q >= hit_min_q:
+		var span := maxf(0.05, crit_min_q - hit_min_q)
+		var green_t := clampf((aim_q - hit_min_q) / span, 0.0, 1.0)
 		hit_mult = lerpf(0.75, 1.15, green_t)
 		if randf() < (float(bow.get("crit", 0.08)) + get_food_buff_bonus("hunting")):
 			is_crit = true
@@ -5661,6 +5708,7 @@ func resolve_hunting_bow_shot(prey_id: String, aim_quality: float, is_sneaking: 
 		"crit": is_crit and damage > 0,
 		"deflected": deflected,
 		"damage": damage,
+		"arrow_id": arrow_id,
 		"arrow_name": str(arrow["name"]),
 		"prey_name": str(pmeta["name"]),
 		"need_pierce": armor,
@@ -5675,42 +5723,72 @@ func roll_hunting_prey_loot(prey_id: String, clean_crit: bool = false) -> Dictio
 	var pelt_qty := 2 if (clean_crit and randf() < 0.45) else 1
 	var got_trophy := (not trophy_id.is_empty() and (prey_id == "ghost_stag" or clean_crit or randf() < 0.55))
 	var xp_g := int(round(float(pmeta.get("xp", 32)) * (1.25 if clean_crit else 1.0)))
+	var items: Array[Dictionary] = [
+		{"id": meat_id, "qty": meat_qty},
+		{"id": pelt_id, "qty": pelt_qty},
+	]
+	if got_trophy:
+		items.append({"id": trophy_id, "qty": 1})
 	return {
 		"prey_id": prey_id,
 		"prey_name": str(pmeta["name"]),
 		"clean_crit": clean_crit,
+		"items": items,
 		"meat_id": meat_id,
 		"meat_qty": meat_qty,
 		"pelt_id": pelt_id,
 		"pelt_qty": pelt_qty,
 		"trophy_id": trophy_id if got_trophy else "",
 		"xp": xp_g,
+		"xp_claimed": false,
 	}
 
-func collect_hunting_loot_bag(loot: Dictionary) -> Dictionary:
-	var prey_id := str(loot.get("prey_id", "rabbit"))
-	var meat_id := str(loot.get("meat_id", "raw_rabbit"))
-	var meat_qty := int(loot.get("meat_qty", 1))
-	var pelt_id := str(loot.get("pelt_id", "rabbit_pelt"))
-	var pelt_qty := int(loot.get("pelt_qty", 1))
-	var trophy_id := str(loot.get("trophy_id", ""))
-	var xp_g := int(loot.get("xp", 32))
-	add_item(meat_id, meat_qty)
-	add_item(pelt_id, pelt_qty)
-	var got_trophy := false
-	if not trophy_id.is_empty():
-		add_item(trophy_id, 1)
-		got_trophy = true
-	add_skill_xp("hunting", xp_g, pelt_id, pelt_qty)
-	hunting_records[prey_id] = int(hunting_records.get(prey_id, 0)) + 1
+func take_hunting_loot_item(loot: Dictionary, item_idx: int) -> Dictionary:
+	var items: Array = loot.get("items", [])
+	if item_idx < 0 or item_idx >= items.size():
+		return {"ok": false, "msg": "Item already taken."}
+	var entry: Dictionary = items[item_idx]
+	var iid := str(entry.get("id", ""))
+	var qty := int(entry.get("qty", 1))
+	items.remove_at(item_idx)
+	loot["items"] = items
+	add_item(iid, qty)
+	var xp_awarded := 0
+	if not bool(loot.get("xp_claimed", false)):
+		loot["xp_claimed"] = true
+		xp_awarded = int(loot.get("xp", 32))
+		add_skill_xp("hunting", xp_awarded, iid, qty)
+		var prey_id := str(loot.get("prey_id", "rabbit"))
+		hunting_records[prey_id] = int(hunting_records.get(prey_id, 0)) + 1
 	save_game()
 	state_changed.emit()
-	var loot_txt := "+%d %s, +%d %s%s" % [
-		meat_qty, str(ITEMS_DB.get(meat_id, {}).get("name", meat_id)),
-		pelt_qty, str(ITEMS_DB.get(pelt_id, {}).get("name", pelt_id)),
-		(", +1 ★ %s" % str(ITEMS_DB.get(trophy_id, {}).get("name", trophy_id))) if got_trophy else ""
-	]
-	return {"xp": xp_g, "loot_txt": loot_txt, "trophy": got_trophy, "prey_name": str(loot.get("prey_name", "Wild Game"))}
+	var nm := str(ITEMS_DB.get(iid, {}).get("name", iid))
+	return {"ok": true, "item_name": nm, "qty": qty, "xp": xp_awarded, "empty": items.is_empty()}
+
+func collect_hunting_loot_bag(loot: Dictionary) -> Dictionary:
+	var items: Array = loot.get("items", [])
+	var taken_parts: Array[String] = []
+	var first_id := ""
+	var first_qty := 1
+	for entry in items:
+		var iid := str(entry.get("id", ""))
+		var qty := int(entry.get("qty", 1))
+		if first_id.is_empty():
+			first_id = iid; first_qty = qty
+		add_item(iid, qty)
+		taken_parts.append("+%d %s" % [qty, str(ITEMS_DB.get(iid, {}).get("name", iid))])
+	items.clear()
+	loot["items"] = items
+	var xp_g := 0
+	if not bool(loot.get("xp_claimed", false)):
+		loot["xp_claimed"] = true
+		xp_g = int(loot.get("xp", 32))
+		add_skill_xp("hunting", xp_g, first_id, first_qty)
+		var prey_id := str(loot.get("prey_id", "rabbit"))
+		hunting_records[prey_id] = int(hunting_records.get(prey_id, 0)) + 1
+	save_game()
+	state_changed.emit()
+	return {"xp": xp_g, "loot_txt": ", ".join(taken_parts), "prey_name": str(loot.get("prey_name", "Wild Game"))}
 
 func award_hunting_prey_kill(prey_id: String, clean_crit: bool = false) -> Dictionary:
 	var rolled := roll_hunting_prey_loot(prey_id, clean_crit)

@@ -21,6 +21,8 @@ signal cook_batch_requested(station_info: Dictionary, recipe_id: String, count: 
 signal place_trap_requested(trap_id: String, bait_id: String)
 signal hunting_shot_released(prey_uid: String, aim_quality: float)
 signal hunting_aim_cancelled
+signal hunting_loot_take_one_requested(bag_id: String, item_idx: int)
+signal hunting_loot_take_all_requested(bag_id: String)
 
 const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
 const CutsceneOverlayScript := preload("res://scripts/cutscene_overlay.gd")
@@ -709,6 +711,8 @@ var _hunt_aim_title: Label = null
 var _hunt_aim_sub: Label = null
 var _hunt_aim_cursor: ColorRect = null
 var _hunt_aim_track: Control = null
+var _hunt_aim_good_z: ColorRect = null
+var _hunt_aim_bull_z: ColorRect = null
 
 # Hunter Vitality 3-Heart Bar (Option B — Hidden unless a predator aggros or vitality < 3!)
 var _hunter_vit_panel: PanelContainer = null
@@ -8048,7 +8052,102 @@ func open_trap_bait_modal(trap_id: String) -> void:
 		none_l.add_theme_color_override("font_color", Color(0.94, 0.68, 0.56))
 		_window_body.add_child(none_l)
 
-func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String, arrow_name: String, aim_speed: float = 1.45) -> void:
+func open_hunting_loot_modal(bag_id: String, loot: Dictionary) -> void:
+	var prey_nm := str(loot.get("prey_name", "Wild Game"))
+	var items: Array = loot.get("items", [])
+	var is_crit := bool(loot.get("clean_crit", false))
+	_open_window("Hunter's Loot — %s%s" % [prey_nm, "  ★ Clean Crit!" if is_crit else ""], "hunting_loot", false, false)
+
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var xp_note := " (+%d Hunting XP on harvest)" % int(loot.get("xp", 32)) if not bool(loot.get("xp_claimed", false)) else ""
+	intro.text = "Select individual items to take, or gather everything at once%s. Unclaimed items stay in the pouch on the ground." % xp_note
+	intro.add_theme_font_size_override("font_size", 13)
+	intro.add_theme_color_override("font_color", Color(0.95, 0.89, 0.72))
+	_window_body.add_child(intro)
+
+	if items.is_empty():
+		var em := Label.new()
+		em.text = "This loot pouch is empty."
+		em.add_theme_font_size_override("font_size", 14)
+		em.add_theme_color_override("font_color", Color(0.80, 0.76, 0.66))
+		_window_body.add_child(em)
+		return
+
+	for i in range(items.size()):
+		var entry: Dictionary = items[i]
+		var iid := str(entry.get("id", ""))
+		var qty := int(entry.get("qty", 1))
+		var imeta: Dictionary = GameState.ITEMS_DB.get(iid, {})
+		var is_trophy := (str(imeta.get("kind", "")) == "trophy")
+
+		var card := PanelContainer.new()
+		var csb := _make_panel_style(Color(0.24, 0.19, 0.11) if is_trophy else Color(0.17, 0.14, 0.10), Color(0.98, 0.82, 0.36) if is_trophy else Color(0.50, 0.42, 0.30), 9, 2 if is_trophy else 1)
+		csb.content_margin_left = 10; csb.content_margin_right = 10; csb.content_margin_top = 8; csb.content_margin_bottom = 8
+		card.add_theme_stylebox_override("panel", csb)
+		_window_body.add_child(card)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		card.add_child(row)
+
+		var ico := TextureRect.new()
+		ico.custom_minimum_size = Vector2(36, 36)
+		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var itex := GameState.get_item_icon(iid)
+		if itex != null:
+			ico.texture = itex
+		row.add_child(ico)
+
+		var info_v := VBoxContainer.new()
+		info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_v.add_theme_constant_override("separation", 2)
+		row.add_child(info_v)
+
+		var nm_l := Label.new()
+		nm_l.text = "%s%s  ×%d" % ["★ " if is_trophy else "", str(imeta.get("name", iid)), qty]
+		nm_l.add_theme_font_size_override("font_size", 14)
+		nm_l.add_theme_color_override("font_color", Color(1.0, 0.90, 0.48) if is_trophy else Color(0.98, 0.95, 0.86))
+		info_v.add_child(nm_l)
+
+		var desc_l := Label.new()
+		desc_l.text = str(imeta.get("desc", "Fresh hunting harvest."))
+		desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		desc_l.add_theme_font_size_override("font_size", 11)
+		desc_l.add_theme_color_override("font_color", Color(0.78, 0.74, 0.64))
+		info_v.add_child(desc_l)
+
+		var idx_cap := i
+		var take_b := _make_btn("Take", Color(0.24, 0.44, 0.22), Color(0.72, 0.94, 0.64))
+		take_b.custom_minimum_size = Vector2(84, 32)
+		take_b.pressed.connect(func():
+			hunting_loot_take_one_requested.emit(bag_id, idx_cap)
+		)
+		row.add_child(take_b)
+
+	var act_row := HBoxContainer.new()
+	act_row.add_theme_constant_override("separation", 10)
+	_window_body.add_child(act_row)
+
+	var all_b := _make_btn("★ Loot All (%d Items)" % items.size(), Color(0.48, 0.32, 0.10), Color(1.0, 0.84, 0.36))
+	all_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	all_b.custom_minimum_size = Vector2(0, 38)
+	all_b.pressed.connect(func():
+		close_all_modals(true)
+		hunting_loot_take_all_requested.emit(bag_id)
+	)
+	act_row.add_child(all_b)
+
+	var leave_b := _make_btn("Leave Rest", Color(0.24, 0.20, 0.18), Color(0.64, 0.56, 0.46))
+	leave_b.custom_minimum_size = Vector2(118, 38)
+	leave_b.pressed.connect(func():
+		AudioManager.blip()
+		close_all_modals(true)
+	)
+	act_row.add_child(leave_b)
+
+func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String, arrow_name: String, aim_speed: float = 1.45, hit_half: float = 0.25, crit_half: float = 0.08) -> void:
 	if _hunt_aim_panel == null:
 		_hunt_aim_panel = PanelContainer.new()
 		_hunt_aim_panel.name = "HuntingSteadyAimBar"
@@ -8099,19 +8198,19 @@ func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String,
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hunt_aim_track.add_child(bg)
 
-		var good_z := ColorRect.new()
-		good_z.set_anchors_preset(Control.PRESET_FULL_RECT)
-		good_z.anchor_left = 0.25; good_z.anchor_right = 0.75
-		good_z.color = Color(0.24, 0.58, 0.28, 0.90)
-		good_z.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_hunt_aim_track.add_child(good_z)
+		_hunt_aim_good_z = ColorRect.new()
+		_hunt_aim_good_z.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_hunt_aim_good_z.anchor_left = 0.25; _hunt_aim_good_z.anchor_right = 0.75
+		_hunt_aim_good_z.color = Color(0.24, 0.58, 0.28, 0.90)
+		_hunt_aim_good_z.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hunt_aim_track.add_child(_hunt_aim_good_z)
 
-		var bull_z := ColorRect.new()
-		bull_z.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bull_z.anchor_left = 0.42; bull_z.anchor_right = 0.58
-		bull_z.color = Color(1.0, 0.82, 0.24, 0.96)
-		bull_z.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_hunt_aim_track.add_child(bull_z)
+		_hunt_aim_bull_z = ColorRect.new()
+		_hunt_aim_bull_z.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_hunt_aim_bull_z.anchor_left = 0.42; _hunt_aim_bull_z.anchor_right = 0.58
+		_hunt_aim_bull_z.color = Color(1.0, 0.82, 0.24, 0.96)
+		_hunt_aim_bull_z.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hunt_aim_track.add_child(_hunt_aim_bull_z)
 
 		_hunt_aim_cursor = ColorRect.new()
 		_hunt_aim_cursor.size = Vector2(10, 30)
@@ -8139,7 +8238,13 @@ func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String,
 	_hunt_aim_prey_uid = prey_uid
 	_hunt_aim_pos = 0.05
 	_hunt_aim_dir = 1.0
-	_hunt_aim_speed = clampf(aim_speed, 0.85, 2.2)
+	_hunt_aim_speed = clampf(aim_speed, 0.62, 2.2)
+	if _hunt_aim_good_z != null:
+		_hunt_aim_good_z.anchor_left = clampf(0.5 - hit_half, 0.06, 0.44)
+		_hunt_aim_good_z.anchor_right = clampf(0.5 + hit_half, 0.56, 0.94)
+	if _hunt_aim_bull_z != null:
+		_hunt_aim_bull_z.anchor_left = clampf(0.5 - crit_half, 0.30, 0.46)
+		_hunt_aim_bull_z.anchor_right = clampf(0.5 + crit_half, 0.54, 0.70)
 	_hunt_aim_title.text = "AIMING AT %s" % prey_name.to_upper()
 	_hunt_aim_sub.text = "%s • %s • Green = Hit • Gold = Crit • Brown = Miss" % [bow_name, arrow_name]
 	_hunt_aim_panel.visible = true
