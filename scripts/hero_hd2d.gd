@@ -984,14 +984,20 @@ func _place_bow_string_segment(seg: MeshInstance3D, p_a: Vector3, p_b: Vector3) 
 	if seg == null or not is_instance_valid(seg):
 		return
 	var diff := p_b - p_a
-	var seg_len := Vector2(diff.x, diff.y).length()
+	var seg_len := diff.length()
 	if seg_len < 0.01:
 		seg.visible = false
 		return
 	seg.visible = true
 	seg.position = (p_a + p_b) * 0.5
-	seg.rotation_degrees = Vector3(0.0, 0.0, rad_to_deg(atan2(diff.y, diff.x)))
-	seg.scale = Vector3(seg_len, 1.0, 1.0)
+	# True 3D orientation so the bowstring connects cleanly even when the bow is 3D-yawed for North/South shots!
+	var x_ax := diff / seg_len
+	var ref_z := Vector3(0.0, 0.0, 1.0)
+	if absf(x_ax.dot(ref_z)) > 0.96:
+		ref_z = Vector3(0.0, 1.0, 0.0)
+	var y_ax := ref_z.cross(x_ax).normalized()
+	var z_ax := x_ax.cross(y_ax).normalized()
+	seg.basis = Basis(x_ax * seg_len, y_ax, z_ax)
 
 func _hide_bow_string_and_arrow() -> void:
 	if _bow_arrow_sprite != null and is_instance_valid(_bow_arrow_sprite):
@@ -1069,9 +1075,9 @@ func _get_bow_aim_pose_spec() -> Dictionary:
 	var did := _pick_bow_dir_with_hysteresis(ang_deg)
 	match did:
 		"up_r":
-			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": true, "grip_px": Vector2(66.0, 356.0), "draw_px": Vector2(-34.0, 322.0), "bow_flip": true, "z_off": -0.042}
+			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": true, "grip_px": Vector2(66.0, 336.0), "draw_px": Vector2(-34.0, 322.0), "bow_flip": true, "z_off": -0.095}
 		"up_l":
-			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": false, "grip_px": Vector2(-66.0, 356.0), "draw_px": Vector2(34.0, 322.0), "bow_flip": false, "z_off": -0.042}
+			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": false, "grip_px": Vector2(-66.0, 336.0), "draw_px": Vector2(34.0, 322.0), "bow_flip": false, "z_off": -0.095}
 		"up_right":
 			return {"id": did, "path": TEX_BOW_UP_RIGHT, "fg_path": "", "flip": false, "grip_px": Vector2(142.0, 341.0), "draw_px": Vector2(-40.0, 326.0), "bow_flip": true, "z_off": -0.042}
 		"up_left":
@@ -1081,9 +1087,9 @@ func _get_bow_aim_pose_spec() -> Dictionary:
 		"down_left":
 			return {"id": did, "path": TEX_BOW_DOWN_RIGHT, "fg_path": TEX_BOW_DOWN_RIGHT_FG, "flip": true, "grip_px": Vector2(-124.0, 212.0), "draw_px": Vector2(24.0, 326.0), "bow_flip": false, "z_off": 0.052}
 		"down_r":
-			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": false, "grip_px": Vector2(10.0, 210.0), "draw_px": Vector2(-28.0, 322.0), "bow_flip": true, "z_off": 0.056}
+			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": false, "grip_px": Vector2(66.0, 304.0), "draw_px": Vector2(-28.0, 322.0), "bow_flip": true, "z_off": 0.145}
 		"down_l":
-			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": true, "grip_px": Vector2(-10.0, 210.0), "draw_px": Vector2(28.0, 322.0), "bow_flip": false, "z_off": 0.056}
+			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": true, "grip_px": Vector2(-66.0, 304.0), "draw_px": Vector2(28.0, 322.0), "bow_flip": false, "z_off": 0.145}
 		"left":
 			return {"id": did, "path": TEX_BOW_RIGHT, "fg_path": TEX_BOW_RIGHT_FG, "flip": true, "grip_px": Vector2(-156.0, 306.0), "draw_px": Vector2(28.0, 319.0), "bow_flip": false, "z_off": 0.050}
 		_:
@@ -1926,28 +1932,42 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					aim_dir = Vector2(scr_aim.x, scr_aim.y / 0.941).normalized()
 				var ang := atan2(aim_dir.y, aim_dir.x)
 				var ang_deg := rad_to_deg(ang)
-				# Keep bow stave UPRIGHT like a real longbow (max +/-34 deg tilt — NEVER sideways +/-90 deg like a crossbow on North/South shots!)
+				var bid_now := str(bspec["id"])
+				var is_cardinal_ns := (bid_now in ["down_r", "down_l", "up_r", "up_l"])
+				var is_south_aim := (d_world.z >= 0.0)
+				# On straight North/South shots, hold the bow 100% STRICTLY VERTICAL UPRIGHT (rot_z = 0) and turn its curved belly
+				# cleanly in true 3D around Y toward the target (North = -Z away from camera, South = +Z toward camera)!
+				# NEVER tilt sideways like a crossbow or crookedly across the torso!
 				var raw_tilt := ang_deg if bow_flip else wrapf(ang_deg - 180.0, -180.0, 180.0)
-				var base_tilt := clampf(raw_tilt, -34.0, 34.0)
-				# Subtle 3D Y-turn on steep North/South angles so the vertical bow faces naturally into depth toward the target!
-				var steep_t := clampf((absf(raw_tilt) - 34.0) / 56.0, 0.0, 1.0)
-				var bow_yaw_y := steep_t * (36.0 if bow_flip else -36.0)
+				var base_tilt := 0.0 if is_cardinal_ns else clampf(raw_tilt, -38.0, 38.0)
+				var bow_yaw_y := 0.0
+				if is_cardinal_ns:
+					# Right-handed Godot Y rotation: bow_flip=true (+X belly) -> -Y swings toward +Z (South), +Y swings toward -Z (North)!
+					if is_south_aim:
+						bow_yaw_y = -58.0 if bow_flip else 58.0
+					else:
+						bow_yaw_y = 58.0 if bow_flip else -58.0
+				elif bid_now in ["up_right", "up_left", "down_right", "down_left"]:
+					if is_south_aim:
+						bow_yaw_y = -24.0 if bow_flip else 24.0
+					else:
+						bow_yaw_y = 24.0 if bow_flip else -24.0
 				var t_now := float(Time.get_ticks_msec()) * 0.001
 				var breathe := sin(t_now * 4.2) * 0.006 if _is_bow_aiming else 0.0
 				var recoil := clampf(_bow_release_t / 0.44, 0.0, 1.0)
-				var kick_z := (-12.0 if bow_flip else 12.0) * sin(recoil * PI)
+				var kick_z := (-10.0 if bow_flip else 10.0) * sin(recoil * PI)
 				# stave-*.png has leather handle grip at (56, 64) and nock tips at (74, 21) & (74, 105) [Solara: (74, 17) & (74, 110)]!
 				var grip_u := tw_b * (56.0 / 128.0)
 				var grip_v := th_b * 0.50
 				_tool_sprite.basis = Basis.IDENTITY
-				_tool_sprite.position = Vector3(hold_x, hold_y + breathe + 0.022 * sin(recoil * PI), hold_z)
+				_tool_sprite.position = Vector3(hold_x, hold_y + breathe + 0.020 * sin(recoil * PI), hold_z)
 				_tool_sprite.scale = Vector3.ONE * (bow_scale * 1.14)
 				_tool_sprite.flip_h = bow_flip
 				_tool_sprite.offset = Vector2(-(tw_b - grip_u) if bow_flip else -grip_u, -grip_v)
 				_tool_sprite.rotation_degrees = Vector3(0.0, bow_yaw_y, base_tilt + kick_z)
 				_ensure_bow_nocked_arrow()
 				_sync_nocked_arrow_colors()
-				# Compute exact 3D local positions of the bow stave's TOP and BOTTOM nock tips on _sprite!
+				# Compute EXACT 3D local positions of the bow stave's TOP and BOTTOM nock tips on _sprite (keeping full 3D depth!)
 				var tip_u := tw_b * (74.0 / 128.0)
 				var is_solara_bow := (_active_bow_id == "solara_sovereign_bow")
 				var top_v_from_top := th_b * (17.0 / 128.0) if is_solara_bow else th_b * (21.0 / 128.0)
@@ -1958,40 +1978,71 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var top_pt: Vector3 = _tool_sprite.transform * Vector3(lx_tip, ly_top, 0.0)
 				var bot_pt: Vector3 = _tool_sprite.transform * Vector3(lx_tip, ly_bot, 0.0)
 				var str_z := hold_z + (0.008 if not is_rear_view else -0.006)
-				# Arrow rests CLEANLY ABOVE his bow-gripping fist (in front of the bow stave & above his curled knuckles, NEVER piercing his palm!)
-				var arr_z := hold_z + (0.024 if not is_rear_view else -0.002)
-				top_pt.z = str_z
-				bot_pt.z = str_z
+				var arr_z := hold_z + (0.032 if not is_rear_view else -0.012)
+				if not is_cardinal_ns:
+					top_pt.z = str_z
+					bot_pt.z = str_z
 
-				# Arrow shelf sits strictly ABOVE his curled bow-gripping hand (offset along upward/side shelf of bow, never piercing palm!)
+				# Arrow shelf sits cleanly ABOVE/BESIDE his curled bow-gripping fist (never piercing through his palm!)
 				var shelf_perp := Vector2(-aim_dir.y, aim_dir.x) if bow_flip else Vector2(aim_dir.y, -aim_dir.x)
-				var bid_now := str(bspec["id"])
-				var shelf_dist := -0.028 if (bid_now in ["down_r", "down_l"]) else (0.056 if (bid_now in ["down_right", "down_left"]) else 0.068)
+				var shelf_dist := 0.0 if is_cardinal_ns else (0.056 if (bid_now in ["down_right", "down_left"]) else 0.068)
 				var rest_pt := Vector2(hold_x, hold_y + breathe) + shelf_perp * shelf_dist
-				# Project hero's actual drawing hand onto the exact arrow line through rest_pt so the arrow ALWAYS points 0.00 deg at the target
-				# AND stays naturally anchored right at his drawing hand (never floating above his head)!
+				if is_cardinal_ns:
+					# On straight North/South vertical bow, arrow rests directly ABOVE his fist (+0.045m Y) along the exact target ray!
+					rest_pt = Vector2(hold_x, hold_y + breathe + 0.045)
 				var draw_proj := (rest_pt - Vector2(draw_x, draw_y)).dot(aim_dir)
 				var draw_len := clampf(draw_proj, 0.44, 0.96)
+				if is_cardinal_ns:
+					draw_len = 0.48
 				if _is_bow_aiming:
-					var pull_osc := sin(t_now * 4.6) * 0.008
+					var pull_osc := sin(t_now * 4.6) * 0.007
 					var nock_2d := rest_pt - aim_dir * (draw_len + pull_osc)
 					var nock_pt := Vector3(nock_2d.x, nock_2d.y, str_z)
+					if is_cardinal_ns:
+						# Anchor pulled bowstring vertex directly into his cheek drawing hand in true 3D!
+						var nock_z := 0.03 if not is_rear_view else -0.025
+						nock_pt = Vector3(draw_x, draw_y + breathe, nock_z)
 					_place_bow_string_segment(_bow_str_top, top_pt, nock_pt)
 					_place_bow_string_segment(_bow_str_bot, bot_pt, nock_pt)
 					if _bow_arrow_sprite != null and _bow_arrow_sprite.texture != null:
 						_bow_arrow_sprite.visible = true
-						var desired_len := draw_len + 0.31 + pull_osc
-						var px_x := desired_len / 368.0
-						var px_y := clampf(0.19 / 44.0, 0.0034, 0.0046)
 						_bow_arrow_sprite.pixel_size = 1.0
-						_bow_arrow_sprite.scale = Vector3(px_x, px_y, 1.0)
-						_bow_arrow_sprite.position = Vector3(nock_2d.x, nock_2d.y, arr_z)
-						_bow_arrow_sprite.rotation_degrees = Vector3(0.0, 0.0, ang_deg)
+						if is_cardinal_ns:
+							# TRUE 3D NOCK-TO-SHELF ARROW: rear nock stays 100% locked onto nock_pt (cheek hand & bowstring vertex!),
+							# shaft runs cleanly across the vertical bow's shelf above his fist, broadhead pokes straight toward North/South target!
+							var shelf_3d := Vector3(hold_x, hold_y + breathe + 0.052, hold_z + (0.04 if is_south_aim else -0.04))
+							# Aim slightly forward in true 3D depth (+Z for South, -Z for North) toward the target!
+							var tip_3d := shelf_3d + Vector3(d_world.x, 0.0, d_world.z).normalized() * 0.34
+							# Recompute clean straight arrow axis from nock_pt through shelf_3d!
+							var arr_vec := shelf_3d - nock_pt
+							var span_3d := maxf(0.28, arr_vec.length())
+							var x_ax := arr_vec / span_3d
+							var desired_len_3d := span_3d + 0.28 + pull_osc
+							var px_x3 := desired_len_3d / 368.0
+							var px_y3 := 0.19 / 44.0
+							# Keep arrow plane facing camera vertically so hand-painted steel broadhead & feathers read razor-sharp!
+							var cam_v := Vector3(0.0, 0.612, 0.791).normalized()
+							var y_ax := cam_v.cross(x_ax)
+							if y_ax.length_squared() < 0.001:
+								y_ax = Vector3.UP
+							else:
+								y_ax = y_ax.normalized()
+							var z_ax := x_ax.cross(y_ax).normalized()
+							_bow_arrow_sprite.position = nock_pt + Vector3(0.0, 0.0, 0.012 if not is_rear_view else -0.012)
+							_bow_arrow_sprite.basis = Basis(x_ax * px_x3, y_ax * px_y3, z_ax)
+						else:
+							var desired_len := draw_len + 0.31 + pull_osc
+							var px_x := desired_len / 368.0
+							var px_y := clampf(0.19 / 44.0, 0.0034, 0.0046)
+							_bow_arrow_sprite.basis = Basis.IDENTITY
+							_bow_arrow_sprite.scale = Vector3(px_x, px_y, 1.0)
+							_bow_arrow_sprite.position = Vector3(nock_2d.x, nock_2d.y, arr_z)
+							_bow_arrow_sprite.rotation_degrees = Vector3(0.0, 0.0, ang_deg)
 				else:
 					if _bow_arrow_sprite != null:
 						_bow_arrow_sprite.visible = false
 					var mid_rest := (top_pt + bot_pt) * 0.5
-					var twang := sin((1.0 - recoil) * TAU * 3.5) * recoil * 0.052
+					var twang := sin((1.0 - recoil) * TAU * 3.5) * recoil * 0.048
 					var mid_twang := mid_rest + Vector3(aim_dir.x * twang, aim_dir.y * twang, 0.0)
 					_place_bow_string_segment(_bow_str_top, top_pt, mid_twang)
 					_place_bow_string_segment(_bow_str_bot, bot_pt, mid_twang)
@@ -2009,7 +2060,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
 						_east_fist_sprite.offset = Vector2(-float(BOW_CELL_W) * 0.5, 0.0)
 						_east_fist_sprite.flip_h = bool(bspec["flip"])
-						_east_fist_sprite.position = cam_local_b * 0.14
+						_east_fist_sprite.position = cam_local_b * (0.20 if is_cardinal_ns else 0.14)
 						_east_fist_sprite.visible = true
 				return
 			_hide_bow_string_and_arrow()
