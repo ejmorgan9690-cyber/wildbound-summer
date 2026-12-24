@@ -11836,46 +11836,30 @@ func _update_hunting_aim_watch(_delta: float) -> void:
 	_position_hunting_aim_bar_under_player()
 
 func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool, did_hit: bool = true, arrow_id: String = "") -> void:
-	var ast := GameState.get_arrow_visual_style(arrow_id)
+	var aid := arrow_id
+	if aid.is_empty():
+		var cur_a := GameState.get_active_arrow()
+		aid = str(cur_a.get("id", "flint_arrows"))
 	var arrow_root := Node3D.new()
-	# Timber shaft matching equipped arrow tier!
-	var shaft := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.018; cyl.bottom_radius = 0.018; cyl.height = 0.84
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = ast["shaft"]
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shaft.mesh = cyl
-	shaft.material_override = mat
-	shaft.rotation_degrees.x = 90.0
-	arrow_root.add_child(shaft)
-	# Gleaming broadhead tip matching equipped arrow tier (Flint, Copper, Bronze, Iron, Steel, Mythril, Solara!)
-	var tip := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.003; cone.bottom_radius = 0.046; cone.height = 0.17
-	var tmat := StandardMaterial3D.new()
-	tmat.albedo_color = Color(1.0, 0.88, 0.30) if is_crit else ast["tip"]
-	tmat.emission_enabled = true
-	tmat.emission = Color(1.0, 0.82, 0.24) if is_crit else ast["tip"]
-	tmat.emission_energy_multiplier = maxf(float(ast["glow"]), 1.8 if is_crit else 0.75)
-	tip.mesh = cone
-	tip.material_override = tmat
-	tip.rotation_degrees.x = -90.0
-	tip.position = Vector3(0.0, 0.0, -0.45)
-	arrow_root.add_child(tip)
-	# Crossed fletching feathers matching equipped arrow tier!
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = ast["fletch"]
-	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for rot_z in [0.0, 90.0]:
-		var fl := MeshInstance3D.new()
-		var fbm := BoxMesh.new()
-		fbm.size = Vector3(0.09, 0.012, 0.17)
-		fl.mesh = fbm
-		fl.material_override = fmat
-		fl.position = Vector3(0.0, 0.0, 0.35)
-		fl.rotation_degrees.z = rot_z
-		arrow_root.add_child(fl)
+	var atex := GameState.load_crisp_tex("res://assets/sprites/bow_arrows/arrow-%s.png" % aid)
+	if atex == null:
+		atex = GameState.load_crisp_tex("res://assets/sprites/bow_arrows/arrow-flint_arrows.png")
+	if atex != null:
+		# Crossed twin hand-painted storybook arrow planes so it looks crisp from EVERY top-down/isometric flight angle!
+		for rot_z_deg: float in [0.0, 90.0]:
+			var sp := Sprite3D.new()
+			sp.texture = atex
+			sp.centered = true
+			sp.pixel_size = 0.96 / 368.0
+			sp.shaded = false
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.alpha_scissor_threshold = 0.25
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			sp.modulate = Color(1.18, 1.12, 0.85, 1.0) if is_crit else Color(1.0, 1.0, 1.0, 1.0)
+			# arrow-*.png points +X right; rotate -90 deg around Y so +X points along -Z (Node3D.look_at forward!)
+			sp.rotation_degrees = Vector3(0.0, 90.0, rot_z_deg)
+			arrow_root.add_child(sp)
 	add_child(arrow_root)
 	var dest := to_pos
 	if not did_hit:

@@ -326,13 +326,8 @@ var _bow_aim_target: Vector3 = Vector3.ZERO
 var _bow_release_t: float = 0.0
 var _bow_aim_dir_id: String = "right"
 var _last_bow_pose_key: String = ""
-var _bow_nocked_arrow: Node3D = null
-var _bow_arrow_shaft: MeshInstance3D = null
-var _bow_arrow_tip: MeshInstance3D = null
-var _bow_arrow_fletch: MeshInstance3D = null
-var _bow_arrow_shaft_mat: StandardMaterial3D = null
-var _bow_arrow_tip_mat: StandardMaterial3D = null
-var _bow_arrow_fletch_mat: StandardMaterial3D = null
+var _bow_arrow_sprite: Sprite3D = null
+var _bow_arrow_loaded_id: String = ""
 var _bow_str_top: MeshInstance3D = null
 var _bow_str_bot: MeshInstance3D = null
 var _bow_str_mat: StandardMaterial3D = null
@@ -951,48 +946,20 @@ func trigger_bow_release_anim() -> void:
 func _ensure_bow_nocked_arrow() -> void:
 	if _sprite == null:
 		return
-	if _bow_nocked_arrow == null or not is_instance_valid(_bow_nocked_arrow):
-		var ar := Node3D.new()
-		ar.name = "BowNockedArrow"
-		var shaft := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.014; cyl.bottom_radius = 0.014; cyl.height = 1.0
-		_bow_arrow_shaft_mat = StandardMaterial3D.new()
-		_bow_arrow_shaft_mat.albedo_color = Color(0.54, 0.36, 0.18)
-		_bow_arrow_shaft_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		shaft.mesh = cyl
-		shaft.material_override = _bow_arrow_shaft_mat
-		shaft.rotation_degrees.z = 90.0
-		shaft.position = Vector3(0.50, 0.0, 0.0)
-		ar.add_child(shaft)
-		_bow_arrow_shaft = shaft
-		var tip := MeshInstance3D.new()
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.002; cone.bottom_radius = 0.044; cone.height = 0.15
-		_bow_arrow_tip_mat = StandardMaterial3D.new()
-		_bow_arrow_tip_mat.albedo_color = Color(0.92, 0.94, 0.98)
-		_bow_arrow_tip_mat.emission_enabled = true
-		_bow_arrow_tip_mat.emission = Color(1.0, 0.90, 0.56)
-		_bow_arrow_tip_mat.emission_energy_multiplier = 0.85
-		tip.mesh = cone
-		tip.material_override = _bow_arrow_tip_mat
-		tip.rotation_degrees.z = -90.0
-		tip.position = Vector3(1.05, 0.0, 0.0)
-		ar.add_child(tip)
-		_bow_arrow_tip = tip
-		var fletch := MeshInstance3D.new()
-		var fbm := BoxMesh.new()
-		fbm.size = Vector3(0.17, 0.088, 0.014)
-		_bow_arrow_fletch_mat = StandardMaterial3D.new()
-		_bow_arrow_fletch_mat.albedo_color = Color(0.96, 0.94, 0.88)
-		_bow_arrow_fletch_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		fletch.mesh = fbm
-		fletch.material_override = _bow_arrow_fletch_mat
-		fletch.position = Vector3(0.14, 0.0, 0.0)
-		ar.add_child(fletch)
-		_bow_arrow_fletch = fletch
-		_sprite.add_child(ar)
-		_bow_nocked_arrow = ar
+	if _bow_arrow_sprite == null or not is_instance_valid(_bow_arrow_sprite):
+		var asp := Sprite3D.new()
+		asp.name = "BowNockedArrowSprite"
+		asp.centered = false
+		asp.shaded = false
+		asp.double_sided = true
+		asp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		asp.alpha_scissor_threshold = 0.25
+		asp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		asp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		asp.visible = false
+		_sprite.add_child(asp)
+		_bow_arrow_sprite = asp
+		_bow_arrow_loaded_id = ""
 	if _bow_str_top == null or not is_instance_valid(_bow_str_top):
 		_bow_str_mat = StandardMaterial3D.new()
 		_bow_str_mat.albedo_color = Color(0.90, 0.84, 0.68, 1.0)
@@ -1027,22 +994,29 @@ func _place_bow_string_segment(seg: MeshInstance3D, p_a: Vector3, p_b: Vector3) 
 	seg.scale = Vector3(seg_len, 1.0, 1.0)
 
 func _hide_bow_string_and_arrow() -> void:
-	if _bow_nocked_arrow != null and is_instance_valid(_bow_nocked_arrow):
-		_bow_nocked_arrow.visible = false
+	if _bow_arrow_sprite != null and is_instance_valid(_bow_arrow_sprite):
+		_bow_arrow_sprite.visible = false
 	if _bow_str_top != null and is_instance_valid(_bow_str_top):
 		_bow_str_top.visible = false
 	if _bow_str_bot != null and is_instance_valid(_bow_str_bot):
 		_bow_str_bot.visible = false
 
 func _sync_nocked_arrow_colors() -> void:
-	if _bow_arrow_shaft_mat == null:
-		return
-	var ast := GameState.get_arrow_visual_style()
-	_bow_arrow_shaft_mat.albedo_color = ast["shaft"]
-	_bow_arrow_tip_mat.albedo_color = ast["tip"]
-	_bow_arrow_tip_mat.emission = ast["tip"]
-	_bow_arrow_tip_mat.emission_energy_multiplier = float(ast["glow"])
-	_bow_arrow_fletch_mat.albedo_color = ast["fletch"]
+	if _bow_arrow_sprite != null and is_instance_valid(_bow_arrow_sprite):
+		var cur_ar := GameState.get_active_arrow()
+		var aid := str(cur_ar.get("id", GameState.active_arrow_id))
+		if aid.is_empty():
+			aid = "flint_arrows"
+		if aid != _bow_arrow_loaded_id or _bow_arrow_sprite.texture == null:
+			var atex := _get_tex("res://assets/sprites/bow_arrows/arrow-%s.png" % aid)
+			if atex == null:
+				atex = _get_tex("res://assets/sprites/bow_arrows/arrow-flint_arrows.png")
+			if atex != null:
+				_bow_arrow_sprite.texture = atex
+				# Pivot at exact rear nock (x=8, y=32 on 384x64 horizontal hand-painted arrow pointing +X RIGHT)!
+				_bow_arrow_sprite.offset = Vector2(-8.0, -32.0)
+				_bow_arrow_loaded_id = aid
+		_bow_arrow_sprite.modulate = Color(1.08, 1.05, 0.96, 1.0) if aid == "solara_sunfire_arrows" else Color(1.0, 0.98, 0.94, 1.0)
 	if _bow_str_mat != null:
 		if _active_bow_id == "solara_sovereign_bow":
 			_bow_str_mat.albedo_color = Color(0.86, 0.98, 1.0, 1.0)
@@ -1054,26 +1028,27 @@ func _sync_nocked_arrow_colors() -> void:
 			_bow_str_mat.emission_enabled = false
 
 func _bow_dir_center_deg(dir_id: String) -> float:
+	# Tuned to match Wildbound's 37.7-deg orthographic camera foreshortening (z-scale 0.612) so every hand-drawn stance matches screen aim within +/-12 deg!
 	match dir_id:
 		"right": return 0.0
-		"down_right": return 45.0
-		"down_r": return 78.0
-		"down_l": return 102.0
-		"down_left": return 135.0
+		"down_right": return 54.0
+		"down_r": return 82.0
+		"down_l": return 98.0
+		"down_left": return 126.0
 		"left": return 180.0
-		"up_left": return -135.0
-		"up_l": return -102.0
-		"up_r": return -78.0
-		"up_right": return -45.0
+		"up_left": return -130.0
+		"up_l": return -98.0
+		"up_r": return -82.0
+		"up_right": return -50.0
 		_: return 0.0
 
 func _pick_bow_dir_with_hysteresis(ang_deg: float) -> String:
-	# Smooth 8-compass-sector (+ subtle S-left/S-right & N-left/N-right) selection with +/-12 deg hysteresis so deer trotting across a seam NEVER flickers or flips the hero!
+	# Smooth 10-sector compass selection with angular hysteresis so moving deer NEVER flickers or flips the hero!
 	var candidates := ["right", "down_right", "down_r", "down_l", "down_left", "left", "up_left", "up_l", "up_r", "up_right"]
 	if not _bow_aim_dir_id.is_empty():
 		var cur_c := _bow_dir_center_deg(_bow_aim_dir_id)
 		var d_cur := absf(wrapf(ang_deg - cur_c, -180.0, 180.0))
-		var keep_thresh := 26.0 if (_bow_aim_dir_id in ["down_r", "down_l", "up_r", "up_l"]) else 34.0
+		var keep_thresh := 20.0 if (_bow_aim_dir_id in ["down_r", "down_l", "up_r", "up_l"]) else 30.0
 		if d_cur <= keep_thresh:
 			return _bow_aim_dir_id
 	var best_id := "right"
@@ -1094,21 +1069,21 @@ func _get_bow_aim_pose_spec() -> Dictionary:
 	var did := _pick_bow_dir_with_hysteresis(ang_deg)
 	match did:
 		"up_r":
-			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": true, "grip_px": Vector2(120.0, 344.0), "draw_px": Vector2(-34.0, 326.0), "bow_flip": true, "z_off": -0.042}
+			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": true, "grip_px": Vector2(66.0, 356.0), "draw_px": Vector2(-34.0, 322.0), "bow_flip": true, "z_off": -0.042}
 		"up_l":
-			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": false, "grip_px": Vector2(-120.0, 344.0), "draw_px": Vector2(34.0, 326.0), "bow_flip": false, "z_off": -0.042}
+			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": false, "grip_px": Vector2(-66.0, 356.0), "draw_px": Vector2(34.0, 322.0), "bow_flip": false, "z_off": -0.042}
 		"up_right":
 			return {"id": did, "path": TEX_BOW_UP_RIGHT, "fg_path": "", "flip": false, "grip_px": Vector2(142.0, 341.0), "draw_px": Vector2(-40.0, 326.0), "bow_flip": true, "z_off": -0.042}
 		"up_left":
 			return {"id": did, "path": TEX_BOW_UP_RIGHT, "fg_path": "", "flip": true, "grip_px": Vector2(-142.0, 341.0), "draw_px": Vector2(40.0, 326.0), "bow_flip": false, "z_off": -0.042}
 		"down_right":
-			return {"id": did, "path": TEX_BOW_DOWN_RIGHT, "fg_path": TEX_BOW_DOWN_RIGHT_FG, "flip": false, "grip_px": Vector2(128.0, 307.0), "draw_px": Vector2(-30.0, 318.0), "bow_flip": true, "z_off": 0.052}
+			return {"id": did, "path": TEX_BOW_DOWN_RIGHT, "fg_path": TEX_BOW_DOWN_RIGHT_FG, "flip": false, "grip_px": Vector2(124.0, 212.0), "draw_px": Vector2(-24.0, 326.0), "bow_flip": true, "z_off": 0.052}
 		"down_left":
-			return {"id": did, "path": TEX_BOW_DOWN_RIGHT, "fg_path": TEX_BOW_DOWN_RIGHT_FG, "flip": true, "grip_px": Vector2(-128.0, 307.0), "draw_px": Vector2(30.0, 318.0), "bow_flip": false, "z_off": 0.052}
+			return {"id": did, "path": TEX_BOW_DOWN_RIGHT, "fg_path": TEX_BOW_DOWN_RIGHT_FG, "flip": true, "grip_px": Vector2(-124.0, 212.0), "draw_px": Vector2(24.0, 326.0), "bow_flip": false, "z_off": 0.052}
 		"down_r":
-			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": false, "grip_px": Vector2(84.0, 302.0), "draw_px": Vector2(-34.0, 314.0), "bow_flip": true, "z_off": 0.054}
+			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": false, "grip_px": Vector2(10.0, 210.0), "draw_px": Vector2(-28.0, 322.0), "bow_flip": true, "z_off": 0.056}
 		"down_l":
-			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": true, "grip_px": Vector2(-84.0, 302.0), "draw_px": Vector2(34.0, 314.0), "bow_flip": false, "z_off": 0.054}
+			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": true, "grip_px": Vector2(-10.0, 210.0), "draw_px": Vector2(28.0, 322.0), "bow_flip": false, "z_off": 0.056}
 		"left":
 			return {"id": did, "path": TEX_BOW_RIGHT, "fg_path": TEX_BOW_RIGHT_FG, "flip": true, "grip_px": Vector2(-156.0, 306.0), "draw_px": Vector2(28.0, 319.0), "bow_flip": false, "z_off": 0.050}
 		_:
@@ -1919,7 +1894,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			elif _active_bow_id == "solara_sovereign_bow":
 				bow_scale *= 1.12
 			if _is_bow_aiming or _bow_release_t > 0.0:
-				# PIXEL-EXACT ARCHERY: HAND-LOCKED STAVE + FULL-SPAN ARROW RESTING ON BOW + DYNAMIC PULLED "V" STRING + FG HANDS!
+				# TRUE 360-DEG LIVE TARGET AIMING: Hand-painted arrow resting ABOVE bow hand + live continuous bow/arrow tracking + pulled V-string!
 				var bspec := _get_bow_aim_pose_spec()
 				var px_m := WORLD_STAND_H / float(CELL_H)
 				var gpx: Vector2 = bspec["grip_px"]
@@ -1932,23 +1907,37 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var draw_y := dpx.y * px_m
 				var hold_z := float(bspec["z_off"])
 				var bow_flip := bool(bspec["bow_flip"])
-				var span_v := Vector2(hold_x - draw_x, hold_y - draw_y)
-				var draw_span := maxf(0.32, span_v.length())
-				var aim_dir := span_v / draw_span
+				var is_rear_view := (hold_z < 0.0)
+
+				# Compute EXACT screen-aligned aim vector on _sprite's local XY plane pointing DEAD-STRAIGHT at _bow_aim_target!
+				var shoulder_w := global_position + Vector3(0.0, 1.48, 0.0)
+				var d_world := _bow_aim_target - shoulder_w
+				# Keep flat ground-level horizontal shots cleanly level at chest height rather than dipping downward at close targets!
+				var d_aim_y := d_world.y * 0.22
+				var scr_aim := Vector2(d_world.x, d_aim_y * 0.791 - d_world.z * 0.612)
+				var pose_vec := Vector2(hold_x - draw_x, hold_y - draw_y)
+				var pose_dir := pose_vec.normalized() if pose_vec.length_squared() > 0.001 else Vector2(1.0 if bow_flip else -1.0, 0.0)
+				var aim_dir := pose_dir
+				var proj_scale := 1.0
+				if scr_aim.length_squared() > 0.001:
+					var d_flat_len := maxf(0.1, Vector2(d_world.x, d_world.z).length())
+					proj_scale = clampf(scr_aim.length() / d_flat_len, 0.60, 1.0)
+					# Compensate for _sprite's -18 deg X tilt relative to 37.7 deg camera pitch (cos(19.7 deg) = 0.941)
+					aim_dir = Vector2(scr_aim.x, scr_aim.y / 0.941).normalized()
 				var ang := atan2(aim_dir.y, aim_dir.x)
 				var ang_deg := rad_to_deg(ang)
-				# Align bow stave strictly perpendicular to the exact arrow line (draw_hand -> bow_grip)!
-				var base_tilt := clampf(ang_deg if bow_flip else wrapf(ang_deg - 180.0, -180.0, 180.0), -18.0, 18.0)
+				# Bow stave faces strictly along aim_dir (belly toward the live target!) while staying anchored inside his gripping fist!
+				var base_tilt := ang_deg if bow_flip else wrapf(ang_deg - 180.0, -180.0, 180.0)
 				var t_now := float(Time.get_ticks_msec()) * 0.001
-				var breathe := sin(t_now * 4.2) * 0.007 if _is_bow_aiming else 0.0
+				var breathe := sin(t_now * 4.2) * 0.006 if _is_bow_aiming else 0.0
 				var recoil := clampf(_bow_release_t / 0.44, 0.0, 1.0)
 				var kick_z := (-12.0 if bow_flip else 12.0) * sin(recoil * PI)
-				# stave-*.png has leather handle grip at (56, 64) and nock tips at (74, 21) & (74, 105) [Solara: (74, 10) & (74, 117)]!
+				# stave-*.png has leather handle grip at (56, 64) and nock tips at (74, 21) & (74, 105) [Solara: (74, 17) & (74, 110)]!
 				var grip_u := tw_b * (56.0 / 128.0)
 				var grip_v := th_b * 0.50
 				_tool_sprite.basis = Basis.IDENTITY
-				_tool_sprite.position = Vector3(hold_x, hold_y + breathe + 0.024 * sin(recoil * PI), hold_z)
-				_tool_sprite.scale = Vector3.ONE * (bow_scale * 1.16)
+				_tool_sprite.position = Vector3(hold_x, hold_y + breathe + 0.022 * sin(recoil * PI), hold_z)
+				_tool_sprite.scale = Vector3.ONE * (bow_scale * 1.14)
 				_tool_sprite.flip_h = bow_flip
 				_tool_sprite.offset = Vector2(-(tw_b - grip_u) if bow_flip else -grip_u, -grip_v)
 				_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, base_tilt + kick_z)
@@ -1964,41 +1953,45 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var ly_bot := ((th_b - bot_v_from_top) + _tool_sprite.offset.y) * _tool_sprite.pixel_size
 				var top_pt: Vector3 = _tool_sprite.transform * Vector3(lx_tip, ly_top, 0.0)
 				var bot_pt: Vector3 = _tool_sprite.transform * Vector3(lx_tip, ly_bot, 0.0)
-				# Keep string & arrow cleanly grouped right on the bow's Z-plane (behind body for North/NE/NW, in front for E/W/SE/SW/S!)
-				var str_z := hold_z + (0.008 if hold_z >= 0.0 else -0.006)
-				var arr_z := hold_z + (0.015 if hold_z >= 0.0 else -0.003)
+				var str_z := hold_z + (0.008 if not is_rear_view else -0.006)
+				# Arrow rests CLEANLY ABOVE his bow-gripping fist (in front of the bow stave & above his curled knuckles, NEVER piercing his palm!)
+				var arr_z := hold_z + (0.024 if not is_rear_view else -0.002)
 				top_pt.z = str_z
 				bot_pt.z = str_z
+
+				# Arrow shelf sits strictly ABOVE his curled bow-gripping hand (offset along upward/side shelf of bow, never piercing palm!)
+				var shelf_perp := Vector2(-aim_dir.y, aim_dir.x) if bow_flip else Vector2(aim_dir.y, -aim_dir.x)
+				var bid_now := str(bspec["id"])
+				var shelf_dist := -0.028 if (bid_now in ["down_r", "down_l"]) else (0.056 if (bid_now in ["down_right", "down_left"]) else 0.068)
+				var rest_pt := Vector2(hold_x, hold_y + breathe) + shelf_perp * shelf_dist
+				# Project hero's actual drawing hand onto the exact arrow line through rest_pt so the arrow ALWAYS points 0.00 deg at the target
+				# AND stays naturally anchored right at his drawing hand (never floating above his head)!
+				var draw_proj := (rest_pt - Vector2(draw_x, draw_y)).dot(aim_dir)
+				var draw_len := clampf(draw_proj, 0.44, 0.96)
 				if _is_bow_aiming:
-					# Pulled taut V-string anchored right inside the hero's pinched drawing fingers!
-					var pull_osc := sin(t_now * 4.6) * 0.009
-					var nock_pt := Vector3(draw_x - aim_dir.x * pull_osc, draw_y - aim_dir.y * pull_osc + breathe, str_z)
+					var pull_osc := sin(t_now * 4.6) * 0.008
+					var nock_2d := rest_pt - aim_dir * (draw_len + pull_osc)
+					var nock_pt := Vector3(nock_2d.x, nock_2d.y, str_z)
 					_place_bow_string_segment(_bow_str_top, top_pt, nock_pt)
 					_place_bow_string_segment(_bow_str_bot, bot_pt, nock_pt)
-					if _bow_nocked_arrow != null:
-						_bow_nocked_arrow.visible = true
-						# Anchor arrow nock (local x=0) DEAD-ON nock_pt (hero's pinched drawing fingers) and span ALL the way across the bow stave + 0.14m protrusion!
-						var shaft_len := draw_span + 0.14 + pull_osc
-						_bow_nocked_arrow.position = Vector3(nock_pt.x, nock_pt.y, arr_z)
-						_bow_nocked_arrow.rotation_degrees = Vector3(0.0, 0.0, ang_deg)
-						if _bow_arrow_shaft != null:
-							_bow_arrow_shaft.scale = Vector3(1.0, shaft_len, 1.0)
-							_bow_arrow_shaft.position = Vector3(shaft_len * 0.5, 0.0, 0.0)
-						if _bow_arrow_tip != null:
-							_bow_arrow_tip.position = Vector3(shaft_len + 0.055, 0.0, 0.0)
-						if _bow_arrow_fletch != null:
-							# Place fletching clearly just forward of his pinched drawing hand (which holds the back nock!)
-							_bow_arrow_fletch.position = Vector3(clampf(shaft_len * 0.22, 0.14, 0.22), 0.0, 0.0)
+					if _bow_arrow_sprite != null and _bow_arrow_sprite.texture != null:
+						_bow_arrow_sprite.visible = true
+						var desired_len := draw_len + 0.31 + pull_osc
+						var px_x := desired_len / 368.0
+						var px_y := clampf(0.19 / 44.0, 0.0034, 0.0046)
+						_bow_arrow_sprite.pixel_size = 1.0
+						_bow_arrow_sprite.scale = Vector3(px_x, px_y, 1.0)
+						_bow_arrow_sprite.position = Vector3(nock_2d.x, nock_2d.y, arr_z)
+						_bow_arrow_sprite.rotation_degrees = Vector3(0.0, 0.0, ang_deg)
 				else:
-					# Release follow-through: arrow has launched, string snaps straight across tips with crisp damped twang!
-					if _bow_nocked_arrow != null:
-						_bow_nocked_arrow.visible = false
+					if _bow_arrow_sprite != null:
+						_bow_arrow_sprite.visible = false
 					var mid_rest := (top_pt + bot_pt) * 0.5
 					var twang := sin((1.0 - recoil) * TAU * 3.5) * recoil * 0.052
 					var mid_twang := mid_rest + Vector3(aim_dir.x * twang, aim_dir.y * twang, 0.0)
 					_place_bow_string_segment(_bow_str_top, top_pt, mid_twang)
 					_place_bow_string_segment(_bow_str_bot, bot_pt, mid_twang)
-				# Wrap hero's curled bow-grip fingers OVER the bow stave & pinched drawing hand OVER the back of the arrow (front/side views)!
+				# Wrap hero's curled bow-grip fist OVER the wooden bow handle (BELOW the arrow shelf!) & pinched drawing fingers over nock!
 				var fg_bow_path := str(bspec.get("fg_path", ""))
 				if not fg_bow_path.is_empty() and _east_fist_sprite != null and _preset_id == "hero-male-1":
 					var bfg_tex := _get_tex(fg_bow_path)
@@ -2012,7 +2005,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
 						_east_fist_sprite.offset = Vector2(-float(BOW_CELL_W) * 0.5, 0.0)
 						_east_fist_sprite.flip_h = bool(bspec["flip"])
-						_east_fist_sprite.position = cam_local_b * 0.34
+						_east_fist_sprite.position = cam_local_b * 0.14
 						_east_fist_sprite.visible = true
 				return
 			_hide_bow_string_and_arrow()
