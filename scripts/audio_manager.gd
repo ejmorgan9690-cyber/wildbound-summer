@@ -570,16 +570,15 @@ func move_cast(vfx_type: String = "impact") -> void:
 					[587.33, 493.88, 0.18, 0.20, "sine", 0.24],
 				])
 			"ember_bite":
-				# Crisp fiery jaw-chomp + searing flame sizzle + crackling ember pops (100% distinct from tackle!)
+				# Authentic snappy jaw-chomp CRUNCH (sharp tooth snap + dry bone crunch + short hot sear hiss — zero laser tones!)
 				return _build_sfx_mix([
-					{"kind": "tone", "f0": 440.0, "f1": 860.0, "dur": 0.09, "delay": 0.00, "wave": "triangle", "vol": 0.28},
-					{"kind": "noise", "dur": 0.14, "delay": 0.00, "vol": 0.30, "lp": 0.72},
-					{"kind": "tone", "f0": 1180.0, "f1": 240.0, "dur": 0.075, "delay": 0.07, "wave": "saw", "vol": 0.44},
-					{"kind": "noise", "dur": 0.06, "delay": 0.075, "vol": 0.46, "lp": 0.88},
-					{"kind": "tone", "f0": 920.0, "f1": 290.0, "dur": 0.065, "delay": 0.115, "wave": "square", "vol": 0.24},
-					{"kind": "noise", "dur": 0.24, "delay": 0.13, "vol": 0.34, "lp": 0.64},
-					{"kind": "tone", "f0": 1680.0, "f1": 1220.0, "dur": 0.035, "delay": 0.19, "wave": "triangle", "vol": 0.18},
-					{"kind": "tone", "f0": 1940.0, "f1": 1460.0, "dur": 0.035, "delay": 0.26, "wave": "triangle", "vol": 0.16},
+					{"kind": "tone",  "f0": 215.0, "f1": 56.0, "dur": 0.055, "delay": 0.000, "wave": "triangle", "vol": 0.46},
+					{"kind": "noise", "dur": 0.032, "delay": 0.004, "vol": 0.62, "lp": 0.92},
+					{"kind": "noise", "dur": 0.058, "delay": 0.036, "vol": 0.56, "lp": 0.78},
+					{"kind": "tone",  "f0": 168.0, "f1": 46.0, "dur": 0.068, "delay": 0.040, "wave": "saw", "vol": 0.34},
+					{"kind": "noise", "dur": 0.030, "delay": 0.112, "vol": 0.46, "lp": 0.90},
+					{"kind": "tone",  "f0": 148.0, "f1": 50.0, "dur": 0.052, "delay": 0.110, "wave": "triangle", "vol": 0.32},
+					{"kind": "noise", "dur": 0.175, "delay": 0.145, "vol": 0.24, "lp": 0.62},
 				])
 			"vortex":
 				return _build_sfx_mix([

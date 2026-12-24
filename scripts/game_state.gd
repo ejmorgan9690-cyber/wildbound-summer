@@ -4344,6 +4344,7 @@ func gain_wildkin_xp(wk: Dictionary, amount: int) -> Dictionary:
 	wk["bond"] = mini(100, int(wk.get("bond", 10)) + 2)
 	var leveled := false
 	var learned_moves: Array[String] = []
+	var learned_move_ids: Array[String] = []
 	var pending_move_ids: Array[String] = []
 	var sp_id := str(wk["species_id"])
 	var sp: Dictionary = SPECIES_DB.get(sp_id, SPECIES_DB["bramblet"])
@@ -4392,6 +4393,7 @@ func gain_wildkin_xp(wk: Dictionary, amount: int) -> Dictionary:
 				var mu := int(md.get("max_uses", 30))
 				cur_moves.append({"move_id": mid, "uses": mu, "max_uses": mu})
 				learned_moves.append(str(md["name"]))
+				learned_move_ids.append(mid)
 			else:
 				pending_move_ids.append(mid)
 		wk["moves"] = cur_moves
@@ -4408,6 +4410,7 @@ func gain_wildkin_xp(wk: Dictionary, amount: int) -> Dictionary:
 			"spi": int(wk["spi"]), "res": int(wk["res"]), "spd": int(wk["spd"]),
 		},
 		"learned_moves": learned_moves,
+		"learned_move_ids": learned_move_ids,
 		"pending_move_ids": pending_move_ids,
 		"can_evolve": not evo_info.is_empty(),
 		"evo_target_id": str(evo_info.get("to_id", "")),
@@ -4469,6 +4472,7 @@ func evolve_wildkin(wk: Dictionary) -> Dictionary:
 
 	# Check any signature evolution move unlocked at this evolution level!
 	var learned_moves: Array[String] = []
+	var learned_move_ids: Array[String] = []
 	var pending_move_ids: Array[String] = []
 	var cur_moves: Array = wk.get("moves", [])
 	var evo_lv := int(info["evolve_level"])
@@ -4489,6 +4493,7 @@ func evolve_wildkin(wk: Dictionary) -> Dictionary:
 				var mu := int(md.get("max_uses", 30))
 				cur_moves.append({"move_id": mid, "uses": mu, "max_uses": mu})
 				learned_moves.append(str(md["name"]))
+				learned_move_ids.append(mid)
 			else:
 				pending_move_ids.append(mid)
 	wk["moves"] = cur_moves
@@ -4507,6 +4512,7 @@ func evolve_wildkin(wk: Dictionary) -> Dictionary:
 			"spi": int(wk["spi"]), "res": int(wk["res"]), "spd": int(wk["spd"]),
 		},
 		"learned_moves": learned_moves,
+		"learned_move_ids": learned_move_ids,
 		"pending_move_ids": pending_move_ids,
 	}
 

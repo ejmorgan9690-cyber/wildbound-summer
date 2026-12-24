@@ -865,7 +865,7 @@ func _spawn_roadside_wagon(parent: Node3D, node_name: String, pos_xz: Vector2, w
 	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
 	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 	sp.flip_h = flip_h
-	sp.position = Vector3(0.0, -0.08, 0.0)
+	sp.position = Vector3(0.0, -0.24, 0.0)
 	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 	sp.shaded = true
 	sp.double_sided = true
@@ -879,16 +879,17 @@ func _spawn_roadside_wagon(parent: Node3D, node_name: String, pos_xz: Vector2, w
 	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
 	if ao_tex != null:
 		var ao := MeshInstance3D.new()
-		var pm := PlaneMesh.new(); pm.size = Vector2(world_h * 1.45, world_h * 0.78)
+		var pm := PlaneMesh.new(); pm.size = Vector2(world_h * 1.62, world_h * 0.96)
 		ao.mesh = pm
 		var smat := StandardMaterial3D.new()
 		smat.albedo_texture = ao_tex
+		smat.albedo_color = Color(0.06, 0.08, 0.04, 0.82)
 		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		ao.material_override = smat
-		ao.position = Vector3(0.0, 0.025, 0.0)
+		ao.position = Vector3(0.0, 0.022, 0.08)
 		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(ao)
 
@@ -897,11 +898,13 @@ func _spawn_roadside_wagon(parent: Node3D, node_name: String, pos_xz: Vector2, w
 	sb.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var bx := BoxShape3D.new()
-	bx.size = Vector3(world_h * 1.15, 2.0, world_h * 0.58)
+	bx.size = Vector3(world_h * 1.42, 2.0, world_h * 0.92)
 	cs.shape = bx
-	cs.position = Vector3(0.0, 1.0, 0.0)
+	cs.position = Vector3(0.0, 1.0, 0.08)
 	sb.add_child(cs)
 	holder.add_child(sb)
+	if pathfinder != null and pathfinder.has_method("add_circle_obstacle"):
+		pathfinder.add_circle_obstacle(pos_xz.x, pos_xz.y + 0.08, world_h * 0.56)
 
 	if not inspect_id.is_empty():
 		player.interactables.append({
@@ -7053,14 +7056,14 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 			hud.show_overhead_note("Regrowing (%s)" % _fmt_respawn_duration(rem), Color(0.86, 0.82, 0.68))
 		return
 
+	if not GameState.has_any_woodcutting_axe():
+		hud.show_toast("You don't have a Woodcutting Axe yet! Visit Old Garrick in his timber cabin up the north trail of Willowmist Riverway (Route 2) to learn Woodcutting.")
+		return
+
 	var wc_lvl := int(GameState.skills["woodcutting"]["level"])
 	var req_lvl := int(def["min_level"])
 	if wc_lvl < req_lvl:
 		hud.show_toast("%s requires Woodcutting Lv.%d (currently Lv.%d) — chop lower-tier trees first!" % [str(def["name"]), req_lvl, wc_lvl])
-		return
-
-	if not GameState.has_any_woodcutting_axe():
-		hud.show_toast("You need a Woodcutting Axe! Visit Old Garrick in his timber cabin up the north trail of Willowmist Riverway.")
 		return
 
 	if not GameState.is_woodcutting_axe_equipped():
@@ -7607,14 +7610,14 @@ func _start_harvesting_node(node_id: String) -> void:
 			hud.show_overhead_note("Regrowing (%s)" % _fmt_respawn_duration(rem), Color(0.86, 0.92, 0.72))
 		return
 
+	if not GameState.has_any_harvesting_sickle():
+		hud.show_toast("You don't have a Harvesting Sickle yet! Visit Herbalist Bram at the Sunmeadow Market Herb Stall to learn Harvesting.")
+		return
+
 	var h_lvl := int(GameState.skills["harvesting"]["level"])
 	var req_lvl := int(def["min_level"])
 	if h_lvl < req_lvl:
 		hud.show_toast("%s requires Harvesting Lv.%d (currently Lv.%d) — gather lower-tier plants first!" % [str(def["name"]), req_lvl, h_lvl])
-		return
-
-	if not GameState.has_any_harvesting_sickle():
-		hud.show_toast("You need a Forager's Sickle! Visit Herbalist Bram at the Market Herb Stall.")
 		return
 
 	if not GameState.is_harvesting_sickle_equipped():
@@ -8024,14 +8027,14 @@ func _start_mining_spot(spot_id: String) -> void:
 		return
 	var def: Dictionary = ms["def"]
 
+	if not GameState.has_any_mining_pickaxe():
+		hud.show_toast("You don't have a Mining Pickaxe yet! Visit Carpenter Rowan at the Sunmeadow Forge & Workshop to learn Mining.")
+		return
+
 	var m_lvl := int(GameState.skills["mining"]["level"])
 	var req_lvl := int(def["min_level"])
 	if m_lvl < req_lvl:
 		hud.show_toast("%s requires Mining Lv.%d (currently Lv.%d) — mine lower-tier veins first!" % [str(def["name"]), req_lvl, m_lvl])
-		return
-
-	if not GameState.has_any_mining_pickaxe():
-		hud.show_toast("You need a Mining Pickaxe! Visit Carpenter Rowan at the Forge & Workshop.")
 		return
 	if not GameState.is_mining_pickaxe_equipped():
 		if GameState.auto_equip_belt_tool_for_kind("mining_pickaxe").is_empty():

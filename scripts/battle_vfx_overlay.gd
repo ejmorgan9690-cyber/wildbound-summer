@@ -290,7 +290,7 @@ func _spawn_cast_particles(vfx_type: String, move_type: String, a: Vector2, b: V
 	var perp := Vector2(-dir.y, dir.x)
 	# Physical melee contact moves do NOT throw glowing stars across the arena!
 	# Only kick up soft earthy push-off dust puffs behind the attacker's feet.
-	if vfx_type in ["tackle", "pounce", "bite", "ember_bite", "slash", "peck", "ember_dash"]:
+	if vfx_type in ["tackle", "pounce", "slash", "peck", "ember_dash"]:
 		for i in range(6):
 			var back_dir := (-dir).rotated(randf_range(-0.55, 0.35))
 			var spd := randf_range(55.0, 145.0)
@@ -366,7 +366,7 @@ func _process(delta: float) -> void:
 				var dest: Vector2 = fx["to"]
 				var mtype := str(fx.get("move_type", "Feral"))
 				var vtype := str(fx.get("vfx", "impact"))
-				if vtype != "prism_throw" and not (vtype in ["tackle", "pounce", "bite", "ember_bite", "slash", "peck", "ember_dash"]):
+				if vtype != "prism_throw" and not (vtype in ["tackle", "pounce", "slash", "peck", "ember_dash"]):
 					trigger_impact_burst(dest, mtype, vtype, false, bool(fx.get("surge", false)))
 			if float(fx["t"]) < float(fx["dur"]):
 				kept.append(fx)

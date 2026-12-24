@@ -2590,7 +2590,7 @@ func _pack_category_for_item(meta: Dictionary) -> String:
 
 func _pack_category_for_kind(kind: String) -> String:
 	match kind:
-		"tool":
+		"tool", "ammo", "trap":
 			return "tools"
 		"ore", "gem":
 			return "ores"
@@ -2602,7 +2602,7 @@ func _pack_category_for_kind(kind: String) -> String:
 			return "cooked"
 		"prism", "heal", "berry":
 			return "supplies"
-		"bait", "ammo", "trap":
+		"bait":
 			return "bait"
 		"fish", "material", "meat", "pelt", "trophy":
 			return "loot"
@@ -2732,12 +2732,14 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		)
 		tab_bar.add_child(tbtn)
 
-	# Per-Skill Tool Sub-Tabs right inside Tools (All Tools + Rods + Axes + Sickles + Pickaxes + Bows!)
+	# Per-Skill Tool Sub-Tabs right inside Tools (All Tools + Rods + Axes + Sickles + Pickaxes + Hunting!)
 	var tool_sub_counts := {"all_tools": 0, "fishing_rod": 0, "woodcutting_axe": 0, "harvesting_sickle": 0, "mining_pickaxe": 0, "hunting_bow": 0}
 	for e in all_entries:
 		if str(e["cat"]) == "tools":
 			tool_sub_counts["all_tools"] = int(tool_sub_counts["all_tools"]) + 1
 			var tk := GameState.get_tool_kind_for_item(str(e["id"]))
+			if tk.is_empty() and str(e["meta"].get("kind", "")) in ["ammo", "trap"]:
+				tk = "hunting_bow"
 			if tool_sub_counts.has(tk):
 				tool_sub_counts[tk] = int(tool_sub_counts[tk]) + 1
 
@@ -2752,7 +2754,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 			{"id": "woodcutting_axe",   "label": "Axes",          "bg": Color(0.38, 0.24, 0.12), "brd": Color(0.92, 0.66, 0.34)},
 			{"id": "harvesting_sickle", "label": "Sickles",       "bg": Color(0.14, 0.36, 0.24), "brd": Color(0.46, 0.90, 0.56)},
 			{"id": "mining_pickaxe",    "label": "Pickaxes",      "bg": Color(0.24, 0.28, 0.38), "brd": Color(0.76, 0.84, 0.96)},
-			{"id": "hunting_bow",       "label": "Bows",          "bg": Color(0.40, 0.28, 0.14), "brd": Color(0.96, 0.74, 0.38)},
+			{"id": "hunting_bow",       "label": "Hunting",       "bg": Color(0.40, 0.28, 0.14), "brd": Color(0.96, 0.74, 0.38)},
 		]
 		for stdef in sub_tabs:
 			var stid: String = str(stdef["id"])
@@ -2785,7 +2787,10 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 			filtered.append(e)
 		elif str(e["cat"]) == _pack_active_tab:
 			if _pack_active_tab == "tools" and _pack_tool_subtab != "all_tools":
-				if GameState.get_tool_kind_for_item(str(e["id"])) == _pack_tool_subtab:
+				var ftk := GameState.get_tool_kind_for_item(str(e["id"]))
+				if ftk.is_empty() and str(e["meta"].get("kind", "")) in ["ammo", "trap"]:
+					ftk = "hunting_bow"
+				if ftk == _pack_tool_subtab:
 					filtered.append(e)
 			else:
 				filtered.append(e)
@@ -6799,7 +6804,7 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 
 	_battle_log.text = "%s used %s!" % [atk_name, mv_name]
 	var cast_elem_col := BattleVfxOverlay.element_color(mv_type)
-	var is_contact_charge := (vfx_type in ["tackle", "pounce", "bite", "ember_bite", "slash", "peck", "ember_dash"])
+	var is_contact_charge := (vfx_type in ["tackle", "pounce", "slash", "peck", "ember_dash"])
 	if is_contact_charge:
 		var c_dur := 0.68 if vfx_type in ["pounce", "ember_dash"] else 0.74
 		if is_player:
@@ -7234,6 +7239,7 @@ func _show_battle_levelup_card(pwk: Dictionary, xp_res: Dictionary, xp_g: int, g
 	var os: Dictionary = xp_res["old_stats"]
 	var ns: Dictionary = xp_res["new_stats"]
 	var learned: Array = xp_res.get("learned_moves", [])
+	var learned_ids: Array = xp_res.get("learned_move_ids", [])
 	var pending: Array = xp_res.get("pending_move_ids", [])
 
 	var hdr := Label.new()
@@ -7272,16 +7278,87 @@ func _show_battle_levelup_card(pwk: Dictionary, xp_res: Dictionary, xp_g: int, g
 		lrn.add_theme_color_override("font_color", Color(0.45, 0.96, 0.72))
 		_battle_lvl_body.add_child(lrn)
 
-	var ok_lbl := "Choose New Move →" if not pending.is_empty() else ("✦ Continue — Evolving! →" if bool(xp_res.get("can_evolve", false)) else ("Continue (+%d XP, +%d Gold)" % [xp_g, gold_g]))
-	var ok_b := _make_btn(ok_lbl, Color(0.16, 0.44, 0.26))
+	var has_new_moves := (not learned_ids.is_empty() or not learned.is_empty())
+	var ok_lbl := "★ New Move Learned! →" if has_new_moves else ("★ Choose New Move! →" if not pending.is_empty() else ("✦ Continue — Evolving! →" if bool(xp_res.get("can_evolve", false)) else ("Continue (+%d XP, +%d Gold)" % [xp_g, gold_g])))
+	var ok_b := _make_btn(ok_lbl, Color(0.56, 0.34, 0.10) if (has_new_moves or not pending.is_empty()) else Color(0.16, 0.44, 0.26), Color(1.0, 0.86, 0.36) if (has_new_moves or not pending.is_empty()) else Color(0.46, 0.88, 0.56))
 	ok_b.pressed.connect(func():
-		if not pending.is_empty():
-			var q: Array[String] = []
-			for pid in pending:
-				q.append(str(pid))
-			_show_battle_move_learn_modal(pwk, q, xp_g, gold_g)
+		var pq: Array[String] = []
+		for pid in pending:
+			pq.append(str(pid))
+		if not learned_ids.is_empty():
+			var lq: Array[String] = []
+			for lid in learned_ids:
+				lq.append(str(lid))
+			_show_battle_new_move_celebration(pwk, lq, pq, xp_g, gold_g)
+		elif not pq.is_empty():
+			_show_battle_move_learn_modal(pwk, pq, xp_g, gold_g)
 		else:
 			_finish_battle_victory_popup(pwk, xp_g, gold_g)
+	)
+	_battle_lvl_body.add_child(ok_b)
+	_battle_lvl_popup.visible = true
+
+func _show_battle_new_move_celebration(pwk: Dictionary, learned_queue: Array[String], pending_queue: Array[String], xp_g: int, gold_g: int) -> void:
+	if learned_queue.is_empty():
+		if not pending_queue.is_empty():
+			_show_battle_move_learn_modal(pwk, pending_queue, xp_g, gold_g)
+		else:
+			_finish_battle_victory_popup(pwk, xp_g, gold_g)
+		return
+	var next_id := learned_queue[0]
+	var rest: Array[String] = learned_queue.slice(1)
+	var m_def := GameState.get_move_def(next_id)
+	AudioManager.skill_level_up()
+	for c in _battle_lvl_body.get_children():
+		c.queue_free()
+
+	var hdr := Label.new()
+	hdr.text = "★  NEW MOVE LEARNED!  ★"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 20)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.34))
+	_battle_lvl_body.add_child(hdr)
+
+	var who := Label.new()
+	who.text = "%s learned %s!" % [str(pwk["name"]), str(m_def["name"])]
+	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	who.add_theme_font_size_override("font_size", 17)
+	who.add_theme_color_override("font_color", Color(0.68, 1.0, 0.80))
+	_battle_lvl_body.add_child(who)
+
+	var card := PanelContainer.new()
+	var csb := _make_panel_style(Color(0.18, 0.13, 0.08, 0.96), Color(1.0, 0.82, 0.34), 10, 2)
+	csb.content_margin_left = 14; csb.content_margin_right = 14; csb.content_margin_top = 10; csb.content_margin_bottom = 10
+	card.add_theme_stylebox_override("panel", csb)
+	_battle_lvl_body.add_child(card)
+
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 5)
+	card.add_child(cv)
+
+	var m_cat := str(m_def.get("category", "Physical"))
+	var stat_info := _short_support_tag(m_def) if m_cat == "Support" else ("%s  •  %d PWR  •  %d%% ACC  •  %d Uses" % [m_cat, int(m_def.get("power", 0)), int(m_def.get("accuracy", 100)), int(m_def.get("max_uses", 30))])
+	var stats_l := Label.new()
+	stats_l.text = "[%s]   %s" % [str(m_def.get("type", "Feral")).to_upper(), stat_info]
+	stats_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stats_l.add_theme_font_size_override("font_size", 13)
+	stats_l.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62))
+	cv.add_child(stats_l)
+
+	var desc_l := Label.new()
+	desc_l.text = str(m_def.get("desc", "A newly unlocked Wildkin technique!"))
+	desc_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	desc_l.add_theme_font_size_override("font_size", 13)
+	desc_l.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0))
+	cv.add_child(desc_l)
+
+	var next_lbl := "Next Learned Move →" if not rest.is_empty() else ("Choose Move to Replace →" if not pending_queue.is_empty() else "Awesome! Continue →")
+	var ok_b := _make_btn(next_lbl, Color(0.20, 0.48, 0.26), Color(0.98, 0.84, 0.36))
+	ok_b.custom_minimum_size = Vector2(0, 36)
+	ok_b.pressed.connect(func():
+		AudioManager.confirm()
+		_show_battle_new_move_celebration(pwk, rest, pending_queue, xp_g, gold_g)
 	)
 	_battle_lvl_body.add_child(ok_b)
 	_battle_lvl_popup.visible = true
