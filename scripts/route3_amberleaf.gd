@@ -96,28 +96,34 @@ func _is_pos_near_water(pos: Vector3) -> bool:
 	return min_d <= 13.5
 
 func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
-	# Route 3: Amberleaf Foothills — Sunlit foothill commons + Rare Pyrofox (4/600 = 1 in 150) + Secret Ultra-Rare Pebblite (2/600 = 1 in 300)!
+	# Route 3: Amberleaf Foothills — Sunlit foothill commons (+ Ringkit, Buzznib, Sootpip) + Rare Pyrofox (4/600 = 1/150) + Secret Ultra-Rare Pebblite (2/600 = 1/300)!
 	# Total weight = 600. No Morphkin here (Morphkin is Route 1 Whispering Timberland exclusive!).
 	if near_water:
 		return [
-			{"id": "puddletad",  "w": 138},
-			{"id": "dewsnail",   "w": 102},
-			{"id": "peepchick",  "w": 96},
-			{"id": "pipmouse",   "w": 84},
-			{"id": "twigsprout", "w": 76},
-			{"id": "cottontuft", "w": 56},
-			{"id": "fluffseed",  "w": 42},
+			{"id": "puddletad",  "w": 108},
+			{"id": "dewsnail",   "w": 78},
+			{"id": "peepchick",  "w": 72},
+			{"id": "pipmouse",   "w": 60},
+			{"id": "twigsprout", "w": 54},
+			{"id": "ringkit",    "w": 54},
+			{"id": "buzznib",    "w": 54},
+			{"id": "sootpip",    "w": 54},
+			{"id": "cottontuft", "w": 36},
+			{"id": "fluffseed",  "w": 24},
 			{"id": "pebblite",   "w": 2},
 			{"id": "pyrofox",    "w": 4},
 		]
 	return [
-		{"id": "peepchick",  "w": 146},
-		{"id": "pipmouse",   "w": 134},
-		{"id": "twigsprout", "w": 114},
-		{"id": "cottontuft", "w": 100},
-		{"id": "fluffseed",  "w": 76},
-		{"id": "puddletad",  "w": 12},
-		{"id": "dewsnail",   "w": 12},
+		{"id": "peepchick",  "w": 102},
+		{"id": "pipmouse",   "w": 90},
+		{"id": "twigsprout", "w": 78},
+		{"id": "cottontuft", "w": 66},
+		{"id": "ringkit",    "w": 66},
+		{"id": "buzznib",    "w": 66},
+		{"id": "sootpip",    "w": 66},
+		{"id": "fluffseed",  "w": 48},
+		{"id": "puddletad",  "w": 6},
+		{"id": "dewsnail",   "w": 6},
 		{"id": "pebblite",   "w": 2},
 		{"id": "pyrofox",    "w": 4},
 	]
@@ -1300,4 +1306,8 @@ func _init_r3_ambient_wildlife() -> void:
 		Vector2(-6.5, 28.5),
 		Vector2(25.5, 23.5),
 	]
-	_init_route_woodland_fauna(r3_rabbits, r3_deer)
+	var r3_boars: Array[Vector2] = [
+		Vector2(20.5, -22.5),
+		Vector2(-22.0, 21.5),
+	]
+	_init_route_woodland_fauna(r3_rabbits, r3_deer, [], [], r3_boars)

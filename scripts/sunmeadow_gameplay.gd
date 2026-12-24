@@ -106,6 +106,7 @@ var _tex_doe_8dir: Texture2D = null
 var _tex_ghost_stag_8dir: Texture2D = null
 var _tex_bear_8dir: Texture2D = null
 var _tex_wolf_8dir: Texture2D = null
+var _tex_boar_8dir: Texture2D = null
 var _extra_angler_rigs: Array[Dictionary] = []
 var _tex_rabbit_idle: Texture2D = null
 var _tex_rabbit_hop: Texture2D = null
@@ -9896,7 +9897,7 @@ func _spawn_cooking_burst_fx(pos_xz: Vector2, tint_col: Color, is_smoke: bool) -
 # ==============================================================================
 # NATURAL WOODLAND WILDLIFE (Wandering Rabbits & Deer on Routes — Hunting-Ready!)
 # ==============================================================================
-func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[Vector2], bear_homes: Array[Vector2] = [], wolf_homes: Array[Vector2] = []) -> void:
+func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[Vector2], bear_homes: Array[Vector2] = [], wolf_homes: Array[Vector2] = [], boar_homes: Array[Vector2] = []) -> void:
 	_woodland_fauna.clear()
 	if _is_sunmeadow_village():
 		return
@@ -9910,6 +9911,7 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 	_tex_ghost_stag_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-ghost-stag-8dir-sheet.png")
 	_tex_bear_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-bear-8dir-sheet.png")
 	_tex_wolf_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-wolf-8dir-sheet.png")
+	_tex_boar_8dir = GameState.load_crisp_tex("res://assets/sprites/wildlife-boar-8dir-sheet.png")
 	_tex_rabbit_idle = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-idle.png")
 	_tex_rabbit_hop = GameState.load_crisp_tex("res://assets/sprites/wildlife-rabbit-hop-sheet.png")
 	_tex_deer_stand = GameState.load_crisp_tex("res://assets/sprites/wildlife-deer-stand.png")
@@ -10208,9 +10210,74 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 				"facing_left": false,
 				"flee_cd": 0.0,
 				"base_h": 1.88,
+				"nocturnal": true,
 			}
 			_fauna_apply_pose(w_entry, "stand", 0)
 			_woodland_fauna.append(w_entry)
+
+	# 5. Nocturnal Wild Boars (Emerge under night skies across the woodland routes!)
+	if _tex_boar_8dir != null and not boar_homes.is_empty():
+		for bi in range(boar_homes.size()):
+			var bhome: Vector2 = boar_homes[bi]
+			var bgy := _sample_ground_y(bhome.x, bhome.y)
+			var bholder := Node3D.new()
+			bholder.name = "WoodlandBoar_%02d" % bi
+			bholder.position = Vector3(bhome.x, bgy, bhome.y)
+			fauna_root.add_child(bholder)
+
+			var bsp := Sprite3D.new()
+			bsp.name = "Sprite"
+			bsp.texture = _tex_boar_8dir
+			bsp.centered = false
+			bsp.pixel_size = 1.56 / 384.0
+			bsp.offset = Vector2(-192.0, 0.0)
+			bsp.position = Vector3(0.0, -0.04, 0.0)
+			bsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			bsp.shaded = true
+			bsp.double_sided = true
+			bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			bsp.alpha_scissor_threshold = 0.38
+			bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			bsp.modulate = Color(1.0, 0.96, 0.90, 1.0)
+			bsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			bholder.add_child(bsp)
+
+			if ao_tex != null:
+				var bao := MeshInstance3D.new()
+				var bpm := PlaneMesh.new(); bpm.size = Vector2(1.18, 0.60)
+				bao.mesh = bpm
+				var bsmat := StandardMaterial3D.new()
+				bsmat.albedo_texture = ao_tex
+				bsmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				bsmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				bsmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				bsmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+				bao.material_override = bsmat
+				bao.position = Vector3(0.0, 0.025, 0.0)
+				bao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				bholder.add_child(bao)
+
+			var boar_entry := {
+				"id": "%s_boar_%02d" % [_get_zone_id(), bi],
+				"species": "boar",
+				"node": bholder,
+				"sprite": bsp,
+				"home": bhome,
+				"pos": bhome,
+				"target": bhome,
+				"path": [] as Array[Vector2],
+				"roam_r": 12.0,
+				"state": "stand",
+				"timer": rng.randf_range(1.8, 4.4),
+				"walk_phase": 0.0,
+				"dir_row": 2,
+				"facing_left": false,
+				"flee_cd": 0.0,
+				"base_h": 1.56,
+				"nocturnal": true,
+			}
+			_fauna_apply_pose(boar_entry, "stand", 0)
+			_woodland_fauna.append(boar_entry)
 
 func _fauna_dir8_from_vec(v: Vector2) -> Dictionary:
 	# Maps XZ heading (x = +East/-West, y = +South/-North) to our 4x5 8-dir wildlife sheets:
@@ -10240,8 +10307,8 @@ func _fauna_apply_pose(f: Dictionary, pose: String, frame_idx: int) -> void:
 	var dir_row: int = clampi(int(f.get("dir_row", 2)), 0, 4)
 	sp.flip_h = bool(f["facing_left"])
 
-	if sp_id == "bear" or sp_id == "wolf":
-		var sheet: Texture2D = _tex_bear_8dir if sp_id == "bear" else _tex_wolf_8dir
+	if sp_id == "bear" or sp_id == "wolf" or sp_id == "boar":
+		var sheet: Texture2D = _tex_bear_8dir if sp_id == "bear" else (_tex_wolf_8dir if sp_id == "wolf" else _tex_boar_8dir)
 		if sheet != null:
 			if sp.texture != sheet:
 				sp.texture = sheet
@@ -10250,7 +10317,7 @@ func _fauna_apply_pose(f: Dictionary, pose: String, frame_idx: int) -> void:
 			sp.region_rect = Rect2(float(col) * cell, float(dir_row) * cell, cell, cell)
 			sp.pixel_size = base_h / cell
 			sp.offset = Vector2(-cell * 0.5, 0.0)
-			var lift := (0.04 if sp_id == "bear" else 0.09) if (pose == "flee" and (col == 1 or col == 2)) else 0.0
+			var lift := (0.04 if sp_id == "bear" else (0.09 if sp_id == "wolf" else 0.06)) if (pose == "flee" and (col == 1 or col == 2)) else 0.0
 			sp.position.y = (-0.05 if sp_id == "bear" else -0.04) + lift
 		return
 
@@ -10385,9 +10452,29 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 		p_sneaking = bool(player.get("is_sneaking"))
 		p_sprinting = bool(player.get("is_sprinting_now"))
 
+	var is_night_now: bool = (GameState.time_of_day == "night")
+	# Collect active predator positions (Bears, active Nocturnal Wolves & Boars) so Deer & Rabbits naturally bolt away!
+	var predator_positions: Array[Dictionary] = []
+	for pf in _woodland_fauna:
+		if str(pf.get("state", "")) == "hunted":
+			continue
+		var psp := str(pf.get("species", ""))
+		if bool(pf.get("nocturnal", false)) and not is_night_now:
+			continue
+		if psp in ["bear", "wolf", "boar"]:
+			predator_positions.append({"pos": pf["pos"], "r": 9.8 if psp in ["bear", "wolf"] else 6.4})
+
 	for f in _woodland_fauna:
 		var holder: Node3D = f["node"]
 		if holder == null or not is_instance_valid(holder):
+			continue
+		# Nocturnal species (Wild Boars & Gray Wolves) only come out at NIGHT!
+		if bool(f.get("nocturnal", false)) and not is_night_now:
+			holder.visible = false
+			if f.has("interactable"):
+				var inter_hid: Dictionary = f["interactable"]
+				inter_hid["pos_xz"] = Vector2(9999.0, 9999.0)
+				inter_hid["walk_xz"] = Vector2(9999.0, 9999.0)
 			continue
 		# Handle hunted wildlife respawn cooldown cleanly!
 		if str(f.get("state", "")) == "hunted":
@@ -10401,6 +10488,7 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 				f["pos"] = f["home"]
 				holder.visible = true
 			continue
+		holder.visible = true
 		# Lazy-register each live animal as a clickable wild_prey target & keep its live XZ synced!
 		if not f.has("interactable") and player != null and is_instance_valid(player):
 			var pkey_i := _get_fauna_prey_id(f)
@@ -10427,6 +10515,7 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 		var is_rabbit: bool = (sp_id == "rabbit")
 		var is_bear: bool = (sp_id == "bear")
 		var is_wolf: bool = (sp_id == "wolf")
+		var is_boar: bool = (sp_id == "boar")
 		var pos: Vector2 = f["pos"]
 		var home: Vector2 = f["home"]
 		var st: String = str(f["state"])
@@ -10442,6 +10531,8 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 			spook_r = 3.4 if p_sneaking else (9.0 if p_sprinting else 6.5)
 		elif is_wolf:
 			spook_r = 4.2 if p_sneaking else (10.8 if p_sprinting else 8.0)
+		elif is_boar:
+			spook_r = 3.6 if p_sneaking else (9.2 if p_sprinting else 6.8)
 		elif d_var == "ghost_stag":
 			# Ultra-Rare Ghost-White Crown Stag has the sharpest woodland senses — you really have to sneak up!
 			spook_r = 4.4 if p_sneaking else (11.5 if p_sprinting else 8.6)
@@ -10450,12 +10541,24 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 		else:
 			spook_r = 3.9 if p_sneaking else (10.0 if p_sprinting else 7.4)
 
+		# Natural Ecosystem AI: Deer & Rabbits immediately bolt away from nearby Bears, Wolves, or Boars!
+		var threat_xz := p_xz
+		var triggered_predator := false
+		if (sp_id == "deer" or is_rabbit) and not predator_positions.is_empty():
+			for pd in predator_positions:
+				var ppos: Vector2 = pd["pos"]
+				var pr: float = float(pd["r"])
+				if pos.distance_to(ppos) < pr and (st != "flee" or (flee_cd <= 0.0 and pos.distance_to(ppos) < pr * 0.72)):
+					threat_xz = ppos
+					triggered_predator = true
+					break
+
 		var dist_to_p := pos.distance_to(p_xz)
-		if dist_to_p < spook_r and (st != "flee" or (flee_cd <= 0.0 and dist_to_p < spook_r * 0.72)):
-			var escape_dist := 18.0 if is_rabbit else (22.0 if is_bear else (28.0 if is_wolf else (30.0 if d_var == "ghost_stag" else 26.0)))
-			var esc_tgt := _pick_safe_fauna_target(pos, home, escape_dist, p_xz)
+		if triggered_predator or (dist_to_p < spook_r and (st != "flee" or (flee_cd <= 0.0 and dist_to_p < spook_r * 0.72))):
+			var escape_dist := 18.0 if is_rabbit else (22.0 if (is_bear or is_boar) else (28.0 if is_wolf else (30.0 if d_var == "ghost_stag" else 26.0)))
+			var esc_tgt := _pick_safe_fauna_target(pos, home, escape_dist, threat_xz)
 			f["state"] = "flee"
-			_fauna_set_path(f, esc_tgt, p_xz)
+			_fauna_set_path(f, esc_tgt, threat_xz)
 			f["home"] = esc_tgt # Settle in the new woodland clearing far away so you must stalk back up!
 			f["timer"] = 4.0 if is_rabbit else (5.2 if d_var == "ghost_stag" else 4.8)
 			f["flee_cd"] = 0.85
@@ -10470,6 +10573,8 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 				spd = 7.2 if st == "flee" else 2.40
 			elif is_bear:
 				spd = 6.4 if st == "flee" else 1.38
+			elif is_boar:
+				spd = 7.6 if st == "flee" else 1.72
 			elif is_wolf:
 				spd = 9.2 if st == "flee" else 1.92
 			elif d_var == "ghost_stag":
@@ -10481,9 +10586,9 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 					var next_st := "idle" if is_rabbit else "stand"
 					f["state"] = next_st
 					f["timer"] = randf_range(2.2, 4.2) if is_rabbit else randf_range(2.8, 5.2)
-					_fauna_apply_pose(f, next_st, 0 if (is_rabbit or is_bear or is_wolf) else 1)
+					_fauna_apply_pose(f, next_st, 0 if (is_rabbit or is_bear or is_wolf or is_boar) else 1)
 				else:
-					var next_st := "idle" if is_rabbit else ("graze" if ((not is_bear and not is_wolf) and int(f.get("dir_row", 2)) == 2 and randf() < 0.55) else "stand")
+					var next_st := "idle" if is_rabbit else ("graze" if ((not is_bear and not is_wolf and not is_boar) and int(f.get("dir_row", 2)) == 2 and randf() < 0.55) else "stand")
 					f["state"] = next_st
 					f["timer"] = randf_range(2.4, 5.8) if is_rabbit else randf_range(3.8, 8.2)
 					_fauna_apply_pose(f, next_st, 0 if (is_rabbit or is_bear or is_wolf) else 1)

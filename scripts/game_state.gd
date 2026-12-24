@@ -1007,6 +1007,26 @@ const MOVES_DB: Dictionary = {
 		"elite_signature": true, "vfx": "aether_nova",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Focuses orbiting royal amethyst shards into a piercing starlight beam.",
 	},
+	"gilded_shadow_swipe": {
+		"id": "gilded_shadow_swipe", "name": "Gilded Shadow Swipe", "type": "Feral", "category": "Physical",
+		"power": 106, "accuracy": 98, "max_uses": 7, "priority": 1, "high_crit": true,
+		"elite_signature": true, "vfx": "slash",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Strikes first in a frost-silver blur with gilded scout claws.",
+	},
+	"gilded_gale_barrage": {
+		"id": "gilded_gale_barrage", "name": "Gilded Gale Barrage", "type": "Gale", "category": "Spirit",
+		"power": 104, "accuracy": 96, "max_uses": 7, "priority": 0, "high_crit": true,
+		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 0.50},
+		"elite_signature": true, "vfx": "wind",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Whips up sapphire-gold stained-glass gusts that slice and accelerate the user.",
+	},
+	"rosewood_cinder_volley": {
+		"id": "rosewood_cinder_volley", "name": "Rosewood Cinder Volley", "type": "Ember", "category": "Physical",
+		"power": 108, "accuracy": 95, "max_uses": 6, "priority": 0, "high_crit": false,
+		"status_effect": {"type": "Scorched", "chance": 0.35},
+		"elite_signature": true, "vfx": "ember",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Launches a barrage of glowing rose-gold ember quills that Scorch the target.",
+	},
 }
 
 # ==============================================================================
@@ -1074,6 +1094,9 @@ const ELITE_LV50_MOVES: Dictionary = {
 	"pebblite": "amethyst_bastion_crush", "cobblebug": "amethyst_bastion_crush", "boulderback": "amethyst_bastion_crush",
 	"pyrofox": "azure_kitsune_flare", "cindervulp": "azure_kitsune_flare", "solakitsune": "azure_kitsune_flare",
 	"morphkin": "astral_crown_prism", "prismalix": "astral_crown_prism", "solaprism": "astral_crown_prism",
+	"ringkit": "gilded_shadow_swipe", "rufftail": "gilded_shadow_swipe", "maskprowl": "gilded_shadow_swipe",
+	"buzznib": "gilded_gale_barrage", "cloverwing": "gilded_gale_barrage", "amberhorn": "gilded_gale_barrage",
+	"sootpip": "rosewood_cinder_volley", "emberback": "rosewood_cinder_volley", "cinderquill": "rosewood_cinder_volley",
 }
 
 const SPECIES_DB: Dictionary = {
@@ -2007,6 +2030,137 @@ const SPECIES_DB: Dictionary = {
 			{"level": 94, "move_id": "prismatic_finale"},
 		],
 	},
+	# ==========================================================================
+	# 15: RINGKIT -> RUFFTAIL (Lv.18) -> MASKPROWL (Lv.38) [COMMON WOODLAND SCOUT]
+	# ==========================================================================
+	"ringkit": {
+		"name": "Ringkit", "type": "Feral", "trait": "Meadow Sprinter", "instinct_id": "meadow_sprinter", "rarity_tier": "common", "catch_rate": 240, "base_exp": 40,
+		"stage": 1, "evolves_to": "rufftail", "evolve_level": 18,
+		"hp": 36, "atk": 40, "def": 30, "spi": 28, "res": 32, "spd": 48,
+		"sprite": "res://assets/sprites/ringkit.png",
+		"learnset": [
+			{"level": 1,  "move_id": "scratch"},
+			{"level": 1,  "move_id": "tail_flick"},
+			{"level": 5,  "move_id": "quick_pounce"},
+			{"level": 10, "move_id": "burrow_rush"},
+			{"level": 16, "move_id": "swift_step"},
+			{"level": 24, "move_id": "fang_crunch"},
+			{"level": 36, "move_id": "feral_lunge"},
+			{"level": 52, "move_id": "apex_maul"},
+		],
+	},
+	"rufftail": {
+		"name": "Rufftail", "type": "Feral", "trait": "Meadow Sprinter", "instinct_id": "meadow_sprinter", "rarity_tier": "common", "catch_rate": 135, "base_exp": 112,
+		"stage": 2, "evolves_to": "maskprowl", "evolve_level": 38,
+		"hp": 56, "atk": 62, "def": 48, "spi": 44, "res": 48, "spd": 74,
+		"sprite": "res://assets/sprites/rufftail.png",
+		"learnset": [
+			{"level": 1,  "move_id": "scratch"},
+			{"level": 1,  "move_id": "quick_pounce"},
+			{"level": 16, "move_id": "swift_step"},
+			{"level": 24, "move_id": "fang_crunch"},
+			{"level": 36, "move_id": "feral_lunge"},
+			{"level": 52, "move_id": "apex_maul"},
+		],
+	},
+	"maskprowl": {
+		"name": "Maskprowl", "type": "Feral", "trait": "Meadow Sprinter", "instinct_id": "meadow_sprinter", "rarity_tier": "common", "catch_rate": 65, "base_exp": 182,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 76, "atk": 84, "def": 66, "spi": 62, "res": 66, "spd": 102,
+		"sprite": "res://assets/sprites/maskprowl.png",
+		"learnset": [
+			{"level": 1,  "move_id": "quick_pounce"},
+			{"level": 1,  "move_id": "fang_crunch"},
+			{"level": 36, "move_id": "feral_lunge"},
+			{"level": 52, "move_id": "apex_maul"},
+		],
+	},
+	# ==========================================================================
+	# 16: BUZZNIB -> CLOVERWING (Lv.16) -> AMBERHORN (Lv.36) [COMMON GALE INSECT]
+	# ==========================================================================
+	"buzznib": {
+		"name": "Buzznib", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 245, "base_exp": 38,
+		"stage": 1, "evolves_to": "cloverwing", "evolve_level": 16,
+		"hp": 34, "atk": 36, "def": 34, "spi": 38, "res": 32, "spd": 42,
+		"sprite": "res://assets/sprites/buzznib.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "gust_peck"},
+			{"level": 6,  "move_id": "feather_guard"},
+			{"level": 12, "move_id": "gale_slash"},
+			{"level": 20, "move_id": "tailwind_rush"},
+			{"level": 32, "move_id": "sky_dive"},
+			{"level": 48, "move_id": "tempest_wing"},
+		],
+	},
+	"cloverwing": {
+		"name": "Cloverwing", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 140, "base_exp": 108,
+		"stage": 2, "evolves_to": "amberhorn", "evolve_level": 36,
+		"hp": 52, "atk": 56, "def": 50, "spi": 58, "res": 48, "spd": 64,
+		"sprite": "res://assets/sprites/cloverwing.png",
+		"learnset": [
+			{"level": 1,  "move_id": "gust_peck"},
+			{"level": 1,  "move_id": "gale_slash"},
+			{"level": 20, "move_id": "tailwind_rush"},
+			{"level": 32, "move_id": "sky_dive"},
+			{"level": 48, "move_id": "tempest_wing"},
+		],
+	},
+	"amberhorn": {
+		"name": "Amberhorn", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 65, "base_exp": 178,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 70, "atk": 78, "def": 68, "spi": 80, "res": 66, "spd": 86,
+		"sprite": "res://assets/sprites/amberhorn.png",
+		"learnset": [
+			{"level": 1,  "move_id": "gale_slash"},
+			{"level": 1,  "move_id": "tailwind_rush"},
+			{"level": 32, "move_id": "sky_dive"},
+			{"level": 48, "move_id": "tempest_wing"},
+		],
+	},
+	# ==========================================================================
+	# 17: SOOTPIP -> EMBERBACK (Lv.18) -> CINDERQUILL (Lv.38) [COMMON EMBER CRITTER]
+	# ==========================================================================
+	"sootpip": {
+		"name": "Sootpip", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "common", "catch_rate": 235, "base_exp": 40,
+		"stage": 1, "evolves_to": "emberback", "evolve_level": 18,
+		"hp": 38, "atk": 38, "def": 38, "spi": 36, "res": 32, "spd": 32,
+		"sprite": "res://assets/sprites/sootpip.png",
+		"learnset": [
+			{"level": 1,  "move_id": "tackle"},
+			{"level": 1,  "move_id": "cinder_wisp"},
+			{"level": 6,  "move_id": "guard_curl"},
+			{"level": 12, "move_id": "ember_flare"},
+			{"level": 22, "move_id": "cinder_dash"},
+			{"level": 34, "move_id": "caldera_burst"},
+			{"level": 50, "move_id": "inferno_tempest"},
+		],
+	},
+	"emberback": {
+		"name": "Emberback", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "common", "catch_rate": 135, "base_exp": 112,
+		"stage": 2, "evolves_to": "cinderquill", "evolve_level": 38,
+		"hp": 58, "atk": 58, "def": 58, "spi": 56, "res": 50, "spd": 50,
+		"sprite": "res://assets/sprites/emberback.png",
+		"learnset": [
+			{"level": 1,  "move_id": "cinder_wisp"},
+			{"level": 1,  "move_id": "ember_flare"},
+			{"level": 22, "move_id": "cinder_dash"},
+			{"level": 34, "move_id": "caldera_burst"},
+			{"level": 50, "move_id": "inferno_tempest"},
+		],
+	},
+	"cinderquill": {
+		"name": "Cinderquill", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "common", "catch_rate": 65, "base_exp": 180,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 78, "atk": 78, "def": 78, "spi": 76, "res": 68, "spd": 68,
+		"sprite": "res://assets/sprites/cinderquill.png",
+		"learnset": [
+			{"level": 1,  "move_id": "ember_flare"},
+			{"level": 1,  "move_id": "cinder_dash"},
+			{"level": 34, "move_id": "caldera_burst"},
+			{"level": 50, "move_id": "inferno_tempest"},
+		],
+	},
 }
 
 const FISHING_ROD_TIERS: Array[Dictionary] = [
@@ -2410,8 +2564,8 @@ const HUNTING_ARROW_TIERS: Array[Dictionary] = [
 const HUNTING_TRAP_TIERS: Array[Dictionary] = [
 	{"id": "twig_snare",           "name": "Twig Snare",           "tier": 1, "min_level": 8,  "price": 35,   "targets": ["rabbit"],      "catch_s": 45.0, "base_rate": 0.72, "xp": 38,  "pristine_bonus": 0.00, "preferred_diet": "herb"},
 	{"id": "woven_box_trap",       "name": "Woven Box Trap",       "tier": 2, "min_level": 18, "price": 110,  "targets": ["rabbit"],      "catch_s": 40.0, "base_rate": 0.88, "xp": 62,  "pristine_bonus": 0.25, "preferred_diet": "herb"},
-	{"id": "cord_trail_snare",     "name": "Cord Trail Snare",     "tier": 3, "min_level": 32, "price": 340,  "targets": ["doe", "buck"], "catch_s": 65.0, "base_rate": 0.76, "xp": 118, "pristine_bonus": 0.15, "preferred_diet": "fruit"},
-	{"id": "ironjaw_wolf_snare",   "name": "Ironjaw Wolf Snare",   "tier": 4, "min_level": 48, "price": 860,  "targets": ["wolf"],        "catch_s": 75.0, "base_rate": 0.74, "xp": 185, "pristine_bonus": 0.15, "preferred_diet": "meat"},
+	{"id": "cord_trail_snare",     "name": "Cord Trail Snare",     "tier": 3, "min_level": 32, "price": 340,  "targets": ["doe", "buck", "boar"], "catch_s": 65.0, "base_rate": 0.76, "xp": 118, "pristine_bonus": 0.15, "preferred_diet": "fruit"},
+	{"id": "ironjaw_wolf_snare",   "name": "Ironjaw Wolf Snare",   "tier": 4, "min_level": 48, "price": 860,  "targets": ["wolf", "boar"],        "catch_s": 75.0, "base_rate": 0.74, "xp": 185, "pristine_bonus": 0.15, "preferred_diet": "meat"},
 	{"id": "reinforced_bear_cage", "name": "Reinforced Bear Cage", "tier": 5, "min_level": 62, "price": 1950, "targets": ["bear"],        "catch_s": 90.0, "base_rate": 0.78, "xp": 290, "pristine_bonus": 0.25, "preferred_diet": "fish_meat"},
 ]
 
@@ -2433,6 +2587,7 @@ const HUNTING_PREY_DB: Dictionary = {
 	"buck":       {"id": "buck",       "name": "Antlered Stag",       "min_level": 22, "hp": 54,  "armor": 3, "xp": 120, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "stag_antlers"},
 	"ghost_stag": {"id": "ghost_stag", "name": "Royal Crowned Stag",  "min_level": 40, "hp": 112, "armor": 5, "xp": 360, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "royal_crown_antlers"},
 	"wolf":       {"id": "wolf",       "name": "Wild Gray Wolf",      "min_level": 34, "hp": 76,  "armor": 4, "xp": 168, "meat": "raw_wolf_haunch", "pelt": "sturdy_wolf_pelt","trophy": ""},
+	"boar":       {"id": "boar",       "name": "Nocturnal Wild Boar", "min_level": 28, "hp": 66,  "armor": 3, "xp": 142, "meat": "raw_boar_shank",  "pelt": "coarse_boar_hide","trophy": "boar_tusks"},
 	"bear":       {"id": "bear",       "name": "Wild Brown Bear",     "min_level": 48, "hp": 126, "armor": 5, "xp": 255, "meat": "raw_bear_steak",  "pelt": "thick_bear_hide", "trophy": ""},
 }
 
@@ -2456,6 +2611,7 @@ const COOKING_RECIPES: Array[Dictionary] = [
 	# Hunting Game Meat Campfire Recipes!
 	{"id": "cooked_roast_rabbit",     "name": "Campfire Roast Rabbit",     "category": "buff", "min_level": 6,  "no_burn_level": 24, "xp": 42,  "cook_s": 1.80, "ingredients": {"raw_rabbit": 1}, "summary": "Holdable Auto-Heal (+42 HP at ≤50% HP) or Use on any Wildkin • 16 G"},
 	{"id": "cooked_venison_roast",    "name": "Herb-Crusted Venison",      "category": "buff", "min_level": 20, "no_burn_level": 40, "xp": 82,  "cook_s": 2.00, "ingredients": {"raw_venison": 1}, "summary": "Turn Meal: +82 HP to any Wildkin + BUFF (5m): +10% Hunting Aim & Traps • 38 G"},
+	{"id": "cooked_boar_roast",       "name": "Glazed Boar Hearth Shank",  "category": "buff", "min_level": 30, "no_burn_level": 50, "xp": 106, "cook_s": 2.10, "ingredients": {"raw_boar_shank": 1}, "summary": "Holdable Auto-Heal (+102 HP at ≤50% HP) or Use on any Wildkin • 48 G"},
 	{"id": "cooked_wolf_jerky",       "name": "Smoked Trail Jerky",        "category": "buff", "min_level": 38, "no_burn_level": 58, "xp": 128, "cook_s": 2.15, "ingredients": {"raw_wolf_haunch": 1}, "summary": "Holdable Auto-Heal (+115 HP at ≤50% HP) or Use on any Wildkin • 56 G"},
 	{"id": "cooked_bear_steak",       "name": "Hearty Bear Hearth Steak",  "category": "buff", "min_level": 54, "no_burn_level": 76, "xp": 195, "cook_s": 2.30, "ingredients": {"raw_bear_steak": 1}, "summary": "Turn Meal: +185 HP to any Wildkin + BUFF (6m): +10% All Gathering XP • 94 G"},
 ]
@@ -2651,16 +2807,20 @@ const ITEMS_DB: Dictionary = {
 	"raw_rabbit":              {"name": "Raw Rabbit",                  "desc": "Fresh wild rabbit meat. Roast over a Kindling campfire or use as wolf bait!", "price": 14,  "sell": 7,   "kind": "meat", "hunting_loot": true},
 	"raw_venison":             {"name": "Raw Venison",                 "desc": "Tender woodland venison cut. Cooks into Hunter's Venison or baits predator traps!", "price": 30,  "sell": 15,  "kind": "meat", "hunting_loot": true},
 	"raw_wolf_haunch":         {"name": "Raw Wolf Haunch",             "desc": "Lean wild game meat ideal for smoking into long-lasting Trail Jerky.", "price": 46,  "sell": 23,  "kind": "meat", "hunting_loot": true},
+	"raw_boar_shank":          {"name": "Raw Wild Boar Shank",         "desc": "Hearty nocturnal boar cut — roasts into a rich campfire shank!", "price": 38,  "sell": 19,  "kind": "meat", "hunting_loot": true},
 	"raw_bear_steak":          {"name": "Raw Bear Steak",              "desc": "Thick prime bear cut that sears into a hearty restorative hearth steak!", "price": 76,  "sell": 38,  "kind": "meat", "hunting_loot": true},
 	"rabbit_pelt":             {"name": "Soft Rabbit Pelt",            "desc": "Warm woodland rabbit fur prized by village outfitters and leatherworkers.", "price": 18,  "sell": 9,   "kind": "pelt", "hunting_loot": true},
 	"soft_deerskin":           {"name": "Soft Deerskin",               "desc": "Supple woodland deerskin hide — valuable to outfitters & future crafting.", "price": 44,  "sell": 22,  "kind": "pelt", "hunting_loot": true},
+	"coarse_boar_hide":        {"name": "Coarse Boar Hide",            "desc": "Tough bristly woodland boar hide valued for sturdy leatherwork.", "price": 66,  "sell": 33,  "kind": "pelt", "hunting_loot": true},
 	"sturdy_wolf_pelt":        {"name": "Sturdy Wolf Pelt",            "desc": "Thick silver-gray wolf fur prized by northern rangers and tailors.", "price": 88,  "sell": 44,  "kind": "pelt", "hunting_loot": true},
 	"thick_bear_hide":         {"name": "Thick Bear Hide",             "desc": "Heavy rugged brown bear hide worth a hefty pouch of gold.", "price": 148, "sell": 74,  "kind": "pelt", "hunting_loot": true},
+	"boar_tusks":              {"name": "Wild Boar Tusks",             "desc": "Curved ivory tusks from a nocturnal woodland boar — prized hunter's trophy!", "price": 84,  "sell": 42,  "kind": "trophy", "hunting_loot": true},
 	"stag_antlers":            {"name": "Stag Antlers",                "desc": "Fine branching antlers from a wild woodland buck — prized hunter's trophy!", "price": 96,  "sell": 48,  "kind": "trophy", "hunting_loot": true},
 	"royal_crown_antlers":     {"name": "Royal Crowned Antlers",       "desc": "★ ULTRA-RARE TROPHY: Magnificent pale-ivory antlers from a legendary Royal Crowned Stag!", "price": 420, "sell": 210, "kind": "trophy", "hunting_loot": true},
-	# 4 New Cooked Game Meat Meals
+	# 5 New Cooked Game Meat Meals
 	"cooked_roast_rabbit":     {"name": "Campfire Roast Rabbit",       "desc": "Holdable Snack or Turn Use: Restores 42 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 32,  "sell": 16,  "kind": "food", "cooked_food": true, "holdable": true, "heal": 42},
 	"cooked_venison_roast":    {"name": "Herb-Crusted Venison",        "desc": "Turn Meal: Restores 82 HP to any Wildkin + Grants +10% Hunting Aim & Trap Luck (5m).", "price": 76,  "sell": 38,  "kind": "food", "cooked_food": true, "heal": 82, "buff_type": "hunting", "buff_val": 0.10, "buff_dur_s": 300.0, "buff_label": "+10% Hunting Aim & Traps"},
+	"cooked_boar_roast":       {"name": "Glazed Boar Hearth Shank",    "desc": "Holdable Snack or Turn Use: Restores 102 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 96,  "sell": 48,  "kind": "food", "cooked_food": true, "holdable": true, "heal": 102},
 	"cooked_wolf_jerky":       {"name": "Smoked Trail Jerky",          "desc": "Holdable Snack or Turn Use: Restores 115 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 112, "sell": 56,  "kind": "food", "cooked_food": true, "holdable": true, "heal": 115},
 	"cooked_bear_steak":       {"name": "Hearty Bear Hearth Steak",    "desc": "Turn Meal: Restores 185 HP to any Wildkin + Grants +10% All Gathering XP (6m).", "price": 188, "sell": 94,  "kind": "food", "cooked_food": true, "heal": 185, "buff_type": "all_xp", "buff_val": 0.10, "buff_dur_s": 360.0, "buff_label": "+10% All Gathering XP"},
 }

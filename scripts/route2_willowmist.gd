@@ -95,26 +95,32 @@ func _is_pos_near_water(pos: Vector3) -> bool:
 	return _r2_river_dist_at(pos.x, pos.z) <= 13.5
 
 func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
-	# Route 2: Willowmist Riverway — Pure riverside & willow-woodland species (no Pyrofox or Morphkin here!).
+	# Route 2: Willowmist Riverway — Pure riverside & willow-woodland commons (+ Ringkit, Buzznib, Sootpip; no Pyrofox/Morphkin).
 	# Total weight = 600. Nibblefin is caught by fishing Willowmist River!
 	if near_water:
 		return [
-			{"id": "puddletad",  "w": 168},
-			{"id": "dewsnail",   "w": 126},
-			{"id": "twigsprout", "w": 102},
-			{"id": "fluffseed",  "w": 84},
-			{"id": "cottontuft", "w": 54},
-			{"id": "peepchick",  "w": 36},
-			{"id": "pipmouse",   "w": 30},
+			{"id": "puddletad",  "w": 138},
+			{"id": "dewsnail",   "w": 102},
+			{"id": "twigsprout", "w": 72},
+			{"id": "fluffseed",  "w": 60},
+			{"id": "ringkit",    "w": 54},
+			{"id": "buzznib",    "w": 48},
+			{"id": "cottontuft", "w": 42},
+			{"id": "sootpip",    "w": 36},
+			{"id": "peepchick",  "w": 24},
+			{"id": "pipmouse",   "w": 24},
 		]
 	return [
-		{"id": "twigsprout", "w": 150},
-		{"id": "fluffseed",  "w": 132},
-		{"id": "cottontuft", "w": 114},
-		{"id": "peepchick",  "w": 96},
-		{"id": "pipmouse",   "w": 72},
-		{"id": "puddletad",  "w": 21},
-		{"id": "dewsnail",   "w": 15},
+		{"id": "twigsprout", "w": 102},
+		{"id": "fluffseed",  "w": 90},
+		{"id": "cottontuft", "w": 78},
+		{"id": "ringkit",    "w": 72},
+		{"id": "buzznib",    "w": 72},
+		{"id": "peepchick",  "w": 60},
+		{"id": "sootpip",    "w": 54},
+		{"id": "pipmouse",   "w": 48},
+		{"id": "puddletad",  "w": 12},
+		{"id": "dewsnail",   "w": 12},
 	]
 
 func _check_zone_gate_transitions() -> void:
@@ -1647,7 +1653,11 @@ func _init_r2_ambient_wildlife() -> void:
 	var r2_wolves: Array[Vector2] = [
 		Vector2(-8.0, 23.5),
 	]
-	_init_route_woodland_fauna(r2_rabbits, r2_deer, r2_bears, r2_wolves)
+	var r2_boars: Array[Vector2] = [
+		Vector2(-19.5, -18.5),
+		Vector2(18.0, 22.0),
+	]
+	_init_route_woodland_fauna(r2_rabbits, r2_deer, r2_bears, r2_wolves, r2_boars)
 
 func _spawn_r2_world_vignettes() -> void:
 	var props_root := get_node_or_null("VillageProps")

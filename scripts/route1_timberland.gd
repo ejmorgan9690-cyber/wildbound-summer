@@ -87,27 +87,33 @@ func _is_pos_near_water(pos: Vector3) -> bool:
 	return _pond_norm_dist(pos.x, pos.z) <= 2.45
 
 func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
-	# Route 1: Whispering Timberland — Woodland commons + secret Ultra-Rare Morphkin (exact 3/600 = 1 in 200)!
+	# Route 1: Whispering Timberland — Woodland commons (+ Ringkit, Buzznib, Sootpip) + secret Ultra-Rare Morphkin (exact 3/600 = 1 in 200)!
 	# Total weight = 600. No Pyrofox here (Pyrofox is Route 3 Amberleaf Foothills exclusive!).
 	if near_water:
 		return [
-			{"id": "puddletad",  "w": 150},
-			{"id": "dewsnail",   "w": 108},
-			{"id": "twigsprout", "w": 114},
-			{"id": "cottontuft", "w": 84},
-			{"id": "fluffseed",  "w": 69},
-			{"id": "peepchick",  "w": 42},
-			{"id": "pipmouse",   "w": 30},
+			{"id": "puddletad",  "w": 120},
+			{"id": "dewsnail",   "w": 84},
+			{"id": "twigsprout", "w": 84},
+			{"id": "cottontuft", "w": 60},
+			{"id": "ringkit",    "w": 54},
+			{"id": "fluffseed",  "w": 48},
+			{"id": "buzznib",    "w": 48},
+			{"id": "sootpip",    "w": 39},
+			{"id": "peepchick",  "w": 36},
+			{"id": "pipmouse",   "w": 24},
 			{"id": "morphkin",   "w": 3},
 		]
 	return [
-		{"id": "twigsprout", "w": 156},
-		{"id": "cottontuft", "w": 126},
-		{"id": "fluffseed",  "w": 114},
-		{"id": "peepchick",  "w": 96},
-		{"id": "pipmouse",   "w": 81},
-		{"id": "puddletad",  "w": 12},
-		{"id": "dewsnail",   "w": 12},
+		{"id": "twigsprout", "w": 105},
+		{"id": "cottontuft", "w": 84},
+		{"id": "ringkit",    "w": 78},
+		{"id": "fluffseed",  "w": 75},
+		{"id": "buzznib",    "w": 66},
+		{"id": "sootpip",    "w": 60},
+		{"id": "peepchick",  "w": 60},
+		{"id": "pipmouse",   "w": 51},
+		{"id": "puddletad",  "w": 9},
+		{"id": "dewsnail",   "w": 9},
 		{"id": "morphkin",   "w": 3},
 	]
 
@@ -1868,7 +1874,14 @@ func _init_r1_ambient_wildlife() -> void:
 		Vector2(-12.0, -29.5),
 		Vector2(26.0, 26.5),
 	]
-	_init_route_woodland_fauna(r1_rabbits, r1_deer)
+	var r1_wolves: Array[Vector2] = [
+		Vector2(-24.0, -24.0),
+	]
+	var r1_boars: Array[Vector2] = [
+		Vector2(21.5, 16.5),
+		Vector2(-22.0, 12.0),
+	]
+	_init_route_woodland_fauna(r1_rabbits, r1_deer, [], r1_wolves, r1_boars)
 
 func _spawn_r1_world_vignettes() -> void:
 	var props_root := get_node_or_null("VillageProps")
