@@ -4158,6 +4158,12 @@ func get_item_icon(item_id: String) -> Texture2D:
 		if ptex != null:
 			_item_icon_cache[item_id] = ptex
 			return ptex
+	var hunt_art_path := "res://assets/sprites/hunt-%s.png" % item_id
+	if FileAccess.file_exists(ProjectSettings.globalize_path(hunt_art_path)):
+		var htex := load_crisp_tex(hunt_art_path)
+		if htex != null:
+			_item_icon_cache[item_id] = htex
+			return htex
 	# Crisp 32x32 hand-crafted pixel/storybook item icons (actual item shapes, never plain circles!)
 	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))

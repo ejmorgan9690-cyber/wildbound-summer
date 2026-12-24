@@ -776,26 +776,46 @@ func _draw_smoke(a: Vector2, b: Vector2, p: float, sd: float) -> void:
 		_draw_chevron(Vector2(b.x, b.y - 26.0 + du * 56.0), false, 12.0, Color(0.98, 0.42, 0.24, alpha * 0.92), 4.0)
 
 func _draw_ember_bite(b: Vector2, p: float) -> void:
-	# Molten orange-hot jaws clamping down + blazing sparks!
-	var clamp_u := sin(clampf(p / 0.58, 0.0, 1.0) * PI)
-	var gap := lerpf(62.0, 5.0, clamp_u)
-	var alpha := 1.0 - maxf(0.0, (p - 0.64) / 0.36)
+	# MASSIVE molten orange-hot jaws clamping down + giant fiery canine fangs & blazing sparks!
+	var clamp_u := sin(clampf(p / 0.56, 0.0, 1.0) * PI)
+	var gap := lerpf(132.0, 6.0, clamp_u)
+	var alpha := 1.0 - maxf(0.0, (p - 0.66) / 0.34)
 	for side_v in [-1.0, 1.0]:
 		var side: float = float(side_v)
+		# Fiery curved jaw ridge behind the fangs
+		var arch_pts := PackedVector2Array()
+		for ai in range(-6, 7):
+			var u := float(ai) / 6.0
+			var ax := b.x + u * 108.0
+			var ay := b.y + side * (gap + 14.0 + u * u * 24.0)
+			arch_pts.append(Vector2(ax, ay))
+		draw_polyline(arch_pts, Color(1.0, 0.34, 0.08, alpha * 0.85), 14.0, true)
+		draw_polyline(arch_pts, Color(1.0, 0.78, 0.24, alpha * 0.90), 5.0, true)
+		# 5 massive sculpted fangs per jaw (outer canines extra long & fierce!)
 		for ti in range(-2, 3):
-			var tx: float = b.x + float(ti) * 21.0
-			var base_y: float = b.y + side * (gap + absf(float(ti)) * 4.0)
-			var tip_y: float = base_y - side * 28.0
-			var tri := PackedVector2Array([Vector2(tx - 9.0, base_y), Vector2(tx + 9.0, base_y), Vector2(tx, tip_y)])
-			draw_colored_polygon(tri, Color(1.0, 0.62, 0.18, alpha * 0.95))
-			var inner := PackedVector2Array([Vector2(tx - 4.5, base_y), Vector2(tx + 4.5, base_y), Vector2(tx, tip_y + side * 6.0)])
-			draw_colored_polygon(inner, Color(1.0, 0.94, 0.68, alpha * 0.95))
-	if p > 0.26:
-		var cr := (p - 0.26) / 0.74
-		draw_arc(b, 18.0 + cr * 84.0, 0.0, TAU, 26, Color(1.0, 0.48, 0.14, (1.0 - cr) * 0.90), 5.5, true)
-		for k in range(8):
-			var ang := float(k) * (TAU / 8.0) + cr * 0.6
-			draw_circle(b + Vector2(cos(ang), sin(ang)) * (22.0 + cr * 76.0), 5.5 * (1.0 - cr) + 1.0, Color(1.0, 0.84, 0.30, 1.0 - cr))
+			var tx: float = b.x + float(ti) * 40.0
+			var is_canine: bool = (absi(ti) == 2 or absi(ti) == 1)
+			var fang_h: float = 68.0 if absi(ti) == 1 else (58.0 if absi(ti) == 2 else 46.0)
+			var fang_hw: float = 17.5 if is_canine else 14.5
+			var base_y: float = b.y + side * (gap + absf(float(ti)) * 7.0)
+			var tip_y: float = base_y - side * fang_h
+			# Outer fiery halo glow around each giant tooth
+			var halo := PackedVector2Array([Vector2(tx - fang_hw - 4.0, base_y + side * 4.0), Vector2(tx + fang_hw + 4.0, base_y + side * 4.0), Vector2(tx, tip_y - side * 7.0)])
+			draw_colored_polygon(halo, Color(1.0, 0.36, 0.08, alpha * 0.52))
+			# Molten orange-gold tooth body
+			var tri := PackedVector2Array([Vector2(tx - fang_hw, base_y), Vector2(tx + fang_hw, base_y), Vector2(tx, tip_y)])
+			draw_colored_polygon(tri, Color(1.0, 0.62, 0.16, alpha * 0.96))
+			# White-hot luminous core
+			var inner := PackedVector2Array([Vector2(tx - fang_hw * 0.52, base_y), Vector2(tx + fang_hw * 0.52, base_y), Vector2(tx, tip_y + side * 11.0)])
+			draw_colored_polygon(inner, Color(1.0, 0.96, 0.76, alpha * 0.98))
+	if p > 0.24:
+		var cr := (p - 0.24) / 0.76
+		draw_arc(b, 34.0 + cr * 145.0, 0.0, TAU, 32, Color(1.0, 0.44, 0.12, (1.0 - cr) * 0.92), 9.0, true)
+		draw_arc(b, 20.0 + cr * 108.0, 0.0, TAU, 26, Color(1.0, 0.86, 0.34, (1.0 - cr) * 0.80), 4.5, true)
+		for k in range(14):
+			var ang := float(k) * (TAU / 14.0) + cr * 0.7
+			var rad := 36.0 + cr * (120.0 + float(k % 3) * 18.0)
+			draw_circle(b + Vector2(cos(ang), sin(ang)) * rad, 8.5 * (1.0 - cr) + 1.5, Color(1.0, 0.82, 0.28, 1.0 - cr))
 
 func _draw_vortex(b: Vector2, p: float, col: Color) -> void:
 	# Spinning layered tidal whirlpool closing around target!

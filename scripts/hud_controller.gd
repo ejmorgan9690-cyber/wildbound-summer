@@ -709,6 +709,14 @@ var _hunt_aim_sub: Label = null
 var _hunt_aim_cursor: ColorRect = null
 var _hunt_aim_track: Control = null
 
+# Drag-and-Drop Wildkin Bond Team Reordering State
+var _party_cards: Array[Dictionary] = []
+var _party_drag_idx: int = -1
+var _party_drag_hover_idx: int = -1
+var _party_drag_start_pos: Vector2 = Vector2.ZERO
+var _party_drag_moved: bool = false
+var _party_drag_ghost: PanelContainer = null
+
 func _build_food_buff_pill() -> void:
 	_food_buff_panel = PanelContainer.new()
 	_food_buff_panel.name = "ActiveFoodBuffPill"
@@ -760,7 +768,7 @@ func _build_tool_belt() -> void:
 	_tool_belt_panel = PanelContainer.new()
 	_tool_belt_panel.name = "QuickToolBelt"
 	_tool_belt_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_tool_belt_panel.offset_left = -286
+	_tool_belt_panel.offset_left = -356
 	_tool_belt_panel.offset_right = -14
 	_tool_belt_panel.offset_top = -104
 	_tool_belt_panel.offset_bottom = -14
@@ -1474,6 +1482,7 @@ func _set_modal_open(open: bool) -> void:
 	modal_state_changed.emit(open)
 
 func close_all_modals(keep_fishing: bool = true) -> void:
+	_clear_party_drag_state()
 	_close_wildkin_picker()
 	var was_battle := _battle_active
 	var was_fishing := _fish_active
@@ -2349,8 +2358,39 @@ func open_wildkin_profile_modal(party_idx: int) -> void:
 		)
 		mr.add_child(dn_b)
 
+func _clear_party_drag_state() -> void:
+	_party_drag_idx = -1
+	_party_drag_hover_idx = -1
+	_party_drag_moved = false
+	if _party_drag_ghost != null and is_instance_valid(_party_drag_ghost):
+		_party_drag_ghost.queue_free()
+	_party_drag_ghost = null
+
+func _refresh_party_card_styles() -> void:
+	for entry in _party_cards:
+		var card: PanelContainer = entry["card"]
+		if card == null or not is_instance_valid(card):
+			continue
+		var cidx: int = int(entry["idx"])
+		var is_el: bool = bool(entry["is_elite"])
+		var hovered: bool = bool(entry["hovered"])
+		if _party_drag_moved and _party_drag_idx == cidx:
+			card.modulate = Color(1.0, 1.0, 1.0, 0.42)
+			card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.24, 0.20, 0.14), Color(0.96, 0.78, 0.34), 10, 2))
+		elif _party_drag_moved and _party_drag_hover_idx == cidx:
+			card.modulate = Color.WHITE
+			card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.24, 0.30, 0.18), Color(0.56, 0.96, 0.62), 10, 3))
+		elif hovered:
+			card.modulate = Color.WHITE
+			card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.30, 0.24, 0.16), Color(1.0, 0.88, 0.42), 10, 2))
+		else:
+			card.modulate = Color.WHITE
+			card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), Color(1.0, 0.84, 0.28) if is_el else Color(0.65, 0.52, 0.30), 10, 2 if is_el else 1))
+
 func open_party_modal() -> void:
-	_open_window("Wildkin Bond Team (%d / 6) — Click Inspect for Stats, Traits & Moves" % GameState.party.size(), "party")
+	_clear_party_drag_state()
+	_party_cards.clear()
+	_open_window("Wildkin Bond Team (%d / 6) — Click Card to Inspect • Drag to Reorder" % GameState.party.size(), "party")
 	if GameState.party.is_empty():
 		var l := Label.new()
 		l.text = "You have not bonded with a Wildkin yet! Visit Guildmaster Aldric inside the NW Wildbound Guildhall."
@@ -2365,11 +2405,24 @@ func open_party_modal() -> void:
 		var lean: Dictionary = GameState.get_wildkin_lean(wk)
 		var inst: Dictionary = GameState.get_wildkin_instinct(wk)
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), Color(1.0, 0.84, 0.28) if is_elite else Color(0.65, 0.52, 0.30), 8, 2 if is_elite else 1))
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.tooltip_text = "Click to Inspect Stats, Traits & Moves • Drag up/down to reorder (Top slot = Lead!)"
 		_window_body.add_child(card)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(row)
+
+		# Subtle drag grip handle on left
+		var grip := Label.new()
+		grip.text = "⋮⋮"
+		grip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		grip.custom_minimum_size = Vector2(18, 56)
+		grip.add_theme_font_size_override("font_size", 18)
+		grip.add_theme_color_override("font_color", Color(0.76, 0.66, 0.46, 0.80))
+		grip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(grip)
 
 		var sp_id: String = str(wk.get("species_id", "bramblet"))
 		var icon := TextureRect.new()
@@ -2377,12 +2430,14 @@ func open_party_modal() -> void:
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture = GameState.load_crisp_tex(GameState.get_wildkin_battle_sprite_path(wk))
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(icon)
 
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(info)
-		var lead_tag := "  [LEAD]" if i == 0 else ""
+		var lead_tag := "  ★ LEAD" if i == 0 else ""
 		var elite_tag := "★ ELITE " if is_elite else ""
 		var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
 		var evo_next_id := str(sp_meta.get("evolves_to", ""))
@@ -2391,7 +2446,8 @@ func open_party_modal() -> void:
 		var t1 := Label.new()
 		t1.text = "%s%s  Lv.%d  (%s)  •  %s  •  %s%s%s" % [elite_tag, wk["name"], int(wk["level"]), wk["type"], str(lean["name"]), str(inst["name"]), evo_tag, lead_tag]
 		t1.add_theme_font_size_override("font_size", 14)
-		t1.add_theme_color_override("font_color", Color(1.0, 0.90, 0.36) if is_elite else Color(1.0, 0.92, 0.64))
+		t1.add_theme_color_override("font_color", Color(1.0, 0.90, 0.36) if (is_elite or i == 0) else Color(1.0, 0.92, 0.64))
+		t1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		info.add_child(t1)
 
 		var held_str := "None"
@@ -2404,6 +2460,7 @@ func open_party_modal() -> void:
 			int(wk.get("spi", wk["atk"])), int(wk.get("res", wk["def"])), int(wk["spd"]), held_str
 		]
 		t2.add_theme_font_size_override("font_size", 12)
+		t2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		info.add_child(t2)
 
 		var mv_names: Array[String] = []
@@ -2414,36 +2471,102 @@ func open_party_modal() -> void:
 		t3.text = "Moves: %s" % (", ".join(mv_names) if not mv_names.is_empty() else "None")
 		t3.add_theme_font_size_override("font_size", 11)
 		t3.add_theme_color_override("font_color", Color(0.76, 0.88, 0.98))
+		t3.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		info.add_child(t3)
 
-		var idx := i
-		var btns_v := VBoxContainer.new()
-		btns_v.add_theme_constant_override("separation", 4)
-		btns_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(btns_v)
+		var slot_badge := Label.new()
+		slot_badge.text = "LEAD" if i == 0 else ("#%d" % (i + 1))
+		slot_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		slot_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		slot_badge.custom_minimum_size = Vector2(46, 56)
+		slot_badge.add_theme_font_size_override("font_size", 12 if i == 0 else 13)
+		slot_badge.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34) if i == 0 else Color(0.70, 0.64, 0.52))
+		slot_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(slot_badge)
 
-		var insp_btn := _make_btn("Inspect / Manage", Color(0.52, 0.34, 0.12), Color(1.0, 0.84, 0.36))
-		insp_btn.add_theme_font_size_override("font_size", 11)
-		insp_btn.custom_minimum_size = Vector2(124, 28)
-		insp_btn.pressed.connect(func():
-			AudioManager.confirm()
-			open_wildkin_profile_modal(idx)
+		var card_entry := {"idx": i, "card": card, "is_elite": is_elite, "hovered": false, "name": str(wk["name"]), "tex": icon.texture}
+		_party_cards.append(card_entry)
+
+		var idx_cap := i
+		card.mouse_entered.connect(func():
+			card_entry["hovered"] = true
+			_refresh_party_card_styles()
 		)
-		btns_v.add_child(insp_btn)
-
-		if i > 0:
-			var lead_btn := _make_btn("Set Lead", Color(0.22, 0.40, 0.24))
-			lead_btn.add_theme_font_size_override("font_size", 11)
-			lead_btn.custom_minimum_size = Vector2(124, 24)
-			lead_btn.pressed.connect(func():
-				var chosen: Dictionary = GameState.party[idx]
-				GameState.party.remove_at(idx)
-				GameState.party.push_front(chosen)
-				GameState.save_game()
-				GameState.state_changed.emit()
-				open_party_modal()
-			)
-			btns_v.add_child(lead_btn)
+		card.mouse_exited.connect(func():
+			card_entry["hovered"] = false
+			_refresh_party_card_styles()
+		)
+		card.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton:
+				var mb := ev as InputEventMouseButton
+				if mb.button_index == MOUSE_BUTTON_LEFT:
+					if mb.pressed:
+						_party_drag_idx = idx_cap
+						_party_drag_hover_idx = idx_cap
+						_party_drag_start_pos = get_viewport().get_mouse_position()
+						_party_drag_moved = false
+					else:
+						if _party_drag_idx == idx_cap:
+							var was_drag := _party_drag_moved
+							var dst_i := _party_drag_hover_idx
+							_clear_party_drag_state()
+							if was_drag and dst_i >= 0 and dst_i < GameState.party.size() and dst_i != idx_cap:
+								var moved_wk: Dictionary = GameState.party[idx_cap]
+								GameState.party.remove_at(idx_cap)
+								GameState.party.insert(dst_i, moved_wk)
+								GameState.save_game()
+								GameState.state_changed.emit()
+								AudioManager.confirm()
+								open_party_modal()
+							elif not was_drag:
+								AudioManager.confirm()
+								open_wildkin_profile_modal(idx_cap)
+							else:
+								_refresh_party_card_styles()
+			elif ev is InputEventMouseMotion and _party_drag_idx == idx_cap:
+				var mpos := get_viewport().get_mouse_position()
+				if not _party_drag_moved and mpos.distance_to(_party_drag_start_pos) >= 8.0:
+					_party_drag_moved = true
+					_party_drag_ghost = PanelContainer.new()
+					_party_drag_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					_party_drag_ghost.z_index = 90
+					_party_drag_ghost.add_theme_stylebox_override("panel", _make_panel_style(Color(0.28, 0.22, 0.14, 0.92), Color(1.0, 0.88, 0.40), 10, 2))
+					var gh := HBoxContainer.new()
+					gh.add_theme_constant_override("separation", 8)
+					gh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					_party_drag_ghost.add_child(gh)
+					var gic := TextureRect.new()
+					gic.custom_minimum_size = Vector2(40, 40)
+					gic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					gic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					gic.texture = card_entry["tex"]
+					gic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					gh.add_child(gic)
+					var gl := Label.new()
+					gl.text = "Moving %s..." % str(card_entry["name"])
+					gl.add_theme_font_size_override("font_size", 14)
+					gl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
+					gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					gh.add_child(gl)
+					add_child(_party_drag_ghost)
+				if _party_drag_moved:
+					if _party_drag_ghost != null and is_instance_valid(_party_drag_ghost):
+						_party_drag_ghost.position = mpos + Vector2(14.0, -24.0)
+					var best_i := _party_drag_idx
+					var best_d := 99999.0
+					for pe in _party_cards:
+						var pc: PanelContainer = pe["card"]
+						if pc != null and is_instance_valid(pc):
+							var cy := pc.get_global_rect().get_center().y
+							var dd := absf(mpos.y - cy)
+							if dd < best_d:
+								best_d = dd
+								best_i = int(pe["idx"])
+					if best_i != _party_drag_hover_idx:
+						_party_drag_hover_idx = best_i
+					_refresh_party_card_styles()
+		)
+	_refresh_party_card_styles()
 
 func _pack_category_for_item(meta: Dictionary) -> String:
 	var kind := str(meta.get("kind", ""))
