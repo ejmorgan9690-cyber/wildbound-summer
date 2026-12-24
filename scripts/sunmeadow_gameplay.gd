@@ -11766,6 +11766,18 @@ func _try_hunt_woodland_fauna(fauna_id: String) -> void:
 	if bow.is_empty():
 		hud.show_toast("You need a Hunting Bow & Arrows to hunt %s! (Sneak with Ctrl/C to approach closely.)" % prey_nm)
 		return
+	# Always promote the drawn bow into active_tool_id + Hunting belt slot (index 4) so after releasing the shot
+	# the bow stays cleanly slung on your back instead of reverting awkwardly to your last axe/rod!
+	var bow_id_eq := str(bow["id"])
+	var belt_idx := GameState.get_tool_belt_slot_for_item(bow_id_eq)
+	var need_sync := (GameState.active_tool_id != bow_id_eq)
+	if belt_idx >= 0 and belt_idx < GameState.tool_belt.size() and GameState.tool_belt[belt_idx] != bow_id_eq:
+		GameState.tool_belt[belt_idx] = bow_id_eq
+		need_sync = true
+	if need_sync:
+		GameState.active_tool_id = bow_id_eq
+		GameState.save_game()
+		GameState.state_changed.emit()
 	var arrow := GameState.get_active_arrow()
 	if arrow.is_empty():
 		hud.show_toast("Out of usable Hunting Arrows! Load arrows into your quiver from your Bag.")
@@ -12435,6 +12447,13 @@ func _update_hunting_loot_bags(delta: float, t: float) -> void:
 		return
 	for i in range(_hunting_loot_bags.size() - 1, -1, -1):
 		var bd: Dictionary = _hunting_loot_bags[i]
+		# Auto-close the compact RPG Loot Popup cleanly if the player walks away from that satchel!
+		if hud != null and hud.is_hunting_loot_open() and hud._hunt_loot_bag_id == str(bd.get("id", "")):
+			var rn_chk: Node3D = bd.get("root", null)
+			if rn_chk != null and is_instance_valid(rn_chk) and player != null and is_instance_valid(player):
+				var b2 := Vector2(rn_chk.global_position.x, rn_chk.global_position.z)
+				if Vector2(player.global_position.x, player.global_position.z).distance_to(b2) > 4.2:
+					hud.close_hunting_loot_modal()
 		bd["age"] = float(bd.get("age", 0.0)) + delta
 		var rn: Node3D = bd.get("root", null)
 		if float(bd["age"]) > 180.0 or rn == null or not is_instance_valid(rn):
@@ -12482,12 +12501,17 @@ func _on_open_hunting_loot_bag(bag_id: String) -> void:
 	if idx < 0:
 		return
 	AudioManager.confirm()
-	hud.open_hunting_loot_modal(bag_id, _hunting_loot_bags[idx]["loot"])
+	var anchor_sp := Vector2.ZERO
+	var rn: Node3D = _hunting_loot_bags[idx].get("root", null)
+	var cam := get_viewport().get_camera_3d()
+	if rn != null and is_instance_valid(rn) and cam != null and not cam.is_position_behind(rn.global_position):
+		anchor_sp = cam.unproject_position(rn.global_position + Vector3(0.0, 0.45, 0.0))
+	hud.open_hunting_loot_modal(bag_id, _hunting_loot_bags[idx]["loot"], anchor_sp)
 
 func _on_take_one_hunting_loot(bag_id: String, item_idx: int) -> void:
 	var idx := _find_hunting_loot_bag_idx(bag_id)
 	if idx < 0:
-		hud.close_all_modals(true)
+		hud.close_hunting_loot_modal()
 		return
 	var loot_d: Dictionary = _hunting_loot_bags[idx]["loot"]
 	var res := GameState.take_hunting_loot_item(loot_d, item_idx)
@@ -12498,9 +12522,14 @@ func _on_take_one_hunting_loot(bag_id: String, item_idx: int) -> void:
 	hud.show_toast("Took %s ×%d%s" % [str(res["item_name"]), int(res["qty"]), xp_str])
 	if bool(res.get("empty", false)):
 		_remove_hunting_loot_bag_at(idx)
-		hud.close_all_modals(true)
+		hud.close_hunting_loot_modal()
 	else:
-		hud.open_hunting_loot_modal(bag_id, loot_d)
+		var anchor_sp := Vector2.ZERO
+		var rn: Node3D = _hunting_loot_bags[idx].get("root", null)
+		var cam := get_viewport().get_camera_3d()
+		if rn != null and is_instance_valid(rn) and cam != null and not cam.is_position_behind(rn.global_position):
+			anchor_sp = cam.unproject_position(rn.global_position + Vector3(0.0, 0.45, 0.0))
+		hud.open_hunting_loot_modal(bag_id, loot_d, anchor_sp)
 
 func _on_collect_hunting_loot_bag(bag_id: String) -> void:
 	var idx := _find_hunting_loot_bag_idx(bag_id)

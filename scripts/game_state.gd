@@ -4331,6 +4331,92 @@ func get_item_icon(item_id: String) -> Texture2D:
 				for y in range(16, 22):
 					for x in range(11, 21): img.set_pixel(x, y, b_accent)
 				drawn_dynamic = true
+			if not drawn_dynamic and (item_id.begins_with("raw_") and item_id in ["raw_rabbit", "raw_venison", "raw_boar_meat", "raw_wolf_haunch", "raw_bear_steak", "raw_stag_tenderloin"]):
+				# Crisp hand-shaded RPG bone-in wild game meat cut!
+				var meat_c := Color(0.84, 0.36, 0.32) if item_id == "raw_rabbit" else (Color(0.72, 0.22, 0.22) if item_id in ["raw_venison", "raw_bear_steak"] else (Color(0.80, 0.28, 0.26) if item_id == "raw_boar_meat" else Color(0.76, 0.30, 0.34)))
+				var meat_hi := meat_c.lightened(0.28)
+				var outline := Color(0.24, 0.10, 0.08)
+				var bone := Color(0.95, 0.91, 0.80)
+				for y in range(9, 25):
+					for x in range(6, 23):
+						var dx := (x - 14.5) / 7.5
+						var dy := (y - 17.0) / 6.2
+						var d2 := dx * dx + dy * dy
+						if d2 <= 1.0:
+							if d2 > 0.72:
+								img.set_pixel(x, y, outline)
+							elif (x + y) % 5 == 0 and d2 < 0.48:
+								img.set_pixel(x, y, Color(0.96, 0.84, 0.78))
+							elif y < 15:
+								img.set_pixel(x, y, meat_hi)
+							else:
+								img.set_pixel(x, y, meat_c)
+				for y in range(15, 20):
+					for x in range(21, 27):
+						img.set_pixel(x, y, bone if (y > 15 and y < 19) else outline)
+				for y in range(13, 22):
+					for x in range(25, 29):
+						var d_kn := Vector2(x - 26.5, y - 15.0).length()
+						var d_kn2 := Vector2(x - 26.5, y - 19.5).length()
+						if d_kn <= 2.3 or d_kn2 <= 2.3:
+							img.set_pixel(x, y, bone)
+				drawn_dynamic = true
+			if not drawn_dynamic and ("pelt" in item_id or "skin" in item_id or "hide" in item_id):
+				# Crisp RPG stretched wild fur/hide icon (golden gilded border + corner sparkle on Perfected Pelts!)
+				var is_perf := item_id.begins_with("perfected_") or bool(ITEMS_DB.get(item_id, {}).get("perfected", false))
+				var fur_c := Color(0.84, 0.76, 0.64) # Rabbit
+				if "deer" in item_id: fur_c = Color(0.76, 0.50, 0.28)
+				elif "boar" in item_id: fur_c = Color(0.42, 0.32, 0.26)
+				elif "wolf" in item_id: fur_c = Color(0.56, 0.60, 0.66)
+				elif "bear" in item_id: fur_c = Color(0.44, 0.26, 0.16)
+				elif "stag" in item_id: fur_c = Color(0.88, 0.94, 0.98)
+				var fur_hi := fur_c.lightened(0.24)
+				var edge_c := Color(0.98, 0.82, 0.28) if is_perf else fur_c.darkened(0.48)
+				for y in range(5, 27):
+					for x in range(6, 26):
+						var ny := (y - 16.0) / 10.5
+						var waist := 0.64 + 0.32 * absf(ny)
+						var nx := absf(x - 15.5) / (9.2 * waist)
+						if nx <= 1.0 and absf(ny) <= 1.0:
+							var is_edge := (nx > 0.78 or absf(ny) > 0.82)
+							if is_edge:
+								img.set_pixel(x, y, edge_c)
+							else:
+								var stripe := ((x - 15) * (x - 15) < 9)
+								img.set_pixel(x, y, fur_hi if (stripe or y < 14) else fur_c)
+				if is_perf:
+					for d in range(-3, 4):
+						img.set_pixel(25 + d, 6, Color(1.0, 0.94, 0.42))
+						img.set_pixel(25, 6 + d, Color(1.0, 0.94, 0.42))
+					img.set_pixel(25, 6, Color(1.0, 1.0, 1.0))
+				drawn_dynamic = true
+			if not drawn_dynamic and (str(ITEMS_DB.get(item_id, {}).get("kind", "")) == "trophy" or item_id in ["rabbit_foot_charm", "buck_antler", "boar_tusk", "boar_tusks", "wolf_fang", "bear_claw", "radiant_stag_antler"]):
+				# Crisp RPG Hunting Trophy icon (curved ivory fang/tusk/claw or branching antler!)
+				var iv := Color(0.96, 0.92, 0.82)
+				var iv_sh := Color(0.76, 0.68, 0.54)
+				var out_t := Color(0.26, 0.18, 0.10)
+				if "antler" in item_id:
+					var ac := Color(0.82, 0.96, 1.0) if "radiant" in item_id else Color(0.76, 0.64, 0.46)
+					for y in range(7, 26):
+						var x := 10 + int((25 - y) * 0.42)
+						for dx in range(-1, 2): img.set_pixel(clampi(x + dx, 0, 31), y, ac)
+					for k in range(7):
+						img.set_pixel(15 - k, 18 - k, ac); img.set_pixel(16 - k, 18 - k, ac)
+						img.set_pixel(18 + k, 14 - k, ac); img.set_pixel(19 + k, 14 - k, ac)
+				else:
+					for i in range(18):
+						var t := float(i) / 17.0
+						var cx := 10.0 + t * 14.0
+						var cy := 24.0 - sin(t * PI * 0.82) * 14.0
+						var rad := lerpf(3.8, 1.0, t)
+						for dy in range(-4, 5):
+							for dx in range(-4, 5):
+								var dd := Vector2(dx, dy).length()
+								if dd <= rad:
+									var px := clampi(int(cx) + dx, 0, 31)
+									var py := clampi(int(cy) + dy, 0, 31)
+									img.set_pixel(px, py, out_t if dd > rad - 1.0 else (iv if dy < 0 else iv_sh))
+				drawn_dynamic = true
 			if not drawn_dynamic:
 				for y in range(8, 24):
 					for x in range(8, 24): img.set_pixel(x, y, Color(0.85, 0.72, 0.32))

@@ -714,6 +714,14 @@ var _hunt_aim_track: Control = null
 var _hunt_aim_good_z: ColorRect = null
 var _hunt_aim_bull_z: ColorRect = null
 
+# Compact Classic RPG Ground Loot Popup (auto-sized floating box, click item directly to loot, single Loot All button!)
+var _hunt_loot_panel: PanelContainer = null
+var _hunt_loot_title: Label = null
+var _hunt_loot_badge: Label = null
+var _hunt_loot_list: VBoxContainer = null
+var _hunt_loot_all_btn: Button = null
+var _hunt_loot_bag_id: String = ""
+
 # Hunter Vitality 3-Heart Bar (Option B — Hidden unless a predator aggros or vitality < 3!)
 var _hunter_vit_panel: PanelContainer = null
 var _hunter_vit_hearts: Array[TextureRect] = []
@@ -1506,6 +1514,9 @@ func close_all_modals(keep_fishing: bool = true) -> void:
 	_dialogue_box.visible = false
 	_window_panel.visible = false
 	_active_window_kind = ""
+	if _hunt_loot_panel != null:
+		_hunt_loot_panel.visible = false
+	_hunt_loot_bag_id = ""
 	_open_cooking_fire_id = ""
 	_levelup_panel.visible = false
 	if not keep_fishing:
@@ -7951,6 +7962,21 @@ func _unhandled_input(event: InputEvent) -> void:
 					close_hunting_aim_bar(true)
 					get_viewport().set_input_as_handled()
 					return
+	if _hunt_loot_panel != null and _hunt_loot_panel.visible and not _battle_active:
+		if event is InputEventKey:
+			var lk := event as InputEventKey
+			if lk.pressed and not lk.echo:
+				if lk.keycode == KEY_ESCAPE:
+					close_hunting_loot_modal()
+					get_viewport().set_input_as_handled()
+					return
+				elif lk.keycode == KEY_SPACE or lk.keycode == KEY_E:
+					var cap_bid := _hunt_loot_bag_id
+					close_hunting_loot_modal()
+					if not cap_bid.is_empty():
+						hunting_loot_take_all_requested.emit(cap_bid)
+					get_viewport().set_input_as_handled()
+					return
 	if _any_modal_open and not _battle_active and event.is_action_pressed("cancel"):
 		close_all_modals(true)
 		get_viewport().set_input_as_handled()
@@ -8052,26 +8078,100 @@ func open_trap_bait_modal(trap_id: String) -> void:
 		none_l.add_theme_color_override("font_color", Color(0.94, 0.68, 0.56))
 		_window_body.add_child(none_l)
 
-func open_hunting_loot_modal(bag_id: String, loot: Dictionary) -> void:
+func is_hunting_loot_open() -> bool:
+	return _hunt_loot_panel != null and _hunt_loot_panel.visible
+
+func close_hunting_loot_modal() -> void:
+	if _hunt_loot_panel != null:
+		_hunt_loot_panel.visible = false
+	_hunt_loot_bag_id = ""
+	if _active_window_kind == "hunting_loot":
+		_active_window_kind = ""
+
+func open_hunting_loot_modal(bag_id: String, loot: Dictionary, anchor_screen_pos: Vector2 = Vector2.ZERO) -> void:
 	var prey_nm := str(loot.get("prey_name", "Wild Game"))
 	var items: Array = loot.get("items", [])
 	var is_crit := bool(loot.get("clean_crit", false))
-	_open_window("Hunter's Loot — %s%s" % [prey_nm, "  ★ Clean Crit!" if is_crit else ""], "hunting_loot", false, false)
+	var xp_amt := int(loot.get("xp", 32)) if not bool(loot.get("xp_claimed", false)) else 0
 
-	var intro := Label.new()
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
-	var xp_note := " (+%d Hunting XP on harvest)" % int(loot.get("xp", 32)) if not bool(loot.get("xp_claimed", false)) else ""
-	intro.text = "Select individual items to take, or gather everything at once%s. Unclaimed items stay in the pouch on the ground." % xp_note
-	intro.add_theme_font_size_override("font_size", 13)
-	intro.add_theme_color_override("font_color", Color(0.95, 0.89, 0.72))
-	_window_body.add_child(intro)
+	if _hunt_loot_panel == null:
+		_hunt_loot_panel = PanelContainer.new()
+		_hunt_loot_panel.name = "CompactHuntingLootPopup"
+		_hunt_loot_panel.custom_minimum_size = Vector2(288, 0)
+		var psb := _make_panel_style(Color(0.11, 0.09, 0.07, 0.95), Color(0.95, 0.78, 0.34), 10, 2)
+		psb.content_margin_left = 10; psb.content_margin_right = 10
+		psb.content_margin_top = 8; psb.content_margin_bottom = 9
+		_hunt_loot_panel.add_theme_stylebox_override("panel", psb)
+		add_child(_hunt_loot_panel)
+
+		var root_v := VBoxContainer.new()
+		root_v.add_theme_constant_override("separation", 6)
+		_hunt_loot_panel.add_child(root_v)
+
+		var hdr := HBoxContainer.new()
+		hdr.add_theme_constant_override("separation", 6)
+		root_v.add_child(hdr)
+
+		_hunt_loot_title = Label.new()
+		_hunt_loot_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_hunt_loot_title.add_theme_font_size_override("font_size", 14)
+		_hunt_loot_title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62))
+		hdr.add_child(_hunt_loot_title)
+
+		_hunt_loot_badge = Label.new()
+		_hunt_loot_badge.add_theme_font_size_override("font_size", 11)
+		_hunt_loot_badge.add_theme_color_override("font_color", Color(0.98, 0.80, 0.30))
+		hdr.add_child(_hunt_loot_badge)
+
+		var x_btn := _make_btn("✕", Color(0.34, 0.16, 0.14), Color(0.86, 0.48, 0.44))
+		x_btn.custom_minimum_size = Vector2(22, 22)
+		x_btn.add_theme_font_size_override("font_size", 11)
+		x_btn.tooltip_text = "Close [Esc]"
+		x_btn.pressed.connect(func():
+			AudioManager.blip()
+			close_hunting_loot_modal()
+		)
+		hdr.add_child(x_btn)
+
+		var div := ColorRect.new()
+		div.custom_minimum_size = Vector2(0, 1)
+		div.color = Color(0.58, 0.46, 0.24, 0.45)
+		root_v.add_child(div)
+
+		_hunt_loot_list = VBoxContainer.new()
+		_hunt_loot_list.add_theme_constant_override("separation", 4)
+		root_v.add_child(_hunt_loot_list)
+
+		_hunt_loot_all_btn = _make_btn("Loot All", Color(0.46, 0.30, 0.09), Color(1.0, 0.84, 0.36))
+		_hunt_loot_all_btn.custom_minimum_size = Vector2(0, 30)
+		_hunt_loot_all_btn.add_theme_font_size_override("font_size", 13)
+		_hunt_loot_all_btn.pressed.connect(func():
+			var cap_b := _hunt_loot_bag_id
+			close_hunting_loot_modal()
+			if not cap_b.is_empty():
+				hunting_loot_take_all_requested.emit(cap_b)
+		)
+		root_v.add_child(_hunt_loot_all_btn)
+
+	# Close any large fullscreen windows silently without blocking the world with a huge overlay
+	if _window_panel.visible:
+		_window_panel.visible = false
+		_set_modal_open(false)
+	_active_window_kind = "hunting_loot"
+	_hunt_loot_bag_id = bag_id
+	_hunt_loot_title.text = prey_nm
+	var badge_parts: Array[String] = []
+	if is_crit:
+		badge_parts.append("★ Crit")
+	if xp_amt > 0:
+		badge_parts.append("+%d XP" % xp_amt)
+	_hunt_loot_badge.text = " • ".join(badge_parts)
+
+	for c in _hunt_loot_list.get_children():
+		c.queue_free()
 
 	if items.is_empty():
-		var em := Label.new()
-		em.text = "This loot pouch is empty."
-		em.add_theme_font_size_override("font_size", 14)
-		em.add_theme_color_override("font_color", Color(0.80, 0.76, 0.66))
-		_window_body.add_child(em)
+		close_hunting_loot_modal()
 		return
 
 	for i in range(items.size()):
@@ -8079,73 +8179,99 @@ func open_hunting_loot_modal(bag_id: String, loot: Dictionary) -> void:
 		var iid := str(entry.get("id", ""))
 		var qty := int(entry.get("qty", 1))
 		var imeta: Dictionary = GameState.ITEMS_DB.get(iid, {})
-		var is_trophy := (str(imeta.get("kind", "")) == "trophy") or bool(imeta.get("perfected", false))
+		var is_gold := (str(imeta.get("kind", "")) == "trophy") or bool(imeta.get("perfected", false))
+		var gold_val := int(imeta.get("sell", imeta.get("sell_gold", 0)))
 
-		var card := PanelContainer.new()
-		var csb := _make_panel_style(Color(0.24, 0.19, 0.11) if is_trophy else Color(0.17, 0.14, 0.10), Color(0.98, 0.82, 0.36) if is_trophy else Color(0.50, 0.42, 0.30), 9, 2 if is_trophy else 1)
-		csb.content_margin_left = 10; csb.content_margin_right = 10; csb.content_margin_top = 8; csb.content_margin_bottom = 8
-		card.add_theme_stylebox_override("panel", csb)
-		_window_body.add_child(card)
+		# Direct click-to-loot RPG item row (hover glows gold, click anywhere on the item to loot!)
+		var slot_btn := Button.new()
+		slot_btn.custom_minimum_size = Vector2(268, 44)
+		slot_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		slot_btn.tooltip_text = str(imeta.get("desc", "Click to loot item."))
+		var n_sb := _make_panel_style(Color(0.20, 0.16, 0.10, 0.96) if is_gold else Color(0.16, 0.13, 0.10, 0.94), Color(0.95, 0.78, 0.34) if is_gold else Color(0.42, 0.35, 0.25), 7, 1)
+		var h_sb := _make_panel_style(Color(0.30, 0.24, 0.13, 1.0) if is_gold else Color(0.24, 0.20, 0.14, 1.0), Color(1.0, 0.88, 0.44), 7, 2)
+		var p_sb := _make_panel_style(Color(0.36, 0.28, 0.14, 1.0), Color(1.0, 0.92, 0.56), 7, 2)
+		slot_btn.add_theme_stylebox_override("normal", n_sb)
+		slot_btn.add_theme_stylebox_override("hover", h_sb)
+		slot_btn.add_theme_stylebox_override("pressed", p_sb)
+		slot_btn.add_theme_stylebox_override("focus", h_sb)
+		var idx_cap := i
+		slot_btn.pressed.connect(func():
+			hunting_loot_take_one_requested.emit(bag_id, idx_cap)
+		)
+		_hunt_loot_list.add_child(slot_btn)
 
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		card.add_child(row)
+		var hb := HBoxContainer.new()
+		hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hb.offset_left = 7; hb.offset_right = -9; hb.offset_top = 4; hb.offset_bottom = -4
+		hb.add_theme_constant_override("separation", 9)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_btn.add_child(hb)
+
+		var ico_box := PanelContainer.new()
+		ico_box.custom_minimum_size = Vector2(34, 34)
+		ico_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var isb := _make_panel_style(Color(0.10, 0.08, 0.06, 0.95), Color(0.86, 0.70, 0.30) if is_gold else Color(0.38, 0.32, 0.24), 5, 1)
+		isb.content_margin_left = 2; isb.content_margin_right = 2; isb.content_margin_top = 2; isb.content_margin_bottom = 2
+		ico_box.add_theme_stylebox_override("panel", isb)
+		hb.add_child(ico_box)
 
 		var ico := TextureRect.new()
-		ico.custom_minimum_size = Vector2(36, 36)
+		ico.custom_minimum_size = Vector2(28, 28)
 		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var itex := GameState.get_item_icon(iid)
 		if itex != null:
 			ico.texture = itex
-		row.add_child(ico)
+		ico_box.add_child(ico)
 
-		var info_v := VBoxContainer.new()
-		info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_v.add_theme_constant_override("separation", 2)
-		row.add_child(info_v)
+		var mid_v := VBoxContainer.new()
+		mid_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mid_v.alignment = BoxContainer.ALIGNMENT_CENTER
+		mid_v.add_theme_constant_override("separation", 0)
+		mid_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(mid_v)
 
 		var nm_l := Label.new()
-		nm_l.text = "%s%s  ×%d" % ["★ " if is_trophy else "", str(imeta.get("name", iid)), qty]
-		nm_l.add_theme_font_size_override("font_size", 14)
-		nm_l.add_theme_color_override("font_color", Color(1.0, 0.90, 0.48) if is_trophy else Color(0.98, 0.95, 0.86))
-		info_v.add_child(nm_l)
+		nm_l.text = "%s%s" % ["★ " if is_gold else "", str(imeta.get("name", iid))]
+		nm_l.add_theme_font_size_override("font_size", 13)
+		nm_l.add_theme_color_override("font_color", Color(1.0, 0.90, 0.46) if is_gold else Color(0.98, 0.95, 0.88))
+		nm_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mid_v.add_child(nm_l)
 
-		var desc_l := Label.new()
-		desc_l.text = str(imeta.get("desc", "Fresh hunting harvest."))
-		desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD
-		desc_l.add_theme_font_size_override("font_size", 11)
-		desc_l.add_theme_color_override("font_color", Color(0.78, 0.74, 0.64))
-		info_v.add_child(desc_l)
+		var sub_l := Label.new()
+		var sub_tag := "Perfected • %dg" % gold_val if bool(imeta.get("perfected", false)) else ("Trophy • %dg" % gold_val if str(imeta.get("kind", "")) == "trophy" else ("%dg" % gold_val if gold_val > 0 else "Click to loot"))
+		sub_l.text = sub_tag
+		sub_l.add_theme_font_size_override("font_size", 10)
+		sub_l.add_theme_color_override("font_color", Color(0.86, 0.76, 0.48) if is_gold else Color(0.72, 0.68, 0.58))
+		sub_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mid_v.add_child(sub_l)
 
-		var idx_cap := i
-		var take_b := _make_btn("Take", Color(0.24, 0.44, 0.22), Color(0.72, 0.94, 0.64))
-		take_b.custom_minimum_size = Vector2(84, 32)
-		take_b.pressed.connect(func():
-			hunting_loot_take_one_requested.emit(bag_id, idx_cap)
-		)
-		row.add_child(take_b)
+		var qty_l := Label.new()
+		qty_l.text = "×%d" % qty
+		qty_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		qty_l.add_theme_font_size_override("font_size", 13)
+		qty_l.add_theme_color_override("font_color", Color(0.98, 0.90, 0.64))
+		qty_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(qty_l)
 
-	var act_row := HBoxContainer.new()
-	act_row.add_theme_constant_override("separation", 10)
-	_window_body.add_child(act_row)
-
-	var all_b := _make_btn("★ Loot All (%d Items)" % items.size(), Color(0.48, 0.32, 0.10), Color(1.0, 0.84, 0.36))
-	all_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	all_b.custom_minimum_size = Vector2(0, 38)
-	all_b.pressed.connect(func():
-		close_all_modals(true)
-		hunting_loot_take_all_requested.emit(bag_id)
-	)
-	act_row.add_child(all_b)
-
-	var leave_b := _make_btn("Leave Rest", Color(0.24, 0.20, 0.18), Color(0.64, 0.56, 0.46))
-	leave_b.custom_minimum_size = Vector2(118, 38)
-	leave_b.pressed.connect(func():
-		AudioManager.blip()
-		close_all_modals(true)
-	)
-	act_row.add_child(leave_b)
+	_hunt_loot_all_btn.text = "Loot All"
+	_hunt_loot_panel.reset_size()
+	var vp := get_viewport().get_visible_rect().size
+	var est_w := 288.0
+	var est_h := 88.0 + float(items.size()) * 48.0
+	var px := vp.x * 0.5 + 78.0
+	var py := vp.y * 0.5 - est_h * 0.5
+	if anchor_screen_pos != Vector2.ZERO:
+		px = anchor_screen_pos.x + 54.0
+		if px + est_w > vp.x - 245.0:
+			px = anchor_screen_pos.x - est_w - 54.0
+		py = anchor_screen_pos.y - est_h * 0.5
+	px = clampf(px, 18.0, vp.x - est_w - 18.0)
+	var min_y := 262.0 if (px + est_w > vp.x - 245.0) else 94.0
+	py = clampf(py, min_y, vp.y - est_h - 92.0)
+	_hunt_loot_panel.position = Vector2(px, py)
+	_hunt_loot_panel.visible = true
 
 func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String, arrow_name: String, aim_speed: float = 1.45, hit_half: float = 0.25, crit_half: float = 0.08) -> void:
 	if _hunt_aim_panel == null:
