@@ -452,13 +452,13 @@ func _find_screen_clicked_loot_bag(screen_pos: Vector2) -> Dictionary:
 	if _camera == null:
 		return {}
 	var best: Dictionary = {}
-	var best_d := 44.0
+	var best_d := 64.0
 	for obj in interactables:
 		if str(obj.get("kind", "")) != "hunting_loot_bag":
 			continue
 		var bx: Vector2 = obj.get("pos_xz", Vector2.ZERO)
 		var by := float(obj.get("pos_y", global_position.y))
-		for h_off: float in [0.28, 0.82]:
+		for h_off: float in [0.24, 0.62, 1.00]:
 			var wp := Vector3(bx.x, by + h_off, bx.y)
 			if _camera.is_position_behind(wp):
 				continue
@@ -1120,6 +1120,36 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 
 		if _door_ring != null:
 			_door_ring.visible = false
+
+		# For Ground Hunting Loot Satchels: open IMMEDIATELY if within 2.65m, otherwise route cleanly to the nearest clear side and open the instant we arrive within 2.35m!
+		if clicked_kind == "hunting_loot_bag":
+			var bag_xz: Vector2 = clicked_obj["pos_xz"]
+			var p_xz_b := Vector2(global_position.x, global_position.z)
+			if p_xz_b.distance_to(bag_xz) <= 2.65:
+				reset_navigation()
+				face_toward_xz(bag_xz)
+				_execute_interaction(clicked_obj)
+				return
+			var approach_xz := bag_xz
+			if pathfinder != null and pathfinder.has_method("is_walkable_xz") and not pathfinder.is_walkable_xz(approach_xz.x, approach_xz.y):
+				var best_a := approach_xz
+				var best_ad := 99999.0
+				for r_a: float in [1.15, 1.75]:
+					for ang_a: float in [0.0, 45.0, 90.0, 135.0, 180.0, -135.0, -90.0, -45.0]:
+						var rad_a := deg_to_rad(ang_a)
+						var ca := bag_xz + Vector2(cos(rad_a) * r_a, sin(rad_a) * r_a)
+						if pathfinder.is_walkable_xz(ca.x, ca.y):
+							var da := p_xz_b.distance_to(ca)
+							if da < best_ad:
+								best_ad = da
+								best_a = ca
+				approach_xz = best_a
+			clicked_obj["walk_xz"] = approach_xz
+			_set_click_destination(Vector3(approach_xz.x, ring_y, approach_xz.y))
+			_pending_interact = clicked_obj
+			_target_ring.global_position = Vector3(bag_xz.x, ring_y + 0.08, bag_xz.y)
+			_target_ring.visible = true
+			return
 
 		# For World Quest Objectives (Old Garrick's woodpile, Barnaby's Brass Reel, future quest props):
 		# Hide the duplicate ground circle & let the universal golden ripple/flare on the objective confirm the click!
@@ -2112,6 +2142,14 @@ func _physics_process(delta: float) -> void:
 						move_dir = to_wp0.normalized()
 						break
 		elif _has_click_target and not is_sitting:
+			# If walking to inspect a Ground Hunting Loot Satchel, open the Loot Window the INSTANT we step within 2.35m from any direction!
+			if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "hunting_loot_bag":
+				var live_bag_xz: Vector2 = _pending_interact.get("pos_xz", Vector2.ZERO)
+				if Vector2(global_position.x, global_position.z).distance_to(live_bag_xz) <= 2.35:
+					var bag_t := _pending_interact
+					reset_navigation()
+					face_toward_xz(live_bag_xz)
+					_execute_interaction(bag_t)
 			# If walking to get into Hunting Bow range of a wild animal, stop the INSTANT we have BOTH range & clear Line-of-Sight!
 			if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "wild_prey":
 				var live_bow_r := GameState.get_effective_bow_range(str(_pending_interact.get("species", "")))
