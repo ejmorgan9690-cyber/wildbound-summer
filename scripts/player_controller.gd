@@ -448,6 +448,27 @@ func get_rod_tip_world_pos() -> Vector3:
 		return _hero_model.get_rod_tip_world_pos()
 	return global_position + Vector3(0.7, 1.5, 0.0)
 
+func set_bow_aim_stance(active: bool, target_pos: Vector3 = Vector3.ZERO) -> void:
+	if active:
+		is_fishing = false
+		is_chopping = false
+		is_harvesting = false
+		is_mining = false
+		is_cooking = false
+		is_petting = false
+		_has_click_target = false
+		_pending_interact = {}
+		_target_ring.visible = false
+		velocity = Vector3.ZERO
+		if target_pos != Vector3.ZERO:
+			face_toward_xz(Vector2(target_pos.x, target_pos.z))
+	if _hero_model != null and _hero_model.has_method("set_bow_aim_pose"):
+		_hero_model.set_bow_aim_pose(active, target_pos)
+
+func trigger_bow_release_anim() -> void:
+	if _hero_model != null and _hero_model.has_method("trigger_bow_release_anim"):
+		_hero_model.trigger_bow_release_anim()
+
 func set_cooking_stance(active: bool, face_fire_pos: Vector3 = Vector3.ZERO, mode: String = "cook") -> void:
 	is_cooking = active
 	if active:
@@ -1142,6 +1163,28 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 				return
 
 		# For Village Pets (Cinnamon the Cat & Barley the Barn Dog): walk ALL the way up right beside the pet before kneeling!
+		if clicked_kind == "wild_prey":
+			var bow_d := GameState.get_equipped_hunting_bow()
+			if bow_d.is_empty():
+				bow_d = GameState.get_best_hunting_bow()
+			var max_bow_r := float(bow_d.get("range_m", 13.5)) if not bow_d.is_empty() else 13.5
+			var p_xz_h := Vector2(global_position.x, global_position.z)
+			var prey_xz: Vector2 = clicked_obj["pos_xz"]
+			if p_xz_h.distance_to(prey_xz) <= max_bow_r:
+				# Already in bow range — STOP IMMEDIATELY without walking closer & spooking the animal!
+				reset_navigation()
+				face_toward_xz(prey_xz)
+				_execute_interaction(clicked_obj)
+				return
+			# Otherwise walk ONLY up to bow range (minus 1.2m safety margin), well outside the deer's spook radius!
+			var dir_to_p := (p_xz_h - prey_xz).normalized()
+			var stop_xz := prey_xz + dir_to_p * maxf(5.5, max_bow_r - 1.2)
+			_set_click_destination(Vector3(stop_xz.x, ring_y, stop_xz.y))
+			_pending_interact = clicked_obj
+			_target_ring.global_position = Vector3(prey_xz.x, ring_y + 0.06, prey_xz.y)
+			_target_ring.visible = true
+			return
+
 		if clicked_kind == "village_pet":
 			var p_xz_pet := Vector2(global_position.x, global_position.z)
 			if p_xz_pet.distance_to(walk_xz) <= 0.24:
@@ -1984,6 +2027,18 @@ func _physics_process(delta: float) -> void:
 						move_dir = to_wp0.normalized()
 						break
 		elif _has_click_target and not is_sitting:
+			# If walking to get into Hunting Bow range of a wild animal, stop the INSTANT we enter bow range!
+			if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "wild_prey":
+				var bow_live := GameState.get_equipped_hunting_bow()
+				if bow_live.is_empty():
+					bow_live = GameState.get_best_hunting_bow()
+				var live_bow_r := float(bow_live.get("range_m", 13.5)) if not bow_live.is_empty() else 13.5
+				var live_prey_xz: Vector2 = _pending_interact.get("pos_xz", Vector2.ZERO)
+				if Vector2(global_position.x, global_position.z).distance_to(live_prey_xz) <= maxf(5.0, live_bow_r - 0.8):
+					var prey_t := _pending_interact
+					reset_navigation()
+					face_toward_xz(live_prey_xz)
+					_execute_interaction(prey_t)
 			while not _path_waypoints.is_empty():
 				var wp: Vector3 = _path_waypoints[0]
 				var to_wp := Vector2(wp.x - global_position.x, wp.z - global_position.z)

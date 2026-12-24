@@ -310,6 +310,10 @@ var _harvest_is_tree: bool = false
 var _is_mining: bool = false
 var _is_petting: bool = false
 var _is_cooking: bool = false
+var _is_bow_aiming: bool = false
+var _bow_aim_target: Vector3 = Vector3.ZERO
+var _bow_release_t: float = 0.0
+var _bow_nocked_arrow: Node3D = null
 var _cook_mode: String = "cook" # "cook" | "stoke"
 var _cook_phase: float = 0.0
 var _cook_prop_sprite: Sprite3D = null
@@ -894,6 +898,71 @@ func set_active_bow_id(bow_id: String) -> void:
 		_apply_rod_style_uniforms()
 		_update_rod_prestige_vfx(0.0)
 
+func set_bow_aim_pose(active: bool, target_pos: Vector3 = Vector3.ZERO) -> void:
+	_is_bow_aiming = active
+	if target_pos != Vector3.ZERO:
+		_bow_aim_target = target_pos
+	if active:
+		_is_fishing = false
+		_is_chopping = false
+		_is_harvesting = false
+		_is_mining = false
+		_is_cooking = false
+		_is_petting = false
+		_bow_release_t = 0.0
+		if _active_tool_kind != "hunting_bow":
+			_active_tool_kind = "hunting_bow"
+		_apply_rod_style_uniforms()
+	_apply_frame()
+
+func trigger_bow_release_anim() -> void:
+	_is_bow_aiming = false
+	_bow_release_t = 0.42
+	_apply_frame()
+
+func _ensure_bow_nocked_arrow() -> void:
+	if _bow_nocked_arrow != null and is_instance_valid(_bow_nocked_arrow):
+		return
+	if _tool_sprite == null:
+		return
+	var ar := Node3D.new()
+	ar.name = "BowNockedArrow"
+	var shaft := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.014; cyl.bottom_radius = 0.014; cyl.height = 0.54
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.54, 0.36, 0.18)
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shaft.mesh = cyl
+	shaft.material_override = smat
+	shaft.rotation_degrees.z = 90.0
+	ar.add_child(shaft)
+	var tip := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.002; cone.bottom_radius = 0.036; cone.height = 0.11
+	var tmat := StandardMaterial3D.new()
+	tmat.albedo_color = Color(0.92, 0.94, 0.98)
+	tmat.emission_enabled = true
+	tmat.emission = Color(1.0, 0.90, 0.56)
+	tmat.emission_energy_multiplier = 0.85
+	tip.mesh = cone
+	tip.material_override = tmat
+	tip.rotation_degrees.z = -90.0
+	tip.position = Vector3(0.30, 0.0, 0.0)
+	ar.add_child(tip)
+	var fletch := MeshInstance3D.new()
+	var fbm := BoxMesh.new()
+	fbm.size = Vector3(0.11, 0.055, 0.012)
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(0.96, 0.94, 0.88)
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fletch.mesh = fbm
+	fletch.material_override = fmat
+	fletch.position = Vector3(-0.24, 0.0, 0.0)
+	ar.add_child(fletch)
+	_sprite.add_child(ar)
+	_bow_nocked_arrow = ar
+
 func set_fishing_pose(enabled: bool, water_target: Vector3 = Vector3.ZERO) -> void:
 	if not enabled:
 		_fish_water_target = Vector3.ZERO
@@ -1213,6 +1282,10 @@ func set_locomotion(speed_ratio: float, is_running: bool, is_sitting: bool) -> v
 		_apply_frame()
 
 func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
+	if _bow_release_t > 0.0:
+		_bow_release_t = maxf(0.0, _bow_release_t - delta)
+		if _bow_release_t <= 0.0:
+			_update_held_tool_pose(0.0)
 	var tilt_x := 0.0 if _preview_flat else TILT_X_DEG
 	var base_y := 0.0 if _preview_flat else -0.04
 	if _state == "Walk" or _state == "Run":
@@ -1304,9 +1377,9 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 		return
 	var is_pick_mode := _is_mining or (_active_tool_kind == "mining_pickaxe" and not _is_fishing and not _is_chopping and not _is_harvesting)
 	var is_sickle_mode := _is_harvesting or (_active_tool_kind == "harvesting_sickle" and not _is_fishing and not _is_chopping and not _is_mining)
-	var is_bow_mode := (_active_tool_kind == "hunting_bow" and not _is_fishing and not _is_chopping and not _is_harvesting and not _is_mining)
+	var is_bow_mode := _is_bow_aiming or (_bow_release_t > 0.0) or (_active_tool_kind == "hunting_bow" and not _is_fishing and not _is_chopping and not _is_harvesting and not _is_mining)
 	var is_axe_mode := _is_chopping or is_sickle_mode or is_pick_mode or is_bow_mode or _state == "Chop" or (_active_tool_kind == "woodcutting_axe" and not _is_fishing)
-	var show_tool := (_is_fishing or _is_chopping or _is_harvesting or _is_mining or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe", "hunting_bow"]) and (_state != "Sit") and (not _preview_flat)
+	var show_tool := (_is_fishing or _is_chopping or _is_harvesting or _is_mining or _is_bow_aiming or (_bow_release_t > 0.0) or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe", "hunting_bow"]) and (_state != "Sit") and (not _preview_flat)
 	_tool_sprite.visible = show_tool
 	if _east_fist_sprite != null:
 		_east_fist_sprite.visible = false
@@ -1675,7 +1748,6 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 		if _rod_mat != null:
 			_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
 		if is_bow_mode:
-			# 8-Direction Backpack-Slung Hunting Bow (curved stave slung diagonally across backpack!)
 			var b_tex := _tool_sprite.texture
 			var tw_b := float(b_tex.get_width()) if b_tex != null else 128.0
 			var th_b := float(b_tex.get_height()) if b_tex != null else 128.0
@@ -1684,6 +1756,38 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				bow_scale *= 1.06
 			elif _active_bow_id == "solara_sovereign_bow":
 				bow_scale *= 1.12
+			if _is_bow_aiming or _bow_release_t > 0.0:
+				# ACTIVE DRAWN BOW AIM / RELEASE FOLLOW-THROUGH POSE (off the back, raised toward the target!)
+				var to_t := Vector2(_bow_aim_target.x - global_position.x, _bow_aim_target.z - global_position.z)
+				if to_t.length_squared() < 0.01:
+					to_t = Vector2(1.0, 0.0)
+				var aim_dir := to_t.normalized()
+				var aim_left := (aim_dir.x < -0.15)
+				var t_now := float(Time.get_ticks_msec()) * 0.001
+				var breathe := sin(t_now * 4.2) * 0.014 if _is_bow_aiming else 0.0
+				var recoil := clampf(_bow_release_t / 0.42, 0.0, 1.0)
+				var kick_z := (-18.0 if not aim_left else 18.0) * sin(recoil * PI)
+				var hold_x := (-0.42 if aim_left else 0.42) + aim_dir.x * 0.08
+				var hold_y := 1.16 + breathe + 0.07 * sin(recoil * PI)
+				var hold_z := 0.24 if aim_dir.y >= -0.25 else -0.18
+				_tool_sprite.basis = Basis.IDENTITY
+				_tool_sprite.position = Vector3(hold_x, hold_y, hold_z)
+				_tool_sprite.scale = Vector3.ONE * (bow_scale * 1.18)
+				# hunt-*.png has curved stave on LEFT, string on RIGHT -> flip_h = not aim_left puts stave pointing toward target!
+				_tool_sprite.flip_h = not aim_left
+				_tool_sprite.offset = Vector2(-tw_b * 0.5, -th_b * 0.5)
+				_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, kick_z)
+				_ensure_bow_nocked_arrow()
+				if _bow_nocked_arrow != null:
+					_bow_nocked_arrow.visible = _is_bow_aiming
+					if _is_bow_aiming:
+						var pull_back := -0.06 + sin(t_now * 5.0) * 0.012
+						_bow_nocked_arrow.position = Vector3(hold_x + (pull_back if not aim_left else -pull_back), hold_y, hold_z + 0.04)
+						_bow_nocked_arrow.rotation_degrees = Vector3(0.0, 0.0, 180.0 if aim_left else 0.0)
+				return
+			if _bow_nocked_arrow != null:
+				_bow_nocked_arrow.visible = false
+			# 8-Direction Backpack-Slung Hunting Bow (curved stave slung diagonally across backpack!)
 			var bpos := Vector3(0.0, 1.24, 0.03)
 			var brot_y := 0.0
 			var brot_z := -34.0

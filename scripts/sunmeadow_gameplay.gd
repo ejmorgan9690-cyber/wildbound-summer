@@ -100,6 +100,9 @@ var _ambient_water_ripples: Array[Dictionary] = []
 var _woodland_fauna: Array[Dictionary] = [] # Natural wandering Rabbits & Deer on wilderness routes (8-Dir + Skittish Hunting AI!)
 var _hunting_trap_nodes: Dictionary = {} # trap_uid -> {root, lbl, interactable}
 var _hunting_target_fauna: Dictionary = {}
+var _hunting_aim_origin_xz: Vector2 = Vector2.ZERO
+var _hunting_loot_bags: Array[Dictionary] = [] # Clickable 3D leather loot pouches dropped on the ground!
+var _hunting_loot_seq: int = 1
 var _hunting_track_prints: Array[Dictionary] = [] # Clean ground hoof/paw prints left by wounded wildlife
 var _hunt_hoof_tex: ImageTexture = null
 var _hunt_paw_tex: ImageTexture = null
@@ -2657,6 +2660,7 @@ func _ready() -> void:
 	hud.cook_batch_requested.connect(_on_cook_batch_requested)
 	hud.place_trap_requested.connect(_on_place_trap_requested)
 	hud.hunting_shot_released.connect(_on_hunting_shot_released)
+	hud.hunting_aim_cancelled.connect(_on_hunting_aim_cancelled)
 	GameState.state_changed.connect(func():
 		if _player_fish_active and not GameState.is_fishing_rod_equipped():
 			hud.stop_fishing()
@@ -4551,6 +4555,9 @@ func _on_player_interact(target: Dictionary) -> void:
 		"hunting_trap":
 			_on_collect_hunting_trap(str(target.get("id", "")))
 
+		"hunting_loot_bag":
+			_on_collect_hunting_loot_bag(str(target.get("id", "")))
+
 		"wild_prey":
 			_try_hunt_woodland_fauna(str(target.get("id", "")))
 
@@ -5537,6 +5544,8 @@ func _process(delta: float) -> void:
 	_update_woodland_fauna(delta, t)
 	_update_hunting_track_prints(delta)
 	_update_hunter_vitality(delta)
+	_update_hunting_aim_watch(delta)
+	_update_hunting_loot_bags(delta, t)
 	_update_zone_hunting_trap_visuals(t)
 	_update_magical_tree_fx(t)
 	_update_micro_particles(delta)
@@ -11769,55 +11778,152 @@ func _try_hunt_woodland_fauna(fauna_id: String) -> void:
 	if p_xz.distance_to(f_xz) > max_r + 1.5:
 		hud.show_toast("%s is out of %s range (%.0fm) — sneak closer with Ctrl/C!" % [prey_nm, str(bow["name"]), max_r])
 		return
-	player.face_toward_xz(f_xz)
+	var target_3d := Vector3(f_xz.x, _sample_ground_y(f_xz.x, f_xz.y) + 0.60, f_xz.y)
+	player.set_bow_aim_stance(true, target_3d)
 	_hunting_target_fauna = f
+	_hunting_aim_origin_xz = p_xz
 	var aim_spd := maxf(0.90, 1.55 - float(bow.get("aim_bonus", 0.0)) * 1.1)
 	if bool(player.get("is_sneaking")):
 		aim_spd *= 0.85
 	hud.open_hunting_aim_bar(fauna_id, prey_nm, str(bow["name"]), str(arrow["name"]), aim_spd)
 
-func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool) -> void:
+func _on_hunting_aim_cancelled() -> void:
+	_hunting_target_fauna = {}
+	if player != null and is_instance_valid(player) and player.has_method("set_bow_aim_stance"):
+		player.set_bow_aim_stance(false)
+
+func _update_hunting_aim_watch(_delta: float) -> void:
+	if hud == null or not hud._hunt_aim_active:
+		return
+	if player == null or not is_instance_valid(player):
+		hud.close_hunting_aim_bar(true)
+		return
+	# Auto-close Aim Bar immediately if player walks away, enters battle, or target escapes out of range!
+	var p_xz := Vector2(player.global_position.x, player.global_position.z)
+	if hud._battle_active or p_xz.distance_to(_hunting_aim_origin_xz) > 1.15:
+		hud.close_hunting_aim_bar(true)
+		return
+	if _hunting_target_fauna.is_empty() or str(_hunting_target_fauna.get("state", "")) == "hunted":
+		hud.close_hunting_aim_bar(true)
+		return
+	var bow := GameState.get_equipped_hunting_bow()
+	if bow.is_empty():
+		bow = GameState.get_best_hunting_bow()
+	var max_r := float(bow.get("range_m", 13.5)) + 3.2
+	var f_xz: Vector2 = _hunting_target_fauna.get("pos", Vector2.ZERO)
+	if p_xz.distance_to(f_xz) > max_r:
+		hud.close_hunting_aim_bar(true)
+		hud.show_toast("Your target slipped out of bow range!")
+		return
+	# Keep hero facing & aiming cleanly at the target while tracking it!
+	player.face_toward_xz(f_xz)
+	if player._hero_model != null and player._hero_model.has_method("set_bow_aim_pose"):
+		player._hero_model._bow_aim_target = Vector3(f_xz.x, _sample_ground_y(f_xz.x, f_xz.y) + 0.60, f_xz.y)
+
+func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool, did_hit: bool = true) -> void:
 	var arrow_root := Node3D.new()
+	# Timber shaft
 	var shaft := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.022; cyl.bottom_radius = 0.022; cyl.height = 0.78
+	cyl.top_radius = 0.018; cyl.bottom_radius = 0.018; cyl.height = 0.82
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.88, 0.34) if is_crit else Color(0.88, 0.76, 0.52)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.76, 0.24) if is_crit else Color(0.92, 0.82, 0.60)
-	mat.emission_energy_multiplier = 1.6 if is_crit else 0.7
+	mat.albedo_color = Color(0.56, 0.36, 0.18)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shaft.mesh = cyl
 	shaft.material_override = mat
 	shaft.rotation_degrees.x = 90.0
 	arrow_root.add_child(shaft)
+	# Gleaming steel / golden broadhead tip
+	var tip := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.003; cone.bottom_radius = 0.044; cone.height = 0.16
+	var tmat := StandardMaterial3D.new()
+	tmat.albedo_color = Color(1.0, 0.86, 0.28) if is_crit else Color(0.92, 0.94, 0.98)
+	tmat.emission_enabled = true
+	tmat.emission = Color(1.0, 0.78, 0.22) if is_crit else Color(0.86, 0.92, 1.0)
+	tmat.emission_energy_multiplier = 1.8 if is_crit else 0.75
+	tip.mesh = cone
+	tip.material_override = tmat
+	tip.rotation_degrees.x = -90.0
+	tip.position = Vector3(0.0, 0.0, -0.44)
+	arrow_root.add_child(tip)
+	# Bright crossed fletching feathers at tail so the arrow reads crisply in flight!
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(1.0, 0.88, 0.38) if is_crit else Color(0.96, 0.94, 0.88)
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for rot_z in [0.0, 90.0]:
+		var fl := MeshInstance3D.new()
+		var fbm := BoxMesh.new()
+		fbm.size = Vector3(0.085, 0.012, 0.16)
+		fl.mesh = fbm
+		fl.material_override = fmat
+		fl.position = Vector3(0.0, 0.0, 0.34)
+		fl.rotation_degrees.z = rot_z
+		arrow_root.add_child(fl)
 	add_child(arrow_root)
+	var dest := to_pos
+	if not did_hit:
+		# On a MISS, arrow sails wide past the animal & sticks quivering into the ground!
+		var miss_dir := (to_pos - from_pos)
+		miss_dir.y = 0.0
+		if miss_dir.length_squared() < 0.01:
+			miss_dir = Vector3(1.0, 0.0, 0.0)
+		miss_dir = miss_dir.normalized()
+		var side := Vector3(-miss_dir.z, 0.0, miss_dir.x) * (1.8 if randf() < 0.5 else -1.8)
+		var miss_p := to_pos + miss_dir * 2.4 + side
+		dest = Vector3(miss_p.x, _sample_ground_y(miss_p.x, miss_p.z) + 0.18, miss_p.z)
 	arrow_root.global_position = from_pos
-	arrow_root.look_at(to_pos, Vector3.UP)
+	arrow_root.look_at(dest, Vector3.UP)
+	var flight_s := clampf(from_pos.distance_to(dest) / 36.0, 0.14, 0.34)
+	var mid_p := from_pos.lerp(dest, 0.5) + Vector3(0.0, clampf(from_pos.distance_to(dest) * 0.06, 0.25, 0.85), 0.0)
 	var tw := create_tween()
-	tw.tween_property(arrow_root, "global_position", to_pos, 0.18)
+	tw.tween_method(func(u: float):
+		if not is_instance_valid(arrow_root):
+			return
+		var p1 := from_pos.lerp(mid_p, u)
+		var p2 := mid_p.lerp(dest, u)
+		var cur := p1.lerp(p2, u)
+		var next_u := minf(1.0, u + 0.04)
+		var np := from_pos.lerp(mid_p, next_u).lerp(mid_p.lerp(dest, next_u), next_u)
+		arrow_root.global_position = cur
+		if cur.distance_squared_to(np) > 0.0001:
+			arrow_root.look_at(np, Vector3.UP)
+	, 0.0, 1.0, flight_s)
+	if not did_hit:
+		# Quiver briefly stuck in the grass then clean up!
+		tw.tween_interval(2.6)
 	tw.tween_callback(func():
 		if is_instance_valid(arrow_root):
 			arrow_root.queue_free()
 	)
 
 func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
+	_hunting_target_fauna = {}
 	var f := _find_fauna_by_id(prey_uid)
 	if f.is_empty() or str(f.get("state", "")) == "hunted":
+		if player != null and is_instance_valid(player) and player.has_method("set_bow_aim_stance"):
+			player.set_bow_aim_stance(false)
 		return
 	var prey_id := _get_fauna_prey_id(f)
 	var is_sneak := (player != null and is_instance_valid(player) and bool(player.get("is_sneaking")))
 	var res := GameState.resolve_hunting_bow_shot(prey_id, aim_quality, is_sneak)
 	if not bool(res.get("ok", false)):
+		if player != null and is_instance_valid(player) and player.has_method("set_bow_aim_stance"):
+			player.set_bow_aim_stance(false)
 		hud.show_toast(str(res.get("msg", "Shot failed.")))
 		return
-	var p_pos := player.global_position + Vector3(0.0, 1.1, 0.0)
+	var p_pos := player.global_position + Vector3(0.0, 1.15, 0.0)
 	var f_xz: Vector2 = f["pos"]
-	var t_pos := Vector3(f_xz.x, _sample_ground_y(f_xz.x, f_xz.y) + 0.55, f_xz.y)
-	_spawn_hunting_arrow_fx(p_pos, t_pos, bool(res.get("crit", false)))
-	AudioManager.confirm()
+	var t_pos := Vector3(f_xz.x, _sample_ground_y(f_xz.x, f_xz.y) + 0.58, f_xz.y)
+	var did_hit := bool(res.get("hit", false))
+	var is_crit := bool(res.get("crit", false))
+	if player != null and is_instance_valid(player) and player.has_method("trigger_bow_release_anim"):
+		player.trigger_bow_release_anim()
+	AudioManager.bow_release(is_crit)
+	_spawn_hunting_arrow_fx(p_pos, t_pos, is_crit, did_hit)
 
-	if not bool(res.get("hit", false)):
-		hud.show_toast("Arrow flew wide — %s bolted!" % str(res["prey_name"]))
+	if not did_hit:
+		hud.show_toast("Missed! Arrow flew wide — %s bolted! (Release in the green or gold zone!)" % str(res["prey_name"]))
 		f["flee_cd"] = 0.0
 		var esc := _pick_safe_fauna_target(f_xz, f["home"], 22.0, Vector2(player.global_position.x, player.global_position.z))
 		f["state"] = "flee"
@@ -11826,6 +11932,7 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 		f["timer"] = 4.6
 		return
 
+	AudioManager.arrow_hit(is_crit)
 	var dmg := int(res["damage"])
 	var rem_hp := int(f.get("hunt_hp", 20)) - dmg
 	f["hunt_hp"] = rem_hp
@@ -11834,12 +11941,29 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 		f["state"] = "hunted"
 		f["respawn_t"] = 55.0
 		_update_fauna_hp_bar(f)
+		var drop_xz := f_xz
+		var rolled_loot := GameState.roll_hunting_prey_loot(prey_id, is_crit)
 		var holder: Node3D = f.get("node", null)
+		var sp_node: Sprite3D = f.get("sprite", null)
+		# Smooth all-ages fall-over & fade animation before dropping the clickable RPG Loot Bag!
 		if holder != null and is_instance_valid(holder):
-			holder.visible = false
-		var aw := GameState.award_hunting_prey_kill(prey_id, bool(res.get("crit", false)))
-		var crit_tag := "★ CLEAN CRITICAL HUNT! " if bool(res.get("crit", false)) else "Clean Hunt! "
-		hud.show_toast("%s%s (+%d Hunting XP • %s)" % [crit_tag, str(aw["prey_name"]), int(aw["xp"]), str(aw["loot_txt"])])
+			var orig_rot := holder.rotation_degrees
+			var ftw := create_tween()
+			ftw.tween_property(holder, "rotation_degrees:z", 78.0, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			if sp_node != null and is_instance_valid(sp_node):
+				ftw.parallel().tween_property(sp_node, "modulate:a", 0.0, 0.48)
+			ftw.tween_callback(func():
+				if is_instance_valid(holder):
+					holder.visible = false
+					holder.rotation_degrees = orig_rot
+				if sp_node != null and is_instance_valid(sp_node):
+					sp_node.modulate.a = 1.0
+				_spawn_hunting_loot_bag(drop_xz, rolled_loot)
+			)
+		else:
+			_spawn_hunting_loot_bag(drop_xz, rolled_loot)
+		var crit_tag := "★ BULLSEYE! " if is_crit else ""
+		hud.show_toast("%s%s went down! Walk over and click the Loot Bag on the ground to harvest!" % [crit_tag, str(rolled_loot["prey_name"])])
 	else:
 		var defl_note := " (Need higher-tier arrows to pierce hide!)" if bool(res.get("deflected", false)) else ""
 		var sp_now := str(f.get("species", ""))
@@ -12159,6 +12283,143 @@ func _update_hunter_vitality(delta: float) -> void:
 			_hunter_regen_t = 14.0 if GameState.hunter_vitality < GameState.HUNTER_MAX_VITALITY else 0.0
 	if hud != null and hud.has_method("update_hunter_vitality_ui"):
 		hud.update_hunter_vitality_ui(GameState.hunter_vitality, GameState.HUNTER_MAX_VITALITY, any_charging, _hunter_regen_t)
+
+func _spawn_hunting_loot_bag(pos_xz: Vector2, loot_data: Dictionary) -> void:
+	var bag_id := "hunt_bag_%d" % _hunting_loot_seq
+	_hunting_loot_seq += 1
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var root_n := Node3D.new()
+	root_n.name = "HuntingLootBag_%s" % bag_id
+	root_n.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	add_child(root_n)
+
+	# Soft glowing golden ground beacon ring so you spot the loot pouch immediately in grass!
+	var ring_m := MeshInstance3D.new()
+	var r_mesh := TorusMesh.new()
+	r_mesh.inner_radius = 0.34; r_mesh.outer_radius = 0.46
+	var r_mat := StandardMaterial3D.new()
+	r_mat.albedo_color = Color(1.0, 0.84, 0.30, 0.85)
+	r_mat.emission_enabled = true
+	r_mat.emission = Color(1.0, 0.80, 0.24)
+	r_mat.emission_energy_multiplier = 1.15
+	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_m.mesh = r_mesh
+	ring_m.material_override = r_mat
+	ring_m.position.y = 0.04
+	ring_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root_n.add_child(ring_m)
+
+	# Stylized 3D Leather Hunter's Loot Sack (rounded pouch + cinched neck + gold tie cord)
+	var sack_holder := Node3D.new()
+	sack_holder.position.y = 0.02
+	root_n.add_child(sack_holder)
+
+	var body_m := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 0.24; sph.height = 0.38
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.50, 0.31, 0.16)
+	bmat.roughness = 0.82
+	body_m.mesh = sph
+	body_m.material_override = bmat
+	body_m.position.y = 0.18
+	body_m.scale = Vector3(1.05, 0.92, 0.95)
+	sack_holder.add_child(body_m)
+
+	var neck_m := MeshInstance3D.new()
+	var ncyl := CylinderMesh.new()
+	ncyl.top_radius = 0.14; ncyl.bottom_radius = 0.09; ncyl.height = 0.14
+	neck_m.mesh = ncyl
+	neck_m.material_override = bmat
+	neck_m.position.y = 0.38
+	sack_holder.add_child(neck_m)
+
+	var cord_m := MeshInstance3D.new()
+	var ctor := TorusMesh.new()
+	ctor.inner_radius = 0.07; ctor.outer_radius = 0.115
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(0.96, 0.78, 0.28)
+	cmat.emission_enabled = true
+	cmat.emission = Color(0.96, 0.76, 0.24)
+	cmat.emission_energy_multiplier = 0.65
+	cord_m.mesh = ctor
+	cord_m.material_override = cmat
+	cord_m.position.y = 0.33
+	sack_holder.add_child(cord_m)
+
+	var lbl := Label3D.new()
+	lbl.text = "Loot: %s" % str(loot_data.get("prey_name", "Wild Game"))
+	lbl.font_size = 24
+	lbl.pixel_size = 0.0056
+	lbl.modulate = Color(1.0, 0.94, 0.62)
+	lbl.outline_modulate = Color(0.12, 0.08, 0.04)
+	lbl.outline_size = 6
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.position = Vector3(0.0, 0.86, 0.0)
+	root_n.add_child(lbl)
+
+	# Pop-in bounce as the bag drops to the grass!
+	sack_holder.scale = Vector3(0.2, 0.2, 0.2)
+	var btw := create_tween()
+	btw.tween_property(sack_holder, "scale", Vector3.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	var inter_b := {
+		"kind": "hunting_loot_bag",
+		"id": bag_id,
+		"label": "Loot %s Pouch" % str(loot_data.get("prey_name", "Hunting")),
+		"pos_xz": pos_xz,
+		"walk_xz": pos_xz + Vector2(0.0, 0.85),
+		"ring_xz": pos_xz,
+		"click_radius": 1.35,
+	}
+	if player != null and is_instance_valid(player):
+		player.interactables.append(inter_b)
+	_hunting_loot_bags.append({
+		"id": bag_id,
+		"root": root_n,
+		"ring": ring_m,
+		"sack": sack_holder,
+		"loot": loot_data,
+		"interactable": inter_b,
+		"age": 0.0,
+	})
+
+func _update_hunting_loot_bags(delta: float, t: float) -> void:
+	if _hunting_loot_bags.is_empty():
+		return
+	for i in range(_hunting_loot_bags.size() - 1, -1, -1):
+		var bd: Dictionary = _hunting_loot_bags[i]
+		bd["age"] = float(bd.get("age", 0.0)) + delta
+		var rn: Node3D = bd.get("root", null)
+		if float(bd["age"]) > 180.0 or rn == null or not is_instance_valid(rn):
+			if rn != null and is_instance_valid(rn):
+				rn.queue_free()
+			var inter_rm: Dictionary = bd.get("interactable", {})
+			if player != null and is_instance_valid(player) and not inter_rm.is_empty():
+				player.interactables.erase(inter_rm)
+			_hunting_loot_bags.remove_at(i)
+			continue
+		var ring_m: MeshInstance3D = bd.get("ring", null)
+		if ring_m != null and is_instance_valid(ring_m):
+			var sc := 0.94 + 0.10 * sin(t * 3.4 + float(i))
+			ring_m.scale = Vector3(sc, 1.0, sc)
+
+func _on_collect_hunting_loot_bag(bag_id: String) -> void:
+	for i in range(_hunting_loot_bags.size() - 1, -1, -1):
+		var bd: Dictionary = _hunting_loot_bags[i]
+		if str(bd.get("id", "")) == bag_id:
+			var aw := GameState.collect_hunting_loot_bag(bd["loot"])
+			AudioManager.pickup()
+			var rn: Node3D = bd.get("root", null)
+			if rn != null and is_instance_valid(rn):
+				rn.queue_free()
+			var inter_rm: Dictionary = bd.get("interactable", {})
+			if player != null and is_instance_valid(player) and not inter_rm.is_empty():
+				player.interactables.erase(inter_rm)
+			_hunting_loot_bags.remove_at(i)
+			var crit_tag := "★ CLEAN CRITICAL LOOT! " if bool(bd["loot"].get("clean_crit", false)) else "Harvested "
+			hud.show_toast("%s%s (+%d Hunting XP • %s)" % [crit_tag, str(aw["prey_name"]), int(aw["xp"]), str(aw["loot_txt"])])
+			return
 
 func _on_place_trap_requested(trap_id: String, bait_id: String) -> void:
 	if player == null or not is_instance_valid(player):

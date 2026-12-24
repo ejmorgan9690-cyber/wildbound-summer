@@ -772,6 +772,24 @@ func pickup() -> void:
 		])
 	)
 
+func bow_release(is_crit: bool = false) -> void:
+	_play_cached_sfx("bow_rel_" + ("crit" if is_crit else "norm"), func():
+		return _build_sfx_mix([
+			{"kind": "tone",  "f0": 265.0 if not is_crit else 320.0, "f1": 112.0, "dur": 0.12, "delay": 0.00, "wave": "triangle", "vol": 0.44},
+			{"kind": "tone",  "f0": 440.0, "f1": 175.0, "dur": 0.09, "delay": 0.01, "wave": "sine", "vol": 0.24},
+			{"kind": "noise", "dur": 0.17, "delay": 0.015, "vol": 0.36, "lp": 0.72},
+		])
+	)
+
+func arrow_hit(is_crit: bool = false) -> void:
+	_play_cached_sfx("arrow_hit_" + ("crit" if is_crit else "norm"), func():
+		return _build_sfx_mix([
+			{"kind": "tone",  "f0": 195.0, "f1": 58.0, "dur": 0.075, "delay": 0.00, "wave": "triangle", "vol": 0.46},
+			{"kind": "noise", "dur": 0.045, "delay": 0.00, "vol": 0.44, "lp": 0.80},
+			{"kind": "tone",  "f0": 780.0 if is_crit else 320.0, "f1": 1180.0 if is_crit else 210.0, "dur": 0.09, "delay": 0.03, "wave": "triangle", "vol": 0.28 if is_crit else 0.12},
+		])
+	)
+
 func water_plop(big: bool = false) -> void:
 	if cutscene_active:
 		return
