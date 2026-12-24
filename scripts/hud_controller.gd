@@ -8258,19 +8258,10 @@ func open_hunting_loot_modal(bag_id: String, loot: Dictionary, anchor_screen_pos
 	_hunt_loot_all_btn.text = "Loot All"
 	_hunt_loot_panel.reset_size()
 	var vp := get_viewport().get_visible_rect().size
-	var est_w := 288.0
-	var est_h := 88.0 + float(items.size()) * 48.0
-	var px := vp.x * 0.5 + 78.0
-	var py := vp.y * 0.5 - est_h * 0.5
-	if anchor_screen_pos != Vector2.ZERO:
-		px = anchor_screen_pos.x + 54.0
-		if px + est_w > vp.x - 245.0:
-			px = anchor_screen_pos.x - est_w - 54.0
-		py = anchor_screen_pos.y - est_h * 0.5
-	px = clampf(px, 18.0, vp.x - est_w - 18.0)
-	var min_y := 262.0 if (px + est_w > vp.x - 245.0) else 94.0
-	py = clampf(py, min_y, vp.y - est_h - 92.0)
-	_hunt_loot_panel.position = Vector2(px, py)
+	var min_sz := _hunt_loot_panel.get_combined_minimum_size()
+	var pw := maxf(288.0, min_sz.x)
+	var ph := maxf(88.0 + float(items.size()) * 48.0, min_sz.y)
+	_hunt_loot_panel.position = Vector2((vp.x - pw) * 0.5, (vp.y - ph) * 0.5)
 	_hunt_loot_panel.visible = true
 
 func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String, arrow_name: String, aim_speed: float = 1.45, hit_half: float = 0.25, crit_half: float = 0.08) -> void:
