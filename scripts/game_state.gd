@@ -2543,24 +2543,24 @@ const KINDLING_SMOKE_DB: Dictionary = {
 # HUNTING SKILL SYSTEM (Lv. 1 -> Lv. 99): BOWS, ARROWS, TRAPS, BAITS & WILD PREY
 # ==============================================================================
 const HUNTING_BOW_TIERS: Array[Dictionary] = [
-	{"id": "ashwood_shortbow",    "name": "Ashwood Shortbow",    "tier": 1, "min_level": 1,  "price": 0,     "power": 12, "range_m": 13.5, "aim_bonus": 0.00, "crit": 0.08, "accent": Color(0.68, 0.52, 0.34)},
-	{"id": "willow_hunting_bow",  "name": "Willow Hunting Bow",  "tier": 2, "min_level": 10, "price": 240,   "power": 18, "range_m": 14.5, "aim_bonus": 0.05, "crit": 0.12, "accent": Color(0.58, 0.66, 0.44)},
-	{"id": "birch_recurve_bow",   "name": "Birch Recurve Bow",   "tier": 3, "min_level": 20, "price": 780,   "power": 26, "range_m": 15.5, "aim_bonus": 0.10, "crit": 0.16, "accent": Color(0.84, 0.78, 0.64)},
-	{"id": "oak_longbow",         "name": "Sunmeadow Oak Longbow","tier": 4,"min_level": 30, "price": 1850,  "power": 35, "range_m": 16.5, "aim_bonus": 0.15, "crit": 0.20, "accent": Color(0.76, 0.56, 0.28)},
-	{"id": "pine_composite_bow",  "name": "Pine Composite Bow",  "tier": 5, "min_level": 40, "price": 3600,  "power": 46, "range_m": 17.5, "aim_bonus": 0.20, "crit": 0.24, "accent": Color(0.60, 0.46, 0.30)},
-	{"id": "ironbark_warbow",     "name": "Ironbark Warbow",     "tier": 6, "min_level": 50, "price": 6800,  "power": 60, "range_m": 18.5, "aim_bonus": 0.25, "crit": 0.28, "accent": Color(0.58, 0.30, 0.24)},
-	{"id": "yew_greatbow",        "name": "Golden Yew Greatbow", "tier": 7, "min_level": 65, "price": 14500, "power": 78, "range_m": 20.0, "aim_bonus": 0.32, "crit": 0.34, "accent": Color(0.92, 0.74, 0.26)},
-	{"id": "solara_sovereign_bow","name": "Solara Sovereign Bow","tier": 8, "min_level": 80, "price": 32000, "power": 98, "range_m": 22.0, "aim_bonus": 0.40, "crit": 0.42, "accent": Color(0.36, 0.92, 0.96)},
+	{"id": "ashwood_shortbow",    "name": "Ashwood Shortbow",    "tier": 1, "min_level": 1,  "price": 0,     "power": 12, "range_m": 8.8,  "aim_bonus": 0.00, "crit": 0.08, "accent": Color(0.68, 0.52, 0.34)},
+	{"id": "willow_hunting_bow",  "name": "Willow Hunting Bow",  "tier": 2, "min_level": 10, "price": 240,   "power": 18, "range_m": 9.6,  "aim_bonus": 0.05, "crit": 0.12, "accent": Color(0.58, 0.66, 0.44)},
+	{"id": "birch_recurve_bow",   "name": "Birch Recurve Bow",   "tier": 3, "min_level": 20, "price": 780,   "power": 26, "range_m": 10.4, "aim_bonus": 0.10, "crit": 0.16, "accent": Color(0.84, 0.78, 0.64)},
+	{"id": "oak_longbow",         "name": "Sunmeadow Oak Longbow","tier": 4,"min_level": 30, "price": 1850,  "power": 35, "range_m": 11.2, "aim_bonus": 0.15, "crit": 0.20, "accent": Color(0.76, 0.56, 0.28)},
+	{"id": "pine_composite_bow",  "name": "Pine Composite Bow",  "tier": 5, "min_level": 40, "price": 3600,  "power": 46, "range_m": 12.0, "aim_bonus": 0.20, "crit": 0.24, "accent": Color(0.60, 0.46, 0.30)},
+	{"id": "ironbark_warbow",     "name": "Ironbark Warbow",     "tier": 6, "min_level": 50, "price": 6800,  "power": 60, "range_m": 12.8, "aim_bonus": 0.25, "crit": 0.28, "accent": Color(0.58, 0.30, 0.24)},
+	{"id": "yew_greatbow",        "name": "Golden Yew Greatbow", "tier": 7, "min_level": 65, "price": 14500, "power": 78, "range_m": 13.6, "aim_bonus": 0.32, "crit": 0.34, "accent": Color(0.92, 0.74, 0.26)},
+	{"id": "solara_sovereign_bow","name": "Solara Sovereign Bow","tier": 8, "min_level": 80, "price": 32000, "power": 98, "range_m": 14.5, "aim_bonus": 0.40, "crit": 0.42, "accent": Color(0.36, 0.92, 0.96)},
 ]
 
 const HUNTING_ARROW_TIERS: Array[Dictionary] = [
-	{"id": "flint_arrows",          "name": "Flint Arrows",          "tier": 1, "min_level": 1,  "price": 2,  "power": 8,  "pierce": 1},
-	{"id": "copperhead_arrows",     "name": "Copperhead Arrows",     "tier": 2, "min_level": 10, "price": 5,  "power": 14, "pierce": 2},
-	{"id": "bronze_bodkin_arrows",  "name": "Bronze Bodkin Arrows",  "tier": 3, "min_level": 20, "price": 10, "power": 22, "pierce": 3},
-	{"id": "iron_broadhead_arrows", "name": "Iron Broadhead Arrows", "tier": 4, "min_level": 30, "price": 18, "power": 32, "pierce": 4},
-	{"id": "steel_barbed_arrows",   "name": "Steel Barbed Arrows",   "tier": 5, "min_level": 45, "price": 32, "power": 46, "pierce": 5},
-	{"id": "mythril_piercer_arrows","name": "Mythril Piercer Arrows","tier": 6, "min_level": 60, "price": 56, "power": 64, "pierce": 6},
-	{"id": "solara_sunfire_arrows", "name": "Solara Sunfire Arrows", "tier": 7, "min_level": 75, "price": 95, "power": 84, "pierce": 7},
+	{"id": "flint_arrows",          "name": "Flint Arrows",          "tier": 1, "min_level": 1,  "price": 2,  "power": 8,  "pierce": 1, "perfected_chance": 0.08},
+	{"id": "copperhead_arrows",     "name": "Copperhead Arrows",     "tier": 2, "min_level": 10, "price": 5,  "power": 14, "pierce": 2, "perfected_chance": 0.18},
+	{"id": "bronze_bodkin_arrows",  "name": "Bronze Bodkin Arrows",  "tier": 3, "min_level": 20, "price": 10, "power": 22, "pierce": 3, "perfected_chance": 0.30},
+	{"id": "iron_broadhead_arrows", "name": "Iron Broadhead Arrows", "tier": 4, "min_level": 30, "price": 18, "power": 32, "pierce": 4, "perfected_chance": 0.44},
+	{"id": "steel_barbed_arrows",   "name": "Steel Barbed Arrows",   "tier": 5, "min_level": 45, "price": 32, "power": 46, "pierce": 5, "perfected_chance": 0.58},
+	{"id": "mythril_piercer_arrows","name": "Mythril Piercer Arrows","tier": 6, "min_level": 60, "price": 56, "power": 64, "pierce": 6, "perfected_chance": 0.74},
+	{"id": "solara_sunfire_arrows", "name": "Solara Sunfire Arrows", "tier": 7, "min_level": 75, "price": 95, "power": 84, "pierce": 7, "perfected_chance": 0.90},
 ]
 
 const HUNTING_TRAP_TIERS: Array[Dictionary] = [
@@ -2816,6 +2816,11 @@ const ITEMS_DB: Dictionary = {
 	"coarse_boar_hide":        {"name": "Coarse Boar Hide",            "desc": "Tough bristly woodland boar hide valued for sturdy leatherwork.", "price": 66,  "sell": 33,  "kind": "pelt", "hunting_loot": true},
 	"sturdy_wolf_pelt":        {"name": "Sturdy Wolf Pelt",            "desc": "Thick silver-gray wolf fur prized by northern rangers and tailors.", "price": 88,  "sell": 44,  "kind": "pelt", "hunting_loot": true},
 	"thick_bear_hide":         {"name": "Thick Bear Hide",             "desc": "Heavy rugged brown bear hide worth a hefty pouch of gold.", "price": 148, "sell": 74,  "kind": "pelt", "hunting_loot": true},
+	"perfected_rabbit_pelt":   {"name": "Perfected Rabbit Pelt",       "desc": "Flawless, unmarred woodland rabbit fur taken with precision arrows — sells for 2.5× gold & ideal for fine crafting!", "price": 46,  "sell": 23,  "kind": "pelt", "hunting_loot": true, "perfected": true},
+	"perfected_deerskin":      {"name": "Perfected Deerskin",          "desc": "Pristine, unblemished deerskin harvested cleanly — sells for 2.5× gold & prized by master leatherworkers!", "price": 110, "sell": 55,  "kind": "pelt", "hunting_loot": true, "perfected": true},
+	"perfected_boar_hide":     {"name": "Perfected Boar Hide",         "desc": "Supple, cleanly harvested boar leather with zero arrow tearing — worth 2.5× gold!", "price": 166, "sell": 83,  "kind": "pelt", "hunting_loot": true, "perfected": true},
+	"perfected_wolf_pelt":     {"name": "Perfected Wolf Pelt",         "desc": "Lustrous, unmarred silver wolf fur prized by grand tailors — worth 2.5× gold!", "price": 220, "sell": 110, "kind": "pelt", "hunting_loot": true, "perfected": true},
+	"perfected_bear_hide":     {"name": "Perfected Bear Hide",         "desc": "Masterwork, flawless thick bear hide harvested with precision arrows — commands a small fortune!", "price": 370, "sell": 185, "kind": "pelt", "hunting_loot": true, "perfected": true},
 	"boar_tusks":              {"name": "Wild Boar Tusks",             "desc": "Curved ivory tusks from a nocturnal woodland boar — prized hunter's trophy!", "price": 84,  "sell": 42,  "kind": "trophy", "hunting_loot": true},
 	"stag_antlers":            {"name": "Stag Antlers",                "desc": "Fine branching antlers from a wild woodland buck — prized hunter's trophy!", "price": 96,  "sell": 48,  "kind": "trophy", "hunting_loot": true},
 	"royal_crown_antlers":     {"name": "Royal Crowned Antlers",       "desc": "★ ULTRA-RARE TROPHY: Magnificent pale-ivory antlers from a legendary Royal Crowned Stag!", "price": 420, "sell": 210, "kind": "trophy", "hunting_loot": true},
@@ -5714,13 +5719,43 @@ func resolve_hunting_bow_shot(prey_id: String, aim_quality: float, is_sneaking: 
 		"need_pierce": armor,
 	}
 
-func roll_hunting_prey_loot(prey_id: String, clean_crit: bool = false) -> Dictionary:
+func get_effective_bow_range(prey_species: String = "") -> float:
+	var bow := get_equipped_hunting_bow()
+	if bow.is_empty():
+		bow = get_best_hunting_bow()
+	var base_r := float(bow.get("range_m", 8.8)) if not bow.is_empty() else 8.8
+	# Tiny meadow rabbits require getting reasonably close so shots look natural & grounded!
+	if prey_species == "rabbit":
+		return minf(base_r, 9.6)
+	return base_r
+
+func get_hunting_arrow_tier(arrow_id: String) -> Dictionary:
+	for ar in HUNTING_ARROW_TIERS:
+		if str(ar["id"]) == arrow_id:
+			return ar
+	return {}
+
+func get_perfected_pelt_id(base_pelt_id: String) -> String:
+	match base_pelt_id:
+		"rabbit_pelt": return "perfected_rabbit_pelt"
+		"soft_deerskin": return "perfected_deerskin"
+		"coarse_boar_hide": return "perfected_boar_hide"
+		"sturdy_wolf_pelt": return "perfected_wolf_pelt"
+		"thick_bear_hide": return "perfected_bear_hide"
+		_: return base_pelt_id
+
+func roll_hunting_prey_loot(prey_id: String, clean_crit: bool = false, arrow_id: String = "") -> Dictionary:
 	var pmeta: Dictionary = HUNTING_PREY_DB.get(prey_id, HUNTING_PREY_DB["rabbit"])
 	var meat_id := str(pmeta.get("meat", "raw_rabbit"))
-	var pelt_id := str(pmeta.get("pelt", "rabbit_pelt"))
+	var base_pelt_id := str(pmeta.get("pelt", "rabbit_pelt"))
 	var trophy_id := str(pmeta.get("trophy", ""))
 	var meat_qty := 2 if (prey_id == "ghost_stag" or clean_crit) else 1
 	var pelt_qty := 2 if (clean_crit and randf() < 0.45) else 1
+	# Higher-tier arrows dramatically raise Perfected Pelt chance (+18% bonus on a Gold Bullseye Crit)!
+	var ar_meta := get_hunting_arrow_tier(arrow_id) if not arrow_id.is_empty() else get_active_arrow()
+	var perf_chance := float(ar_meta.get("perfected_chance", 0.08)) + (0.18 if clean_crit else 0.0)
+	var is_perfected := (randf() < clampf(perf_chance, 0.05, 0.98))
+	var pelt_id := get_perfected_pelt_id(base_pelt_id) if is_perfected else base_pelt_id
 	var got_trophy := (not trophy_id.is_empty() and (prey_id == "ghost_stag" or clean_crit or randf() < 0.55))
 	var xp_g := int(round(float(pmeta.get("xp", 32)) * (1.25 if clean_crit else 1.0)))
 	var items: Array[Dictionary] = [
@@ -5733,6 +5768,7 @@ func roll_hunting_prey_loot(prey_id: String, clean_crit: bool = false) -> Dictio
 		"prey_id": prey_id,
 		"prey_name": str(pmeta["name"]),
 		"clean_crit": clean_crit,
+		"perfected_pelt": is_perfected,
 		"items": items,
 		"meat_id": meat_id,
 		"meat_qty": meat_qty,

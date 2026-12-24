@@ -448,6 +448,92 @@ func get_rod_tip_world_pos() -> Vector3:
 		return _hero_model.get_rod_tip_world_pos()
 	return global_position + Vector3(0.7, 1.5, 0.0)
 
+func _find_screen_clicked_loot_bag(screen_pos: Vector2) -> Dictionary:
+	if _camera == null:
+		return {}
+	var best: Dictionary = {}
+	var best_d := 44.0
+	for obj in interactables:
+		if str(obj.get("kind", "")) != "hunting_loot_bag":
+			continue
+		var bx: Vector2 = obj.get("pos_xz", Vector2.ZERO)
+		var by := float(obj.get("pos_y", global_position.y))
+		for h_off: float in [0.28, 0.82]:
+			var wp := Vector3(bx.x, by + h_off, bx.y)
+			if _camera.is_position_behind(wp):
+				continue
+			var sp := _camera.unproject_position(wp)
+			var d := sp.distance_to(screen_pos)
+			if d < best_d:
+				best_d = d
+				best = obj
+	return best
+
+func has_clear_shot_los(from_xz: Vector2, to_xz: Vector2) -> bool:
+	var dist := from_xz.distance_to(to_xz)
+	if dist < 1.2:
+		return true
+	var dir := (to_xz - from_xz) / dist
+	var start_xz := from_xz + dir * 0.45
+	var end_xz := to_xz - dir * 0.55
+	if start_xz.distance_to(end_xz) < 0.4:
+		return true
+	# 1. True 3D Physics Raycast across collision layer 2 (all houses, cabins, rocks, wagons & tree trunks!)
+	var w3d := get_world_3d()
+	if w3d != null:
+		var space := w3d.direct_space_state
+		if space != null:
+			for h_test: float in [0.95, 1.55]:
+				var q := PhysicsRayQueryParameters3D.create(
+					Vector3(start_xz.x, global_position.y + h_test, start_xz.y),
+					Vector3(end_xz.x, global_position.y + h_test, end_xz.y)
+				)
+				q.collision_mask = 2
+				q.exclude = [get_rid()]
+				var hit := space.intersect_ray(q)
+				if not hit.is_empty():
+					return false
+	# 2. Also sample pathfinder obstacle grid along the shot line (catches wide building footprints & cliffs!)
+	if pathfinder != null and pathfinder.has_method("is_blocked_xz"):
+		var steps := maxi(3, int(ceil(dist / 0.85)))
+		for i in range(1, steps):
+			var u := float(i) / float(steps)
+			var pt := start_xz.lerp(end_xz, u)
+			if bool(pathfinder.is_blocked_xz(pt.x, pt.y)):
+				# Allow shooting across river water (arrows fly over rivers!), only block on solid obstacles!
+				var is_water := pathfinder.has_method("is_river_water") and bool(pathfinder.is_river_water(pt.x, pt.y))
+				if not is_water:
+					return false
+	return true
+
+func _find_clear_shot_vantage(from_xz: Vector2, prey_xz: Vector2, max_bow_r: float) -> Vector2:
+	var ideal_r := clampf(max_bow_r - 1.35, 4.8, max_bow_r - 0.8)
+	var base_ang := atan2(from_xz.y - prey_xz.y, from_xz.x - prey_xz.x)
+	var best_pt := Vector2.ZERO
+	var best_cost := 1e18
+	for r_try: float in [ideal_r, maxf(4.6, ideal_r * 0.78), maxf(4.4, ideal_r * 0.60)]:
+		for k in range(18):
+			var off_deg := float(k / 2) * 20.0 * (1.0 if (k % 2 == 0) else -1.0)
+			var ang := base_ang + deg_to_rad(off_deg)
+			var cand := prey_xz + Vector2(cos(ang), sin(ang)) * r_try
+			if cand.x < world_bounds_min.x + 1.2 or cand.x > world_bounds_max.x - 1.2 or cand.y < world_bounds_min.y + 1.2 or cand.y > world_bounds_max.y - 1.2:
+				continue
+			if pathfinder != null:
+				if pathfinder.has_method("is_river_water") and bool(pathfinder.is_river_water(cand.x, cand.y)):
+					continue
+				if pathfinder.has_method("is_blocked_xz") and bool(pathfinder.is_blocked_xz(cand.x, cand.y)):
+					continue
+			if not has_clear_shot_los(cand, prey_xz):
+				continue
+			var cost := from_xz.distance_to(cand)
+			if cost < best_cost:
+				best_cost = cost
+				best_pt = cand
+		if best_cost < 1e17:
+			return best_pt
+	var dir_fb := (from_xz - prey_xz).normalized()
+	return prey_xz + dir_fb * ideal_r
+
 func set_bow_aim_stance(active: bool, target_pos: Vector3 = Vector3.ZERO) -> void:
 	if active:
 		is_fishing = false
@@ -954,8 +1040,10 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		set_cooking_stance(false)
 		cooking_cancelled.emit()
 
-	# 1. Screen-Space Direct NPC Body Click Check FIRST, then strict Doorway Click, then Interior Chair, then Portal, then Mining Vein, then Harvest Node, then Timber Tree!
-	var clicked_obj := _find_screen_clicked_npc(screen_pos)
+	# 1. Screen-Space Direct Click Checks: Hunting Loot Satchels FIRST (never blocked by cabins/mushrooms/trees!), then NPC, Door, Chair, Portal, Campfire, Mining, Harvest, Tree!
+	var clicked_obj := _find_screen_clicked_loot_bag(screen_pos) if not is_interior_mode else {}
+	if clicked_obj.is_empty():
+		clicked_obj = _find_screen_clicked_npc(screen_pos)
 	if clicked_obj.is_empty():
 		clicked_obj = _find_screen_clicked_door(screen_pos)
 	if clicked_obj.is_empty():
@@ -1164,21 +1252,18 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 
 		# For Village Pets (Cinnamon the Cat & Barley the Barn Dog): walk ALL the way up right beside the pet before kneeling!
 		if clicked_kind == "wild_prey":
-			var bow_d := GameState.get_equipped_hunting_bow()
-			if bow_d.is_empty():
-				bow_d = GameState.get_best_hunting_bow()
-			var max_bow_r := float(bow_d.get("range_m", 13.5)) if not bow_d.is_empty() else 13.5
+			var prey_sp := str(clicked_obj.get("species", ""))
+			var max_bow_r := GameState.get_effective_bow_range(prey_sp)
 			var p_xz_h := Vector2(global_position.x, global_position.z)
 			var prey_xz: Vector2 = clicked_obj["pos_xz"]
-			if p_xz_h.distance_to(prey_xz) <= max_bow_r:
-				# Already in bow range — STOP IMMEDIATELY without walking closer & spooking the animal!
+			if p_xz_h.distance_to(prey_xz) <= max_bow_r and has_clear_shot_los(p_xz_h, prey_xz):
+				# Already in bow range WITH an unobstructed line of sight — STOP IMMEDIATELY & aim!
 				reset_navigation()
 				face_toward_xz(prey_xz)
 				_execute_interaction(clicked_obj)
 				return
-			# Otherwise walk ONLY up to bow range (minus 1.2m safety margin), well outside the deer's spook radius!
-			var dir_to_p := (p_xz_h - prey_xz).normalized()
-			var stop_xz := prey_xz + dir_to_p * maxf(5.5, max_bow_r - 1.2)
+			# Otherwise walk smoothly around houses/trees/obstacles to the nearest clear-shot vantage within bow range!
+			var stop_xz := _find_clear_shot_vantage(p_xz_h, prey_xz, max_bow_r)
 			_set_click_destination(Vector3(stop_xz.x, ring_y, stop_xz.y))
 			_pending_interact = clicked_obj
 			_target_ring.global_position = Vector3(prey_xz.x, ring_y + 0.06, prey_xz.y)
@@ -2027,14 +2112,12 @@ func _physics_process(delta: float) -> void:
 						move_dir = to_wp0.normalized()
 						break
 		elif _has_click_target and not is_sitting:
-			# If walking to get into Hunting Bow range of a wild animal, stop the INSTANT we enter bow range!
+			# If walking to get into Hunting Bow range of a wild animal, stop the INSTANT we have BOTH range & clear Line-of-Sight!
 			if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "wild_prey":
-				var bow_live := GameState.get_equipped_hunting_bow()
-				if bow_live.is_empty():
-					bow_live = GameState.get_best_hunting_bow()
-				var live_bow_r := float(bow_live.get("range_m", 13.5)) if not bow_live.is_empty() else 13.5
+				var live_bow_r := GameState.get_effective_bow_range(str(_pending_interact.get("species", "")))
 				var live_prey_xz: Vector2 = _pending_interact.get("pos_xz", Vector2.ZERO)
-				if Vector2(global_position.x, global_position.z).distance_to(live_prey_xz) <= maxf(5.0, live_bow_r - 0.8):
+				var cur_p_xz := Vector2(global_position.x, global_position.z)
+				if cur_p_xz.distance_to(live_prey_xz) <= maxf(4.6, live_bow_r - 0.7) and has_clear_shot_los(cur_p_xz, live_prey_xz):
 					var prey_t := _pending_interact
 					reset_navigation()
 					face_toward_xz(live_prey_xz)

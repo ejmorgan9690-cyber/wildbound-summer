@@ -8079,7 +8079,7 @@ func open_hunting_loot_modal(bag_id: String, loot: Dictionary) -> void:
 		var iid := str(entry.get("id", ""))
 		var qty := int(entry.get("qty", 1))
 		var imeta: Dictionary = GameState.ITEMS_DB.get(iid, {})
-		var is_trophy := (str(imeta.get("kind", "")) == "trophy")
+		var is_trophy := (str(imeta.get("kind", "")) == "trophy") or bool(imeta.get("perfected", false))
 
 		var card := PanelContainer.new()
 		var csb := _make_panel_style(Color(0.24, 0.19, 0.11) if is_trophy else Color(0.17, 0.14, 0.10), Color(0.98, 0.82, 0.36) if is_trophy else Color(0.50, 0.42, 0.30), 9, 2 if is_trophy else 1)
@@ -8151,32 +8151,32 @@ func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String,
 	if _hunt_aim_panel == null:
 		_hunt_aim_panel = PanelContainer.new()
 		_hunt_aim_panel.name = "HuntingSteadyAimBar"
-		_hunt_aim_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-		_hunt_aim_panel.offset_left = -225; _hunt_aim_panel.offset_right = 225
-		_hunt_aim_panel.offset_top = -194; _hunt_aim_panel.offset_bottom = -82
-		var sb := _make_panel_style(Color(0.14, 0.11, 0.08, 0.96), Color(0.98, 0.78, 0.34), 12, 2)
-		sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 10; sb.content_margin_bottom = 10
+		_hunt_aim_panel.custom_minimum_size = Vector2(252, 0)
+		_hunt_aim_panel.size = Vector2(252, 86)
+		var sb := _make_panel_style(Color(0.12, 0.09, 0.07, 0.92), Color(0.96, 0.78, 0.34), 10, 2)
+		sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 6; sb.content_margin_bottom = 7
 		_hunt_aim_panel.add_theme_stylebox_override("panel", sb)
 		add_child(_hunt_aim_panel)
 
 		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 6)
+		v.add_theme_constant_override("separation", 5)
 		_hunt_aim_panel.add_child(v)
 
 		var hdr_row := HBoxContainer.new()
-		hdr_row.add_theme_constant_override("separation", 6)
+		hdr_row.add_theme_constant_override("separation", 4)
 		v.add_child(hdr_row)
 
 		_hunt_aim_title = Label.new()
 		_hunt_aim_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_hunt_aim_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_hunt_aim_title.add_theme_font_size_override("font_size", 14)
-		_hunt_aim_title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
+		_hunt_aim_title.add_theme_font_size_override("font_size", 12)
+		_hunt_aim_title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.58))
 		hdr_row.add_child(_hunt_aim_title)
 
-		var b_cancel := _make_btn("✕ Cancel [Esc]", Color(0.36, 0.16, 0.14), Color(0.92, 0.52, 0.46))
-		b_cancel.custom_minimum_size = Vector2(102, 22)
+		var b_cancel := _make_btn("✕", Color(0.36, 0.16, 0.14), Color(0.92, 0.52, 0.46))
+		b_cancel.custom_minimum_size = Vector2(22, 20)
 		b_cancel.add_theme_font_size_override("font_size", 11)
+		b_cancel.tooltip_text = "Cancel Shot [Esc]"
 		b_cancel.pressed.connect(func():
 			AudioManager.blip()
 			close_hunting_aim_bar(true)
@@ -8184,7 +8184,7 @@ func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String,
 		hdr_row.add_child(b_cancel)
 
 		_hunt_aim_track = Control.new()
-		_hunt_aim_track.custom_minimum_size = Vector2(410, 26)
+		_hunt_aim_track.custom_minimum_size = Vector2(228, 15)
 		_hunt_aim_track.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_hunt_aim_track.gui_input.connect(func(ev: InputEvent):
 			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -8194,45 +8194,40 @@ func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String,
 
 		var bg := ColorRect.new()
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bg.color = Color(0.22, 0.14, 0.10, 1.0)
+		bg.color = Color(0.24, 0.14, 0.10, 1.0)
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hunt_aim_track.add_child(bg)
 
 		_hunt_aim_good_z = ColorRect.new()
 		_hunt_aim_good_z.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_hunt_aim_good_z.anchor_left = 0.25; _hunt_aim_good_z.anchor_right = 0.75
-		_hunt_aim_good_z.color = Color(0.24, 0.58, 0.28, 0.90)
+		_hunt_aim_good_z.color = Color(0.24, 0.60, 0.28, 0.92)
 		_hunt_aim_good_z.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hunt_aim_track.add_child(_hunt_aim_good_z)
 
 		_hunt_aim_bull_z = ColorRect.new()
 		_hunt_aim_bull_z.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_hunt_aim_bull_z.anchor_left = 0.42; _hunt_aim_bull_z.anchor_right = 0.58
-		_hunt_aim_bull_z.color = Color(1.0, 0.82, 0.24, 0.96)
+		_hunt_aim_bull_z.color = Color(1.0, 0.84, 0.24, 0.98)
 		_hunt_aim_bull_z.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hunt_aim_track.add_child(_hunt_aim_bull_z)
 
 		_hunt_aim_cursor = ColorRect.new()
-		_hunt_aim_cursor.size = Vector2(10, 30)
+		_hunt_aim_cursor.size = Vector2(7, 19)
 		_hunt_aim_cursor.position = Vector2(0, -2)
 		_hunt_aim_cursor.color = Color(1.0, 1.0, 1.0, 1.0)
 		_hunt_aim_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hunt_aim_track.add_child(_hunt_aim_cursor)
 
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		v.add_child(row)
-		_hunt_aim_sub = Label.new()
-		_hunt_aim_sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_hunt_aim_sub.add_theme_font_size_override("font_size", 11)
-		_hunt_aim_sub.add_theme_color_override("font_color", Color(0.88, 0.84, 0.72))
-		row.add_child(_hunt_aim_sub)
+		var btn_row := HBoxContainer.new()
+		btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_child(btn_row)
 
-		var b_fire := _make_btn("LOOSE ARROW [Space]", Color(0.56, 0.28, 0.10), Color(1.0, 0.82, 0.36))
-		b_fire.custom_minimum_size = Vector2(156, 26)
-		b_fire.add_theme_font_size_override("font_size", 12)
+		var b_fire := _make_btn("LOOSE ARROW  [Space]", Color(0.54, 0.28, 0.10), Color(1.0, 0.84, 0.36))
+		b_fire.custom_minimum_size = Vector2(168, 24)
+		b_fire.add_theme_font_size_override("font_size", 11)
 		b_fire.pressed.connect(_release_hunting_aim_shot)
-		row.add_child(b_fire)
+		btn_row.add_child(b_fire)
 
 	_hunt_aim_active = true
 	_hunt_aim_prey_uid = prey_uid
@@ -8245,9 +8240,19 @@ func open_hunting_aim_bar(prey_uid: String, prey_name: String, bow_name: String,
 	if _hunt_aim_bull_z != null:
 		_hunt_aim_bull_z.anchor_left = clampf(0.5 - crit_half, 0.30, 0.46)
 		_hunt_aim_bull_z.anchor_right = clampf(0.5 + crit_half, 0.54, 0.70)
-	_hunt_aim_title.text = "AIMING AT %s" % prey_name.to_upper()
-	_hunt_aim_sub.text = "%s • %s • Green = Hit • Gold = Crit • Brown = Miss" % [bow_name, arrow_name]
+	_hunt_aim_title.text = "%s" % prey_name.to_upper()
+	_hunt_aim_panel.tooltip_text = "%s • %s" % [bow_name, arrow_name]
 	_hunt_aim_panel.visible = true
+
+func update_hunting_aim_screen_pos(player_foot_screen_pos: Vector2) -> void:
+	if _hunt_aim_panel == null or not _hunt_aim_panel.visible:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var pw := maxf(252.0, _hunt_aim_panel.size.x)
+	var ph := maxf(84.0, _hunt_aim_panel.size.y)
+	var x := clampf(player_foot_screen_pos.x - pw * 0.5, 16.0, vp.x - pw - 16.0)
+	var y := clampf(player_foot_screen_pos.y + 18.0, 88.0, vp.y - ph - 74.0)
+	_hunt_aim_panel.position = Vector2(x, y)
 
 func _release_hunting_aim_shot() -> void:
 	if not _hunt_aim_active:
