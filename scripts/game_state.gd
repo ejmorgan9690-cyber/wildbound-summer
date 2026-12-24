@@ -985,11 +985,11 @@ const MOVES_DB: Dictionary = {
 		"desc": "ELITE Lv.50 EXCLUSIVE: Slams the foe with amethyst-studded basalt plates while fortifying Defense.",
 	},
 	"azure_kitsune_flare": {
-		"id": "azure_kitsune_flare", "name": "Azure Kitsune Flare", "type": "Ember", "category": "Spirit",
+		"id": "azure_kitsune_flare", "name": "Azure Solar Flare", "type": "Ember", "category": "Spirit",
 		"power": 112, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": true,
 		"status_effect": {"type": "Scorched", "chance": 0.40},
 		"elite_signature": true, "vfx": "supernova",
-		"desc": "ELITE Lv.50 EXCLUSIVE: Unleashes twin azure spirit-fire tails that sear and Scorch the target.",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Unleashes a radiant wave of azure solar spirit-fire that sears and Scorches the target.",
 	},
 	"astral_crown_prism": {
 		"id": "astral_crown_prism", "name": "Astral Crown Prism", "type": "Aether", "category": "Spirit",
@@ -1872,7 +1872,7 @@ const SPECIES_DB: Dictionary = {
 	},
 
 	# ==========================================================================
-	# 13: PYROFOX -> CINDERVULP (Lv.16) -> SOLAKITSUNE (Lv.32) [RARER ROUTE CATCH!]
+	# 13: PYROFOX -> CINDERVULP (Lv.32) -> SOLAMANE (Lv.62) [RARER ROUTE CATCH!]
 	# ==========================================================================
 	"pyrofox": {
 		"name": "Pyrofox", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 120, "base_exp": 66,
@@ -1919,7 +1919,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"solakitsune": {
-		"name": "Solakitsune", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 232,
+		"name": "Solamane", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 232,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 80, "atk": 86, "def": 70, "spi": 112, "res": 88, "spd": 108,
 		"sprite": "res://assets/sprites/solakitsune.png",
@@ -5406,9 +5406,9 @@ func get_active_quest_text() -> String:
 
 const RIGHT_FACING_BATTLE_SPRITES: Array[String] = [
 	"blazeling", "nibblefin", "morphkin", "pipmouse", "twigsprout", "dewsnail",
-	"surgefang", "canopyrex", "cindervulp", "pebblite",
-	"fieldlark", "bramblehare", "mosshell",
-	"skycrest", "briarstride", "gladeshell", "crestfin", "prismalix", "solaprism",
+	"surgefang", "canopyrex", "pebblite",
+	"fieldlark", "bramblehare",
+	"skycrest", "briarstride", "crestfin", "prismalix", "solaprism",
 ]
 
 const TINY_BATTLE_SPECIES: Array[String] = [
