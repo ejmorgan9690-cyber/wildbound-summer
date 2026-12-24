@@ -1926,8 +1926,12 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					aim_dir = Vector2(scr_aim.x, scr_aim.y / 0.941).normalized()
 				var ang := atan2(aim_dir.y, aim_dir.x)
 				var ang_deg := rad_to_deg(ang)
-				# Bow stave faces strictly along aim_dir (belly toward the live target!) while staying anchored inside his gripping fist!
-				var base_tilt := ang_deg if bow_flip else wrapf(ang_deg - 180.0, -180.0, 180.0)
+				# Keep bow stave UPRIGHT like a real longbow (max +/-34 deg tilt — NEVER sideways +/-90 deg like a crossbow on North/South shots!)
+				var raw_tilt := ang_deg if bow_flip else wrapf(ang_deg - 180.0, -180.0, 180.0)
+				var base_tilt := clampf(raw_tilt, -34.0, 34.0)
+				# Subtle 3D Y-turn on steep North/South angles so the vertical bow faces naturally into depth toward the target!
+				var steep_t := clampf((absf(raw_tilt) - 34.0) / 56.0, 0.0, 1.0)
+				var bow_yaw_y := steep_t * (36.0 if bow_flip else -36.0)
 				var t_now := float(Time.get_ticks_msec()) * 0.001
 				var breathe := sin(t_now * 4.2) * 0.006 if _is_bow_aiming else 0.0
 				var recoil := clampf(_bow_release_t / 0.44, 0.0, 1.0)
@@ -1940,7 +1944,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				_tool_sprite.scale = Vector3.ONE * (bow_scale * 1.14)
 				_tool_sprite.flip_h = bow_flip
 				_tool_sprite.offset = Vector2(-(tw_b - grip_u) if bow_flip else -grip_u, -grip_v)
-				_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, base_tilt + kick_z)
+				_tool_sprite.rotation_degrees = Vector3(0.0, bow_yaw_y, base_tilt + kick_z)
 				_ensure_bow_nocked_arrow()
 				_sync_nocked_arrow_colors()
 				# Compute exact 3D local positions of the bow stave's TOP and BOTTOM nock tips on _sprite!
