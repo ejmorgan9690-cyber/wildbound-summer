@@ -1804,12 +1804,12 @@ const SPECIES_DB: Dictionary = {
 	},
 
 	# ==========================================================================
-	# 12: PEBBLITE -> COBBLEBUG (Lv.14) -> BOULDERBACK (Lv.30) [RARER ROUTE CATCH!]
+	# 12: PEBBLITE -> COBBLEBUG (Lv.28) -> BOULDERBACK (Lv.58) [ULTRA-RARE 1/300 TANK!]
 	# ==========================================================================
 	"pebblite": {
-		"name": "Pebblite", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "uncommon", "catch_rate": 190, "base_exp": 50,
+		"name": "Pebblite", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "ultra_rare", "catch_rate": 90, "base_exp": 68,
 		"stage": 1, "evolves_to": "cobblebug", "evolve_level": 28,
-		"hp": 46, "atk": 38, "def": 58, "spi": 22, "res": 36, "spd": 26,
+		"hp": 52, "atk": 44, "def": 66, "spi": 26, "res": 44, "spd": 28,
 		"sprite": "res://assets/sprites/pebblite.png",
 		"learnset": [
 			{"level": 1,  "move_id": "shell_bump"},
@@ -1830,9 +1830,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"cobblebug": {
-		"name": "Cobblebug", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "uncommon", "catch_rate": 115, "base_exp": 138,
+		"name": "Cobblebug", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "ultra_rare", "catch_rate": 55, "base_exp": 158,
 		"stage": 2, "evolves_to": "boulderback", "evolve_level": 58,
-		"hp": 74, "atk": 70, "def": 94, "spi": 34, "res": 56, "spd": 38,
+		"hp": 82, "atk": 78, "def": 106, "spi": 40, "res": 68, "spd": 42,
 		"sprite": "res://assets/sprites/cobblebug.png",
 		"learnset": [
 			{"level": 1,  "move_id": "shell_bump"},
@@ -1853,9 +1853,9 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"boulderback": {
-		"name": "Boulderback", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "uncommon", "catch_rate": 50, "base_exp": 218,
+		"name": "Boulderback", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "ultra_rare", "catch_rate": 28, "base_exp": 244,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
-		"hp": 104, "atk": 102, "def": 122, "spi": 48, "res": 80, "spd": 48,
+		"hp": 112, "atk": 106, "def": 136, "spi": 52, "res": 94, "spd": 52,
 		"sprite": "res://assets/sprites/boulderback.png",
 		"learnset": [
 			{"level": 1,  "move_id": "quartz_toss"},

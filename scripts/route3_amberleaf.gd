@@ -96,29 +96,29 @@ func _is_pos_near_water(pos: Vector3) -> bool:
 	return min_d <= 13.5
 
 func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
-	# Route 3: Amberleaf Foothills — Sunlit foothill commons + uncommon Pebblite (~5.3%) + Rare Pyrofox (exact 4/600 = 1 in 150)!
+	# Route 3: Amberleaf Foothills — Sunlit foothill commons + Rare Pyrofox (4/600 = 1 in 150) + Secret Ultra-Rare Pebblite (2/600 = 1 in 300)!
 	# Total weight = 600. No Morphkin here (Morphkin is Route 1 Whispering Timberland exclusive!).
 	if near_water:
 		return [
-			{"id": "puddletad",  "w": 132},
-			{"id": "dewsnail",   "w": 96},
-			{"id": "peepchick",  "w": 90},
-			{"id": "pipmouse",   "w": 78},
-			{"id": "twigsprout", "w": 72},
-			{"id": "cottontuft", "w": 54},
+			{"id": "puddletad",  "w": 138},
+			{"id": "dewsnail",   "w": 102},
+			{"id": "peepchick",  "w": 96},
+			{"id": "pipmouse",   "w": 84},
+			{"id": "twigsprout", "w": 76},
+			{"id": "cottontuft", "w": 56},
 			{"id": "fluffseed",  "w": 42},
-			{"id": "pebblite",   "w": 32},
+			{"id": "pebblite",   "w": 2},
 			{"id": "pyrofox",    "w": 4},
 		]
 	return [
-		{"id": "peepchick",  "w": 138},
-		{"id": "pipmouse",   "w": 126},
-		{"id": "twigsprout", "w": 108},
-		{"id": "cottontuft", "w": 96},
-		{"id": "fluffseed",  "w": 72},
+		{"id": "peepchick",  "w": 146},
+		{"id": "pipmouse",   "w": 134},
+		{"id": "twigsprout", "w": 114},
+		{"id": "cottontuft", "w": 100},
+		{"id": "fluffseed",  "w": 76},
 		{"id": "puddletad",  "w": 12},
 		{"id": "dewsnail",   "w": 12},
-		{"id": "pebblite",   "w": 32},
+		{"id": "pebblite",   "w": 2},
 		{"id": "pyrofox",    "w": 4},
 	]
 
