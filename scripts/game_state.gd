@@ -2583,14 +2583,16 @@ const HUNTING_BAIT_DB: Dictionary = {
 	"raw_venison":      {"id": "raw_venison",      "diet": "meat",      "rate_bonus": 0.24, "speed_mult": 1.24},
 }
 
+const HUNTING_USE_TIMING_BAR: bool = false # Toggle: false = OSRS-style click-to-shoot % accuracy; true = interactive timing bar!
+
 const HUNTING_PREY_DB: Dictionary = {
 	"rabbit":     {"id": "rabbit",     "name": "Meadow Rabbit",       "min_level": 1,  "hp": 18,  "armor": 1, "xp": 32,  "meat": "raw_rabbit",      "pelt": "rabbit_pelt",     "trophy": ""},
-	"doe":        {"id": "doe",        "name": "Woodland Doe",        "min_level": 12, "hp": 36,  "armor": 2, "xp": 74,  "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": ""},
-	"buck":       {"id": "buck",       "name": "Antlered Stag",       "min_level": 22, "hp": 54,  "armor": 3, "xp": 120, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "stag_antlers"},
-	"ghost_stag": {"id": "ghost_stag", "name": "Royal Crowned Stag",  "min_level": 40, "hp": 112, "armor": 5, "xp": 360, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "royal_crown_antlers"},
+	"doe":        {"id": "doe",        "name": "Woodland Doe",        "min_level": 8,  "hp": 34,  "armor": 2, "xp": 74,  "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": ""},
+	"buck":       {"id": "buck",       "name": "Antlered Stag",       "min_level": 16, "hp": 52,  "armor": 3, "xp": 120, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "stag_antlers"},
+	"boar":       {"id": "boar",       "name": "Nocturnal Wild Boar", "min_level": 24, "hp": 66,  "armor": 3, "xp": 142, "meat": "raw_boar_shank",  "pelt": "coarse_boar_hide","trophy": "boar_tusks"},
 	"wolf":       {"id": "wolf",       "name": "Wild Gray Wolf",      "min_level": 34, "hp": 76,  "armor": 4, "xp": 168, "meat": "raw_wolf_haunch", "pelt": "sturdy_wolf_pelt","trophy": ""},
-	"boar":       {"id": "boar",       "name": "Nocturnal Wild Boar", "min_level": 28, "hp": 66,  "armor": 3, "xp": 142, "meat": "raw_boar_shank",  "pelt": "coarse_boar_hide","trophy": "boar_tusks"},
-	"bear":       {"id": "bear",       "name": "Wild Brown Bear",     "min_level": 48, "hp": 126, "armor": 5, "xp": 255, "meat": "raw_bear_steak",  "pelt": "thick_bear_hide", "trophy": ""},
+	"ghost_stag": {"id": "ghost_stag", "name": "Royal Crowned Stag",  "min_level": 45, "hp": 112, "armor": 5, "xp": 360, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "royal_crown_antlers"},
+	"bear":       {"id": "bear",       "name": "Wild Brown Bear",     "min_level": 50, "hp": 126, "armor": 5, "xp": 255, "meat": "raw_bear_steak",  "pelt": "thick_bear_hide", "trophy": ""},
 }
 
 const COOKING_RECIPES: Array[Dictionary] = [
@@ -5749,6 +5751,37 @@ func get_arrow_visual_style(arrow_id: String = "") -> Dictionary:
 		_:
 			return {"id": "flint_arrows", "shaft": Color(0.58, 0.40, 0.22), "tip": Color(0.68, 0.66, 0.60), "fletch": Color(0.94, 0.92, 0.86), "glow": 0.45}
 
+var hunting_miss_streak: int = 0
+
+func get_hunting_shot_odds(prey_id: String, is_sneaking: bool = false) -> Dictionary:
+	var pmeta: Dictionary = HUNTING_PREY_DB.get(prey_id, HUNTING_PREY_DB["rabbit"])
+	var bow := get_equipped_hunting_bow()
+	if bow.is_empty():
+		bow = get_best_hunting_bow()
+	var arrow := get_active_arrow()
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var req_l := int(pmeta.get("min_level", 1))
+	var bow_tier := int(bow.get("tier", 1))
+	var ar_tier := int(arrow.get("tier", 1))
+	# Fair, progression-driven accuracy:
+	# - Lv.1 starter gear vs Rabbit = 66% (76% sneaking!) -> meaningful misses, never frustrating!
+	# - Scales smoothly with Hunting level (+0.95%/lvl above req), Bow Tier (+2.5%/tier), Arrow Tier (+2.0%/tier), Sneaking (+10%), and anti-frustration streak focus!
+	var lvl_over := maxi(0, hu_lvl - req_l)
+	var base_hit := 0.66
+	var lvl_b := minf(0.22, float(lvl_over) * 0.0095)
+	var bow_b := float(maxi(0, bow_tier - 1)) * 0.025
+	var ar_b := float(maxi(0, ar_tier - 1)) * 0.020
+	var sneak_b := 0.10 if is_sneaking else 0.0
+	var food_b := get_food_buff_bonus("hunting")
+	var streak_b := 0.24 if hunting_miss_streak >= 2 else (0.10 if hunting_miss_streak == 1 else 0.0)
+	var hit_chance := clampf(base_hit + lvl_b + bow_b + ar_b + sneak_b + food_b + streak_b, 0.55, 0.96)
+	var crit_chance := clampf(float(bow.get("crit", 0.10)) + minf(0.14, float(lvl_over) * 0.003) + (0.08 if is_sneaking else 0.0) + food_b, 0.08, 0.62)
+	return {
+		"hit_chance": hit_chance,
+		"crit_chance": crit_chance,
+		"perfected_chance": float(arrow.get("perfected_chance", 0.08)),
+	}
+
 func resolve_hunting_bow_shot(prey_id: String, aim_quality: float, is_sneaking: bool) -> Dictionary:
 	var pmeta: Dictionary = HUNTING_PREY_DB.get(prey_id, {})
 	if pmeta.is_empty():
@@ -5769,28 +5802,45 @@ func resolve_hunting_bow_shot(prey_id: String, aim_quality: float, is_sneaking: 
 	var arrow_id := str(arrow["id"])
 	consume_item(arrow_id, 1)
 
-	var prof := get_hunting_aim_profile(is_sneaking)
-	var hit_min_q := float(prof["hit_min_q"])
-	var crit_min_q := float(prof["crit_min_q"])
-	var aim_q := clampf(aim_quality, 0.0, 1.0)
 	var armor := int(pmeta.get("armor", 1))
 	var pierce := int(arrow.get("pierce", 1))
 	var hide_mult := 1.0 if pierce >= armor else (0.55 if pierce == armor - 1 else 0.25)
 	var base_dmg := float(int(bow.get("power", 12)) + int(arrow.get("power", 8)))
 	var lvl_mult := 1.0 + float(maxi(0, hu_lvl - req_l)) * 0.015
 	var sneak_mult := 1.22 if is_sneaking else 1.0
-	var is_crit := (aim_q >= crit_min_q)
-	# 100% honest WYSIWYG Aim Bar synced to the live level-scaled Green & Gold zones!
+	var is_crit := false
 	var hit_mult := 0.0
-	if aim_q >= crit_min_q:
-		hit_mult = 1.50
-	elif aim_q >= hit_min_q:
-		var span := maxf(0.05, crit_min_q - hit_min_q)
-		var green_t := clampf((aim_q - hit_min_q) / span, 0.0, 1.0)
-		hit_mult = lerpf(0.75, 1.15, green_t)
-		if randf() < (float(bow.get("crit", 0.08)) + get_food_buff_bonus("hunting")):
-			is_crit = true
-			hit_mult = 1.45
+	var odds := get_hunting_shot_odds(prey_id, is_sneaking)
+	var hit_pct := int(round(float(odds["hit_chance"]) * 100.0))
+
+	if aim_quality < 0.0 or not HUNTING_USE_TIMING_BAR:
+		# Auto-Draw Percentage Mode (OSRS-style: level + bow + arrow + sneaking + streak protection!)
+		if randf() < float(odds["hit_chance"]):
+			hunting_miss_streak = 0
+			if randf() < float(odds["crit_chance"]):
+				is_crit = true
+				hit_mult = 1.48
+			else:
+				hit_mult = randf_range(0.88, 1.14)
+		else:
+			hunting_miss_streak += 1
+			hit_mult = 0.0
+	else:
+		# Interactive Steady-Aim Timing Bar Mode (100% preserved if toggled back on!)
+		var prof := get_hunting_aim_profile(is_sneaking)
+		var hit_min_q := float(prof["hit_min_q"])
+		var crit_min_q := float(prof["crit_min_q"])
+		var aim_q := clampf(aim_quality, 0.0, 1.0)
+		is_crit = (aim_q >= crit_min_q)
+		if aim_q >= crit_min_q:
+			hit_mult = 1.50
+		elif aim_q >= hit_min_q:
+			var span := maxf(0.05, crit_min_q - hit_min_q)
+			var green_t := clampf((aim_q - hit_min_q) / span, 0.0, 1.0)
+			hit_mult = lerpf(0.75, 1.15, green_t)
+			if randf() < (float(bow.get("crit", 0.08)) + get_food_buff_bonus("hunting")):
+				is_crit = true
+				hit_mult = 1.45
 	var damage := int(round(base_dmg * hide_mult * lvl_mult * sneak_mult * hit_mult))
 	var deflected := (pierce < armor and damage > 0)
 	return {
@@ -5799,6 +5849,7 @@ func resolve_hunting_bow_shot(prey_id: String, aim_quality: float, is_sneaking: 
 		"crit": is_crit and damage > 0,
 		"deflected": deflected,
 		"damage": damage,
+		"hit_chance_pct": hit_pct,
 		"arrow_id": arrow_id,
 		"arrow_name": str(arrow["name"]),
 		"prey_name": str(pmeta["name"]),

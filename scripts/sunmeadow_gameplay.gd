@@ -101,8 +101,12 @@ var _woodland_fauna: Array[Dictionary] = [] # Natural wandering Rabbits & Deer o
 var _hunting_trap_nodes: Dictionary = {} # trap_uid -> {root, lbl, interactable}
 var _hunting_target_fauna: Dictionary = {}
 var _hunting_aim_origin_xz: Vector2 = Vector2.ZERO
+var _hunting_auto_draw_t: float = 0.0
+var _hunting_auto_draw_uid: String = ""
 var _hunting_loot_bags: Array[Dictionary] = [] # Clickable 3D leather loot pouches dropped on the ground!
 var _hunting_loot_seq: int = 1
+var _loot_ring_tex: ImageTexture = null
+var _loot_beam_tex: ImageTexture = null
 var _hunting_track_prints: Array[Dictionary] = [] # Clean ground hoof/paw prints left by wounded wildlife
 var _hunt_hoof_tex: ImageTexture = null
 var _hunt_paw_tex: ImageTexture = null
@@ -10019,27 +10023,21 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 		var rarity_rng := RandomNumberGenerator.new()
 		rarity_rng.randomize()
 		var z_id := _get_zone_id()
+		var spawned_ghost_stag := false
 		for di in range(deer_homes.size()):
-			var home: Vector2 = deer_homes[di]
+			var home: Vector2 = _pick_random_route_fauna_spot(deer_homes[di], Vector2(9999.0, 9999.0))
 			var gy := _sample_ground_y(home.x, home.y)
 
-			# Equal Doe & Buck rarity (~47.5% Doe, ~47.5% Buck), with ONLY the giant Ghost-White Crown Stag rare (~5%)!
-			# On Route 1 (testing showcase): guarantee 1 Doe, 1 Buck, and 1 Ghost-White Crown Stag so all 3 tiers are inspectable!
+			# Equal Doe & Buck rarity (~48% Doe, ~48% Buck), with AT MOST 1 rare Ghost-White Crown Stag (~4%) per zone!
 			var variant := "doe"
-			if z_id == "route1_timberland" and di == 0:
-				variant = "doe"
-			elif z_id == "route1_timberland" and di == 1:
-				variant = "buck"
-			elif z_id == "route1_timberland" and di == deer_homes.size() - 1:
+			var r_tier := rarity_rng.randf()
+			if not spawned_ghost_stag and r_tier < 0.04:
 				variant = "ghost_stag"
+				spawned_ghost_stag = true
+			elif r_tier < 0.52:
+				variant = "buck"
 			else:
-				var r_tier := rarity_rng.randf()
-				if r_tier < 0.05:
-					variant = "ghost_stag"
-				elif r_tier < 0.525:
-					variant = "buck"
-				else:
-					variant = "doe"
+				variant = "doe"
 
 			var d_base_h := 2.02 if variant == "doe" else (2.44 if variant == "ghost_stag" else 2.28)
 			var d_ao_sz := Vector2(1.28, 0.64) if variant == "doe" else (Vector2(1.62, 0.80) if variant == "ghost_stag" else Vector2(1.45, 0.72))
@@ -10498,19 +10496,56 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 				inter_hid["pos_xz"] = Vector2(9999.0, 9999.0)
 				inter_hid["walk_xz"] = Vector2(9999.0, 9999.0)
 			continue
-		# Handle hunted wildlife respawn cooldown cleanly!
+		# Handle hunted wildlife respawn cooldown cleanly — ALWAYS respawn at a FRESH random spot across the route!
 		if str(f.get("state", "")) == "hunted":
 			var rt := float(f.get("respawn_t", 0.0)) - delta
 			f["respawn_t"] = rt
 			holder.visible = false
+			if f.has("interactable"):
+				var inter_h: Dictionary = f["interactable"]
+				inter_h["pos_xz"] = Vector2(9999.0, 9999.0)
+				inter_h["walk_xz"] = Vector2(9999.0, 9999.0)
 			if rt <= 0.0:
+				# For deer, re-roll variant on respawn (at most 1 Ghost-White Crown Stag alive in a zone — NEVER back-to-back!)
+				if str(f.get("species", "")) == "deer":
+					var any_ghost := false
+					for other_f in _woodland_fauna:
+						if other_f != f and str(other_f.get("variant", "")) == "ghost_stag" and str(other_f.get("state", "")) != "hunted":
+							any_ghost = true
+							break
+					var was_ghost := (str(f.get("variant", "")) == "ghost_stag")
+					var roll_v := randf()
+					var new_var := "doe"
+					if not any_ghost and not was_ghost and roll_v < 0.04:
+						new_var = "ghost_stag"
+					elif roll_v < 0.52:
+						new_var = "buck"
+					if new_var != str(f.get("variant", "")):
+						f["variant"] = new_var
+						var n_h := 2.02 if new_var == "doe" else (2.44 if new_var == "ghost_stag" else 2.28)
+						var n_sh: Texture2D = _tex_doe_8dir if (new_var == "doe" and _tex_doe_8dir != null) else (_tex_ghost_stag_8dir if (new_var == "ghost_stag" and _tex_ghost_stag_8dir != null) else _tex_deer_8dir)
+						var n_gr: Texture2D = _tex_doe_graze if (new_var == "doe" and _tex_doe_graze != null) else (_tex_ghost_stag_graze if (new_var == "ghost_stag" and _tex_ghost_stag_graze != null) else _tex_deer_graze)
+						f["sheet"] = n_sh
+						f["graze_tex"] = n_gr
+						f["base_h"] = n_h
+						var sp_r: Sprite3D = f.get("sprite", null)
+						if sp_r != null and is_instance_valid(sp_r):
+							sp_r.pixel_size = n_h / 384.0
+							sp_r.modulate = Color(1.0, 0.99, 0.96, 1.0) if new_var == "ghost_stag" else Color(1.0, 0.97, 0.92, 1.0)
+						if f.has("interactable"):
+							var pm_n: Dictionary = GameState.HUNTING_PREY_DB.get(_get_fauna_prey_id(f), {})
+							f["interactable"]["label"] = "Hunt %s (Bow)" % str(pm_n.get("name", "Woodland Deer"))
+						_fauna_apply_pose(f, "stand", 0)
 				var pkey_r := _get_fauna_prey_id(f)
 				var max_h_r := int(GameState.HUNTING_PREY_DB.get(pkey_r, {}).get("hp", 20))
 				f["hunt_hp"] = max_h_r
 				f["max_hp"] = max_h_r
 				f["track_dist"] = 0.0
 				f["state"] = "idle" if str(f["species"]) == "rabbit" else "stand"
-				f["pos"] = f["home"]
+				var fresh_xz := _pick_random_route_fauna_spot(f["home"], p_xz)
+				f["home"] = fresh_xz
+				f["pos"] = fresh_xz
+				holder.position = Vector3(fresh_xz.x, _sample_ground_y(fresh_xz.x, fresh_xz.y), fresh_xz.y)
 				holder.visible = true
 				_update_fauna_hp_bar(f)
 			continue
@@ -11800,9 +11835,42 @@ func _try_hunt_woodland_fauna(fauna_id: String) -> void:
 	player.set_bow_aim_stance(true, target_3d)
 	_hunting_target_fauna = f
 	_hunting_aim_origin_xz = p_xz
-	var aim_prof := GameState.get_hunting_aim_profile(bool(player.get("is_sneaking")))
-	hud.open_hunting_aim_bar(fauna_id, prey_nm, str(bow["name"]), str(arrow["name"]), float(aim_prof["speed"]), float(aim_prof["hit_half"]), float(aim_prof["crit_half"]))
-	_position_hunting_aim_bar_under_player()
+	if GameState.HUNTING_USE_TIMING_BAR:
+		var aim_prof := GameState.get_hunting_aim_profile(bool(player.get("is_sneaking")))
+		hud.open_hunting_aim_bar(fauna_id, prey_nm, str(bow["name"]), str(arrow["name"]), float(aim_prof["speed"]), float(aim_prof["hit_half"]), float(aim_prof["crit_half"]))
+		_position_hunting_aim_bar_under_player()
+	else:
+		# Auto-Draw Percentage Mode: brief smooth 0.50s bow draw tracking the animal, then loose automatically!
+		_hunting_auto_draw_uid = fauna_id
+		_hunting_auto_draw_t = 0.50
+
+func _pick_random_route_fauna_spot(fallback_xz: Vector2, avoid_player_xz: Vector2) -> Vector2:
+	var bmin := Vector2(-42.0, -40.0)
+	var bmax := Vector2(42.0, 40.0)
+	if player != null and is_instance_valid(player):
+		bmin = player.world_bounds_min + Vector2(5.5, 5.5)
+		bmax = player.world_bounds_max - Vector2(5.5, 5.5)
+	for _try in range(42):
+		var cand := Vector2(randf_range(bmin.x, bmax.x), randf_range(bmin.y, bmax.y))
+		if avoid_player_xz.x < 9000.0 and cand.distance_to(avoid_player_xz) < 11.5:
+			continue
+		if pathfinder != null:
+			if pathfinder.has_method("is_river_water") and bool(pathfinder.is_river_water(cand.x, cand.y)):
+				continue
+			if pathfinder.has_method("is_blocked_xz") and bool(pathfinder.is_blocked_xz(cand.x, cand.y)):
+				continue
+		# Avoid overlapping another animal's current spot or cabin doors
+		var too_close := false
+		for other_f in _woodland_fauna:
+			if str(other_f.get("state", "")) != "hunted":
+				var oxz: Vector2 = other_f.get("pos", Vector2.ZERO)
+				if cand.distance_to(oxz) < 5.0:
+					too_close = true
+					break
+		if too_close:
+			continue
+		return cand
+	return fallback_xz
 
 func _position_hunting_aim_bar_under_player() -> void:
 	if hud == null or player == null or not is_instance_valid(player):
@@ -11814,10 +11882,32 @@ func _position_hunting_aim_bar_under_player() -> void:
 
 func _on_hunting_aim_cancelled() -> void:
 	_hunting_target_fauna = {}
+	_hunting_auto_draw_t = 0.0
+	_hunting_auto_draw_uid = ""
 	if player != null and is_instance_valid(player) and player.has_method("set_bow_aim_stance"):
 		player.set_bow_aim_stance(false)
 
-func _update_hunting_aim_watch(_delta: float) -> void:
+func _update_hunting_aim_watch(delta: float) -> void:
+	# 1. Handle Auto-Draw Percentage Mode (0.50s crisp bow draw -> automatic loose!)
+	if _hunting_auto_draw_t > 0.0:
+		if player == null or not is_instance_valid(player) or hud == null or hud._battle_active:
+			_on_hunting_aim_cancelled()
+			return
+		var p_xz_a := Vector2(player.global_position.x, player.global_position.z)
+		if p_xz_a.distance_to(_hunting_aim_origin_xz) > 0.95 or _hunting_target_fauna.is_empty() or str(_hunting_target_fauna.get("state", "")) == "hunted":
+			_on_hunting_aim_cancelled()
+			return
+		var f_xz_a: Vector2 = _hunting_target_fauna.get("pos", Vector2.ZERO)
+		player.face_toward_xz(f_xz_a)
+		if player._hero_model != null and player._hero_model.has_method("set_bow_aim_pose"):
+			player._hero_model._bow_aim_target = Vector3(f_xz_a.x, _sample_ground_y(f_xz_a.x, f_xz_a.y) + 0.60, f_xz_a.y)
+		_hunting_auto_draw_t -= delta
+		if _hunting_auto_draw_t <= 0.0:
+			var uid_fire := _hunting_auto_draw_uid
+			_hunting_auto_draw_uid = ""
+			_hunting_auto_draw_t = 0.0
+			_on_hunting_shot_released(uid_fire, -1.0)
+		return
 	if hud == null or not hud._hunt_aim_active:
 		return
 	if player == null or not is_instance_valid(player):
@@ -11935,7 +12025,11 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 	_spawn_hunting_arrow_fx(p_pos, t_pos, is_crit, did_hit, str(res.get("arrow_id", "")))
 
 	if not did_hit:
-		hud.show_toast("Missed! Arrow flew wide — %s bolted! (Release in the green or gold zone!)" % str(res["prey_name"]))
+		var pct_n := int(res.get("hit_chance_pct", 66))
+		if GameState.HUNTING_USE_TIMING_BAR:
+			hud.show_toast("Missed! Arrow flew wide — %s bolted! (Release in the green or gold zone!)" % str(res["prey_name"]))
+		else:
+			hud.show_toast("Missed %s (%d%% accuracy) — arrow flew wide! Chase it down & shoot again!" % [str(res["prey_name"]), pct_n])
 		f["flee_cd"] = 0.0
 		var esc := _pick_safe_fauna_target(f_xz, f["home"], 22.0, Vector2(player.global_position.x, player.global_position.z))
 		f["state"] = "flee"
@@ -11951,7 +12045,7 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 	_update_fauna_hp_bar(f)
 	if rem_hp <= 0:
 		f["state"] = "hunted"
-		f["respawn_t"] = 55.0
+		f["respawn_t"] = 150.0 if str(f.get("variant", "")) == "ghost_stag" else 55.0
 		_update_fauna_hp_bar(f)
 		var drop_xz := _find_safe_loot_drop_xz(f_xz)
 		var rolled_loot := GameState.roll_hunting_prey_loot(prey_id, is_crit, str(res.get("arrow_id", "")))
@@ -12337,6 +12431,45 @@ func _find_safe_loot_drop_xz(raw_xz: Vector2) -> Vector2:
 				return cand
 	return raw_xz
 
+func _get_loot_ring_tex() -> ImageTexture:
+	if _loot_ring_tex != null:
+		return _loot_ring_tex
+	var sz := 96
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := float(sz - 1) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var r := Vector2(float(x) - c, float(y) - c).length() / c
+			# Crisp bright golden highlight ring with soft outer glow halo!
+			var core := exp(-pow((r - 0.72) / 0.075, 2.0))
+			var halo := exp(-pow((r - 0.72) / 0.22, 2.0)) * 0.45
+			var fill_in := maxf(0.0, 1.0 - r * 1.25) * 0.22
+			var a := clampf(core + halo + fill_in, 0.0, 0.96)
+			if a > 0.01:
+				var col := Color(1.0, 0.96, 0.70, a) if core > 0.45 else Color(1.0, 0.80, 0.24, a)
+				img.set_pixel(x, y, col)
+	_loot_ring_tex = ImageTexture.create_from_image(img)
+	return _loot_ring_tex
+
+func _get_loot_beam_tex() -> ImageTexture:
+	if _loot_beam_tex != null:
+		return _loot_beam_tex
+	var w := 48; var h := 128
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(h):
+		var v := float(y) / float(h - 1) # 0=top (fades to 0), 1=bottom (bright golden base!)
+		var vert := pow(v, 1.45) * clampf((1.0 - v) * 9.0, 0.0, 1.0)
+		for x in range(w):
+			var u := absf((float(x) / float(w - 1)) * 2.0 - 1.0)
+			var horiz := exp(-pow(u / 0.34, 2.0))
+			var a := clampf(vert * horiz * 0.62, 0.0, 0.68)
+			if a > 0.008:
+				img.set_pixel(x, y, Color(1.0, 0.90, 0.42, a))
+	_loot_beam_tex = ImageTexture.create_from_image(img)
+	return _loot_beam_tex
+
 func _spawn_hunting_loot_bag(pos_xz: Vector2, loot_data: Dictionary) -> void:
 	var bag_id := "hunt_bag_%d" % _hunting_loot_seq
 	_hunting_loot_seq += 1
@@ -12350,7 +12483,7 @@ func _spawn_hunting_loot_bag(pos_xz: Vector2, loot_data: Dictionary) -> void:
 	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
 	if ao_tex != null:
 		var ao := MeshInstance3D.new()
-		var pm := PlaneMesh.new(); pm.size = Vector2(0.86, 0.56)
+		var pm := PlaneMesh.new(); pm.size = Vector2(0.96, 0.64)
 		ao.mesh = pm
 		var smat := StandardMaterial3D.new()
 		smat.albedo_texture = ao_tex
@@ -12364,6 +12497,41 @@ func _spawn_hunting_loot_bag(pos_xz: Vector2, loot_data: Dictionary) -> void:
 		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root_n.add_child(ao)
 
+	# High-Visibility Pulsing Golden Ground Highlight Ring (impossible to lose in tall grass or woods!)
+	var ring_m := MeshInstance3D.new()
+	ring_m.name = "LootHighlightRing"
+	var rpm := PlaneMesh.new(); rpm.size = Vector2(1.26, 1.26)
+	ring_m.mesh = rpm
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_texture = _get_loot_ring_tex()
+	rmat.albedo_color = Color(1.0, 0.90, 0.36, 0.92)
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	rmat.no_depth_test = true
+	rmat.render_priority = 8
+	rmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ring_m.material_override = rmat
+	ring_m.position = Vector3(0.0, 0.045, 0.0)
+	ring_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root_n.add_child(ring_m)
+
+	# Delicate Rising Golden RPG Loot Shimmer Pillar (guides your eye straight to every drop across the meadow!)
+	var beam_sp := Sprite3D.new()
+	beam_sp.name = "LootShimmerBeam"
+	beam_sp.texture = _get_loot_beam_tex()
+	beam_sp.centered = false
+	beam_sp.pixel_size = 1.48 / 128.0
+	beam_sp.offset = Vector2(-24.0, 0.0)
+	beam_sp.position = Vector3(0.0, 0.05, 0.02)
+	beam_sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	beam_sp.shaded = false
+	beam_sp.no_depth_test = true
+	beam_sp.render_priority = 9
+	beam_sp.modulate = Color(1.0, 0.92, 0.48, 0.72)
+	beam_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root_n.add_child(beam_sp)
+
 	# Hand-Painted Storybook Leather Hunter's Satchel Sprite matching Wildbound's exact art style!
 	var sack_holder := Node3D.new()
 	sack_holder.position.y = 0.0
@@ -12375,11 +12543,11 @@ func _spawn_hunting_loot_bag(pos_xz: Vector2, loot_data: Dictionary) -> void:
 		bag_sp.name = "LootSatchelSprite"
 		bag_sp.texture = bag_tex
 		bag_sp.centered = false
-		bag_sp.pixel_size = 0.68 / maxf(1.0, float(bag_tex.get_height()))
+		bag_sp.pixel_size = 0.78 / maxf(1.0, float(bag_tex.get_height()))
 		bag_sp.offset = Vector2(-float(bag_tex.get_width()) * 0.5, 0.0)
 		bag_sp.position = Vector3(0.0, -0.02, 0.0)
 		bag_sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-		bag_sp.shaded = true
+		bag_sp.shaded = false
 		bag_sp.double_sided = true
 		bag_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		bag_sp.alpha_scissor_threshold = 0.35
@@ -12390,27 +12558,27 @@ func _spawn_hunting_loot_bag(pos_xz: Vector2, loot_data: Dictionary) -> void:
 	# Pulsing warm golden sparkle beacon (always visible through tall grass/eaves so you never lose a loot satchel!)
 	var glint := Sprite3D.new()
 	glint.texture = _get_lantern_glow_tex()
-	glint.pixel_size = 0.64 / 64.0
+	glint.pixel_size = 0.86 / 64.0
 	glint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	glint.shaded = false
 	glint.no_depth_test = true
 	glint.render_priority = 10
-	glint.modulate = Color(1.0, 0.90, 0.42, 0.72)
-	glint.position = Vector3(0.0, 0.48, 0.05)
+	glint.modulate = Color(1.0, 0.90, 0.42, 0.85)
+	glint.position = Vector3(0.0, 0.52, 0.05)
 	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root_n.add_child(glint)
 
 	var lbl := Label3D.new()
 	lbl.text = "✦ Loot: %s" % str(loot_data.get("prey_name", "Wild Game"))
-	lbl.font_size = 24
-	lbl.pixel_size = 0.0056
-	lbl.modulate = Color(1.0, 0.95, 0.62)
-	lbl.outline_modulate = Color(0.12, 0.08, 0.04)
-	lbl.outline_size = 7
+	lbl.font_size = 26
+	lbl.pixel_size = 0.0060
+	lbl.modulate = Color(1.0, 0.96, 0.64)
+	lbl.outline_modulate = Color(0.10, 0.06, 0.02)
+	lbl.outline_size = 8
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.no_depth_test = true
 	lbl.render_priority = 12
-	lbl.position = Vector3(0.0, 0.96, 0.0)
+	lbl.position = Vector3(0.0, 1.12, 0.0)
 	root_n.add_child(lbl)
 
 	# Pop-in bounce as the satchel lands on the grass!
@@ -12433,6 +12601,9 @@ func _spawn_hunting_loot_bag(pos_xz: Vector2, loot_data: Dictionary) -> void:
 	_hunting_loot_bags.append({
 		"id": bag_id,
 		"root": root_n,
+		"ring": ring_m,
+		"ring_mat": rmat,
+		"beam": beam_sp,
 		"glint": glint,
 		"sprite": bag_sp,
 		"lbl": lbl,
@@ -12465,18 +12636,28 @@ func _update_hunting_loot_bags(delta: float, t: float) -> void:
 			_hunting_loot_bags.remove_at(i)
 			continue
 		var pulse := 0.5 + 0.5 * sin(t * 4.4 + float(i) * 1.7)
+		var ring_m: MeshInstance3D = bd.get("ring", null)
+		if ring_m != null and is_instance_valid(ring_m):
+			ring_m.scale = Vector3.ONE * (0.94 + 0.14 * pulse)
+			ring_m.rotation.y = t * 0.65
+		var rmat_l: StandardMaterial3D = bd.get("ring_mat", null)
+		if rmat_l != null:
+			rmat_l.albedo_color = Color(1.0, 0.90 + 0.08 * pulse, 0.32 + 0.24 * pulse, 0.68 + 0.30 * pulse)
+		var b_sp: Sprite3D = bd.get("beam", null)
+		if b_sp != null and is_instance_valid(b_sp):
+			b_sp.scale = Vector3(0.92 + 0.12 * pulse, 0.92 + 0.16 * pulse, 1.0)
+			b_sp.modulate.a = 0.44 + 0.34 * pulse
 		var gl: Sprite3D = bd.get("glint", null)
 		if gl != null and is_instance_valid(gl):
-			gl.position.y = 0.44 + 0.08 * pulse
-			gl.scale = Vector3.ONE * (0.88 + 0.32 * pulse)
-			gl.modulate.a = 0.35 + 0.48 * pulse
+			gl.position.y = 0.48 + 0.10 * pulse
+			gl.scale = Vector3.ONE * (0.95 + 0.35 * pulse)
+			gl.modulate.a = 0.45 + 0.48 * pulse
 		var bsp: Sprite3D = bd.get("sprite", null)
 		if bsp != null and is_instance_valid(bsp):
-			# Subtle blinking warm golden highlight sheen so every loot satchel clearly invites clicking!
-			bsp.modulate = Color(1.0 + 0.24 * pulse, 1.0 + 0.18 * pulse, 1.0 + 0.04 * pulse, 1.0)
+			bsp.modulate = Color(1.08 + 0.20 * pulse, 1.04 + 0.16 * pulse, 0.94 + 0.06 * pulse, 1.0)
 		var blbl: Label3D = bd.get("lbl", null)
 		if blbl != null and is_instance_valid(blbl):
-			blbl.modulate = Color(1.0, 0.90 + 0.10 * pulse, 0.45 + 0.35 * pulse, 1.0)
+			blbl.modulate = Color(1.0, 0.92 + 0.08 * pulse, 0.48 + 0.35 * pulse, 1.0)
 
 func _find_hunting_loot_bag_idx(bag_id: String) -> int:
 	for i in range(_hunting_loot_bags.size()):
