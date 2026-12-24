@@ -363,7 +363,8 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 			var ec: Vector2 = eb.get("pos", Vector2.ZERO)
 			var eh: Vector2 = eb.get("half", Vector2(2.4, 1.8))
 			var ecol: Color = eb.get("col", Color(0.60, 0.40, 0.24, 1.0))
-			_paint_oriented_box(img, Transform3D(Basis.IDENTITY, Vector3(ec.x, 0.0, ec.y)), eh.x, eh.y, ecol, Color(0.28, 0.16, 0.09, 1.0))
+			var erot: float = deg_to_rad(float(eb.get("rot_deg", 0.0)))
+			_paint_oriented_box(img, Transform3D(Basis(Vector3.UP, erot), Vector3(ec.x, 0.0, ec.y)), eh.x, eh.y, ecol, Color(0.28, 0.16, 0.09, 1.0), true)
 
 	# 3. Paint subtle golden doorway notches for enterable buildings (Sunmeadow only)!
 	if has_doors:
@@ -380,6 +381,80 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 	if _map_rect != null:
 		_map_rect.texture = _map_tex
 
+func _infer_building_map_style(sb: StaticBody3D, default_fill: Color, default_border: Color) -> Dictionary:
+	# Inspect the actual parent building node & its painted Sprite3D (texture + flip_h)
+	# so every house on the minimap matches its true 3/4 isometric angle, roof hue & trim!
+	var parent_n := sb.get_parent()
+	var combined_name: String = (str(sb.name) + " " + (str(parent_n.name) if parent_n != null else "")).to_lower()
+	var tex_name := ""
+	var is_flipped := false
+	if parent_n != null:
+		for sib in parent_n.get_children():
+			if sib is Sprite3D:
+				var sp := sib as Sprite3D
+				if sp.texture != null:
+					tex_name = sp.texture.resource_path.get_file().to_lower()
+				is_flipped = sp.flip_h
+				break
+
+	var yaw_deg := 0.0
+	var fill := default_fill
+	var border := default_border
+	var ridge_col := Color(0.86, 0.72, 0.48, 1.0)
+	var scale_xz := Vector2(1.0, 1.0)
+
+	if "guildhall" in combined_name or "guildhall" in tex_name:
+		yaw_deg = -24.0
+		fill = Color(0.32, 0.44, 0.58, 1.0) # Slate-blue tiled Guildhall roof
+		border = Color(0.16, 0.22, 0.30, 1.0)
+		ridge_col = Color(0.82, 0.64, 0.36, 1.0)
+		scale_xz = Vector2(0.96, 1.04)
+	elif "sanctuary" in combined_name or "lodge" in combined_name or "lodge" in tex_name:
+		yaw_deg = 24.0
+		fill = Color(0.76, 0.36, 0.20, 1.0) # Warm terracotta Sanctuary Lodge roof
+		border = Color(0.20, 0.36, 0.22, 1.0) # Emerald-timber eaves trim!
+		ridge_col = Color(0.92, 0.72, 0.46, 1.0)
+		scale_xz = Vector2(0.96, 1.04)
+	elif "outfitter" in combined_name or "cottage-blue" in tex_name:
+		yaw_deg = -26.0
+		fill = Color(0.35, 0.48, 0.60, 1.0) # Slate-blue Tackle Shop shingles
+		border = Color(0.18, 0.26, 0.34, 1.0)
+		ridge_col = Color(0.76, 0.82, 0.88, 1.0)
+	elif "bakery" in combined_name or "talia" in combined_name or "redtile-front" in tex_name:
+		yaw_deg = -14.0
+		fill = Color(0.80, 0.36, 0.22, 1.0) # Terracotta Hearth Bakery tiles
+		border = Color(0.34, 0.16, 0.10, 1.0)
+		ridge_col = Color(0.92, 0.68, 0.42, 1.0)
+	elif "barn" in combined_name or "barn" in tex_name:
+		yaw_deg = -24.0
+		fill = Color(0.50, 0.31, 0.21, 1.0) # Weathered cedar gambrel roof
+		border = Color(0.64, 0.16, 0.14, 1.0) # Classic crimson red barn walls!
+		ridge_col = Color(0.74, 0.56, 0.38, 1.0)
+		scale_xz = Vector2(0.96, 1.04)
+	elif "mossstone" in tex_name or "pip" in combined_name:
+		yaw_deg = -26.0 if is_flipped else 26.0
+		fill = Color(0.42, 0.56, 0.32, 1.0) # Mossy sage-green slate shingles
+		border = Color(0.22, 0.30, 0.16, 1.0)
+		ridge_col = Color(0.74, 0.66, 0.46, 1.0)
+	elif "shingle-right" in tex_name or "rowan" in combined_name:
+		yaw_deg = 26.0 if is_flipped else -26.0
+		fill = Color(0.56, 0.40, 0.26, 1.0) # Warm cedar-shingle cottage roof
+		border = Color(0.28, 0.18, 0.11, 1.0)
+		ridge_col = Color(0.80, 0.66, 0.46, 1.0)
+	elif "thatch-left" in tex_name:
+		yaw_deg = 26.0 if is_flipped else -26.0
+		fill = Color(0.83, 0.68, 0.32, 1.0) # Golden straw thatch cottage roof
+		border = Color(0.42, 0.31, 0.14, 1.0)
+		ridge_col = Color(0.96, 0.86, 0.54, 1.0)
+
+	return {
+		"yaw_rad": deg_to_rad(yaw_deg),
+		"fill": fill,
+		"border": border,
+		"ridge": ridge_col,
+		"scale_xz": scale_xz,
+	}
+
 func _paint_group_boxes(img: Image, node: Node, fill_col: Color, border_col: Color, is_building: bool) -> void:
 	if node is StaticBody3D:
 		var sb := node as StaticBody3D
@@ -391,44 +466,71 @@ func _paint_group_boxes(img: Image, node: Node, fill_col: Color, border_col: Col
 					continue
 				if not is_building and (bs.size.x < 1.0 or bs.size.z < 1.0 or bs.size.x > 6.0):
 					continue
-				# Vary roof hue gently by building name for natural village charm!
-				var rcol := fill_col
-				var lname := sb.name.to_lower()
-				if "guild" in lname or "lab" in lname:
-					rcol = Color(0.32, 0.45, 0.60, 1.0) # Guildhall slate-blue roof
-				elif "sanctuary" in lname or "lodge" in lname:
-					rcol = Color(0.36, 0.52, 0.44, 1.0) # Sanctuary teal-green roof
-				elif "barn" in lname:
-					rcol = Color(0.72, 0.24, 0.20, 1.0) # Red Barn roof
-				elif "bakery" in lname or "talia" in lname:
-					rcol = Color(0.78, 0.48, 0.24, 1.0) # Warm bakery terracotta
-				_paint_oriented_box(img, cs.global_transform, bs.size.x * 0.5, bs.size.z * 0.5, rcol, border_col)
+				if is_building:
+					var st := _infer_building_map_style(sb, fill_col, border_col)
+					var xf := cs.global_transform
+					var yaw_r := float(st["yaw_rad"])
+					if absf(yaw_r) > 0.001:
+						xf = Transform3D(xf.basis * Basis(Vector3.UP, yaw_r), xf.origin)
+					var sc: Vector2 = st["scale_xz"]
+					_paint_oriented_box(img, xf, bs.size.x * 0.5 * sc.x, bs.size.z * 0.5 * sc.y, st["fill"], st["border"], true, st["ridge"])
+				else:
+					# Market stalls & awnings: warm striped canvas accents!
+					var pnm: String = (str(sb.get_parent().name) if sb.get_parent() != null else str(sb.name)).to_lower()
+					var scol := fill_col
+					if "herb" in pnm or "bram" in pnm:
+						scol = Color(0.36, 0.60, 0.34, 1.0)
+					elif "grocer" in pnm or "claire" in pnm:
+						scol = Color(0.80, 0.42, 0.24, 1.0)
+					_paint_oriented_box(img, cs.global_transform, bs.size.x * 0.5, bs.size.z * 0.5, scol, border_col, false)
 	for c in node.get_children():
 		_paint_group_boxes(img, c, fill_col, border_col, is_building)
 
-func _paint_oriented_box(img: Image, xform: Transform3D, hx: float, hz: float, fill_col: Color, border_col: Color) -> void:
+func _paint_oriented_box(img: Image, xform: Transform3D, hx: float, hz: float, fill_col: Color, border_col: Color, pitched_roof: bool = false, ridge_col: Color = Color(0.92, 0.80, 0.56, 1.0)) -> void:
 	var tw := img.get_width()
 	var th := img.get_height()
 	var c := xform.origin
-	var max_r := sqrt(hx * hx + hz * hz) + 0.6
+	var max_r := sqrt(hx * hx + hz * hz) + 1.3
 	var x0 := clampi(int(floor((c.x - max_r - _world_min_x) / _world_w * float(tw))), 0, tw - 1)
 	var x1 := clampi(int(ceil((c.x + max_r - _world_min_x) / _world_w * float(tw))), 0, tw - 1)
 	var y0 := clampi(int(floor((c.z - max_r - _world_min_z) / _world_h * float(th))), 0, th - 1)
 	var y1 := clampi(int(ceil((c.z + max_r - _world_min_z) / _world_h * float(th))), 0, th - 1)
 	var inv := xform.affine_inverse()
+
+	# Soft cartographic ground drop shadow slightly SE beneath pitched buildings!
+	if pitched_roof:
+		var sh_inv := Transform3D(xform.basis, c + Vector3(0.52, 0.0, 0.62)).affine_inverse()
+		for py in range(y0, y1 + 1):
+			var wz := _world_min_z + (float(py) + 0.5) / float(th) * _world_h
+			for px in range(x0, x1 + 1):
+				var wx := _world_min_x + (float(px) + 0.5) / float(tw) * _world_w
+				var slp := sh_inv * Vector3(wx, c.y, wz)
+				if absf(slp.x) <= hx and absf(slp.z) <= hz:
+					var base_c := img.get_pixel(px, py)
+					img.set_pixel(px, py, base_c.lerp(Color(0.08, 0.10, 0.06, 1.0), 0.34))
+
 	for py in range(y0, y1 + 1):
 		var wz := _world_min_z + (float(py) + 0.5) / float(th) * _world_h
 		for px in range(x0, x1 + 1):
 			var wx := _world_min_x + (float(px) + 0.5) / float(tw) * _world_w
 			var lp := inv * Vector3(wx, c.y, wz)
 			if absf(lp.x) <= hx and absf(lp.z) <= hz:
-				var is_edge := (hx - absf(lp.x) < 0.34) or (hz - absf(lp.z) < 0.34)
+				var is_edge := (hx - absf(lp.x) < 0.36) or (hz - absf(lp.z) < 0.36)
 				if is_edge:
 					img.set_pixel(px, py, border_col)
+				elif pitched_roof:
+					# Two-tone pitched gable roof: sunlit upper slope, shaded lower slope & crisp timber ridge beam!
+					if absf(lp.z) < 0.28:
+						img.set_pixel(px, py, ridge_col)
+					elif lp.z < 0.0:
+						var slope_t := clampf(-lp.z / maxf(0.1, hz), 0.0, 1.0)
+						img.set_pixel(px, py, fill_col.lightened(0.11 - slope_t * 0.04))
+					else:
+						var slope_t := clampf(lp.z / maxf(0.1, hz), 0.0, 1.0)
+						img.set_pixel(px, py, fill_col.darkened(0.10 + slope_t * 0.09))
 				else:
-					# Subtle roof ridge highlight across center
-					var ridge := 0.08 if absf(lp.z) < 0.32 else 0.0
-					img.set_pixel(px, py, Color(clampf(fill_col.r + ridge, 0.0, 1.0), clampf(fill_col.g + ridge, 0.0, 1.0), clampf(fill_col.b + ridge, 0.0, 1.0), 1.0))
+					var stripe := 0.07 if (int(floor((lp.x + hx) * 1.5)) % 2 == 0) else -0.05
+					img.set_pixel(px, py, Color(clampf(fill_col.r + stripe, 0.0, 1.0), clampf(fill_col.g + stripe, 0.0, 1.0), clampf(fill_col.b + stripe, 0.0, 1.0), 1.0))
 
 func _paint_disc_px(img: Image, center_xz: Vector2, r_m: float, fill_col: Color, border_col: Color) -> void:
 	var tw := img.get_width()
