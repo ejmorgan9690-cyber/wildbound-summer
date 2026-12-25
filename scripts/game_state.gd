@@ -4210,6 +4210,9 @@ func load_crisp_tex(res_path: String) -> Texture2D:
 		_crisp_tex_cache[res_path] = tex
 	return tex
 
+func get_item_qty(item_id: String) -> int:
+	return int(inventory.get(item_id, 0))
+
 func get_item_icon(item_id: String) -> Texture2D:
 	if _item_icon_cache.has(item_id):
 		return _item_icon_cache[item_id]
