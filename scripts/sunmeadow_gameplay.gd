@@ -5027,6 +5027,77 @@ func _update_dynamic_fishing_spots(delta: float, t: float) -> void:
 				_set_fish_spot_active(pick, true, randf_range(300.0, 600.0))
 			_fish_spot_respawn_cd = randf_range(4.0, 10.0)
 
+var _vfx_woodchip_texs: Array[Texture2D] = []
+var _vfx_leaf_texs: Array[Texture2D] = []
+
+func _get_woodchip_textures() -> Array[Texture2D]:
+	if _vfx_woodchip_texs.is_empty():
+		for i in range(1, 5):
+			var t := GameState.load_crisp_tex("res://assets/sprites/vfx/vfx-woodchip-%d.png" % i)
+			if t != null:
+				_vfx_woodchip_texs.append(t)
+	return _vfx_woodchip_texs
+
+func _get_leaf_vfx_textures() -> Array[Texture2D]:
+	if _vfx_leaf_texs.is_empty():
+		for i in range(1, 5):
+			var t := GameState.load_crisp_tex("res://assets/sprites/vfx/vfx-leaf-%d.png" % i)
+			if t != null:
+				_vfx_leaf_texs.append(t)
+	return _vfx_leaf_texs
+
+func _spawn_fluttering_leaves(pos_xz: Vector2, leaf_col: Color, count: int = 8, start_h: float = 3.6, spread_r: float = 1.55) -> void:
+	var ltexs := _get_leaf_vfx_textures()
+	if ltexs.is_empty():
+		return
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	# Keep painted shading & ink crisp while tinting gently toward the tree's foliage hue
+	var tint_c := Color(1.0, 1.0, 1.0, 1.0).lerp(leaf_col.lightened(0.24), 0.52)
+	for i in range(count):
+		var sp := Sprite3D.new()
+		sp.texture = ltexs[randi() % ltexs.size()]
+		sp.centered = true
+		var sz_m := randf_range(0.24, 0.36)
+		sp.pixel_size = sz_m / 128.0
+		sp.shaded = true
+		sp.double_sided = true
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sp.modulate = tint_c
+		var sx := pos_xz.x + randf_range(-spread_r, spread_r)
+		var sy := gy + start_h + randf_range(-0.55, 0.65)
+		var sz := pos_xz.y + 0.35 + randf_range(-0.55, 0.85)
+		var start_p := Vector3(sx, sy, sz)
+		sp.position = start_p
+		var base_ang := randf_range(-35.0, 35.0)
+		sp.rotation_degrees = Vector3(-18.0, 0.0, base_ang)
+		add_child(sp)
+		var dur := randf_range(1.05, 1.55)
+		var sway_amp := randf_range(0.38, 0.78) * (1.0 if randf() < 0.5 else -1.0)
+		var sway_freq := randf_range(3.6, 5.4)
+		var phase := randf_range(0.0, TAU)
+		var drift_x := randf_range(-0.55, 0.55)
+		var drift_z := randf_range(0.15, 0.65)
+		var fall_dist := maxf(1.2, (sy - gy) - randf_range(0.15, 0.45))
+		var tw := create_tween()
+		tw.tween_method(func(u: float):
+			if not is_instance_valid(sp):
+				return
+			var wave := sin(u * sway_freq + phase)
+			sp.position = Vector3(
+				start_p.x + drift_x * u + wave * sway_amp * (1.0 - u * 0.35),
+				start_p.y - fall_dist * pow(u, 0.88),
+				start_p.z + drift_z * u
+			)
+			sp.rotation_degrees = Vector3(-18.0, 0.0, base_ang + wave * 34.0)
+			if u > 0.72:
+				sp.modulate.a = clampf(1.0 - (u - 0.72) / 0.28, 0.0, 1.0)
+		, 0.0, 1.0, dur)
+		tw.tween_callback(func():
+			if is_instance_valid(sp):
+				sp.queue_free()
+		)
+
 func _play_tree_shake_fx(tid: String, pos_xz: Vector2, leaf_col: Color) -> void:
 	# 1. Snappy decaying spring wobble on the 3D tree canopy sprite!
 	var sp: Sprite3D = _tree_sprites.get(tid, null)
@@ -5040,56 +5111,8 @@ func _play_tree_shake_fx(tid: String, pos_xz: Vector2, leaf_col: Color) -> void:
 		tw.tween_property(sp, "rotation_degrees", Vector3(base_rx, base_ry, -1.3), 0.07).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(sp, "rotation_degrees", Vector3(base_rx, base_ry, 0.0), 0.08).set_trans(Tween.TRANS_SINE)
 
-	# 2. Shower of organic hand-shaped falling 3D leaves/petals from the canopy!
-	var limg := Image.create(24, 24, false, Image.FORMAT_RGBA8)
-	limg.fill(Color(0, 0, 0, 0))
-	var hi_c := leaf_col.lightened(0.18)
-	var lo_c := leaf_col.darkened(0.22)
-	var edge_c := leaf_col.darkened(0.45)
-	for ly in range(24):
-		for lx in range(24):
-			var dx := (float(lx) - 12.0) / 9.0
-			var dy := (float(ly) - 12.0) / 9.0
-			var u := (dx + dy) * 0.72
-			var v := (dx - dy) * 0.72
-			var d := u * u * 0.80 + v * v * 2.5
-			if d <= 0.85:
-				var col := edge_c if d > 0.65 else (hi_c if (lx + ly < 23) else lo_c)
-				limg.set_pixel(lx, ly, col)
-	var leaf_tex := ImageTexture.create_from_image(limg)
-	var leaf_mesh := QuadMesh.new()
-	leaf_mesh.size = Vector2(0.32, 0.32)
-	var lmat := StandardMaterial3D.new()
-	lmat.albedo_texture = leaf_tex
-	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lmat.alpha_scissor_threshold = 0.35
-	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	leaf_mesh.material = lmat
-
-	var leaves := CPUParticles3D.new()
-	leaves.position = Vector3(pos_xz.x, _sample_ground_y(pos_xz.x, pos_xz.y) + 3.8, pos_xz.y + 0.3)
-	leaves.amount = 14
-	leaves.lifetime = 1.20
-	leaves.one_shot = true
-	leaves.explosiveness = 0.68
-	leaves.mesh = leaf_mesh
-	leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	leaves.emission_sphere_radius = 1.65
-	leaves.direction = Vector3(0.0, -0.35, 0.25)
-	leaves.spread = 85.0
-	leaves.initial_velocity_min = 0.75
-	leaves.initial_velocity_max = 1.75
-	leaves.gravity = Vector3(0.0, -2.2, 0.0)
-	leaves.scale_amount_min = 0.65
-	leaves.scale_amount_max = 1.15
-	add_child(leaves)
-	leaves.emitting = true
-	get_tree().create_timer(1.6).timeout.connect(func():
-		if is_instance_valid(leaves):
-			leaves.queue_free()
-	)
+	# 2. Shower of crisp hand-painted storybook leaves fluttering lazily from the canopy!
+	_spawn_fluttering_leaves(pos_xz, leaf_col, 10, 3.6, 1.55)
 
 func _on_wild_grass_encounter() -> void:
 	if GameState.party.is_empty():
@@ -7223,41 +7246,59 @@ func _play_wood_chop_fx(tr: Dictionary) -> void:
 		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, -hit_dir * 2.1), 0.06).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(sp, "rotation_degrees", brot, 0.07).set_trans(Tween.TRANS_SINE)
 
-	# 2. Slim tumbling 3D Wood Splinters right at axe impact height!
-	var chip_col: Color = def.get("chip_col", Color(0.76, 0.56, 0.32)).darkened(0.10)
-	var chips := CPUParticles3D.new()
-	var dir_to_p := (Vector3(player.global_position.x - pos_xz.x, 0.0, player.global_position.z - pos_xz.y)).normalized()
-	chips.position = Vector3(pos_xz.x, gy + 1.05, pos_xz.y) + dir_to_p * 0.42
-	chips.amount = 8
-	chips.lifetime = 0.52
-	chips.one_shot = true
-	chips.explosiveness = 0.94
-	chips.direction = Vector3(dir_to_p.x * 0.65, 0.90, dir_to_p.z * 0.65).normalized()
-	chips.spread = 54.0
-	chips.initial_velocity_min = 1.4
-	chips.initial_velocity_max = 2.8
-	chips.gravity = Vector3(0.0, -9.2, 0.0)
-	chips.angle_min = -180.0
-	chips.angle_max = 180.0
-	chips.angular_velocity_min = -260.0
-	chips.angular_velocity_max = 260.0
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.16, 0.042, 0.036)
-	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = chip_col
-	cmat.roughness = 0.85
-	if str(def["id"]) == "ancient_aetherwood":
-		cmat.emission_enabled = true
-		cmat.emission = chip_col
-		cmat.emission_energy_multiplier = 1.2
-	bm.material = cmat
-	chips.mesh = bm
-	add_child(chips)
-	chips.emitting = true
-	get_tree().create_timer(0.85).timeout.connect(func():
-		if is_instance_valid(chips):
-			chips.queue_free()
-	)
+	# 2. Crisp Hand-Painted Storybook Woodchips, Bark Shavings & Splinters arcing out from the axe bite!
+	var chip_texs := _get_woodchip_textures()
+	var chip_col: Color = def.get("chip_col", Color(0.76, 0.56, 0.32))
+	var is_aether := (str(def.get("id", "")) == "ancient_aetherwood")
+	var chip_tint := chip_col.lightened(0.20) if is_aether else Color(1.0, 1.0, 1.0, 1.0).lerp(chip_col.lightened(0.18), 0.34)
+	var dir_to_p := (Vector3(player.global_position.x - pos_xz.x, 0.0, player.global_position.z - pos_xz.y))
+	if dir_to_p.length_squared() < 0.01:
+		dir_to_p = Vector3(-1.0, 0.0, 0.4)
+	dir_to_p = dir_to_p.normalized()
+	var origin := Vector3(pos_xz.x, gy + 1.06, pos_xz.y) + dir_to_p * 0.38
+	if not chip_texs.is_empty():
+		var chip_cnt := 6
+		for ci in range(chip_cnt):
+			var csp := Sprite3D.new()
+			csp.texture = chip_texs[randi() % chip_texs.size()]
+			csp.centered = true
+			var sz_m := randf_range(0.18, 0.28)
+			csp.pixel_size = sz_m / 128.0
+			csp.shaded = not is_aether
+			csp.double_sided = true
+			csp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			csp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			csp.modulate = chip_tint
+			csp.position = origin + Vector3(randf_range(-0.10, 0.10), randf_range(-0.08, 0.12), randf_range(0.04, 0.14))
+			var start_p := csp.position
+			var start_ang := randf_range(-180.0, 180.0)
+			var spin_vel := randf_range(260.0, 520.0) * (1.0 if randf() < 0.5 else -1.0)
+			csp.rotation_degrees = Vector3(-18.0, 0.0, start_ang)
+			add_child(csp)
+			# Fan outward away from the trunk cut in a snappy parabolic arc!
+			var fan_ang := randf_range(-0.95, 0.95)
+			var vx_dir := dir_to_p.rotated(Vector3.UP, fan_ang)
+			var h_spd := randf_range(1.15, 2.35)
+			var vel := Vector3(vx_dir.x * h_spd, randf_range(1.85, 3.15), vx_dir.z * h_spd + 0.35)
+			var dur := randf_range(0.46, 0.62)
+			var ctw := create_tween()
+			ctw.tween_method(func(t_s: float):
+				if not is_instance_valid(csp):
+					return
+				var np := start_p + vel * t_s + Vector3(0.0, -5.4 * t_s * t_s, 0.0)
+				np.y = maxf(gy + 0.08, np.y)
+				csp.position = np
+				csp.rotation_degrees = Vector3(-18.0, 0.0, start_ang + spin_vel * t_s)
+				var u := t_s / dur
+				if u > 0.68:
+					csp.modulate.a = clampf(1.0 - (u - 0.68) / 0.32, 0.0, 1.0)
+			, 0.0, dur, dur)
+			ctw.tween_callback(func():
+				if is_instance_valid(csp):
+					csp.queue_free()
+			)
+	# 3. A couple of gentle hand-painted leaves shaken loose from the canopy on each chop!
+	_spawn_fluttering_leaves(pos_xz, def.get("leaf_col", Color(0.44, 0.74, 0.30)), 2, 3.3, 1.25)
 
 func _fell_timber_tree(tr: Dictionary, cache_item_name: String = "") -> void:
 	var def: Dictionary = tr["def"]
