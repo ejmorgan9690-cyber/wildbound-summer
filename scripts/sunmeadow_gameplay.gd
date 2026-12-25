@@ -10476,7 +10476,7 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 	# Collect active predator positions (Bears, active Nocturnal Wolves & Boars) so Deer & Rabbits naturally bolt away!
 	var predator_positions: Array[Dictionary] = []
 	for pf in _woodland_fauna:
-		if str(pf.get("state", "")) == "hunted":
+		if str(pf.get("state", "")) in ["hunted", "dying"]:
 			continue
 		var psp := str(pf.get("species", ""))
 		if bool(pf.get("nocturnal", false)) and not is_night_now:
@@ -10496,6 +10496,13 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 				inter_hid["pos_xz"] = Vector2(9999.0, 9999.0)
 				inter_hid["walk_xz"] = Vector2(9999.0, 9999.0)
 			continue
+		# While an animal is playing its post-impact fall-over & fade animation, keep it visible & non-clickable!
+		if str(f.get("state", "")) == "dying":
+			if f.has("interactable"):
+				var inter_d: Dictionary = f["interactable"]
+				inter_d["pos_xz"] = Vector2(9999.0, 9999.0)
+				inter_d["walk_xz"] = Vector2(9999.0, 9999.0)
+			continue
 		# Handle hunted wildlife respawn cooldown cleanly — ALWAYS respawn at a FRESH random spot across the route!
 		if str(f.get("state", "")) == "hunted":
 			var rt := float(f.get("respawn_t", 0.0)) - delta
@@ -10510,7 +10517,7 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 				if str(f.get("species", "")) == "deer":
 					var any_ghost := false
 					for other_f in _woodland_fauna:
-						if other_f != f and str(other_f.get("variant", "")) == "ghost_stag" and str(other_f.get("state", "")) != "hunted":
+						if other_f != f and str(other_f.get("variant", "")) == "ghost_stag" and not (str(other_f.get("state", "")) in ["hunted", "dying"]):
 							any_ghost = true
 							break
 					var was_ghost := (str(f.get("variant", "")) == "ghost_stag")
@@ -11786,7 +11793,7 @@ func _try_hunt_woodland_fauna(fauna_id: String) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	var f := _find_fauna_by_id(fauna_id)
-	if f.is_empty() or str(f.get("state", "")) == "hunted":
+	if f.is_empty() or str(f.get("state", "")) in ["hunted", "dying"] or bool(f.get("arrow_in_flight", false)):
 		return
 	var prey_id := _get_fauna_prey_id(f)
 	var pmeta: Dictionary = GameState.HUNTING_PREY_DB.get(prey_id, {})
@@ -11862,7 +11869,7 @@ func _pick_random_route_fauna_spot(fallback_xz: Vector2, avoid_player_xz: Vector
 		# Avoid overlapping another animal's current spot or cabin doors
 		var too_close := false
 		for other_f in _woodland_fauna:
-			if str(other_f.get("state", "")) != "hunted":
+			if not (str(other_f.get("state", "")) in ["hunted", "dying"]):
 				var oxz: Vector2 = other_f.get("pos", Vector2.ZERO)
 				if cand.distance_to(oxz) < 5.0:
 					too_close = true
@@ -11894,7 +11901,7 @@ func _update_hunting_aim_watch(delta: float) -> void:
 			_on_hunting_aim_cancelled()
 			return
 		var p_xz_a := Vector2(player.global_position.x, player.global_position.z)
-		if p_xz_a.distance_to(_hunting_aim_origin_xz) > 0.95 or _hunting_target_fauna.is_empty() or str(_hunting_target_fauna.get("state", "")) == "hunted":
+		if p_xz_a.distance_to(_hunting_aim_origin_xz) > 0.95 or _hunting_target_fauna.is_empty() or str(_hunting_target_fauna.get("state", "")) in ["hunted", "dying"]:
 			_on_hunting_aim_cancelled()
 			return
 		var f_xz_a: Vector2 = _hunting_target_fauna.get("pos", Vector2.ZERO)
@@ -11918,7 +11925,7 @@ func _update_hunting_aim_watch(delta: float) -> void:
 	if hud._battle_active or p_xz.distance_to(_hunting_aim_origin_xz) > 1.15:
 		hud.close_hunting_aim_bar(true)
 		return
-	if _hunting_target_fauna.is_empty() or str(_hunting_target_fauna.get("state", "")) == "hunted":
+	if _hunting_target_fauna.is_empty() or str(_hunting_target_fauna.get("state", "")) in ["hunted", "dying"]:
 		hud.close_hunting_aim_bar(true)
 		return
 	var max_r := GameState.get_effective_bow_range(str(_hunting_target_fauna.get("species", ""))) + 2.5
@@ -11937,7 +11944,55 @@ func _update_hunting_aim_watch(delta: float) -> void:
 		player._hero_model._bow_aim_target = Vector3(f_xz.x, _sample_ground_y(f_xz.x, f_xz.y) + 0.60, f_xz.y)
 	_position_hunting_aim_bar_under_player()
 
-func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool, did_hit: bool = true, arrow_id: String = "") -> void:
+func _get_fauna_hit_height(f: Dictionary) -> float:
+	var sp := str(f.get("species", "deer"))
+	if sp == "rabbit":
+		return 0.28
+	elif sp == "boar":
+		return 0.46
+	elif sp == "wolf":
+		return 0.54
+	elif sp == "bear":
+		return 0.84
+	elif str(f.get("variant", "")) == "ghost_stag":
+		return 0.82
+	return 0.68
+
+func _spawn_arrow_impact_burst(pos: Vector3, is_crit: bool) -> void:
+	var burst := Node3D.new()
+	burst.position = pos
+	add_child(burst)
+	var col := Color(1.0, 0.88, 0.36, 0.96) if is_crit else Color(1.0, 0.96, 0.84, 0.90)
+	var count := 7 if is_crit else 4
+	var tw := create_tween()
+	for i in range(count):
+		var m := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.065 if is_crit else 0.048
+		sm.height = sm.radius * 2.0
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 1.6 if is_crit else 0.9
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.mesh = sm
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		burst.add_child(m)
+		var ang := (TAU / float(count)) * float(i) + randf_range(-0.25, 0.25)
+		var dist := randf_range(0.32, 0.62) if is_crit else randf_range(0.22, 0.42)
+		var tgt := Vector3(cos(ang) * dist, randf_range(0.10, 0.36), sin(ang) * dist)
+		tw.parallel().tween_property(m, "position", tgt, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(m, "scale", Vector3.ONE * 0.1, 0.22)
+		tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.22)
+	tw.tween_callback(func():
+		if is_instance_valid(burst):
+			burst.queue_free()
+	)
+
+func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool, did_hit: bool = true, arrow_id: String = "", track_holder: Node3D = null, hit_h: float = 0.58, on_impact: Callable = Callable()) -> void:
 	var aid := arrow_id
 	if aid.is_empty():
 		var cur_a := GameState.get_active_arrow()
@@ -11959,7 +12014,7 @@ func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool, 
 			sp.alpha_scissor_threshold = 0.25
 			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			sp.modulate = Color(1.18, 1.12, 0.85, 1.0) if is_crit else Color(1.0, 1.0, 1.0, 1.0)
-			# arrow-*.png points +X right; rotate -90 deg around Y so +X points along -Z (Node3D.look_at forward!)
+			# arrow-*.png points +X right; rotate +90 deg around Y so +X points along -Z (Node3D.look_at forward!)
 			sp.rotation_degrees = Vector3(0.0, 90.0, rot_z_deg)
 			arrow_root.add_child(sp)
 	add_child(arrow_root)
@@ -11976,33 +12031,49 @@ func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool, 
 		dest = Vector3(miss_p.x, _sample_ground_y(miss_p.x, miss_p.z) + 0.18, miss_p.z)
 	arrow_root.global_position = from_pos
 	arrow_root.look_at(dest, Vector3.UP)
-	var flight_s := clampf(from_pos.distance_to(dest) / 36.0, 0.14, 0.34)
-	var mid_p := from_pos.lerp(dest, 0.5) + Vector3(0.0, clampf(from_pos.distance_to(dest) * 0.06, 0.25, 0.85), 0.0)
+	var flight_s := clampf(from_pos.distance_to(dest) / 26.0, 0.16, 0.36)
+	var arc_h := clampf(from_pos.distance_to(dest) * 0.055, 0.22, 0.78)
 	var tw := create_tween()
 	tw.tween_method(func(u: float):
 		if not is_instance_valid(arrow_root):
 			return
-		var p1 := from_pos.lerp(mid_p, u)
-		var p2 := mid_p.lerp(dest, u)
+		var live_dest := dest
+		if did_hit and track_holder != null and is_instance_valid(track_holder):
+			live_dest = track_holder.global_position + Vector3(0.0, hit_h, 0.0)
+		var live_mid := from_pos.lerp(live_dest, 0.5) + Vector3(0.0, arc_h, 0.0)
+		var p1 := from_pos.lerp(live_mid, u)
+		var p2 := live_mid.lerp(live_dest, u)
 		var cur := p1.lerp(p2, u)
 		var next_u := minf(1.0, u + 0.04)
-		var np := from_pos.lerp(mid_p, next_u).lerp(mid_p.lerp(dest, next_u), next_u)
+		var np := from_pos.lerp(live_mid, next_u).lerp(live_mid.lerp(live_dest, next_u), next_u)
 		arrow_root.global_position = cur
 		if cur.distance_squared_to(np) > 0.0001:
 			arrow_root.look_at(np, Vector3.UP)
 	, 0.0, 1.0, flight_s)
-	if not did_hit:
-		# Quiver briefly stuck in the grass then clean up!
-		tw.tween_interval(2.6)
-	tw.tween_callback(func():
-		if is_instance_valid(arrow_root):
-			arrow_root.queue_free()
-	)
+	if did_hit:
+		tw.tween_callback(func():
+			if on_impact.is_valid():
+				on_impact.call(arrow_root)
+			else:
+				if is_instance_valid(arrow_root):
+					arrow_root.queue_free()
+		)
+	else:
+		# Trigger miss reaction right as the arrow lands past the animal, then leave arrow quivering briefly in grass!
+		tw.tween_callback(func():
+			if on_impact.is_valid():
+				on_impact.call(arrow_root)
+		)
+		tw.tween_interval(2.4)
+		tw.tween_callback(func():
+			if is_instance_valid(arrow_root):
+				arrow_root.queue_free()
+		)
 
 func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 	_hunting_target_fauna = {}
 	var f := _find_fauna_by_id(prey_uid)
-	if f.is_empty() or str(f.get("state", "")) == "hunted":
+	if f.is_empty() or str(f.get("state", "")) in ["hunted", "dying"] or bool(f.get("arrow_in_flight", false)):
 		if player != null and is_instance_valid(player) and player.has_method("set_bow_aim_stance"):
 			player.set_bow_aim_stance(false)
 		return
@@ -12014,96 +12085,139 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 			player.set_bow_aim_stance(false)
 		hud.show_toast(str(res.get("msg", "Shot failed.")))
 		return
-	var p_pos := player.global_position + Vector3(0.0, 1.15, 0.0)
+	var p_pos := player.global_position + Vector3(0.0, 1.28, 0.0)
 	var f_xz: Vector2 = f["pos"]
-	var t_pos := Vector3(f_xz.x, _sample_ground_y(f_xz.x, f_xz.y) + 0.58, f_xz.y)
+	var hit_h := _get_fauna_hit_height(f)
+	var t_pos := Vector3(f_xz.x, _sample_ground_y(f_xz.x, f_xz.y) + hit_h, f_xz.y)
 	var did_hit := bool(res.get("hit", false))
 	var is_crit := bool(res.get("crit", false))
+	var holder: Node3D = f.get("node", null)
 	if player != null and is_instance_valid(player) and player.has_method("trigger_bow_release_anim"):
 		player.trigger_bow_release_anim()
 	AudioManager.bow_release(is_crit)
-	_spawn_hunting_arrow_fx(p_pos, t_pos, is_crit, did_hit, str(res.get("arrow_id", "")))
+	f["arrow_in_flight"] = true
 
-	if not did_hit:
-		var pct_n := int(res.get("hit_chance_pct", 66))
-		if GameState.HUNTING_USE_TIMING_BAR:
-			hud.show_toast("Missed! Arrow flew wide — %s bolted! (Release in the green or gold zone!)" % str(res["prey_name"]))
-		else:
-			hud.show_toast("Missed %s (%d%% accuracy) — arrow flew wide! Chase it down & shoot again!" % [str(res["prey_name"]), pct_n])
-		f["flee_cd"] = 0.0
-		var esc := _pick_safe_fauna_target(f_xz, f["home"], 22.0, Vector2(player.global_position.x, player.global_position.z))
-		f["state"] = "flee"
-		_fauna_set_path(f, esc, Vector2(player.global_position.x, player.global_position.z))
-		f["home"] = esc
-		f["timer"] = 4.6
-		return
-
-	AudioManager.arrow_hit(is_crit)
-	var dmg := int(res["damage"])
-	var rem_hp := int(f.get("hunt_hp", 20)) - dmg
-	f["hunt_hp"] = rem_hp
-	_update_fauna_hp_bar(f)
-	if rem_hp <= 0:
-		f["state"] = "hunted"
-		f["respawn_t"] = 150.0 if str(f.get("variant", "")) == "ghost_stag" else 55.0
-		_update_fauna_hp_bar(f)
-		var drop_xz := _find_safe_loot_drop_xz(f_xz)
-		var rolled_loot := GameState.roll_hunting_prey_loot(prey_id, is_crit, str(res.get("arrow_id", "")))
-		var holder: Node3D = f.get("node", null)
-		var sp_node: Sprite3D = f.get("sprite", null)
-		# Smooth all-ages fall-over & fade animation before dropping the clickable RPG Loot Bag!
-		if holder != null and is_instance_valid(holder):
-			var orig_rot := holder.rotation_degrees
-			var ftw := create_tween()
-			ftw.tween_property(holder, "rotation_degrees:z", 78.0, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			if sp_node != null and is_instance_valid(sp_node):
-				ftw.parallel().tween_property(sp_node, "modulate:a", 0.0, 0.48)
-			ftw.tween_callback(func():
-				if is_instance_valid(holder):
-					holder.visible = false
-					holder.rotation_degrees = orig_rot
-				if sp_node != null and is_instance_valid(sp_node):
-					sp_node.modulate.a = 1.0
-				_spawn_hunting_loot_bag(drop_xz, rolled_loot)
-			)
-		else:
-			_spawn_hunting_loot_bag(drop_xz, rolled_loot)
-		var crit_tag := "★ BULLSEYE! " if is_crit else ""
-		hud.show_toast("%s%s went down! Walk over and click the Loot Bag on the ground to harvest!" % [crit_tag, str(rolled_loot["prey_name"])])
-	else:
-		var defl_note := " (Need higher-tier arrows to pierce hide!)" if bool(res.get("deflected", false)) else ""
-		var sp_now := str(f.get("species", ""))
-		var p_xz_now := Vector2(player.global_position.x, player.global_position.z)
-		var shot_dist := p_xz_now.distance_to(f_xz)
-		# Predators (Boar, Wolf, Bear) can turn & CHARGE when wounded — closer shots trigger charges much more often!
-		var is_pred := sp_now in ["boar", "wolf", "bear"]
-		var charge_odds := 0.0
-		if is_pred:
-			if shot_dist <= 11.5:
-				charge_odds = 0.92
-			elif shot_dist <= 16.5:
-				charge_odds = 0.55 if (sp_now == "bear" or sp_now == "boar") else 0.45
+	var on_impact := func(arrow_node: Node3D):
+		f["arrow_in_flight"] = false
+		if str(f.get("state", "")) in ["hunted", "dying"]:
+			if did_hit and is_instance_valid(arrow_node):
+				arrow_node.queue_free()
+			return
+		var live_xz: Vector2 = f.get("pos", f_xz)
+		var p_xz_now := Vector2(player.global_position.x, player.global_position.z) if (player != null and is_instance_valid(player)) else Vector2(p_pos.x, p_pos.z)
+		if not did_hit:
+			var pct_n := int(res.get("hit_chance_pct", 66))
+			if GameState.HUNTING_USE_TIMING_BAR:
+				hud.show_toast("Missed! Arrow flew wide — %s bolted! (Release in the green or gold zone!)" % str(res["prey_name"]))
 			else:
-				charge_odds = 0.18
-		if is_pred and (str(f.get("state", "")) == "charge" or randf() < charge_odds):
-			f["state"] = "charge"
-			f["charge_timer"] = 8.0
-			f["attack_cd"] = maxf(0.22, float(f.get("attack_cd", 0.0)))
-			f["track_dist"] = 0.0
-			_spawn_hunting_track_print(f_xz, (p_xz_now - f_xz).normalized(), sp_now)
-			_update_fauna_hp_bar(f)
-			AudioManager.encounter()
-			hud.show_toast("Hit %s for %d dmg (%d HP left)%s — IT'S CHARGING! Run back or shoot!" % [str(res["prey_name"]), dmg, rem_hp, defl_note])
-		else:
-			hud.show_toast("Hit %s for %d dmg (%d HP left)%s — follow its tracks!" % [str(res["prey_name"]), dmg, rem_hp, defl_note])
-			var esc2 := _pick_safe_fauna_target(f_xz, f["home"], 20.0, p_xz_now)
+				hud.show_toast("Missed %s (%d%% accuracy) — arrow flew wide! Chase it down & shoot again!" % [str(res["prey_name"]), pct_n])
+			f["flee_cd"] = 0.0
+			var esc := _pick_safe_fauna_target(live_xz, f["home"], 22.0, p_xz_now)
 			f["state"] = "flee"
-			f["track_dist"] = 0.0
-			_spawn_hunting_track_print(f_xz, (esc2 - f_xz).normalized(), sp_now)
-			_fauna_set_path(f, esc2, p_xz_now)
-			f["home"] = esc2
-			f["timer"] = 4.5
+			_fauna_set_path(f, esc, p_xz_now)
+			f["home"] = esc
+			f["timer"] = 4.6
+			return
+
+		# EXACT ARROW IMPACT MOMENT: play strike SFX, spark burst, hit-flash, THEN fall/flee!
+		AudioManager.arrow_hit(is_crit)
+		var impact_pt := (holder.global_position + Vector3(0.0, hit_h, 0.0)) if (holder != null and is_instance_valid(holder)) else Vector3(live_xz.x, _sample_ground_y(live_xz.x, live_xz.y) + hit_h, live_xz.y)
+		_spawn_arrow_impact_burst(impact_pt, is_crit)
+		var sp_node: Sprite3D = f.get("sprite", null)
+		var orig_mod := sp_node.modulate if (sp_node != null and is_instance_valid(sp_node)) else Color.WHITE
+		if sp_node != null and is_instance_valid(sp_node):
+			sp_node.modulate = Color(1.65, 1.45, 1.15, 1.0) if is_crit else Color(1.42, 1.32, 1.20, 1.0)
+
+		var dmg := int(res["damage"])
+		var rem_hp := int(f.get("hunt_hp", 20)) - dmg
+		f["hunt_hp"] = rem_hp
+		_update_fauna_hp_bar(f)
+		if rem_hp <= 0:
+			# Keep animal VISIBLE in "dying" state while arrow sticks briefly, animal tips over & fades, THEN drop loot!
+			f["state"] = "dying"
 			_update_fauna_hp_bar(f)
+			var drop_xz := _find_safe_loot_drop_xz(live_xz)
+			var rolled_loot := GameState.roll_hunting_prey_loot(prey_id, is_crit, str(res.get("arrow_id", "")))
+			var crit_tag := "★ BULLSEYE! " if is_crit else ""
+			hud.show_toast("%s%s went down! Walk over and click the Loot Bag on the ground to harvest!" % [crit_tag, str(rolled_loot["prey_name"])])
+			if holder != null and is_instance_valid(holder):
+				var orig_rot := holder.rotation_degrees
+				var ftw := create_tween()
+				# Brief 0.08s hit-stop flash so the player clearly sees the arrow stuck in the animal!
+				ftw.tween_interval(0.08)
+				if sp_node != null and is_instance_valid(sp_node):
+					ftw.tween_property(sp_node, "modulate", orig_mod, 0.08)
+				ftw.tween_property(holder, "rotation_degrees:z", 78.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				if sp_node != null and is_instance_valid(sp_node):
+					ftw.parallel().tween_property(sp_node, "modulate:a", 0.0, 0.36)
+				if is_instance_valid(arrow_node):
+					for ch in arrow_node.get_children():
+						if ch is Sprite3D:
+							ftw.parallel().tween_property(ch, "modulate:a", 0.0, 0.32)
+				ftw.tween_callback(func():
+					if is_instance_valid(arrow_node):
+						arrow_node.queue_free()
+					if is_instance_valid(holder):
+						holder.visible = false
+						holder.rotation_degrees = orig_rot
+					if sp_node != null and is_instance_valid(sp_node):
+						sp_node.modulate = Color(orig_mod.r, orig_mod.g, orig_mod.b, 1.0)
+					f["state"] = "hunted"
+					f["respawn_t"] = 150.0 if str(f.get("variant", "")) == "ghost_stag" else 55.0
+					_spawn_hunting_loot_bag(drop_xz, rolled_loot)
+				)
+			else:
+				if is_instance_valid(arrow_node):
+					arrow_node.queue_free()
+				f["state"] = "hunted"
+				f["respawn_t"] = 150.0 if str(f.get("variant", "")) == "ghost_stag" else 55.0
+				_spawn_hunting_loot_bag(drop_xz, rolled_loot)
+		else:
+			if sp_node != null and is_instance_valid(sp_node):
+				var htw := create_tween()
+				htw.tween_interval(0.09)
+				htw.tween_property(sp_node, "modulate", orig_mod, 0.12)
+			if is_instance_valid(arrow_node):
+				var atw := create_tween()
+				atw.tween_interval(0.14)
+				atw.tween_callback(func():
+					if is_instance_valid(arrow_node):
+						arrow_node.queue_free()
+				)
+			var defl_note := " (Need higher-tier arrows to pierce hide!)" if bool(res.get("deflected", false)) else ""
+			var sp_now := str(f.get("species", ""))
+			var shot_dist := p_xz_now.distance_to(live_xz)
+			# Predators (Boar, Wolf, Bear) can turn & CHARGE when wounded — closer shots trigger charges much more often!
+			var is_pred := sp_now in ["boar", "wolf", "bear"]
+			var charge_odds := 0.0
+			if is_pred:
+				if shot_dist <= 11.5:
+					charge_odds = 0.92
+				elif shot_dist <= 16.5:
+					charge_odds = 0.55 if (sp_now == "bear" or sp_now == "boar") else 0.45
+				else:
+					charge_odds = 0.18
+			if is_pred and (str(f.get("state", "")) == "charge" or randf() < charge_odds):
+				f["state"] = "charge"
+				f["charge_timer"] = 8.0
+				f["attack_cd"] = maxf(0.22, float(f.get("attack_cd", 0.0)))
+				f["track_dist"] = 0.0
+				_spawn_hunting_track_print(live_xz, (p_xz_now - live_xz).normalized(), sp_now)
+				_update_fauna_hp_bar(f)
+				AudioManager.encounter()
+				hud.show_toast("Hit %s for %d dmg (%d HP left)%s — IT'S CHARGING! Run back or shoot!" % [str(res["prey_name"]), dmg, rem_hp, defl_note])
+			else:
+				hud.show_toast("Hit %s for %d dmg (%d HP left)%s — follow its tracks!" % [str(res["prey_name"]), dmg, rem_hp, defl_note])
+				var esc2 := _pick_safe_fauna_target(live_xz, f["home"], 20.0, p_xz_now)
+				f["state"] = "flee"
+				f["track_dist"] = 0.0
+				_spawn_hunting_track_print(live_xz, (esc2 - live_xz).normalized(), sp_now)
+				_fauna_set_path(f, esc2, p_xz_now)
+				f["home"] = esc2
+				f["timer"] = 4.5
+				_update_fauna_hp_bar(f)
+
+	_spawn_hunting_arrow_fx(p_pos, t_pos, is_crit, did_hit, str(res.get("arrow_id", "")), holder, hit_h, on_impact)
 
 func _get_fauna_bar_height(f: Dictionary) -> float:
 	var sp := str(f.get("species", "deer"))
@@ -12182,7 +12296,7 @@ func _update_fauna_hp_bar(f: Dictionary) -> void:
 	var max_hp := maxi(1, int(f.get("max_hp", 20)))
 	var cur_hp := int(f.get("hunt_hp", max_hp))
 	var st := str(f.get("state", ""))
-	var should_show := (st != "hunted") and (cur_hp > 0) and (cur_hp < max_hp or st == "charge")
+	var should_show := not (st in ["hunted", "dying"]) and (cur_hp > 0) and (cur_hp < max_hp or st == "charge")
 	if not should_show:
 		if f.has("hp_bar_root") and is_instance_valid(f["hp_bar_root"]):
 			(f["hp_bar_root"] as Node3D).visible = false
