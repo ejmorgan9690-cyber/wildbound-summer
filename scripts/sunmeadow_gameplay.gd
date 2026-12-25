@@ -4487,6 +4487,64 @@ func _on_player_interact(target: Dictionary) -> void:
 				hud.show_toast("Chapter 1 Trail Lead Complete! (+3 Aether Prisms) Train your Wildkin & explore Routes 1, 2 & 3!")
 				return
 
+			# Hunting Skill Unlock Quest — Huntsman Dain's Trial (NE Hunters' Camp in Whispering Timberland!)
+			if str(nd["id"]) == "camp_prospector_dain":
+				var d_stg := int(GameState.flags.get("dain_hunt_stage", 0))
+				if d_stg == 0:
+					hud.play_cutscene("dain_hunt_intro", func():
+						if GameState.get_item_qty("ashwood_shortbow") <= 0:
+							GameState.add_item("ashwood_shortbow", 1)
+						if GameState.get_item_qty("flint_arrows") < 25:
+							GameState.add_item("flint_arrows", 25 - GameState.get_item_qty("flint_arrows"))
+						if GameState.tool_belt.size() > 4:
+							GameState.tool_belt[4] = "ashwood_shortbow"
+						GameState.active_tool_id = "ashwood_shortbow"
+						GameState.active_arrow_id = "flint_arrows"
+						GameState.flags["dain_hunt_stage"] = 1
+						GameState.save_game()
+						GameState.state_changed.emit()
+						hud.show_toast("Borrowed Dain's Ashwood Shortbow & 25 Flint Arrows! Hunt 1 Meadow Rabbit and bring back its Rabbit Pelt!")
+					)
+					return
+				elif d_stg == 2:
+					hud.play_cutscene("dain_hunt_complete", func():
+						if GameState.get_item_qty("rabbit_pelt") > 0:
+							GameState.consume_item("rabbit_pelt", 1)
+						if GameState.get_item_qty("ashwood_shortbow") <= 0:
+							GameState.add_item("ashwood_shortbow", 1)
+						GameState.add_item("flint_arrows", 15)
+						if GameState.tool_belt.size() > 4 and GameState.tool_belt[4].is_empty():
+							GameState.tool_belt[4] = "ashwood_shortbow"
+						if GameState.active_tool_id.is_empty():
+							GameState.active_tool_id = "ashwood_shortbow"
+						if GameState.active_arrow_id.is_empty():
+							GameState.active_arrow_id = "flint_arrows"
+						GameState.flags["dain_hunt_stage"] = 3
+						GameState.flags["hunting_unlocked"] = true
+						if GameState.skills.has("hunting"):
+							GameState.skills["hunting"]["unlocked"] = true
+							GameState.skills["hunting"]["level"] = maxi(1, int(GameState.skills["hunting"].get("level", 1)))
+						GameState.save_game()
+						GameState.state_changed.emit()
+						hud.show_toast("HUNTING UNLOCKED! Huntsman Dain gifted you the Ashwood Shortbow (+15 Flint Arrows) — Hunting starts at Lv. 1!")
+					)
+					return
+				elif d_stg == 1:
+					var refill_note := ""
+					if GameState.get_item_qty("flint_arrows") <= 0:
+						GameState.add_item("flint_arrows", 15)
+						GameState.active_arrow_id = "flint_arrows"
+						GameState.save_game()
+						GameState.state_changed.emit()
+						refill_note = " Here — take 15 fresh Flint Arrows so you're not caught empty-handed!"
+					lines_arr = [
+						"Take my loaned Ashwood Shortbow out along the sunny glades, %s, and stalk down one Meadow Rabbit!%s" % [GameState.player_name, refill_note],
+						"Hold Ctrl or C to crouch and slip closer without spooking them — click the rabbit to draw and loose, then click the glowing Loot Bag on the ground to gather the Rabbit Pelt and bring it right back to me!",
+					]
+					_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
+					hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+					return
+
 			for ln in nd["lines"]:
 				lines_arr.append(str(ln))
 			var shop_type: String = str(nd.get("shop", ""))
@@ -11865,6 +11923,19 @@ func _try_hunt_woodland_fauna(fauna_id: String) -> void:
 	if arrow.is_empty():
 		hud.show_toast("Out of usable Hunting Arrows! Load arrows into your quiver from your Bag.")
 		return
+	var hu_unlocked := bool(GameState.skills.get("hunting", {}).get("unlocked", false))
+	var dain_stg := int(GameState.flags.get("dain_hunt_stage", 0))
+	if not hu_unlocked:
+		if dain_stg == 1:
+			if prey_id != "rabbit":
+				hud.show_toast("Hunt 1 Meadow Rabbit first and bring its Rabbit Pelt back to Huntsman Dain to unlock full Hunting!")
+				return
+		elif dain_stg == 2:
+			hud.show_toast("You already have the Rabbit Pelt — return to Huntsman Dain at the NE Hunters' Camp to unlock Hunting!")
+			return
+		else:
+			hud.show_toast("Visit Huntsman Dain at the NE Hunters' Camp in Whispering Timberland to unlock Hunting!")
+			return
 	var hu_lvl := int(GameState.skills.get("hunting", {}).get("level", 1))
 	var req_l := int(pmeta.get("min_level", 1))
 	if hu_lvl < req_l:
@@ -12854,8 +12925,11 @@ func _on_take_one_hunting_loot(bag_id: String, item_idx: int) -> void:
 	if not bool(res.get("ok", false)):
 		return
 	AudioManager.pickup()
-	var xp_str := " (+%d Hunting XP)" % int(res["xp"]) if int(res["xp"]) > 0 else ""
-	hud.show_toast("Took %s ×%d%s" % [str(res["item_name"]), int(res["qty"]), xp_str])
+	if bool(res.get("dain_advanced", false)):
+		hud.show_toast("Got the Rabbit Pelt! Bring it back to Huntsman Dain at the NE Hunters' Camp in Whispering Timberland!")
+	else:
+		var xp_str := " (+%d Hunting XP)" % int(res["xp"]) if int(res["xp"]) > 0 else ""
+		hud.show_toast("Took %s ×%d%s" % [str(res["item_name"]), int(res["qty"]), xp_str])
 	if bool(res.get("empty", false)):
 		_remove_hunting_loot_bag_at(idx)
 		hud.close_hunting_loot_modal()
@@ -12875,9 +12949,12 @@ func _on_collect_hunting_loot_bag(bag_id: String) -> void:
 	var aw := GameState.collect_hunting_loot_bag(bd["loot"])
 	AudioManager.pickup()
 	_remove_hunting_loot_bag_at(idx)
-	var crit_tag := "★ CLEAN CRITICAL LOOT! " if bool(bd["loot"].get("clean_crit", false)) else "Harvested "
-	var xp_note := "+%d Hunting XP • " % int(aw["xp"]) if int(aw["xp"]) > 0 else ""
-	hud.show_toast("%s%s (%s%s)" % [crit_tag, str(aw["prey_name"]), xp_note, str(aw["loot_txt"])])
+	if bool(aw.get("dain_advanced", false)):
+		hud.show_toast("Got the Rabbit Pelt! Bring it back to Huntsman Dain at the NE Hunters' Camp in Whispering Timberland!")
+	else:
+		var crit_tag := "★ CLEAN CRITICAL LOOT! " if bool(bd["loot"].get("clean_crit", false)) else "Harvested "
+		var xp_note := "+%d Hunting XP • " % int(aw["xp"]) if int(aw["xp"]) > 0 else ""
+		hud.show_toast("%s%s (%s%s)" % [crit_tag, str(aw["prey_name"]), xp_note, str(aw["loot_txt"])])
 
 func _on_place_trap_requested(trap_id: String, bait_id: String) -> void:
 	if player == null or not is_instance_valid(player):

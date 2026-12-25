@@ -1023,6 +1023,12 @@ func _spawn_r1_ne_encampment() -> void:
 		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(ao)
 
+		if str(nd["id"]) == "camp_prospector_dain":
+			_dain_holder = holder
+			_sync_dain_quest_marker()
+			if not GameState.state_changed.is_connected(_sync_dain_quest_marker):
+				GameState.state_changed.connect(_sync_dain_quest_marker)
+
 		var npc_dialog := {
 			"id": nd["id"],
 			"name": nd["name"],
@@ -2083,3 +2089,43 @@ func _spawn_r1_world_vignettes() -> void:
 				"climb_h": 0.0,
 				"phase": float(si) * 2.1,
 			})
+
+var _dain_holder: Node3D = null
+var _dain_quest_marker: Sprite3D = null
+var _dain_marker_base_y: float = 2.74
+
+func _exit_tree() -> void:
+	if GameState.state_changed.is_connected(_sync_dain_quest_marker):
+		GameState.state_changed.disconnect(_sync_dain_quest_marker)
+
+func _sync_dain_quest_marker() -> void:
+	if not is_inside_tree() or _dain_holder == null or not is_instance_valid(_dain_holder):
+		return
+	var mk := GameState.get_dain_quest_marker()
+	if mk.is_empty():
+		if _dain_quest_marker != null and is_instance_valid(_dain_quest_marker):
+			_dain_quest_marker.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		return
+	if _dain_quest_marker == null or not is_instance_valid(_dain_quest_marker):
+		_dain_quest_marker = Sprite3D.new()
+		_dain_quest_marker.name = "DainHuntQuestMarker"
+		_dain_quest_marker.centered = true
+		_dain_quest_marker.pixel_size = 0.0115
+		_dain_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_dain_quest_marker.shaded = false
+		_dain_quest_marker.no_depth_test = false
+		_dain_quest_marker.render_priority = 6
+		_dain_quest_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dain_quest_marker.position = Vector3(0.0, _dain_marker_base_y, 0.12)
+		_dain_holder.add_child(_dain_quest_marker)
+	_dain_quest_marker.texture = tex
+	_dain_quest_marker.visible = true
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if _dain_quest_marker != null and is_instance_valid(_dain_quest_marker) and _dain_quest_marker.visible:
+		var t := Time.get_ticks_msec() * 0.001
+		_dain_quest_marker.position.y = _dain_marker_base_y + sin(t * 3.4) * 0.11

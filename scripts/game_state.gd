@@ -2904,6 +2904,8 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"earned_fishing_rod": false,
 		"garrick_wc_stage": 0,
 		"woodcutting_unlocked": false,
+		"dain_hunt_stage": 0,
+		"hunting_unlocked": false,
 		"garrick_daily_count": 0,
 		"garrick_daily_active": {},
 		"garrick_daily_next_unix": 0.0,
@@ -3513,6 +3515,16 @@ func get_garrick_daily_status() -> Dictionary:
 		"completed_count": done_cnt,
 	}
 
+func get_dain_quest_marker() -> String:
+	var h_stage := int(flags.get("dain_hunt_stage", 0))
+	if h_stage == 0:
+		return "gold_exclaim"
+	if h_stage == 1:
+		return "silver_question"
+	if h_stage == 2:
+		return "gold_question"
+	return ""
+
 func get_garrick_quest_marker() -> String:
 	var wc_stage := int(flags.get("garrick_wc_stage", 0))
 	if wc_stage == 0:
@@ -3658,6 +3670,36 @@ func get_quest_journal_data() -> Dictionary:
 			"category": "Skill Unlock",
 			"objective": "Visit Old Garrick in his timber cabin up the north trail of Willowmist Riverway to learn Woodcutting.",
 			"giver": "Old Garrick",
+		})
+
+	# 2b. Skill Unlock Quest — Huntsman Dain's Trial (Hunting, Whispering Timberland NE Hunters' Camp)
+	var hu_stg := int(flags.get("dain_hunt_stage", 0))
+	if hu_stg >= 3:
+		completed_list.append({
+			"title": "Huntsman Dain's Trial",
+			"region": "Whispering Timberland",
+			"category": "Skill Unlock",
+			"summary": "Stalked down your first Meadow Rabbit with Huntsman Dain's loaned bow, delivered a clean Rabbit Pelt, earned the Ashwood Shortbow, and unlocked Hunting.",
+		})
+	elif hu_stg > 0:
+		var hu_obj := ""
+		match hu_stg:
+			1: hu_obj = "Use Huntsman Dain's loaned Ashwood Shortbow & Flint Arrows to hunt 1 Meadow Rabbit and loot its Rabbit Pelt. (Hold Ctrl or C to sneak closer!)"
+			2: hu_obj = "Bring the Rabbit Pelt back to Huntsman Dain at the NE Hunters' Camp in Whispering Timberland to unlock Hunting!"
+		active_list.append({
+			"title": "Huntsman Dain's Trial",
+			"region": "Whispering Timberland (NE Hunters' Camp)",
+			"category": "Skill Unlock",
+			"objective": hu_obj,
+			"giver": "Huntsman Dain",
+		})
+	else:
+		active_list.append({
+			"title": "Huntsman Dain's Trial (Available)",
+			"region": "Whispering Timberland (NE Hunters' Camp)",
+			"category": "Skill Unlock",
+			"objective": "Visit Huntsman Dain at the NE Hunters' Camp in Whispering Timberland to learn Hunting.",
+			"giver": "Huntsman Dain",
 		})
 
 	# 3. Skill Unlock Quest — Angler Barnaby's Lost Brass Reel (Fishing, Sunmeadow)
@@ -5883,6 +5925,23 @@ func get_perfected_pelt_id(base_pelt_id: String) -> String:
 
 func roll_hunting_prey_loot(prey_id: String, clean_crit: bool = false, arrow_id: String = "") -> Dictionary:
 	var pmeta: Dictionary = HUNTING_PREY_DB.get(prey_id, HUNTING_PREY_DB["rabbit"])
+	# Huntsman Dain's Trial (Stage 1): First Meadow Rabbit kill drops ONLY 1 Rabbit Pelt in the loot bag (zero early XP/meat until skill unlocks!)
+	if prey_id == "rabbit" and int(flags.get("dain_hunt_stage", 0)) == 1:
+		return {
+			"prey_id": "rabbit",
+			"prey_name": str(pmeta["name"]),
+			"clean_crit": clean_crit,
+			"perfected_pelt": false,
+			"quest_trial": true,
+			"items": [{"id": "rabbit_pelt", "qty": 1}],
+			"meat_id": "",
+			"meat_qty": 0,
+			"pelt_id": "rabbit_pelt",
+			"pelt_qty": 1,
+			"trophy_id": "",
+			"xp": 0,
+			"xp_claimed": false,
+		}
 	var meat_id := str(pmeta.get("meat", "raw_rabbit"))
 	var base_pelt_id := str(pmeta.get("pelt", "rabbit_pelt"))
 	var trophy_id := str(pmeta.get("trophy", ""))
@@ -5926,29 +5985,38 @@ func take_hunting_loot_item(loot: Dictionary, item_idx: int) -> Dictionary:
 	items.remove_at(item_idx)
 	loot["items"] = items
 	add_item(iid, qty)
+	var dain_advanced := false
+	if iid == "rabbit_pelt" and int(flags.get("dain_hunt_stage", 0)) == 1:
+		flags["dain_hunt_stage"] = 2
+		dain_advanced = true
 	var xp_awarded := 0
 	if not bool(loot.get("xp_claimed", false)):
 		loot["xp_claimed"] = true
 		xp_awarded = int(loot.get("xp", 32))
-		add_skill_xp("hunting", xp_awarded, iid, qty)
+		if xp_awarded > 0:
+			add_skill_xp("hunting", xp_awarded, iid, qty)
 		var prey_id := str(loot.get("prey_id", "rabbit"))
 		hunting_records[prey_id] = int(hunting_records.get(prey_id, 0)) + 1
 	save_game()
 	state_changed.emit()
 	var nm := str(ITEMS_DB.get(iid, {}).get("name", iid))
-	return {"ok": true, "item_name": nm, "qty": qty, "xp": xp_awarded, "empty": items.is_empty()}
+	return {"ok": true, "item_name": nm, "qty": qty, "xp": xp_awarded, "empty": items.is_empty(), "dain_advanced": dain_advanced}
 
 func collect_hunting_loot_bag(loot: Dictionary) -> Dictionary:
 	var items: Array = loot.get("items", [])
 	var taken_parts: Array[String] = []
 	var first_id := ""
 	var first_qty := 1
+	var dain_advanced := false
 	for entry in items:
 		var iid := str(entry.get("id", ""))
 		var qty := int(entry.get("qty", 1))
 		if first_id.is_empty():
 			first_id = iid; first_qty = qty
 		add_item(iid, qty)
+		if iid == "rabbit_pelt" and int(flags.get("dain_hunt_stage", 0)) == 1:
+			flags["dain_hunt_stage"] = 2
+			dain_advanced = true
 		taken_parts.append("+%d %s" % [qty, str(ITEMS_DB.get(iid, {}).get("name", iid))])
 	items.clear()
 	loot["items"] = items
@@ -5956,12 +6024,13 @@ func collect_hunting_loot_bag(loot: Dictionary) -> Dictionary:
 	if not bool(loot.get("xp_claimed", false)):
 		loot["xp_claimed"] = true
 		xp_g = int(loot.get("xp", 32))
-		add_skill_xp("hunting", xp_g, first_id, first_qty)
+		if xp_g > 0:
+			add_skill_xp("hunting", xp_g, first_id, first_qty)
 		var prey_id := str(loot.get("prey_id", "rabbit"))
 		hunting_records[prey_id] = int(hunting_records.get(prey_id, 0)) + 1
 	save_game()
 	state_changed.emit()
-	return {"xp": xp_g, "loot_txt": ", ".join(taken_parts), "prey_name": str(loot.get("prey_name", "Wild Game"))}
+	return {"xp": xp_g, "loot_txt": ", ".join(taken_parts), "prey_name": str(loot.get("prey_name", "Wild Game")), "dain_advanced": dain_advanced}
 
 func award_hunting_prey_kill(prey_id: String, clean_crit: bool = false) -> Dictionary:
 	var rolled := roll_hunting_prey_loot(prey_id, clean_crit)

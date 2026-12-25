@@ -37,6 +37,10 @@ const BACKDROPS := {
 	"cg_wc_02_garrick_ask": "res://assets/cutscenes/cg-wc-02-garrick-ask.jpg",
 	"cg_wc_03_garrick_loan_axe": "res://assets/cutscenes/cg-wc-03-garrick-loan-axe.jpg",
 	"cg_wc_04_garrick_mastery": "res://assets/cutscenes/cg-wc-04-garrick-mastery.jpg",
+	"cg_hunt_01_dain_meet": "res://assets/cutscenes/cg-hunt-01-dain-meet.jpg",
+	"cg_hunt_02_dain_loan_bow": "res://assets/cutscenes/cg-hunt-02-dain-loan-bow.jpg",
+	"cg_hunt_03_dain_inspect": "res://assets/cutscenes/cg-hunt-03-dain-inspect.jpg",
+	"cg_hunt_04_dain_mastery": "res://assets/cutscenes/cg-hunt-04-dain-mastery.jpg",
 }
 
 var _root: Control
@@ -644,6 +648,52 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"bg": "cg_wc_04_garrick_mastery", "full_cg": true, "active": "left",
 						"kb_z0": 1.07, "kb_z1": 1.12, "kb_p0": Vector2(0.006, 0.006), "kb_p1": Vector2(0.018, 0.010),
 						"text": "That Flintstone Hatchet is officially yours to keep. Respect the forest, listen for the creak before the fall, and keep a sharper blade on hand as your skill grows. The woods of Solara are open to you now!",
+					},
+				],
+			}
+		"dain_hunt_intro":
+			return {
+				"chapter": "HUNTING QUEST",
+				"title": "HUNTSMAN DAIN'S TRIAL",
+				"default_bg": "cg_hunt_01_dain_meet",
+				"beats": [
+					{
+						"speaker": "Huntsman Dain", "sub": "Timberland Master Tracker", "accent": Color(0.56, 0.86, 0.48),
+						"bg": "cg_hunt_01_dain_meet", "full_cg": true, "active": "left", "music": "hearth_cabin",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.018, 0.008),
+						"text": "Easy footsteps, %s — welcome to the Hunters' Camp! Name's Dain. Kestrel, Mina, and I pitched tents up here along Whispering Timberland to watch the rabbit runs and northern deer trails." % pname,
+					},
+					{
+						"speaker": "Huntsman Dain", "sub": "Timberland Master Tracker", "accent": Color(0.56, 0.86, 0.48),
+						"bg": "cg_hunt_01_dain_meet", "full_cg": true, "active": "left",
+						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.016, 0.006), "kb_p1": Vector2(-0.026, 0.010),
+						"text": "A proper Wayfarer never turns Wildkin flames or claws on wild game — that ruins the pelt and spooks the whole wood. Out here, quiet boots, steady breathing, and clean bowcraft do all the work.",
+					},
+					{
+						"speaker": "Huntsman Dain", "sub": "Timberland Master Tracker", "accent": Color(0.56, 0.86, 0.48),
+						"bg": "cg_hunt_02_dain_loan_bow", "full_cg": true, "active": "left",
+						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(-0.006, 0.004), "kb_p1": Vector2(0.012, 0.008),
+						"text": "Tell you what — borrow my spare Ashwood Shortbow and a quiver of Flint Arrows. Step out into the glades, bag one Meadow Rabbit, gather its Rabbit Pelt from the loot pouch, and bring it right back here to prove your aim!",
+					},
+				],
+			}
+		"dain_hunt_complete":
+			return {
+				"chapter": "HUNTING UNLOCKED",
+				"title": "THE WAYFARER'S BOW",
+				"default_bg": "cg_hunt_03_dain_inspect",
+				"beats": [
+					{
+						"speaker": "Huntsman Dain", "sub": "Timberland Master Tracker", "accent": Color(0.56, 0.86, 0.48),
+						"bg": "cg_hunt_03_dain_inspect", "full_cg": true, "active": "left", "music": "hearth_cabin",
+						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(-0.010, 0.004), "kb_p1": Vector2(0.006, 0.008),
+						"text": "Well I'll be — look at that pelt! Clean fur, not a stray tear on it. For a first shot on a quick Meadow Rabbit, you've got sharper eyes and calmer nerves than half the scouts I've trained, %s!" % pname,
+					},
+					{
+						"speaker": "Huntsman Dain", "sub": "Timberland Master Tracker", "accent": Color(0.56, 0.86, 0.48),
+						"bg": "cg_hunt_04_dain_mastery", "full_cg": true, "active": "left", "sfx": "skill_level_up",
+						"kb_z0": 1.03, "kb_z1": 1.10, "kb_p0": Vector2(0.004, 0.006), "kb_p1": Vector2(0.018, 0.010),
+						"text": "That Ashwood Shortbow and a fresh quiver of Flint Arrows are officially yours to keep. Crouch low with Ctrl or C to slip close to shy game, and upgrade your bows and arrows as your skill grows. The hunting trails of Solara are open to you now!",
 					},
 				],
 			}
