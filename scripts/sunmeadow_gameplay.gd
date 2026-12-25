@@ -4585,6 +4585,76 @@ func _on_player_interact(target: Dictionary) -> void:
 					_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 					hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 					return
+				elif d_stg >= 3:
+					# Huntsman Dain's Daily Hunting Commissions (mirrors Old Garrick's Daily Timber Orders!)
+					var dds := GameState.get_dain_daily_status()
+					var dst := str(dds.get("state", "cooldown"))
+					var dspec: Dictionary = dds["next_spec"]
+					var d_iid := str(dspec.get("item_id", "rabbit_pelt"))
+					var d_inm := str(GameState.ITEMS_DB.get(d_iid, {}).get("name", d_iid))
+					var d_qty := int(dspec.get("qty", 4))
+					var d_req_lvl := int(dspec.get("req_lvl", 1))
+					var d_xp := int(dspec.get("xp", 125))
+					var d_gold := int(dspec.get("gold", 85))
+					var d_have := int(dds.get("have_qty", 0))
+					var hu_lvl_now := int(GameState.skills.get("hunting", {}).get("level", 1))
+					match dst:
+						"available":
+							lines_arr = [
+								"Good to see you back at camp, %s! Our drying racks could use a fresh hunting haul if your bowstring's taut." % GameState.player_name,
+								"Bring me %d %s and I'll pay you %d Gold (plus +%d Hunting XP) for the haul! Perfected pelts count toward the order too." % [d_qty, d_inm, d_gold, d_xp],
+							]
+							if hu_lvl_now < d_req_lvl:
+								lines_arr.append("Heads up — that game takes Hunting Lv.%d to hunt cleanly. Keep practicing on smaller game and bring the pelts by whenever you're ready!" % d_req_lvl)
+							var accept_dain_cb := func():
+								var ares := GameState.accept_dain_daily()
+								if bool(ares.get("ok", false)):
+									AudioManager.confirm()
+									hud.show_toast("Accepted Hunting Order: Gather %d %s for Huntsman Dain!" % [d_qty, d_inm])
+							btns.append({
+								"label": "Accept Hunting Order (%d %s)" % [d_qty, d_inm],
+								"color": Color(0.20, 0.46, 0.24),
+								"callback": accept_dain_cb,
+							})
+							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
+							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+							return
+						"ready_turn_in":
+							lines_arr = [
+								"Fine work out on the trails, %s! Looks like you've got all %d %s ready in your pack." % [GameState.player_name, d_qty, d_inm],
+								"Hand 'em over for the drying racks and I'll pay you fair for the haul!",
+							]
+							var deliver_dain_cb := func():
+								var cres := GameState.complete_dain_daily()
+								if bool(cres.get("ok", false)):
+									AudioManager.item_received()
+									hud.show_toast("Hunting Order Complete! Delivered %d %s (+%d Hunting XP, +%d Gold)!" % [d_qty, d_inm, d_xp, d_gold])
+							btns.append({
+								"label": "Deliver %d %s (+%d XP, +%dg)" % [d_qty, d_inm, d_xp, d_gold],
+								"color": Color(0.58, 0.36, 0.10),
+								"callback": deliver_dain_cb,
+							})
+							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
+							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+							return
+						"in_progress":
+							var noct_hint := " Remember — Wild Boars and Gray Wolves only prowl after nightfall!" if d_iid in ["coarse_boar_hide", "sturdy_wolf_pelt"] else ""
+							lines_arr = [
+								"How's that hunting order coming along, %s? You've got %d of the %d %s I asked for.%s" % [GameState.player_name, mini(d_have, d_qty), d_qty, d_inm, noct_hint],
+								"Crouch with Ctrl or C to slip closer to shy game, and bring the pelts right back here once you've bagged the rest!",
+							]
+							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
+							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+							return
+						"cooldown":
+							var rem_txt := GameState.format_cooldown_hm(int(dds.get("cooldown_s", 0)))
+							lines_arr = [
+								"Our drying racks are packed full for now thanks to you, %s! Check back in %s for my next Hunting Order (%d %s)." % [GameState.player_name, rem_txt, d_qty, d_inm],
+								"Keep stalking the meadows and northern trails — better arrows boost your odds of bagging gleaming Perfected Pelts!",
+							]
+							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
+							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+							return
 
 			for ln in nd["lines"]:
 				lines_arr.append(str(ln))

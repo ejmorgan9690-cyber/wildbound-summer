@@ -3539,7 +3539,7 @@ func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 
 			if dst == "locked":
 				var ll := Label.new()
-				ll.text = "Complete Old Garrick's Hearth in Willowmist Riverway to unlock Woodcutting and Daily Timber Orders."
+				ll.text = str(d.get("locked_hint", "Complete the skill unlock quest to unlock Daily Commissions."))
 				ll.autowrap_mode = TextServer.AUTOWRAP_WORD
 				ll.add_theme_font_size_override("font_size", 12)
 				ll.add_theme_color_override("font_color", Color(0.66, 0.60, 0.50))
@@ -3566,13 +3566,14 @@ func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 				var have_q := int(d.get("have_qty", 0))
 				var req_lvl := int(d.get("req_lvl", 1))
 				var lnm := str(d.get("log_name", lid))
+				var sk_nm := str(d.get("skill", "Woodcutting"))
 				var desc_l := Label.new()
 				if dst == "cooldown":
-					desc_l.text = "Next Order: %d %s (Requires Woodcutting Lv.%d)  •  Visit %s (%s)" % [qty, lnm, req_lvl, str(d["giver"]), str(d["region"])]
+					desc_l.text = "Next Order: %d %s (Requires %s Lv.%d)  •  Visit %s (%s)" % [qty, lnm, sk_nm, req_lvl, str(d["giver"]), str(d["region"])]
 				elif dst == "available":
-					desc_l.text = "Visit %s in %s to accept: %d %s (Woodcutting Lv.%d)" % [str(d["giver"]), str(d["region"]), qty, lnm, req_lvl]
+					desc_l.text = "Visit %s in %s to accept: %d %s (%s Lv.%d)" % [str(d["giver"]), str(d["region"]), qty, lnm, sk_nm, req_lvl]
 				else:
-					desc_l.text = "Gather %d %s (%d / %d in Bag)  •  Woodcutting Lv.%d  •  Deliver to %s" % [qty, lnm, mini(have_q, qty), qty, req_lvl, str(d["giver"])]
+					desc_l.text = "Gather %d %s (%d / %d in Bag)  •  %s Lv.%d  •  Deliver to %s" % [qty, lnm, mini(have_q, qty), qty, sk_nm, req_lvl, str(d["giver"])]
 				desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 				desc_l.add_theme_font_size_override("font_size", 13)
 				desc_l.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
@@ -3588,23 +3589,29 @@ func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 					bv.add_child(pbar)
 
 				var rew_l := Label.new()
-				rew_l.text = "Reward: +%d Woodcutting XP  •  +%d Gold  •  Lifetime Completed: %d" % [int(d.get("xp", 120)), int(d.get("gold", 85)), int(d.get("completed_count", 0))]
+				rew_l.text = "Reward: +%d %s XP  •  +%d Gold  •  Lifetime Completed: %d" % [int(d.get("xp", 120)), sk_nm, int(d.get("gold", 85)), int(d.get("completed_count", 0))]
 				rew_l.add_theme_font_size_override("font_size", 12)
 				rew_l.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
 				bv.add_child(rew_l)
 
 	# 4. Completed Quests Tab
 	else:
-		var total_d := int(GameState.flags.get("garrick_daily_count", 0))
-		if total_d > 0:
+		var total_wc_d := int(GameState.flags.get("garrick_daily_count", 0))
+		var total_hu_d := int(GameState.flags.get("dain_daily_count", 0))
+		if total_wc_d > 0 or total_hu_d > 0:
 			var sum_p := PanelContainer.new()
 			sum_p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var s_sb := _make_panel_style(Color(0.18, 0.24, 0.16, 0.94), Color(0.62, 0.90, 0.52), 10, 1)
 			s_sb.content_margin_left = 12; s_sb.content_margin_right = 12; s_sb.content_margin_top = 8; s_sb.content_margin_bottom = 8
 			sum_p.add_theme_stylebox_override("panel", s_sb)
 			_window_body.add_child(sum_p)
+			var parts_d: Array[String] = []
+			if total_wc_d > 0:
+				parts_d.append("Timber Orders: %d" % total_wc_d)
+			if total_hu_d > 0:
+				parts_d.append("Hunting Orders: %d" % total_hu_d)
 			var sl := Label.new()
-			sl.text = "★ Lifetime Daily Timber Commissions Completed: %d" % total_d
+			sl.text = "★ Lifetime Daily Commissions Completed — %s" % "  •  ".join(parts_d)
 			sl.add_theme_font_size_override("font_size", 13)
 			sl.add_theme_color_override("font_color", Color(0.84, 0.98, 0.72))
 			sum_p.add_child(sl)

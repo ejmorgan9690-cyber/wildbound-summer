@@ -2906,6 +2906,9 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"woodcutting_unlocked": false,
 		"dain_hunt_stage": 0,
 		"hunting_unlocked": false,
+		"dain_daily_count": 0,
+		"dain_daily_active": {},
+		"dain_daily_next_unix": 0.0,
 		"garrick_daily_count": 0,
 		"garrick_daily_active": {},
 		"garrick_daily_next_unix": 0.0,
@@ -3515,6 +3518,158 @@ func get_garrick_daily_status() -> Dictionary:
 		"completed_count": done_cnt,
 	}
 
+const DAIN_DAILY_COOLDOWN_S: float = 86400.0 # 24 real-world hours after completion
+const DAIN_DAILY_MAX_TIER: int = 16
+const DAIN_DAILY_LADDER: Array[Dictionary] = [
+	{"num": 1,  "item_id": "rabbit_pelt",      "qty": 4, "req_lvl": 1,  "xp": 125,  "gold": 85},
+	{"num": 2,  "item_id": "rabbit_pelt",      "qty": 5, "req_lvl": 1,  "xp": 150,  "gold": 95},
+	{"num": 3,  "item_id": "rabbit_pelt",      "qty": 6, "req_lvl": 1,  "xp": 180,  "gold": 110},
+	{"num": 4,  "item_id": "rabbit_pelt",      "qty": 7, "req_lvl": 1,  "xp": 210,  "gold": 125},
+	{"num": 5,  "item_id": "soft_deerskin",    "qty": 4, "req_lvl": 8,  "xp": 265,  "gold": 140},
+	{"num": 6,  "item_id": "soft_deerskin",    "qty": 5, "req_lvl": 8,  "xp": 315,  "gold": 165},
+	{"num": 7,  "item_id": "soft_deerskin",    "qty": 6, "req_lvl": 8,  "xp": 360,  "gold": 195},
+	{"num": 8,  "item_id": "stag_antlers",     "qty": 3, "req_lvl": 16, "xp": 410,  "gold": 220},
+	{"num": 9,  "item_id": "coarse_boar_hide", "qty": 4, "req_lvl": 24, "xp": 485,  "gold": 240},
+	{"num": 10, "item_id": "coarse_boar_hide", "qty": 5, "req_lvl": 24, "xp": 550,  "gold": 280},
+	{"num": 11, "item_id": "sturdy_wolf_pelt", "qty": 4, "req_lvl": 34, "xp": 620,  "gold": 320},
+	{"num": 12, "item_id": "sturdy_wolf_pelt", "qty": 5, "req_lvl": 34, "xp": 690,  "gold": 365},
+	{"num": 13, "item_id": "thick_bear_hide",  "qty": 3, "req_lvl": 50, "xp": 790,  "gold": 375},
+	{"num": 14, "item_id": "thick_bear_hide",  "qty": 4, "req_lvl": 50, "xp": 890,  "gold": 435},
+	{"num": 15, "item_id": "thick_bear_hide",  "qty": 5, "req_lvl": 50, "xp": 995,  "gold": 495},
+	{"num": 16, "item_id": "thick_bear_hide",  "qty": 6, "req_lvl": 50, "xp": 1100, "gold": 550},
+]
+
+func _get_dain_daily_have_qty(item_id: String) -> int:
+	# Count both standard pelts AND perfected pelts of the same species so lucky perfected drops still count!
+	var base_q := int(inventory.get(item_id, 0))
+	var perf_id := get_perfected_pelt_id(item_id)
+	if perf_id != item_id:
+		return base_q + int(inventory.get(perf_id, 0))
+	return base_q
+
+func _consume_dain_daily_items(item_id: String, qty: int) -> bool:
+	if _get_dain_daily_have_qty(item_id) < qty:
+		return false
+	var base_q := int(inventory.get(item_id, 0))
+	var take_base := mini(base_q, qty)
+	if take_base > 0:
+		consume_item(item_id, take_base)
+	var rem := qty - take_base
+	if rem > 0:
+		var perf_id := get_perfected_pelt_id(item_id)
+		if perf_id != item_id:
+			consume_item(perf_id, rem)
+	return true
+
+func get_dain_daily_spec(next_num: int) -> Dictionary:
+	var n := maxi(1, next_num)
+	if n <= DAIN_DAILY_LADDER.size():
+		return DAIN_DAILY_LADDER[n - 1].duplicate(true)
+	var day_bucket := int(floor(Time.get_unix_time_from_system() / 86400.0))
+	var rot_idx := int(abs((n * 5 + day_bucket * 3) % 4))
+	var pool: Array[Dictionary] = [
+		{"item_id": "thick_bear_hide",  "qty": 5, "req_lvl": 50},
+		{"item_id": "sturdy_wolf_pelt", "qty": 5, "req_lvl": 34},
+		{"item_id": "coarse_boar_hide", "qty": 5, "req_lvl": 24},
+		{"item_id": "soft_deerskin",    "qty": 6, "req_lvl": 8},
+	]
+	var pick: Dictionary = pool[rot_idx]
+	return {
+		"num": n,
+		"item_id": str(pick["item_id"]),
+		"qty": int(pick["qty"]),
+		"req_lvl": int(pick["req_lvl"]),
+		"xp": 1100,
+		"gold": 550,
+		"is_max_cap": true,
+	}
+
+func get_dain_daily_status() -> Dictionary:
+	var h_stage := int(flags.get("dain_hunt_stage", 0))
+	var done_cnt := int(flags.get("dain_daily_count", 0))
+	if h_stage < 3 or not is_skill_unlocked("hunting"):
+		return {
+			"state": "locked",
+			"active": {},
+			"next_spec": get_dain_daily_spec(1),
+			"have_qty": 0,
+			"cooldown_s": 0,
+			"completed_count": done_cnt,
+		}
+	var act_raw: Variant = flags.get("dain_daily_active", {})
+	var act: Dictionary = act_raw if (typeof(act_raw) == TYPE_DICTIONARY) else {}
+	if not act.is_empty() and act.has("item_id"):
+		var iid := str(act["item_id"])
+		var need_q := int(act.get("qty", 4))
+		var have_q := _get_dain_daily_have_qty(iid)
+		return {
+			"state": "ready_turn_in" if have_q >= need_q else "in_progress",
+			"active": act,
+			"next_spec": act,
+			"have_qty": have_q,
+			"cooldown_s": 0,
+			"completed_count": done_cnt,
+		}
+	var now_u := float(Time.get_unix_time_from_system())
+	var next_u := float(flags.get("dain_daily_next_unix", 0.0))
+	var rem_s := int(ceil(maxf(0.0, next_u - now_u)))
+	var next_spec := get_dain_daily_spec(done_cnt + 1)
+	if rem_s > 0:
+		return {
+			"state": "cooldown",
+			"active": {},
+			"next_spec": next_spec,
+			"have_qty": _get_dain_daily_have_qty(str(next_spec["item_id"])),
+			"cooldown_s": rem_s,
+			"completed_count": done_cnt,
+		}
+	return {
+		"state": "available",
+		"active": {},
+		"next_spec": next_spec,
+		"have_qty": _get_dain_daily_have_qty(str(next_spec["item_id"])),
+		"cooldown_s": 0,
+		"completed_count": done_cnt,
+	}
+
+func accept_dain_daily() -> Dictionary:
+	var ds := get_dain_daily_status()
+	if str(ds.get("state", "")) != "available":
+		return {"ok": false, "reason": "No daily hunting order is ready right now."}
+	var spec: Dictionary = ds["next_spec"].duplicate(true)
+	spec["accepted_unix"] = float(Time.get_unix_time_from_system())
+	flags["dain_daily_active"] = spec
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "spec": spec}
+
+func complete_dain_daily() -> Dictionary:
+	var ds := get_dain_daily_status()
+	if str(ds.get("state", "")) != "ready_turn_in":
+		return {"ok": false, "reason": "You don't have enough pelts or trophies for Huntsman Dain's order yet."}
+	var act: Dictionary = ds["active"]
+	var iid := str(act["item_id"])
+	var qty := int(act.get("qty", 4))
+	if not _consume_dain_daily_items(iid, qty):
+		return {"ok": false, "reason": "Missing hunting pelts in your bag."}
+	var xp_reward := int(act.get("xp", 125))
+	var gold_reward := int(act.get("gold", 85))
+	gold += gold_reward
+	flags["dain_daily_count"] = int(flags.get("dain_daily_count", 0)) + 1
+	flags["dain_daily_active"] = {}
+	flags["dain_daily_next_unix"] = float(Time.get_unix_time_from_system()) + DAIN_DAILY_COOLDOWN_S
+	add_skill_xp("hunting", xp_reward, iid, qty)
+	save_game()
+	state_changed.emit()
+	return {
+		"ok": true,
+		"item_id": iid,
+		"qty": qty,
+		"xp": xp_reward,
+		"gold": gold_reward,
+		"completed_count": int(flags.get("dain_daily_count", 0)),
+	}
+
 func get_dain_quest_marker() -> String:
 	var h_stage := int(flags.get("dain_hunt_stage", 0))
 	if h_stage == 0:
@@ -3523,6 +3678,14 @@ func get_dain_quest_marker() -> String:
 		return "silver_question"
 	if h_stage == 2:
 		return "gold_question"
+	var ds := get_dain_daily_status()
+	match str(ds.get("state", "")):
+		"available":
+			return "gold_exclaim"
+		"in_progress":
+			return "silver_question"
+		"ready_turn_in":
+			return "gold_question"
 	return ""
 
 func get_garrick_quest_marker() -> String:
@@ -3735,6 +3898,7 @@ func get_quest_journal_data() -> Dictionary:
 		"giver": "Old Garrick",
 		"region": "Willowmist Riverway (North Cabin)",
 		"skill": "Woodcutting",
+		"locked_hint": "Complete Old Garrick's Hearth in Willowmist Riverway to unlock Woodcutting and Daily Timber Orders.",
 		"state": str(gds["state"]),
 		"tier_num": g_num,
 		"is_max_cap": g_num >= GARRICK_DAILY_MAX_TIER,
@@ -3747,6 +3911,35 @@ func get_quest_journal_data() -> Dictionary:
 		"xp": int(gspec.get("xp", 120)),
 		"gold": int(gspec.get("gold", 85)),
 		"cooldown_s": int(gds["cooldown_s"]),
+	})
+
+	var dds := get_dain_daily_status()
+	var dspec: Dictionary = dds["next_spec"]
+	var d_iid := str(dspec.get("item_id", "rabbit_pelt"))
+	var d_inm := str(ITEMS_DB.get(d_iid, {}).get("name", d_iid))
+	var d_req_lvl := int(dspec.get("req_lvl", 1))
+	var d_qty := int(dspec.get("qty", 4))
+	var d_have := int(dds.get("have_qty", 0))
+	var d_num := int(dspec.get("num", 1))
+	daily_list.append({
+		"id": "dain_daily_hunting",
+		"title": "Huntsman Dain's Daily Hunting Order",
+		"giver": "Huntsman Dain",
+		"region": "Whispering Timberland (NE Hunters' Camp)",
+		"skill": "Hunting",
+		"locked_hint": "Complete Huntsman Dain's Trial at the NE Hunters' Camp in Whispering Timberland to unlock Hunting and Daily Hunting Orders.",
+		"state": str(dds["state"]),
+		"tier_num": d_num,
+		"is_max_cap": d_num >= DAIN_DAILY_MAX_TIER,
+		"completed_count": int(dds["completed_count"]),
+		"log_id": d_iid,
+		"log_name": d_inm,
+		"qty": d_qty,
+		"have_qty": d_have,
+		"req_lvl": d_req_lvl,
+		"xp": int(dspec.get("xp", 125)),
+		"gold": int(dspec.get("gold", 85)),
+		"cooldown_s": int(dds["cooldown_s"]),
 	})
 
 	return {
