@@ -1075,21 +1075,21 @@ func _get_bow_aim_pose_spec() -> Dictionary:
 	var did := _pick_bow_dir_with_hysteresis(ang_deg)
 	match did:
 		"up_r":
-			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": true, "grip_px": Vector2(66.0, 336.0), "draw_px": Vector2(-34.0, 322.0), "bow_flip": true, "z_off": -0.095}
+			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": true, "grip_px": Vector2(42.0, 328.0), "draw_px": Vector2(-28.0, 322.0), "bow_flip": true, "z_off": -0.24}
 		"up_l":
-			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": false, "grip_px": Vector2(-66.0, 336.0), "draw_px": Vector2(34.0, 322.0), "bow_flip": false, "z_off": -0.095}
+			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": false, "grip_px": Vector2(-42.0, 328.0), "draw_px": Vector2(28.0, 322.0), "bow_flip": false, "z_off": -0.24}
 		"up_right":
-			return {"id": did, "path": TEX_BOW_UP_RIGHT, "fg_path": "", "flip": false, "grip_px": Vector2(142.0, 341.0), "draw_px": Vector2(-40.0, 326.0), "bow_flip": true, "z_off": -0.042}
+			return {"id": did, "path": TEX_BOW_UP_RIGHT, "fg_path": "", "flip": false, "grip_px": Vector2(142.0, 341.0), "draw_px": Vector2(-24.0, 316.0), "bow_flip": true, "z_off": -0.042}
 		"up_left":
-			return {"id": did, "path": TEX_BOW_UP_RIGHT, "fg_path": "", "flip": true, "grip_px": Vector2(-142.0, 341.0), "draw_px": Vector2(40.0, 326.0), "bow_flip": false, "z_off": -0.042}
+			return {"id": did, "path": TEX_BOW_UP_RIGHT, "fg_path": "", "flip": true, "grip_px": Vector2(-142.0, 341.0), "draw_px": Vector2(24.0, 316.0), "bow_flip": false, "z_off": -0.042}
 		"down_right":
 			return {"id": did, "path": TEX_BOW_DOWN_RIGHT, "fg_path": TEX_BOW_DOWN_RIGHT_FG, "flip": false, "grip_px": Vector2(124.0, 212.0), "draw_px": Vector2(-24.0, 326.0), "bow_flip": true, "z_off": 0.052}
 		"down_left":
 			return {"id": did, "path": TEX_BOW_DOWN_RIGHT, "fg_path": TEX_BOW_DOWN_RIGHT_FG, "flip": true, "grip_px": Vector2(-124.0, 212.0), "draw_px": Vector2(24.0, 326.0), "bow_flip": false, "z_off": 0.052}
 		"down_r":
-			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": false, "grip_px": Vector2(66.0, 304.0), "draw_px": Vector2(-28.0, 322.0), "bow_flip": true, "z_off": 0.145}
+			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": false, "grip_px": Vector2(-2.0, 266.0), "draw_px": Vector2(-22.0, 322.0), "bow_flip": true, "z_off": 0.16}
 		"down_l":
-			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": true, "grip_px": Vector2(-66.0, 304.0), "draw_px": Vector2(28.0, 322.0), "bow_flip": false, "z_off": 0.145}
+			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": true, "grip_px": Vector2(2.0, 266.0), "draw_px": Vector2(22.0, 322.0), "bow_flip": false, "z_off": 0.16}
 		"left":
 			return {"id": did, "path": TEX_BOW_RIGHT, "fg_path": TEX_BOW_RIGHT_FG, "flip": true, "grip_px": Vector2(-156.0, 306.0), "draw_px": Vector2(28.0, 319.0), "bow_flip": false, "z_off": 0.050}
 		_:
@@ -1944,9 +1944,9 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				if is_cardinal_ns:
 					# Right-handed Godot Y rotation: bow_flip=true (+X belly) -> -Y swings toward +Z (South), +Y swings toward -Z (North)!
 					if is_south_aim:
-						bow_yaw_y = -58.0 if bow_flip else 58.0
+						bow_yaw_y = -50.0 if bow_flip else 50.0
 					else:
-						bow_yaw_y = 58.0 if bow_flip else -58.0
+						bow_yaw_y = 50.0 if bow_flip else -50.0
 				elif bid_now in ["up_right", "up_left", "down_right", "down_left"]:
 					if is_south_aim:
 						bow_yaw_y = -24.0 if bow_flip else 24.0
@@ -1987,57 +1987,73 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var shelf_perp := Vector2(-aim_dir.y, aim_dir.x) if bow_flip else Vector2(aim_dir.y, -aim_dir.x)
 				var shelf_dist := 0.0 if is_cardinal_ns else (0.056 if (bid_now in ["down_right", "down_left"]) else 0.068)
 				var rest_pt := Vector2(hold_x, hold_y + breathe) + shelf_perp * shelf_dist
+				var draw_pt := Vector2(draw_x, draw_y + breathe)
 				if is_cardinal_ns:
-					# On straight North/South vertical bow, arrow rests directly ABOVE his fist (+0.045m Y) along the exact target ray!
-					rest_pt = Vector2(hold_x, hold_y + breathe + 0.045)
-				var draw_proj := (rest_pt - Vector2(draw_x, draw_y)).dot(aim_dir)
+					rest_pt = Vector2(hold_x, hold_y + breathe + 0.042)
+				var draw_proj := (rest_pt - draw_pt).dot(aim_dir)
 				var draw_len := clampf(draw_proj, 0.44, 0.96)
 				if is_cardinal_ns:
-					draw_len = 0.48
+					draw_len = 0.46
 				if _is_bow_aiming:
 					var pull_osc := sin(t_now * 4.6) * 0.007
-					var nock_2d := rest_pt - aim_dir * (draw_len + pull_osc)
+					var ideal_nock := rest_pt - aim_dir * (draw_len + pull_osc)
+					# Keep rear nock & bowstring vertex firmly anchored inside his pinched drawing fingers (NEVER drifting onto backpack or eyeball!)
+					var nock_delta := ideal_nock - draw_pt
+					var max_nock_drift := 0.042
+					if nock_delta.length() > max_nock_drift:
+						nock_delta = nock_delta.normalized() * max_nock_drift
+					var nock_2d := draw_pt + nock_delta
+					var vis_dir_2d := (rest_pt - nock_2d).normalized() if (rest_pt - nock_2d).length_squared() > 0.001 else aim_dir
+					# Blend visual arrow angle cleanly toward exact target aim while keeping BOTH hands attached!
+					var vis_ang := atan2(vis_dir_2d.y, vis_dir_2d.x)
+					var aim_ang := atan2(aim_dir.y, aim_dir.x)
+					var d_ang := clampf(wrapf(aim_ang - vis_ang, -PI, PI), deg_to_rad(-11.0), deg_to_rad(11.0))
+					var final_ang_deg := rad_to_deg(vis_ang + d_ang)
+					var vis_draw_len := maxf(0.46, (rest_pt - nock_2d).length())
 					var nock_pt := Vector3(nock_2d.x, nock_2d.y, str_z)
+					var shelf_3d := Vector3.ZERO
 					if is_cardinal_ns:
-						# Anchor pulled bowstring vertex directly into his cheek drawing hand in true 3D!
-						var nock_z := 0.03 if not is_rear_view else -0.025
-						nock_pt = Vector3(draw_x, draw_y + breathe, nock_z)
+						if is_south_aim:
+							# Straight South (6h): rear nock locked into pinched cheek fingers, shaft riding cleanly across forward bow fist straight South!
+							nock_pt = Vector3(draw_x, draw_y + breathe, 0.035)
+							var s_shift_x := (-0.042 if bow_flip else 0.042) + clampf(aim_dir.x * 0.14, -0.055, 0.055)
+							shelf_3d = Vector3(hold_x + s_shift_x, hold_y + breathe + 0.042, hold_z + 0.06)
+						else:
+							# Straight North (12h): bow held upright beside ear at shoulder height; arrow rides across bow fist pointing DEAD-STRAIGHT North!
+							shelf_3d = Vector3(hold_x, hold_y + breathe + 0.036, hold_z - 0.03)
+							var n_dir := Vector3(aim_dir.x, aim_dir.y, -0.18).normalized()
+							nock_pt = shelf_3d - n_dir * 0.42
+							nock_pt.z = minf(nock_pt.z, -0.08)
 					_place_bow_string_segment(_bow_str_top, top_pt, nock_pt)
 					_place_bow_string_segment(_bow_str_bot, bot_pt, nock_pt)
 					if _bow_arrow_sprite != null and _bow_arrow_sprite.texture != null:
 						_bow_arrow_sprite.visible = true
 						_bow_arrow_sprite.pixel_size = 1.0
 						if is_cardinal_ns:
-							# TRUE 3D NOCK-TO-SHELF ARROW: rear nock stays 100% locked onto nock_pt (cheek hand & bowstring vertex!),
-							# shaft runs cleanly across the vertical bow's shelf above his fist, broadhead pokes straight toward North/South target!
-							var shelf_3d := Vector3(hold_x, hold_y + breathe + 0.052, hold_z + (0.04 if is_south_aim else -0.04))
-							# Aim slightly forward in true 3D depth (+Z for South, -Z for North) toward the target!
-							var tip_3d := shelf_3d + Vector3(d_world.x, 0.0, d_world.z).normalized() * 0.34
-							# Recompute clean straight arrow axis from nock_pt through shelf_3d!
 							var arr_vec := shelf_3d - nock_pt
 							var span_3d := maxf(0.28, arr_vec.length())
 							var x_ax := arr_vec / span_3d
-							var desired_len_3d := span_3d + 0.28 + pull_osc
+							var tip_past := 0.34 if is_south_aim else 0.40
+							var desired_len_3d := span_3d + tip_past + pull_osc
 							var px_x3 := desired_len_3d / 368.0
 							var px_y3 := 0.19 / 44.0
-							# Keep arrow plane facing camera vertically so hand-painted steel broadhead & feathers read razor-sharp!
 							var cam_v := Vector3(0.0, 0.612, 0.791).normalized()
 							var y_ax := cam_v.cross(x_ax)
 							if y_ax.length_squared() < 0.001:
-								y_ax = Vector3.UP
+								y_ax = Vector3.RIGHT
 							else:
 								y_ax = y_ax.normalized()
 							var z_ax := x_ax.cross(y_ax).normalized()
-							_bow_arrow_sprite.position = nock_pt + Vector3(0.0, 0.0, 0.012 if not is_rear_view else -0.012)
+							_bow_arrow_sprite.position = nock_pt + Vector3(0.0, 0.0, 0.016 if not is_rear_view else -0.014)
 							_bow_arrow_sprite.basis = Basis(x_ax * px_x3, y_ax * px_y3, z_ax)
 						else:
-							var desired_len := draw_len + 0.31 + pull_osc
+							var desired_len := vis_draw_len + 0.31 + pull_osc
 							var px_x := desired_len / 368.0
 							var px_y := clampf(0.19 / 44.0, 0.0034, 0.0046)
 							_bow_arrow_sprite.basis = Basis.IDENTITY
 							_bow_arrow_sprite.scale = Vector3(px_x, px_y, 1.0)
 							_bow_arrow_sprite.position = Vector3(nock_2d.x, nock_2d.y, arr_z)
-							_bow_arrow_sprite.rotation_degrees = Vector3(0.0, 0.0, ang_deg)
+							_bow_arrow_sprite.rotation_degrees = Vector3(0.0, 0.0, final_ang_deg)
 				else:
 					if _bow_arrow_sprite != null:
 						_bow_arrow_sprite.visible = false
