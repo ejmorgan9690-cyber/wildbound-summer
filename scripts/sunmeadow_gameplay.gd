@@ -1130,6 +1130,8 @@ func _spawn_cliff_ridge_segment(parent: Node3D, node_name: String, pos_xz: Vecto
 	cs.position = Vector3(0.0, 2.2, 0.25)
 	sb.add_child(cs)
 	holder.add_child(sb)
+	# Register every cliff ridge segment for smooth see-through occlusion when the player walks behind it!
+	_register_occluder(holder, sp, world_w * 0.62, world_h * 1.48, 0.35, 0.78)
 	return holder
 
 func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float = 7.4) -> Node3D:
@@ -1164,6 +1166,7 @@ func _spawn_zone_gatehouse_arch(parent: Node3D, node_name: String, pos_xz: Vecto
 	# Solid rock-shoulder colliders strictly on the LEFT and RIGHT carved-cliff wings —
 	# leaving the central 4.5m open archway (x in [-2.25, +2.25]) 100% open & walkable!
 	var world_w := float(gtex.get_width()) * sp.pixel_size
+	_register_occluder(holder, sp, world_w * 0.58, world_h * 1.42, 0.35, 0.76)
 	var wing_w := maxf(3.6, world_w * 0.32)
 	var wing_cx := 2.25 + wing_w * 0.5
 	for side_s in [-1.0, 1.0]:
@@ -2819,8 +2822,54 @@ func _cache_ambient_animals() -> void:
 				"speed": 1.15, "base_h": 0.64, "walk_h": 0.66, "peck_h": 0.62, "walk_phase": 0.0, "sep_r": 0.90, "phase": float(i) * 1.4,
 			})
 
+var _occluder_sprite_ids: Dictionary = {}
+
+func _register_occluder(node: Node3D, sp: Sprite3D, half_w: float, depth_z: float, min_behind: float = 2.20, fade_amt: float = 0.58) -> void:
+	if node == null or sp == null or not is_instance_valid(node) or not is_instance_valid(sp):
+		return
+	var sid := sp.get_instance_id()
+	if _occluder_sprite_ids.has(sid):
+		return
+	_occluder_sprite_ids[sid] = true
+	_occluders.append({
+		"node": node, "sprite": sp,
+		"half_w": half_w, "depth_z": depth_z,
+		"min_behind": min_behind, "fade_amt": fade_amt,
+		"cur_tr": 0.0,
+	})
+
+func _register_all_tall_props_as_occluders() -> void:
+	# Catch any tall props, tents, cabins, cliff ridges, rock outcrops, or trees spawned by route subclasses after _ready!
+	for container_name: String in ["Buildings", "Farmlands", "VillageProps", "PerimeterCliffRidges", "WildernessBorders", "BorderCliffs", "RouteProps"]:
+		var root_c := get_node_or_null(container_name)
+		if root_c == null:
+			continue
+		for child in root_c.get_children():
+			if not (child is Node3D):
+				continue
+			var sp := child.get_node_or_null("Sprite") as Sprite3D
+			if sp == null:
+				for sub in child.get_children():
+					if sub is Sprite3D and (sub as Sprite3D).texture != null:
+						sp = sub as Sprite3D
+						break
+			if sp == null or sp.texture == null:
+				continue
+			var w_world := float(sp.texture.get_width()) * sp.pixel_size * absf(sp.scale.x)
+			var h_world := float(sp.texture.get_height()) * sp.pixel_size * absf(sp.scale.y)
+			if h_world < 2.15 or w_world < 1.35:
+				continue
+			var cn := str(child.name).to_lower()
+			var is_bldg: bool = (container_name == "Buildings") or ("cabin" in cn) or ("house" in cn) or ("shack" in cn) or ("barn" in cn) or ("guild" in cn) or ("lab" in cn)
+			var is_cliff: bool = (container_name == "PerimeterCliffRidges") or ("cliff" in cn) or ("ridge" in cn) or ("arch" in cn) or ("rock" in cn) or ("outcrop" in cn) or ("boulder" in cn)
+			var hw := w_world * (0.62 if is_cliff else (0.44 if is_bldg else 0.40))
+			var dz := h_world * (1.48 if is_cliff else (0.88 if is_bldg else 0.80))
+			var mb := 0.35 if is_cliff else (1.95 if is_bldg else 0.70)
+			var fa := 0.78 if is_cliff else 0.58
+			_register_occluder(child as Node3D, sp, hw, dz, mb, fa)
+
 func _cache_occluders_and_lamps() -> void:
-	# MMO-ready client-side see-through fade when local player walks behind any building or tall village tree!
+	# MMO-ready client-side see-through fade when local player walks behind ANY building, cliff ridge, tent, rock, or tall tree!
 	var b_root := get_node_or_null("Buildings")
 	if b_root:
 		for child in b_root.get_children():
@@ -2828,10 +2877,7 @@ func _cache_occluders_and_lamps() -> void:
 			if sp and sp.texture:
 				var w_world := float(sp.texture.get_width()) * sp.pixel_size
 				var h_world := float(sp.texture.get_height()) * sp.pixel_size
-				_occluders.append({
-					"node": child, "sprite": sp,
-					"half_w": w_world * 0.44, "depth_z": h_world * 0.85, "cur_tr": 0.0,
-				})
+				_register_occluder(child as Node3D, sp, w_world * 0.44, h_world * 0.85, 2.20, 0.58)
 	var farms := get_node_or_null("Farmlands")
 	if farms:
 		for fname in ["CarpenterTimberShed", "ChickenCoop"]:
@@ -2841,23 +2887,18 @@ func _cache_occluders_and_lamps() -> void:
 				if sp and sp.texture:
 					var w_world := float(sp.texture.get_width()) * sp.pixel_size
 					var h_world := float(sp.texture.get_height()) * sp.pixel_size
-					_occluders.append({
-						"node": fn, "sprite": sp,
-						"half_w": w_world * 0.42, "depth_z": h_world * 0.78, "cur_tr": 0.0,
-					})
+					_register_occluder(fn as Node3D, sp, w_world * 0.42, h_world * 0.78, 1.80, 0.58)
 	var props := get_node_or_null("VillageProps")
 	if props:
 		for child in props.get_children():
 			var cname := child.name
-			if cname.begins_with("Tree") or cname.begins_with("R1_Timber") or cname.begins_with("R2_Timber") or cname.begins_with("R3_Timber") or cname in ["R2NorthWoodlandShack", "R2SouthWoodlandShack", "R1_CampTent", "R2LenaCampTent"]:
+			if cname.begins_with("Tree") or cname.begins_with("R1_Timber") or cname.begins_with("R2_Timber") or cname.begins_with("R3_Timber") or cname.begins_with("R1_CampTent") or cname.begins_with("R2LenaCamp") or cname in ["R2NorthWoodlandShack", "R2SouthWoodlandShack", "R2GarrickCabin"]:
 				var sp := child.get_node_or_null("Sprite") as Sprite3D
 				if sp and sp.texture:
 					var w_world := float(sp.texture.get_width()) * sp.pixel_size
 					var h_world := float(sp.texture.get_height()) * sp.pixel_size
-					_occluders.append({
-						"node": child, "sprite": sp,
-						"half_w": w_world * 0.36, "depth_z": h_world * 0.74, "cur_tr": 0.0,
-					})
+					_register_occluder(child as Node3D, sp, w_world * 0.40, h_world * 0.80, 0.75, 0.58)
+	call_deferred("_register_all_tall_props_as_occluders")
 
 	# Cache all 10 Market Square streetlamp lights & upgrade to HD lantern sprite + soft radial centered candle glow!
 	var plaza := get_node_or_null("MarketSquare")
@@ -6699,9 +6740,11 @@ func _update_occlusion_fade(delta: float) -> void:
 			continue
 		var bx := node.global_position.x
 		var bz := node.global_position.z
-		# Only fade when the local player is actually tucked BEHIND the back wall/roof (never on the front doorstep!)
-		var behind := absf(px - bx) < float(occ["half_w"]) and pz < (bz - 2.40) and pz > (bz - float(occ["depth_z"]))
-		var target_tr := 0.58 if behind else 0.0
+		# Smoothly fade whenever the local player walks behind ANY building, cliff ridge, gate arch, tent, rock, or tall tree!
+		var min_b := float(occ.get("min_behind", 2.20))
+		var fade_amt := float(occ.get("fade_amt", 0.58))
+		var behind := absf(px - bx) < float(occ["half_w"]) and pz < (bz - min_b) and pz > (bz - float(occ["depth_z"]))
+		var target_tr := fade_amt if behind else 0.0
 		var cur_tr := lerpf(float(occ["cur_tr"]), target_tr, clampf(delta * 9.0, 0.0, 1.0))
 		occ["cur_tr"] = cur_tr
 		if cur_tr > 0.02:
@@ -10670,6 +10713,7 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 				"species": str(f["species"]),
 				"label": "Hunt %s (Bow)" % str(pmeta_i.get("name", "Wild Game")),
 				"pos_xz": f["pos"],
+				"pos_y": holder.position.y,
 				"walk_xz": f["pos"],
 				"ring_xz": f["pos"],
 				"click_radius": 1.35 if str(f["species"]) == "rabbit" else 1.85,
@@ -10680,6 +10724,7 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 		elif f.has("interactable"):
 			var inter_u: Dictionary = f["interactable"]
 			inter_u["pos_xz"] = f["pos"]
+			inter_u["pos_y"] = holder.position.y
 			inter_u["walk_xz"] = f["pos"]
 			inter_u["ring_xz"] = f["pos"]
 		var sp_id: String = str(f["species"])
@@ -12906,6 +12951,9 @@ func _remove_hunting_loot_bag_at(idx: int) -> void:
 func _on_open_hunting_loot_bag(bag_id: String) -> void:
 	var idx := _find_hunting_loot_bag_idx(bag_id)
 	if idx < 0:
+		return
+	if bool(GameState.flags.get("auto_loot_all", false)):
+		_on_collect_hunting_loot_bag(bag_id)
 		return
 	AudioManager.confirm()
 	var anchor_sp := Vector2.ZERO

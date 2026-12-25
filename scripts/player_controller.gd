@@ -2154,12 +2154,26 @@ func _physics_process(delta: float) -> void:
 			if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "wild_prey":
 				var live_bow_r := GameState.get_effective_bow_range(str(_pending_interact.get("species", "")))
 				var live_prey_xz: Vector2 = _pending_interact.get("pos_xz", Vector2.ZERO)
-				var cur_p_xz := Vector2(global_position.x, global_position.z)
-				if cur_p_xz.distance_to(live_prey_xz) <= maxf(4.6, live_bow_r - 0.7) and has_clear_shot_los(cur_p_xz, live_prey_xz):
-					var prey_t := _pending_interact
+				if live_prey_xz.x > 9000.0:
 					reset_navigation()
-					face_toward_xz(live_prey_xz)
-					_execute_interaction(prey_t)
+				else:
+					var cur_p_xz := Vector2(global_position.x, global_position.z)
+					if cur_p_xz.distance_to(live_prey_xz) <= maxf(4.6, live_bow_r - 0.7) and has_clear_shot_los(cur_p_xz, live_prey_xz):
+						var prey_t := _pending_interact
+						reset_navigation()
+						face_toward_xz(live_prey_xz)
+						_execute_interaction(prey_t)
+					elif not _path_waypoints.is_empty():
+						# If the animal hopped/moved significantly while we're walking in, smoothly steer toward its updated firing stance!
+						var end_wp: Vector3 = _path_waypoints[_path_waypoints.size() - 1]
+						var end_xz := Vector2(end_wp.x, end_wp.z)
+						var desired_dist := maxf(5.0, live_bow_r - 1.4)
+						if end_xz.distance_to(live_prey_xz) > desired_dist + 1.8:
+							var dir_to_p := (cur_p_xz - live_prey_xz).normalized()
+							if dir_to_p.length_squared() < 0.01:
+								dir_to_p = Vector2(0.0, 1.0)
+							var new_goal := live_prey_xz + dir_to_p * desired_dist
+							_path_waypoints[_path_waypoints.size() - 1] = Vector3(new_goal.x, global_position.y, new_goal.y)
 			while not _path_waypoints.is_empty():
 				var wp: Vector3 = _path_waypoints[0]
 				var to_wp := Vector2(wp.x - global_position.x, wp.z - global_position.z)
@@ -2370,12 +2384,15 @@ func _physics_process(delta: float) -> void:
 			if _hero_model.has_method("advance_stride"):
 				_hero_model.advance_stride(0.0, 0.0, delta)
 
-	# Keep glowing gold Click Ring locked directly onto a clicked NPC's feet while walking up to them!
+	# Keep glowing gold Click Ring locked directly onto a clicked NPC's or moving wild animal's feet while walking up!
 	if _target_ring.visible:
-		if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) == "npc":
-			var rxz: Vector2 = _pending_interact["pos_xz"]
-			var ry: float = float(_pending_interact.get("pos_y", 0.0))
-			_target_ring.global_position = Vector3(rxz.x, ry + 0.06, rxz.y)
+		if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) in ["npc", "wild_prey"]:
+			var rxz: Vector2 = _pending_interact.get("ring_xz", _pending_interact["pos_xz"])
+			if rxz.x > 9000.0:
+				_target_ring.visible = false
+			else:
+				var ry: float = float(_pending_interact.get("pos_y", global_position.y))
+				_target_ring.global_position = Vector3(rxz.x, ry + 0.06, rxz.y)
 		var s := 1.0 + sin(Time.get_ticks_msec() * 0.009) * 0.12
 		_target_ring.scale = Vector3(s, 1.0, s)
 

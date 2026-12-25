@@ -1754,6 +1754,17 @@ func open_game_menu_modal() -> void:
 	)
 	_window_body.add_child(sfx_btn)
 
+	var auto_loot_on := bool(GameState.flags.get("auto_loot_all", false))
+	var al_btn := _make_btn("Auto-Loot All Bags: %s" % ("ON" if auto_loot_on else "OFF"), Color(0.18, 0.36, 0.24) if auto_loot_on else Color(0.26, 0.24, 0.22))
+	al_btn.custom_minimum_size = Vector2(0, 42)
+	al_btn.pressed.connect(func():
+		GameState.flags["auto_loot_all"] = not bool(GameState.flags.get("auto_loot_all", false))
+		GameState.save_game()
+		AudioManager.confirm()
+		open_game_menu_modal()
+	)
+	_window_body.add_child(al_btn)
+
 	var is_fs := (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 	var disp_btn := _make_btn("Display: %s  (F11 / Alt+Enter)" % ("Fullscreen" if is_fs else "Windowed"), Color(0.18, 0.30, 0.44))
 	disp_btn.custom_minimum_size = Vector2(0, 42)
