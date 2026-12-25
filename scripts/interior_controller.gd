@@ -1315,11 +1315,13 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 		"garrick_cabin":
 			# Old Garrick's Cozy Rustic Timber Cabin (Willowmist Riverway Woodcutting Master!)
 			var img := _set_backdrop_image("res://assets/interiors/int-lumberjack-1f.jpg")
-			_add_room_perimeter_uv(0.14, 0.44, 0.86, 0.77, 0.44, 0.56, 0.12)
-			_add_wall_uv(0.14, 0.43, 0.34, 0.60) # Left wooden bunk & nightstand
-			_add_wall_uv(0.36, 0.44, 0.46, 0.55) # Fireside wooden rocking chair
-			_add_wall_uv(0.44, 0.40, 0.56, 0.51) # Central cobblestone fireplace hearth
-			_add_wall_uv(0.72, 0.44, 0.87, 0.69) # Right timber carpenter's workbench
+			# Tightened strictly to the wooden floorboards (never letting boots climb onto the back log wall or side walls!)
+			_add_room_perimeter_uv(0.165, 0.505, 0.845, 0.705, 0.445, 0.555, 0.085)
+			_add_wall_uv(0.15, 0.45, 0.365, 0.595)  # Left wooden bunk & bedside nightstand
+			_add_wall_uv(0.15, 0.595, 0.205, 0.655) # Left slanted log wall bevel
+			_add_wall_uv(0.368, 0.46, 0.448, 0.565) # Fireside wooden rocking chair
+			_add_wall_uv(0.445, 0.45, 0.592, 0.525) # Central cobblestone fireplace hearth & firewood basket
+			_add_wall_uv(0.710, 0.45, 0.875, 0.685) # Right timber carpenter's workbench & planks
 			var wc_stage := int(GameState.flags.get("garrick_wc_stage", 0))
 			if wc_stage >= 2:
 				_add_hearth_fire_uv(0.50, 0.448, 1.15, 1.65, "fireplace")
