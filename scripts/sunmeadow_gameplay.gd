@@ -270,6 +270,8 @@ func _populate_zone_content() -> void:
 	_init_ambient_wildlife()
 	# Rebuild A* Pathfinder AFTER all dynamic trees, harvest bushes, ore veins, campfire & trailhead signposts are spawned!
 	_build_zone_pathfinder()
+	if _is_sunmeadow_village():
+		_init_sunmeadow_wooded_wildlife()
 
 func _upgrade_world_prop_grounding_and_cleanup() -> void:
 	# 1. Strip ALL legacy low-poly 3D triangular grass cone meshes ("RootedGrassTufts") across the entire scene!
@@ -8862,11 +8864,12 @@ func _init_ambient_wildlife() -> void:
 				"base_tint": bfly_tints[i % bfly_tints.size()],
 			})
 
-	# 2. Living Meadow & Woodland Songbirds (5 birds total: naturally alternate between tree-to-tree flights
+	# 2. Living Meadow & Woodland Songbirds (9 lively birds: naturally alternate between tree-to-tree flights
 	#    and landing on open grass/dirt to hop & peck — startling swiftly into the air when you walk close!)
 	if bird_tex != null and not _timber_trees.is_empty():
 		var tree_ids: Array = _timber_trees.keys()
-		for i in range(5):
+		var bird_cnt := 9 if _is_sunmeadow_village() else 6
+		for i in range(bird_cnt):
 			var sp := Sprite3D.new()
 			sp.name = "VillageSongbird_%d" % i
 			sp.texture = bird_tex
@@ -10217,10 +10220,108 @@ func _spawn_cooking_burst_fx(pos_xz: Vector2, tint_col: Color, is_smoke: bool) -
 
 # ==============================================================================
 # NATURAL WOODLAND WILDLIFE (Wandering Rabbits & Deer on Routes — Hunting-Ready!)
+func _is_sunmeadow_wooded_xz(pt: Vector2) -> bool:
+	# Strictly defines the wooded outer groves of Sunmeadow Village so wild rabbits, rare deer,
+	# and forest squirrels stay in the woods and NEVER wander or flee directly into town, market square,
+	# cottage yards, or the central farm!
+	if absf(pt.x) > 42.5 or pt.y < -37.5 or pt.y > 34.5:
+		return false
+	var in_north_woods := (pt.y <= -22.5 and absf(pt.x) >= 4.2)
+	var in_south_woods := (pt.y >= 30.5)
+	var in_west_woods := (pt.x <= -34.5 or (pt.x <= -25.0 and pt.y >= 16.5))
+	var in_east_woods := (pt.x >= 34.5 or (pt.x >= 25.0 and pt.y >= 16.5))
+	if not (in_north_woods or in_south_woods or in_west_woods or in_east_woods):
+		return false
+	# Keep a clean buffer away from every village building doorway & front yard!
+	for d in GameState.BUILDING_DOORS:
+		var dxz: Vector2 = d["door_xz"]
+		if pt.distance_to(dxz) < 6.2:
+			return false
+	return true
+
+func _init_sunmeadow_wooded_wildlife() -> void:
+	# 1. Huntable Woodland Rabbits (4) & 1 Rare Woodland Deer strictly confined to Sunmeadow's outer woods!
+	var sm_rabbits: Array[Vector2] = [
+		Vector2(-28.0, -29.0), # NW birch grove
+		Vector2(28.0, -29.0),  # NE birch grove
+		Vector2(-30.0, 22.0),  # SW willow & riverside woods
+		Vector2(31.5, 19.0),   # SE timberland fringe
+	]
+	var sm_rare_deer: Array[Vector2] = [
+		Vector2(-18.0, -32.0), # Deep north/outer woodland glades (strictly rare!)
+	]
+	_init_route_woodland_fauna(sm_rabbits, sm_rare_deer, [], [], [], true)
+
+	# Make deer noticeably rarer in Sunmeadow Village's woods than on wilderness routes:
+	# Only ~28% chance a lone deer is already grazing in the outer woods upon entering town;
+	# otherwise it arrives quietly after a long rare cooldown (85-145s) and respawns rarely (120-185s)!
+	var rare_rng := RandomNumberGenerator.new()
+	rare_rng.randomize()
+	for f in _woodland_fauna:
+		if str(f.get("species", "")) == "deer":
+			f["village_rare_deer"] = true
+			if rare_rng.randf() > 0.28:
+				f["state"] = "hunted"
+				f["respawn_t"] = rare_rng.randf_range(85.0, 145.0)
+				var h_node: Node3D = f.get("node", null)
+				if h_node != null and is_instance_valid(h_node):
+					h_node.visible = false
+
+	# 2. Lively Forest Squirrels (5) strictly on wooded perimeter trees in Sunmeadow Village!
+	var sq_tex := GameState.load_crisp_tex("res://assets/sprites/wildlife-squirrel-sheet.png")
+	if sq_tex != null and not _timber_trees.is_empty():
+		var sq_parent: Node3D = _wildlife_root if (_wildlife_root != null and is_instance_valid(_wildlife_root)) else self
+		var squirrel_trees: Array = []
+		for t_val in _timber_trees.values():
+			var txz_c: Vector2 = t_val.get("pos_xz", Vector2.ZERO)
+			if not _is_sunmeadow_wooded_xz(txz_c):
+				continue
+			var far_enough := true
+			for prev_st in squirrel_trees:
+				if txz_c.distance_to(prev_st[0]) < 13.5:
+					far_enough = false
+					break
+			if far_enough:
+				squirrel_trees.append([txz_c, txz_c + Vector2(1.15, 0.65)])
+				if squirrel_trees.size() >= 5:
+					break
+		for si in range(squirrel_trees.size()):
+			var st_pair: Array = squirrel_trees[si]
+			var tree_xz: Vector2 = st_pair[0]
+			var forage_xz: Vector2 = st_pair[1]
+			var fy := _sample_ground_y(forage_xz.x, forage_xz.y)
+			var ssp := Sprite3D.new()
+			ssp.name = "VillageWoodSquirrel_%d" % si
+			ssp.texture = sq_tex
+			ssp.region_enabled = true
+			ssp.region_rect = Rect2(0.0, 0.0, 192.0, 160.0)
+			ssp.centered = false
+			ssp.pixel_size = 0.54 / 160.0
+			ssp.offset = Vector2(-96.0, 0.0)
+			ssp.position = Vector3(forage_xz.x, fy - 0.02, forage_xz.y)
+			ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			ssp.flip_h = (tree_xz.x < forage_xz.x)
+			ssp.shaded = true
+			ssp.double_sided = true
+			ssp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			ssp.alpha_scissor_threshold = 0.40
+			ssp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			ssp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			sq_parent.add_child(ssp)
+			_ambient_squirrels.append({
+				"sprite": ssp,
+				"tree_xz": tree_xz,
+				"forage_xz": forage_xz,
+				"state": "nibble",
+				"timer": randf_range(0.5, 3.2),
+				"climb_h": 0.0,
+				"phase": float(si) * 2.1,
+			})
+
 # ==============================================================================
-func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[Vector2], bear_homes: Array[Vector2] = [], wolf_homes: Array[Vector2] = [], boar_homes: Array[Vector2] = []) -> void:
+func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[Vector2], bear_homes: Array[Vector2] = [], wolf_homes: Array[Vector2] = [], boar_homes: Array[Vector2] = [], allow_sunmeadow_woods: bool = false) -> void:
 	_woodland_fauna.clear()
-	if _is_sunmeadow_village():
+	if _is_sunmeadow_village() and not allow_sunmeadow_woods:
 		return
 	var fauna_root := Node3D.new()
 	fauna_root.name = "WoodlandFauna"
@@ -10716,13 +10817,17 @@ func _pick_safe_fauna_target(origin: Vector2, home: Vector2, roam_r: float, flee
 			ang = randf_range(0.0, TAU)
 			dist = randf_range(3.5, roam_r)
 		var cand := (origin if is_fleeing else home) + Vector2(cos(ang) * dist, sin(ang) * dist)
-		cand.x = clampf(cand.x, -38.5, 38.5)
-		cand.y = clampf(cand.y, -38.5, 38.5)
+		cand.x = clampf(cand.x, -41.5 if _is_sunmeadow_village() else -38.5, 41.5 if _is_sunmeadow_village() else 38.5)
+		cand.y = clampf(cand.y, -36.5 if _is_sunmeadow_village() else -38.5, 34.0 if _is_sunmeadow_village() else 38.5)
+		if _is_sunmeadow_village() and not _is_sunmeadow_wooded_xz(cand):
+			continue
 		if pathfinder != null and pathfinder.has_method("is_walkable_xz"):
 			if not pathfinder.is_walkable_xz(cand.x, cand.y):
 				continue
-			# Also verify midpoint isn't across a pond/river/cliff so wildlife runs cleanly through open woods!
+			# Also verify midpoint isn't across a pond/river/cliff (or Sunmeadow town core!) so wildlife stays strictly in the woods!
 			var mid := origin.lerp(cand, 0.5)
+			if _is_sunmeadow_village() and not _is_sunmeadow_wooded_xz(mid):
+				continue
 			if pathfinder.has_method("is_water_xz") and pathfinder.is_water_xz(mid.x, mid.y):
 				continue
 		var score := 0.0
@@ -10750,9 +10855,14 @@ func _fauna_set_path(f: Dictionary, goal_xz: Vector2, avoid_xz: Vector2 = Vector
 			var wp2 := Vector2(wp3.x, wp3.z)
 			if pts.is_empty() and wp2.distance_to(pos) < 0.35:
 				continue
+			if _is_sunmeadow_village() and not _is_sunmeadow_wooded_xz(wp2):
+				break
 			pts.append(wp2)
 	if pts.is_empty():
-		pts.append(goal_xz)
+		if not _is_sunmeadow_village() or _is_sunmeadow_wooded_xz(goal_xz):
+			pts.append(goal_xz)
+		else:
+			pts.append(pos)
 	f["path"] = pts
 	f["target"] = pts[0]
 
@@ -11007,8 +11117,13 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 				var dist := to_t.length()
 				var dir := to_t / maxf(0.001, dist)
 				var step := minf(dist, spd * delta)
-				pos += dir * step
-				f["pos"] = pos
+				var next_pos := pos + dir * step
+				if _is_sunmeadow_village() and not _is_sunmeadow_wooded_xz(next_pos):
+					wpath.clear()
+					f["timer"] = 0.0
+				else:
+					pos = next_pos
+					f["pos"] = pos
 				var d8 := _fauna_dir8_from_vec(dir)
 				f["dir_row"] = int(d8["row"])
 				f["facing_left"] = bool(d8["flip"])
@@ -11981,6 +12096,10 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 							if bool(tv.get("felled", false)):
 								continue
 							var c_xz: Vector2 = tv.get("pos_xz", Vector2.ZERO)
+							if _is_sunmeadow_village() and not _is_sunmeadow_wooded_xz(c_xz):
+								continue
+							if _is_sunmeadow_village() and not _is_sunmeadow_wooded_xz(txz.lerp(c_xz, 0.5)):
+								continue
 							var d_tr := c_xz.distance_to(txz)
 							if d_tr >= 4.5 and d_tr <= 18.0:
 								cand_trees.append(c_xz)
@@ -12246,8 +12365,10 @@ func _pick_random_route_fauna_spot(fallback_xz: Vector2, avoid_player_xz: Vector
 	if player != null and is_instance_valid(player):
 		bmin = player.world_bounds_min + Vector2(5.5, 5.5)
 		bmax = player.world_bounds_max - Vector2(5.5, 5.5)
-	for _try in range(42):
+	for _try in range(60):
 		var cand := Vector2(randf_range(bmin.x, bmax.x), randf_range(bmin.y, bmax.y))
+		if _is_sunmeadow_village() and not _is_sunmeadow_wooded_xz(cand):
+			continue
 		if avoid_player_xz.x < 9000.0 and cand.distance_to(avoid_player_xz) < 11.5:
 			continue
 		if pathfinder != null:
@@ -12552,14 +12673,14 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 					if sp_node != null and is_instance_valid(sp_node):
 						sp_node.modulate = Color(orig_mod.r, orig_mod.g, orig_mod.b, 1.0)
 					f["state"] = "hunted"
-					f["respawn_t"] = 150.0 if str(f.get("variant", "")) == "ghost_stag" else 55.0
+					f["respawn_t"] = (randf_range(120.0, 185.0) if bool(f.get("village_rare_deer", false)) else (150.0 if str(f.get("variant", "")) == "ghost_stag" else 55.0))
 					_spawn_hunting_loot_bag(drop_xz, rolled_loot)
 				)
 			else:
 				if is_instance_valid(arrow_node):
 					arrow_node.queue_free()
 				f["state"] = "hunted"
-				f["respawn_t"] = 150.0 if str(f.get("variant", "")) == "ghost_stag" else 55.0
+				f["respawn_t"] = (randf_range(120.0, 185.0) if bool(f.get("village_rare_deer", false)) else (150.0 if str(f.get("variant", "")) == "ghost_stag" else 55.0))
 				_spawn_hunting_loot_bag(drop_xz, rolled_loot)
 		else:
 			if sp_node != null and is_instance_valid(sp_node):
