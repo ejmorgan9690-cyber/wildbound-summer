@@ -3039,9 +3039,19 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"woodcutting_unlocked": false,
 		"dain_hunt_stage": 0,
 		"hunting_unlocked": false,
+		"fern_harv_stage": 0,
+		"harvesting_unlocked": false,
+		"maren_cook_stage": 0,
+		"cooking_unlocked": false,
 		"dain_daily_count": 0,
 		"dain_daily_active": {},
 		"dain_daily_next_unix": 0.0,
+		"fern_daily_count": 0,
+		"fern_daily_active": {},
+		"fern_daily_next_unix": 0.0,
+		"maren_daily_count": 0,
+		"maren_daily_active": {},
+		"maren_daily_next_unix": 0.0,
 		"garrick_daily_count": 0,
 		"garrick_daily_active": {},
 		"garrick_daily_next_unix": 0.0,
@@ -3851,6 +3861,305 @@ func get_garrick_quest_marker() -> String:
 			return "gold_question"
 	return ""
 
+# ==============================================================================
+# HERBALIST FERN'S DAILY HARVESTING ORDERS & GRANDMA MAREN'S DAILY COOKING ORDERS
+# ==============================================================================
+const FERN_DAILY_COOLDOWN_S: float = 86400.0
+const FERN_DAILY_MAX_TIER: int = 16
+const FERN_DAILY_LADDER: Array[Dictionary] = [
+	{"num": 1,  "item_id": "sunberries",           "qty": 6,  "req_lvl": 1,  "xp": 115,  "gold": 80},
+	{"num": 2,  "item_id": "crisp_sunapple",       "qty": 5,  "req_lvl": 1,  "xp": 145,  "gold": 95},
+	{"num": 3,  "item_id": "sunberries",           "qty": 9,  "req_lvl": 1,  "xp": 175,  "gold": 110},
+	{"num": 4,  "item_id": "crisp_sunapple",       "qty": 8,  "req_lvl": 1,  "xp": 205,  "gold": 125},
+	{"num": 5,  "item_id": "woodland_chanterelle", "qty": 5,  "req_lvl": 12, "xp": 260,  "gold": 135},
+	{"num": 6,  "item_id": "woodland_chanterelle", "qty": 6,  "req_lvl": 12, "xp": 310,  "gold": 165},
+	{"num": 7,  "item_id": "woodland_chanterelle", "qty": 8,  "req_lvl": 12, "xp": 360,  "gold": 190},
+	{"num": 8,  "item_id": "woodland_chanterelle", "qty": 9,  "req_lvl": 12, "xp": 410,  "gold": 215},
+	{"num": 9,  "item_id": "silvermint_leaf",      "qty": 5,  "req_lvl": 25, "xp": 485,  "gold": 235},
+	{"num": 10, "item_id": "blossom_peach",        "qty": 6,  "req_lvl": 25, "xp": 550,  "gold": 275},
+	{"num": 11, "item_id": "silvermint_leaf",      "qty": 7,  "req_lvl": 25, "xp": 620,  "gold": 315},
+	{"num": 12, "item_id": "blossom_peach",        "qty": 8,  "req_lvl": 25, "xp": 690,  "gold": 360},
+	{"num": 13, "item_id": "golden_lavender",      "qty": 6,  "req_lvl": 40, "xp": 790,  "gold": 370},
+	{"num": 14, "item_id": "golden_lavender",      "qty": 8,  "req_lvl": 40, "xp": 895,  "gold": 435},
+	{"num": 15, "item_id": "twilight_glowcap",     "qty": 6,  "req_lvl": 55, "xp": 1000, "gold": 495},
+	{"num": 16, "item_id": "twilight_glowcap",     "qty": 8,  "req_lvl": 55, "xp": 1120, "gold": 550},
+]
+
+func get_fern_daily_spec(next_num: int) -> Dictionary:
+	var n := maxi(1, next_num)
+	if n <= FERN_DAILY_LADDER.size():
+		return FERN_DAILY_LADDER[n - 1].duplicate(true)
+	var day_bucket := int(floor(Time.get_unix_time_from_system() / 86400.0))
+	var rot_idx := int(abs((n * 5 + day_bucket * 3) % 4))
+	var pool: Array[Dictionary] = [
+		{"item_id": "twilight_glowcap",     "qty": 8, "req_lvl": 55},
+		{"item_id": "golden_lavender",      "qty": 8, "req_lvl": 40},
+		{"item_id": "silvermint_leaf",      "qty": 8, "req_lvl": 25},
+		{"item_id": "woodland_chanterelle", "qty": 9, "req_lvl": 12},
+	]
+	var pick: Dictionary = pool[rot_idx]
+	return {
+		"num": n,
+		"item_id": str(pick["item_id"]),
+		"qty": int(pick["qty"]),
+		"req_lvl": int(pick["req_lvl"]),
+		"xp": 1100,
+		"gold": 550,
+		"is_max_cap": true,
+	}
+
+func get_fern_daily_status() -> Dictionary:
+	var h_stage := int(flags.get("fern_harv_stage", 0))
+	var done_cnt := int(flags.get("fern_daily_count", 0))
+	if h_stage < 3 or not is_skill_unlocked("harvesting"):
+		return {
+			"state": "locked",
+			"active": {},
+			"next_spec": get_fern_daily_spec(1),
+			"have_qty": 0,
+			"cooldown_s": 0,
+			"completed_count": done_cnt,
+		}
+	var act_raw: Variant = flags.get("fern_daily_active", {})
+	var act: Dictionary = act_raw if (typeof(act_raw) == TYPE_DICTIONARY) else {}
+	if not act.is_empty() and act.has("item_id"):
+		var iid := str(act["item_id"])
+		var need_q := int(act.get("qty", 6))
+		var have_q := get_item_qty(iid)
+		return {
+			"state": "ready_turn_in" if have_q >= need_q else "in_progress",
+			"active": act,
+			"next_spec": act,
+			"have_qty": have_q,
+			"cooldown_s": 0,
+			"completed_count": done_cnt,
+		}
+	var now_u := float(Time.get_unix_time_from_system())
+	var next_u := float(flags.get("fern_daily_next_unix", 0.0))
+	var rem_s := int(ceil(maxf(0.0, next_u - now_u)))
+	var next_spec := get_fern_daily_spec(done_cnt + 1)
+	if rem_s > 0:
+		return {
+			"state": "cooldown",
+			"active": {},
+			"next_spec": next_spec,
+			"have_qty": get_item_qty(str(next_spec["item_id"])),
+			"cooldown_s": rem_s,
+			"completed_count": done_cnt,
+		}
+	return {
+		"state": "available",
+		"active": {},
+		"next_spec": next_spec,
+		"have_qty": get_item_qty(str(next_spec["item_id"])),
+		"cooldown_s": 0,
+		"completed_count": done_cnt,
+	}
+
+func accept_fern_daily() -> Dictionary:
+	var ds := get_fern_daily_status()
+	if str(ds.get("state", "")) != "available":
+		return {"ok": false, "reason": "No daily foraging order is ready right now."}
+	var spec: Dictionary = ds["next_spec"].duplicate(true)
+	spec["accepted_unix"] = float(Time.get_unix_time_from_system())
+	flags["fern_daily_active"] = spec
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "spec": spec}
+
+func complete_fern_daily() -> Dictionary:
+	var ds := get_fern_daily_status()
+	if str(ds.get("state", "")) != "ready_turn_in":
+		return {"ok": false, "reason": "You don't have enough foraged produce for Herbalist Fern's order yet."}
+	var act: Dictionary = ds["active"]
+	var iid := str(act["item_id"])
+	var qty := int(act.get("qty", 6))
+	if not consume_item(iid, qty):
+		return {"ok": false, "reason": "Missing harvested produce in your bag."}
+	var xp_reward := int(act.get("xp", 115))
+	var gold_reward := int(act.get("gold", 80))
+	gold += gold_reward
+	flags["fern_daily_count"] = int(flags.get("fern_daily_count", 0)) + 1
+	flags["fern_daily_active"] = {}
+	flags["fern_daily_next_unix"] = float(Time.get_unix_time_from_system()) + FERN_DAILY_COOLDOWN_S
+	add_skill_xp("harvesting", xp_reward, iid, qty)
+	save_game()
+	state_changed.emit()
+	return {
+		"ok": true,
+		"item_id": iid,
+		"qty": qty,
+		"xp": xp_reward,
+		"gold": gold_reward,
+		"completed_count": int(flags.get("fern_daily_count", 0)),
+	}
+
+func get_fern_quest_marker() -> String:
+	var f_stage := int(flags.get("fern_harv_stage", 0))
+	if f_stage == 0:
+		return "gold_exclaim"
+	if f_stage == 1:
+		return "gold_question" if get_item_qty("sunberries") >= 3 else "silver_question"
+	if f_stage == 2:
+		return "gold_question"
+	var ds := get_fern_daily_status()
+	match str(ds.get("state", "")):
+		"available":
+			return "gold_exclaim"
+		"in_progress":
+			return "silver_question"
+		"ready_turn_in":
+			return "gold_question"
+	return ""
+
+const MAREN_DAILY_COOLDOWN_S: float = 86400.0
+const MAREN_DAILY_MAX_TIER: int = 16
+const MAREN_DAILY_LADDER: Array[Dictionary] = [
+	{"num": 1,  "item_id": "cooked_minnow_skewer",    "qty": 3, "req_lvl": 1,  "xp": 120,  "gold": 85},
+	{"num": 2,  "item_id": "cooked_minnow_skewer",    "qty": 4, "req_lvl": 1,  "xp": 150,  "gold": 100},
+	{"num": 3,  "item_id": "cooked_sunberry_jam",     "qty": 3, "req_lvl": 5,  "xp": 180,  "gold": 115},
+	{"num": 4,  "item_id": "cooked_herb_perch",       "qty": 3, "req_lvl": 8,  "xp": 215,  "gold": 130},
+	{"num": 5,  "item_id": "cooked_sunapple_pie",     "qty": 3, "req_lvl": 14, "xp": 265,  "gold": 145},
+	{"num": 6,  "item_id": "cooked_sunapple_pie",     "qty": 4, "req_lvl": 14, "xp": 320,  "gold": 170},
+	{"num": 7,  "item_id": "cooked_roast_trout",      "qty": 3, "req_lvl": 18, "xp": 370,  "gold": 195},
+	{"num": 8,  "item_id": "cooked_chanterelle_stew", "qty": 3, "req_lvl": 24, "xp": 425,  "gold": 225},
+	{"num": 9,  "item_id": "cooked_honey_bass",       "qty": 3, "req_lvl": 28, "xp": 495,  "gold": 245},
+	{"num": 10, "item_id": "cooked_honey_bass",       "qty": 4, "req_lvl": 28, "xp": 560,  "gold": 285},
+	{"num": 11, "item_id": "cooked_silvermint_tea",   "qty": 3, "req_lvl": 34, "xp": 630,  "gold": 325},
+	{"num": 12, "item_id": "cooked_golden_carp",      "qty": 3, "req_lvl": 40, "xp": 700,  "gold": 365},
+	{"num": 13, "item_id": "cooked_lavender_elixir",  "qty": 3, "req_lvl": 46, "xp": 800,  "gold": 380},
+	{"num": 14, "item_id": "cooked_smoked_pike",      "qty": 3, "req_lvl": 52, "xp": 910,  "gold": 445},
+	{"num": 15, "item_id": "cooked_glowcap_broth",    "qty": 3, "req_lvl": 58, "xp": 1020, "gold": 505},
+	{"num": 16, "item_id": "cooked_catfish_platter",  "qty": 3, "req_lvl": 64, "xp": 1150, "gold": 560},
+]
+
+func get_maren_daily_spec(next_num: int) -> Dictionary:
+	var n := maxi(1, next_num)
+	if n <= MAREN_DAILY_LADDER.size():
+		return MAREN_DAILY_LADDER[n - 1].duplicate(true)
+	var day_bucket := int(floor(Time.get_unix_time_from_system() / 86400.0))
+	var rot_idx := int(abs((n * 3 + day_bucket * 5) % 4))
+	var pool: Array[Dictionary] = [
+		{"item_id": "cooked_golden_carp",      "qty": 3, "req_lvl": 40},
+		{"item_id": "cooked_silvermint_tea",   "qty": 3, "req_lvl": 34},
+		{"item_id": "cooked_chanterelle_stew", "qty": 3, "req_lvl": 24},
+		{"item_id": "cooked_roast_trout",      "qty": 4, "req_lvl": 18},
+	]
+	var pick: Dictionary = pool[rot_idx]
+	return {
+		"num": n,
+		"item_id": str(pick["item_id"]),
+		"qty": int(pick["qty"]),
+		"req_lvl": int(pick["req_lvl"]),
+		"xp": 1120,
+		"gold": 550,
+		"is_max_cap": true,
+	}
+
+func get_maren_daily_status() -> Dictionary:
+	var c_stage := int(flags.get("maren_cook_stage", 0))
+	var done_cnt := int(flags.get("maren_daily_count", 0))
+	if c_stage < 3 or not is_skill_unlocked("cooking"):
+		return {
+			"state": "locked",
+			"active": {},
+			"next_spec": get_maren_daily_spec(1),
+			"have_qty": 0,
+			"cooldown_s": 0,
+			"completed_count": done_cnt,
+		}
+	var act_raw: Variant = flags.get("maren_daily_active", {})
+	var act: Dictionary = act_raw if (typeof(act_raw) == TYPE_DICTIONARY) else {}
+	if not act.is_empty() and act.has("item_id"):
+		var iid := str(act["item_id"])
+		var need_q := int(act.get("qty", 3))
+		var have_q := get_item_qty(iid)
+		return {
+			"state": "ready_turn_in" if have_q >= need_q else "in_progress",
+			"active": act,
+			"next_spec": act,
+			"have_qty": have_q,
+			"cooldown_s": 0,
+			"completed_count": done_cnt,
+		}
+	var now_u := float(Time.get_unix_time_from_system())
+	var next_u := float(flags.get("maren_daily_next_unix", 0.0))
+	var rem_s := int(ceil(maxf(0.0, next_u - now_u)))
+	var next_spec := get_maren_daily_spec(done_cnt + 1)
+	if rem_s > 0:
+		return {
+			"state": "cooldown",
+			"active": {},
+			"next_spec": next_spec,
+			"have_qty": get_item_qty(str(next_spec["item_id"])),
+			"cooldown_s": rem_s,
+			"completed_count": done_cnt,
+		}
+	return {
+		"state": "available",
+		"active": {},
+		"next_spec": next_spec,
+		"have_qty": get_item_qty(str(next_spec["item_id"])),
+		"cooldown_s": 0,
+		"completed_count": done_cnt,
+	}
+
+func accept_maren_daily() -> Dictionary:
+	var ds := get_maren_daily_status()
+	if str(ds.get("state", "")) != "available":
+		return {"ok": false, "reason": "No daily hearth order is ready right now."}
+	var spec: Dictionary = ds["next_spec"].duplicate(true)
+	spec["accepted_unix"] = float(Time.get_unix_time_from_system())
+	flags["maren_daily_active"] = spec
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "spec": spec}
+
+func complete_maren_daily() -> Dictionary:
+	var ds := get_maren_daily_status()
+	if str(ds.get("state", "")) != "ready_turn_in":
+		return {"ok": false, "reason": "You don't have enough cooked dishes for Grandma Maren's order yet."}
+	var act: Dictionary = ds["active"]
+	var iid := str(act["item_id"])
+	var qty := int(act.get("qty", 3))
+	if not consume_item(iid, qty):
+		return {"ok": false, "reason": "Missing cooked dishes in your bag."}
+	var xp_reward := int(act.get("xp", 120))
+	var gold_reward := int(act.get("gold", 85))
+	gold += gold_reward
+	flags["maren_daily_count"] = int(flags.get("maren_daily_count", 0)) + 1
+	flags["maren_daily_active"] = {}
+	flags["maren_daily_next_unix"] = float(Time.get_unix_time_from_system()) + MAREN_DAILY_COOLDOWN_S
+	add_skill_xp("cooking", xp_reward, iid, qty)
+	save_game()
+	state_changed.emit()
+	return {
+		"ok": true,
+		"item_id": iid,
+		"qty": qty,
+		"xp": xp_reward,
+		"gold": gold_reward,
+		"completed_count": int(flags.get("maren_daily_count", 0)),
+	}
+
+func get_maren_quest_marker() -> String:
+	var m_stage := int(flags.get("maren_cook_stage", 0))
+	if m_stage == 0:
+		return "gold_exclaim"
+	if m_stage == 1:
+		return "gold_question" if get_item_qty("cooked_minnow_skewer") >= 1 else "silver_question"
+	if m_stage == 2:
+		return "gold_question"
+	var ds := get_maren_daily_status()
+	match str(ds.get("state", "")):
+		"available":
+			return "gold_exclaim"
+		"in_progress":
+			return "silver_question"
+		"ready_turn_in":
+			return "gold_question"
+	return ""
+
 func accept_garrick_daily() -> Dictionary:
 	var ds := get_garrick_daily_status()
 	if str(ds.get("state", "")) != "available":
@@ -4010,6 +4319,62 @@ func get_quest_journal_data() -> Dictionary:
 			"giver": "Huntsman Dain",
 		})
 
+	# 2c. Skill Unlock Quest — Herbalist Fern's Forager Trial (Harvesting, Sunmeadow Village)
+	var fv_stg := int(flags.get("fern_harv_stage", 0))
+	if fv_stg >= 3:
+		completed_list.append({
+			"title": "Herbalist Fern's Forager Trial",
+			"region": "Sunmeadow Village",
+			"category": "Skill Unlock",
+			"summary": "Foraged fresh Sunberries with Herbalist Fern's loaned Flint Sickle, earned your own sickle, and unlocked Harvesting.",
+		})
+	elif fv_stg > 0:
+		var fv_have := get_item_qty("sunberries")
+		var fv_obj := "Bring 3 Sunberries back to Herbalist Fern inside Herbalist Fern's Cottage in Sunmeadow Village to unlock Harvesting!" if (fv_stg >= 2 or fv_have >= 3) else ("Use Herbalist Fern's loaned Flint Sickle outside to harvest 3 Sunberries from Wild Berry Bushes (%d / 3)." % mini(3, fv_have))
+		active_list.append({
+			"title": "Herbalist Fern's Forager Trial",
+			"region": "Sunmeadow Village (East Cottage)",
+			"category": "Skill Unlock",
+			"objective": fv_obj,
+			"giver": "Herbalist Fern",
+		})
+	else:
+		active_list.append({
+			"title": "Herbalist Fern's Forager Trial (Available)",
+			"region": "Sunmeadow Village (East Cottage)",
+			"category": "Skill Unlock",
+			"objective": "Visit Herbalist Fern inside Herbalist Fern's Cottage in Sunmeadow Village to learn Harvesting.",
+			"giver": "Herbalist Fern",
+		})
+
+	# 2d. Skill Unlock Quest — Grandma Maren's Hearth Trial (Cooking, Sunmeadow Village)
+	var mc_stg := int(flags.get("maren_cook_stage", 0))
+	if mc_stg >= 3:
+		completed_list.append({
+			"title": "Grandma Maren's Hearth Trial",
+			"region": "Sunmeadow Village",
+			"category": "Skill Unlock",
+			"summary": "Prepared a warm Pan-Seared Minnow Skewer at Grandma Maren's hearth kitchen and unlocked Cooking.",
+		})
+	elif mc_stg > 0:
+		var mc_have := get_item_qty("cooked_minnow_skewer")
+		var mc_obj := "Bring the Pan-Seared Minnow Skewer to Grandma Maren inside her Hearth Kitchen to unlock Cooking!" if (mc_stg >= 2 or mc_have >= 1) else "Use Grandma Maren's Hearth Cookstove (or any lit campfire) to cook 1 Pan-Seared Minnow Skewer from the fresh minnows she gave you."
+		active_list.append({
+			"title": "Grandma Maren's Hearth Trial",
+			"region": "Sunmeadow Village (West Hearth Kitchen)",
+			"category": "Skill Unlock",
+			"objective": mc_obj,
+			"giver": "Grandma Maren",
+		})
+	else:
+		active_list.append({
+			"title": "Grandma Maren's Hearth Trial (Available)",
+			"region": "Sunmeadow Village (West Hearth Kitchen)",
+			"category": "Skill Unlock",
+			"objective": "Visit Grandma Maren inside Grandma Maren's Hearth Kitchen in Sunmeadow Village to learn Cooking.",
+			"giver": "Grandma Maren",
+		})
+
 	# 3. Skill Unlock Quest — Angler Barnaby's Lost Brass Reel (Fishing, Sunmeadow)
 	var has_rod := has_any_fishing_rod() or bool(flags.get("earned_fishing_rod", false))
 	if has_rod:
@@ -4085,6 +4450,58 @@ func get_quest_journal_data() -> Dictionary:
 		"xp": int(dspec.get("xp", 125)),
 		"gold": int(dspec.get("gold", 85)),
 		"cooldown_s": int(dds["cooldown_s"]),
+	})
+
+	var fds := get_fern_daily_status()
+	var fspec: Dictionary = fds["next_spec"]
+	var f_iid := str(fspec.get("item_id", "sunberries"))
+	var f_inm := str(ITEMS_DB.get(f_iid, {}).get("name", f_iid))
+	var f_num := int(fspec.get("num", 1))
+	daily_list.append({
+		"id": "fern_daily_harvesting",
+		"title": "Herbalist Fern's Daily Foraging Order",
+		"giver": "Herbalist Fern",
+		"region": "Sunmeadow Village (Herbalist Fern's Cottage)",
+		"skill": "Harvesting",
+		"locked_hint": "Complete Herbalist Fern's Forager Trial inside Herbalist Fern's Cottage in Sunmeadow Village to unlock Harvesting and Daily Foraging Orders.",
+		"state": str(fds["state"]),
+		"tier_num": f_num,
+		"is_max_cap": f_num >= FERN_DAILY_MAX_TIER,
+		"completed_count": int(fds["completed_count"]),
+		"log_id": f_iid,
+		"log_name": f_inm,
+		"qty": int(fspec.get("qty", 6)),
+		"have_qty": int(fds.get("have_qty", 0)),
+		"req_lvl": int(fspec.get("req_lvl", 1)),
+		"xp": int(fspec.get("xp", 115)),
+		"gold": int(fspec.get("gold", 80)),
+		"cooldown_s": int(fds["cooldown_s"]),
+	})
+
+	var mds := get_maren_daily_status()
+	var mspec: Dictionary = mds["next_spec"]
+	var m_iid := str(mspec.get("item_id", "cooked_minnow_skewer"))
+	var m_inm := str(ITEMS_DB.get(m_iid, {}).get("name", m_iid))
+	var m_num := int(mspec.get("num", 1))
+	daily_list.append({
+		"id": "maren_daily_cooking",
+		"title": "Grandma Maren's Daily Hearth Order",
+		"giver": "Grandma Maren",
+		"region": "Sunmeadow Village (Grandma Maren's Hearth Kitchen)",
+		"skill": "Cooking",
+		"locked_hint": "Complete Grandma Maren's Hearth Trial inside Grandma Maren's Hearth Kitchen in Sunmeadow Village to unlock Cooking and Daily Hearth Orders.",
+		"state": str(mds["state"]),
+		"tier_num": m_num,
+		"is_max_cap": m_num >= MAREN_DAILY_MAX_TIER,
+		"completed_count": int(mds["completed_count"]),
+		"log_id": m_iid,
+		"log_name": m_inm,
+		"qty": int(mspec.get("qty", 3)),
+		"have_qty": int(mds.get("have_qty", 0)),
+		"req_lvl": int(mspec.get("req_lvl", 1)),
+		"xp": int(mspec.get("xp", 120)),
+		"gold": int(mspec.get("gold", 85)),
+		"cooldown_s": int(mds["cooldown_s"]),
 	})
 
 	return {
@@ -5922,10 +6339,15 @@ func execute_cook_attempt(recipe_id: String, station_bonus: float = 0.0, fuel_bo
 			if not consume_item(str(ing_id), need):
 				return {"ok": false, "reason": "Not enough ingredients!"}
 
-	var odds := get_cooking_success_chance(recipe_id, station_bonus, fuel_bonus)
+	var is_maren_trial := (int(flags.get("maren_cook_stage", 0)) == 1 and recipe_id == "cooked_minnow_skewer")
+	var odds := 1.0 if is_maren_trial else get_cooking_success_chance(recipe_id, station_bonus, fuel_bonus)
 	if randf() <= odds:
 		var qty := 2 if (randf() < get_cooking_double_chance()) else 1
 		add_item(recipe_id, qty)
+		if is_maren_trial:
+			flags["maren_cook_stage"] = 2
+			save_game()
+			state_changed.emit()
 		var xp_gain := int(rec.get("xp", 25)) * qty
 		add_skill_xp("cooking", xp_gain, recipe_id, qty)
 		return {"ok": true, "burned": false, "item_id": recipe_id, "name": str(rec["name"]), "qty": qty, "xp": xp_gain}

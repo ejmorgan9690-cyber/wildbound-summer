@@ -8030,6 +8030,12 @@ func _process_harvesting(delta: float) -> void:
 				qty = 2
 			GameState.add_item(item_id, qty)
 			GameState.flags["harvested_first_fruit"] = true
+			if item_id == "sunberries" and int(GameState.flags.get("fern_harv_stage", 0)) == 1 and GameState.get_item_qty("sunberries") >= 3:
+				GameState.flags["fern_harv_stage"] = 2
+				GameState.save_game()
+				GameState.state_changed.emit()
+				if hud != null:
+					hud.show_toast("Gathered 3 Sunberries! Return to Herbalist Fern inside Herbalist Fern's Cottage to unlock Harvesting!")
 			GameState.add_skill_xp("harvesting", xp_gain * qty, item_id, qty)
 			_harvest_session_items += qty
 			if hud != null and hud.has_method("refresh_open_idle_modal"):
@@ -8864,12 +8870,11 @@ func _init_ambient_wildlife() -> void:
 				"base_tint": bfly_tints[i % bfly_tints.size()],
 			})
 
-	# 2. Living Meadow & Woodland Songbirds (9 lively birds: naturally alternate between tree-to-tree flights
+	# 2. Living Meadow & Woodland Songbirds (5 birds total: naturally alternate between tree-to-tree flights
 	#    and landing on open grass/dirt to hop & peck — startling swiftly into the air when you walk close!)
 	if bird_tex != null and not _timber_trees.is_empty():
 		var tree_ids: Array = _timber_trees.keys()
-		var bird_cnt := 9 if _is_sunmeadow_village() else 6
-		for i in range(bird_cnt):
+		for i in range(5):
 			var sp := Sprite3D.new()
 			sp.name = "VillageSongbird_%d" % i
 			sp.texture = bird_tex

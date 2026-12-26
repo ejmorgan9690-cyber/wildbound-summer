@@ -37,6 +37,18 @@ var _interior_npcs: Dictionary = {}
 var _interior_animals: Array[Dictionary] = []
 var _garrick_marker_sprite: Sprite3D = null
 var _garrick_marker_base_y: float = 0.0
+var _fern_marker_sprite: Sprite3D = null
+var _fern_marker_base_y: float = 0.0
+var _maren_marker_sprite: Sprite3D = null
+var _maren_marker_base_y: float = 0.0
+var _indoor_cook_active: bool = false
+var _indoor_cook_recipe_id: String = ""
+var _indoor_cook_station: Dictionary = {}
+var _indoor_cook_remaining: int = 0
+var _indoor_cook_done: int = 0
+var _indoor_cook_burned: int = 0
+var _indoor_cook_progress: float = 0.0
+var _indoor_cook_dur: float = 1.65
 var _npc_flash_timers: Dictionary = {}
 var _soft_glow_tex: Texture2D = null
 var _room_char_scale: float = INTERIOR_NPC_SCALE
@@ -75,6 +87,8 @@ func _ready() -> void:
 	hud.light_fire_requested.connect(func(_log_id: String):
 		hud.show_toast("Step outside to light a campfire on the ground with your wood!")
 	)
+	hud.cook_batch_requested.connect(_start_indoor_cooking)
+	GameState.state_changed.connect(_sync_all_interior_markers)
 
 	var init_floor := GameState.saved_interior_floor if GameState.has_saved_interior_pos else 1
 	_load_floor(init_floor, Vector2(-1.0, -1.0))
@@ -1300,7 +1314,8 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 
 			var maren_uv := Vector2(0.545, 0.55)
-			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-grandma-maren.png", maren_uv.x, maren_uv.y, 2.04)
+			var maren_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-grandma-maren.png", maren_uv.x, maren_uv.y, 2.04)
+			_setup_maren_head_marker(maren_holder, 2.04 * _room_char_scale)
 			player.interactables.append({
 				"kind": "grandma_maren", "is_npc": true, "npc_key": "host",
 				"label": "Talk with Grandma Maren (Cooking Mentor)",
@@ -1308,6 +1323,15 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"walk_xz": _uv_to_xz(0.545, 0.64),
 				"ring_xz": _uv_to_xz(maren_uv.x, maren_uv.y),
 				"click_radius": 1.7,
+			})
+			# Grandma Maren's Glowing Hearth Cookstove (interactable indoor cooking station with +12% burn protection!)
+			player.interactables.append({
+				"kind": "maren_stove",
+				"label": "Cook at Grandma Maren's Hearth Stove (+12% Safe)",
+				"pos_xz": _uv_to_xz(0.648, 0.468),
+				"walk_xz": _uv_to_xz(0.555, 0.515),
+				"ring_xz": _uv_to_xz(0.648, 0.478),
+				"click_radius": 1.85,
 			})
 			return Vector2(0.50, 0.67)
 
@@ -1440,7 +1464,8 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_exit_uv(0.615, 0.86, 0.615, 0.80)
 
 			var fern_uv := Vector2(0.60, 0.58)
-			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", fern_uv.x, fern_uv.y, 2.08)
+			var fern_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", fern_uv.x, fern_uv.y, 2.08)
+			_setup_fern_head_marker(fern_holder, 2.08 * _room_char_scale)
 			player.interactables.append({
 				"kind": "herbalist_fern", "is_npc": true, "npc_key": "host",
 				"label": "Talk with Herbalist Fern (Harvesting Mentor)",
@@ -1879,67 +1904,31 @@ func _on_interact(target: Dictionary) -> void:
 					]
 				)
 
+		"maren_stove":
+			var m_stg := int(GameState.flags.get("maren_cook_stage", 0))
+			if m_stg <= 0 and not GameState.is_skill_unlocked("cooking"):
+				hud.show_toast("Talk to Grandma Maren right beside the stove first to begin her Cooking lesson!")
+			else:
+				var stove_xz := _uv_to_xz(0.648, 0.468)
+				hud.open_cooking_modal({
+					"fire_id": "maren_hearth_stove",
+					"title": "Grandma Maren's Hearth Cookstove",
+					"station_bonus": 0.12,
+					"fuel_bonus": 0.0,
+					"speed_mult": 1.10,
+					"can_stoke": false,
+					"is_permanent": true,
+					"burn_left_s": -1.0,
+					"pos_xz": stove_xz,
+				})
+
 		"grandma_maren":
 			_face_interior_npc_toward_player("host")
-			var cook_un := bool(GameState.skills.get("cooking", {}).get("unlocked", false))
-			if not cook_un:
-				var learn_cook_cb := func():
-					GameState.skills["cooking"]["unlocked"] = true
-					GameState.skills["cooking"]["level"] = maxi(1, int(GameState.skills["cooking"].get("level", 1)))
-					GameState.save_game()
-					GameState.state_changed.emit()
-					AudioManager.capture_success()
-					hud.show_toast("COOKING UNLOCKED! Click any lit campfire to roast fish, wild game & buff teas — click Cooking in Skills for all recipes!")
-				hud.open_dialogue(
-					"Grandma Maren (Cooking Mentor)",
-					[
-						"Well hello there, %s! Come in by the oven — nothing warms a young Wayfarer's bones like a hot pan-seared fish or roasted wild venison." % GameState.player_name,
-						"You'll need proper hearth-cooking know-how if you're traveling past Sunmeadow! Here, let me teach you the fundamentals of Cooking right now so you can cook over any lit campfire in Solara.",
-					],
-					"res://assets/sprites/npc_hd2d/npc-grandma-maren.png",
-					[{"label": "Learn Cooking Skill (Lv. 1)", "color": Color(0.24, 0.44, 0.24), "callback": learn_cook_cb}]
-				)
-			else:
-				hud.open_dialogue(
-					"Grandma Maren (Cooking Mentor)",
-					[
-						"Smells delicious in here, doesn't it, %s? Remember: higher-tier campfire logs like Oak, Pine, and Yew keep food from burning and cook even faster!" % GameState.player_name,
-						"Check your Cooking Skill Guide anytime in the Skills tab to see every recipe and its Zero-Burn level!",
-					],
-					"res://assets/sprites/npc_hd2d/npc-grandma-maren.png"
-				)
+			_open_grandma_maren_dialogue()
 
 		"herbalist_fern":
 			_face_interior_npc_toward_player("host")
-			var harv_un := bool(GameState.skills.get("harvesting", {}).get("unlocked", false))
-			if not harv_un or not GameState.has_any_harvesting_sickle():
-				var learn_harv_cb := func():
-					GameState.skills["harvesting"]["unlocked"] = true
-					GameState.skills["harvesting"]["level"] = maxi(1, int(GameState.skills["harvesting"].get("level", 1)))
-					if not GameState.has_any_harvesting_sickle():
-						GameState.add_item("flint_sickle", 1)
-					GameState.save_game()
-					GameState.state_changed.emit()
-					AudioManager.capture_success()
-					hud.show_toast("HARVESTING UNLOCKED! Herbalist Fern gifted you a Flint Forager's Sickle — forage berries, mushrooms & herbs across Solara!")
-				hud.open_dialogue(
-					"Herbalist Fern (Harvesting Mentor)",
-					[
-						"Welcome in, %s! The kettle is always warm on the stove — and look at all those wild berries, chanterelles, and silvermint blooming across Sunmeadow." % GameState.player_name,
-						"If you want to forage herbs, berries, and wild mushrooms without bruising the stems, you'll need a proper Forager's Sickle and a gentle wrist. Would you like me to teach you the Harvesting skill?",
-					],
-					"res://assets/sprites/npc_hd2d/npc-grocer-claire.png",
-					[{"label": "Learn Harvesting & Receive Flint Sickle", "color": Color(0.18, 0.44, 0.24), "callback": learn_harv_cb}]
-				)
-			else:
-				hud.open_dialogue(
-					"Herbalist Fern (Harvesting Mentor)",
-					[
-						"Good to see your sickle putting in honest work, %s! Wild berries, chanterelles, and silvermint make wonderful holdable snacks and campfire buff teas." % GameState.player_name,
-						"Click Harvesting in your Skills tab anytime to see every wild plant and upgraded sickle tier!",
-					],
-					"res://assets/sprites/npc_hd2d/npc-grocer-claire.png"
-				)
+			_open_herbalist_fern_dialogue()
 
 		"home_bed":
 			AudioManager.heal()
@@ -1994,6 +1983,363 @@ func _sync_garrick_head_marker() -> void:
 		return
 	_garrick_marker_sprite.texture = tex
 	_garrick_marker_sprite.visible = true
+
+func _setup_fern_head_marker(holder: Node3D, npc_h: float) -> void:
+	if holder == null:
+		return
+	var sp := Sprite3D.new()
+	sp.name = "FernHeadQuestMarker"
+	sp.centered = true
+	sp.pixel_size = 0.0115
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = false
+	sp.render_priority = 6
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fern_marker_base_y = npc_h + 0.86
+	sp.position = Vector3(0.0, _fern_marker_base_y, -0.96)
+	holder.add_child(sp)
+	_fern_marker_sprite = sp
+	_sync_fern_head_marker()
+
+func _sync_fern_head_marker() -> void:
+	if _fern_marker_sprite == null or not is_instance_valid(_fern_marker_sprite):
+		return
+	var mk := GameState.get_fern_quest_marker()
+	if mk.is_empty():
+		_fern_marker_sprite.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		_fern_marker_sprite.visible = false
+		return
+	_fern_marker_sprite.texture = tex
+	_fern_marker_sprite.visible = true
+
+func _setup_maren_head_marker(holder: Node3D, npc_h: float) -> void:
+	if holder == null:
+		return
+	var sp := Sprite3D.new()
+	sp.name = "MarenHeadQuestMarker"
+	sp.centered = true
+	sp.pixel_size = 0.0115
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = false
+	sp.render_priority = 6
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_maren_marker_base_y = npc_h + 0.86
+	sp.position = Vector3(0.0, _maren_marker_base_y, -0.96)
+	holder.add_child(sp)
+	_maren_marker_sprite = sp
+	_sync_maren_head_marker()
+
+func _sync_maren_head_marker() -> void:
+	if _maren_marker_sprite == null or not is_instance_valid(_maren_marker_sprite):
+		return
+	var mk := GameState.get_maren_quest_marker()
+	if mk.is_empty():
+		_maren_marker_sprite.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		_maren_marker_sprite.visible = false
+		return
+	_maren_marker_sprite.texture = tex
+	_maren_marker_sprite.visible = true
+
+func _sync_all_interior_markers() -> void:
+	_sync_garrick_head_marker()
+	_sync_fern_head_marker()
+	_sync_maren_head_marker()
+
+func _exit_tree() -> void:
+	if GameState.state_changed.is_connected(_sync_all_interior_markers):
+		GameState.state_changed.disconnect(_sync_all_interior_markers)
+
+func _open_herbalist_fern_dialogue() -> void:
+	var portrait := "res://assets/sprites/npc_hd2d/npc-grocer-claire.png"
+	var f_stage := int(GameState.flags.get("fern_harv_stage", 0))
+	if f_stage == 0:
+		hud.play_cutscene("fern_harv_intro", func():
+			GameState.flags["fern_harv_stage"] = 1
+			if not GameState.has_any_harvesting_sickle():
+				GameState.add_item("flint_sickle", 1)
+			if not GameState.is_tool_on_belt("flint_sickle"):
+				GameState.assign_tool_to_belt("flint_sickle")
+			GameState.active_tool_id = "flint_sickle"
+			if GameState.get_item_qty("sunberries") >= 3:
+				GameState.flags["fern_harv_stage"] = 2
+			GameState.save_game()
+			GameState.state_changed.emit()
+			hud.show_toast("Borrowed Fern's Flint Sickle! Step outside and forage 3 Sunberries from Wild Berry Bushes, then return to Herbalist Fern!")
+		)
+		return
+	if f_stage == 1 or f_stage == 2:
+		if GameState.get_item_qty("sunberries") >= 3:
+			GameState.consume_item("sunberries", 3)
+			hud.play_cutscene("fern_harv_complete", func():
+				GameState.flags["fern_harv_stage"] = 3
+				GameState.flags["harvesting_unlocked"] = true
+				GameState.skills["harvesting"]["unlocked"] = true
+				GameState.skills["harvesting"]["level"] = maxi(1, int(GameState.skills["harvesting"].get("level", 1)))
+				if not GameState.has_any_harvesting_sickle():
+					GameState.add_item("flint_sickle", 1)
+				GameState.gold += 45
+				GameState.add_skill_xp("harvesting", 75, "sunberries", 3)
+				GameState.save_game()
+				GameState.state_changed.emit()
+				AudioManager.capture_success()
+				hud.show_toast("HARVESTING UNLOCKED! Kept your Flint Sickle, earned +75 Harvesting XP & +45 Gold — Daily Foraging Orders are now open!")
+			)
+		else:
+			var refill_note := ""
+			if not GameState.has_any_harvesting_sickle():
+				GameState.add_item("flint_sickle", 1)
+				if not GameState.is_tool_on_belt("flint_sickle"):
+					GameState.assign_tool_to_belt("flint_sickle")
+				GameState.save_game()
+				GameState.state_changed.emit()
+				refill_note = " I tucked a spare Flint Sickle right into your bag!"
+			var have_b := GameState.get_item_qty("sunberries")
+			hud.open_dialogue("Herbalist Fern", [
+				"Step outside to any Wild Berry Bush around Sunmeadow and forage 3 Sunberries with that Flint Sickle (%d / 3 gathered).%s" % [mini(3, have_b), refill_note],
+				"Bring them right back inside and I'll sign off on your Harvesting craft — and let you keep the sickle for good!",
+			], portrait)
+		return
+
+	# Stage >= 3: Herbalist Fern's Daily Foraging Order!
+	var ds := GameState.get_fern_daily_status()
+	var st := str(ds.get("state", "cooldown"))
+	var spec: Dictionary = ds["next_spec"]
+	var iid := str(spec.get("item_id", "sunberries"))
+	var inm := str(GameState.ITEMS_DB.get(iid, {}).get("name", iid))
+	var qty := int(spec.get("qty", 6))
+	var req_lvl := int(spec.get("req_lvl", 1))
+	var xp_r := int(spec.get("xp", 115))
+	var gold_r := int(spec.get("gold", 80))
+	var have_q := int(ds.get("have_qty", 0))
+	var h_lvl := int(GameState.skills.get("harvesting", {}).get("level", 1))
+
+	match st:
+		"available":
+			var lines: Array[String] = [
+				"Lovely to see you, %s! My drying racks are running low on fresh meadow produce today." % GameState.player_name,
+				"Bring me %d %s and I'll pay you %d Gold plus +%d Harvesting XP!" % [qty, inm, gold_r, xp_r],
+			]
+			if h_lvl < req_lvl:
+				lines.append("Heads up — those wild plants require Harvesting Lv.%d. Keep foraging easier bushes and trees first, then bring the harvest by whenever you're ready!" % req_lvl)
+			var accept_cb := func():
+				var res := GameState.accept_fern_daily()
+				if bool(res.get("ok", false)):
+					AudioManager.confirm()
+					hud.show_toast("Daily Foraging Order Accepted: Gather %d %s for Herbalist Fern!" % [qty, inm])
+			hud.open_dialogue("Herbalist Fern", lines, portrait, [
+				{"label": "Accept Daily Foraging Order (%d %s)" % [qty, inm], "color": Color(0.18, 0.46, 0.24), "callback": accept_cb},
+				{"label": "Maybe Later", "color": Color(0.32, 0.26, 0.20), "callback": func(): pass},
+			])
+		"ready_turn_in":
+			var turn_in_cb := func():
+				var res := GameState.complete_fern_daily()
+				if bool(res.get("ok", false)):
+					AudioManager.capture_success()
+					hud.show_toast("Daily Foraging Order Complete! Earned +%d Harvesting XP & +%d Gold!" % [int(res["xp"]), int(res["gold"])])
+			hud.open_dialogue("Herbalist Fern", [
+				"Oh, wonderful — you brought all %d %s! Every stem is crisp and fresh." % [qty, inm],
+				"Here's your %d Gold and a hearty boost to your Harvesting skill!" % gold_r,
+			], portrait, [
+				{"label": "Deliver %d %s (+%d XP, +%d G)" % [qty, inm, xp_r, gold_r], "color": Color(0.20, 0.48, 0.24), "callback": turn_in_cb},
+				{"label": "Hold Onto Them For Now", "color": Color(0.32, 0.26, 0.20), "callback": func(): pass},
+			])
+		"in_progress":
+			var lines: Array[String] = [
+				"How's the foraging coming along, %s? You've got %d of the %d %s I asked for." % [GameState.player_name, have_q, qty, inm],
+			]
+			if h_lvl < req_lvl:
+				lines.append("Remember, those require Harvesting Lv.%d — gather lower-tier berries and apples to level up first!" % req_lvl)
+			else:
+				lines.append("Bring the rest back whenever your basket's full and I'll settle up with you!")
+			hud.open_dialogue("Herbalist Fern", lines, portrait)
+		_:
+			var rem_txt := GameState.format_cooldown_hm(int(ds.get("cooldown_s", 0)))
+			hud.open_dialogue("Herbalist Fern", [
+				"My herb baskets are brimming thanks to you, %s! Click Harvesting in your Skills tab anytime to see every plant and sickle upgrade." % GameState.player_name,
+				"Stop back by in %s and I'll have a fresh Daily Foraging Order ready for you!" % rem_txt,
+			], portrait)
+
+func _open_grandma_maren_dialogue() -> void:
+	var portrait := "res://assets/sprites/npc_hd2d/npc-grandma-maren.png"
+	var m_stage := int(GameState.flags.get("maren_cook_stage", 0))
+	if m_stage == 0:
+		hud.play_cutscene("maren_cook_intro", func():
+			GameState.flags["maren_cook_stage"] = 1
+			for _mi in range(2):
+				GameState.add_caught_fish({"species_id": "sunmeadow_minnow", "weight_lb": 0.25, "length_in": 4.2, "is_trophy": false}, false)
+			if GameState.get_item_qty("cooked_minnow_skewer") >= 1:
+				GameState.flags["maren_cook_stage"] = 2
+			GameState.save_game()
+			GameState.state_changed.emit()
+			hud.show_toast("Grandma Maren gave you 2 Sunmeadow Minnows! Click her glowing Hearth Stove right behind her to cook 1 Pan-Seared Minnow Skewer!")
+		)
+		return
+	if m_stage == 1 or m_stage == 2:
+		if GameState.get_item_qty("cooked_minnow_skewer") >= 1:
+			GameState.consume_item("cooked_minnow_skewer", 1)
+			hud.play_cutscene("maren_cook_complete", func():
+				GameState.flags["maren_cook_stage"] = 3
+				GameState.flags["cooking_unlocked"] = true
+				GameState.skills["cooking"]["unlocked"] = true
+				GameState.skills["cooking"]["level"] = maxi(1, int(GameState.skills["cooking"].get("level", 1)))
+				GameState.gold += 45
+				GameState.add_skill_xp("cooking", 80, "cooked_minnow_skewer", 1)
+				GameState.save_game()
+				GameState.state_changed.emit()
+				AudioManager.capture_success()
+				hud.show_toast("COOKING UNLOCKED! Earned +80 Cooking XP & +45 Gold — cook at Maren's Stove or any campfire, and take Daily Hearth Orders!")
+			)
+		else:
+			var refill_note := ""
+			if GameState.get_available_ingredient_count("sunmeadow_minnow") <= 0:
+				for _mi in range(2):
+					GameState.add_caught_fish({"species_id": "sunmeadow_minnow", "weight_lb": 0.25, "length_in": 4.2, "is_trophy": false}, false)
+				GameState.save_game()
+				GameState.state_changed.emit()
+				refill_note = " Here, take two fresh Sunmeadow Minnows on the house!"
+			hud.open_dialogue("Grandma Maren", [
+				"Step right over to my glowing Hearth Cookstove behind me (or any lit campfire outside) and sear up 1 Pan-Seared Minnow Skewer, %s!%s" % [GameState.player_name, refill_note],
+				"Bring it straight back over once it's golden brown and I'll officially sign off on your Cooking craft!",
+			], portrait)
+		return
+
+	# Stage >= 3: Grandma Maren's Daily Hearth Order!
+	var ds := GameState.get_maren_daily_status()
+	var st := str(ds.get("state", "cooldown"))
+	var spec: Dictionary = ds["next_spec"]
+	var iid := str(spec.get("item_id", "cooked_minnow_skewer"))
+	var inm := str(GameState.ITEMS_DB.get(iid, {}).get("name", iid))
+	var qty := int(spec.get("qty", 3))
+	var req_lvl := int(spec.get("req_lvl", 1))
+	var xp_r := int(spec.get("xp", 120))
+	var gold_r := int(spec.get("gold", 85))
+	var have_q := int(ds.get("have_qty", 0))
+	var c_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
+
+	match st:
+		"available":
+			var lines: Array[String] = [
+				"Come warm up by the oven, %s! The village folk are asking for hot trail suppers again today." % GameState.player_name,
+				"Cook up %d %s on my Hearth Stove or a campfire, and I'll pay you %d Gold plus +%d Cooking XP!" % [qty, inm, gold_r, xp_r],
+			]
+			if c_lvl < req_lvl:
+				lines.append("That recipe unlocks at Cooking Lv.%d — practice on simpler skewers and jams first until you're ready!" % req_lvl)
+			var accept_cb := func():
+				var res := GameState.accept_maren_daily()
+				if bool(res.get("ok", false)):
+					AudioManager.confirm()
+					hud.show_toast("Daily Hearth Order Accepted: Cook %d %s for Grandma Maren!" % [qty, inm])
+			hud.open_dialogue("Grandma Maren", lines, portrait, [
+				{"label": "Accept Daily Hearth Order (%d %s)" % [qty, inm], "color": Color(0.56, 0.30, 0.12), "callback": accept_cb},
+				{"label": "Maybe Later", "color": Color(0.32, 0.26, 0.20), "callback": func(): pass},
+			])
+		"ready_turn_in":
+			var turn_in_cb := func():
+				var res := GameState.complete_maren_daily()
+				if bool(res.get("ok", false)):
+					AudioManager.capture_success()
+					hud.show_toast("Daily Hearth Order Complete! Earned +%d Cooking XP & +%d Gold!" % [int(res["xp"]), int(res["gold"])])
+			hud.open_dialogue("Grandma Maren", [
+				"Oh, heaven bless — %d %s, piping hot and smelling like a feast!" % [qty, inm],
+				"Here's your %d Gold and a fine boost to your Cooking craft, sweetheart!" % gold_r,
+			], portrait, [
+				{"label": "Deliver %d %s (+%d XP, +%d G)" % [qty, inm, xp_r, gold_r], "color": Color(0.20, 0.48, 0.24), "callback": turn_in_cb},
+				{"label": "Hold Onto Them For Now", "color": Color(0.32, 0.26, 0.20), "callback": func(): pass},
+			])
+		"in_progress":
+			var lines: Array[String] = [
+				"How's that hearth order coming along, %s? You've got %d of the %d %s ready." % [GameState.player_name, have_q, qty, inm],
+			]
+			if c_lvl < req_lvl:
+				lines.append("Remember, that dish unlocks at Cooking Lv.%d — sear simpler dishes on my stove to level up first!" % req_lvl)
+			else:
+				lines.append("Feel free to use my Hearth Cookstove right behind me anytime — it's got +12% burn protection!")
+			hud.open_dialogue("Grandma Maren", lines, portrait)
+		_:
+			var rem_txt := GameState.format_cooldown_hm(int(ds.get("cooldown_s", 0)))
+			hud.open_dialogue("Grandma Maren", [
+				"My pantry's stacked warm and fragrant thanks to you, %s! You're always welcome to cook on my cast-iron stove anytime." % GameState.player_name,
+				"Stop back by in %s and I'll have a fresh Daily Hearth Order waiting for you!" % rem_txt,
+			], portrait)
+
+func _start_indoor_cooking(station_info: Dictionary, recipe_id: String, batch_count: int) -> void:
+	var rec := GameState.get_cooking_recipe(recipe_id)
+	if rec.is_empty():
+		return
+	var max_c := GameState.get_max_cookable_count(recipe_id)
+	var cnt := mini(maxi(1, batch_count), max_c)
+	if cnt <= 0:
+		hud.show_toast("You're out of ingredients for %s!" % str(rec.get("name", recipe_id)))
+		return
+	_indoor_cook_active = true
+	_indoor_cook_recipe_id = recipe_id
+	_indoor_cook_station = station_info.duplicate(true)
+	_indoor_cook_remaining = cnt
+	_indoor_cook_done = 0
+	_indoor_cook_burned = 0
+	_indoor_cook_progress = 0.0
+	var spd := maxf(0.5, float(station_info.get("speed_mult", 1.10)))
+	_indoor_cook_dur = maxf(0.65, float(rec.get("cook_s", 1.65)) / spd)
+	if player != null and is_instance_valid(player) and player.has_method("set_cooking_stance"):
+		var sxz: Vector2 = station_info.get("pos_xz", _uv_to_xz(0.648, 0.468))
+		player.set_cooking_stance(true, Vector3(sxz.x, 0.35, sxz.y))
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(true, str(rec["name"]), str(station_info.get("title", "Hearth Stove")), 0.0, _indoor_cook_remaining, _indoor_cook_done, _indoor_cook_burned, false)
+
+func _stop_indoor_cooking(toast_msg: String = "") -> void:
+	_indoor_cook_active = false
+	_indoor_cook_remaining = 0
+	_indoor_cook_progress = 0.0
+	if player != null and is_instance_valid(player) and player.has_method("set_cooking_stance"):
+		player.set_cooking_stance(false)
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(false)
+	if not toast_msg.is_empty() and hud != null:
+		hud.show_toast(toast_msg)
+
+func _update_indoor_cooking(delta: float) -> void:
+	if not _indoor_cook_active:
+		return
+	if player != null and is_instance_valid(player) and player.velocity.length() > 0.35:
+		_stop_indoor_cooking("Stepped away from the hearth stove.")
+		return
+	var rec := GameState.get_cooking_recipe(_indoor_cook_recipe_id)
+	if rec.is_empty() or _indoor_cook_remaining <= 0 or GameState.get_max_cookable_count(_indoor_cook_recipe_id) <= 0:
+		_stop_indoor_cooking()
+		return
+	_indoor_cook_progress += delta / maxf(0.4, _indoor_cook_dur)
+	if _indoor_cook_progress >= 1.0:
+		_indoor_cook_progress = 0.0
+		var st_b := float(_indoor_cook_station.get("station_bonus", 0.12))
+		var fu_b := float(_indoor_cook_station.get("fuel_bonus", 0.0)) + GameState.get_kindling_cook_bonus()
+		var res := GameState.execute_cook_attempt(_indoor_cook_recipe_id, st_b, fu_b)
+		if bool(res.get("ok", false)):
+			_indoor_cook_remaining -= 1
+			if bool(res.get("burned", false)):
+				_indoor_cook_burned += 1
+				AudioManager.blip()
+			else:
+				_indoor_cook_done += int(res.get("qty", 1))
+				AudioManager.pickup()
+				if int(GameState.flags.get("maren_cook_stage", 0)) == 2 and _indoor_cook_recipe_id == "cooked_minnow_skewer":
+					hud.show_toast("Seared a golden Pan-Seared Minnow Skewer! Talk to Grandma Maren to let her taste it and unlock Cooking!")
+		else:
+			_stop_indoor_cooking(str(res.get("reason", "")))
+			return
+		if _indoor_cook_remaining <= 0 or GameState.get_max_cookable_count(_indoor_cook_recipe_id) <= 0:
+			var summary := "Cooked %d× %s on Grandma Maren's Hearth Stove!" % [_indoor_cook_done, str(rec["name"])] if _indoor_cook_done > 0 else "Finished cooking at the stove."
+			_stop_indoor_cooking(summary)
+			return
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(true, str(rec["name"]), str(_indoor_cook_station.get("title", "Hearth Stove")), clampf(_indoor_cook_progress, 0.0, 1.0), _indoor_cook_remaining, _indoor_cook_done, _indoor_cook_burned, false)
 
 func _open_garrick_daily_dialogue() -> void:
 	var portrait := "res://assets/sprites/npc_hd2d/npc-old-garrick.png"
@@ -2313,9 +2659,15 @@ func _animate_kael_exit_guildhall() -> void:
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 
-	# Gently bob Old Garrick's floating RPG quest marker (! / ?) overhead!
+	# Gently bob floating RPG quest markers (! / ?) overhead for Old Garrick, Herbalist Fern & Grandma Maren!
 	if _garrick_marker_sprite != null and is_instance_valid(_garrick_marker_sprite) and _garrick_marker_sprite.visible:
 		_garrick_marker_sprite.position.y = _garrick_marker_base_y + sin(t * 3.4) * 0.11
+	if _fern_marker_sprite != null and is_instance_valid(_fern_marker_sprite) and _fern_marker_sprite.visible:
+		_fern_marker_sprite.position.y = _fern_marker_base_y + sin(t * 3.4) * 0.11
+	if _maren_marker_sprite != null and is_instance_valid(_maren_marker_sprite) and _maren_marker_sprite.visible:
+		_maren_marker_sprite.position.y = _maren_marker_base_y + sin(t * 3.4) * 0.11
+	if _indoor_cook_active:
+		_update_indoor_cooking(delta)
 
 	# Organic warm fireplace hearth flicker (soft glow pulse + warm room light!)
 	for hf in _hearth_effects:

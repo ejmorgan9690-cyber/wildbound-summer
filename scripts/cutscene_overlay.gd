@@ -41,6 +41,14 @@ const BACKDROPS := {
 	"cg_hunt_02_dain_loan_bow": "res://assets/cutscenes/cg-hunt-02-dain-loan-bow.jpg",
 	"cg_hunt_03_dain_inspect": "res://assets/cutscenes/cg-hunt-03-dain-inspect.jpg",
 	"cg_hunt_04_dain_mastery": "res://assets/cutscenes/cg-hunt-04-dain-mastery.jpg",
+	"cg_harv_01_fern_meet": "res://assets/cutscenes/cg-harv-01-fern-meet.jpg",
+	"cg_harv_02_fern_sickle": "res://assets/cutscenes/cg-harv-02-fern-sickle.jpg",
+	"cg_harv_03_fern_inspect": "res://assets/cutscenes/cg-harv-03-fern-inspect.jpg",
+	"cg_harv_04_fern_mastery": "res://assets/cutscenes/cg-harv-04-fern-mastery.jpg",
+	"cg_cook_01_maren_meet": "res://assets/cutscenes/cg-cook-01-maren-meet.jpg",
+	"cg_cook_02_maren_lesson": "res://assets/cutscenes/cg-cook-02-maren-lesson.jpg",
+	"cg_cook_03_maren_taste": "res://assets/cutscenes/cg-cook-03-maren-taste.jpg",
+	"cg_cook_04_maren_mastery": "res://assets/cutscenes/cg-cook-04-maren-mastery.jpg",
 }
 
 var _root: Control
@@ -694,6 +702,98 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"bg": "cg_hunt_04_dain_mastery", "full_cg": true, "active": "left", "sfx": "skill_level_up",
 						"kb_z0": 1.03, "kb_z1": 1.10, "kb_p0": Vector2(0.004, 0.006), "kb_p1": Vector2(0.018, 0.010),
 						"text": "That Ashwood Shortbow and a fresh quiver of Flint Arrows are officially yours to keep. Crouch low with Ctrl or C to slip close to shy game, and upgrade your bows and arrows as your skill grows. The hunting trails of Solara are open to you now!",
+					},
+				],
+			}
+		"fern_harv_intro":
+			return {
+				"chapter": "HARVESTING QUEST",
+				"title": "HERBALIST FERN'S FORAGER TRIAL",
+				"default_bg": "cg_harv_01_fern_meet",
+				"beats": [
+					{
+						"speaker": "Herbalist Fern", "sub": "Sunmeadow Village Herbalist", "accent": Color(0.42, 0.88, 0.46),
+						"bg": "cg_harv_01_fern_meet", "full_cg": true, "active": "left", "music": "hearth_cabin",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.018, 0.008),
+						"text": "Welcome in, %s! Mind the hanging lavender — I've been drying fresh meadow herbs all morning. Sunmeadow's hills are brimming with wild berries, apples, and medicinal mushrooms if you know how to cut them cleanly." % pname,
+					},
+					{
+						"speaker": "Herbalist Fern", "sub": "Sunmeadow Village Herbalist", "accent": Color(0.42, 0.88, 0.46),
+						"bg": "cg_harv_01_fern_meet", "full_cg": true, "active": "left",
+						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.016, 0.006), "kb_p1": Vector2(-0.026, 0.010),
+						"text": "Tugging wild berries bare-handed bruises the stems and ruins the next season's bloom. A true Wayfarer forager uses a sharp curved sickle and a gentle flick of the wrist.",
+					},
+					{
+						"speaker": "Herbalist Fern", "sub": "Sunmeadow Village Herbalist", "accent": Color(0.42, 0.88, 0.46),
+						"bg": "cg_harv_02_fern_sickle", "full_cg": true, "active": "left",
+						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(-0.006, 0.004), "kb_p1": Vector2(0.012, 0.008),
+						"text": "Here — borrow my spare Flint Forager's Sickle. Step outside to any Wild Berry Bush around Sunmeadow, gather 3 fresh Sunberries, and bring them right back here so I can check your harvest!",
+					},
+				],
+			}
+		"fern_harv_complete":
+			return {
+				"chapter": "HARVESTING UNLOCKED",
+				"title": "THE FORAGER'S BLADE",
+				"default_bg": "cg_harv_03_fern_inspect",
+				"beats": [
+					{
+						"speaker": "Herbalist Fern", "sub": "Sunmeadow Village Herbalist", "accent": Color(0.42, 0.88, 0.46),
+						"bg": "cg_harv_03_fern_inspect", "full_cg": true, "active": "left", "music": "hearth_cabin",
+						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(-0.010, 0.004), "kb_p1": Vector2(0.006, 0.008),
+						"text": "Oh, look at these Sunberries, %s — glossy skins, crisp green leaves, and not a single bruised stem! You've got a natural touch for the meadow." % pname,
+					},
+					{
+						"speaker": "Herbalist Fern", "sub": "Sunmeadow Village Herbalist", "accent": Color(0.42, 0.88, 0.46),
+						"bg": "cg_harv_04_fern_mastery", "full_cg": true, "active": "left", "sfx": "skill_level_up",
+						"kb_z0": 1.03, "kb_z1": 1.10, "kb_p0": Vector2(0.004, 0.006), "kb_p1": Vector2(0.018, 0.010),
+						"text": "That Flint Forager's Sickle is officially yours to keep! Forage berries, crisp apples, chanterelles, and rare herbs across Solara — and stop back by anytime for my Daily Foraging Orders!",
+					},
+				],
+			}
+		"maren_cook_intro":
+			return {
+				"chapter": "COOKING QUEST",
+				"title": "GRANDMA MAREN'S HEARTH TRIAL",
+				"default_bg": "cg_cook_01_maren_meet",
+				"beats": [
+					{
+						"speaker": "Grandma Maren", "sub": "Sunmeadow Hearth Cook", "accent": Color(0.98, 0.72, 0.34),
+						"bg": "cg_cook_01_maren_meet", "full_cg": true, "active": "left", "music": "hearth_cabin",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.018, 0.008),
+						"text": "Well come right in out of the breeze, %s! Pull up by the hearth — a young Wayfarer heading down Solara's trails can't live on cold trail rations forever." % pname,
+					},
+					{
+						"speaker": "Grandma Maren", "sub": "Sunmeadow Hearth Cook", "accent": Color(0.98, 0.72, 0.34),
+						"bg": "cg_cook_01_maren_meet", "full_cg": true, "active": "left",
+						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.016, 0.006), "kb_p1": Vector2(-0.026, 0.010),
+						"text": "Whether you're roasting river fish over a woodland campfire or simmering herb teas right here on my cast-iron stove, good cooking keeps both you and your Wildkin fighting strong.",
+					},
+					{
+						"speaker": "Grandma Maren", "sub": "Sunmeadow Hearth Cook", "accent": Color(0.98, 0.72, 0.34),
+						"bg": "cg_cook_02_maren_lesson", "full_cg": true, "active": "left",
+						"kb_z0": 1.03, "kb_z1": 1.09, "kb_p0": Vector2(-0.006, 0.004), "kb_p1": Vector2(0.012, 0.008),
+						"text": "Take these two fresh Sunmeadow Minnows right here, dear. Step over to my glowing Hearth Cookstove — or any lit campfire outside — sear up 1 Pan-Seared Minnow Skewer, and bring it over for me to taste!",
+					},
+				],
+			}
+		"maren_cook_complete":
+			return {
+				"chapter": "COOKING UNLOCKED",
+				"title": "THE WARMTH OF THE HEARTH",
+				"default_bg": "cg_cook_03_maren_taste",
+				"beats": [
+					{
+						"speaker": "Grandma Maren", "sub": "Sunmeadow Hearth Cook", "accent": Color(0.98, 0.72, 0.34),
+						"bg": "cg_cook_03_maren_taste", "full_cg": true, "active": "left", "music": "hearth_cabin",
+						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(-0.010, 0.004), "kb_p1": Vector2(0.006, 0.008),
+						"text": "Mmm—just smell that crisp golden sear, %s! Flaky inside, zero char on the skin, and warm with meadow herbs. You've got real hearth-cook hands!" % pname,
+					},
+					{
+						"speaker": "Grandma Maren", "sub": "Sunmeadow Hearth Cook", "accent": Color(0.98, 0.72, 0.34),
+						"bg": "cg_cook_04_maren_mastery", "full_cg": true, "active": "left", "sfx": "skill_level_up",
+						"kb_z0": 1.03, "kb_z1": 1.10, "kb_p0": Vector2(0.004, 0.006), "kb_p1": Vector2(0.018, 0.010),
+						"text": "You're officially a Hearth Cook of Sunmeadow! My cast-iron stove is always open to you whenever you visit, and drop by every day for my Daily Hearth Orders whenever you want extra Gold and Cooking XP!",
 					},
 				],
 			}
