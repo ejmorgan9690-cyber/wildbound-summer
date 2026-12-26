@@ -534,6 +534,7 @@ func _spawn_r1_prop_sprite(parent: Node3D, node_name: String, tex_path: String, 
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
 	var holder := Node3D.new()
 	holder.name = node_name
+	holder.set_meta("prop_tex_path", tex_path)
 	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
 	parent.add_child(holder)
 

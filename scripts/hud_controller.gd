@@ -4610,6 +4610,10 @@ func open_skill_guide_modal(skill_id: String, tab_id: String = "", silent: bool 
 			prey_arr.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
 			for pm: Dictionary in prey_arr:
 				var pid: String = str(pm["id"])
+				if bool(pm.get("trap_only", false)):
+					var sub_f: String = "Water-Edge Trap Only (Reed Frog Trap) • +%d XP  |  Drops: 2–3 Live River Frogs, Rare: Golden Bullfrog (Fishing Bait)" % int(pm["xp"])
+					_add_skill_guide_row(list_box, int(pm["min_level"]), cur_lvl, GameState.get_item_icon(str(pm["pelt"])), str(pm["name"]), sub_f, "Near Water • Trap", Color(0.52, 0.90, 0.96))
+					continue
 				var odds_s: Dictionary = GameState.get_hunting_shot_odds(pid, false)
 				var odds_k: Dictionary = GameState.get_hunting_shot_odds(pid, true)
 				var drops: Array[String] = [str(GameState.ITEMS_DB.get(str(pm["meat"]), {}).get("name", pm["meat"])), str(GameState.ITEMS_DB.get(str(pm["pelt"]), {}).get("name", pm["pelt"]))]
@@ -4648,7 +4652,11 @@ func open_skill_guide_modal(skill_id: String, tab_id: String = "", silent: bool 
 				var targs: Array[String] = []
 				for tg in tr.get("targets", []):
 					targs.append(str(GameState.HUNTING_PREY_DB.get(str(tg), {}).get("name", str(tg))))
-				var sub: String = "Catches: %s • Base Rate %d%% • Intact Perfected +%d%% • +%d XP  |  %d G" % [", ".join(targs), int(round(float(tr["base_rate"]) * 100.0)), int(round(float(tr["pristine_bonus"]) * 100.0)), int(tr["xp"]), int(tr["price"])]
+				var sub: String = ""
+				if bool(tr.get("requires_water_edge", false)):
+					sub = "Set Near Rivers/Ponds • Catches: 2–3 Live River Frogs + Rare Golden Bullfrog (Fishing Bait) • Base Rate %d%% • +%d XP  |  %d G" % [int(round(float(tr["base_rate"]) * 100.0)), int(tr["xp"]), int(tr["price"])]
+				else:
+					sub = "Catches: %s • Base Rate %d%% • Intact Perfected +%d%% • +%d XP  |  %d G" % [", ".join(targs), int(round(float(tr["base_rate"]) * 100.0)), int(round(float(tr["pristine_bonus"]) * 100.0)), int(tr["xp"]), int(tr["price"])]
 				var qty_t: int = GameState.get_item_qty(tid)
 				_add_skill_guide_row(list_box, int(tr["min_level"]), cur_lvl, GameState.get_item_icon(tid), str(tr["name"]), sub, ("In Bag ×%d" % qty_t) if qty_t > 0 else "", Color(0.64, 0.92, 0.64))
 
@@ -4695,7 +4703,9 @@ func open_skill_guide_modal(skill_id: String, tab_id: String = "", silent: bool 
 				var bd: Dictionary = GameState.FISHING_BAIT_DEFS[bk]
 				var sub: String = "Bite +%d%% • Trophy +%d%%  |  %s" % [int(round(float(bd["bite_bonus"]) * 100.0)), int(round(float(bd["trophy_bonus"]) * 100.0)), str(bd["tagline"])]
 				var qty_b: int = GameState.get_item_qty(bk)
-				_add_skill_guide_row(list_box, 1, cur_lvl, GameState.get_item_icon(bk), str(bd["name"]), sub, ("In Bag ×%d" % qty_b) if qty_b > 0 else "")
+				var src_note: String = str(bd.get("source_note", ""))
+				var badge_b: String = ("In Bag ×%d" % qty_b) if qty_b > 0 else src_note
+				_add_skill_guide_row(list_box, 1, cur_lvl, GameState.get_item_icon(bk), str(bd["name"]), sub, badge_b)
 
 	elif skill_id == "harvesting":
 		if chosen_tab == "flora":
@@ -4704,8 +4714,9 @@ func open_skill_guide_modal(skill_id: String, tab_id: String = "", silent: bool 
 				nodes.append(GameState.HARVEST_NODE_DB[k])
 			nodes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
 			for nd: Dictionary in nodes:
-				var sub: String = "+%d XP • Yields %d–%d • Respawn %ds" % [int(nd["xp"]), int(nd["min_yield"]), int(nd["max_yield"]), int(round(float(nd["respawn_s"])))]
-				_add_skill_guide_row(list_box, int(nd["min_level"]), cur_lvl, GameState.get_item_icon(str(nd["item_id"])), str(nd["name"]), sub)
+				var icon_k: String = str(nd.get("icon_id", nd["item_id"]))
+				var sub: String = "+%d XP • Forages River Worms, Meadow Crickets & Honeyed Grubs (%d–%d pulls) • Respawn %ds" % [int(nd["xp"]), int(nd["min_yield"]), int(nd["max_yield"]), int(round(float(nd["respawn_s"])))] if bool(nd.get("is_bug_log", false)) else "+%d XP • Yields %d–%d • Respawn %ds" % [int(nd["xp"]), int(nd["min_yield"]), int(nd["max_yield"]), int(round(float(nd["respawn_s"])))]
+				_add_skill_guide_row(list_box, int(nd["min_level"]), cur_lvl, GameState.get_item_icon(icon_k), str(nd["name"]), sub)
 		else:
 			for sc: Dictionary in GameState.HARVESTING_SICKLE_TIERS:
 				var sid: String = str(sc["id"])
@@ -6831,7 +6842,7 @@ func _build_fishing_overlay() -> void:
 func _cycle_active_fishing_bait() -> void:
 	var ordered_baits: Array[String] = [
 		"none", "bread_crumb", "river_worm", "cricket_hopper", "honey_grub",
-		"minnow_jig", "shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait"
+		"minnow_jig", "shimmer_lure", "live_river_frog", "deep_stinkbait", "golden_bullfrog", "solara_spoon", "aether_bait"
 	]
 	var available: Array[String] = []
 	for b_id in ordered_baits:
@@ -9444,9 +9455,14 @@ func open_trap_bait_modal(trap_id: String) -> void:
 	var max_t := GameState.get_max_hunting_traps()
 	_open_window("Set %s  (%d / %d Active Traps)" % [tr_nm, GameState.active_traps.size(), max_t], "trap_bait", false, false)
 
+	var pref := str(tmeta.get("preferred_diet", "herb"))
+	var needs_water := bool(tmeta.get("requires_water_edge", false))
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
-	intro.text = "Pick food bait from your pack to lure prey (~%ds wait). Preferred diet (%s) gives higher catch odds & faster lure! Traps are always returned when collected." % [int(round(float(tmeta.get("catch_s", 50.0)))), str(tmeta.get("preferred_diet", "herb")).to_upper()]
+	if needs_water:
+		intro.text = "Set near any river or pond bank (within 5.5m of water) to trap Live River Frogs & rare Golden Bullfrogs (~%ds wait). Ideal bait: River Worms, Meadow Crickets, or Honeyed Grubs (forage from Mossy Hollow Logs or buy from Barnaby)!" % int(round(float(tmeta.get("catch_s", 42.0))))
+	else:
+		intro.text = "Pick food bait from your pack to lure prey (~%ds wait). Preferred diet (%s) gives higher catch odds & faster lure! Traps are always returned when collected." % [int(round(float(tmeta.get("catch_s", 50.0)))), pref.to_upper()]
 	intro.add_theme_font_size_override("font_size", 13)
 	intro.add_theme_color_override("font_color", Color(0.96, 0.90, 0.72))
 	_window_body.add_child(intro)
@@ -9456,11 +9472,16 @@ func open_trap_bait_modal(trap_id: String) -> void:
 		var have := GameState.get_available_ingredient_count(str(bait_id))
 		if have <= 0:
 			continue
-		any_bait = true
 		var bmeta: Dictionary = GameState.HUNTING_BAIT_DB[bait_id]
-		var imeta: Dictionary = GameState.ITEMS_DB.get(bait_id, {})
-		var pref := str(tmeta.get("preferred_diet", "herb"))
 		var bdiet := str(bmeta.get("diet", "herb"))
+		# Keep bait choices logical & coherent: frog traps take insects (+ sunberries fallback); land traps take land foods!
+		if pref == "insect":
+			if bdiet != "insect" and str(bait_id) != "sunberries":
+				continue
+		elif bdiet == "insect":
+			continue
+		any_bait = true
+		var imeta: Dictionary = GameState.ITEMS_DB.get(bait_id, {})
 		var is_match := (pref == bdiet) or (pref == "fish_meat" and bdiet in ["fish_meat", "meat"]) or (pref == "fruit" and bdiet in ["fruit", "herb"])
 
 		var card := PanelContainer.new()
@@ -9490,7 +9511,10 @@ func open_trap_bait_modal(trap_id: String) -> void:
 	if not any_bait:
 		var none_l := Label.new()
 		none_l.autowrap_mode = TextServer.AUTOWRAP_WORD
-		none_l.text = "No trap bait food in your pack yet! Gather Sunberries / Apples, catch regular Brook Perch / Trout, or hunt Raw Rabbit / Venison to bait traps."
+		if pref == "insect":
+			none_l.text = "No frog trap bait in your pack yet! Forage River Worms, Meadow Crickets, or Honeyed Grubs from Mossy Hollow Logs (Harvesting Lv.5) or pick them up from Angler Barnaby."
+		else:
+			none_l.text = "No trap bait food in your pack yet! Gather Sunberries / Apples, catch regular Brook Perch / Trout, or hunt Raw Rabbit / Venison to bait traps."
 		none_l.add_theme_font_size_override("font_size", 13)
 		none_l.add_theme_color_override("font_color", Color(0.94, 0.68, 0.56))
 		_window_body.add_child(none_l)

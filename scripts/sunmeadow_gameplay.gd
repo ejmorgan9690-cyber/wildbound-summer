@@ -2773,6 +2773,7 @@ func _ready() -> void:
 	# Build player fishing rig & populate zone-specific NPCs, nodes, foliage & wildlife!
 	_build_player_fishing_rig()
 	_populate_zone_content()
+	_register_existing_hollow_logs()
 	_sync_zone_hunting_traps()
 	_init_world_life_atmosphere()
 	hud.init_minimap(self, pathfinder, _get_minimap_config())
@@ -7979,10 +7980,73 @@ func _spawn_harvest_patch(parent: Node3D, node_name: String, species_id: String,
 
 	return {"holder": holder, "sprite": sp, "depleted": dep_sp, "glow": glow_light}
 
-func _register_harvest_node(node_id: String, holder: Node3D, sp: Sprite3D, dep_sp: Sprite3D, species_id: String, glow_light: OmniLight3D) -> void:
+func _register_existing_hollow_logs() -> void:
+	# Turns every walkable hand-placed Mossy Hollow Log (prop-wild-hollow-log.png) across Sunmeadow & Routes 1-3
+	# into an interactive Harvesting Lv.5 bug-foraging node (River Worms, Meadow Crickets & Honeyed Grubs)!
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null or player == null:
+		return
+	var log_idx := 0
+	for child in props_root.get_children():
+		if not (child is Node3D):
+			continue
+		var holder := child as Node3D
+		var sp: Sprite3D = holder.get_node_or_null("Sprite") as Sprite3D
+		if sp == null:
+			for sub in holder.get_children():
+				if sub is Sprite3D:
+					sp = sub as Sprite3D
+					break
+		if sp == null or sp.texture == null:
+			continue
+		var tpath := str(holder.get_meta("prop_tex_path", ""))
+		if tpath.is_empty():
+			tpath = str(sp.texture.resource_path)
+		if "prop-wild-hollow-log" not in tpath:
+			continue
+		var pos_xz := Vector2(holder.position.x, holder.position.z)
+		# Skip decorative outer-rim logs outside the playable walk area
+		if absf(pos_xz.x) > 39.5 or absf(pos_xz.y) > 38.5:
+			continue
+		# Avoid double-registering if already registered nearby
+		var already := false
+		for ex in _harvest_nodes.values():
+			if pos_xz.distance_to(ex["pos_xz"]) < 1.2:
+				already = true
+				break
+		if already:
+			continue
+		# Find a verified walkable stand-spot right beside the log (preferring south/front first)
+		var stand_xz := pos_xz + Vector2(0.0, 1.35)
+		var found_stand := false
+		var offsets: Array[Vector2] = [
+			Vector2(0.0, 1.35), Vector2(0.0, 1.75), Vector2(1.45, 0.85), Vector2(-1.45, 0.85),
+			Vector2(1.55, 0.0), Vector2(-1.55, 0.0), Vector2(0.0, -1.45), Vector2(1.2, -1.2), Vector2(-1.2, -1.2),
+		]
+		for off in offsets:
+			var cand := pos_xz + off
+			var ok_w := true
+			if pathfinder != null:
+				if pathfinder.has_method("is_river_water") and bool(pathfinder.is_river_water(cand.x, cand.y)):
+					ok_w = false
+				elif pathfinder.has_method("is_walkable_xz") and not bool(pathfinder.is_walkable_xz(cand.x, cand.y)):
+					ok_w = false
+			if ok_w:
+				stand_xz = cand
+				found_stand = true
+				break
+		if not found_stand:
+			continue
+		_register_harvest_node("hollow_log_%02d" % log_idx, holder, sp, null, "fallen_hollow_log", null, stand_xz)
+		log_idx += 1
+
+func _register_harvest_node(node_id: String, holder: Node3D, sp: Sprite3D, dep_sp: Sprite3D, species_id: String, glow_light: OmniLight3D, custom_walk_xz: Vector2 = Vector2(99999.0, 99999.0)) -> void:
 	var def: Dictionary = GameState.HARVEST_NODE_DB[species_id]
 	var pos_xz := Vector2(holder.position.x, holder.position.z)
 	var is_tree := bool(def.get("is_tree", false))
+	var is_bug_log := bool(def.get("is_bug_log", false))
+	var walk_target := custom_walk_xz if custom_walk_xz.x < 90000.0 else (pos_xz + Vector2(0.0, 1.45 if is_tree else 1.15))
+	var verb := "Forage" if is_bug_log else "Harvest"
 	var inter_dict: Dictionary = {
 		"kind": "harvest_node",
 		"id": node_id,
@@ -7990,12 +8054,12 @@ func _register_harvest_node(node_id: String, holder: Node3D, sp: Sprite3D, dep_s
 		"is_tree": is_tree,
 		"world_h": float(def.get("world_h", 1.25)),
 		"is_depleted": false,
-		"label": "Harvest %s (Lv.%d)" % [str(def["name"]), int(def["min_level"])],
+		"label": "%s %s (Lv.%d)" % [verb, str(def["name"]), int(def["min_level"])],
 		"pos_xz": pos_xz,
 		"pos_y": holder.position.y,
-		"walk_xz": pos_xz + Vector2(0.0, 1.45 if is_tree else 1.15),
+		"walk_xz": walk_target,
 		"ring_xz": pos_xz,
-		"click_radius": 2.20 if is_tree else 1.55,
+		"click_radius": 2.20 if is_tree else (1.75 if is_bug_log else 1.55),
 	}
 	player.interactables.append(inter_dict)
 	_harvest_nodes[node_id] = {
@@ -8026,7 +8090,8 @@ func _start_harvesting_node(node_id: String) -> void:
 	if bool(hn["depleted"]):
 		var rem := maxi(1, int(ceil(float(hn["respawn_at"]) - now_s)))
 		if hud != null and hud.has_method("show_overhead_note"):
-			hud.show_overhead_note("Regrowing (%s)" % _fmt_respawn_duration(rem), Color(0.86, 0.92, 0.72))
+			var wait_lbl := "Restocking Bugs" if bool(def.get("is_bug_log", false)) else "Regrowing"
+			hud.show_overhead_note("%s (%s)" % [wait_lbl, _fmt_respawn_duration(rem)], Color(0.86, 0.92, 0.72))
 		return
 
 	if not GameState.has_any_harvesting_sickle():
@@ -8130,7 +8195,8 @@ func _process_harvesting(delta: float) -> void:
 		var landed := (randf() < success_chance) or (_harvest_dry_swings >= 6)
 		if landed:
 			_harvest_dry_swings = 0
-			var item_id: String = str(def["item_id"])
+			var is_bug_log := bool(def.get("is_bug_log", false))
+			var item_id: String = GameState.roll_hollow_log_bug_drop(h_lvl, sickle) if is_bug_log else str(def["item_id"])
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
 			if randf() < clampf(GameState.get_harvesting_double_chance(h_lvl, sickle) + harv_food_b * 0.6, 0.0, 0.65):
@@ -8153,7 +8219,11 @@ func _process_harvesting(delta: float) -> void:
 			var rare_item_name := ""
 			if randf() < rare_odds:
 				var r_roll := randf()
-				var bonus_id := "herb_tonic" if r_roll < 0.45 else ("blossom_peach" if r_roll < 0.80 else "aether_prism")
+				var bonus_id := ""
+				if is_bug_log:
+					bonus_id = "woodland_chanterelle" if r_roll < 0.55 else ("sunberries" if r_roll < 0.85 else "herb_tonic")
+				else:
+					bonus_id = "herb_tonic" if r_roll < 0.45 else ("blossom_peach" if r_roll < 0.80 else "aether_prism")
 				GameState.add_item(bonus_id, 1)
 				AudioManager.pickup()
 				rare_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
@@ -8227,7 +8297,7 @@ func _deplete_harvest_node(hn: Dictionary, rare_item_name: String = "") -> void:
 	hn["depleted"] = true
 	hn["respawn_at"] = (Time.get_ticks_msec() / 1000.0) + float(def["respawn_s"])
 	inter["is_depleted"] = true
-	inter["label"] = "%s (Regrowing...)" % str(def["name"])
+	inter["label"] = "%s (%s)" % [str(def["name"]), "Searched..." if bool(def.get("is_bug_log", false)) else "Regrowing..."]
 
 	_stop_harvesting()
 
@@ -8251,7 +8321,8 @@ func _regrow_harvest_node(hn: Dictionary) -> void:
 	hn["depleted"] = false
 	hn["yields_left"] = randi_range(int(def["min_yield"]), int(def["max_yield"]))
 	inter["is_depleted"] = false
-	inter["label"] = "Harvest %s (Lv.%d)" % [str(def["name"]), int(def["min_level"])]
+	var verb_r := "Forage" if bool(def.get("is_bug_log", false)) else "Harvest"
+	inter["label"] = "%s %s (Lv.%d)" % [verb_r, str(def["name"]), int(def["min_level"])]
 
 	if dep_sp != null and is_instance_valid(dep_sp):
 		dep_sp.visible = false
@@ -13469,15 +13540,41 @@ func _on_collect_hunting_loot_bag(bag_id: String) -> void:
 		var xp_note := "+%d Hunting XP • " % int(aw["xp"]) if int(aw["xp"]) > 0 else ""
 		hud.show_toast("%s%s (%s%s)" % [crit_tag, str(aw["prey_name"]), xp_note, str(aw["loot_txt"])])
 
+func _is_near_water_xz(pos_xz: Vector2, max_dist: float = 5.5) -> bool:
+	if pathfinder == null or not pathfinder.has_method("is_river_water"):
+		return false
+	for r_step in [1.2, 2.4, 3.8, max_dist]:
+		var samples := 12
+		for si in range(samples):
+			var ang := (TAU * float(si)) / float(samples)
+			var cx := pos_xz.x + cos(ang) * float(r_step)
+			var cz := pos_xz.y + sin(ang) * float(r_step)
+			if bool(pathfinder.is_river_water(cx, cz)):
+				return true
+	return false
+
 func _on_place_trap_requested(trap_id: String, bait_id: String) -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	if _is_sunmeadow_village():
-		hud.show_toast("Set hunting traps out on the wilderness routes (Routes 1, 2, or 3) where wild game roams!")
+	var tmeta := GameState.get_hunting_trap_tier(trap_id)
+	var needs_water := bool(tmeta.get("requires_water_edge", false))
+	if not needs_water and _is_sunmeadow_village():
+		hud.show_toast("Set woodland hunting traps out on the wilderness routes (Routes 1, 2, or 3) where wild game roams!")
 		return
 	var p_xz := Vector2(player.global_position.x, player.global_position.z) + Vector2(0.0, 0.9)
 	if pathfinder != null and pathfinder.has_method("is_river_water") and pathfinder.is_river_water(p_xz.x, p_xz.y):
-		hud.show_toast("Step onto dry woodland grass to set a hunting trap!")
+		# Try stepping slightly back to player's exact dry-bank footing for water-edge traps
+		var p_alt := Vector2(player.global_position.x, player.global_position.z)
+		if needs_water and not pathfinder.is_river_water(p_alt.x, p_alt.y):
+			p_xz = p_alt
+		else:
+			hud.show_toast("Step onto dry bank grass right beside the water to set a trap!")
+			return
+	if needs_water and pathfinder != null and pathfinder.has_method("_is_on_bridge_xz") and bool(pathfinder._is_on_bridge_xz(p_xz.x, p_xz.y)):
+		hud.show_toast("Step off the bridge onto the grassy riverbank to set a Reed Frog Trap!")
+		return
+	if needs_water and not _is_near_water_xz(p_xz, 5.5):
+		hud.show_toast("Reed Frog Traps must be set near a river or pond bank (within 5.5m of water)!")
 		return
 	var res := GameState.place_hunting_trap(trap_id, bait_id, _get_zone_id(), p_xz)
 	if not bool(res.get("ok", false)):
@@ -13524,23 +13621,60 @@ func _sync_zone_hunting_traps() -> void:
 		root_n.position = Vector3(px, gy, pz)
 		add_child(root_n)
 
-		var is_cage := ("cage" in str(tr.get("trap_id", "")) or "box" in str(tr.get("trap_id", "")))
-		var mesh_n := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.72, 0.44, 0.56) if is_cage else Vector3(0.56, 0.14, 0.56)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.46, 0.34, 0.22) if not is_cage else Color(0.52, 0.40, 0.26)
-		mesh_n.mesh = bm
-		mesh_n.material_override = mat
-		mesh_n.position.y = bm.size.y * 0.5
-		root_n.add_child(mesh_n)
+		var tid_s := str(tr.get("trap_id", ""))
+		var lbl_y := 0.92
+		if tid_s == "reed_frog_trap":
+			var ftex := GameState.load_crisp_tex("res://assets/sprites/prop-reed-frog-trap.png")
+			if ftex != null:
+				var fsp := Sprite3D.new()
+				fsp.name = "FrogTrapSprite"
+				fsp.texture = ftex
+				fsp.centered = false
+				fsp.pixel_size = 0.78 / maxf(1.0, float(ftex.get_height()))
+				fsp.offset = Vector2(-float(ftex.get_width()) * 0.5, 0.0)
+				fsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+				fsp.position = Vector3(0.0, -0.02, 0.0)
+				fsp.shaded = true
+				fsp.double_sided = true
+				fsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				fsp.alpha_scissor_threshold = 0.38
+				fsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				fsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				root_n.add_child(fsp)
+				var ao_f := MeshInstance3D.new()
+				var pm_f := PlaneMesh.new()
+				pm_f.size = Vector2(0.92, 0.54)
+				ao_f.mesh = pm_f
+				var smat_f := StandardMaterial3D.new()
+				smat_f.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+				smat_f.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				smat_f.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				smat_f.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				smat_f.cull_mode = BaseMaterial3D.CULL_DISABLED
+				ao_f.material_override = smat_f
+				ao_f.position = Vector3(0.0, 0.025, 0.0)
+				ao_f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				root_n.add_child(ao_f)
+				lbl_y = 1.15
+		else:
+			var is_cage := ("cage" in tid_s or "box" in tid_s)
+			var mesh_n := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.72, 0.44, 0.56) if is_cage else Vector3(0.56, 0.14, 0.56)
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.46, 0.34, 0.22) if not is_cage else Color(0.52, 0.40, 0.26)
+			mesh_n.mesh = bm
+			mesh_n.material_override = mat
+			mesh_n.position.y = bm.size.y * 0.5
+			root_n.add_child(mesh_n)
+			lbl_y = bm.size.y + 0.48
 
 		var lbl := Label3D.new()
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lbl.pixel_size = 0.0085
 		lbl.font_size = 24
 		lbl.outline_size = 6
-		lbl.position = Vector3(0.0, bm.size.y + 0.48, 0.0)
+		lbl.position = Vector3(0.0, lbl_y, 0.0)
 		root_n.add_child(lbl)
 
 		var inter_t := {

@@ -2355,11 +2355,25 @@ const FISHING_BAIT_DEFS: Dictionary = {
 		"fav_species": ["golden_carp", "crimson_salmon", "tidewater_snapper"], "fav_mult": 1.55,
 		"tagline": "55% Fish • 45% Wildkin • Rare bite boost", "accent": Color(0.22, 0.74, 0.97),
 	},
+	"live_river_frog": {
+		"id": "live_river_frog", "name": "Live River Frog", "short": "Frog", "fish_chance": 1.00, "bite_bonus": 0.110,
+		"high_tier_boost": 1.25, "trophy_bonus": 0.042, "habitats": ["river", "pond", "lake"],
+		"fav_species": ["largemouth_bass", "river_pike", "channel_catfish"], "fav_mult": 1.85,
+		"tagline": "100% Fish • Hunting Lv.25 Trap • Bass, Pike & Catfish favorite", "accent": Color(0.32, 0.78, 0.34),
+		"source_note": "Hunting Lv.25 Reed Frog Trap",
+	},
 	"deep_stinkbait": {
 		"id": "deep_stinkbait", "name": "Catfish Dough", "short": "Dough", "fish_chance": 1.00, "bite_bonus": 0.115,
 		"high_tier_boost": 1.35, "trophy_bonus": 0.045, "habitats": ["river", "pond", "lake"],
 		"fav_species": ["channel_catfish", "solara_sturgeon"], "fav_mult": 1.75,
 		"tagline": "100% Fish • Heavy Catfish & bottom lunkers", "accent": Color(0.76, 0.54, 0.30),
+	},
+	"golden_bullfrog": {
+		"id": "golden_bullfrog", "name": "Golden Bullfrog", "short": "Gold Frog", "fish_chance": 1.00, "bite_bonus": 0.135,
+		"high_tier_boost": 1.70, "trophy_bonus": 0.058, "habitats": ["river", "pond", "lake"],
+		"fav_species": ["largemouth_bass", "river_pike", "channel_catfish", "solara_sturgeon"], "fav_mult": 2.05,
+		"tagline": "100% Fish • Rare Hunting Lv.25 Trap • Apex freshwater lunker bait!", "accent": Color(0.98, 0.80, 0.24),
+		"source_note": "Rare • Hunting Lv.25 Reed Frog Trap",
 	},
 	"solara_spoon": {
 		"id": "solara_spoon", "name": "Gilded Solara Spoon", "short": "Spoon", "fish_chance": 1.00, "bite_bonus": 0.140,
@@ -2498,6 +2512,13 @@ const HARVEST_NODE_DB: Dictionary = {
 		"sprite": "res://assets/sprites/prop-tree-sunapple.png",
 		"depleted_sprite": "",
 		"world_h": 6.4, "is_tree": true, "particle_col": Color(0.94, 0.30, 0.20),
+	},
+	"fallen_hollow_log": {
+		"id": "fallen_hollow_log", "name": "Mossy Hollow Log", "min_level": 5, "item_id": "honey_grub", "icon_id": "fallen_hollow_log",
+		"xp": 30, "harvest_time": 2.45, "low_chance": 0.34, "high_chance": 0.76, "min_yield": 3, "max_yield": 5, "respawn_s": 65.0,
+		"sprite": "res://assets/sprites/prop-wild-hollow-log.png",
+		"depleted_sprite": "",
+		"world_h": 1.38, "is_tree": false, "is_bug_log": true, "particle_col": Color(0.58, 0.44, 0.26),
 	},
 	"meadow_mushroom": {
 		"id": "meadow_mushroom", "name": "Meadow Mushroom Patch", "min_level": 12, "item_id": "woodland_chanterelle",
@@ -2691,14 +2712,18 @@ const HUNTING_ARROW_TIERS: Array[Dictionary] = [
 ]
 
 const HUNTING_TRAP_TIERS: Array[Dictionary] = [
-	{"id": "twig_snare",           "name": "Twig Snare",           "tier": 1, "min_level": 8,  "price": 35,   "targets": ["rabbit"],      "catch_s": 45.0, "base_rate": 0.72, "xp": 38,  "pristine_bonus": 0.00, "preferred_diet": "herb"},
-	{"id": "woven_box_trap",       "name": "Woven Box Trap",       "tier": 2, "min_level": 18, "price": 110,  "targets": ["rabbit"],      "catch_s": 40.0, "base_rate": 0.88, "xp": 62,  "pristine_bonus": 0.25, "preferred_diet": "herb"},
-	{"id": "cord_trail_snare",     "name": "Cord Trail Snare",     "tier": 3, "min_level": 32, "price": 340,  "targets": ["doe", "buck", "boar"], "catch_s": 65.0, "base_rate": 0.76, "xp": 118, "pristine_bonus": 0.15, "preferred_diet": "fruit"},
-	{"id": "ironjaw_wolf_snare",   "name": "Ironjaw Wolf Snare",   "tier": 4, "min_level": 48, "price": 860,  "targets": ["wolf", "boar"],        "catch_s": 75.0, "base_rate": 0.74, "xp": 185, "pristine_bonus": 0.15, "preferred_diet": "meat"},
-	{"id": "reinforced_bear_cage", "name": "Reinforced Bear Cage", "tier": 5, "min_level": 62, "price": 1950, "targets": ["bear"],        "catch_s": 90.0, "base_rate": 0.78, "xp": 290, "pristine_bonus": 0.25, "preferred_diet": "fish_meat"},
+	{"id": "twig_snare",           "name": "Twig Snare",           "tier": 1, "min_level": 8,  "price": 35,   "targets": ["rabbit"],              "catch_s": 45.0, "base_rate": 0.72, "xp": 38,  "pristine_bonus": 0.00, "preferred_diet": "herb"},
+	{"id": "woven_box_trap",       "name": "Woven Box Trap",       "tier": 2, "min_level": 18, "price": 110,  "targets": ["rabbit"],              "catch_s": 40.0, "base_rate": 0.88, "xp": 62,  "pristine_bonus": 0.25, "preferred_diet": "herb"},
+	{"id": "reed_frog_trap",       "name": "Reed Frog Trap",       "tier": 3, "min_level": 25, "price": 220,  "targets": ["river_frog"],          "catch_s": 42.0, "base_rate": 0.80, "xp": 85,  "pristine_bonus": 0.00, "preferred_diet": "insect", "requires_water_edge": true},
+	{"id": "cord_trail_snare",     "name": "Cord Trail Snare",     "tier": 4, "min_level": 32, "price": 340,  "targets": ["doe", "buck", "boar"], "catch_s": 65.0, "base_rate": 0.76, "xp": 118, "pristine_bonus": 0.15, "preferred_diet": "fruit"},
+	{"id": "ironjaw_wolf_snare",   "name": "Ironjaw Wolf Snare",   "tier": 5, "min_level": 48, "price": 860,  "targets": ["wolf", "boar"],        "catch_s": 75.0, "base_rate": 0.74, "xp": 185, "pristine_bonus": 0.15, "preferred_diet": "meat"},
+	{"id": "reinforced_bear_cage", "name": "Reinforced Bear Cage", "tier": 6, "min_level": 62, "price": 1950, "targets": ["bear"],                "catch_s": 90.0, "base_rate": 0.78, "xp": 290, "pristine_bonus": 0.25, "preferred_diet": "fish_meat"},
 ]
 
 const HUNTING_BAIT_DB: Dictionary = {
+	"river_worm":       {"id": "river_worm",       "diet": "insect",    "rate_bonus": 0.12, "speed_mult": 1.12},
+	"cricket_hopper":   {"id": "cricket_hopper",   "diet": "insect",    "rate_bonus": 0.18, "speed_mult": 1.18},
+	"honey_grub":       {"id": "honey_grub",       "diet": "insect",    "rate_bonus": 0.24, "speed_mult": 1.24},
 	"sunberries":       {"id": "sunberries",       "diet": "herb",      "rate_bonus": 0.12, "speed_mult": 1.10},
 	"crisp_sunapple":   {"id": "crisp_sunapple",   "diet": "fruit",     "rate_bonus": 0.18, "speed_mult": 1.15},
 	"blossom_peach":    {"id": "blossom_peach",    "diet": "fruit",     "rate_bonus": 0.24, "speed_mult": 1.22},
@@ -2717,6 +2742,7 @@ const HUNTING_PREY_DB: Dictionary = {
 	"doe":        {"id": "doe",        "name": "Woodland Doe",        "min_level": 8,  "hp": 34,  "armor": 2, "xp": 74,  "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "",                    "rare": ""},
 	"buck":       {"id": "buck",       "name": "Antlered Stag",       "min_level": 16, "hp": 52,  "armor": 3, "xp": 120, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "stag_antlers",        "rare": ""},
 	"boar":       {"id": "boar",       "name": "Nocturnal Wild Boar", "min_level": 24, "hp": 66,  "armor": 3, "xp": 142, "meat": "raw_boar_shank",  "pelt": "coarse_boar_hide","trophy": "boar_tusks",          "rare": ""},
+	"river_frog": {"id": "river_frog", "name": "River Frog",          "min_level": 25, "hp": 0,   "armor": 0, "xp": 85,  "meat": "",                "pelt": "live_river_frog", "trophy": "",                    "rare": "golden_bullfrog", "trap_only": true},
 	"wolf":       {"id": "wolf",       "name": "Wild Gray Wolf",      "min_level": 34, "hp": 76,  "armor": 4, "xp": 168, "meat": "raw_wolf_haunch", "pelt": "sturdy_wolf_pelt","trophy": "",                    "rare": "pristine_wolf_fang"},
 	"ghost_stag": {"id": "ghost_stag", "name": "Royal Crowned Stag",  "min_level": 45, "hp": 112, "armor": 5, "xp": 360, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "royal_crown_antlers", "rare": ""},
 	"bear":       {"id": "bear",       "name": "Wild Brown Bear",     "min_level": 50, "hp": 126, "armor": 5, "xp": 255, "meat": "raw_bear_steak",  "pelt": "thick_bear_hide", "trophy": "",                    "rare": "grizzly_claw"},
@@ -2789,6 +2815,8 @@ const ITEMS_DB: Dictionary = {
 	"minnow_jig": {"name": "Silver Minnow Jig", "desc": "95% Fish (River/Lake/Ocean) — Predator lure with +100% higher-tier & +3.2% Trophy odds.", "price": 22, "sell": 10, "kind": "bait"},
 	"shimmer_lure": {"name": "Shimmer Lure", "desc": "55% Fish / 45% Wildkin (River/Lake/Ocean) — +115% higher-tier & +3.8% Trophy odds.", "price": 30, "sell": 14, "kind": "bait"},
 	"deep_stinkbait": {"name": "Catfish Dough", "desc": "100% Fish (River/Pond/Lake) — Heavy bottom bait with +135% higher-tier & +4.5% Trophy odds.", "price": 38, "sell": 18, "kind": "bait"},
+	"live_river_frog": {"name": "Live River Frog", "desc": "100% Fish (River/Pond/Lake) — Caught via Hunting Lv.25 Reed Frog Traps! +125% higher-tier & +4.2% Trophy odds; predator lunkers love them.", "price": 0, "sell": 16, "kind": "bait", "hunting_loot": true},
+	"golden_bullfrog": {"name": "Golden Bullfrog", "desc": "★ RARE FROG BAIT (River/Pond/Lake) — Rare Hunting Lv.25 Reed Frog Trap catch! +170% higher-tier & +5.8% Trophy odds, or sells for 45 G!", "price": 0, "sell": 45, "kind": "bait", "hunting_loot": true},
 	"solara_spoon": {"name": "Gilded Solara Spoon", "desc": "100% Fish (All Waters) — Master lure with +185% higher-tier & +6.0% Trophy odds!", "price": 65, "sell": 30, "kind": "bait"},
 	"aether_bait": {"name": "Aether Essence Bait", "desc": "100% Water Wildkin (All Waters) — Attracts aquatic Wildkin every cast!", "price": 50, "sell": 24, "kind": "bait"},
 	# Real Fish Species (Balanced Economy — weight & Trophy records scale exact payout!)
@@ -2930,9 +2958,10 @@ const ITEMS_DB: Dictionary = {
 	"steel_barbed_arrows":     {"name": "Steel Barbed Arrows",         "desc": "Tier 5 Arrows (Lv. 45) — Power +46 • Pierce 5. Pierces thick Brown Bear & Crowned Stag hide!", "price": 32, "sell": 15, "kind": "ammo", "min_hunting_level": 45},
 	"mythril_piercer_arrows":  {"name": "Mythril Piercer Arrows",      "desc": "Tier 6 Arrows (Lv. 60) — Power +64 • Pierce 6. Feather-light master ranger arrows.", "price": 56, "sell": 26, "kind": "ammo", "min_hunting_level": 60},
 	"solara_sunfire_arrows":   {"name": "Solara Sunfire Arrows",       "desc": "Tier 7 Arrows (Lv. 75) — Power +84 • Pierce 7. Legendary apex hunting ammunition!", "price": 95, "sell": 44, "kind": "ammo", "min_hunting_level": 75},
-	# Deployable Hunting Traps & Cages (5 Tiers)
+	# Deployable Hunting Traps & Cages (6 Tiers)
 	"twig_snare":              {"name": "Twig Snare",                  "desc": "Trap (Hunting Lv. 8) — Set & bait on route grass to catch Meadow Rabbits.", "price": 35,   "sell": 15,  "kind": "trap", "min_hunting_level": 8},
 	"woven_box_trap":          {"name": "Woven Box Trap",              "desc": "Cage Trap (Hunting Lv. 18) — High-success rabbit cage that preserves pristine pelts!", "price": 110,  "sell": 48,  "kind": "trap", "min_hunting_level": 18},
+	"reed_frog_trap":          {"name": "Reed Frog Trap",              "desc": "Water-Edge Trap (Hunting Lv. 25) — Set near rivers or ponds with insects to trap Live River Frogs & rare Golden Bullfrogs for Fishing bait!", "price": 220,  "sell": 96,  "kind": "trap", "min_hunting_level": 25},
 	"cord_trail_snare":        {"name": "Cord Trail Snare",            "desc": "Trap (Hunting Lv. 32) — Heavy woodland snare baited with fruit for Does & Stags.", "price": 340,  "sell": 150, "kind": "trap", "min_hunting_level": 32},
 	"ironjaw_wolf_snare":      {"name": "Ironjaw Wolf Snare",          "desc": "Trap (Hunting Lv. 48) — Reinforced meat-baited trap built for Wild Gray Wolves.", "price": 860,  "sell": 390, "kind": "trap", "min_hunting_level": 48},
 	"reinforced_bear_cage":    {"name": "Reinforced Bear Cage",        "desc": "Heavy Cage (Hunting Lv. 62) — Timber-and-iron trap baited with fish or meat for Brown Bears!", "price": 1950, "sell": 880, "kind": "trap", "min_hunting_level": 62},
@@ -5860,6 +5889,21 @@ func get_harvesting_rare_chance(h_lvl: int, sickle: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(h_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
 	return clampf(0.035 + float(sickle.get("rare_bonus", 0.0)) + lvl_t * 0.030, 0.035, 0.22)
 
+func roll_hollow_log_bug_drop(h_lvl: int, sickle: Dictionary) -> String:
+	# Harvesting Lv.5+ Mossy Hollow Log foraging table:
+	# Lv.5: 50% River Worms, 35% Meadow Crickets, 15% Honeyed Grubs
+	# Scales smoothly with Harvesting level + Sickle rare_bonus up to ~25% Worms, ~38% Crickets, ~37% Grubs!
+	var lvl_t := clampf(float(maxi(0, h_lvl - 5)) / 40.0, 0.0, 1.0)
+	var rare_b := float(sickle.get("rare_bonus", 0.0))
+	var grub_c := clampf(0.15 + lvl_t * 0.18 + rare_b * 0.55, 0.15, 0.42)
+	var cricket_c := clampf(0.35 + lvl_t * 0.03, 0.32, 0.40)
+	var r := randf()
+	if r < grub_c:
+		return "honey_grub"
+	if r < grub_c + cricket_c:
+		return "cricket_hopper"
+	return "river_worm"
+
 func get_mining_swing_duration(pickaxe: Dictionary) -> float:
 	var spd := maxf(1.0, float(pickaxe.get("mine_speed", 1.0)))
 	return clampf(1.56 / sqrt(spd), 1.04, 1.56)
@@ -6577,6 +6621,29 @@ func collect_hunting_trap(trap_uid: String) -> Dictionary:
 	var tmeta := get_hunting_trap_tier(trap_id)
 	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
 	var lvl_norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
+
+	# Water-Edge Reed Frog Trap — catches Live River Frogs (+ rare Golden Bullfrog) as Hunting-exclusive Fishing bait!
+	if prey_id == "river_frog":
+		var frog_qty := randi_range(2, 3)
+		if randf() < clampf(float(maxi(0, hu_lvl - 25)) / 74.0 * 0.40, 0.0, 0.40):
+			frog_qty += 1
+		add_item("live_river_frog", frog_qty)
+		var gold_odds := clampf(0.08 + float(maxi(0, hu_lvl - 25)) / 74.0 * 0.10 + get_hearth_buff_bonus("rare_odds"), 0.08, 0.22)
+		var got_gold := (randf() < gold_odds)
+		if got_gold:
+			add_item("golden_bullfrog", 1)
+		var xp_f := int(tmeta.get("xp", 85))
+		add_skill_xp("hunting", xp_f, "live_river_frog", frog_qty)
+		hunting_records["river_frog"] = int(hunting_records.get("river_frog", 0)) + frog_qty
+		save_game()
+		state_changed.emit()
+		var frog_loot_txt := "+%d Live River Frog%s%s" % [
+			frog_qty,
+			"s" if frog_qty != 1 else "",
+			(", +1 ★ Golden Bullfrog!" if got_gold else "")
+		]
+		return {"ok": true, "caught": true, "prey_id": "river_frog", "prey_name": "River Frogs", "xp": xp_f, "loot_txt": frog_loot_txt, "msg": "Emptied Reed Frog Trap! (+%d Hunting XP • %s)" % [xp_f, frog_loot_txt]}
+
 	var meat_id := str(pmeta.get("meat", "raw_rabbit"))
 	var base_pelt_id := str(pmeta.get("pelt", "rabbit_pelt"))
 	var trophy_id := str(pmeta.get("trophy", ""))
