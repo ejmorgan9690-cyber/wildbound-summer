@@ -1726,13 +1726,13 @@ func _on_interact(target: Dictionary) -> void:
 			_face_interior_npc_toward_player("aldric")
 			if not GameState.starter_chosen:
 				var choices: Array[Dictionary] = [
-					{"label": "Bond with Bramblet (Verdant)", "color": Color(0.18, 0.44, 0.22), "callback": func(): _complete_bonding("bramblet")},
-					{"label": "Bond with Blazeling (Ember)", "color": Color(0.56, 0.22, 0.14), "callback": func(): _complete_bonding("blazeling")},
-					{"label": "Bond with Finspark (Tide)", "color": Color(0.16, 0.38, 0.62), "callback": func(): _complete_bonding("finspark")},
+					{"label": "Bond with Bramblet (Grass)", "color": Color(0.18, 0.44, 0.22), "callback": func(): _complete_bonding("bramblet")},
+					{"label": "Bond with Blazeling (Fire)", "color": Color(0.56, 0.22, 0.14), "callback": func(): _complete_bonding("blazeling")},
+					{"label": "Bond with Finspark (Water)", "color": Color(0.16, 0.38, 0.62), "callback": func(): _complete_bonding("finspark")},
 				]
 				var aldric_lines: Array[String] = [
 					"I still can't make sense of the markings on that stone, %s — it isn't in any Guild scroll I've ever seen, yet it blew Vex's Rift-Anchor clean apart." % GameState.player_name,
-					"Look at Bramblet (Verdant), Blazeling (Ember), and Finspark (Tide) — they're completely drawn to its warmth. Step up to one of them on the rug, or choose right here which Companion you'd like to bond with!",
+					"Look at Bramblet (Grass), Blazeling (Fire), and Finspark (Water) — they're completely drawn to its warmth. Step up to one of them on the rug, or choose right here which Companion you'd like to bond with!",
 				]
 				hud.open_dialogue(
 					"Guildmaster Aldric",

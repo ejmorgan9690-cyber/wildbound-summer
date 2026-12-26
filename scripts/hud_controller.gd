@@ -8796,7 +8796,7 @@ func _battle_use_heal_item(item_id: String, amt: int, target_idx: int = -1) -> v
 			pp_recharged = GameState.restore_wildkin_move_uses(pwk, pp_amt)
 	AudioManager.heal()
 	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_move("buff", "Aether" if pp_amt > 0 else "Verdant", _battle_stage_center(false), _battle_stage_center(false), pp_amt > 0, 0.52)
+		_battle_vfx_overlay.play_move("buff", "Aether" if pp_amt > 0 else "Grass", _battle_stage_center(false), _battle_stage_center(false), pp_amt > 0, 0.52)
 	if is_full_p:
 		_battle_flash_vfx(false, "FULL RESTORE!", Color(0.40, 0.98, 0.64))
 		_battle_log.text = "Shared %s — your entire Bond Team was fully restored!" % str(meta.get("name", "Feast"))

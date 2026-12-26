@@ -1111,23 +1111,23 @@ const BOND_INSTINCTS_DB: Dictionary = {
 	},
 	"ember_heart": {
 		"id": "ember_heart", "name": "Ember Heart",
-		"base_desc": "15% chance to Scorch melee attackers; +15% Ember power below 35% HP.",
-		"awakened_desc": "Awakened (Bond 50+): 25% Scorch on contact & +24% Ember power below 35% HP.",
+		"base_desc": "15% chance to Scorch melee attackers; +15% Fire power below 35% HP.",
+		"awakened_desc": "Awakened (Bond 50+): 25% Scorch on contact & +24% Fire power below 35% HP.",
 	},
 	"rootbound": {
 		"id": "rootbound", "name": "Rootbound",
-		"base_desc": "Resists enemy stat-lowering moves & gains +15% Verdant power below 35% HP.",
-		"awakened_desc": "Awakened (Bond 50+): Blocks stat drops & gains +24% Verdant power below 35% HP.",
+		"base_desc": "Resists enemy stat-lowering moves & gains +15% Grass power below 35% HP.",
+		"awakened_desc": "Awakened (Bond 50+): Blocks stat drops & gains +24% Grass power below 35% HP.",
 	},
 	"gale_stride": {
 		"id": "gale_stride", "name": "Gale Stride",
 		"base_desc": "Rides the wind for +20% Speed on Turn 1 of battle.",
-		"awakened_desc": "Awakened (Bond 50+): +30% Speed on Turn 1 & +8% Gale move power.",
+		"awakened_desc": "Awakened (Bond 50+): +30% Speed on Turn 1 & +8% Flying move power.",
 	},
 	"tide_veil": {
 		"id": "tide_veil", "name": "Tide Veil",
 		"base_desc": "Immune to Scorch & reduces incoming Spirit damage by 12%.",
-		"awakened_desc": "Awakened (Bond 50+): Immune to Scorch, -18% Spirit damage & +18% Tide power low HP.",
+		"awakened_desc": "Awakened (Bond 50+): Immune to Scorch, -18% Spirit damage & +18% Water power low HP.",
 	},
 	"primal_grit": {
 		"id": "primal_grit", "name": "Primal Grit",
