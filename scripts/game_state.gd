@@ -5676,30 +5676,34 @@ func _sanitize_tool_belt(auto_fill_defaults: bool = false) -> void:
 		tool_belt.append("")
 	if tool_belt.size() > TOOL_BELT_SIZE:
 		tool_belt.resize(TOOL_BELT_SIZE)
+	var seen_tools: Dictionary = {}
 	for i in range(TOOL_BELT_SIZE):
 		var sid := str(tool_belt[i])
-		if not sid.is_empty() and (int(inventory.get(sid, 0)) <= 0 or not bool(can_use_tool(sid).get("ok", false))):
-			tool_belt[i] = ""
+		if not sid.is_empty():
+			if seen_tools.has(sid) or int(inventory.get(sid, 0)) <= 0 or not bool(can_use_tool(sid).get("ok", false)):
+				tool_belt[i] = ""
+			else:
+				seen_tools[sid] = true
 	if auto_fill_defaults:
 		if tool_belt[0].is_empty():
 			var br := get_best_fishing_rod()
-			if not br.is_empty():
+			if not br.is_empty() and not is_tool_on_belt(str(br["id"])):
 				tool_belt[0] = str(br["id"])
 		if tool_belt[1].is_empty():
 			var ba := get_best_woodcutting_axe()
-			if not ba.is_empty():
+			if not ba.is_empty() and not is_tool_on_belt(str(ba["id"])):
 				tool_belt[1] = str(ba["id"])
 		if tool_belt[2].is_empty():
 			var bs := get_best_harvesting_sickle()
-			if not bs.is_empty():
+			if not bs.is_empty() and not is_tool_on_belt(str(bs["id"])):
 				tool_belt[2] = str(bs["id"])
 		if tool_belt[3].is_empty():
 			var bp := get_best_mining_pickaxe()
-			if not bp.is_empty():
+			if not bp.is_empty() and not is_tool_on_belt(str(bp["id"])):
 				tool_belt[3] = str(bp["id"])
 		if tool_belt[4].is_empty():
 			var bb := get_best_hunting_bow()
-			if not bb.is_empty():
+			if not bb.is_empty() and not is_tool_on_belt(str(bb["id"])):
 				tool_belt[4] = str(bb["id"])
 
 func swap_tool_belt_slots(from_idx: int, to_idx: int) -> bool:

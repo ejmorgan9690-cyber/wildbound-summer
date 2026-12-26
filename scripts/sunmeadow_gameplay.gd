@@ -3613,18 +3613,10 @@ func _spawn_village_npcs() -> void:
 			],
 		},
 		{
-			"id": "baker_talia", "name": "Baker Talia", "sprite": "res://assets/sprites/npc_hd2d/npc-baker-talia.png",
-			"pos_xz": Vector2(13.6, 0.2), "height": 2.16, "shop": "bakery",
+			"id": "forager_tobias", "name": "Forager Tobias", "sprite": "res://assets/sprites/npc_hd2d/npc-forager-tobias.png",
+			"pos_xz": Vector2(19.2, -12.6), "height": 2.24,
 			"lines": [
-				"Smell those fresh Sunberry Tarts? Step inside the bakery anytime, or pick up a warm tart right here to keep your Wildkin lively!",
-			],
-		},
-		{
-			"id": "keeper_orin", "name": "Keeper Orin", "sprite": "res://assets/sprites/npc_hd2d/npc-keeper-orin.png",
-			"pos_xz": Vector2(18.6, -12.6), "height": 2.26,
-			"lines": [
-				"The Sunapple tree beside my cottage bears crisp golden-red fruit every few minutes. Give it a solid shake to build your Harvesting skill!",
-				"Our village Waystone by the river peninsula hums with ancient Solara energy — touch it anytime to heal your Wildkin and record your journey.",
+				"Morning, %s! I wander between the Sunapple tree, the cottage yards, and the eastern woods gathering wild berries and herbs." % GameState.player_name,
 			],
 		},
 		{
@@ -3653,10 +3645,10 @@ func _spawn_village_npcs() -> void:
 			],
 		},
 		{
-			"id": "apprentice_leo", "name": "Apprentice Leo", "sprite": "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png",
-			"pos_xz": Vector2(4.2, 2.2), "height": 2.18,
+			"id": "wayfarer_galen", "name": "Wayfarer Galen", "sprite": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png",
+			"pos_xz": Vector2(4.2, 2.2), "height": 2.20,
 			"lines": [
-				"Have you tried sitting on the benches around the fountain? If you've bonded with a Wildkin, they'll hop right up and sit beside you!",
+				"Nothing beats watching the Sunmeadow fountain shimmer between journeys! If you need a warm tart, Baker Talia's ovens are roaring right inside the Hearth Bakery — and Apprentice Leo's tending Rowan's Axe Workshop over on the west side.",
 			],
 		},
 	]
@@ -3714,7 +3706,7 @@ func _spawn_village_npcs() -> void:
 		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(ao)
 
-		var has_4dir := str(nd["id"]) in ["scout_lena", "apprentice_leo", "keeper_orin", "farmhand_milo", "baker_talia", "carpenter_rowan"]
+		var has_4dir := str(nd["id"]) in ["scout_lena", "wayfarer_galen", "forager_tobias", "farmhand_milo", "carpenter_rowan"]
 		var inter_entry := {
 			"kind": "npc",
 			"id": nd["id"],
@@ -3741,14 +3733,31 @@ func _spawn_village_npcs() -> void:
 				stationary = false
 				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-scout-lena.png"
 				waypoints = [Vector2(2.4, 5.4), Vector2(-2.2, 5.4), Vector2(-2.4, 4.2), Vector2(2.2, 4.2)]
-			"apprentice_leo":
+			"wayfarer_galen":
 				stationary = false
-				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-apprentice-leo.png"
+				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-wayfarer-galen.png"
 				waypoints = [Vector2(5.6, 1.2), Vector2(6.0, -3.4), Vector2(4.2, -5.0), Vector2(5.8, -1.2)]
-			"keeper_orin":
+			"forager_tobias":
 				stationary = false
-				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-keeper-orin.png"
-				waypoints = [Vector2(18.6, -12.6), Vector2(22.2, -12.4), Vector2(22.6, -9.8), Vector2(18.8, -10.0)]
+				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-forager-tobias.png"
+				routine_name = "stages"
+				action_textures["harvest"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-forager-tobias-harvest.png")
+				holder.position = Vector3(19.2, _sample_ground_y(19.2, -12.6), -12.6)
+				inter_entry["pos_xz"] = Vector2(19.2, -12.6)
+				inter_entry["ring_xz"] = Vector2(19.2, -12.6)
+				inter_entry["walk_xz"] = Vector2(19.2, -11.2)
+				routine_stages = [
+					{"kind": "action", "action_id": "inspect", "face_dir": "right", "alt_dir": "up_right", "dur_min": 8.0, "dur_max": 13.0},
+					{"kind": "walk", "path": [Vector2(21.4, -10.2), Vector2(21.6, -5.8)], "speed": 1.38},
+					{"kind": "action", "action_id": "harvest", "tex_key": "harvest", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 11.0, "dur_max": 16.0, "fx_xz": Vector2(22.65, -5.85)},
+					{"kind": "walk", "path": [Vector2(26.0, -8.8), Vector2(28.8, -11.4)], "speed": 1.38},
+					{"kind": "action", "action_id": "harvest", "tex_key": "harvest", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 10.0, "dur_max": 15.0, "fx_xz": Vector2(29.8, -11.4)},
+					{"kind": "walk", "path": [Vector2(34.2, -13.2), Vector2(34.4, -20.2), Vector2(32.3, -20.2)], "speed": 1.36},
+					{"kind": "action", "action_id": "harvest", "tex_key": "harvest", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 12.0, "dur_max": 18.0, "fx_xz": Vector2(33.2, -20.4)},
+					{"kind": "walk", "path": [Vector2(32.4, -24.0), Vector2(21.5, -24.8), Vector2(18.6, -18.4)], "speed": 1.38},
+					{"kind": "action", "action_id": "harvest", "tex_key": "harvest", "frames": 2, "height_mult": 1.0, "flip_h": false, "dur_min": 10.0, "dur_max": 15.0, "fx_xz": Vector2(19.6, -18.4)},
+					{"kind": "walk", "path": [Vector2(17.8, -15.5), Vector2(19.2, -12.6)], "speed": 1.38},
+				]
 			"carpenter_rowan":
 				stationary = false
 				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-carpenter-rowan.png"
@@ -3805,20 +3814,6 @@ func _spawn_village_npcs() -> void:
 					{"kind": "walk", "path": [Vector2(19.65, 19.05)], "speed": 1.32},
 					{"kind": "action", "action_id": "inspect", "face_dir": "up_right", "alt_dir": "right", "dur_min": 12.0, "dur_max": 18.0},
 					{"kind": "walk", "path": [Vector2(18.66, 20.16)], "speed": 1.32},
-				]
-			"baker_talia":
-				stationary = false
-				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-baker-talia.png"
-				routine_name = "stages"
-				holder.position = Vector3(15.48, _sample_ground_y(15.48, 0.38), 0.38)
-				inter_entry["pos_xz"] = Vector2(15.48, 0.38)
-				inter_entry["ring_xz"] = Vector2(15.48, 0.38)
-				inter_entry["walk_xz"] = Vector2(15.48, 1.80)
-				routine_stages = [
-					{"kind": "action", "action_id": "inspect", "face_dir": "down", "alt_dir": "down", "dur_min": 12.0, "dur_max": 18.0},
-					{"kind": "walk", "path": [Vector2(13.65, 0.38)], "speed": 1.24},
-					{"kind": "action", "action_id": "inspect", "face_dir": "down", "alt_dir": "left", "dur_min": 14.0, "dur_max": 22.0},
-					{"kind": "walk", "path": [Vector2(15.48, 0.38)], "speed": 1.24},
 				]
 			"farmhand_milo":
 				stationary = false
@@ -4462,7 +4457,25 @@ func _on_player_interact(target: Dictionary) -> void:
 			var btns: Array[Dictionary] = []
 			var portrait_path: String = str(nd.get("portrait", nd.get("sprite", "")))
 
-			if str(nd["id"]) == "angler_barnaby":
+			if str(nd["id"]) == "forager_tobias":
+				var f_stg := int(GameState.flags.get("fern_harv_stage", 0))
+				if not GameState.is_skill_unlocked("harvesting"):
+					if f_stg == 1 or f_stg == 2:
+						lines_arr = [
+							"Hey, I spot Herbalist Fern's Flint Sickle on your belt, %s! Looks like she's putting you through her Forager Trial!" % GameState.player_name,
+							"There's a plump Wild Berry Bush right down this path by the cottages and more tucked along the eastern woods — gather 3 fresh Sunberries and bring them back inside Herbalist Fern's Cottage!",
+						]
+					else:
+						lines_arr = [
+							"Morning, %s! I'm Tobias — I spend my days wandering from the Sunapple tree past the beehives and out into the eastern woods foraging wild sunberries, herbs, and mushrooms." % GameState.player_name,
+							"Solara's meadows are full of useful plants, but tugging them bare-handed ruins the stems! If you want to learn proper Harvesting and earn your first Forager's Sickle, head right inside Herbalist Fern's Cottage just east of the beehives — Fern's the finest herbalist in the valley!",
+						]
+				else:
+					lines_arr = [
+						"Good to see another proper forager working the glades, %s! Keep an eye on the eastern woods behind the cottages — Woodland Chanterelles open up at Harvesting Lv.12 and fragrant Silvermint at Lv.25." % GameState.player_name,
+						"Don't forget to drop back inside Herbalist Fern's Cottage each day for her Daily Foraging Orders — she pays great Gold and Harvesting XP for fresh baskets!",
+					]
+			elif str(nd["id"]) == "angler_barnaby":
 				var barnaby_stock := [
 					"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
 					"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
@@ -10429,13 +10442,13 @@ func _init_route_woodland_fauna(rabbit_homes: Array[Vector2], deer_homes: Array[
 			var home: Vector2 = _pick_random_route_fauna_spot(deer_homes[di], Vector2(9999.0, 9999.0))
 			var gy := _sample_ground_y(home.x, home.y)
 
-			# Equal Doe & Buck rarity (~48% Doe, ~48% Buck), with AT MOST 1 rare Ghost-White Crown Stag (~4%) per zone!
+			# Equal Doe & Buck rarity (~49% Doe, ~49% Buck), with Ultra-Rare Ghost-White Crown Stag (1.5%) STRICTLY on wilderness routes (never Sunmeadow Village!)
 			var variant := "doe"
 			var r_tier := rarity_rng.randf()
-			if not spawned_ghost_stag and r_tier < 0.04:
+			if not _is_sunmeadow_village() and not spawned_ghost_stag and r_tier < 0.015:
 				variant = "ghost_stag"
 				spawned_ghost_stag = true
-			elif r_tier < 0.52:
+			elif r_tier < 0.50:
 				variant = "buck"
 			else:
 				variant = "doe"
@@ -10933,17 +10946,17 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 					var was_ghost := (str(f.get("variant", "")) == "ghost_stag")
 					var roll_v := randf()
 					var new_var := "doe"
-					if not any_ghost and not was_ghost and roll_v < 0.04:
+					if not _is_sunmeadow_village() and not any_ghost and not was_ghost and roll_v < 0.015:
 						new_var = "ghost_stag"
-					elif roll_v < 0.52:
+					elif roll_v < 0.50:
 						new_var = "buck"
 					if new_var != str(f.get("variant", "")):
 						f["variant"] = new_var
 						var n_h := 2.02 if new_var == "doe" else (2.44 if new_var == "ghost_stag" else 2.28)
 						var n_sh: Texture2D = _tex_doe_8dir if (new_var == "doe" and _tex_doe_8dir != null) else (_tex_ghost_stag_8dir if (new_var == "ghost_stag" and _tex_ghost_stag_8dir != null) else _tex_deer_8dir)
 						var n_gr: Texture2D = _tex_doe_graze if (new_var == "doe" and _tex_doe_graze != null) else (_tex_ghost_stag_graze if (new_var == "ghost_stag" and _tex_ghost_stag_graze != null) else _tex_deer_graze)
-						f["sheet"] = n_sh
-						f["graze_tex"] = n_gr
+						f["sheet_8dir"] = n_sh
+						f["tex_graze"] = n_gr
 						f["base_h"] = n_h
 						var sp_r: Sprite3D = f.get("sprite", null)
 						if sp_r != null and is_instance_valid(sp_r):
