@@ -1215,23 +1215,23 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 			_register_stairs_uv(0.795, 0.56, 0.765, 0.635, true)
 
-			# Carpenter Rowan works outside at his Timber Shed — Apprentice Leo minds the indoor Axe Workshop so Rowan is NEVER duplicated!
+			# Carpenter Rowan sells Woodcutting Axes outside at his Timber Shed — Apprentice Leo minds the indoor Pickaxes & Ore Forge!
 			var leo_uv := Vector2(0.44, 0.56)
 			var leo_h := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png", leo_uv.x, leo_uv.y, 2.02)
-			_attach_interior_role_tag(leo_h, "Apprentice Leo\n[Woodcutting Axes]", 2.02 * _room_char_scale + 0.42)
-			var rowan_axe_stock: Array[String] = []
-			for ax in GameState.WOODCUTTING_AXE_TIERS:
-				if int(ax["price"]) > 0:
-					rowan_axe_stock.append(str(ax["id"]))
+			_attach_interior_role_tag(leo_h, "Apprentice Leo\n[Pickaxes & Forge]", 2.02 * _room_char_scale + 0.42)
+			var leo_pick_stock: Array[String] = []
+			for pk in GameState.MINING_PICKAXE_TIERS:
+				if int(pk["price"]) > 0:
+					leo_pick_stock.append(str(pk["id"]))
 			player.interactables.append({
 				"kind": "shop", "is_npc": true, "npc_key": "host",
-				"label": "Trade with Apprentice Leo (Timber & Axe Workshop)",
+				"label": "Trade with Apprentice Leo (Pickaxes & Ore Forge)",
 				"pos_xz": _uv_to_xz(leo_uv.x, leo_uv.y),
 				"walk_xz": _uv_to_xz(0.44, 0.65),
 				"ring_xz": _uv_to_xz(leo_uv.x, leo_uv.y),
 				"click_radius": 1.8,
-				"shop_title": "Rowan's Timber & Axe Workshop (Apprentice Leo)",
-				"stock": rowan_axe_stock,
+				"shop_title": "Apprentice Leo's Pickaxes & Ore Forge",
+				"stock": leo_pick_stock,
 			})
 			return Vector2(0.50, 0.67)
 

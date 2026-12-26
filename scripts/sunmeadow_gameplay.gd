@@ -3725,17 +3725,17 @@ func _spawn_village_npcs() -> void:
 		{
 			"id": "carpenter_rowan", "name": "Carpenter Rowan", "sprite": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png",
 			"pos_xz": Vector2(18.8, 19.4), "height": 2.28, "shop": "timber_axes",
-			"shop_tag": "Carpenter Rowan\n[Pickaxes & Forge]",
+			"shop_tag": "Carpenter Rowan\n[Woodcutting Axes]",
 			"lines": [
 				"Both stone-and-timber bridges were rebuilt to curve right over Sunmeadow River. Solid oak beams — not a squeak when you cross!",
-				"I forge Mining Pickaxes right out here at the Timber Shed — and Apprentice Leo keeps all my upgraded Woodcutting Axes stocked inside my Workshop on the west side of town!",
+				"I craft and sharpen Woodcutting Axes right out here at the Timber Shed — and Apprentice Leo keeps our forged Mining Pickaxes stocked inside the Craft Workshop!",
 			],
 		},
 		{
 			"id": "wayfarer_galen", "name": "Wayfarer Galen", "sprite": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png",
 			"pos_xz": Vector2(4.2, 2.2), "height": 2.20,
 			"lines": [
-				"Nothing beats watching the Sunmeadow fountain shimmer between journeys! If you need a warm tart, Baker Talia's ovens are roaring right inside the Hearth Bakery — and Apprentice Leo's tending Rowan's Axe Workshop over on the west side.",
+				"Nothing beats watching the Sunmeadow fountain shimmer between journeys! If you need a warm tart, Baker Talia's ovens are roaring right inside the Hearth Bakery — and Apprentice Leo's minding the Pickaxe & Ore Forge inside the Craft Workshop.",
 			],
 		},
 	]
@@ -4828,12 +4828,12 @@ func _on_player_interact(target: Dictionary) -> void:
 						bram_stock.append(sid)
 				btns.append({"label": "Browse Bram's Sickles & Remedies", "callback": func(): hud.open_shop_modal("Herbalist Bram's Sickles & Remedies", bram_stock)})
 			elif shop_type == "timber_axes":
-				var pick_stock: Array[String] = []
-				for pk in GameState.MINING_PICKAXE_TIERS:
-					var pid: String = str(pk["id"])
-					if int(pk["price"]) > 0:
-						pick_stock.append(pid)
-				btns.append({"label": "Rowan's Pickaxes & Ore Forge", "callback": func(): hud.open_shop_modal("Rowan's Pickaxes & Ore Forge", pick_stock)})
+				var axe_stock: Array[String] = []
+				for ax in GameState.WOODCUTTING_AXE_TIERS:
+					var aid: String = str(ax["id"])
+					if int(ax["price"]) > 0:
+						axe_stock.append(aid)
+				btns.append({"label": "Rowan's Timber & Axe Workshop", "callback": func(): hud.open_shop_modal("Rowan's Timber & Axe Workshop", axe_stock)})
 			_prepend_rain_dialogue(str(nd["id"]), lines_arr)
 			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 

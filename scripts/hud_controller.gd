@@ -5077,7 +5077,8 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 	if "hook & line" in low or "tackle" in low or "outfitter" in low or "corin" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-merchant-corin.png", "sub": "Daily fresh fish, river baits, progressive rods & fishmonger trade"}
 	if "pickaxe" in low or "ore forge" in low or "mining" in low:
-		return {"portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", "sub": "Progressive Mining Pickaxes (Lv.1–95) & fair gold for mined ores and uncut gems"}
+		var p_port := "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png" if "leo" in low else "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png"
+		return {"portrait": p_port, "sub": "Progressive Mining Pickaxes (Lv.1–95) & fair gold for mined ores and uncut gems"}
 	if "rowan" in low or "timber" in low or "axe" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", "sub": "Progressive Woodcutting Axes (Lv.1–95) & fair gold for cut Solara timber"}
 	return {"portrait": "", "sub": "Quality goods & fair coin for every Wayfarer"}
