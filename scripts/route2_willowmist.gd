@@ -1270,47 +1270,7 @@ func _spawn_r2_river_fishing_spots() -> void:
 		spot_root.position = Vector3(wxz.x, -0.50, wxz.y)
 		spots_root.add_child(spot_root)
 
-		var ring1 := MeshInstance3D.new()
-		var t1 := TorusMesh.new(); t1.inner_radius = 0.28; t1.outer_radius = 0.36; t1.rings = 28; t1.ring_segments = 8
-		ring1.mesh = t1
-		var m1 := StandardMaterial3D.new()
-		m1.albedo_color = Color(0.88, 0.97, 1.0, 0.72)
-		m1.emission_enabled = true; m1.emission = Color(0.62, 0.88, 1.0); m1.emission_energy_multiplier = 0.45
-		m1.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m1.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ring1.material_override = m1
-		ring1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		spot_root.add_child(ring1)
-
-		var ring2 := MeshInstance3D.new()
-		ring2.mesh = t1
-		ring2.material_override = m1.duplicate()
-		ring2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		spot_root.add_child(ring2)
-
-		var splash := CPUParticles3D.new()
-		splash.amount = 6
-		splash.lifetime = 0.85
-		splash.preprocess = 0.3
-		splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-		splash.emission_ring_radius = 0.42
-		splash.emission_ring_inner_radius = 0.08
-		splash.emission_ring_height = 0.04
-		splash.direction = Vector3(0.0, 1.0, 0.0)
-		splash.spread = 32.0
-		splash.initial_velocity_min = 0.65
-		splash.initial_velocity_max = 1.25
-		splash.gravity = Vector3(0.0, -3.4, 0.0)
-		var sm := SphereMesh.new(); sm.radius = 0.055; sm.height = 0.09
-		var smat := StandardMaterial3D.new()
-		smat.albedo_color = Color(0.92, 0.98, 1.0, 0.85)
-		smat.emission_enabled = true; smat.emission = Color(0.75, 0.94, 1.0); smat.emission_energy_multiplier = 0.55
-		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		sm.material = smat
-		splash.mesh = sm
-		splash.position = Vector3(0.0, 0.05, 0.0)
-		spot_root.add_child(splash)
+		var vfx := _create_natural_fishing_spot_vfx(spot_root)
 
 		var inter := {
 			"kind": "fishing",
@@ -1327,9 +1287,9 @@ func _spawn_r2_river_fishing_spots() -> void:
 		_dynamic_fish_spots.append({
 			"id": str(c["id"]),
 			"root": spot_root,
-			"ring1": ring1,
-			"ring2": ring2,
-			"splash": splash,
+			"ring1": vfx["ring1"],
+			"ring2": vfx["ring2"],
+			"splash": vfx["splash"],
 			"interactable": inter,
 			"active": false,
 			"time_left": 0.0,

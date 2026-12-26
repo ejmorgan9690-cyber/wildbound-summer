@@ -32,6 +32,7 @@ var _room_root: Node3D = null
 var _pedestal_nodes: Dictionary = {}
 var _hearth_effects: Array[Dictionary] = []
 var _fountain_rings: Array[MeshInstance3D] = []
+var _home_desk_ring: MeshInstance3D = null
 var _interior_npcs: Dictionary = {}
 var _interior_animals: Array[Dictionary] = []
 var _garrick_marker_sprite: Sprite3D = null
@@ -874,6 +875,7 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 	_pedestal_nodes.clear()
 	_hearth_effects.clear()
 	_fountain_rings.clear()
+	_home_desk_ring = null
 	_interior_npcs.clear()
 	_interior_animals.clear()
 	_npc_flash_timers.clear()
@@ -1099,13 +1101,39 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 
 			_register_exit_uv(0.325, 0.68, 0.325, 0.65)
 			_register_stairs_uv(0.81, 0.77, 0.755, 0.805, true)
+			# Adopted Mom Clara & Adopted Dad Harlan (raised you and Kael together like brothers!)
+			var clara_uv := Vector2(0.565, 0.455)
+			_place_npc_uv("clara", "res://assets/sprites/npc_hd2d/npc-mom-clara.png", clara_uv.x, clara_uv.y, 2.04)
 			player.interactables.append({
-				"kind": "home_bed",
-				"label": "Rest in Cozy Bed (Full Heal & Save)",
+				"kind": "mom_clara", "is_npc": true, "npc_key": "clara",
+				"label": "Talk with Mom (Clara)",
+				"pos_xz": _uv_to_xz(clara_uv.x, clara_uv.y),
+				"walk_xz": _uv_to_xz(0.565, 0.50),
+				"ring_xz": _uv_to_xz(clara_uv.x, clara_uv.y),
+				"click_radius": 1.65,
+			})
+			var harlan_uv := Vector2(0.415, 0.465)
+			_place_npc_uv("harlan", "res://assets/sprites/npc_hd2d/npc-dad-harlan.png", harlan_uv.x, harlan_uv.y, 2.08)
+			player.interactables.append({
+				"kind": "resident", "is_npc": true, "npc_key": "harlan",
+				"label": "Talk with Dad (Harlan)",
+				"pos_xz": _uv_to_xz(harlan_uv.x, harlan_uv.y),
+				"walk_xz": _uv_to_xz(0.415, 0.545),
+				"ring_xz": _uv_to_xz(harlan_uv.x, harlan_uv.y),
+				"click_radius": 1.65,
+				"speaker": "Harlan (Dad)", "portrait": "res://assets/sprites/npc_hd2d/npc-dad-harlan.png",
+				"lines": [
+					"Hard to believe both you and Kael are eighteen already, %s. Feels like only yesterday your parents asked Clara and me to watch over you while they chased that trail past the northern Waystones." % GameState.player_name,
+					"You've been a son to us every single day since — and Kael's got the best brother a guy could ask for. Take care of each other out there, and come home to rest in your room upstairs whenever you need!",
+				],
+			})
+			player.interactables.append({
+				"kind": "parents_bed",
+				"label": "Clara & Harlan's Bed",
 				"pos_xz": _uv_to_xz(0.55, 0.73),
-				"walk_xz": _uv_to_xz(0.65, 0.74),
+				"walk_xz": _uv_to_xz(0.64, 0.74),
 				"ring_xz": _uv_to_xz(0.55, 0.73),
-				"click_radius": 1.6,
+				"click_radius": 1.5,
 			})
 			return Vector2(0.39, 0.64)
 
@@ -1173,20 +1201,21 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 			_register_stairs_uv(0.795, 0.56, 0.765, 0.635, true)
 
-			var rowan_uv := Vector2(0.44, 0.56)
-			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", rowan_uv.x, rowan_uv.y, 2.02)
+			# Carpenter Rowan works outside at his Timber Shed — Apprentice Leo minds the indoor Axe Workshop so Rowan is NEVER duplicated!
+			var leo_uv := Vector2(0.44, 0.56)
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png", leo_uv.x, leo_uv.y, 2.02)
 			var rowan_axe_stock: Array[String] = []
 			for ax in GameState.WOODCUTTING_AXE_TIERS:
 				if int(ax["price"]) > 0:
 					rowan_axe_stock.append(str(ax["id"]))
 			player.interactables.append({
 				"kind": "shop", "is_npc": true, "npc_key": "host",
-				"label": "Trade at Rowan's Timber & Axe Workshop",
-				"pos_xz": _uv_to_xz(rowan_uv.x, rowan_uv.y),
+				"label": "Trade with Apprentice Leo (Timber & Axe Workshop)",
+				"pos_xz": _uv_to_xz(leo_uv.x, leo_uv.y),
 				"walk_xz": _uv_to_xz(0.44, 0.65),
-				"ring_xz": _uv_to_xz(rowan_uv.x, rowan_uv.y),
+				"ring_xz": _uv_to_xz(leo_uv.x, leo_uv.y),
 				"click_radius": 1.8,
-				"shop_title": "Rowan's Timber & Axe Workshop",
+				"shop_title": "Rowan's Timber & Axe Workshop (Apprentice Leo)",
 				"stock": rowan_axe_stock,
 			})
 			return Vector2(0.50, 0.67)
@@ -1228,7 +1257,16 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"speaker": "Keeper Orin", "portrait": "res://assets/sprites/npc_hd2d/npc-keeper-orin.png",
 				"lines": [
 					"Welcome to my Lore Library, %s! These shelves hold centuries of Solara's Waystone chronicles — take a seat in my reading chair anytime." % GameState.player_name,
+					"Feel free to browse my tall bookcase over on the left wall! I've set out two volumes for new Wayfarers: the Chronicles of the Waystones and the Wildkin Field Compendium.",
 				],
+			})
+			player.interactables.append({
+				"kind": "orin_bookcase",
+				"label": "Browse Keeper Orin's Bookcase (2 Books)",
+				"pos_xz": _uv_to_xz(0.175, 0.49),
+				"walk_xz": _uv_to_xz(0.285, 0.57),
+				"ring_xz": _uv_to_xz(0.195, 0.53),
+				"click_radius": 2.1,
 			})
 			return Vector2(0.50, 0.67)
 
@@ -1261,19 +1299,15 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 
-			var kael_uv := Vector2(0.545, 0.56)
-			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-rival-kael.png", kael_uv.x, kael_uv.y, 2.08)
+			var maren_uv := Vector2(0.545, 0.55)
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-grandma-maren.png", maren_uv.x, maren_uv.y, 2.04)
 			player.interactables.append({
-				"kind": "resident", "is_npc": true, "npc_key": "host",
-				"label": "Talk with Kael",
-				"pos_xz": _uv_to_xz(kael_uv.x, kael_uv.y),
-				"walk_xz": _uv_to_xz(0.545, 0.65),
-				"ring_xz": _uv_to_xz(kael_uv.x, kael_uv.y),
-				"click_radius": 1.6,
-				"speaker": "Kael", "portrait": "res://assets/sprites/npc_hd2d/npc-rival-kael.png",
-				"lines": [
-					"Hey %s! I've been packing my travel gear and checking the wall map of Solara all morning. Once our Wildkin are ready, let's test our skills!" % GameState.player_name,
-				],
+				"kind": "grandma_maren", "is_npc": true, "npc_key": "host",
+				"label": "Talk with Grandma Maren (Cooking Mentor)",
+				"pos_xz": _uv_to_xz(maren_uv.x, maren_uv.y),
+				"walk_xz": _uv_to_xz(0.545, 0.64),
+				"ring_xz": _uv_to_xz(maren_uv.x, maren_uv.y),
+				"click_radius": 1.7,
 			})
 			return Vector2(0.50, 0.67)
 
@@ -1282,7 +1316,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_room_perimeter_uv(0.16, 0.485, 0.855, 0.705, 0.44, 0.56, 0.08)
 			_add_wall_uv(0.20, 0.42, 0.425, 0.515)  # Stacked flour sacks, grain bins & kneading table
 			_add_wall_uv(0.13, 0.51, 0.348, 0.695)  # Sunflower patchwork bed & barrel nightstand
-			_add_wall_uv(0.615, 0.475, 0.805, 0.635) # Checkered dining table & 2 chairs
+			_add_wall_uv(0.610, 0.470, 0.812, 0.672) # Checkered round dining table & chairs (full leg & cloth footprint so hero NEVER clips inside table!)
 			# Exact polygon cutout of Pip's Round Checkered Tabletop & hanging cloth runner so knees tuck cleanly UNDER the table!
 			_add_polygon_foreground_cutout(img, [
 				Vector2(0.652, 0.490), Vector2(0.674, 0.465), Vector2(0.712, 0.460),
@@ -1408,16 +1442,12 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var fern_uv := Vector2(0.60, 0.58)
 			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", fern_uv.x, fern_uv.y, 2.08)
 			player.interactables.append({
-				"kind": "resident", "is_npc": true, "npc_key": "host",
-				"label": "Talk with Herbalist Fern",
+				"kind": "herbalist_fern", "is_npc": true, "npc_key": "host",
+				"label": "Talk with Herbalist Fern (Harvesting Mentor)",
 				"pos_xz": _uv_to_xz(fern_uv.x, fern_uv.y),
 				"walk_xz": _uv_to_xz(0.60, 0.67),
 				"ring_xz": _uv_to_xz(fern_uv.x, fern_uv.y),
-				"click_radius": 1.6,
-				"speaker": "Herbalist Fern", "portrait": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png",
-				"lines": [
-					"Welcome in, %s! The kettle is always warm on the stove — feel free to rock by the hearth anytime." % GameState.player_name,
-				],
+				"click_radius": 1.65,
 			})
 			return Vector2(0.615, 0.76)
 
@@ -1454,8 +1484,81 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			_register_chair_uv("Reading Armchair", Vector2(0.758, 0.528), Vector2(0.764, 0.618), Vector2(0.706, 0.595), "down_left", 0.04, 0.95)
 			return Vector2(0.35, 0.69)
 
+		"sunmeadow_home":
+			# Dedicated Two-Bedroom Upstairs Floor (Your Bedroom on the Left, Kael's Bedroom on the Right!)
+			var img := _set_backdrop_image("res://assets/interiors/int-home-2f-tworoom.jpg")
+			_add_room_perimeter_uv(0.17, 0.42, 0.74, 0.72)
+			# Center partition wall between Your Room (left) & Kael's Room (right), leaving wide open hallway doorway at v=0.43..0.525!
+			_add_wall_uv(0.482, 0.34, 0.518, 0.430)
+			_add_wall_uv(0.482, 0.528, 0.518, 0.74)
+			# Left Room (Your Bedroom) furniture colliders
+			_add_wall_uv(0.228, 0.38, 0.286, 0.468) # Iron-banded 50-slot Storage Chest
+			_add_wall_uv(0.264, 0.36, 0.376, 0.542) # Your Patchwork Quilt Bed
+			_add_wall_uv(0.376, 0.37, 0.418, 0.475) # Bedside Lantern Nightstand
+			_add_wall_uv(0.422, 0.35, 0.484, 0.470) # Left Oak Wardrobe
+			_add_wall_uv(0.262, 0.612, 0.392, 0.725) # Your Study Desk (with Parents' Sealed Letter & Heirloom Crystal!)
+			# Right Room (Kael's Bedroom) furniture colliders
+			_add_wall_uv(0.514, 0.35, 0.576, 0.470) # Kael's Wardrobe
+			_add_wall_uv(0.660, 0.36, 0.785, 0.485) # Kael's Navy-Blue Plaid Bed & Backpack
+			_add_wall_uv(0.70, 0.49, 0.84, 0.78)    # Recessed far-right oak staircase
+			_add_hearth_fire_uv(0.396, 0.368, 0.70, 0.30, "lantern")
+			_register_stairs_uv(0.74, 0.50, 0.665, 0.525, false)
+
+			# Your Bed (Walk right up beside it to rest & heal!)
+			player.interactables.append({
+				"kind": "home_bed",
+				"label": "Rest in Your Bed (Full Heal & Save)",
+				"pos_xz": _uv_to_xz(0.325, 0.455),
+				"walk_xz": _uv_to_xz(0.392, 0.515),
+				"ring_xz": _uv_to_xz(0.325, 0.455),
+				"click_radius": 1.65,
+			})
+			# Your 50-Slot Storage Chest!
+			player.interactables.append({
+				"kind": "storage_chest",
+				"label": "Open Your Bedroom Storage Chest (50 Slots)",
+				"pos_xz": _uv_to_xz(0.256, 0.425),
+				"walk_xz": _uv_to_xz(0.246, 0.525),
+				"ring_xz": _uv_to_xz(0.256, 0.425),
+				"click_radius": 1.55,
+			})
+			# Your Study Desk (Glowing golden quest circle until you claim your Parents' Letter & Heirloom Wayfarer Crystal!)
+			var desk_xz := _uv_to_xz(0.326, 0.658)
+			player.interactables.append({
+				"kind": "home_desk",
+				"label": "Check Your Study Desk" if not bool(GameState.flags.get("home_desk_claimed", false)) else "Your Study Desk",
+				"pos_xz": desk_xz,
+				"walk_xz": _uv_to_xz(0.402, 0.635),
+				"ring_xz": desk_xz,
+				"click_radius": 1.75,
+			})
+			if not bool(GameState.flags.get("home_desk_claimed", false)):
+				var dr := MeshInstance3D.new()
+				var dtm := TorusMesh.new(); dtm.inner_radius = 0.52; dtm.outer_radius = 0.64; dtm.rings = 28; dtm.ring_segments = 8
+				dr.mesh = dtm
+				var dmat := StandardMaterial3D.new()
+				dmat.albedo_color = Color(1.0, 0.88, 0.24, 0.92)
+				dmat.emission_enabled = true; dmat.emission = Color(1.0, 0.82, 0.18); dmat.emission_energy_multiplier = 1.6
+				dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				dr.material_override = dmat
+				dr.position = Vector3(desk_xz.x, 0.14, desk_xz.y)
+				dr.scale = Vector3(1.0, 0.08, 1.0)
+				_room_root.add_child(dr)
+				_home_desk_ring = dr
+			# Kael's Bed (right room)
+			player.interactables.append({
+				"kind": "kael_bed",
+				"label": "Kael's Bed",
+				"pos_xz": _uv_to_xz(0.715, 0.425),
+				"walk_xz": _uv_to_xz(0.635, 0.465),
+				"ring_xz": _uv_to_xz(0.715, 0.425),
+				"click_radius": 1.5,
+			})
+			return Vector2(0.645, 0.525)
+
 		_:
-			# Cozy Upstairs Bedroom & Adventurer Loft (Your Home, Orin's Cottage, Rowan's Cottage!)
+			# Cozy Upstairs Loft (Orin's Cottage, Rowan's Workshop!)
 			var img := _set_backdrop_image("res://assets/interiors/int-bedroom-2f.jpg")
 			_add_room_perimeter_uv(0.17, 0.43, 0.74, 0.72)
 			_add_wall_uv(0.262, 0.38, 0.372, 0.538) # Patchwork bed (leaves WIDE OPEN walkable corridor to green loft armchair!)
@@ -1493,9 +1596,9 @@ func _build_starter_pedestals_uv() -> void:
 	if GameState.starter_chosen:
 		return
 	var starters := [
-		{"id": "bramblet", "name": "Bramblet", "type": "Verdant", "uv": Vector2(0.425, 0.565), "color": Color(0.32, 0.84, 0.36)},
-		{"id": "blazeling", "name": "Blazeling", "type": "Ember", "uv": Vector2(0.500, 0.565), "color": Color(1.0, 0.45, 0.20)},
-		{"id": "finspark", "name": "Finspark", "type": "Tide", "uv": Vector2(0.575, 0.565), "color": Color(0.24, 0.78, 1.0)},
+		{"id": "bramblet", "name": "Bramblet", "type": "Grass", "uv": Vector2(0.425, 0.565), "color": Color(0.32, 0.84, 0.36)},
+		{"id": "blazeling", "name": "Blazeling", "type": "Fire", "uv": Vector2(0.500, 0.565), "color": Color(1.0, 0.45, 0.20)},
+		{"id": "finspark", "name": "Finspark", "type": "Water", "uv": Vector2(0.575, 0.565), "color": Color(0.24, 0.78, 1.0)},
 	]
 	for st in starters:
 		var uv: Vector2 = st["uv"]
@@ -1699,6 +1802,144 @@ func _on_interact(target: Dictionary) -> void:
 			for s in target["stock"]:
 				stock_arr.append(str(s))
 			hud.open_shop_modal(str(target["shop_title"]), stock_arr)
+
+		"orin_bookcase":
+			AudioManager.confirm()
+			hud.open_bookcase_modal("Keeper Orin's Lore Bookcase", ["chronicles_of_solara", "wildkin_field_compendium"])
+
+		"storage_chest":
+			AudioManager.confirm()
+			hud.open_storage_chest_modal(false)
+
+		"parents_bed":
+			AudioManager.blip()
+			hud.show_toast("That's Clara and Harlan's bed! Head upstairs to your own bedroom to rest.")
+
+		"kael_bed":
+			AudioManager.blip()
+			hud.show_toast("That's Kael's bed — your own room is right through the doorway to the left!")
+
+		"mom_clara":
+			_face_interior_npc_toward_player("clara")
+			var claimed := bool(GameState.flags.get("home_desk_claimed", false))
+			if not claimed:
+				GameState.flags["mom_desk_hint"] = true
+				GameState.save_game()
+				hud.open_dialogue(
+					"Clara (Mom)",
+					[
+						"Oh, %s... look at you and Kael, both eighteen already. It breaks my heart a little seeing my two boys heading off on your own — I'd be lying if I said I wasn't a little scared for you." % GameState.player_name,
+						"When your parents left on that journey all those years ago and trusted Harlan and me to raise you alongside Kael, we promised we'd love you just like our own. And now you're both grown men ready for Solara.",
+						"Don't forget to head upstairs and grab your things off your study desk before you head out, sweetheart! Your parents' sealed letter and the Heirloom Crystal they left for you are waiting right there.",
+					],
+					"res://assets/sprites/npc_hd2d/npc-mom-clara.png"
+				)
+			else:
+				hud.open_dialogue(
+					"Clara (Mom)",
+					[
+						"You've got your parents' letter and your Heirloom Crystal safe in your pack, %s — I know they'd be so proud of the Wayfarer you're becoming." % GameState.player_name,
+						"Your bed and your 50-slot storage chest are always waiting upstairs whenever you need a warm rest or extra pack space!",
+					],
+					"res://assets/sprites/npc_hd2d/npc-mom-clara.png"
+				)
+
+		"home_desk":
+			if not bool(GameState.flags.get("home_desk_claimed", false)):
+				GameState.flags["home_desk_claimed"] = true
+				GameState.add_item("parents_letter", 1)
+				GameState.add_item("heirloom_bond_crystal", 1)
+				GameState.add_item("herb_tonic", 3)
+				GameState.add_item("crisp_sunapple", 2)
+				GameState.unlock_book("parents_letter")
+				GameState.save_game()
+				GameState.state_changed.emit()
+				if _home_desk_ring != null and is_instance_valid(_home_desk_ring):
+					_home_desk_ring.queue_free()
+					_home_desk_ring = null
+				AudioManager.capture_success()
+				hud.open_dialogue(
+					"Your Bedroom Study Desk",
+					[
+						"You open the desk drawer and gather everything your parents left behind for your 18th year:",
+						"• Mom & Dad's Sealed Letter (added to Bag -> Key & Books!)\n• Heirloom Wayfarer Crystal (+8% Bond Resonance bonus in Wildkin battles!)\n• 3× Herb Tonic & 2× Crisp Sunapple for the road!",
+					],
+					"",
+					[
+						{"label": "Read Mom & Dad's Letter Now", "color": Color(0.46, 0.30, 0.12), "callback": func(): hud.open_book_reader("parents_letter")},
+					]
+				)
+			else:
+				hud.open_dialogue(
+					"Your Bedroom Study Desk",
+					["Your travel map and quill sit neatly on your desk. Would you like to re-read Mom & Dad's Sealed Letter?"],
+					"",
+					[
+						{"label": "Read Mom & Dad's Letter", "color": Color(0.46, 0.30, 0.12), "callback": func(): hud.open_book_reader("parents_letter")},
+					]
+				)
+
+		"grandma_maren":
+			_face_interior_npc_toward_player("host")
+			var cook_un := bool(GameState.skills.get("cooking", {}).get("unlocked", false))
+			if not cook_un:
+				var learn_cook_cb := func():
+					GameState.skills["cooking"]["unlocked"] = true
+					GameState.skills["cooking"]["level"] = maxi(1, int(GameState.skills["cooking"].get("level", 1)))
+					GameState.save_game()
+					GameState.state_changed.emit()
+					AudioManager.capture_success()
+					hud.show_toast("COOKING UNLOCKED! Click any lit campfire to roast fish, wild game & buff teas — click Cooking in Skills for all recipes!")
+				hud.open_dialogue(
+					"Grandma Maren (Cooking Mentor)",
+					[
+						"Well hello there, %s! Come in by the oven — nothing warms a young Wayfarer's bones like a hot pan-seared fish or roasted wild venison." % GameState.player_name,
+						"You'll need proper hearth-cooking know-how if you're traveling past Sunmeadow! Here, let me teach you the fundamentals of Cooking right now so you can cook over any lit campfire in Solara.",
+					],
+					"res://assets/sprites/npc_hd2d/npc-grandma-maren.png",
+					[{"label": "Learn Cooking Skill (Lv. 1)", "color": Color(0.24, 0.44, 0.24), "callback": learn_cook_cb}]
+				)
+			else:
+				hud.open_dialogue(
+					"Grandma Maren (Cooking Mentor)",
+					[
+						"Smells delicious in here, doesn't it, %s? Remember: higher-tier campfire logs like Oak, Pine, and Yew keep food from burning and cook even faster!" % GameState.player_name,
+						"Check your Cooking Skill Guide anytime in the Skills tab to see every recipe and its Zero-Burn level!",
+					],
+					"res://assets/sprites/npc_hd2d/npc-grandma-maren.png"
+				)
+
+		"herbalist_fern":
+			_face_interior_npc_toward_player("host")
+			var harv_un := bool(GameState.skills.get("harvesting", {}).get("unlocked", false))
+			if not harv_un or not GameState.has_any_harvesting_sickle():
+				var learn_harv_cb := func():
+					GameState.skills["harvesting"]["unlocked"] = true
+					GameState.skills["harvesting"]["level"] = maxi(1, int(GameState.skills["harvesting"].get("level", 1)))
+					if not GameState.has_any_harvesting_sickle():
+						GameState.add_item("flint_sickle", 1)
+					GameState.save_game()
+					GameState.state_changed.emit()
+					AudioManager.capture_success()
+					hud.show_toast("HARVESTING UNLOCKED! Herbalist Fern gifted you a Flint Forager's Sickle — forage berries, mushrooms & herbs across Solara!")
+				hud.open_dialogue(
+					"Herbalist Fern (Harvesting Mentor)",
+					[
+						"Welcome in, %s! The kettle is always warm on the stove — and look at all those wild berries, chanterelles, and silvermint blooming across Sunmeadow." % GameState.player_name,
+						"If you want to forage herbs, berries, and wild mushrooms without bruising the stems, you'll need a proper Forager's Sickle and a gentle wrist. Would you like me to teach you the Harvesting skill?",
+					],
+					"res://assets/sprites/npc_hd2d/npc-grocer-claire.png",
+					[{"label": "Learn Harvesting & Receive Flint Sickle", "color": Color(0.18, 0.44, 0.24), "callback": learn_harv_cb}]
+				)
+			else:
+				hud.open_dialogue(
+					"Herbalist Fern (Harvesting Mentor)",
+					[
+						"Good to see your sickle putting in honest work, %s! Wild berries, chanterelles, and silvermint make wonderful holdable snacks and campfire buff teas." % GameState.player_name,
+						"Click Harvesting in your Skills tab anytime to see every wild plant and upgraded sickle tier!",
+					],
+					"res://assets/sprites/npc_hd2d/npc-grocer-claire.png"
+				)
 
 		"home_bed":
 			AudioManager.heal()
@@ -2107,6 +2348,10 @@ func _process(delta: float) -> void:
 					c.scale = Vector3.ONE
 					c.rotation_degrees.z = 0.0
 		ped_i += 1
+
+	if _home_desk_ring != null and is_instance_valid(_home_desk_ring):
+		var dp := 0.92 + sin(t * 4.2) * 0.14
+		_home_desk_ring.scale = Vector3(dp, 0.08, dp)
 
 	# Gentle healing fountain water ripples in Sanctuary Lodge!
 	for ring in _fountain_rings:

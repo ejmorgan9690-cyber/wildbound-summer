@@ -161,6 +161,18 @@ var _cook_mode_tab: String = "cook" # "cook" | "stoke"
 var _quest_journal_tab: String = "active" # "active" | "dailies" | "completed"
 var _skill_guide_skill: String = ""
 var _skill_guide_tab: String = ""
+var _book_overlay: Control = null
+var _book_id: String = ""
+var _book_spread_idx: int = 0
+var _book_flipping: bool = false
+var _book_title_lbl: Label = null
+var _book_author_lbl: Label = null
+var _book_left_lbl: Label = null
+var _book_right_lbl: Label = null
+var _book_left_pg: Label = null
+var _book_right_pg: Label = null
+var _book_flip_leaf: Panel = null
+var _book_frame: PanelContainer = null
 
 # Live Active Food Buff Pill (Top-Left below Tool Pill!)
 var _food_buff_panel: PanelContainer = null
@@ -273,6 +285,7 @@ func _ready() -> void:
 	_build_modal_backdrop()
 	_build_dialogue_box()
 	_build_generic_window()
+	_build_book_reader_overlay()
 	_build_levelup_banner()
 	_build_battle_overlay()
 	_build_touch_controls()
@@ -1646,6 +1659,9 @@ func close_all_modals(keep_fishing: bool = true) -> void:
 	_active_window_kind = ""
 	if _hunt_loot_panel != null:
 		_hunt_loot_panel.visible = false
+	if _book_overlay != null:
+		_book_overlay.visible = false
+	_book_flipping = false
 	_hunt_loot_bag_id = ""
 	_open_cooking_fire_id = ""
 	_levelup_panel.visible = false
@@ -1858,6 +1874,437 @@ func _open_window(title: String, kind: String = "", silent: bool = false, keep_f
 		c.queue_free()
 	_window_panel.visible = true
 	_set_modal_open(true)
+
+func _build_book_reader_overlay() -> void:
+	_book_overlay = Control.new()
+	_book_overlay.name = "AnimatedBookReader"
+	_book_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_book_overlay.visible = false
+	_book_overlay.z_index = 45
+	add_child(_book_overlay)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.03, 0.02, 0.01, 0.66)
+	dim.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				close_all_modals(true)
+	)
+	_book_overlay.add_child(dim)
+
+	_book_frame = PanelContainer.new()
+	_book_frame.set_anchors_preset(Control.PRESET_CENTER)
+	_book_frame.offset_left = -410
+	_book_frame.offset_right = 410
+	_book_frame.offset_top = -258
+	_book_frame.offset_bottom = 258
+	var cov_sb := _make_panel_style(Color(0.26, 0.16, 0.09, 0.99), Color(0.92, 0.74, 0.34), 14, 3)
+	cov_sb.content_margin_left = 14; cov_sb.content_margin_right = 14; cov_sb.content_margin_top = 12; cov_sb.content_margin_bottom = 12
+	cov_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
+	cov_sb.shadow_size = 18
+	_book_frame.add_theme_stylebox_override("panel", cov_sb)
+	_book_overlay.add_child(_book_frame)
+
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 8)
+	_book_frame.add_child(root_v)
+
+	# Header bar (Book Title + Author + Close)
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 10)
+	root_v.add_child(hdr)
+
+	var hv := VBoxContainer.new()
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.add_theme_constant_override("separation", 1)
+	hdr.add_child(hv)
+
+	_book_title_lbl = Label.new()
+	_book_title_lbl.add_theme_font_size_override("font_size", 20)
+	_book_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
+	hv.add_child(_book_title_lbl)
+
+	_book_author_lbl = Label.new()
+	_book_author_lbl.add_theme_font_size_override("font_size", 12)
+	_book_author_lbl.add_theme_color_override("font_color", Color(0.86, 0.78, 0.62))
+	hv.add_child(_book_author_lbl)
+
+	var close_b := _make_btn("Close Book [Esc]", Color(0.42, 0.18, 0.14), Color(0.94, 0.72, 0.42))
+	close_b.custom_minimum_size = Vector2(138, 34)
+	close_b.add_theme_font_size_override("font_size", 12)
+	close_b.pressed.connect(func():
+		AudioManager.confirm()
+		close_all_modals(true)
+	)
+	hdr.add_child(close_b)
+
+	# Open Parchment Spread Container (Click Left Page = Prev, Click Right Page = Next!)
+	var spread_host := Control.new()
+	spread_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spread_host.clip_contents = true
+	root_v.add_child(spread_host)
+
+	var spread_h := HBoxContainer.new()
+	spread_h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	spread_h.add_theme_constant_override("separation", 0)
+	spread_host.add_child(spread_h)
+
+	for side_i: int in range(2):
+		var pg_p := PanelContainer.new()
+		pg_p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pg_p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		pg_p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var pg_sb := StyleBoxFlat.new()
+		pg_sb.bg_color = Color(0.96, 0.91, 0.79) if side_i == 0 else Color(0.95, 0.89, 0.76)
+		pg_sb.border_color = Color(0.62, 0.46, 0.24, 0.85)
+		pg_sb.border_width_top = 2; pg_sb.border_width_bottom = 2
+		pg_sb.border_width_left = 2 if side_i == 0 else 1
+		pg_sb.border_width_right = 1 if side_i == 0 else 2
+		pg_sb.corner_radius_top_left = 8 if side_i == 0 else 0
+		pg_sb.corner_radius_bottom_left = 8 if side_i == 0 else 0
+		pg_sb.corner_radius_top_right = 0 if side_i == 0 else 8
+		pg_sb.corner_radius_bottom_right = 0 if side_i == 0 else 8
+		pg_sb.content_margin_left = 24; pg_sb.content_margin_right = 24
+		pg_sb.content_margin_top = 20; pg_sb.content_margin_bottom = 16
+		pg_p.add_theme_stylebox_override("panel", pg_sb)
+		var dir_step: int = -1 if side_i == 0 else 1
+		pg_p.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton:
+				var mb := ev as InputEventMouseButton
+				if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+					_turn_book_page(dir_step)
+		)
+		spread_h.add_child(pg_p)
+
+		var pv := VBoxContainer.new()
+		pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pg_p.add_child(pv)
+
+		var body_l := Label.new()
+		body_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		body_l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		body_l.add_theme_font_size_override("font_size", 15)
+		body_l.add_theme_color_override("font_color", Color(0.20, 0.13, 0.07))
+		body_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pv.add_child(body_l)
+
+		var foot_l := Label.new()
+		foot_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if side_i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+		foot_l.add_theme_font_size_override("font_size", 11)
+		foot_l.add_theme_color_override("font_color", Color(0.46, 0.34, 0.20))
+		foot_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pv.add_child(foot_l)
+
+		if side_i == 0:
+			_book_left_lbl = body_l
+			_book_left_pg = foot_l
+		else:
+			_book_right_lbl = body_l
+			_book_right_pg = foot_l
+
+	# Center Spine Shadow Crease
+	var spine := ColorRect.new()
+	spine.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	spine.anchor_bottom = 1.0
+	spine.offset_left = -7; spine.offset_right = 7
+	spine.color = Color(0.24, 0.15, 0.07, 0.24)
+	spine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spread_host.add_child(spine)
+
+	# Animated Turning Page Leaf Overlay!
+	_book_flip_leaf = Panel.new()
+	_book_flip_leaf.visible = false
+	_book_flip_leaf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var leaf_sb := StyleBoxFlat.new()
+	leaf_sb.bg_color = Color(0.97, 0.92, 0.80, 0.98)
+	leaf_sb.border_color = Color(0.58, 0.42, 0.20, 0.88)
+	leaf_sb.border_width_left = 2; leaf_sb.border_width_right = 2
+	leaf_sb.border_width_top = 2; leaf_sb.border_width_bottom = 2
+	leaf_sb.shadow_color = Color(0.10, 0.06, 0.02, 0.45)
+	leaf_sb.shadow_size = 12
+	_book_flip_leaf.add_theme_stylebox_override("panel", leaf_sb)
+	spread_host.add_child(_book_flip_leaf)
+
+	var hint_row := Label.new()
+	hint_row.text = "◀ Click Left Page to Turn Back     •     Click Right Page to Turn Forward ▶"
+	hint_row.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_row.add_theme_font_size_override("font_size", 12)
+	hint_row.add_theme_color_override("font_color", Color(0.88, 0.80, 0.62))
+	root_v.add_child(hint_row)
+
+func open_book_reader(book_id: String, start_spread: int = 0) -> void:
+	var bdef: Dictionary = GameState.BOOKS_DB.get(book_id, {})
+	if bdef.is_empty() or _book_overlay == null:
+		return
+	GameState.unlock_book(book_id)
+	close_all_modals(true)
+	_book_id = book_id
+	_book_spread_idx = maxi(0, start_spread)
+	_book_flipping = false
+	_book_title_lbl.text = str(bdef.get("title", "Solara Book"))
+	_book_author_lbl.text = "%s  —  By %s" % [str(bdef.get("category", "Lore")), str(bdef.get("author", "Unknown"))]
+	_render_book_spread()
+	_book_overlay.visible = true
+	_set_modal_open(true)
+
+func _render_book_spread() -> void:
+	var bdef: Dictionary = GameState.BOOKS_DB.get(_book_id, {})
+	var pages: Array = bdef.get("pages", [])
+	var total_pgs: int = pages.size()
+	var li: int = _book_spread_idx * 2
+	var ri: int = li + 1
+	_book_left_lbl.text = str(pages[li]) if li < total_pgs else ""
+	_book_right_lbl.text = str(pages[ri]) if ri < total_pgs else ""
+	_book_left_pg.text = ("◀ Page %d / %d" % [li + 1, total_pgs]) if _book_spread_idx > 0 else ("Page %d / %d" % [li + 1, total_pgs])
+	var has_next := ((_book_spread_idx + 1) * 2 < total_pgs)
+	_book_right_pg.text = ("Page %d / %d ▶" % [ri + 1, total_pgs]) if (ri < total_pgs and has_next) else (("Page %d / %d  —  The End" % [ri + 1, total_pgs]) if ri < total_pgs else "— The End —")
+
+func _turn_book_page(dir_step: int) -> void:
+	if _book_flipping or _book_overlay == null or not _book_overlay.visible:
+		return
+	var bdef: Dictionary = GameState.BOOKS_DB.get(_book_id, {})
+	var pages: Array = bdef.get("pages", [])
+	var max_spread: int = maxi(0, (pages.size() - 1) / 2)
+	var next_sp: int = _book_spread_idx + dir_step
+	if next_sp < 0 or next_sp > max_spread:
+		return
+	_book_flipping = true
+	AudioManager.confirm()
+	var host := _book_flip_leaf.get_parent() as Control
+	var hw: float = host.size.x * 0.5
+	var hh: float = host.size.y
+	if hw < 10.0:
+		hw = 390.0; hh = 390.0
+	_book_flip_leaf.size = Vector2(hw, hh)
+	_book_flip_leaf.visible = true
+	_book_flip_leaf.modulate = Color(1.0, 1.0, 1.0, 0.96)
+	if dir_step > 0:
+		_book_flip_leaf.position = Vector2(hw, 0.0)
+		_book_flip_leaf.pivot_offset = Vector2(0.0, hh * 0.5)
+		_book_flip_leaf.scale = Vector2(1.0, 1.0)
+	else:
+		_book_flip_leaf.position = Vector2(0.0, 0.0)
+		_book_flip_leaf.pivot_offset = Vector2(hw, hh * 0.5)
+		_book_flip_leaf.scale = Vector2(1.0, 1.0)
+	var tw := create_tween()
+	tw.tween_property(_book_flip_leaf, "scale:x", 0.02, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_book_flip_leaf, "modulate", Color(0.82, 0.76, 0.66, 0.98), 0.14)
+	tw.tween_callback(func():
+		_book_spread_idx = next_sp
+		_render_book_spread()
+		if dir_step > 0:
+			_book_flip_leaf.position = Vector2(0.0, 0.0)
+			_book_flip_leaf.pivot_offset = Vector2(hw, hh * 0.5)
+		else:
+			_book_flip_leaf.position = Vector2(hw, 0.0)
+			_book_flip_leaf.pivot_offset = Vector2(0.0, hh * 0.5)
+		_book_flip_leaf.scale = Vector2(0.02, 1.0)
+	)
+	tw.tween_property(_book_flip_leaf, "scale:x", 1.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_book_flip_leaf, "modulate", Color(1.0, 1.0, 1.0, 0.0), 0.16)
+	tw.tween_callback(func():
+		_book_flip_leaf.visible = false
+		_book_flipping = false
+	)
+
+func open_bookcase_modal(shelf_title: String, book_ids: Array) -> void:
+	_open_window(shelf_title, "bookcase", false)
+	var sub := Label.new()
+	sub.text = "Select a volume from the shelf to open and read. Any book you read is also saved to your Bag -> Books tab!"
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD
+	sub.add_theme_font_size_override("font_size", 13)
+	sub.add_theme_color_override("font_color", Color(0.86, 0.80, 0.66))
+	_window_body.add_child(sub)
+	for bid_v in book_ids:
+		var bid: String = str(bid_v)
+		var bdef: Dictionary = GameState.BOOKS_DB.get(bid, {})
+		if bdef.is_empty():
+			continue
+		var bcard := PanelContainer.new()
+		var bcol: Color = bdef.get("cover_col", Color(0.32, 0.24, 0.16))
+		var bsb := _make_panel_style(Color(0.20, 0.16, 0.12, 0.96), bcol.lightened(0.36), 10, 2)
+		bsb.content_margin_left = 12; bsb.content_margin_right = 12; bsb.content_margin_top = 10; bsb.content_margin_bottom = 10
+		bcard.add_theme_stylebox_override("panel", bsb)
+		_window_body.add_child(bcard)
+		var bh := HBoxContainer.new()
+		bh.add_theme_constant_override("separation", 12)
+		bcard.add_child(bh)
+		var bv := VBoxContainer.new()
+		bv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bh.add_child(bv)
+		var bt := Label.new()
+		bt.text = "📖  %s" % str(bdef["title"])
+		bt.add_theme_font_size_override("font_size", 16)
+		bt.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
+		bv.add_child(bt)
+		var bs := Label.new()
+		bs.text = "%s  •  By %s  •  %d Pages" % [str(bdef.get("category", "Lore")), str(bdef.get("author", "Unknown")), (bdef.get("pages", []) as Array).size()]
+		bs.add_theme_font_size_override("font_size", 12)
+		bs.add_theme_color_override("font_color", Color(0.82, 0.78, 0.68))
+		bv.add_child(bs)
+		var rbtn := _make_btn("Open & Read", Color(0.36, 0.26, 0.12), Color(0.98, 0.82, 0.38))
+		rbtn.custom_minimum_size = Vector2(124, 38)
+		var bid_cap: String = bid
+		rbtn.pressed.connect(func():
+			AudioManager.confirm()
+			open_book_reader(bid_cap)
+		)
+		bh.add_child(rbtn)
+
+func open_storage_chest_modal(silent: bool = false) -> void:
+	var used_slots: int = GameState.get_chest_slot_count()
+	_open_window("Bedroom Storage Chest  (%d / %d Slots)" % [used_slots, GameState.STORAGE_CHEST_MAX_SLOTS], "storage_chest", silent)
+	var intro := Label.new()
+	intro.text = "Store extra gear, logs, pelts, fish, and supplies safely in your bedroom chest. Stackable items take only 1 slot each!"
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	intro.add_theme_font_size_override("font_size", 12)
+	intro.add_theme_color_override("font_color", Color(0.86, 0.80, 0.66))
+	_window_body.add_child(intro)
+
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 12)
+	_window_body.add_child(cols)
+
+	var chest_col := VBoxContainer.new()
+	chest_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chest_col.add_theme_constant_override("separation", 6)
+	cols.add_child(chest_col)
+	var ch_hdr := Label.new()
+	ch_hdr.text = "IN CHEST  (%d / %d Slots)" % [used_slots, GameState.STORAGE_CHEST_MAX_SLOTS]
+	ch_hdr.add_theme_font_size_override("font_size", 14)
+	ch_hdr.add_theme_color_override("font_color", Color(1.0, 0.90, 0.46))
+	chest_col.add_child(ch_hdr)
+
+	var chest_keys: Array[String] = []
+	for ck in GameState.storage_chest.keys():
+		if int(GameState.storage_chest[ck]) > 0:
+			chest_keys.append(str(ck))
+	chest_keys.sort()
+	if chest_keys.is_empty():
+		var ce := Label.new()
+		ce.text = "Chest is empty — store items from your Bag on the right."
+		ce.autowrap_mode = TextServer.AUTOWRAP_WORD
+		ce.add_theme_font_size_override("font_size", 12)
+		ce.add_theme_color_override("font_color", Color(0.68, 0.64, 0.56))
+		chest_col.add_child(ce)
+	else:
+		for iid: String in chest_keys:
+			var q: int = int(GameState.storage_chest[iid])
+			var nm: String = str(GameState.ITEMS_DB.get(iid, {}).get("name", iid))
+			var rp := PanelContainer.new()
+			var rsb := _make_panel_style(Color(0.18, 0.15, 0.11, 0.95), Color(0.58, 0.48, 0.30), 8, 1)
+			rsb.content_margin_left = 8; rsb.content_margin_right = 8; rsb.content_margin_top = 5; rsb.content_margin_bottom = 5
+			rp.add_theme_stylebox_override("panel", rsb)
+			chest_col.add_child(rp)
+			var rh := HBoxContainer.new()
+			rh.add_theme_constant_override("separation", 6)
+			rp.add_child(rh)
+			var ic := TextureRect.new()
+			ic.texture = GameState.get_item_icon(iid)
+			ic.custom_minimum_size = Vector2(26, 26)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			rh.add_child(ic)
+			var rl := Label.new()
+			rl.text = "%s ×%d" % [nm, q]
+			rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rl.add_theme_font_size_override("font_size", 12)
+			rh.add_child(rl)
+			var iid_c: String = iid
+			var q_c: int = q
+			var b1 := _make_btn("Take 1", Color(0.20, 0.36, 0.24), Color(0.56, 0.90, 0.56))
+			b1.custom_minimum_size = Vector2(56, 26)
+			b1.add_theme_font_size_override("font_size", 11)
+			b1.pressed.connect(func():
+				AudioManager.confirm()
+				GameState.withdraw_from_chest(iid_c, 1)
+				open_storage_chest_modal(true)
+			)
+			rh.add_child(b1)
+			if q_c > 1:
+				var ba := _make_btn("All", Color(0.24, 0.42, 0.28), Color(0.66, 0.96, 0.62))
+				ba.custom_minimum_size = Vector2(40, 26)
+				ba.add_theme_font_size_override("font_size", 11)
+				ba.pressed.connect(func():
+					AudioManager.confirm()
+					GameState.withdraw_from_chest(iid_c, q_c)
+					open_storage_chest_modal(true)
+				)
+				rh.add_child(ba)
+
+	var bag_col := VBoxContainer.new()
+	bag_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bag_col.add_theme_constant_override("separation", 6)
+	cols.add_child(bag_col)
+	var bg_hdr := Label.new()
+	bg_hdr.text = "IN YOUR BAG"
+	bg_hdr.add_theme_font_size_override("font_size", 14)
+	bg_hdr.add_theme_color_override("font_color", Color(0.74, 0.94, 1.0))
+	bag_col.add_child(bg_hdr)
+
+	var bag_keys: Array[String] = []
+	for bk in GameState.inventory.keys():
+		var bks := str(bk)
+		if int(GameState.inventory[bks]) > 0 and str(GameState.ITEMS_DB.get(bks, {}).get("kind", "")) != "quest":
+			bag_keys.append(bks)
+	bag_keys.sort()
+	if bag_keys.is_empty():
+		var be := Label.new()
+		be.text = "No storable items in your Bag right now."
+		be.autowrap_mode = TextServer.AUTOWRAP_WORD
+		be.add_theme_font_size_override("font_size", 12)
+		be.add_theme_color_override("font_color", Color(0.68, 0.64, 0.56))
+		bag_col.add_child(be)
+	else:
+		for iid: String in bag_keys:
+			var q: int = int(GameState.inventory[iid])
+			var nm: String = str(GameState.ITEMS_DB.get(iid, {}).get("name", iid))
+			var rp := PanelContainer.new()
+			var rsb := _make_panel_style(Color(0.16, 0.14, 0.11, 0.95), Color(0.46, 0.42, 0.34), 8, 1)
+			rsb.content_margin_left = 8; rsb.content_margin_right = 8; rsb.content_margin_top = 5; rsb.content_margin_bottom = 5
+			rp.add_theme_stylebox_override("panel", rsb)
+			bag_col.add_child(rp)
+			var rh := HBoxContainer.new()
+			rh.add_theme_constant_override("separation", 6)
+			rp.add_child(rh)
+			var ic := TextureRect.new()
+			ic.texture = GameState.get_item_icon(iid)
+			ic.custom_minimum_size = Vector2(26, 26)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			rh.add_child(ic)
+			var rl := Label.new()
+			rl.text = "%s ×%d" % [nm, q]
+			rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rl.add_theme_font_size_override("font_size", 12)
+			rh.add_child(rl)
+			var iid_c: String = iid
+			var q_c: int = q
+			var b1 := _make_btn("Store 1", Color(0.28, 0.24, 0.16), Color(0.92, 0.76, 0.38))
+			b1.custom_minimum_size = Vector2(60, 26)
+			b1.add_theme_font_size_override("font_size", 11)
+			b1.pressed.connect(func():
+				AudioManager.confirm()
+				var dr := GameState.deposit_to_chest(iid_c, 1)
+				if not bool(dr.get("ok", false)):
+					show_toast(str(dr.get("msg", "Could not store item.")))
+				open_storage_chest_modal(true)
+			)
+			rh.add_child(b1)
+			if q_c > 1:
+				var ba := _make_btn("All", Color(0.38, 0.28, 0.14), Color(0.98, 0.82, 0.40))
+				ba.custom_minimum_size = Vector2(40, 26)
+				ba.add_theme_font_size_override("font_size", 11)
+				ba.pressed.connect(func():
+					AudioManager.confirm()
+					var dr := GameState.deposit_to_chest(iid_c, q_c)
+					if not bool(dr.get("ok", false)):
+						show_toast(str(dr.get("msg", "Could not store item.")))
+					open_storage_chest_modal(true)
+				)
+				rh.add_child(ba)
 
 func open_game_menu_modal() -> void:
 	_open_window("Game Menu & Audio Settings", "menu")
@@ -2503,7 +2950,7 @@ func open_wildkin_profile_modal(party_idx: int) -> void:
 		var ms: Dictionary = moves_arr[mi]
 		var mid := str(ms.get("move_id", "tackle"))
 		var md := GameState.get_move_def(mid)
-		var ec := _elem_colors(str(md.get("type", "Feral")))
+		var ec := _elem_colors(str(md.get("type", "Normal")))
 		var mcard := PanelContainer.new()
 		mcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.20, 0.17, 0.13), ec["border"], 8, 1))
 		_window_body.add_child(mcard)
@@ -2883,7 +3330,9 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		{"id": "bait", "label": "Bait"},
 		{"id": "loot", "label": "Fish"},
 		{"id": "key", "label": "Key"},
+		{"id": "books", "label": "Books"},
 	]
+	cat_counts["books"] = GameState.obtained_books.size()
 	for tdef in tabs:
 		var tid: String = str(tdef["id"])
 		var cnt: int = int(cat_counts.get(tid, 0))
@@ -2923,6 +3372,51 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				tk = "hunting_bow"
 			if tool_sub_counts.has(tk):
 				tool_sub_counts[tk] = int(tool_sub_counts[tk]) + 1
+
+	if _pack_active_tab == "books":
+		if GameState.obtained_books.is_empty():
+			var eb := Label.new()
+			eb.text = "No books or letters collected yet! Browse Keeper Orin's bookcase in his Lore Cottage, or check your upstairs bedroom desk at home."
+			eb.autowrap_mode = TextServer.AUTOWRAP_WORD
+			eb.add_theme_font_size_override("font_size", 14)
+			eb.add_theme_color_override("font_color", Color(0.84, 0.78, 0.66))
+			_window_body.add_child(eb)
+		else:
+			for bid: String in GameState.obtained_books:
+				var bdef: Dictionary = GameState.BOOKS_DB.get(bid, {})
+				if bdef.is_empty():
+					continue
+				var bcard := PanelContainer.new()
+				var bcol: Color = bdef.get("cover_col", Color(0.32, 0.24, 0.16))
+				var bsb := _make_panel_style(Color(0.20, 0.16, 0.12, 0.96), bcol.lightened(0.32), 10, 2)
+				bsb.content_margin_left = 12; bsb.content_margin_right = 12; bsb.content_margin_top = 10; bsb.content_margin_bottom = 10
+				bcard.add_theme_stylebox_override("panel", bsb)
+				_window_body.add_child(bcard)
+				var bh := HBoxContainer.new()
+				bh.add_theme_constant_override("separation", 12)
+				bcard.add_child(bh)
+				var bv := VBoxContainer.new()
+				bv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				bh.add_child(bv)
+				var bt := Label.new()
+				bt.text = "📖  %s" % str(bdef["title"])
+				bt.add_theme_font_size_override("font_size", 16)
+				bt.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
+				bv.add_child(bt)
+				var bs := Label.new()
+				bs.text = "%s  •  By %s  •  %d Pages" % [str(bdef.get("category", "Lore")), str(bdef.get("author", "Unknown")), (bdef.get("pages", []) as Array).size()]
+				bs.add_theme_font_size_override("font_size", 12)
+				bs.add_theme_color_override("font_color", Color(0.82, 0.78, 0.68))
+				bv.add_child(bs)
+				var rbtn := _make_btn("Read Book", Color(0.34, 0.24, 0.12), Color(0.96, 0.80, 0.38))
+				rbtn.custom_minimum_size = Vector2(108, 36)
+				var bid_cap: String = bid
+				rbtn.pressed.connect(func():
+					AudioManager.confirm()
+					open_book_reader(bid_cap)
+				)
+				bh.add_child(rbtn)
+		return
 
 	if _pack_active_tab == "tools":
 		var sub_bar := HBoxContainer.new()
@@ -3431,6 +3925,16 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				open_pack_modal(_pack_active_tab)
 			)
 			row.add_child(bait_btn)
+		elif (kind == "quest" or kind == "key") and GameState.BOOKS_DB.has(item_id):
+			var bk_cap: String = item_id
+			var read_btn := _make_btn("Read", Color(0.28, 0.34, 0.50), Color(0.96, 0.84, 0.44))
+			read_btn.custom_minimum_size = Vector2(96, 30)
+			read_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			read_btn.pressed.connect(func():
+				AudioManager.confirm()
+				open_book_reader(bk_cap)
+			)
+			row.add_child(read_btn)
 		if (kind == "heal" or kind == "berry") and not GameState.party.is_empty():
 			var id_cap: String = item_id
 			var use_b := _make_btn("Use / Heal", Color(0.20, 0.42, 0.24))
@@ -3496,9 +4000,9 @@ func open_skills_modal(silent: bool = false) -> void:
 		"woodcutting": "Visit Old Garrick in his timber cabin on Willowmist Riverway to unlock.",
 		"hunting": "Visit Huntsman Dain at the NE Hunters' Camp in Whispering Timberland.",
 		"fishing": "Speak with Angler Barnaby along Sunmeadow's West Riverbank to unlock.",
-		"harvesting": "Complete the Sunmeadow foraging mentor quest to unlock.",
+		"harvesting": "Visit Herbalist Fern in Herbalist Fern's Cottage in Sunmeadow Village to unlock.",
 		"mining": "Complete the starter quarry mentor quest in the foothills to unlock.",
-		"cooking": "Complete the campfire cooking introduction in Sunmeadow to unlock.",
+		"cooking": "Visit Grandma Maren in Sunmeadow Village to learn Cooking.",
 		"kindling": "Complete the hearth-lighting introduction in Sunmeadow to unlock.",
 	}
 
@@ -6460,17 +6964,19 @@ func _resolve_fishing_catch() -> void:
 # ==============================================================================
 func _elem_colors(el: String) -> Dictionary:
 	match el:
-		"Verdant", "Grass":
+		"Grass", "Verdant":
 			return {"bg": Color(0.11, 0.44, 0.24), "border": Color(0.32, 0.86, 0.50), "text": Color(0.84, 1.0, 0.88)}
-		"Ember", "Fire":
+		"Fire", "Ember":
 			return {"bg": Color(0.58, 0.18, 0.10), "border": Color(0.98, 0.52, 0.22), "text": Color(1.0, 0.90, 0.78)}
-		"Tide", "Water":
+		"Water", "Tide":
 			return {"bg": Color(0.10, 0.34, 0.58), "border": Color(0.30, 0.78, 0.98), "text": Color(0.84, 0.96, 1.0)}
-		"Gale", "Wind":
+		"Flying", "Gale", "Wind":
 			return {"bg": Color(0.12, 0.42, 0.48), "border": Color(0.42, 0.88, 0.88), "text": Color(0.86, 1.0, 0.98)}
+		"Earth", "Stone":
+			return {"bg": Color(0.38, 0.28, 0.14), "border": Color(0.84, 0.66, 0.38), "text": Color(0.98, 0.92, 0.80)}
 		"Aether":
 			return {"bg": Color(0.34, 0.18, 0.56), "border": Color(0.76, 0.54, 0.98), "text": Color(0.94, 0.88, 1.0)}
-		"Feral":
+		"Normal", "Feral":
 			return {"bg": Color(0.34, 0.27, 0.20), "border": Color(0.86, 0.76, 0.56), "text": Color(0.98, 0.95, 0.86)}
 		_:
 			return {"bg": Color(0.28, 0.26, 0.24), "border": Color(0.78, 0.72, 0.62), "text": Color(0.96, 0.94, 0.90)}
@@ -7168,7 +7674,7 @@ func _refresh_battle_ui() -> void:
 			var slot: Dictionary = move_slots[m_idx]
 			var mid := str(slot.get("move_id", "tackle"))
 			var m_dict: Dictionary = GameState.get_move_def(mid)
-			var m_type := str(m_dict.get("type", "Feral"))
+			var m_type := str(m_dict.get("type", "Normal"))
 			var m_cat := str(m_dict.get("category", "Physical"))
 			var m_pwr := int(m_dict.get("power", 0))
 			var uses_left := int(slot.get("uses", 0))
@@ -7212,7 +7718,7 @@ func _refresh_battle_ui() -> void:
 			_battle_moves_box.add_child(btn)
 	elif _battle_menu_tab == "bag":
 		var bag_items: Array[Dictionary] = [
-			{"id": "aether_prism", "label": "Aether Prism", "sub": "Capture Wildkin", "col": Color(0.10, 0.28, 0.46), "cb": _battle_throw_prism},
+			{"id": "aether_prism", "label": "Resonate Bond Crystal", "sub": "Attune Wildkin", "col": Color(0.10, 0.28, 0.46), "cb": _battle_throw_prism},
 		]
 		var heal_candidates: Array[String] = [
 			"solara_elixir", "aether_ether",
@@ -7448,7 +7954,7 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 		move_slot["uses"] = int(move_slot["uses"]) - 1
 
 	var mv_name := str(m_dict["name"])
-	var mv_type := str(m_dict.get("type", "Feral"))
+	var mv_type := str(m_dict.get("type", "Normal"))
 	var mv_cat := str(m_dict.get("category", "Physical"))
 	var vfx_type := BattleVfxScript.resolve_move_vfx(mv_name, mv_type, str(m_dict.get("vfx", "")))
 	var from_pt := _battle_stage_center(not is_player)
@@ -8096,7 +8602,7 @@ func _show_battle_new_move_celebration(pwk: Dictionary, learned_queue: Array[Str
 	var m_cat := str(m_def.get("category", "Physical"))
 	var stat_info := _short_support_tag(m_def) if m_cat == "Support" else ("%s  •  %d PWR  •  %d%% ACC  •  %d Uses" % [m_cat, int(m_def.get("power", 0)), int(m_def.get("accuracy", 100)), int(m_def.get("max_uses", 30))])
 	var stats_l := Label.new()
-	stats_l.text = "[%s]   %s" % [str(m_def.get("type", "Feral")).to_upper(), stat_info]
+	stats_l.text = "[%s]   %s" % [str(m_def.get("type", "Normal")).to_upper(), stat_info]
 	stats_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stats_l.add_theme_font_size_override("font_size", 13)
 	stats_l.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62))
@@ -8179,46 +8685,55 @@ func _battle_throw_prism() -> void:
 	if not _battle_active or _battle_busy:
 		return
 	if _battle_is_trainer:
-		_battle_log.text = "You can't bind another Wayfarer's Wildkin!"
+		_battle_log.text = "You can't attune another Wayfarer's bonded Wildkin!"
 		return
 	if GameState.party.size() >= 6:
-		_battle_log.text = "Your Bond Team is full (6/6)! Make room before binding another Wildkin."
+		_battle_log.text = "Your Bond Team is full (6/6)! Make room before bonding another Wildkin."
 		return
 	if not GameState.consume_item("aether_prism", 1):
-		_battle_log.text = "No Aether Prisms left! Buy more at Grocer Claire's Stall in Market Square."
+		_battle_log.text = "No Aether Prisms left to channel your Bond Crystal! Buy more at Grocer Claire's Stall in Market Square."
 		return
 	_battle_busy = true
 	_battle_menu_tab = "skills"
-	_battle_log.text = "Cast an Aether Prism at wild %s..." % _battle_enemy["name"]
+	var has_heirloom := GameState.get_item_qty("heirloom_bond_crystal") > 0
+	var crystal_lbl := "Heirloom Wayfarer Crystal" if has_heirloom else "Wayfarer Bond Crystal"
+	_battle_log.text = "You raise your %s — harmonic light ripples toward wild %s..." % [crystal_lbl, _battle_enemy["name"]]
 	AudioManager.move_cast("beam")
 	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_prism_throw(_battle_stage_center(false), _battle_stage_center(true), 0.42)
+		_battle_vfx_overlay.play_move("beam", "Aether", _battle_stage_center(false), _battle_stage_center(true), has_heirloom, 0.50)
 	_refresh_battle_ui()
-	await get_tree().create_timer(0.42).timeout
-	if not _battle_active: return
-	_battle_prism_state = "shaking"
-	_battle_enemy_sprite.visible = false
-	_battle_enemy_prism_box.visible = true
-	AudioManager.core_shake()
-	await get_tree().create_timer(0.42).timeout
-	if not _battle_active: return
-	AudioManager.core_shake()
-	await get_tree().create_timer(0.45).timeout
+	await get_tree().create_timer(0.48).timeout
 	if not _battle_active: return
 
+	# Original Non-Pokemon Wayfarer Crystal Resonance (3 harmonic attunement waves — Wildkin stays visible & glows!)
+	_battle_enemy_prism_box.visible = false
+	_battle_enemy_sprite.visible = true
+	for wave_i: int in range(1, 4):
+		if not _battle_active: return
+		_battle_flash_vfx(true, "HARMONY %d/3" % wave_i, Color(0.46, 0.92, 1.0) if wave_i < 3 else Color(1.0, 0.88, 0.36))
+		if _battle_vfx_overlay != null:
+			_battle_vfx_overlay.play_move("buff", "Aether", _battle_stage_center(true), _battle_stage_center(true), wave_i == 3, 0.42)
+		AudioManager.confirm()
+		if _battle_enemy_sprite != null:
+			var tw_r := create_tween()
+			tw_r.tween_property(_battle_enemy_sprite, "modulate", Color(0.66, 0.96, 1.0, 1.0), 0.16)
+			tw_r.tween_property(_battle_enemy_sprite, "modulate", Color.WHITE, 0.22)
+		await get_tree().create_timer(0.44).timeout
+
+	if not _battle_active: return
 	var hp_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
 	var e_st := str(_battle_enemy.get("status", "None"))
 	var st_mult := 1.65 if (e_st == "Drowsy" or e_st == "Chilled") else (1.35 if (e_st == "Scorched" or e_st == "Toxified") else 1.0)
 	var sp_cr_raw := float(GameState.SPECIES_DB.get(str(_battle_enemy["species_id"]), {}).get("catch_rate", 140.0))
 	var sp_cr := clampf((sp_cr_raw / 255.0) if sp_cr_raw > 1.0 else sp_cr_raw, 0.08, 1.0)
-	var chance := clampf((0.24 + sp_cr * 0.28 + (1.0 - hp_ratio) * 0.46) * st_mult, 0.18, 0.96)
+	var heirloom_b := 0.08 if has_heirloom else 0.0
+	var chance := clampf((0.24 + sp_cr * 0.28 + (1.0 - hp_ratio) * 0.46 + heirloom_b) * st_mult, 0.18, 0.96)
 	if randf() < chance:
-		_battle_prism_state = "caught"
 		AudioManager.capture_success()
 		if _battle_vfx_overlay != null:
-			_battle_vfx_overlay.play_move("buff", "Aether", _battle_stage_center(true), _battle_stage_center(true), true, 0.60)
-		_battle_flash_vfx(true, "BOUND!", Color(0.32, 0.96, 0.62))
-		_battle_log.text = "★ Gotcha! Wild %s was bound to your Aether Prism!" % _battle_enemy["name"]
+			_battle_vfx_overlay.play_move("buff", "Aether", _battle_stage_center(true), _battle_stage_center(true), true, 0.65)
+		_battle_flash_vfx(true, "★ BOND FORGED!", Color(0.32, 0.96, 0.62))
+		_battle_log.text = "★ Resonance Complete! Wild %s answered your %s and joined your party!" % [_battle_enemy["name"], crystal_lbl]
 		if GameState.party.size() < 6:
 			var caught: Dictionary = _battle_enemy.duplicate(true)
 			GameState.normalize_wildkin(caught)
@@ -8229,17 +8744,16 @@ func _battle_throw_prism() -> void:
 			GameState.gold += pouch_g
 		GameState.save_game()
 		GameState.state_changed.emit()
-		await get_tree().create_timer(1.05).timeout
+		await get_tree().create_timer(1.10).timeout
 		if not _battle_active: return
 		close_all_modals()
 		var pouch_txt := (" (+%dG sunken pouch!)" % pouch_g) if pouch_g > 0 else ""
-		show_toast("Bound wild %s in an Aether Prism! Added to your Bond Team!%s" % [_battle_enemy["name"], pouch_txt])
+		show_toast("Bond forged with %s via your %s!%s" % [_battle_enemy["name"], crystal_lbl, pouch_txt])
 		return
 
 	_battle_prism_state = "none"
-	_battle_enemy_prism_box.visible = false
-	_battle_enemy_sprite.visible = true
-	_battle_log.text = "Oh no! Wild %s broke free from the Aether Prism!" % _battle_enemy["name"]
+	_battle_enemy_sprite.modulate = Color.WHITE
+	_battle_log.text = "Wild %s resisted the crystal's harmonic call! Weaken it further and try resonating again." % _battle_enemy["name"]
 	_refresh_battle_ui()
 	await get_tree().create_timer(0.65).timeout
 	if not _battle_active: return
@@ -8821,6 +9335,9 @@ func is_hunting_loot_open() -> bool:
 func close_hunting_loot_modal() -> void:
 	if _hunt_loot_panel != null:
 		_hunt_loot_panel.visible = false
+	if _book_overlay != null:
+		_book_overlay.visible = false
+	_book_flipping = false
 	_hunt_loot_bag_id = ""
 	if _active_window_kind == "hunting_loot":
 		_active_window_kind = ""

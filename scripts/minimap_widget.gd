@@ -670,10 +670,28 @@ func _draw_overlay() -> void:
 					c.draw_circle(mp, 4.2, Color(0.18, 0.11, 0.04, 0.95))
 					c.draw_circle(mp, 3.0, Color(1.0, 0.86, 0.26, 1.0))
 				elif k == "fishing":
-					var pr := 4.8 + sin(_pulse_time * 3.4) * 1.4
-					c.draw_arc(mp, pr, 0.0, TAU, 16, Color(0.50, 0.94, 1.0, 0.72), 1.3, true)
-					c.draw_circle(mp, 3.4, Color(0.08, 0.28, 0.42, 0.95))
-					c.draw_circle(mp, 2.4, Color(0.38, 0.90, 1.0, 1.0))
+					# Crisp little storybook fish icon on the minimap (no plain blue circles!)
+					var f_bob := sin(_pulse_time * 3.0 + mp.x * 0.2) * 0.7
+					var fp := mp + Vector2(0.0, f_bob)
+					var body_out := PackedVector2Array([
+						fp + Vector2(-6.0, 0.0), fp + Vector2(-3.0, -3.5), fp + Vector2(2.2, -2.8),
+						fp + Vector2(5.2, 0.0), fp + Vector2(2.2, 2.8), fp + Vector2(-3.0, 3.5),
+					])
+					var tail_out := PackedVector2Array([
+						fp + Vector2(4.0, 0.0), fp + Vector2(7.6, -3.6), fp + Vector2(6.5, 0.0), fp + Vector2(7.6, 3.6),
+					])
+					c.draw_colored_polygon(body_out, Color(0.05, 0.20, 0.34, 0.96))
+					c.draw_colored_polygon(tail_out, Color(0.05, 0.20, 0.34, 0.96))
+					var body_in := PackedVector2Array([
+						fp + Vector2(-4.8, 0.0), fp + Vector2(-2.4, -2.4), fp + Vector2(1.8, -1.9),
+						fp + Vector2(4.0, 0.0), fp + Vector2(1.8, 1.9), fp + Vector2(-2.4, 2.4),
+					])
+					var tail_in := PackedVector2Array([
+						fp + Vector2(4.2, 0.0), fp + Vector2(6.6, -2.5), fp + Vector2(5.7, 0.0), fp + Vector2(6.6, 2.5),
+					])
+					c.draw_colored_polygon(body_in, Color(0.42, 0.92, 1.0, 1.0))
+					c.draw_colored_polygon(tail_in, Color(0.32, 0.80, 0.98, 1.0))
+					c.draw_circle(fp + Vector2(-2.2, -0.5), 0.9, Color(0.04, 0.10, 0.18, 1.0))
 				elif k == "mining_vein":
 					var d_pts := PackedVector2Array([
 						mp + Vector2(0.0, -4.2), mp + Vector2(4.2, 0.0),

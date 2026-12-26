@@ -286,51 +286,51 @@ var flags: Dictionary = {
 const MOVES_DB: Dictionary = {
 	# --- BASIC / NORMAL & STRATEGY MOVES ---
 	"tackle": {
-		"id": "tackle", "name": "Ramming Tackle", "type": "Feral", "category": "Physical",
+		"id": "tackle", "name": "Ramming Tackle", "type": "Normal", "category": "Physical",
 		"power": 30, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
 		"vfx": "tackle", "desc": "A sturdy full-body charge into the target.",
 	},
 	"scratch": {
-		"id": "scratch", "name": "Claw Scratch", "type": "Feral", "category": "Physical",
+		"id": "scratch", "name": "Claw Scratch", "type": "Normal", "category": "Physical",
 		"power": 30, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
 		"vfx": "slash", "desc": "Rakes the foe with sharp little claws.",
 	},
 	"nibble": {
-		"id": "nibble", "name": "Quick Nibble", "type": "Feral", "category": "Physical",
+		"id": "nibble", "name": "Quick Nibble", "type": "Normal", "category": "Physical",
 		"power": 40, "accuracy": 100, "max_uses": 30, "priority": 1, "high_crit": false,
 		"vfx": "bite", "desc": "A swift darting snap that always strikes first.",
 	},
 	"quick_pounce": {
-		"id": "quick_pounce", "name": "Quick Pounce", "type": "Feral", "category": "Physical",
+		"id": "quick_pounce", "name": "Quick Pounce", "type": "Normal", "category": "Physical",
 		"power": 40, "accuracy": 100, "max_uses": 30, "priority": 1, "high_crit": false,
 		"vfx": "pounce", "desc": "Lunges at blinding speed, always striking first.",
 	},
 	"hush_growl": {
-		"id": "hush_growl", "name": "Hush Growl", "type": "Feral", "category": "Support",
+		"id": "hush_growl", "name": "Hush Growl", "type": "Normal", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
 		"vfx": "growl", "desc": "A low warning rumble that lowers the foe's Attack.",
 	},
 	"taunt_glare": {
-		"id": "taunt_glare", "name": "Taunt Glare", "type": "Feral", "category": "Support",
+		"id": "taunt_glare", "name": "Taunt Glare", "type": "Normal", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 1.0},
 		"vfx": "glare", "desc": "Unnerves the foe with a piercing stare, lowering Defense.",
 	},
 	"guard_curl": {
-		"id": "guard_curl", "name": "Guard Curl", "type": "Feral", "category": "Support",
+		"id": "guard_curl", "name": "Guard Curl", "type": "Normal", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"vfx": "shield", "desc": "Tightens stance into a tough guard, raising Defense.",
 	},
 	"rally_cry": {
-		"id": "rally_cry", "name": "Rally Cry", "type": "Feral", "category": "Support",
+		"id": "rally_cry", "name": "Rally Cry", "type": "Normal", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "atk", "stages": 1, "chance": 1.0},
 		"vfx": "rally", "desc": "Lets out a fierce battle cry, raising Attack.",
 	},
 	"swift_step": {
-		"id": "swift_step", "name": "Swift Step", "type": "Gale", "category": "Support",
+		"id": "swift_step", "name": "Swift Step", "type": "Flying", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "atk", "stages": 1, "chance": 1.0},
@@ -344,147 +344,147 @@ const MOVES_DB: Dictionary = {
 	},
 	# --- EMBER (BLAZELING LINE) ---
 	"ember_bite": {
-		"id": "ember_bite", "name": "Ember Bite", "type": "Ember", "category": "Physical",
+		"id": "ember_bite", "name": "Ember Bite", "type": "Fire", "category": "Physical",
 		"power": 36, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.15},
 		"vfx": "ember_bite", "desc": "Bites with superheated fangs. May Scorch.",
 	},
 	"smokescreen": {
-		"id": "smokescreen", "name": "Cinder Smoke", "type": "Ember", "category": "Support",
+		"id": "smokescreen", "name": "Cinder Smoke", "type": "Fire", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 1.0},
 		"status_effect": {"type": "Scorched", "chance": 0.25},
 		"vfx": "smoke", "desc": "Blinds the foe in hot ash, lowering Defense & may Scorch.",
 	},
 	"ember_flare": {
-		"id": "ember_flare", "name": "Ember Flare", "type": "Ember", "category": "Spirit",
+		"id": "ember_flare", "name": "Ember Flare", "type": "Fire", "category": "Spirit",
 		"power": 50, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.20},
 		"vfx": "burst", "desc": "Launches glowing molten coals that may Scorch.",
 	},
 	"sear_bite": {
-		"id": "sear_bite", "name": "Sear Bite", "type": "Ember", "category": "Physical",
+		"id": "sear_bite", "name": "Sear Bite", "type": "Fire", "category": "Physical",
 		"power": 66, "accuracy": 98, "max_uses": 18, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.20},
 		"vfx": "ember_bite", "desc": "Chomps with blazing lava jaws. May Scorch.",
 	},
 	"magma_rush": {
-		"id": "magma_rush", "name": "Magma Rush", "type": "Ember", "category": "Physical",
+		"id": "magma_rush", "name": "Magma Rush", "type": "Fire", "category": "Physical",
 		"power": 82, "accuracy": 95, "max_uses": 15, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.20},
 		"vfx": "burst", "desc": "Cloaks in molten fire and charges fiercely. May Scorch.",
 	},
 	"caldera_burst": {
-		"id": "caldera_burst", "name": "Caldera Burst", "type": "Ember", "category": "Spirit",
+		"id": "caldera_burst", "name": "Caldera Burst", "type": "Fire", "category": "Spirit",
 		"power": 98, "accuracy": 90, "max_uses": 10, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.30},
 		"vfx": "eruption", "desc": "Unleashes an erupting volcanic wave of incandescent flame.",
 	},
 	"obsidian_guard": {
-		"id": "obsidian_guard", "name": "Obsidian Guard", "type": "Ember", "category": "Support",
+		"id": "obsidian_guard", "name": "Obsidian Guard", "type": "Fire", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
 		"vfx": "obsidian_guard", "desc": "Cools magma plating into volcanic glass, raising DEF & RES.",
 	},
 	"solar_supernova": {
-		"id": "solar_supernova", "name": "Solar Supernova", "type": "Ember", "category": "Spirit",
+		"id": "solar_supernova", "name": "Solar Supernova", "type": "Fire", "category": "Spirit",
 		"power": 135, "accuracy": 95, "max_uses": 5, "priority": 0, "high_crit": false,
 		"signature": true, "exclusive_species": "blazeling",
 		"status_effect": {"type": "Scorched", "chance": 0.30},
 		"vfx": "supernova", "desc": "BLAZELING Lv.50 EXCLUSIVE: Condenses its molten core into a blinding miniature sun (5 uses).",
 	},
 	"cinder_dash": {
-		"id": "cinder_dash", "name": "Cinder Dash", "type": "Ember", "category": "Physical",
+		"id": "cinder_dash", "name": "Cinder Dash", "type": "Fire", "category": "Physical",
 		"power": 72, "accuracy": 100, "max_uses": 15, "priority": 1, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.15},
 		"vfx": "ember_dash", "desc": "Strikes FIRST in a blazing comet streak. May Scorch.",
 	},
 	"pyroclasm_fang": {
-		"id": "pyroclasm_fang", "name": "Pyroclasm Fang", "type": "Ember", "category": "Physical",
+		"id": "pyroclasm_fang", "name": "Pyroclasm Fang", "type": "Fire", "category": "Physical",
 		"power": 102, "accuracy": 95, "max_uses": 12, "priority": 0, "high_crit": true,
 		"status_effect": {"type": "Scorched", "chance": 0.20},
 		"vfx": "ember_bite", "desc": "Rends with white-hot volcanic fangs. High crit & may Scorch.",
 	},
 	"forge_overdrive": {
-		"id": "forge_overdrive", "name": "Forge Overdrive", "type": "Ember", "category": "Support",
+		"id": "forge_overdrive", "name": "Forge Overdrive", "type": "Fire", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 12, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "atk", "stages": 2, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
 		"vfx": "overdrive", "desc": "Superheats internal magma to sharply raise ATK (+2) & SPD (+1).",
 	},
 	"meteor_crash": {
-		"id": "meteor_crash", "name": "Meteor Crash", "type": "Ember", "category": "Physical",
+		"id": "meteor_crash", "name": "Meteor Crash", "type": "Fire", "category": "Physical",
 		"power": 116, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.25},
 		"vfx": "meteor", "desc": "Plummets from above like a burning meteor. May Scorch.",
 	},
 	"inferno_tempest": {
-		"id": "inferno_tempest", "name": "Inferno Tempest", "type": "Ember", "category": "Spirit",
+		"id": "inferno_tempest", "name": "Inferno Tempest", "type": "Fire", "category": "Spirit",
 		"power": 122, "accuracy": 90, "max_uses": 8, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.35},
 		"vfx": "inferno_vortex", "desc": "Engulfs the foe in a roaring cyclone of white flame.",
 	},
 	"cataclysmic_hearth": {
-		"id": "cataclysmic_hearth", "name": "Cataclysmic Hearth", "type": "Ember", "category": "Physical",
+		"id": "cataclysmic_hearth", "name": "Cataclysmic Hearth", "type": "Fire", "category": "Physical",
 		"power": 130, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
 		"status_effect": {"type": "Scorched", "chance": 0.30},
 		"vfx": "eruption", "desc": "Shatters the arena with seismic magma tremors. High crit.",
 	},
 	# --- TIDE (FINSPARK LINE) ---
 	"tide_flick": {
-		"id": "tide_flick", "name": "Tide Flick", "type": "Tide", "category": "Spirit",
+		"id": "tide_flick", "name": "Tide Flick", "type": "Water", "category": "Spirit",
 		"power": 36, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"vfx": "wave", "desc": "Flicks a brisk ribbon of creek water into the foe.",
 	},
 	"aqua_dart": {
-		"id": "aqua_dart", "name": "Aqua Dart", "type": "Tide", "category": "Spirit",
+		"id": "aqua_dart", "name": "Aqua Dart", "type": "Water", "category": "Spirit",
 		"power": 50, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"vfx": "wave", "desc": "Fires pressurized foam jets straight at the target.",
 	},
 	"reef_tail": {
-		"id": "reef_tail", "name": "Reef Tail", "type": "Tide", "category": "Physical",
+		"id": "reef_tail", "name": "Reef Tail", "type": "Water", "category": "Physical",
 		"power": 64, "accuracy": 95, "max_uses": 20, "priority": 0, "high_crit": false,
 		"vfx": "wave", "desc": "Whips the opponent with a heavy water-slick tail.",
 	},
 	"coral_vortex": {
-		"id": "coral_vortex", "name": "Coral Vortex", "type": "Tide", "category": "Spirit",
+		"id": "coral_vortex", "name": "Coral Vortex", "type": "Water", "category": "Spirit",
 		"power": 78, "accuracy": 95, "max_uses": 16, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
 		"vfx": "vortex", "desc": "Traps the foe in a tidal gyre. May lower Speed.",
 	},
 	"abyssal_surge": {
-		"id": "abyssal_surge", "name": "Abyssal Surge", "type": "Tide", "category": "Spirit",
+		"id": "abyssal_surge", "name": "Abyssal Surge", "type": "Water", "category": "Spirit",
 		"power": 96, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
 		"vfx": "wave", "desc": "Summons a crushing deep-sea torrent across the arena.",
 	},
 	"tidal_barrier": {
-		"id": "tidal_barrier", "name": "Tidal Barrier", "type": "Tide", "category": "Support",
+		"id": "tidal_barrier", "name": "Tidal Barrier", "type": "Water", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
 		"vfx": "tide_barrier", "desc": "Weaves swirling sea-foam armor, raising DEF & RES.",
 	},
 	"leviathan_maelstrom": {
-		"id": "leviathan_maelstrom", "name": "Leviathan Maelstrom", "type": "Tide", "category": "Spirit",
+		"id": "leviathan_maelstrom", "name": "Leviathan Maelstrom", "type": "Water", "category": "Spirit",
 		"power": 135, "accuracy": 95, "max_uses": 5, "priority": 0, "high_crit": false,
 		"signature": true, "exclusive_species": "finspark",
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.30},
 		"vfx": "maelstrom", "desc": "FINSPARK Lv.50 EXCLUSIVE: Summons a colossal abyssal maelstrom (5 uses).",
 	},
 	"riptide_jet": {
-		"id": "riptide_jet", "name": "Riptide Jet", "type": "Tide", "category": "Physical",
+		"id": "riptide_jet", "name": "Riptide Jet", "type": "Water", "category": "Physical",
 		"power": 72, "accuracy": 100, "max_uses": 15, "priority": 1, "high_crit": false,
 		"vfx": "aqua_jet", "desc": "Strikes FIRST in a supersonic burst of river spray.",
 	},
 	"abyssal_jaws": {
-		"id": "abyssal_jaws", "name": "Abyssal Jaws", "type": "Tide", "category": "Physical",
+		"id": "abyssal_jaws", "name": "Abyssal Jaws", "type": "Water", "category": "Physical",
 		"power": 102, "accuracy": 95, "max_uses": 12, "priority": 0, "high_crit": true,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
 		"vfx": "abyssal_bite", "desc": "Crushes the foe with deep-sea fangs. High crit & may lower DEF.",
 	},
 	"deep_focus": {
-		"id": "deep_focus", "name": "Deep Focus", "type": "Tide", "category": "Support",
+		"id": "deep_focus", "name": "Deep Focus", "type": "Water", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 12, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "spi", "stages": 2, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
@@ -497,132 +497,132 @@ const MOVES_DB: Dictionary = {
 		"vfx": "frost", "desc": "Freezes ocean spray into a crushing ice ram. May Chill.",
 	},
 	"tsunami_roar": {
-		"id": "tsunami_roar", "name": "Tsunami Roar", "type": "Tide", "category": "Spirit",
+		"id": "tsunami_roar", "name": "Tsunami Roar", "type": "Water", "category": "Spirit",
 		"power": 122, "accuracy": 90, "max_uses": 8, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 0.25},
 		"vfx": "tsunami", "desc": "Unleashes a towering ocean wall that may lower foe ATK.",
 	},
 	"sovereign_deluge": {
-		"id": "sovereign_deluge", "name": "Sovereign Deluge", "type": "Tide", "category": "Spirit",
+		"id": "sovereign_deluge", "name": "Sovereign Deluge", "type": "Water", "category": "Spirit",
 		"power": 130, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
 		"vfx": "maelstrom", "desc": "Commands a sovereign storm of crushing tidal torrents. High crit.",
 	},
 	# --- VERDANT (BRAMBLET LINE) ---
 	"leaf_flick": {
-		"id": "leaf_flick", "name": "Leaf Flick", "type": "Verdant", "category": "Physical",
+		"id": "leaf_flick", "name": "Leaf Flick", "type": "Grass", "category": "Physical",
 		"power": 36, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"vfx": "leaf", "desc": "Whips a crisp forest leaf edge across the foe.",
 	},
 	"briar_swipe": {
-		"id": "briar_swipe", "name": "Briar Swipe", "type": "Verdant", "category": "Physical",
+		"id": "briar_swipe", "name": "Briar Swipe", "type": "Grass", "category": "Physical",
 		"power": 50, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": true,
 		"vfx": "slash", "desc": "Slashes swiftly with thorny vines. High critical rate.",
 	},
 	"lullaby_spore": {
-		"id": "lullaby_spore", "name": "Lullaby Spore", "type": "Verdant", "category": "Support",
+		"id": "lullaby_spore", "name": "Lullaby Spore", "type": "Grass", "category": "Support",
 		"power": 0, "accuracy": 82, "max_uses": 15, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Drowsy", "chance": 1.0},
 		"vfx": "lullaby", "desc": "Drifts calming glowing pollen that makes foes Drowsy.",
 	},
 	"razor_fern": {
-		"id": "razor_fern", "name": "Razor Fern", "type": "Verdant", "category": "Spirit",
+		"id": "razor_fern", "name": "Razor Fern", "type": "Grass", "category": "Spirit",
 		"power": 64, "accuracy": 95, "max_uses": 20, "priority": 0, "high_crit": true,
 		"vfx": "leaf", "desc": "Hurls spinning razor-edged fern fronds. High crit rate.",
 	},
 	"vital_sap": {
-		"id": "vital_sap", "name": "Vital Sap", "type": "Verdant", "category": "Spirit",
+		"id": "vital_sap", "name": "Vital Sap", "type": "Grass", "category": "Spirit",
 		"power": 72, "accuracy": 100, "max_uses": 14, "priority": 0, "high_crit": false,
 		"drain_fraction": 0.45,
 		"vfx": "drain", "desc": "Drains forest vitality to restore 45% of damage dealt.",
 	},
 	"sylvan_nova": {
-		"id": "sylvan_nova", "name": "Sylvan Nova", "type": "Verdant", "category": "Spirit",
+		"id": "sylvan_nova", "name": "Sylvan Nova", "type": "Grass", "category": "Spirit",
 		"power": 98, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
 		"vfx": "leaf", "desc": "Unleashes a storm of radiant emerald petals & Aether.",
 	},
 	"root_ward": {
-		"id": "root_ward", "name": "Root Ward", "type": "Verdant", "category": "Support",
+		"id": "root_ward", "name": "Root Ward", "type": "Grass", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
 		"vfx": "root_ward", "desc": "Weaves living bark & mossy ward, raising DEF & RES.",
 	},
 	"solara_worldbloom": {
-		"id": "solara_worldbloom", "name": "Solara Worldbloom", "type": "Verdant", "category": "Spirit",
+		"id": "solara_worldbloom", "name": "Solara Worldbloom", "type": "Grass", "category": "Spirit",
 		"power": 130, "accuracy": 95, "max_uses": 5, "priority": 0, "high_crit": false,
 		"signature": true, "exclusive_species": "bramblet",
 		"drain_fraction": 0.30,
 		"vfx": "worldbloom", "desc": "BRAMBLET Lv.50 EXCLUSIVE: Awakens ancient radiant spirit roots & heals 30% of damage (5 uses).",
 	},
 	"thorn_ambush": {
-		"id": "thorn_ambush", "name": "Thorn Ambush", "type": "Verdant", "category": "Physical",
+		"id": "thorn_ambush", "name": "Thorn Ambush", "type": "Grass", "category": "Physical",
 		"power": 72, "accuracy": 100, "max_uses": 15, "priority": 1, "high_crit": true,
 		"vfx": "thorn_barrage", "desc": "Strikes FIRST with snapping briar vines. High crit rate.",
 	},
 	"bramble_guillotine": {
-		"id": "bramble_guillotine", "name": "Bramble Guillotine", "type": "Verdant", "category": "Physical",
+		"id": "bramble_guillotine", "name": "Bramble Guillotine", "type": "Grass", "category": "Physical",
 		"power": 104, "accuracy": 95, "max_uses": 12, "priority": 0, "high_crit": true,
 		"vfx": "slash", "desc": "Carves through defenses with twin razor-vine blades. High crit.",
 	},
 	"verdant_bloom": {
-		"id": "verdant_bloom", "name": "Verdant Bloom", "type": "Verdant", "category": "Support",
+		"id": "verdant_bloom", "name": "Verdant Bloom", "type": "Grass", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 12, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "spi", "stages": 2, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
 		"vfx": "root_ward", "desc": "Bathes in sunlit canopy vigor to sharply raise SPI (+2) & RES (+1).",
 	},
 	"canopy_gale": {
-		"id": "canopy_gale", "name": "Canopy Gale", "type": "Verdant", "category": "Spirit",
+		"id": "canopy_gale", "name": "Canopy Gale", "type": "Grass", "category": "Spirit",
 		"power": 112, "accuracy": 95, "max_uses": 10, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Toxified", "chance": 0.25},
 		"vfx": "leaf", "desc": "Whips up a fierce emerald storm of razor leaves. May Toxify.",
 	},
 	"heartwood_leech": {
-		"id": "heartwood_leech", "name": "Heartwood Leech", "type": "Verdant", "category": "Spirit",
+		"id": "heartwood_leech", "name": "Heartwood Leech", "type": "Grass", "category": "Spirit",
 		"power": 116, "accuracy": 95, "max_uses": 8, "priority": 0, "high_crit": false,
 		"drain_fraction": 0.45,
 		"vfx": "drain", "desc": "Siphons deep forest vitality, restoring 45% of damage dealt.",
 	},
 	"elderwood_cataclysm": {
-		"id": "elderwood_cataclysm", "name": "Elderwood Cataclysm", "type": "Verdant", "category": "Physical",
+		"id": "elderwood_cataclysm", "name": "Elderwood Cataclysm", "type": "Grass", "category": "Physical",
 		"power": 130, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
 		"vfx": "thorn_barrage", "desc": "Summons ancient timber quakes & towering briar spears. High crit.",
 	},
 	# --- WILD SPECIES & SHARED LATE-GAME MOVES ---
 	"quick_peck": {
-		"id": "quick_peck", "name": "Quick Peck", "type": "Gale", "category": "Physical",
+		"id": "quick_peck", "name": "Quick Peck", "type": "Flying", "category": "Physical",
 		"power": 30, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
 		"vfx": "peck", "desc": "A darting beak strike favored by woodland birds.",
 	},
 	"wing_gust": {
-		"id": "wing_gust", "name": "Wing Gust", "type": "Gale", "category": "Spirit",
+		"id": "wing_gust", "name": "Wing Gust", "type": "Flying", "category": "Spirit",
 		"power": 34, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"vfx": "gust", "desc": "Beats wings briskly to send a crisp puff of wind.",
 	},
 	"gale_cutter": {
-		"id": "gale_cutter", "name": "Gale Cutter", "type": "Gale", "category": "Spirit",
+		"id": "gale_cutter", "name": "Gale Cutter", "type": "Flying", "category": "Spirit",
 		"power": 68, "accuracy": 98, "max_uses": 20, "priority": 0, "high_crit": true,
 		"vfx": "gust", "desc": "Slices with crescent air blades. High critical rate.",
 	},
 	"sky_tempest": {
-		"id": "sky_tempest", "name": "Sky Tempest", "type": "Gale", "category": "Spirit",
+		"id": "sky_tempest", "name": "Sky Tempest", "type": "Flying", "category": "Spirit",
 		"power": 104, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
 		"vfx": "gust", "desc": "Calls down a howling mountain squall that may slow foes.",
 	},
 	"hurricane_dive": {
-		"id": "hurricane_dive", "name": "Hurricane Dive", "type": "Gale", "category": "Physical",
+		"id": "hurricane_dive", "name": "Hurricane Dive", "type": "Flying", "category": "Physical",
 		"power": 120, "accuracy": 92, "max_uses": 8, "priority": 0, "high_crit": true,
 		"vfx": "pounce", "desc": "Plunges from the clouds in a roaring wind-sheathed strike.",
 	},
 	"spore_puff": {
-		"id": "spore_puff", "name": "Spore Puff", "type": "Verdant", "category": "Spirit",
+		"id": "spore_puff", "name": "Spore Puff", "type": "Grass", "category": "Spirit",
 		"power": 34, "accuracy": 100, "max_uses": 28, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Toxified", "chance": 0.15},
 		"vfx": "spore", "desc": "Scatters stinging woodland spores.",
 	},
 	"venom_bloom": {
-		"id": "venom_bloom", "name": "Venom Bloom", "type": "Verdant", "category": "Spirit",
+		"id": "venom_bloom", "name": "Venom Bloom", "type": "Grass", "category": "Spirit",
 		"power": 78, "accuracy": 96, "max_uses": 15, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Toxified", "chance": 0.30},
 		"vfx": "spore", "desc": "Bursts a dense cloud of toxic meadow spores.",
@@ -654,40 +654,40 @@ const MOVES_DB: Dictionary = {
 		"vfx": "aether_nova", "desc": "Detonates a dazzling ring of pure Solara starlight.",
 	},
 	"mud_slap": {
-		"id": "mud_slap", "name": "Silt Fling", "type": "Stone", "category": "Physical",
+		"id": "mud_slap", "name": "Silt Fling", "type": "Earth", "category": "Physical",
 		"power": 32, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.30},
 		"vfx": "rock", "desc": "Flings damp riverbank silt into the target's face. May lower Speed.",
 	},
 	"shell_bump": {
-		"id": "shell_bump", "name": "Shell Bump", "type": "Feral", "category": "Physical",
+		"id": "shell_bump", "name": "Shell Bump", "type": "Normal", "category": "Physical",
 		"power": 32, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"vfx": "tackle", "desc": "Bumps the target with a sturdy glossy shell.",
 	},
 	"body_slam": {
-		"id": "body_slam", "name": "Crushing Impact", "type": "Feral", "category": "Physical",
+		"id": "body_slam", "name": "Crushing Impact", "type": "Normal", "category": "Physical",
 		"power": 78, "accuracy": 98, "max_uses": 18, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
 		"vfx": "tackle", "desc": "Crashes full weight into the foe. May lower Speed.",
 	},
 	"hyper_fang": {
-		"id": "hyper_fang", "name": "Fierce Chomp", "type": "Feral", "category": "Physical",
+		"id": "hyper_fang", "name": "Fierce Chomp", "type": "Normal", "category": "Physical",
 		"power": 94, "accuracy": 95, "max_uses": 14, "priority": 0, "high_crit": true,
 		"vfx": "bite", "desc": "Bites down with ferocious twin fangs. High crit rate.",
 	},
 	"seismic_stomp": {
-		"id": "seismic_stomp", "name": "Seismic Stomp", "type": "Feral", "category": "Physical",
+		"id": "seismic_stomp", "name": "Seismic Stomp", "type": "Normal", "category": "Physical",
 		"power": 106, "accuracy": 94, "max_uses": 10, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
 		"vfx": "rock", "desc": "Shakes the ground with a crushing stomp. May lower DEF.",
 	},
 	"wild_charge": {
-		"id": "wild_charge", "name": "Apex Stampede", "type": "Feral", "category": "Physical",
+		"id": "wild_charge", "name": "Apex Stampede", "type": "Normal", "category": "Physical",
 		"power": 120, "accuracy": 92, "max_uses": 8, "priority": 0, "high_crit": true,
 		"vfx": "pounce", "desc": "Charges with untamed fury at full velocity. High crit.",
 	},
 	"iron_shell": {
-		"id": "iron_shell", "name": "Iron Shell", "type": "Feral", "category": "Support",
+		"id": "iron_shell", "name": "Iron Shell", "type": "Normal", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 15, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 2, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
@@ -695,176 +695,176 @@ const MOVES_DB: Dictionary = {
 	},
 	# --- ORIGINAL WILDBOUND SPECIES-ACCURATE MOVES (ZERO EXTERNAL COPIES) ---
 	"tail_flick": {
-		"id": "tail_flick", "name": "Tail Flick", "type": "Feral", "category": "Support",
+		"id": "tail_flick", "name": "Tail Flick", "type": "Normal", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 1.0},
 		"vfx": "tail_flick", "desc": "Distracts the foe with a nimble tail flick, lowering Defense.",
 	},
 	"dust_kick": {
-		"id": "dust_kick", "name": "Dust Kick", "type": "Stone", "category": "Support",
+		"id": "dust_kick", "name": "Dust Kick", "type": "Earth", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
 		"stat_change2": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 1.0},
 		"vfx": "dust_kick", "desc": "Kicks trail grit into the foe's path, lowering ATK & SPD.",
 	},
 	"scurry_dash": {
-		"id": "scurry_dash", "name": "Scurry Dash", "type": "Feral", "category": "Physical",
+		"id": "scurry_dash", "name": "Scurry Dash", "type": "Normal", "category": "Physical",
 		"power": 52, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"vfx": "pounce", "desc": "Darts rapidly across the ground to strike the foe's flank.",
 	},
 	"gnaw_crunch": {
-		"id": "gnaw_crunch", "name": "Gnaw Crunch", "type": "Feral", "category": "Physical",
+		"id": "gnaw_crunch", "name": "Gnaw Crunch", "type": "Normal", "category": "Physical",
 		"power": 68, "accuracy": 98, "max_uses": 20, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
 		"vfx": "bite", "desc": "Chews down with sturdy incisors. May lower Defense.",
 	},
 	"burrow_ambush": {
-		"id": "burrow_ambush", "name": "Burrow Ambush", "type": "Stone", "category": "Physical",
+		"id": "burrow_ambush", "name": "Burrow Ambush", "type": "Earth", "category": "Physical",
 		"power": 80, "accuracy": 100, "max_uses": 15, "priority": 1, "high_crit": false,
 		"vfx": "burrow_ambush", "desc": "Tunnels quickly and erupts FIRST from beneath the foe.",
 	},
 	"nimble_scurry": {
-		"id": "nimble_scurry", "name": "Nimble Scurry", "type": "Feral", "category": "Support",
+		"id": "nimble_scurry", "name": "Nimble Scurry", "type": "Normal", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 15, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "spd", "stages": 2, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "atk", "stages": 1, "chance": 1.0},
 		"vfx": "haste", "desc": "Limbers up into a blazing sprint, raising SPD (+2) & ATK (+1).",
 	},
 	"frenzy_chomp": {
-		"id": "frenzy_chomp", "name": "Frenzy Chomp", "type": "Feral", "category": "Physical",
+		"id": "frenzy_chomp", "name": "Frenzy Chomp", "type": "Normal", "category": "Physical",
 		"power": 112, "accuracy": 94, "max_uses": 10, "priority": 0, "high_crit": true,
 		"vfx": "bite", "desc": "Unleashes a relentless flurry of crushing bites. High crit.",
 	},
 	"chirp_song": {
-		"id": "chirp_song", "name": "Chirp Song", "type": "Gale", "category": "Support",
+		"id": "chirp_song", "name": "Chirp Song", "type": "Flying", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
 		"vfx": "chirp", "desc": "Trills a disarming meadow song that lowers the foe's Attack.",
 	},
 	"plume_puff": {
-		"id": "plume_puff", "name": "Plume Puff", "type": "Gale", "category": "Support",
+		"id": "plume_puff", "name": "Plume Puff", "type": "Flying", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
 		"vfx": "feather_fluff", "desc": "Fluffs buoyant feathers to raise Defense & Speed.",
 	},
 	"wind_swoop": {
-		"id": "wind_swoop", "name": "Wind Swoop", "type": "Gale", "category": "Physical",
+		"id": "wind_swoop", "name": "Wind Swoop", "type": "Flying", "category": "Physical",
 		"power": 58, "accuracy": 100, "max_uses": 22, "priority": 0, "high_crit": false,
 		"vfx": "gust", "desc": "Banks sharply on a gust to rake the foe in mid-dive.",
 	},
 	"breeze_surge": {
-		"id": "breeze_surge", "name": "Breeze Surge", "type": "Gale", "category": "Support",
+		"id": "breeze_surge", "name": "Breeze Surge", "type": "Flying", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "spd", "stages": 2, "chance": 1.0},
 		"vfx": "haste", "desc": "Catches a brisk updraft to sharply raise Speed (+2).",
 	},
 	"plume_flurry": {
-		"id": "plume_flurry", "name": "Plume Flurry", "type": "Gale", "category": "Support",
+		"id": "plume_flurry", "name": "Plume Flurry", "type": "Flying", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 18, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "atk", "stages": -2, "chance": 1.0},
 		"vfx": "feather_fluff", "desc": "Blankets the foe in swirling down, sharply lowering ATK (-2).",
 	},
 	"sky_plunge": {
-		"id": "sky_plunge", "name": "Sky Plunge", "type": "Gale", "category": "Physical",
+		"id": "sky_plunge", "name": "Sky Plunge", "type": "Flying", "category": "Physical",
 		"power": 96, "accuracy": 95, "max_uses": 14, "priority": 0, "high_crit": true,
 		"vfx": "sky_plunge", "desc": "Drops like a falcon from high above. High critical rate.",
 	},
 	"updraft_focus": {
-		"id": "updraft_focus", "name": "Updraft Focus", "type": "Gale", "category": "Support",
+		"id": "updraft_focus", "name": "Updraft Focus", "type": "Flying", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 14, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "spi", "stages": 2, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
 		"vfx": "haste", "desc": "Centers on soaring currents to raise SPI (+2) & SPD (+1).",
 	},
 	"sovereign_squall": {
-		"id": "sovereign_squall", "name": "Sovereign Squall", "type": "Gale", "category": "Spirit",
+		"id": "sovereign_squall", "name": "Sovereign Squall", "type": "Flying", "category": "Spirit",
 		"power": 126, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
 		"vfx": "gust", "desc": "Commands a roaring highland gale. High crit & may slow foe.",
 	},
 	"downy_fluff": {
-		"id": "downy_fluff", "name": "Downy Fluff", "type": "Feral", "category": "Support",
+		"id": "downy_fluff", "name": "Downy Fluff", "type": "Normal", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"vfx": "cotton_fluff", "desc": "Puffs up soft meadow fur to cushion hits, raising Defense.",
 	},
 	"spring_hop": {
-		"id": "spring_hop", "name": "Spring Hop", "type": "Feral", "category": "Physical",
+		"id": "spring_hop", "name": "Spring Hop", "type": "Normal", "category": "Physical",
 		"power": 40, "accuracy": 100, "max_uses": 30, "priority": 1, "high_crit": false,
 		"vfx": "pounce", "desc": "Springs forward with snappy hind legs, striking FIRST.",
 	},
 	"meadow_wink": {
-		"id": "meadow_wink", "name": "Meadow Wink", "type": "Feral", "category": "Support",
+		"id": "meadow_wink", "name": "Meadow Wink", "type": "Normal", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
 		"vfx": "chirp", "desc": "Catches the foe off-guard with innocent charm, lowering ATK.",
 	},
 	"twin_thump": {
-		"id": "twin_thump", "name": "Twin Thump", "type": "Feral", "category": "Physical",
+		"id": "twin_thump", "name": "Twin Thump", "type": "Normal", "category": "Physical",
 		"power": 56, "accuracy": 100, "max_uses": 22, "priority": 0, "high_crit": false,
 		"vfx": "tackle", "desc": "Delivers a rapid one-two hind-leg kick combo.",
 	},
 	"downy_cushion": {
-		"id": "downy_cushion", "name": "Downy Cushion", "type": "Feral", "category": "Support",
+		"id": "downy_cushion", "name": "Downy Cushion", "type": "Normal", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 18, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 2, "chance": 1.0},
 		"vfx": "cotton_fluff", "desc": "Wraps in thick springy wool-fur, sharply raising DEF (+2).",
 	},
 	"bound_kick": {
-		"id": "bound_kick", "name": "Bound Kick", "type": "Feral", "category": "Physical",
+		"id": "bound_kick", "name": "Bound Kick", "type": "Normal", "category": "Physical",
 		"power": 78, "accuracy": 98, "max_uses": 16, "priority": 0, "high_crit": true,
 		"vfx": "pounce", "desc": "Vaults high and drives a powerful leaping kick. High crit.",
 	},
 	"thump_tremor": {
-		"id": "thump_tremor", "name": "Thump Tremor", "type": "Feral", "category": "Physical",
+		"id": "thump_tremor", "name": "Thump Tremor", "type": "Normal", "category": "Physical",
 		"power": 94, "accuracy": 95, "max_uses": 12, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
 		"vfx": "rock", "desc": "Slams mighty hind feet to rattle the ground. May lower DEF.",
 	},
 	"meadow_blitz": {
-		"id": "meadow_blitz", "name": "Meadow Blitz", "type": "Feral", "category": "Physical",
+		"id": "meadow_blitz", "name": "Meadow Blitz", "type": "Normal", "category": "Physical",
 		"power": 126, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
 		"vfx": "pounce", "desc": "Blurs across the field in a dazzling high-speed strike. High crit.",
 	},
 	"root_snare": {
-		"id": "root_snare", "name": "Root Snare", "type": "Verdant", "category": "Support",
+		"id": "root_snare", "name": "Root Snare", "type": "Grass", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 1.0},
 		"vfx": "root_snare", "desc": "Sends creeping tendrils underfoot to lower the foe's Speed.",
 	},
 	"puff_bump": {
-		"id": "puff_bump", "name": "Puff Bump", "type": "Feral", "category": "Physical",
+		"id": "puff_bump", "name": "Puff Bump", "type": "Normal", "category": "Physical",
 		"power": 28, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
 		"vfx": "tackle", "desc": "Floats forward for a light, springy dandelion bump.",
 	},
 	"pollen_drift": {
-		"id": "pollen_drift", "name": "Pollen Drift", "type": "Verdant", "category": "Support",
+		"id": "pollen_drift", "name": "Pollen Drift", "type": "Grass", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "atk", "stages": -1, "chance": 1.0},
 		"vfx": "pollen_drift", "desc": "Scatters tickling dandelion fuzz that lowers the foe's Attack.",
 	},
 	"thermal_lift": {
-		"id": "thermal_lift", "name": "Thermal Lift", "type": "Gale", "category": "Support",
+		"id": "thermal_lift", "name": "Thermal Lift", "type": "Flying", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
 		"vfx": "haste", "desc": "Rises gracefully on warm breezes, raising Speed & Resolve.",
 	},
 	"slick_coat": {
-		"id": "slick_coat", "name": "Slick Coat", "type": "Tide", "category": "Support",
+		"id": "slick_coat", "name": "Slick Coat", "type": "Water", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 25, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
 		"vfx": "tide_barrier", "desc": "Coats scales in glossy creek water to boost Speed.",
 	},
 	"dew_trail": {
-		"id": "dew_trail", "name": "Dew Trail", "type": "Tide", "category": "Support",
+		"id": "dew_trail", "name": "Dew Trail", "type": "Water", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -2, "chance": 1.0},
 		"vfx": "dew_trail", "desc": "Leaves slick glistening dew underfoot, sharply slowing foe (-2).",
 	},
 	"fin_slap": {
-		"id": "fin_slap", "name": "Fin Slap", "type": "Feral", "category": "Physical",
+		"id": "fin_slap", "name": "Fin Slap", "type": "Normal", "category": "Physical",
 		"power": 32, "accuracy": 100, "max_uses": 35, "priority": 0, "high_crit": false,
 		"vfx": "wave", "desc": "Whips the foe with a brisk, splashy tail-fin slap.",
 	},
@@ -901,92 +901,92 @@ const MOVES_DB: Dictionary = {
 	},
 	# --- STONE (PEBBLITE -> COBBLEBUG -> BOULDERBACK & EARTH EVOLUTIONS) ---
 	"pebble_flick": {
-		"id": "pebble_flick", "name": "Pebble Flick", "type": "Stone", "category": "Physical",
+		"id": "pebble_flick", "name": "Pebble Flick", "type": "Earth", "category": "Physical",
 		"power": 34, "accuracy": 100, "max_uses": 32, "priority": 0, "high_crit": false,
 		"vfx": "rock", "desc": "Kicks a crisp volley of smooth trail gravel at the target.",
 	},
 	"cobble_curl": {
-		"id": "cobble_curl", "name": "Cobble Curl", "type": "Stone", "category": "Support",
+		"id": "cobble_curl", "name": "Cobble Curl", "type": "Earth", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 22, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "atk", "stages": 1, "chance": 1.0},
 		"vfx": "obsidian_guard", "desc": "Locks interlocking stone plates to raise DEF & ATK.",
 	},
 	"quartz_toss": {
-		"id": "quartz_toss", "name": "Quartz Toss", "type": "Stone", "category": "Physical",
+		"id": "quartz_toss", "name": "Quartz Toss", "type": "Earth", "category": "Physical",
 		"power": 52, "accuracy": 98, "max_uses": 24, "priority": 0, "high_crit": false,
 		"vfx": "rock", "desc": "Hurls gleaming shards of jagged foothill quartz.",
 	},
 	"cobble_roll": {
-		"id": "cobble_roll", "name": "Cobble Roll", "type": "Stone", "category": "Physical",
+		"id": "cobble_roll", "name": "Cobble Roll", "type": "Earth", "category": "Physical",
 		"power": 68, "accuracy": 96, "max_uses": 18, "priority": 0, "high_crit": true,
 		"vfx": "cobble_roll", "desc": "Curls into a heavy granite orb and bowls over the foe. High crit.",
 	},
 	"basalt_crash": {
-		"id": "basalt_crash", "name": "Basalt Crash", "type": "Stone", "category": "Physical",
+		"id": "basalt_crash", "name": "Basalt Crash", "type": "Earth", "category": "Physical",
 		"power": 88, "accuracy": 95, "max_uses": 14, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.25},
 		"vfx": "rock", "desc": "Slams down with massive volcanic stone armor. May lower DEF.",
 	},
 	"quartz_aegis": {
-		"id": "quartz_aegis", "name": "Quartz Aegis", "type": "Stone", "category": "Support",
+		"id": "quartz_aegis", "name": "Quartz Aegis", "type": "Earth", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 15, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 2, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
 		"vfx": "obsidian_guard", "desc": "Hardens crystalline mineral seams, raising DEF (+2) & RES (+1).",
 	},
 	"tectonic_rift": {
-		"id": "tectonic_rift", "name": "Tectonic Rift", "type": "Stone", "category": "Physical",
+		"id": "tectonic_rift", "name": "Tectonic Rift", "type": "Earth", "category": "Physical",
 		"power": 112, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.25},
 		"vfx": "rock", "desc": "Splits the earth beneath the foe with seismic weight. May slow.",
 	},
 	"monolith_crush": {
-		"id": "monolith_crush", "name": "Monolith Crush", "type": "Stone", "category": "Physical",
+		"id": "monolith_crush", "name": "Monolith Crush", "type": "Earth", "category": "Physical",
 		"power": 126, "accuracy": 90, "max_uses": 6, "priority": 0, "high_crit": true,
 		"vfx": "meteor", "desc": "Brings down a titan boulder avalanche. High critical rate.",
 	},
 	# --- PYROFOX -> CINDERVULP -> SOLAKITSUNE SIGNATURE MOVES ---
 	"cinder_wisp": {
-		"id": "cinder_wisp", "name": "Cinder Wisp", "type": "Ember", "category": "Spirit",
+		"id": "cinder_wisp", "name": "Cinder Wisp", "type": "Fire", "category": "Spirit",
 		"power": 36, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.15},
 		"vfx": "cinder_wisp", "desc": "Flicks dancing golden ember sparks from its flame tails. May Scorch.",
 	},
 	"foxfire_waltz": {
-		"id": "foxfire_waltz", "name": "Foxfire Waltz", "type": "Ember", "category": "Support",
+		"id": "foxfire_waltz", "name": "Foxfire Waltz", "type": "Fire", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "spi", "stages": 1, "chance": 1.0},
 		"stat_change2": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
 		"vfx": "cinder_wisp", "desc": "Twirls in a ribbon of warm foxfire to raise Spirit & Speed.",
 	},
 	"solar_plume": {
-		"id": "solar_plume", "name": "Solar Plume", "type": "Ember", "category": "Spirit",
+		"id": "solar_plume", "name": "Solar Plume", "type": "Fire", "category": "Spirit",
 		"power": 78, "accuracy": 96, "max_uses": 16, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.20},
 		"vfx": "burst", "desc": "Sweeps blazing flame tails in a searing crescent wave. May Scorch.",
 	},
 	"sunburst_crown": {
-		"id": "sunburst_crown", "name": "Sunburst Crown", "type": "Ember", "category": "Spirit",
+		"id": "sunburst_crown", "name": "Sunburst Crown", "type": "Fire", "category": "Spirit",
 		"power": 124, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
 		"status_effect": {"type": "Scorched", "chance": 0.30},
 		"vfx": "supernova", "desc": "Ignites a radiant ring of dawn flames over the arena. High crit.",
 	},
 	# --- SELECTIVE MID/HIGH-LEVEL TACTICAL MOVES (SPECIALIST LINES ONLY!) ---
 	"spore_venom": {
-		"id": "spore_venom", "name": "Spore Venom", "type": "Verdant", "category": "Support",
+		"id": "spore_venom", "name": "Spore Venom", "type": "Grass", "category": "Support",
 		"power": 0, "accuracy": 92, "max_uses": 18, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Poisoned", "chance": 1.0, "min_turns": 3, "max_turns": 5},
 		"vfx": "spore", "desc": "Drifts toxic meadow spores onto the foe, dealing steady Poison damage for 3–5 turns.",
 	},
 	"shard_spikes": {
-		"id": "shard_spikes", "name": "Shard Spikes", "type": "Stone", "category": "Support",
+		"id": "shard_spikes", "name": "Shard Spikes", "type": "Earth", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 16, "priority": 0, "high_crit": false,
 		"hazard_effect": {"id": "shard_spikes", "name": "Shard Spikes", "min_turns": 3, "max_turns": 5, "tick_pct": 0.09},
 		"vfx": "stone", "desc": "Scatters razor stone spikes across the foe's ground for 3–5 turns — persists even if the user faints!",
 	},
 	"spiked_shell": {
-		"id": "spiked_shell", "name": "Spiked Shell", "type": "Stone", "category": "Support",
+		"id": "spiked_shell", "name": "Spiked Shell", "type": "Earth", "category": "Support",
 		"power": 0, "accuracy": 100, "max_uses": 16, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"thorns_turns": 4,
@@ -994,66 +994,66 @@ const MOVES_DB: Dictionary = {
 	},
 	# --- LV. 50 ELITE-EXCLUSIVE SIGNATURE MOVES (UNLOCKED ONLY BY ELITE WILDKIN!) ---
 	"gilded_fang_blitz": {
-		"id": "gilded_fang_blitz", "name": "Gilded Fang Blitz", "type": "Feral", "category": "Physical",
+		"id": "gilded_fang_blitz", "name": "Gilded Fang Blitz", "type": "Normal", "category": "Physical",
 		"power": 98, "accuracy": 100, "max_uses": 6, "priority": 1, "high_crit": true,
 		"elite_signature": true, "vfx": "bite",
 		"desc": "ELITE Lv.50 EXCLUSIVE: A blinding priority golden-fang strike with high critical odds.",
 	},
 	"zephyr_sovereign": {
-		"id": "zephyr_sovereign", "name": "Zephyr Sovereign", "type": "Gale", "category": "Spirit",
+		"id": "zephyr_sovereign", "name": "Zephyr Sovereign", "type": "Flying", "category": "Spirit",
 		"power": 104, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": true,
 		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
 		"elite_signature": true, "vfx": "gale",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Calls down a gilded storm-crest cyclone that boosts the user's Speed.",
 	},
 	"starlight_vault": {
-		"id": "starlight_vault", "name": "Starlight Vault", "type": "Feral", "category": "Physical",
+		"id": "starlight_vault", "name": "Starlight Vault", "type": "Normal", "category": "Physical",
 		"power": 106, "accuracy": 98, "max_uses": 6, "priority": 1, "high_crit": true,
 		"elite_signature": true, "vfx": "pounce",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Leaps through starlit wind in a priority meteor-kick strike.",
 	},
 	"solara_blossom_burst": {
-		"id": "solara_blossom_burst", "name": "Solara Blossom Burst", "type": "Verdant", "category": "Spirit",
+		"id": "solara_blossom_burst", "name": "Solara Blossom Burst", "type": "Grass", "category": "Spirit",
 		"power": 102, "accuracy": 98, "max_uses": 6, "priority": 0, "high_crit": false,
 		"drain_pct": 0.30, "elite_signature": true, "vfx": "worldbloom",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Unleashes a radiant golden forest bloom, healing 30% of damage dealt.",
 	},
 	"celestial_spore_drift": {
-		"id": "celestial_spore_drift", "name": "Celestial Spore Drift", "type": "Verdant", "category": "Spirit",
+		"id": "celestial_spore_drift", "name": "Celestial Spore Drift", "type": "Grass", "category": "Spirit",
 		"power": 96, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Poisoned", "chance": 0.55, "min_turns": 3, "max_turns": 5},
 		"elite_signature": true, "vfx": "spore",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Rains luminous star-spores over the arena with high Poison chance.",
 	},
 	"koi_ribbon_deluge": {
-		"id": "koi_ribbon_deluge", "name": "Koi Ribbon Deluge", "type": "Tide", "category": "Spirit",
+		"id": "koi_ribbon_deluge", "name": "Koi Ribbon Deluge", "type": "Water", "category": "Spirit",
 		"power": 106, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": true,
 		"stat_change": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 0.65},
 		"elite_signature": true, "vfx": "vortex",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Twin golden-azure water ribbons surge forth, slowing the target.",
 	},
 	"nautilus_sanctuary": {
-		"id": "nautilus_sanctuary", "name": "Nautilus Sanctuary", "type": "Tide", "category": "Spirit",
+		"id": "nautilus_sanctuary", "name": "Nautilus Sanctuary", "type": "Water", "category": "Spirit",
 		"power": 94, "accuracy": 100, "max_uses": 6, "priority": 0, "high_crit": false,
 		"drain_pct": 0.35, "stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"elite_signature": true, "vfx": "vortex",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Channels its crystal dew-orb to strike, heal 35% of damage & raise DEF.",
 	},
 	"gilded_rapids_rend": {
-		"id": "gilded_rapids_rend", "name": "Gilded Rapids Rend", "type": "Tide", "category": "Physical",
+		"id": "gilded_rapids_rend", "name": "Gilded Rapids Rend", "type": "Water", "category": "Physical",
 		"power": 108, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": true,
 		"elite_signature": true, "vfx": "slash",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Slices through whitewater with crowned golden fins. High critical odds.",
 	},
 	"amethyst_bastion_crush": {
-		"id": "amethyst_bastion_crush", "name": "Amethyst Bastion Crush", "type": "Stone", "category": "Physical",
+		"id": "amethyst_bastion_crush", "name": "Amethyst Bastion Crush", "type": "Earth", "category": "Physical",
 		"power": 110, "accuracy": 95, "max_uses": 6, "priority": 0, "high_crit": false,
 		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
 		"elite_signature": true, "vfx": "stone",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Slams the foe with amethyst-studded basalt plates while fortifying Defense.",
 	},
 	"azure_kitsune_flare": {
-		"id": "azure_kitsune_flare", "name": "Azure Solar Flare", "type": "Ember", "category": "Spirit",
+		"id": "azure_kitsune_flare", "name": "Azure Solar Flare", "type": "Fire", "category": "Spirit",
 		"power": 112, "accuracy": 96, "max_uses": 6, "priority": 0, "high_crit": true,
 		"status_effect": {"type": "Scorched", "chance": 0.40},
 		"elite_signature": true, "vfx": "supernova",
@@ -1067,20 +1067,20 @@ const MOVES_DB: Dictionary = {
 		"desc": "ELITE Lv.50 EXCLUSIVE: Focuses orbiting royal amethyst shards into a piercing starlight beam.",
 	},
 	"gilded_shadow_swipe": {
-		"id": "gilded_shadow_swipe", "name": "Gilded Shadow Swipe", "type": "Feral", "category": "Physical",
+		"id": "gilded_shadow_swipe", "name": "Gilded Shadow Swipe", "type": "Normal", "category": "Physical",
 		"power": 106, "accuracy": 98, "max_uses": 7, "priority": 1, "high_crit": true,
 		"elite_signature": true, "vfx": "slash",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Strikes first in a frost-silver blur with gilded scout claws.",
 	},
 	"gilded_gale_barrage": {
-		"id": "gilded_gale_barrage", "name": "Gilded Gale Barrage", "type": "Gale", "category": "Spirit",
+		"id": "gilded_gale_barrage", "name": "Gilded Gale Barrage", "type": "Flying", "category": "Spirit",
 		"power": 104, "accuracy": 96, "max_uses": 7, "priority": 0, "high_crit": true,
 		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 0.50},
 		"elite_signature": true, "vfx": "wind",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Whips up sapphire-gold stained-glass gusts that slice and accelerate the user.",
 	},
 	"rosewood_cinder_volley": {
-		"id": "rosewood_cinder_volley", "name": "Rosewood Cinder Volley", "type": "Ember", "category": "Physical",
+		"id": "rosewood_cinder_volley", "name": "Rosewood Cinder Volley", "type": "Fire", "category": "Physical",
 		"power": 108, "accuracy": 95, "max_uses": 6, "priority": 0, "high_crit": false,
 		"status_effect": {"type": "Scorched", "chance": 0.35},
 		"elite_signature": true, "vfx": "ember",
@@ -1163,7 +1163,7 @@ const SPECIES_DB: Dictionary = {
 	# 1-3: STARTER LINES (3 STAGES EACH: BASE -> Lv.16 -> Lv.32 + Lv.50 SIGNATURE)
 	# ==========================================================================
 	"bramblet": {
-		"name": "Bramblet", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 64,
+		"name": "Bramblet", "type": "Grass", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 64,
 		"stage": 1, "evolves_to": "canopyrex", "evolve_level": 30,
 		"hp": 48, "atk": 58, "def": 46, "spi": 56, "res": 48, "spd": 68,
 		"sprite": "res://assets/sprites/bramblet.png",
@@ -1188,7 +1188,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"canopyrex": {
-		"name": "Canopyrex", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 142,
+		"name": "Canopyrex", "type": "Grass", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 142,
 		"stage": 2, "evolves_to": "verdantyr", "evolve_level": 60,
 		"hp": 70, "atk": 88, "def": 62, "spi": 76, "res": 66, "spd": 96,
 		"sprite": "res://assets/sprites/canopyrex.png",
@@ -1214,7 +1214,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"verdantyr": {
-		"name": "Verdantyr", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 235,
+		"name": "Verdantyr", "type": "Grass", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 235,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 96, "atk": 112, "def": 90, "spi": 88, "res": 82, "spd": 92,
 		"sprite": "res://assets/sprites/verdantyr.png",
@@ -1235,7 +1235,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"blazeling": {
-		"name": "Blazeling", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 64,
+		"name": "Blazeling", "type": "Fire", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 64,
 		"stage": 1, "evolves_to": "scorchrex", "evolve_level": 30,
 		"hp": 54, "atk": 60, "def": 52, "spi": 50, "res": 46, "spd": 50,
 		"sprite": "res://assets/sprites/blazeling.png",
@@ -1260,7 +1260,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"scorchrex": {
-		"name": "Scorchrex", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 142,
+		"name": "Scorchrex", "type": "Fire", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 142,
 		"stage": 2, "evolves_to": "infernarch", "evolve_level": 60,
 		"hp": 78, "atk": 92, "def": 80, "spi": 64, "res": 62, "spd": 66,
 		"sprite": "res://assets/sprites/scorchrex.png",
@@ -1286,7 +1286,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"infernarch": {
-		"name": "Infernarch", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 235,
+		"name": "Infernarch", "type": "Fire", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 235,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 102, "atk": 118, "def": 110, "spi": 80, "res": 76, "spd": 70,
 		"sprite": "res://assets/sprites/infernarch.png",
@@ -1307,7 +1307,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"finspark": {
-		"name": "Finspark", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 64,
+		"name": "Finspark", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 64,
 		"stage": 1, "evolves_to": "surgefang", "evolve_level": 30,
 		"hp": 52, "atk": 58, "def": 48, "spi": 50, "res": 46, "spd": 62,
 		"sprite": "res://assets/sprites/finspark.png",
@@ -1332,7 +1332,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"surgefang": {
-		"name": "Surgefang", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 142,
+		"name": "Surgefang", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "rare", "catch_rate": 45, "base_exp": 142,
 		"stage": 2, "evolves_to": "abyssaltusk", "evolve_level": 60,
 		"hp": 74, "atk": 90, "def": 70, "spi": 66, "res": 62, "spd": 90,
 		"sprite": "res://assets/sprites/surgefang.png",
@@ -1358,7 +1358,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"abyssaltusk": {
-		"name": "Abyssaltusk", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 235,
+		"name": "Abyssaltusk", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 235,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 96, "atk": 114, "def": 88, "spi": 80, "res": 76, "spd": 104,
 		"sprite": "res://assets/sprites/abyssaltusk.png",
@@ -1383,7 +1383,7 @@ const SPECIES_DB: Dictionary = {
 	# 4: PIPMOUSE -> BURROWRAT (Lv.12) -> CRAGVOLE (Lv.28)
 	# ==========================================================================
 	"pipmouse": {
-		"name": "Pipmouse", "type": "Feral", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
+		"name": "Pipmouse", "type": "Normal", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "burrowrat", "evolve_level": 22,
 		"hp": 34, "atk": 28, "def": 26, "spi": 22, "res": 24, "spd": 42,
 		"sprite": "res://assets/sprites/pipmouse.png",
@@ -1405,7 +1405,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"burrowrat": {
-		"name": "Burrowrat", "type": "Feral", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 140, "base_exp": 118,
+		"name": "Burrowrat", "type": "Normal", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 140, "base_exp": 118,
 		"stage": 2, "evolves_to": "cragvole", "evolve_level": 50,
 		"hp": 54, "atk": 58, "def": 50, "spi": 32, "res": 42, "spd": 66,
 		"sprite": "res://assets/sprites/burrowrat.png",
@@ -1428,7 +1428,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"cragvole": {
-		"name": "Cragvole", "type": "Stone", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 65, "base_exp": 185,
+		"name": "Cragvole", "type": "Earth", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 65, "base_exp": 185,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 80, "atk": 88, "def": 78, "spi": 44, "res": 62, "spd": 84,
 		"sprite": "res://assets/sprites/cragvole.png",
@@ -1450,7 +1450,7 @@ const SPECIES_DB: Dictionary = {
 	# 5: PEEPCHICK -> FIELDLARK (Lv.12) -> SKYCREST (Lv.28)
 	# ==========================================================================
 	"peepchick": {
-		"name": "Peepchick", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
+		"name": "Peepchick", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "fieldlark", "evolve_level": 22,
 		"hp": 34, "atk": 30, "def": 26, "spi": 26, "res": 26, "spd": 42,
 		"sprite": "res://assets/sprites/peepchick.png",
@@ -1472,7 +1472,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"fieldlark": {
-		"name": "Fieldlark", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 135, "base_exp": 118,
+		"name": "Fieldlark", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 135, "base_exp": 118,
 		"stage": 2, "evolves_to": "skycrest", "evolve_level": 50,
 		"hp": 54, "atk": 58, "def": 46, "spi": 44, "res": 46, "spd": 70,
 		"sprite": "res://assets/sprites/fieldlark.png",
@@ -1494,7 +1494,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"skycrest": {
-		"name": "Skycrest", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 60, "base_exp": 190,
+		"name": "Skycrest", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 60, "base_exp": 190,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 74, "atk": 84, "def": 64, "spi": 74, "res": 64, "spd": 94,
 		"sprite": "res://assets/sprites/skycrest.png",
@@ -1515,7 +1515,7 @@ const SPECIES_DB: Dictionary = {
 	# 6: COTTONTUFT -> BRAMBLEHARE (Lv.14) -> BRIARSTRIDE (Lv.30)
 	# ==========================================================================
 	"cottontuft": {
-		"name": "Cottontuft", "type": "Feral", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 255, "base_exp": 40,
+		"name": "Cottontuft", "type": "Normal", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 255, "base_exp": 40,
 		"stage": 1, "evolves_to": "bramblehare", "evolve_level": 26,
 		"hp": 38, "atk": 26, "def": 28, "spi": 24, "res": 30, "spd": 44,
 		"sprite": "res://assets/sprites/cottontuft.png",
@@ -1537,7 +1537,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"bramblehare": {
-		"name": "Bramblehare", "type": "Feral", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 130, "base_exp": 120,
+		"name": "Bramblehare", "type": "Normal", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 130, "base_exp": 120,
 		"stage": 2, "evolves_to": "briarstride", "evolve_level": 54,
 		"hp": 56, "atk": 58, "def": 48, "spi": 38, "res": 48, "spd": 74,
 		"sprite": "res://assets/sprites/bramblehare.png",
@@ -1559,7 +1559,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"briarstride": {
-		"name": "Briarstride", "type": "Feral", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 60, "base_exp": 192,
+		"name": "Briarstride", "type": "Normal", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 60, "base_exp": 192,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 80, "atk": 86, "def": 68, "spi": 52, "res": 72, "spd": 100,
 		"sprite": "res://assets/sprites/briarstride.png",
@@ -1580,7 +1580,7 @@ const SPECIES_DB: Dictionary = {
 	# 7: TWIGSPROUT -> HEDGEBUSH (Lv.12) -> THORNWARDEN (Lv.28)
 	# ==========================================================================
 	"twigsprout": {
-		"name": "Twigsprout", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
+		"name": "Twigsprout", "type": "Grass", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "hedgebush", "evolve_level": 24,
 		"hp": 38, "atk": 26, "def": 30, "spi": 30, "res": 30, "spd": 26,
 		"sprite": "res://assets/sprites/twigsprout.png",
@@ -1602,7 +1602,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"hedgebush": {
-		"name": "Hedgebush", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "common", "catch_rate": 135, "base_exp": 118,
+		"name": "Hedgebush", "type": "Grass", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "common", "catch_rate": 135, "base_exp": 118,
 		"stage": 2, "evolves_to": "thornwarden", "evolve_level": 52,
 		"hp": 60, "atk": 48, "def": 60, "spi": 52, "res": 54, "spd": 42,
 		"sprite": "res://assets/sprites/hedgebush.png",
@@ -1624,7 +1624,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"thornwarden": {
-		"name": "Thornwarden", "type": "Verdant", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "common", "catch_rate": 60, "base_exp": 190,
+		"name": "Thornwarden", "type": "Grass", "trait": "Rootbound", "instinct_id": "rootbound", "rarity_tier": "common", "catch_rate": 60, "base_exp": 190,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 88, "atk": 74, "def": 86, "spi": 74, "res": 76, "spd": 54,
 		"sprite": "res://assets/sprites/thornwarden.png",
@@ -1646,7 +1646,7 @@ const SPECIES_DB: Dictionary = {
 	# 8: FLUFFSEED -> BREEZEDOWN (Lv.13) -> GALEBLOOM (Lv.29)
 	# ==========================================================================
 	"fluffseed": {
-		"name": "Fluffseed", "type": "Verdant", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
+		"name": "Fluffseed", "type": "Grass", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "breezedown", "evolve_level": 25,
 		"hp": 36, "atk": 22, "def": 26, "spi": 30, "res": 34, "spd": 38,
 		"sprite": "res://assets/sprites/fluffseed.png",
@@ -1668,7 +1668,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"breezedown": {
-		"name": "Breezedown", "type": "Verdant", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 135, "base_exp": 120,
+		"name": "Breezedown", "type": "Grass", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 135, "base_exp": 120,
 		"stage": 2, "evolves_to": "galebloom", "evolve_level": 53,
 		"hp": 56, "atk": 38, "def": 46, "spi": 58, "res": 60, "spd": 62,
 		"sprite": "res://assets/sprites/breezedown.png",
@@ -1690,7 +1690,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"galebloom": {
-		"name": "Galebloom", "type": "Verdant", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 60, "base_exp": 192,
+		"name": "Galebloom", "type": "Grass", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 60, "base_exp": 192,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 76, "atk": 54, "def": 64, "spi": 86, "res": 88, "spd": 88,
 		"sprite": "res://assets/sprites/galebloom.png",
@@ -1711,7 +1711,7 @@ const SPECIES_DB: Dictionary = {
 	# 9: PUDDLETAD -> CREEKNEWT (Lv.12) -> STREAMDRAKE (Lv.28)
 	# ==========================================================================
 	"puddletad": {
-		"name": "Puddletad", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
+		"name": "Puddletad", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "creeknewt", "evolve_level": 24,
 		"hp": 36, "atk": 26, "def": 26, "spi": 30, "res": 28, "spd": 38,
 		"sprite": "res://assets/sprites/puddletad.png",
@@ -1732,7 +1732,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"creeknewt": {
-		"name": "Creeknewt", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 135, "base_exp": 120,
+		"name": "Creeknewt", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 135, "base_exp": 120,
 		"stage": 2, "evolves_to": "streamdrake", "evolve_level": 52,
 		"hp": 56, "atk": 50, "def": 48, "spi": 56, "res": 52, "spd": 58,
 		"sprite": "res://assets/sprites/creeknewt.png",
@@ -1753,7 +1753,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"streamdrake": {
-		"name": "Streamdrake", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 60, "base_exp": 192,
+		"name": "Streamdrake", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 60, "base_exp": 192,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 80, "atk": 72, "def": 68, "spi": 84, "res": 76, "spd": 80,
 		"sprite": "res://assets/sprites/streamdrake.png",
@@ -1774,7 +1774,7 @@ const SPECIES_DB: Dictionary = {
 	# 10: DEWSNAIL -> MOSSHELL (Lv.13) -> GLADESHELL (Lv.29)
 	# ==========================================================================
 	"dewsnail": {
-		"name": "Dewsnail", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
+		"name": "Dewsnail", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 255, "base_exp": 38,
 		"stage": 1, "evolves_to": "mosshell", "evolve_level": 26,
 		"hp": 42, "atk": 24, "def": 38, "spi": 28, "res": 34, "spd": 18,
 		"sprite": "res://assets/sprites/dewsnail.png",
@@ -1795,7 +1795,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"mosshell": {
-		"name": "Mosshell", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 130, "base_exp": 120,
+		"name": "Mosshell", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 130, "base_exp": 120,
 		"stage": 2, "evolves_to": "gladeshell", "evolve_level": 54,
 		"hp": 66, "atk": 44, "def": 68, "spi": 56, "res": 62, "spd": 28,
 		"sprite": "res://assets/sprites/mosshell.png",
@@ -1816,7 +1816,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"gladeshell": {
-		"name": "Gladeshell", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 58, "base_exp": 195,
+		"name": "Gladeshell", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "common", "catch_rate": 58, "base_exp": 195,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 96, "atk": 58, "def": 96, "spi": 82, "res": 90, "spd": 40,
 		"sprite": "res://assets/sprites/gladeshell.png",
@@ -1837,7 +1837,7 @@ const SPECIES_DB: Dictionary = {
 	# 11: NIBBLEFIN -> RIPJAW (Lv.14) -> CRESTFIN (Lv.30) [FISHING ONLY!]
 	# ==========================================================================
 	"nibblefin": {
-		"name": "Nibblefin", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "uncommon", "catch_rate": 220, "base_exp": 56,
+		"name": "Nibblefin", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "uncommon", "catch_rate": 220, "base_exp": 56,
 		"stage": 1, "evolves_to": "ripjaw", "evolve_level": 28,
 		"hp": 42, "atk": 48, "def": 36, "spi": 38, "res": 34, "spd": 50,
 		"sprite": "res://assets/sprites/nibblefin.png",
@@ -1858,7 +1858,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"ripjaw": {
-		"name": "Ripjaw", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "uncommon", "catch_rate": 85, "base_exp": 146,
+		"name": "Ripjaw", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "uncommon", "catch_rate": 85, "base_exp": 146,
 		"stage": 2, "evolves_to": "crestfin", "evolve_level": 56,
 		"hp": 64, "atk": 82, "def": 54, "spi": 58, "res": 50, "spd": 70,
 		"sprite": "res://assets/sprites/ripjaw.png",
@@ -1878,7 +1878,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"crestfin": {
-		"name": "Crestfin", "type": "Tide", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "uncommon", "catch_rate": 45, "base_exp": 212,
+		"name": "Crestfin", "type": "Water", "trait": "Tide Veil", "instinct_id": "tide_veil", "rarity_tier": "uncommon", "catch_rate": 45, "base_exp": 212,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 84, "atk": 106, "def": 72, "spi": 76, "res": 66, "spd": 100,
 		"sprite": "res://assets/sprites/crestfin.png",
@@ -1898,7 +1898,7 @@ const SPECIES_DB: Dictionary = {
 	# 12: PEBBLITE -> COBBLEBUG (Lv.28) -> BOULDERBACK (Lv.58) [ULTRA-RARE 1/300 TANK!]
 	# ==========================================================================
 	"pebblite": {
-		"name": "Pebblite", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "ultra_rare", "catch_rate": 90, "base_exp": 68,
+		"name": "Pebblite", "type": "Earth", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "ultra_rare", "catch_rate": 90, "base_exp": 68,
 		"stage": 1, "evolves_to": "cobblebug", "evolve_level": 28,
 		"hp": 52, "atk": 44, "def": 66, "spi": 26, "res": 44, "spd": 28,
 		"sprite": "res://assets/sprites/pebblite.png",
@@ -1921,7 +1921,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"cobblebug": {
-		"name": "Cobblebug", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "ultra_rare", "catch_rate": 55, "base_exp": 158,
+		"name": "Cobblebug", "type": "Earth", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "ultra_rare", "catch_rate": 55, "base_exp": 158,
 		"stage": 2, "evolves_to": "boulderback", "evolve_level": 58,
 		"hp": 82, "atk": 78, "def": 106, "spi": 40, "res": 68, "spd": 42,
 		"sprite": "res://assets/sprites/cobblebug.png",
@@ -1944,7 +1944,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"boulderback": {
-		"name": "Boulderback", "type": "Stone", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "ultra_rare", "catch_rate": 28, "base_exp": 244,
+		"name": "Boulderback", "type": "Earth", "trait": "Crag Shell", "instinct_id": "crag_shell", "rarity_tier": "ultra_rare", "catch_rate": 28, "base_exp": 244,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 112, "atk": 106, "def": 136, "spi": 52, "res": 94, "spd": 52,
 		"sprite": "res://assets/sprites/boulderback.png",
@@ -1966,7 +1966,7 @@ const SPECIES_DB: Dictionary = {
 	# 13: PYROFOX -> CINDERVULP (Lv.32) -> SOLAMANE (Lv.62) [RARER ROUTE CATCH!]
 	# ==========================================================================
 	"pyrofox": {
-		"name": "Pyrofox", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 120, "base_exp": 66,
+		"name": "Pyrofox", "type": "Fire", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 120, "base_exp": 66,
 		"stage": 1, "evolves_to": "cindervulp", "evolve_level": 32,
 		"hp": 42, "atk": 44, "def": 36, "spi": 50, "res": 42, "spd": 56,
 		"sprite": "res://assets/sprites/pyrofox.png",
@@ -1988,7 +1988,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"cindervulp": {
-		"name": "Cindervulp", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 65, "base_exp": 152,
+		"name": "Cindervulp", "type": "Fire", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 65, "base_exp": 152,
 		"stage": 2, "evolves_to": "solakitsune", "evolve_level": 62,
 		"hp": 62, "atk": 72, "def": 56, "spi": 84, "res": 64, "spd": 72,
 		"sprite": "res://assets/sprites/cindervulp.png",
@@ -2010,7 +2010,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"solakitsune": {
-		"name": "Solamane", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 232,
+		"name": "Solamane", "type": "Fire", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "rare", "catch_rate": 30, "base_exp": 232,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 80, "atk": 86, "def": 70, "spi": 112, "res": 88, "spd": 108,
 		"sprite": "res://assets/sprites/solakitsune.png",
@@ -2093,7 +2093,7 @@ const SPECIES_DB: Dictionary = {
 	# 15: RINGKIT -> RUFFTAIL (Lv.18) -> MASKPROWL (Lv.38) [COMMON WOODLAND SCOUT]
 	# ==========================================================================
 	"ringkit": {
-		"name": "Ringkit", "type": "Feral", "trait": "Meadow Sprinter", "instinct_id": "meadow_sprinter", "rarity_tier": "common", "catch_rate": 240, "base_exp": 40,
+		"name": "Ringkit", "type": "Normal", "trait": "Meadow Sprinter", "instinct_id": "meadow_sprinter", "rarity_tier": "common", "catch_rate": 240, "base_exp": 40,
 		"stage": 1, "evolves_to": "rufftail", "evolve_level": 18,
 		"hp": 36, "atk": 40, "def": 30, "spi": 28, "res": 32, "spd": 48,
 		"sprite": "res://assets/sprites/ringkit.png",
@@ -2109,7 +2109,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"rufftail": {
-		"name": "Rufftail", "type": "Feral", "trait": "Meadow Sprinter", "instinct_id": "meadow_sprinter", "rarity_tier": "common", "catch_rate": 135, "base_exp": 112,
+		"name": "Rufftail", "type": "Normal", "trait": "Meadow Sprinter", "instinct_id": "meadow_sprinter", "rarity_tier": "common", "catch_rate": 135, "base_exp": 112,
 		"stage": 2, "evolves_to": "maskprowl", "evolve_level": 38,
 		"hp": 56, "atk": 62, "def": 48, "spi": 44, "res": 48, "spd": 74,
 		"sprite": "res://assets/sprites/rufftail.png",
@@ -2123,7 +2123,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"maskprowl": {
-		"name": "Maskprowl", "type": "Feral", "trait": "Meadow Sprinter", "instinct_id": "meadow_sprinter", "rarity_tier": "common", "catch_rate": 65, "base_exp": 182,
+		"name": "Maskprowl", "type": "Normal", "trait": "Meadow Sprinter", "instinct_id": "meadow_sprinter", "rarity_tier": "common", "catch_rate": 65, "base_exp": 182,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 76, "atk": 84, "def": 66, "spi": 62, "res": 66, "spd": 102,
 		"sprite": "res://assets/sprites/maskprowl.png",
@@ -2138,7 +2138,7 @@ const SPECIES_DB: Dictionary = {
 	# 16: BUZZNIB -> CLOVERWING (Lv.16) -> AMBERHORN (Lv.36) [COMMON GALE INSECT]
 	# ==========================================================================
 	"buzznib": {
-		"name": "Buzznib", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 245, "base_exp": 38,
+		"name": "Buzznib", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 245, "base_exp": 38,
 		"stage": 1, "evolves_to": "cloverwing", "evolve_level": 16,
 		"hp": 34, "atk": 36, "def": 34, "spi": 38, "res": 32, "spd": 42,
 		"sprite": "res://assets/sprites/buzznib.png",
@@ -2153,7 +2153,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"cloverwing": {
-		"name": "Cloverwing", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 140, "base_exp": 108,
+		"name": "Cloverwing", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 140, "base_exp": 108,
 		"stage": 2, "evolves_to": "amberhorn", "evolve_level": 36,
 		"hp": 52, "atk": 56, "def": 50, "spi": 58, "res": 48, "spd": 64,
 		"sprite": "res://assets/sprites/cloverwing.png",
@@ -2166,7 +2166,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"amberhorn": {
-		"name": "Amberhorn", "type": "Gale", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 65, "base_exp": 178,
+		"name": "Amberhorn", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 65, "base_exp": 178,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 70, "atk": 78, "def": 68, "spi": 80, "res": 66, "spd": 86,
 		"sprite": "res://assets/sprites/amberhorn.png",
@@ -2181,7 +2181,7 @@ const SPECIES_DB: Dictionary = {
 	# 17: SOOTPIP -> EMBERBACK (Lv.18) -> CINDERQUILL (Lv.38) [COMMON EMBER CRITTER]
 	# ==========================================================================
 	"sootpip": {
-		"name": "Sootpip", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "common", "catch_rate": 235, "base_exp": 40,
+		"name": "Sootpip", "type": "Fire", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "common", "catch_rate": 235, "base_exp": 40,
 		"stage": 1, "evolves_to": "emberback", "evolve_level": 18,
 		"hp": 38, "atk": 38, "def": 38, "spi": 36, "res": 32, "spd": 32,
 		"sprite": "res://assets/sprites/sootpip.png",
@@ -2196,7 +2196,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"emberback": {
-		"name": "Emberback", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "common", "catch_rate": 135, "base_exp": 112,
+		"name": "Emberback", "type": "Fire", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "common", "catch_rate": 135, "base_exp": 112,
 		"stage": 2, "evolves_to": "cinderquill", "evolve_level": 38,
 		"hp": 58, "atk": 58, "def": 58, "spi": 56, "res": 50, "spd": 50,
 		"sprite": "res://assets/sprites/emberback.png",
@@ -2209,7 +2209,7 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	"cinderquill": {
-		"name": "Cinderquill", "type": "Ember", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "common", "catch_rate": 65, "base_exp": 180,
+		"name": "Cinderquill", "type": "Fire", "trait": "Ember Heart", "instinct_id": "ember_heart", "rarity_tier": "common", "catch_rate": 65, "base_exp": 180,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 78, "atk": 78, "def": 78, "spi": 76, "res": 68, "spd": 68,
 		"sprite": "res://assets/sprites/cinderquill.png",
@@ -2678,7 +2678,7 @@ const COOKING_RECIPES: Array[Dictionary] = [
 ]
 
 const ITEMS_DB: Dictionary = {
-	"aether_prism": {"name": "Aether Prism", "desc": "Binds wild Wildkin in battle.", "price": 25, "sell": 10, "kind": "prism"},
+	"aether_prism": {"name": "Wayfarer Bond Crystal", "desc": "Resonates with wild Wildkin in battle to forge a lasting bond.", "price": 25, "sell": 10, "kind": "prism"},
 	"herb_tonic": {"name": "Herb Tonic", "desc": "Turn Use: Restores 35 HP to any chosen Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
 	"super_tonic": {"name": "Super Tonic", "desc": "Turn Use: Restores 90 HP to any chosen Wildkin.", "price": 55, "sell": 22, "kind": "heal", "heal": 90},
 	"aether_ether": {"name": "Aether Dew", "desc": "Turn Use: Recharges +5 Uses on ALL moves for a chosen Wildkin (recharges Lv.50 Ultimates!).", "price": 45, "sell": 18, "kind": "heal", "heal": 0, "pp_restore": 5},
@@ -2689,6 +2689,8 @@ const ITEMS_DB: Dictionary = {
 	# Quest & 20 Progressive Fishing Rods (Lv. 1 -> Lv. 95, major driver of higher-level fish & Trophy odds!)
 	"brass_reel": {"name": "Heirloom Brass Reel", "desc": "Angler Barnaby's lost brass fishing reel. Return it to him by the West Riverbank!", "price": 0, "sell": 0, "kind": "quest"},
 	"garrick_birch_bundle": {"name": "Seasoned Birch Bundle", "desc": "Dry, split birch firewood gathered from Old Garrick's woodshed. Bring it inside to stoke his hearth!", "price": 0, "sell": 0, "kind": "quest"},
+	"parents_letter": {"name": "Mom & Dad's Sealed Letter", "desc": "A weathered wax-sealed letter left on your bedroom desk by your parents before they disappeared. Click Read to open.", "price": 0, "sell": 0, "kind": "quest", "book_id": "parents_letter"},
+	"heirloom_bond_crystal": {"name": "Heirloom Wayfarer Crystal", "desc": "Your parents' luminous rite-of-passage Bond Crystal, entrusted to you for your 18th year. Resonates with wild Wildkin to forge a bond!", "price": 0, "sell": 0, "kind": "quest"},
 	"reed_rod": {"name": "Reed Fishing Rod", "desc": "Tier 1 Rod (Lv. 1) — Starter river rod. Unlocks fishing across Solara's waters.", "price": 0, "sell": 0, "kind": "tool", "min_fishing_level": 1, "unique_tool": true},
 	"bamboo_rod": {"name": "Bamboo River Rod", "desc": "Tier 2 Rod (Lv. 5) — 1.05x cast pace, +22% higher-tier fish odds, +0.8% Trophy.", "price": 130, "sell": 0, "kind": "tool", "min_fishing_level": 5, "unique_tool": true},
 	"ashwood_rod": {"name": "Ashwood Creek Rod", "desc": "Tier 3 Rod (Lv. 10) — 1.10x cast pace, +45% higher-tier fish odds, +1.6% Trophy.", "price": 280, "sell": 0, "kind": "tool", "min_fishing_level": 10, "unique_tool": true},
@@ -3308,9 +3310,9 @@ func compute_wildkin_damage(attacker: Dictionary, defender: Dictionary, move_def
 	var atk_stat: float = float(attacker.get("atk" if cat == "Physical" else "spi", 12)) * float(stage_mult.call(atk_stage))
 	var def_stat: float = float(defender.get("def" if cat == "Physical" else "res", 10)) * float(stage_mult.call(def_stage))
 
-	var mv_type := str(move_def.get("type", "Feral"))
+	var mv_type := str(move_def.get("type", "Normal"))
 	var stab := 1.25 if str(attacker.get("type", "")) == mv_type else 1.0
-	var eff := type_multiplier(mv_type, str(defender.get("type", "Feral")))
+	var eff := type_multiplier(mv_type, str(defender.get("type", "Normal")))
 
 	# Wildbound Bond Instincts (Base -> Awakened at Bond 50+!)
 	var trait_mult := 1.0
@@ -3322,15 +3324,15 @@ func compute_wildkin_damage(attacker: Dictionary, defender: Dictionary, move_def
 	var d_awk := bool(d_inst["awakened"])
 	var hp_frac := float(attacker.get("hp", 1)) / maxf(1.0, float(attacker.get("max_hp", 1)))
 	if hp_frac <= 0.35:
-		if a_iid == "ember_heart" and mv_type == "Ember":
+		if a_iid == "ember_heart" and mv_type in ["Fire", "Ember"]:
 			trait_mult *= (1.24 if a_awk else 1.15)
-		elif a_iid == "rootbound" and mv_type == "Verdant":
+		elif a_iid == "rootbound" and mv_type in ["Grass", "Verdant"]:
 			trait_mult *= (1.24 if a_awk else 1.15)
-		elif a_iid == "tide_veil" and a_awk and mv_type == "Tide":
+		elif a_iid == "tide_veil" and a_awk and mv_type in ["Water", "Tide"]:
 			trait_mult *= 1.18
 	if a_iid == "primal_grit" and cat == "Physical" and hp_frac <= 0.50:
 		trait_mult *= (1.22 if a_awk else 1.15)
-	elif a_iid == "gale_stride" and a_awk and mv_type == "Gale":
+	elif a_iid == "gale_stride" and a_awk and mv_type in ["Flying", "Gale"]:
 		trait_mult *= 1.08
 	elif a_iid == "prism_aegis" and cat == "Spirit":
 		trait_mult *= (1.14 if a_awk else 1.08)
@@ -4116,9 +4118,9 @@ const BUILDING_DOORS: Array[Dictionary] = [
 	{"id": "sanctuary_lodge", "name": "Sanctuary Lodge", "door_xz": Vector2(10.10, -14.2), "door_y": 1.82, "door_w": 1.50, "door_h": 2.40, "exit_xz": Vector2(10.0, -12.2)},
 	{"id": "outfitter_shop", "name": "Hook & Line Tackle", "door_xz": Vector2(-14.72, -1.85), "door_y": 1.65, "door_w": 1.25, "door_h": 2.15, "exit_xz": Vector2(-14.9, 0.2)},
 	{"id": "talia_cottage", "name": "Baker Talia's Hearth Bakery", "door_xz": Vector2(16.0, -1.6), "door_y": 1.24, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(15.8, 0.3)},
-	{"id": "sunmeadow_home", "name": "Your Home Cottage", "door_xz": Vector2(-24.25, -13.25), "door_y": 1.55, "door_w": 1.25, "door_h": 2.05, "exit_xz": Vector2(-24.4, -11.2)},
-	{"id": "rowan_cottage", "name": "Carpenter Rowan's Cottage", "door_xz": Vector2(-32.75, -4.10), "door_y": 1.42, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(-32.2, -3.1)},
-	{"id": "kael_home", "name": "Kael's Family Cottage", "door_xz": Vector2(-28.60, 5.70), "door_y": 1.50, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(-28.0, 6.6)},
+	{"id": "sunmeadow_home", "name": "Family Home (Your & Kael's Home)", "door_xz": Vector2(-24.25, -13.25), "door_y": 1.55, "door_w": 1.25, "door_h": 2.05, "exit_xz": Vector2(-24.4, -11.2)},
+	{"id": "rowan_cottage", "name": "Rowan's Timber & Axe Workshop", "door_xz": Vector2(-32.75, -4.10), "door_y": 1.42, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(-32.2, -3.1)},
+	{"id": "kael_home", "name": "Grandma Maren's Hearth Kitchen", "door_xz": Vector2(-28.60, 5.70), "door_y": 1.50, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(-28.0, 6.6)},
 	{"id": "orin_cottage", "name": "Keeper Orin's Lore Cottage", "door_xz": Vector2(24.15, -15.10), "door_y": 1.52, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(24.3, -13.1)},
 	{"id": "fern_cottage", "name": "Herbalist Fern's Cottage", "door_xz": Vector2(32.55, -6.55), "door_y": 1.50, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(32.2, -4.6)},
 	{"id": "pip_cottage", "name": "Miller Pip's Cottage", "door_xz": Vector2(31.85, 5.50), "door_y": 1.38, "door_w": 1.30, "door_h": 2.05, "exit_xz": Vector2(31.2, 6.5)},
@@ -5215,6 +5217,13 @@ func swap_tool_belt_slots(from_idx: int, to_idx: int) -> bool:
 	var tmp: String = tool_belt[from_idx]
 	tool_belt[from_idx] = tool_belt[to_idx]
 	tool_belt[to_idx] = tmp
+	# Slot #1 is the primary quick-draw slot: dragging any tool into Slot #1 (or swapping Slot #1) immediately equips it on your character!
+	if from_idx == 0 or to_idx == 0:
+		var slot1_id := str(tool_belt[0])
+		if not slot1_id.is_empty() and int(inventory.get(slot1_id, 0)) > 0 and bool(can_use_tool(slot1_id).get("ok", false)):
+			active_tool_id = slot1_id
+		elif slot1_id.is_empty():
+			active_tool_id = ""
 	save_game()
 	state_changed.emit()
 	return true
@@ -6896,24 +6905,24 @@ func should_flip_battle_sprite(species_id: String, want_right: bool) -> bool:
 	return (not naturally_right) if want_right else naturally_right
 
 func type_multiplier(move_type: String, target_type: String) -> float:
-	if move_type == "Verdant":
-		if target_type in ["Tide", "Stone"]: return 2.0
-		if target_type in ["Ember", "Gale", "Verdant"]: return 0.5
-	elif move_type == "Tide":
-		if target_type in ["Ember", "Stone"]: return 2.0
-		if target_type in ["Verdant", "Tide"]: return 0.5
-	elif move_type == "Ember":
-		if target_type in ["Verdant", "Frost"]: return 2.0
-		if target_type in ["Tide", "Stone", "Ember"]: return 0.5
-	elif move_type == "Gale":
-		if target_type == "Verdant": return 2.0
-		if target_type == "Stone": return 0.5
-	elif move_type == "Stone":
-		if target_type in ["Ember", "Gale", "Frost"]: return 2.0
-		if target_type in ["Verdant", "Stone"]: return 0.5
+	if move_type == "Grass":
+		if target_type in ["Water", "Earth"]: return 2.0
+		if target_type in ["Fire", "Flying", "Grass"]: return 0.5
+	elif move_type == "Water":
+		if target_type in ["Fire", "Earth"]: return 2.0
+		if target_type in ["Grass", "Water"]: return 0.5
+	elif move_type == "Fire":
+		if target_type in ["Grass", "Frost"]: return 2.0
+		if target_type in ["Water", "Earth", "Fire"]: return 0.5
+	elif move_type == "Flying":
+		if target_type == "Grass": return 2.0
+		if target_type == "Earth": return 0.5
+	elif move_type == "Earth":
+		if target_type in ["Fire", "Flying", "Frost"]: return 2.0
+		if target_type in ["Grass", "Earth"]: return 0.5
 	elif move_type == "Frost":
-		if target_type in ["Verdant", "Gale", "Stone"]: return 2.0
-		if target_type in ["Ember", "Tide", "Frost"]: return 0.5
+		if target_type in ["Grass", "Flying", "Earth"]: return 2.0
+		if target_type in ["Fire", "Water", "Frost"]: return 0.5
 	return 1.0
 
 # ==============================================================================
@@ -6979,6 +6988,111 @@ func sync_live_player_transform() -> void:
 		current_interior_id = ""
 		has_saved_interior_pos = false
 
+const STORAGE_CHEST_MAX_SLOTS: int = 50
+var storage_chest: Dictionary = {} # item_id -> qty (max 50 unique stackable slots!)
+var obtained_books: Array[String] = [] # Collected & read Solara lore books & letters
+
+const BOOKS_DB: Dictionary = {
+	"chronicles_of_solara": {
+		"id": "chronicles_of_solara",
+		"title": "Chronicles of the Waystones",
+		"author": "Keeper Orin of Sunmeadow",
+		"category": "Solara Lore",
+		"cover_col": Color(0.24, 0.34, 0.52),
+		"pages": [
+			"Chapter I — The Quiet Anchors\n\nLong before timber cottages lined the banks of Sunmeadow River, the ancient Waystones stood sentinel at the crossroads of Solara. Each monolith hums along hidden ley currents beneath the soil, calming storms and guiding travelers safely home.",
+			"For generations, villagers gathered beside the Sunmeadow Waystone whenever a youth turned eighteen — the traditional Rite of the Wayfarer. On that day, young Wayfarers receive their first Bond Crystal and step beyond the hedgerows to walk with Wildkin.",
+			"Chapter II — The Bond Crystal\n\nA Bond Crystal is neither trap nor cage. Carved from resonant Waystone quartz, it rings at the exact harmonic pitch of a Wildkin's spirit. When a Wayfarer raises their crystal in battle, the crystal tests whether the wild creature's heart answers the call.",
+			"Those who treat Wildkin with patience and courage find their crystals glowing brighter with every mile traveled. Ancient chronicles whisper that certain Heirloom Crystals carry an echo of the Wayfarers who held them before.",
+			"Chapter III — The Sky Fracture\n\nThree nights past, the calm above Sunmeadow broke. A ribbon of violet light split the northern clouds above the foothills, sending tremors through every Waystone from the river bend to the highland passes.",
+			"Old legends warn that when the Waystones ring unprompted, something sleeping beyond the outer frontiers has stirred. Until the regional paths are safe, Guildmaster Aldric urges new Wayfarers to hone their craft across Sunmeadow, Whispering Timberland, Willowmist Riverway, and Amberleaf Foothills."
+		],
+	},
+	"wildkin_field_compendium": {
+		"id": "wildkin_field_compendium",
+		"title": "Field Compendium of Wildkin",
+		"author": "Solara Naturalists' Guild",
+		"category": "Wildkin Guide",
+		"cover_col": Color(0.22, 0.42, 0.26),
+		"pages": [
+			"Chapter I — The Six Core Elements\n\nEvery Wildkin in Solara draws strength from nature's elements: Fire, Water, Grass, Flying, Earth, and Normal. Fire scorches Grass, Water douses Fire, and Grass roots deep through Water and Earth.",
+			"Flying Wildkin strike swiftly from above against Grass foes, while Earth Wildkin endure heavy blows and shatter Fire and Flying attackers. Normal Wildkin rely on pure grit, speed, and versatile physical techniques.",
+			"Chapter II — Natural Leans & Instincts\n\nNo two Wildkin of the same species grow identically. Each creature carries a subtle Natural Lean — such as Fierce, Sturdy, Swift, or Spirited — shifting its strengths in battle, alongside an innate Bond Instinct that awakens as your bond deepens.",
+			"Take care to inspect your partners in your Wildkin roster. Reordering their move list, holding berries or cooked meals for auto-healing, and matching elemental types can turn even an uphill fight around.",
+			"Chapter III — Rare & Elite Sightings\n\nWhile common woodland Wildkin roam freely across the starter meadows, sharp-eyed travelers occasionally spot elusive species like the solitary Pyrofox, the heavy-armored Pebblite, or the mysterious Morphkin hidden in quiet pockets.",
+			"Rarest of all are Elite Wildkin — sighted perhaps once in five thousand encounters. Marked by distinct radiant forms, heightened vitality, and a signature Level 50 art no ordinary kin can learn, an Elite partner is the pride of any Wayfarer's lifelong journey."
+		],
+	},
+	"parents_letter": {
+		"id": "parents_letter",
+		"title": "Mom & Dad's Sealed Letter",
+		"author": "Your Parents",
+		"category": "Personal Keepsake",
+		"cover_col": Color(0.50, 0.30, 0.16),
+		"pages": [
+			"To our dearest child,\n\nIf Clara has finally handed you the key to your desk, then you and Kael have reached your eighteenth year — and we wish more than anything in Solara that we could stand beside you at the Waystone today.",
+			"Leaving you when you were small was the hardest choice we ever made. Something ancient began shifting beyond the far northern Waystones, and we had to follow the trail before it reached Sunmeadow. We trusted Clara and Harlan with our whole hearts to raise you and Kael as brothers.",
+			"Inside this drawer we left you our Heirloom Wayfarer Crystal. Unlike standard guild crystals, it has walked with our family for two generations. Raise it with a steady hand and a kind heart, and Wildkin across Solara will answer its chime.",
+			"Grow strong in Sunmeadow first — learn the craft of the woods, the rivers, and the hearth, and watch out for Kael as he watches out for you. Follow the Waystones north when the frontier opens. We are still out here, and we will find our way back together.\n\n— With all our love, Mom & Dad"
+		],
+	},
+}
+
+func unlock_book(book_id: String) -> bool:
+	if not BOOKS_DB.has(book_id):
+		return false
+	if not (book_id in obtained_books):
+		obtained_books.append(book_id)
+		save_game()
+		state_changed.emit()
+		return true
+	return false
+
+func get_chest_slot_count() -> int:
+	var n := 0
+	for k in storage_chest.keys():
+		if int(storage_chest[k]) > 0:
+			n += 1
+	return n
+
+func deposit_to_chest(item_id: String, qty: int = 1) -> Dictionary:
+	var have := get_item_qty(item_id)
+	if have <= 0 or qty <= 0:
+		return {"ok": false, "msg": "None in your bag."}
+	if str(ITEMS_DB.get(item_id, {}).get("kind", "")) == "quest":
+		return {"ok": false, "msg": "Important quest & story keepsakes stay safely in your Bag."}
+	var existing := int(storage_chest.get(item_id, 0))
+	if existing <= 0 and get_chest_slot_count() >= STORAGE_CHEST_MAX_SLOTS:
+		return {"ok": false, "msg": "Your bedroom chest is full (%d / %d slots)!" % [STORAGE_CHEST_MAX_SLOTS, STORAGE_CHEST_MAX_SLOTS]}
+	var move_q := mini(have, qty)
+	# If depositing the last copy of an active or belted tool, cleanly stow/unassign it first!
+	if move_q >= have:
+		if active_tool_id == item_id:
+			active_tool_id = ""
+		for i in range(tool_belt.size()):
+			if tool_belt[i] == item_id:
+				tool_belt[i] = ""
+	consume_item(item_id, move_q)
+	storage_chest[item_id] = existing + move_q
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "qty": move_q}
+
+func withdraw_from_chest(item_id: String, qty: int = 1) -> Dictionary:
+	var have := int(storage_chest.get(item_id, 0))
+	if have <= 0 or qty <= 0:
+		return {"ok": false, "msg": "None in your chest."}
+	var move_q := mini(have, qty)
+	var rem := have - move_q
+	if rem <= 0:
+		storage_chest.erase(item_id)
+	else:
+		storage_chest[item_id] = rem
+	add_item(item_id, move_q)
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "qty": move_q}
+
 func save_game() -> void:
 	if suppress_saving or not _save_session_initialized:
 		return
@@ -7023,6 +7137,8 @@ func save_game() -> void:
 		"active_traps": active_traps,
 		"hunting_records": hunting_records,
 		"trap_uid_seq": _trap_uid_seq,
+		"storage_chest": storage_chest,
+		"obtained_books": obtained_books,
 		"flags": flags,
 	}
 	var json_str := JSON.stringify(data, "\t")
@@ -7147,6 +7263,13 @@ func load_game() -> bool:
 				active_traps.append(tr_d)
 	hunting_records = d["hunting_records"] if typeof(d.get("hunting_records", null)) == TYPE_DICTIONARY else {}
 	_trap_uid_seq = maxi(1, int(d.get("trap_uid_seq", 1)))
+	storage_chest = d["storage_chest"] if typeof(d.get("storage_chest", null)) == TYPE_DICTIONARY else {}
+	obtained_books.clear()
+	if typeof(d.get("obtained_books", null)) == TYPE_ARRAY:
+		for bk in d["obtained_books"]:
+			var bks := str(bk)
+			if BOOKS_DB.has(bks) and not (bks in obtained_books):
+				obtained_books.append(bks)
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))

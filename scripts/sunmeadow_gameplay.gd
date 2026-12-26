@@ -557,13 +557,18 @@ func _can_pass_zone_gate(gate_info: Dictionary) -> bool:
 		AudioManager.blip()
 		return false
 	if bool(gate_info.get("preview_only", false)):
-		var ptitle := str(gate_info.get("preview_title", "Onward Frontier Gatehouse"))
-		var plines_raw: Array = gate_info.get("preview_lines", ["The road beyond this gatehouse leads deeper into Solara's unexplored frontier."])
-		var plines: Array[String] = []
-		for ln in plines_raw:
-			plines.append(str(ln))
+		var todo_hints: Array[String] = []
+		if not bool(GameState.flags.get("home_desk_claimed", false)):
+			todo_hints.append("Visit Clara & Harlan at your Family Home in Sunmeadow and check your upstairs desk for your parents' letter & Heirloom Crystal")
+		if not bool(GameState.skills.get("woodcutting", {}).get("unlocked", false)):
+			todo_hints.append("Learn Woodcutting from Old Garrick on Willowmist Riverway")
+		if not bool(GameState.skills.get("hunting", {}).get("unlocked", false)):
+			todo_hints.append("Learn Hunting from Huntsman Dain at the NE Hunters' Camp in Whispering Timberland")
+		var msg1 := "There's still unfinished business in the Sunmeadow region before heading deeper into Solara's outer frontier!"
+		var msg2 := ("Still waiting in Sunmeadow: " + " • ".join(todo_hints) + ".") if not todo_hints.is_empty() else "The outer frontier road beyond Solara's three starter routes is sealed while Guild scouts survey the sky fracture."
 		if hud != null:
-			hud.open_dialogue(ptitle, plines)
+			hud.open_dialogue("Unfinished Business in Sunmeadow", [msg1, msg2])
+		AudioManager.blip()
 		return false
 	return true
 
@@ -5072,6 +5077,88 @@ func _update_player_fishing_rig(t: float) -> void:
 		prev_pt = pt
 	_player_line_mesh.surface_end()
 
+var _fish_shimmer_tex: Texture2D = null
+
+func _get_fish_shimmer_tex() -> Texture2D:
+	if _fish_shimmer_tex != null:
+		return _fish_shimmer_tex
+	var sz := 96
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := Vector2(sz * 0.5, sz * 0.5)
+	for y in range(sz):
+		for x in range(sz):
+			var p := Vector2(x, y) - c
+			var r := p.length() / (sz * 0.5)
+			if r >= 1.0:
+				continue
+			var ang := atan2(p.y, p.x)
+			# Soft organic wavy water-disturbance ripples (broken wispy arcs, never solid bullseye rings!)
+			var wave := sin(r * 16.0 + sin(ang * 3.0) * 1.4) * 0.5 + 0.5
+			var arc_break := clampf(sin(ang * 2.0 + r * 5.0) * 0.55 + 0.55, 0.0, 1.0)
+			var falloff := smoothstep(1.0, 0.25, r) * smoothstep(0.0, 0.16, r)
+			var foam := pow(wave, 3.0) * arc_break * falloff * 0.42
+			# Gentle central water-glint glow
+			var glint := exp(-r * r * 7.5) * 0.18
+			var a := clampf(foam + glint, 0.0, 0.52)
+			img.set_pixel(x, y, Color(0.84, 0.96, 1.0, a))
+	_fish_shimmer_tex = ImageTexture.create_from_image(img)
+	return _fish_shimmer_tex
+
+func _create_natural_fishing_spot_vfx(spot_root: Node3D) -> Dictionary:
+	# 1. Subtle organic water-disturbance shimmer (soft wispy caustic ripples — ZERO thick cartoon white circles!)
+	var shimmer1 := MeshInstance3D.new()
+	var q1 := QuadMesh.new(); q1.size = Vector2(1.55, 1.25)
+	shimmer1.mesh = q1
+	shimmer1.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	shimmer1.position = Vector3(0.0, 0.025, 0.0)
+	var sm1 := StandardMaterial3D.new()
+	sm1.albedo_texture = _get_fish_shimmer_tex()
+	sm1.albedo_color = Color(0.88, 0.98, 1.0, 0.55)
+	sm1.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm1.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm1.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	shimmer1.material_override = sm1
+	shimmer1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spot_root.add_child(shimmer1)
+
+	var shimmer2 := MeshInstance3D.new()
+	shimmer2.mesh = q1
+	shimmer2.rotation_degrees = Vector3(-90.0, 62.0, 0.0)
+	shimmer2.position = Vector3(0.08, 0.032, -0.05)
+	var sm2 := sm1.duplicate() as StandardMaterial3D
+	shimmer2.material_override = sm2
+	shimmer2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spot_root.add_child(shimmer2)
+
+	# 2. Natural rising water bubbles popping gently on the surface!
+	var bubbles := CPUParticles3D.new()
+	bubbles.amount = 14
+	bubbles.lifetime = 1.35
+	bubbles.preprocess = 0.6
+	bubbles.randomness = 0.45
+	bubbles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	bubbles.emission_sphere_radius = 0.52
+	bubbles.direction = Vector3(0.0, 1.0, 0.0)
+	bubbles.spread = 22.0
+	bubbles.initial_velocity_min = 0.22
+	bubbles.initial_velocity_max = 0.48
+	bubbles.gravity = Vector3(0.0, -0.35, 0.0)
+	bubbles.scale_amount_min = 0.55
+	bubbles.scale_amount_max = 1.25
+	var bm := SphereMesh.new(); bm.radius = 0.048; bm.height = 0.096; bm.radial_segments = 10; bm.rings = 6
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.90, 0.98, 1.0, 0.78)
+	bmat.emission_enabled = true; bmat.emission = Color(0.72, 0.94, 1.0); bmat.emission_energy_multiplier = 0.40
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.material = bmat
+	bubbles.mesh = bm
+	bubbles.position = Vector3(0.0, 0.02, 0.0)
+	spot_root.add_child(bubbles)
+
+	return {"ring1": shimmer1, "ring2": shimmer2, "splash": bubbles}
+
 func _init_dynamic_fishing_spots() -> void:
 	_dynamic_fish_spots.clear()
 	var spots_root := Node3D.new()
@@ -5080,14 +5167,14 @@ func _init_dynamic_fishing_spots() -> void:
 
 	# 8 scenic candidate spots spanning Sunmeadow River (3-5 active at once, each stays 5-10 minutes!)
 	var candidates: Array[Dictionary] = [
-		{"id": "fish_west_bend",     "label": "Rippling Fishing Spot (West Bend)",        "x": -23.5, "side": "north"},
-		{"id": "fish_barnaby_reach", "label": "Rippling Fishing Spot (Barnaby's Bend)",   "x": -16.8, "side": "north"},
-		{"id": "fish_waystone_w",    "label": "Rippling Fishing Spot (Waystone West)",    "x": -5.6,  "side": "north"},
-		{"id": "fish_waystone_bend", "label": "Rippling Fishing Spot (Waystone Bend)",    "x": -1.0,  "side": "north"},
-		{"id": "fish_waystone_e",    "label": "Rippling Fishing Spot (Waystone East)",    "x": 5.4,   "side": "north"},
-		{"id": "fish_south_meadow",  "label": "Rippling Fishing Spot (South Farm Shore)", "x": -3.8,  "side": "south"},
-		{"id": "fish_east_creek",    "label": "Rippling Fishing Spot (East Bridge Bank)", "x": 17.5,  "side": "north"},
-		{"id": "fish_far_east",      "label": "Rippling Fishing Spot (East Shallows)",    "x": 24.5,  "side": "north"},
+		{"id": "fish_west_bend",     "label": "Bubbling Fishing Spot (West Bend)",        "x": -23.5, "side": "north"},
+		{"id": "fish_barnaby_reach", "label": "Bubbling Fishing Spot (Barnaby's Bend)",   "x": -16.8, "side": "north"},
+		{"id": "fish_waystone_w",    "label": "Bubbling Fishing Spot (Waystone West)",    "x": -5.6,  "side": "north"},
+		{"id": "fish_waystone_bend", "label": "Bubbling Fishing Spot (Waystone Bend)",    "x": -1.0,  "side": "north"},
+		{"id": "fish_waystone_e",    "label": "Bubbling Fishing Spot (Waystone East)",    "x": 5.4,   "side": "north"},
+		{"id": "fish_south_meadow",  "label": "Bubbling Fishing Spot (South Farm Shore)", "x": -3.8,  "side": "south"},
+		{"id": "fish_east_creek",    "label": "Bubbling Fishing Spot (East Bridge Bank)", "x": 17.5,  "side": "north"},
+		{"id": "fish_far_east",      "label": "Bubbling Fishing Spot (East Shallows)",    "x": 24.5,  "side": "north"},
 	]
 
 	for i in range(candidates.size()):
@@ -5103,50 +5190,7 @@ func _init_dynamic_fishing_spots() -> void:
 		spot_root.position = Vector3(wx, -0.52, wz)
 		spots_root.add_child(spot_root)
 
-		# Two phased translucent expanding water ripple rings (unmistakable natural schooling fish cues!)
-		var ring1 := MeshInstance3D.new()
-		var t1 := TorusMesh.new(); t1.inner_radius = 0.28; t1.outer_radius = 0.36; t1.rings = 28; t1.ring_segments = 8
-		ring1.mesh = t1
-		var m1 := StandardMaterial3D.new()
-		m1.albedo_color = Color(0.88, 0.97, 1.0, 0.72)
-		m1.emission_enabled = true; m1.emission = Color(0.62, 0.88, 1.0); m1.emission_energy_multiplier = 0.45
-		m1.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m1.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ring1.material_override = m1
-		ring1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		spot_root.add_child(ring1)
-
-		var ring2 := MeshInstance3D.new()
-		ring2.mesh = t1
-		var m2 := m1.duplicate() as StandardMaterial3D
-		ring2.material_override = m2
-		ring2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		spot_root.add_child(ring2)
-
-		# Shimmering tiny water splashes / silver fish-fin glints rising gently from the ripples!
-		var splash := CPUParticles3D.new()
-		splash.amount = 6
-		splash.lifetime = 0.85
-		splash.preprocess = 0.3
-		splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-		splash.emission_ring_radius = 0.42
-		splash.emission_ring_inner_radius = 0.08
-		splash.emission_ring_height = 0.04
-		splash.direction = Vector3(0.0, 1.0, 0.0)
-		splash.spread = 32.0
-		splash.initial_velocity_min = 0.65
-		splash.initial_velocity_max = 1.25
-		splash.gravity = Vector3(0.0, -3.4, 0.0)
-		var sm := SphereMesh.new(); sm.radius = 0.055; sm.height = 0.09
-		var smat := StandardMaterial3D.new()
-		smat.albedo_color = Color(0.92, 0.98, 1.0, 0.85)
-		smat.emission_enabled = true; smat.emission = Color(0.75, 0.94, 1.0); smat.emission_energy_multiplier = 0.55
-		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		sm.material = smat
-		splash.mesh = sm
-		splash.position = Vector3(0.0, 0.05, 0.0)
-		spot_root.add_child(splash)
+		var vfx := _create_natural_fishing_spot_vfx(spot_root)
 
 		var inter := {
 			"kind": "fishing",
@@ -5163,9 +5207,9 @@ func _init_dynamic_fishing_spots() -> void:
 		_dynamic_fish_spots.append({
 			"id": str(c["id"]),
 			"root": spot_root,
-			"ring1": ring1,
-			"ring2": ring2,
-			"splash": splash,
+			"ring1": vfx["ring1"],
+			"ring2": vfx["ring2"],
+			"splash": vfx["splash"],
 			"interactable": inter,
 			"active": false,
 			"time_left": 0.0,
@@ -5209,16 +5253,18 @@ func _update_dynamic_fishing_spots(delta: float, t: float) -> void:
 						if hud != null and hud.has_method("show_overhead_note"):
 							hud.show_overhead_note("Fish school moved", Color(0.66, 0.90, 1.0))
 					continue
-			# Animate twin phased concentric water ripples smoothly across the river surface!
+			# Subtle natural water shimmer & organic drift beneath the rising fishing bubbles!
 			var off: float = float(sp["phase_offset"])
-			var p1 := fposmod(t * 0.52 + off, 1.0)
-			var p2 := fposmod(t * 0.52 + off + 0.5, 1.0)
+			var p1 := fposmod(t * 0.36 + off, 1.0)
+			var p2 := fposmod(t * 0.36 + off + 0.5, 1.0)
 			var r1: MeshInstance3D = sp["ring1"]
 			var r2: MeshInstance3D = sp["ring2"]
-			r1.scale = Vector3(0.45 + p1 * 2.35, 0.04, 0.45 + p1 * 2.35)
-			r2.scale = Vector3(0.45 + p2 * 2.35, 0.04, 0.45 + p2 * 2.35)
-			(r1.material_override as StandardMaterial3D).albedo_color.a = sin(p1 * PI) * 0.72
-			(r2.material_override as StandardMaterial3D).albedo_color.a = sin(p2 * PI) * 0.72
+			r1.scale = Vector3(0.68 + p1 * 0.52, 0.68 + p1 * 0.52, 1.0)
+			r2.scale = Vector3(0.62 + p2 * 0.56, 0.62 + p2 * 0.56, 1.0)
+			r1.rotation_degrees.y = sin(t * 0.55 + off * 6.0) * 18.0
+			r2.rotation_degrees.y = 62.0 + cos(t * 0.48 + off * 6.0) * 20.0
+			(r1.material_override as StandardMaterial3D).albedo_color.a = sin(p1 * PI) * 0.52
+			(r2.material_override as StandardMaterial3D).albedo_color.a = sin(p2 * PI) * 0.46
 
 	# Maintain 3-5 active rippling spots organically across the river (each lasts 5-10 minutes!)
 	if active_count < 4:
@@ -5338,7 +5384,7 @@ func _on_wild_grass_encounter() -> void:
 		if use_incense:
 			var sp_id := str(entry["id"])
 			var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
-			if str(sp_meta.get("type", "")) == "Ember" or str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]:
+			if str(sp_meta.get("type", "")) in ["Fire", "Ember"] or str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]:
 				ew = int(round(float(ew) * 2.4))
 		total_w += ew
 	var roll: int = randi() % maxi(1, total_w)
@@ -5349,7 +5395,7 @@ func _on_wild_grass_encounter() -> void:
 		if use_incense:
 			var sp_id := str(entry["id"])
 			var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
-			if str(sp_meta.get("type", "")) == "Ember" or str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]:
+			if str(sp_meta.get("type", "")) in ["Fire", "Ember"] or str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]:
 				ew = int(round(float(ew) * 2.4))
 		acc += ew
 		if roll < acc:
@@ -7875,7 +7921,7 @@ func _start_harvesting_node(node_id: String) -> void:
 		return
 
 	if not GameState.has_any_harvesting_sickle():
-		hud.show_toast("You don't have a Harvesting Sickle yet! Visit Herbalist Bram at the Sunmeadow Market Herb Stall to learn Harvesting.")
+		hud.show_toast("You don't have a Harvesting Sickle yet! Visit Herbalist Fern inside Herbalist Fern's Cottage in Sunmeadow Village to learn Harvesting.")
 		return
 
 	var h_lvl := int(GameState.skills["harvesting"]["level"])

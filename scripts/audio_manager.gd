@@ -35,7 +35,22 @@ var _overworld_track_memory: String = "village"
 var cutscene_active: bool = false
 var _noise_seed: int = 48271
 
+const AUDIO_CFG_PATH := "user://audio_settings.cfg"
+
+func _load_audio_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(AUDIO_CFG_PATH) == OK:
+		music_enabled = bool(cfg.get_value("audio", "music_enabled", true))
+		sfx_enabled = bool(cfg.get_value("audio", "sfx_enabled", true))
+
+func _save_audio_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "music_enabled", music_enabled)
+	cfg.set_value("audio", "sfx_enabled", sfx_enabled)
+	cfg.save(AUDIO_CFG_PATH)
+
 func _ready() -> void:
+	_load_audio_settings()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_bgm_player = AudioStreamPlayer.new()
 	_bgm_player.name = "BGMPlayer"
@@ -74,6 +89,7 @@ func _ready() -> void:
 # ==============================================================================
 func toggle_music() -> bool:
 	music_enabled = not music_enabled
+	_save_audio_settings()
 	if not music_enabled:
 		if _bgm_player:
 			_bgm_player.stop()
@@ -85,6 +101,7 @@ func toggle_music() -> bool:
 
 func toggle_sfx() -> bool:
 	sfx_enabled = not sfx_enabled
+	_save_audio_settings()
 	if not sfx_enabled:
 		if _rain_player != null:
 			_rain_player.stop()

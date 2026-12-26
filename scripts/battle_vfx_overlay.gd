@@ -179,29 +179,29 @@ static func resolve_move_vfx(move_name: String, move_type: String, explicit_vfx:
 	if "drain" in n or "leech" in n or "siphon" in n or "sap" in n:
 		return "drain"
 	match move_type:
-		"Ember": return "burst"
-		"Tide": return "wave"
-		"Verdant": return "leaf"
+		"Fire", "Ember": return "burst"
+		"Water", "Tide": return "wave"
+		"Grass", "Verdant": return "leaf"
 		"Aether": return "beam"
-		"Gale": return "gust"
+		"Flying", "Gale": return "gust"
 		"Volt": return "spark"
 		"Frost": return "frost"
-		"Stone": return "rock"
+		"Earth", "Stone": return "rock"
 		"Shadow": return "shadow"
 		_: return "impact"
 
 static func element_color(move_type: String) -> Color:
 	match move_type:
-		"Ember": return Color(1.0, 0.45, 0.16)
-		"Tide": return Color(0.24, 0.78, 1.0)
-		"Verdant": return Color(0.28, 0.88, 0.44)
+		"Fire", "Ember": return Color(1.0, 0.45, 0.16)
+		"Water", "Tide": return Color(0.24, 0.78, 1.0)
+		"Grass", "Verdant": return Color(0.28, 0.88, 0.44)
 		"Aether": return Color(0.76, 0.56, 1.0)
-		"Gale": return Color(0.58, 0.94, 0.88)
+		"Flying", "Gale": return Color(0.58, 0.94, 0.88)
 		"Volt": return Color(1.0, 0.88, 0.24)
 		"Frost": return Color(0.68, 0.94, 1.0)
-		"Stone": return Color(0.84, 0.66, 0.42)
+		"Earth", "Stone": return Color(0.84, 0.66, 0.42)
 		"Shadow": return Color(0.64, 0.34, 0.92)
-		"Feral": return Color(0.88, 0.78, 0.58)
+		"Normal", "Feral": return Color(0.88, 0.78, 0.58)
 		_: return Color(0.94, 0.86, 0.66)
 
 func play_move(vfx_type: String, move_type: String, from_pos: Vector2, to_pos: Vector2, supercharged: bool = false, duration: float = 0.62) -> void:
@@ -224,7 +224,7 @@ func play_move(vfx_type: String, move_type: String, from_pos: Vector2, to_pos: V
 		_screen_flash_col = col
 		_screen_flash_t = 0.0
 		_screen_flash_dur = 0.52
-	elif move_type != "Feral":
+	elif move_type != "Normal" and move_type != "Feral":
 		_screen_flash_col = col
 		_screen_flash_t = 0.0
 		_screen_flash_dur = 0.26
@@ -273,11 +273,11 @@ func trigger_impact_burst(pos: Vector2, move_type: String, vfx_type: String, is_
 		_glow_layer.queue_redraw()
 
 func _particle_kind_for(vfx_type: String, move_type: String) -> String:
-	if vfx_type in ["burst", "cinder_wisp", "ember_bite", "ember_dash", "eruption", "supernova", "meteor", "inferno_vortex", "overdrive"] or move_type == "Ember":
+	if vfx_type in ["burst", "cinder_wisp", "ember_bite", "ember_dash", "eruption", "supernova", "meteor", "inferno_vortex", "overdrive"] or move_type in ["Fire", "Ember"]:
 		return "flame"
-	if vfx_type in ["wave", "aqua_jet", "vortex", "maelstrom", "tsunami", "dew_trail", "tide_barrier"] or move_type == "Tide":
+	if vfx_type in ["wave", "aqua_jet", "vortex", "maelstrom", "tsunami", "dew_trail", "tide_barrier"] or move_type in ["Water", "Tide"]:
 		return "drop"
-	if vfx_type in ["leaf", "thorn_barrage", "worldbloom", "root_ward", "root_snare", "pollen_drift", "spore", "lullaby"] or move_type == "Verdant":
+	if vfx_type in ["leaf", "thorn_barrage", "worldbloom", "root_ward", "root_snare", "pollen_drift", "spore", "lullaby"] or move_type in ["Grass", "Verdant"]:
 		return "leaf"
 	if vfx_type in ["slash", "crystal_snap", "gale_cutter", "sky_plunge"]:
 		return "slash"
@@ -364,7 +364,7 @@ func _process(delta: float) -> void:
 			if p >= 0.44 and not bool(fx.get("impact_spawned", false)):
 				fx["impact_spawned"] = true
 				var dest: Vector2 = fx["to"]
-				var mtype := str(fx.get("move_type", "Feral"))
+				var mtype := str(fx.get("move_type", "Normal"))
 				var vtype := str(fx.get("vfx", "impact"))
 				if vtype != "prism_throw" and not (vtype in ["tackle", "pounce", "slash", "peck", "ember_dash"]):
 					trigger_impact_burst(dest, mtype, vtype, false, bool(fx.get("surge", false)))
