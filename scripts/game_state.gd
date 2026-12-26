@@ -4971,6 +4971,12 @@ func get_item_qty(item_id: String) -> int:
 func get_item_icon(item_id: String) -> Texture2D:
 	if _item_icon_cache.has(item_id):
 		return _item_icon_cache[item_id]
+	var item_art_path := "res://assets/sprites/item-%s.png" % item_id
+	if FileAccess.file_exists(ProjectSettings.globalize_path(item_art_path)):
+		var itex := load_crisp_tex(item_art_path)
+		if itex != null:
+			_item_icon_cache[item_id] = itex
+			return itex
 	if item_id == "aether_prism":
 		var ptex := load_tex("res://assets/sprites/aether-prism.png")
 		if ptex != null:

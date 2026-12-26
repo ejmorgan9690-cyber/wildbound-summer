@@ -1237,8 +1237,9 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 		"orin_cottage":
 			var img := _set_backdrop_image("res://assets/interiors/int-orin-lore-1f.jpg")
 			_add_room_perimeter_uv(0.16, 0.485, 0.86, 0.705, 0.44, 0.56, 0.08)
-			_add_wall_uv(0.19, 0.42, 0.365, 0.565)  # Back-left star-quilt bed & nightstand
-			_add_wall_uv(0.13, 0.56, 0.295, 0.705)  # Tall library bookcases & burgundy reading armchair
+			_add_wall_uv(0.195, 0.42, 0.345, 0.552) # Back-left star-quilt bed & nightstand
+			_add_wall_uv(0.12, 0.49, 0.195, 0.705)  # Tall library bookcase along left wall (leaves walkable floor right in front of shelves!)
+			_add_wall_uv(0.195, 0.615, 0.282, 0.705) # Burgundy reading armchair (clear gap between armchair & bookcase!)
 			_add_wall_uv(0.585, 0.41, 0.695, 0.515) # Scholar's celestial globe study desk & chair
 			_add_wall_uv(0.738, 0.30, 0.87, 0.615)  # Far-right oak staircase upper steps (wide-open walkable bottom landing!)
 			# Exact polygon cutout of Orin's Burgundy Armchair near wing & rolled armrest + Study Chair Backrest!
@@ -1270,17 +1271,17 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"click_radius": 1.6,
 				"speaker": "Keeper Orin", "portrait": "res://assets/sprites/npc_hd2d/npc-keeper-orin.png",
 				"lines": [
-					"Welcome to my Lore Library, %s! These shelves hold centuries of Solara's Waystone chronicles — take a seat in my reading chair anytime." % GameState.player_name,
+					"Welcome to my Lore Library, %s! These shelves hold centuries of Solara's Waystone chronicles and Wildkin studies." % GameState.player_name,
 					"Feel free to browse my tall bookcase over on the left wall! I've set out two volumes for new Wayfarers: the Chronicles of the Waystones and the Wildkin Field Compendium.",
 				],
 			})
 			player.interactables.append({
 				"kind": "orin_bookcase",
 				"label": "Browse Keeper Orin's Bookcase (2 Books)",
-				"pos_xz": _uv_to_xz(0.175, 0.49),
-				"walk_xz": _uv_to_xz(0.285, 0.57),
-				"ring_xz": _uv_to_xz(0.195, 0.53),
-				"click_radius": 2.1,
+				"pos_xz": _uv_to_xz(0.160, 0.575),
+				"walk_xz": _uv_to_xz(0.228, 0.580),
+				"ring_xz": _uv_to_xz(0.175, 0.580),
+				"click_radius": 2.2,
 			})
 			return Vector2(0.50, 0.67)
 
@@ -1829,6 +1830,8 @@ func _on_interact(target: Dictionary) -> void:
 			hud.open_shop_modal(str(target["shop_title"]), stock_arr)
 
 		"orin_bookcase":
+			if player != null and player.has_method("face_toward_xz"):
+				player.face_toward_xz(_uv_to_xz(0.140, 0.580))
 			AudioManager.confirm()
 			hud.open_bookcase_modal("Keeper Orin's Lore Bookcase", ["chronicles_of_solara", "wildkin_field_compendium"])
 

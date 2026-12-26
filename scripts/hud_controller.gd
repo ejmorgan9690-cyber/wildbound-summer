@@ -165,6 +165,12 @@ var _book_overlay: Control = null
 var _book_id: String = ""
 var _book_spread_idx: int = 0
 var _book_flipping: bool = false
+var _book_is_open: bool = false
+var _book_cover_root: Control = null
+var _book_cover_title: Label = null
+var _book_cover_author: Label = null
+var _book_cover_cat: Label = null
+var _book_open_root: Control = null
 var _book_title_lbl: Label = null
 var _book_author_lbl: Label = null
 var _book_left_lbl: Label = null
@@ -172,7 +178,10 @@ var _book_right_lbl: Label = null
 var _book_left_pg: Label = null
 var _book_right_pg: Label = null
 var _book_flip_leaf: Panel = null
-var _book_frame: PanelContainer = null
+var _book_frame: Control = null
+var _font_handwritten: Font = null
+var _font_handwritten_bold: Font = null
+var _font_antique_title: Font = null
 
 # Live Active Food Buff Pill (Top-Left below Tool Pill!)
 var _food_buff_panel: PanelContainer = null
@@ -1875,7 +1884,23 @@ func _open_window(title: String, kind: String = "", silent: bool = false, keep_f
 	_window_panel.visible = true
 	_set_modal_open(true)
 
+func _load_book_font(res_path: String) -> Font:
+	var abs_p := ProjectSettings.globalize_path(res_path)
+	if FileAccess.file_exists(abs_p):
+		var ff := FontFile.new()
+		if ff.load_dynamic_font(abs_p) == OK:
+			return ff
+	if ResourceLoader.exists(res_path):
+		var rf := load(res_path) as Font
+		if rf != null:
+			return rf
+	return null
+
 func _build_book_reader_overlay() -> void:
+	_font_antique_title = _load_book_font("res://assets/fonts/antique_serif.ttf")
+	_font_handwritten = _load_book_font("res://assets/fonts/handwritten_ink.ttf")
+	_font_handwritten_bold = _load_book_font("res://assets/fonts/handwritten_ink_bold.ttf")
+
 	_book_overlay = Control.new()
 	_book_overlay.name = "AnimatedBookReader"
 	_book_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1885,7 +1910,7 @@ func _build_book_reader_overlay() -> void:
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.03, 0.02, 0.01, 0.66)
+	dim.color = Color(0.03, 0.02, 0.01, 0.72)
 	dim.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton:
 			var mb := ev as InputEventMouseButton
@@ -1894,106 +1919,190 @@ func _build_book_reader_overlay() -> void:
 	)
 	_book_overlay.add_child(dim)
 
-	_book_frame = PanelContainer.new()
-	_book_frame.set_anchors_preset(Control.PRESET_CENTER)
-	_book_frame.offset_left = -410
-	_book_frame.offset_right = 410
-	_book_frame.offset_top = -258
-	_book_frame.offset_bottom = 258
-	var cov_sb := _make_panel_style(Color(0.26, 0.16, 0.09, 0.99), Color(0.92, 0.74, 0.34), 14, 3)
-	cov_sb.content_margin_left = 14; cov_sb.content_margin_right = 14; cov_sb.content_margin_top = 12; cov_sb.content_margin_bottom = 12
-	cov_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
-	cov_sb.shadow_size = 18
-	_book_frame.add_theme_stylebox_override("panel", cov_sb)
-	_book_overlay.add_child(_book_frame)
+	# =========================================================================
+	# STAGE 1: CLOSED HAND-PAINTED ANTIQUE LEATHER COVER (CLICK TO OPEN!)
+	# =========================================================================
+	_book_cover_root = Control.new()
+	_book_cover_root.set_anchors_preset(Control.PRESET_CENTER)
+	_book_cover_root.offset_left = -224; _book_cover_root.offset_right = 224
+	_book_cover_root.offset_top = -298; _book_cover_root.offset_bottom = 298
+	_book_cover_root.pivot_offset = Vector2(224.0, 298.0)
+	_book_cover_root.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_book_cover_root.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				_open_book_from_cover()
+	)
+	_book_overlay.add_child(_book_cover_root)
 
-	var root_v := VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 8)
-	_book_frame.add_child(root_v)
+	var cov_img := TextureRect.new()
+	cov_img.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cov_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cov_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	cov_img.texture = GameState.load_crisp_tex("res://assets/ui/book-cover-antique.png")
+	cov_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_cover_root.add_child(cov_img)
 
-	# Header bar (Book Title + Author + Close)
-	var hdr := HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", 10)
-	root_v.add_child(hdr)
+	# Embossed gold-leaf title centered cleanly inside the leather cover's upper recessed cartouche!
+	_book_cover_title = Label.new()
+	_book_cover_title.position = Vector2(106, 152)
+	_book_cover_title.size = Vector2(218, 96)
+	_book_cover_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_book_cover_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_book_cover_title.autowrap_mode = TextServer.AUTOWRAP_WORD
+	if _font_antique_title != null:
+		_book_cover_title.add_theme_font_override("font", _font_antique_title)
+		_book_cover_title.add_theme_font_size_override("font_size", 27)
+	else:
+		_book_cover_title.add_theme_font_size_override("font_size", 20)
+	_book_cover_title.add_theme_color_override("font_color", Color(0.98, 0.86, 0.50))
+	_book_cover_title.add_theme_color_override("font_shadow_color", Color(0.14, 0.07, 0.02, 0.85))
+	_book_cover_title.add_theme_constant_override("shadow_offset_x", 1)
+	_book_cover_title.add_theme_constant_override("shadow_offset_y", 2)
+	_book_cover_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_cover_root.add_child(_book_cover_title)
 
-	var hv := VBoxContainer.new()
-	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hv.add_theme_constant_override("separation", 1)
-	hdr.add_child(hv)
+	_book_cover_cat = Label.new()
+	_book_cover_cat.position = Vector2(98, 286)
+	_book_cover_cat.size = Vector2(236, 36)
+	_book_cover_cat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _font_handwritten != null:
+		_book_cover_cat.add_theme_font_override("font", _font_handwritten)
+	_book_cover_cat.add_theme_font_size_override("font_size", 14)
+	_book_cover_cat.add_theme_color_override("font_color", Color(0.94, 0.82, 0.56, 0.90))
+	_book_cover_cat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_cover_root.add_child(_book_cover_cat)
 
+	_book_cover_author = Label.new()
+	_book_cover_author.position = Vector2(92, 336)
+	_book_cover_author.size = Vector2(248, 56)
+	_book_cover_author.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_book_cover_author.autowrap_mode = TextServer.AUTOWRAP_WORD
+	if _font_handwritten_bold != null:
+		_book_cover_author.add_theme_font_override("font", _font_handwritten_bold)
+	_book_cover_author.add_theme_font_size_override("font_size", 15)
+	_book_cover_author.add_theme_color_override("font_color", Color(0.96, 0.85, 0.60))
+	_book_cover_author.add_theme_color_override("font_shadow_color", Color(0.12, 0.06, 0.02, 0.80))
+	_book_cover_author.add_theme_constant_override("shadow_offset_y", 1)
+	_book_cover_author.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_cover_root.add_child(_book_cover_author)
+
+	var open_hint := Label.new()
+	open_hint.position = Vector2(68, 468)
+	open_hint.size = Vector2(296, 34)
+	open_hint.text = "✦ Click Book Cover to Open ✦"
+	open_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _font_handwritten_bold != null:
+		open_hint.add_theme_font_override("font", _font_handwritten_bold)
+	open_hint.add_theme_font_size_override("font_size", 14)
+	open_hint.add_theme_color_override("font_color", Color(1.0, 0.90, 0.56))
+	open_hint.add_theme_color_override("font_shadow_color", Color(0.10, 0.05, 0.01, 0.90))
+	open_hint.add_theme_constant_override("shadow_offset_y", 1)
+	open_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_cover_root.add_child(open_hint)
+
+	# =========================================================================
+	# STAGE 2: OPEN HAND-PAINTED AGED PARCHMENT BOOK (HANDWRITTEN QUILL INK!)
+	# =========================================================================
+	_book_open_root = Control.new()
+	_book_open_root.set_anchors_preset(Control.PRESET_CENTER)
+	_book_open_root.offset_left = -480; _book_open_root.offset_right = 480
+	_book_open_root.offset_top = -270; _book_open_root.offset_bottom = 322
+	_book_open_root.pivot_offset = Vector2(480.0, 296.0)
+	_book_open_root.visible = false
+	_book_overlay.add_child(_book_open_root)
+	_book_frame = _book_open_root
+
+	var open_img := TextureRect.new()
+	open_img.position = Vector2(0, 14)
+	open_img.size = Vector2(960, 567)
+	open_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	open_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	open_img.texture = GameState.load_crisp_tex("res://assets/ui/book-open-parchment.png")
+	open_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_open_root.add_child(open_img)
+
+	# Discreet floating book title cleanly centered above the open book (zero overlap with top HUD bar!)
 	_book_title_lbl = Label.new()
-	_book_title_lbl.add_theme_font_size_override("font_size", 20)
-	_book_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
-	hv.add_child(_book_title_lbl)
+	_book_title_lbl.position = Vector2(180, -24)
+	_book_title_lbl.size = Vector2(600, 34)
+	_book_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _font_antique_title != null:
+		_book_title_lbl.add_theme_font_override("font", _font_antique_title)
+		_book_title_lbl.add_theme_font_size_override("font_size", 26)
+	else:
+		_book_title_lbl.add_theme_font_size_override("font_size", 19)
+	_book_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.91, 0.62))
+	_book_title_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+	_book_title_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_book_open_root.add_child(_book_title_lbl)
 
 	_book_author_lbl = Label.new()
-	_book_author_lbl.add_theme_font_size_override("font_size", 12)
-	_book_author_lbl.add_theme_color_override("font_color", Color(0.86, 0.78, 0.62))
-	hv.add_child(_book_author_lbl)
+	_book_author_lbl.visible = false
+	_book_open_root.add_child(_book_author_lbl)
 
-	var close_b := _make_btn("Close Book [Esc]", Color(0.42, 0.18, 0.14), Color(0.94, 0.72, 0.42))
-	close_b.custom_minimum_size = Vector2(138, 34)
+	var close_b := _make_btn("Close Book [Esc]", Color(0.36, 0.16, 0.10, 0.94), Color(0.92, 0.76, 0.42))
+	close_b.position = Vector2(798, -22)
+	close_b.size = Vector2(142, 32)
 	close_b.add_theme_font_size_override("font_size", 12)
 	close_b.pressed.connect(func():
 		AudioManager.confirm()
 		close_all_modals(true)
 	)
-	hdr.add_child(close_b)
+	_book_open_root.add_child(close_b)
 
-	# Open Parchment Spread Container (Click Left Page = Prev, Click Right Page = Next!)
+	# Clickable Left & Right Parchment Page Areas (placed cleanly inside the painted corner flourishes!)
 	var spread_host := Control.new()
-	spread_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spread_host.position = Vector2(96, 62)
+	spread_host.size = Vector2(768, 444)
 	spread_host.clip_contents = true
-	root_v.add_child(spread_host)
+	_book_open_root.add_child(spread_host)
 
-	var spread_h := HBoxContainer.new()
-	spread_h.set_anchors_preset(Control.PRESET_FULL_RECT)
-	spread_h.add_theme_constant_override("separation", 0)
-	spread_host.add_child(spread_h)
-
+	var page_rects: Array[Rect2] = [
+		Rect2(16, 18, 336, 412),  # Left Parchment Page (clear of corner flourishes!)
+		Rect2(416, 18, 336, 412), # Right Parchment Page (clear of corner flourishes!)
+	]
 	for side_i: int in range(2):
-		var pg_p := PanelContainer.new()
-		pg_p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pg_p.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		pg_p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var pg_sb := StyleBoxFlat.new()
-		pg_sb.bg_color = Color(0.96, 0.91, 0.79) if side_i == 0 else Color(0.95, 0.89, 0.76)
-		pg_sb.border_color = Color(0.62, 0.46, 0.24, 0.85)
-		pg_sb.border_width_top = 2; pg_sb.border_width_bottom = 2
-		pg_sb.border_width_left = 2 if side_i == 0 else 1
-		pg_sb.border_width_right = 1 if side_i == 0 else 2
-		pg_sb.corner_radius_top_left = 8 if side_i == 0 else 0
-		pg_sb.corner_radius_bottom_left = 8 if side_i == 0 else 0
-		pg_sb.corner_radius_top_right = 0 if side_i == 0 else 8
-		pg_sb.corner_radius_bottom_right = 0 if side_i == 0 else 8
-		pg_sb.content_margin_left = 24; pg_sb.content_margin_right = 24
-		pg_sb.content_margin_top = 20; pg_sb.content_margin_bottom = 16
-		pg_p.add_theme_stylebox_override("panel", pg_sb)
+		var pr: Rect2 = page_rects[side_i]
+		var pg_hit := Control.new()
+		pg_hit.position = pr.position
+		pg_hit.size = pr.size
+		pg_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var dir_step: int = -1 if side_i == 0 else 1
-		pg_p.gui_input.connect(func(ev: InputEvent):
+		pg_hit.gui_input.connect(func(ev: InputEvent):
 			if ev is InputEventMouseButton:
 				var mb := ev as InputEventMouseButton
 				if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 					_turn_book_page(dir_step)
 		)
-		spread_h.add_child(pg_p)
+		spread_host.add_child(pg_hit)
 
 		var pv := VBoxContainer.new()
+		pv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pv.add_theme_constant_override("separation", 8)
 		pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pg_p.add_child(pv)
+		pg_hit.add_child(pv)
 
 		var body_l := Label.new()
 		body_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 		body_l.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		body_l.add_theme_font_size_override("font_size", 15)
-		body_l.add_theme_color_override("font_color", Color(0.20, 0.13, 0.07))
+		if _font_handwritten != null:
+			body_l.add_theme_font_override("font", _font_handwritten)
+			body_l.add_theme_font_size_override("font_size", 16)
+		else:
+			body_l.add_theme_font_size_override("font_size", 15)
+		body_l.add_theme_constant_override("line_spacing", 4)
+		body_l.add_theme_color_override("font_color", Color(0.22, 0.14, 0.08, 0.94))
 		body_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pv.add_child(body_l)
 
 		var foot_l := Label.new()
-		foot_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if side_i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
-		foot_l.add_theme_font_size_override("font_size", 11)
-		foot_l.add_theme_color_override("font_color", Color(0.46, 0.34, 0.20))
+		foot_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if _font_handwritten != null:
+			foot_l.add_theme_font_override("font", _font_handwritten)
+		foot_l.add_theme_font_size_override("font_size", 12)
+		foot_l.add_theme_color_override("font_color", Color(0.42, 0.28, 0.16, 0.90))
 		foot_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pv.add_child(foot_l)
 
@@ -2004,35 +2113,32 @@ func _build_book_reader_overlay() -> void:
 			_book_right_lbl = body_l
 			_book_right_pg = foot_l
 
-	# Center Spine Shadow Crease
-	var spine := ColorRect.new()
-	spine.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	spine.anchor_bottom = 1.0
-	spine.offset_left = -7; spine.offset_right = 7
-	spine.color = Color(0.24, 0.15, 0.07, 0.24)
-	spine.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spread_host.add_child(spine)
-
-	# Animated Turning Page Leaf Overlay!
+	# Animated Aged-Parchment Turning Page Leaf!
 	_book_flip_leaf = Panel.new()
 	_book_flip_leaf.visible = false
 	_book_flip_leaf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var leaf_sb := StyleBoxFlat.new()
-	leaf_sb.bg_color = Color(0.97, 0.92, 0.80, 0.98)
-	leaf_sb.border_color = Color(0.58, 0.42, 0.20, 0.88)
+	leaf_sb.bg_color = Color(0.93, 0.86, 0.70, 0.96)
+	leaf_sb.border_color = Color(0.52, 0.36, 0.18, 0.80)
 	leaf_sb.border_width_left = 2; leaf_sb.border_width_right = 2
-	leaf_sb.border_width_top = 2; leaf_sb.border_width_bottom = 2
-	leaf_sb.shadow_color = Color(0.10, 0.06, 0.02, 0.45)
-	leaf_sb.shadow_size = 12
+	leaf_sb.border_width_top = 1; leaf_sb.border_width_bottom = 1
+	leaf_sb.shadow_color = Color(0.10, 0.06, 0.02, 0.42)
+	leaf_sb.shadow_size = 14
 	_book_flip_leaf.add_theme_stylebox_override("panel", leaf_sb)
 	spread_host.add_child(_book_flip_leaf)
 
 	var hint_row := Label.new()
-	hint_row.text = "◀ Click Left Page to Turn Back     •     Click Right Page to Turn Forward ▶"
+	hint_row.position = Vector2(120, 580)
+	hint_row.size = Vector2(720, 26)
+	hint_row.text = "◀ Click Left Page to Turn Back (or Close to Cover)     •     Click Right Page to Turn Forward ▶"
 	hint_row.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_row.add_theme_font_size_override("font_size", 12)
-	hint_row.add_theme_color_override("font_color", Color(0.88, 0.80, 0.62))
-	root_v.add_child(hint_row)
+	if _font_handwritten != null:
+		hint_row.add_theme_font_override("font", _font_handwritten)
+	hint_row.add_theme_font_size_override("font_size", 13)
+	hint_row.add_theme_color_override("font_color", Color(0.92, 0.84, 0.64))
+	hint_row.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	hint_row.add_theme_constant_override("shadow_offset_y", 1)
+	_book_open_root.add_child(hint_row)
 
 func open_book_reader(book_id: String, start_spread: int = 0) -> void:
 	var bdef: Dictionary = GameState.BOOKS_DB.get(book_id, {})
@@ -2043,11 +2149,66 @@ func open_book_reader(book_id: String, start_spread: int = 0) -> void:
 	_book_id = book_id
 	_book_spread_idx = maxi(0, start_spread)
 	_book_flipping = false
-	_book_title_lbl.text = str(bdef.get("title", "Solara Book"))
-	_book_author_lbl.text = "%s  —  By %s" % [str(bdef.get("category", "Lore")), str(bdef.get("author", "Unknown"))]
+	var title_s := str(bdef.get("title", "Solara Tome"))
+	var author_s := str(bdef.get("author", "Unknown"))
+	var cat_s := str(bdef.get("category", "Solara Lore"))
+	_book_title_lbl.text = "%s   —   by %s" % [title_s, author_s]
+	_book_author_lbl.text = "%s  —  By %s" % [cat_s, author_s]
+	_book_cover_title.text = title_s
+	_book_cover_cat.text = "— %s —" % cat_s
+	_book_cover_author.text = "Written by\n%s" % author_s
 	_render_book_spread()
+	# Always present the Closed Antique Leather Cover first so the player clicks to swing it open!
+	_book_is_open = false
+	_book_cover_root.visible = true
+	_book_cover_root.scale = Vector2(0.92, 0.92)
+	_book_cover_root.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	_book_open_root.visible = false
 	_book_overlay.visible = true
 	_set_modal_open(true)
+	var tw := create_tween()
+	tw.tween_property(_book_cover_root, "scale", Vector2(1.0, 1.0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_book_cover_root, "modulate:a", 1.0, 0.18)
+
+func _open_book_from_cover() -> void:
+	if _book_flipping or _book_is_open:
+		return
+	_book_flipping = true
+	AudioManager.confirm()
+	var tw := create_tween()
+	tw.tween_property(_book_cover_root, "scale:x", 0.06, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_book_cover_root, "modulate", Color(0.75, 0.68, 0.58, 0.9), 0.18)
+	tw.tween_callback(func():
+		_book_cover_root.visible = false
+		_book_is_open = true
+		_book_open_root.visible = true
+		_book_open_root.scale = Vector2(0.14, 0.96)
+		_book_open_root.modulate = Color(1.0, 1.0, 1.0, 0.75)
+	)
+	tw.tween_property(_book_open_root, "scale", Vector2(1.0, 1.0), 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_book_open_root, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.22)
+	tw.tween_callback(func():
+		_book_flipping = false
+	)
+
+func _close_book_to_cover() -> void:
+	if _book_flipping or not _book_is_open:
+		return
+	_book_flipping = true
+	AudioManager.confirm()
+	var tw := create_tween()
+	tw.tween_property(_book_open_root, "scale:x", 0.12, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		_book_open_root.visible = false
+		_book_is_open = false
+		_book_cover_root.visible = true
+		_book_cover_root.scale = Vector2(0.08, 1.0)
+		_book_cover_root.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	)
+	tw.tween_property(_book_cover_root, "scale:x", 1.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func():
+		_book_flipping = false
+	)
 
 func _render_book_spread() -> void:
 	var bdef: Dictionary = GameState.BOOKS_DB.get(_book_id, {})
@@ -2057,18 +2218,21 @@ func _render_book_spread() -> void:
 	var ri: int = li + 1
 	_book_left_lbl.text = str(pages[li]) if li < total_pgs else ""
 	_book_right_lbl.text = str(pages[ri]) if ri < total_pgs else ""
-	_book_left_pg.text = ("◀ Page %d / %d" % [li + 1, total_pgs]) if _book_spread_idx > 0 else ("Page %d / %d" % [li + 1, total_pgs])
+	_book_left_pg.text = ("◀ Page %d / %d" % [li + 1, total_pgs]) if _book_spread_idx > 0 else ("◀ Cover  •  Page %d / %d" % [li + 1, total_pgs])
 	var has_next := ((_book_spread_idx + 1) * 2 < total_pgs)
-	_book_right_pg.text = ("Page %d / %d ▶" % [ri + 1, total_pgs]) if (ri < total_pgs and has_next) else (("Page %d / %d  —  The End" % [ri + 1, total_pgs]) if ri < total_pgs else "— The End —")
+	_book_right_pg.text = ("Page %d / %d ▶" % [ri + 1, total_pgs]) if (ri < total_pgs and has_next) else (("Page %d / %d  —  Fin" % [ri + 1, total_pgs]) if ri < total_pgs else "— Fin —")
 
 func _turn_book_page(dir_step: int) -> void:
-	if _book_flipping or _book_overlay == null or not _book_overlay.visible:
+	if _book_flipping or _book_overlay == null or not _book_overlay.visible or not _book_is_open:
 		return
 	var bdef: Dictionary = GameState.BOOKS_DB.get(_book_id, {})
 	var pages: Array = bdef.get("pages", [])
 	var max_spread: int = maxi(0, (pages.size() - 1) / 2)
 	var next_sp: int = _book_spread_idx + dir_step
-	if next_sp < 0 or next_sp > max_spread:
+	if next_sp < 0:
+		_close_book_to_cover()
+		return
+	if next_sp > max_spread:
 		return
 	_book_flipping = true
 	AudioManager.confirm()
