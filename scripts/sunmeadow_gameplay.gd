@@ -2839,13 +2839,18 @@ func _register_occluder(node: Node3D, sp: Sprite3D, half_w: float, depth_z: floa
 	})
 
 func _register_all_tall_props_as_occluders() -> void:
-	# Catch any tall props, tents, cabins, cliff ridges, rock outcrops, or trees spawned by route subclasses after _ready!
-	for container_name: String in ["Buildings", "Farmlands", "VillageProps", "PerimeterCliffRidges", "WildernessBorders", "BorderCliffs", "RouteProps"]:
+	# Strictly fade ONLY Houses/Buildings/Cabins AND Outer Boundary Hillsides/Cliff Ridges (keep trees, tents, & small props solid!)
+	for container_name: String in ["Buildings", "Farmlands", "VillageProps", "PerimeterCliffRidges", "WildernessBorders", "BorderCliffs"]:
 		var root_c := get_node_or_null(container_name)
 		if root_c == null:
 			continue
 		for child in root_c.get_children():
 			if not (child is Node3D):
+				continue
+			var cn := str(child.name).to_lower()
+			var is_bldg: bool = (container_name == "Buildings") or (cn in ["carpentertimbershed", "chickencoop", "r2garrickcabin", "r2northwoodlandshack", "r2southwoodlandshack"])
+			var is_cliff: bool = (container_name == "PerimeterCliffRidges") or ("cliff" in cn) or ("gatehouse" in cn)
+			if not is_bldg and not is_cliff:
 				continue
 			var sp := child.get_node_or_null("Sprite") as Sprite3D
 			if sp == null:
@@ -2857,19 +2862,14 @@ func _register_all_tall_props_as_occluders() -> void:
 				continue
 			var w_world := float(sp.texture.get_width()) * sp.pixel_size * absf(sp.scale.x)
 			var h_world := float(sp.texture.get_height()) * sp.pixel_size * absf(sp.scale.y)
-			if h_world < 2.15 or w_world < 1.35:
-				continue
-			var cn := str(child.name).to_lower()
-			var is_bldg: bool = (container_name == "Buildings") or ("cabin" in cn) or ("house" in cn) or ("shack" in cn) or ("barn" in cn) or ("guild" in cn) or ("lab" in cn)
-			var is_cliff: bool = (container_name == "PerimeterCliffRidges") or ("cliff" in cn) or ("ridge" in cn) or ("arch" in cn) or ("rock" in cn) or ("outcrop" in cn) or ("boulder" in cn)
-			var hw := w_world * (0.62 if is_cliff else (0.44 if is_bldg else 0.40))
-			var dz := h_world * (1.48 if is_cliff else (0.88 if is_bldg else 0.80))
-			var mb := 0.35 if is_cliff else (1.95 if is_bldg else 0.70)
+			var hw := w_world * (0.62 if is_cliff else 0.44)
+			var dz := h_world * (1.48 if is_cliff else 0.85)
+			var mb := 0.35 if is_cliff else 2.05
 			var fa := 0.78 if is_cliff else 0.58
 			_register_occluder(child as Node3D, sp, hw, dz, mb, fa)
 
 func _cache_occluders_and_lamps() -> void:
-	# MMO-ready client-side see-through fade when local player walks behind ANY building, cliff ridge, tent, rock, or tall tree!
+	# Client-side see-through fade ONLY when local player walks behind Houses/Buildings or Outer Boundary Cliffs/Hillsides!
 	var b_root := get_node_or_null("Buildings")
 	if b_root:
 		for child in b_root.get_children():
@@ -2892,12 +2892,12 @@ func _cache_occluders_and_lamps() -> void:
 	if props:
 		for child in props.get_children():
 			var cname := child.name
-			if cname.begins_with("Tree") or cname.begins_with("R1_Timber") or cname.begins_with("R2_Timber") or cname.begins_with("R3_Timber") or cname.begins_with("R1_CampTent") or cname.begins_with("R2LenaCamp") or cname in ["R2NorthWoodlandShack", "R2SouthWoodlandShack", "R2GarrickCabin"]:
+			if cname in ["R2NorthWoodlandShack", "R2SouthWoodlandShack", "R2GarrickCabin"]:
 				var sp := child.get_node_or_null("Sprite") as Sprite3D
 				if sp and sp.texture:
 					var w_world := float(sp.texture.get_width()) * sp.pixel_size
 					var h_world := float(sp.texture.get_height()) * sp.pixel_size
-					_register_occluder(child as Node3D, sp, w_world * 0.40, h_world * 0.80, 0.75, 0.58)
+					_register_occluder(child as Node3D, sp, w_world * 0.44, h_world * 0.85, 1.95, 0.58)
 	call_deferred("_register_all_tall_props_as_occluders")
 
 	# Cache all 10 Market Square streetlamp lights & upgrade to HD lantern sprite + soft radial centered candle glow!
@@ -4586,7 +4586,20 @@ func _on_player_interact(target: Dictionary) -> void:
 					hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 					return
 				elif d_stg >= 3:
-					# Huntsman Dain's Daily Hunting Commissions (mirrors Old Garrick's Daily Timber Orders!)
+					# Huntsman Dain's Daily Hunting Commissions + Camp Hunter's Outfitter Shop (Bows, Arrows, Traps)!
+					var hunt_stock: Array[String] = []
+					for bt in GameState.HUNTING_BOW_TIERS:
+						if int(bt["price"]) > 0:
+							hunt_stock.append(str(bt["id"]))
+					for ar in GameState.HUNTING_ARROW_TIERS:
+						hunt_stock.append(str(ar["id"]))
+					for trp in GameState.HUNTING_TRAP_TIERS:
+						hunt_stock.append(str(trp["id"]))
+					var dain_shop_btn := {
+						"label": "Browse Hunter's Outfitter (Bows, Arrows & Traps)",
+						"color": Color(0.24, 0.34, 0.46),
+						"callback": func(): hud.open_shop_modal("Huntsman Dain's Camp Outfitter", hunt_stock),
+					}
 					var dds := GameState.get_dain_daily_status()
 					var dst := str(dds.get("state", "cooldown"))
 					var dspec: Dictionary = dds["next_spec"]
@@ -4616,6 +4629,7 @@ func _on_player_interact(target: Dictionary) -> void:
 								"color": Color(0.20, 0.46, 0.24),
 								"callback": accept_dain_cb,
 							})
+							btns.append(dain_shop_btn)
 							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
@@ -4634,6 +4648,7 @@ func _on_player_interact(target: Dictionary) -> void:
 								"color": Color(0.58, 0.36, 0.10),
 								"callback": deliver_dain_cb,
 							})
+							btns.append(dain_shop_btn)
 							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
@@ -4643,6 +4658,7 @@ func _on_player_interact(target: Dictionary) -> void:
 								"How's that hunting order coming along, %s? You've got %d of the %d %s I asked for.%s" % [GameState.player_name, mini(d_have, d_qty), d_qty, d_inm, noct_hint],
 								"Crouch with Ctrl or C to slip closer to shy game, and bring the pelts right back here once you've bagged the rest!",
 							]
+							btns.append(dain_shop_btn)
 							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
@@ -4650,8 +4666,9 @@ func _on_player_interact(target: Dictionary) -> void:
 							var rem_txt := GameState.format_cooldown_hm(int(dds.get("cooldown_s", 0)))
 							lines_arr = [
 								"Our drying racks are packed full for now thanks to you, %s! Check back in %s for my next Hunting Order (%d %s)." % [GameState.player_name, rem_txt, d_qty, d_inm],
-								"Keep stalking the meadows and northern trails — better arrows boost your odds of bagging gleaming Perfected Pelts!",
+								"Need fresh arrows, a stronger bow, or baited snares? Browse our camp outfitter gear anytime!",
 							]
+							btns.append(dain_shop_btn)
 							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
@@ -7023,13 +7040,7 @@ func _spawn_extra_timber_tree(parent: Node3D, node_name: String, species_id: Str
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(sh)
 
-	# Register for see-through occlusion when walking behind canopy
-	var w_world := float(tex.get_width()) * sp.pixel_size
-	var h_world := float(tex.get_height()) * sp.pixel_size
-	_occluders.append({
-		"node": holder, "sprite": sp,
-		"half_w": w_world * 0.34, "depth_z": h_world * 0.72, "cur_tr": 0.0,
-	})
+	# Keep trees solid (only Houses/Buildings & Outer Boundary Hillsides/Cliffs fade when walking behind them!)
 	return holder
 
 func _register_timber_tree_node(tree_id: String, holder: Node3D, sp: Sprite3D, species_id: String, stump_tex: Texture2D) -> void:
@@ -11860,7 +11871,7 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 				psp.rotation_degrees.z = 0.0
 			psp.region_rect = Rect2(float(frame_i) * cw, 0.0, cw, ch)
 
-	# 9. Forest Squirrels (Route 1): nibble acorns -> perk alert -> scamper up the Oak/Birch trunk into canopy!
+	# 9. Lively Forest Squirrels: nibble around roots -> scurry around trunks -> dash tree-to-tree -> climb up & back down!
 	for sq in _ambient_squirrels:
 		var ssp: Sprite3D = sq["sprite"]
 		if ssp == null or not is_instance_valid(ssp):
@@ -11869,22 +11880,90 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 		var txz: Vector2 = sq["tree_xz"]
 		var fxz: Vector2 = sq["forage_xz"]
 		var ph := float(sq["phase"])
-		var pdist := p_xz.distance_to(Vector2(ssp.position.x, ssp.position.z))
+		var cur2 := Vector2(ssp.position.x, ssp.position.z)
+		var pdist := p_xz.distance_to(cur2)
 		if st == "nibble":
 			ssp.visible = true
 			ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 			ssp.region_rect = Rect2(0.0, 0.0, 192.0, 160.0)
 			ssp.scale.y = 1.0 + sin(t * 7.2 + ph) * 0.025
-			if pdist < 5.2 and not p_sneak:
+			if pdist < 5.0 and not p_sneak:
 				sq["state"] = "alert"
-				sq["timer"] = 0.42
+				sq["timer"] = 0.36
+				sq["spooked"] = true
+			else:
+				sq["timer"] = float(sq.get("timer", 3.0)) - delta
+				if float(sq["timer"]) <= 0.0:
+					sq["spooked"] = false
+					var roll_act := randf()
+					if roll_act < 0.36:
+						# Scurry around the roots of the current tree to a fresh acorn patch!
+						var ang_r := randf_range(0.0, TAU)
+						var rad_r := randf_range(0.95, 2.15)
+						sq["goal_xz"] = txz + Vector2(cos(ang_r) * rad_r, sin(ang_r) * rad_r)
+						sq["state"] = "scurry_around"
+					elif roll_act < 0.72:
+						# Pick a nearby neighboring standing timber tree (5m-18m away) & scamper tree-to-tree!
+						var cand_trees: Array[Vector2] = []
+						for tv in _timber_trees.values():
+							if bool(tv.get("felled", false)):
+								continue
+							var c_xz: Vector2 = tv.get("pos_xz", Vector2.ZERO)
+							var d_tr := c_xz.distance_to(txz)
+							if d_tr >= 4.5 and d_tr <= 18.0:
+								cand_trees.append(c_xz)
+						if not cand_trees.is_empty():
+							var next_tr: Vector2 = cand_trees[randi() % cand_trees.size()]
+							sq["next_tree_xz"] = next_tr
+							var side_ang := randf_range(-1.1, 1.1) + PI * 0.5
+							sq["goal_xz"] = next_tr + Vector2(cos(side_ang) * 1.15, sin(side_ang) * 0.85)
+							sq["state"] = "dash_tree"
+						else:
+							sq["state"] = "scamper"
+					else:
+						# Spontaneously dart up the tree trunk into the branches for a bit!
+						sq["state"] = "scamper"
+		elif st == "scurry_around" or st == "dash_tree":
+			ssp.visible = true
+			var goal2: Vector2 = sq.get("goal_xz", fxz)
+			if pdist < 4.6 and not p_sneak:
+				sq["state"] = "alert"
+				sq["timer"] = 0.25
+				sq["spooked"] = true
+			else:
+				var to_g := goal2 - cur2
+				var spd := 3.6 if st == "dash_tree" else 2.25
+				var f_run := 2 if (int(floor(t * (12.0 if st == "dash_tree" else 9.0) + ph)) % 2 == 0) else 3
+				ssp.region_rect = Rect2(float(f_run) * 192.0, 0.0, 192.0, 160.0)
+				ssp.flip_h = (to_g.x < 0.0)
+				ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+				var hop_y := absf(sin(t * 14.0 + ph)) * (0.14 if st == "dash_tree" else 0.08)
+				if to_g.length() <= 0.24:
+					if st == "dash_tree":
+						var ntxz: Vector2 = sq.get("next_tree_xz", txz)
+						sq["tree_xz"] = ntxz
+						sq["forage_xz"] = goal2
+						# Half the time after reaching a new tree, dash straight up its trunk!
+						if randf() < 0.50:
+							sq["state"] = "scamper"
+						else:
+							sq["state"] = "nibble"
+							sq["timer"] = randf_range(3.2, 6.8)
+					else:
+						sq["forage_xz"] = goal2
+						sq["state"] = "nibble"
+						sq["timer"] = randf_range(2.8, 6.0)
+					ssp.position = Vector3(goal2.x, _sample_ground_y(goal2.x, goal2.y) - 0.02, goal2.y)
+				else:
+					var step := to_g.normalized() * minf(to_g.length(), spd * delta)
+					var nx := cur2.x + step.x; var nz := cur2.y + step.y
+					ssp.position = Vector3(nx, _sample_ground_y(nx, nz) - 0.02 + hop_y, nz)
 		elif st == "alert":
 			ssp.region_rect = Rect2(192.0, 0.0, 192.0, 160.0)
 			sq["timer"] = float(sq["timer"]) - delta
 			if float(sq["timer"]) <= 0.0:
 				sq["state"] = "scamper"
 		elif st == "scamper":
-			var cur2 := Vector2(ssp.position.x, ssp.position.z)
 			var to_t := txz - cur2
 			var f_run := 2 if (int(floor(t * 13.0)) % 2 == 0) else 3
 			ssp.region_rect = Rect2(float(f_run) * 192.0, 0.0, 192.0, 160.0)
@@ -11906,16 +11985,27 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 			if ch_v >= 2.85:
 				ssp.visible = false
 				sq["state"] = "hidden"
-				sq["timer"] = randf_range(12.0, 20.0)
+				sq["timer"] = randf_range(9.0, 15.0) if bool(sq.get("spooked", false)) else randf_range(3.5, 7.5)
 		elif st == "hidden":
 			ssp.visible = false
 			sq["timer"] = float(sq["timer"]) - delta
-			if float(sq["timer"]) <= 0.0 and p_xz.distance_to(fxz) > 8.5:
-				ssp.position = Vector3(fxz.x, _sample_ground_y(fxz.x, fxz.y) - 0.02, fxz.y)
-				ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-				ssp.flip_h = (txz.x < fxz.x)
+			if float(sq["timer"]) <= 0.0 and (not bool(sq.get("spooked", false)) or p_xz.distance_to(txz) > 7.5):
 				ssp.visible = true
-				sq["state"] = "nibble"
+				sq["climb_h"] = 2.75
+				sq["state"] = "climb_down"
+		elif st == "climb_down":
+			ssp.visible = true
+			var ch_d := float(sq["climb_h"]) - 3.0 * delta
+			sq["climb_h"] = ch_d
+			var f_run := 2 if (int(floor(t * 13.0)) % 2 == 0) else 3
+			ssp.region_rect = Rect2(float(f_run) * 192.0, 0.0, 192.0, 160.0)
+			ssp.rotation_degrees = Vector3(-18.0, 0.0, -72.0 if not ssp.flip_h else 72.0)
+			ssp.position = Vector3(txz.x, _sample_ground_y(txz.x, txz.y) + maxf(0.0, ch_d), txz.y + 0.18)
+			if ch_d <= 0.05:
+				var ang_out := randf_range(0.0, TAU)
+				sq["goal_xz"] = txz + Vector2(cos(ang_out) * 1.25, sin(ang_out) * 0.95)
+				ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+				sq["state"] = "scurry_around"
 
 	# 10. Sunning River Turtles (Route 2): bask peacefully (calm when sneaking!), dive plop with splash when approached fast!
 	for tur in _ambient_turtles:

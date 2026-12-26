@@ -159,6 +159,8 @@ var _cook_status_lbl: Label
 var _cook_filter_tab: String = "all"
 var _cook_mode_tab: String = "cook" # "cook" | "stoke"
 var _quest_journal_tab: String = "active" # "active" | "dailies" | "completed"
+var _skill_guide_skill: String = ""
+var _skill_guide_tab: String = ""
 
 # Live Active Food Buff Pill (Top-Left below Tool Pill!)
 var _food_buff_panel: PanelContainer = null
@@ -3326,14 +3328,32 @@ func open_skills_modal(silent: bool = false) -> void:
 	_open_window("Wildbound Skills (Lv. 1–99 Mastery)", "skills", silent)
 	if silent and _window_scroll != null:
 		_window_scroll.set_deferred("scroll_vertical", prev_scroll)
+
+	var hint_lbl := Label.new()
+	hint_lbl.text = "Click any unlocked skill card to open its Level Unlocks & Mastery Guide (just like OSRS!)."
+	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	hint_lbl.add_theme_font_size_override("font_size", 13)
+	hint_lbl.add_theme_color_override("font_color", Color(0.86, 0.80, 0.66))
+	_window_body.add_child(hint_lbl)
+
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 10)
 	_window_body.add_child(grid)
 
-	var skill_order := ["harvesting", "fishing", "woodcutting", "mining", "cooking", "kindling", "hunting"]
-	for sk_id in skill_order:
+	var lock_hints: Dictionary = {
+		"woodcutting": "Visit Old Garrick in his timber cabin on Willowmist Riverway to unlock.",
+		"hunting": "Visit Huntsman Dain at the NE Hunters' Camp in Whispering Timberland.",
+		"fishing": "Speak with Angler Barnaby along Sunmeadow's West Riverbank to unlock.",
+		"harvesting": "Complete the Sunmeadow foraging mentor quest to unlock.",
+		"mining": "Complete the starter quarry mentor quest in the foothills to unlock.",
+		"cooking": "Complete the campfire cooking introduction in Sunmeadow to unlock.",
+		"kindling": "Complete the hearth-lighting introduction in Sunmeadow to unlock.",
+	}
+
+	var skill_order: Array[String] = ["harvesting", "fishing", "woodcutting", "mining", "cooking", "kindling", "hunting"]
+	for sk_id: String in skill_order:
 		if not GameState.skills.has(sk_id):
 			continue
 		var sk: Dictionary = GameState.skills[sk_id]
@@ -3345,61 +3365,610 @@ func open_skills_modal(silent: bool = false) -> void:
 
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var normal_sb := _make_panel_style(Color(0.22, 0.18, 0.13), Color(0.84, 0.68, 0.34), 10, 2)
+		var hover_sb := _make_panel_style(Color(0.29, 0.23, 0.15), Color(1.0, 0.88, 0.46), 10, 2)
+		normal_sb.content_margin_left = 12; normal_sb.content_margin_right = 12; normal_sb.content_margin_top = 10; normal_sb.content_margin_bottom = 10
+		hover_sb.content_margin_left = 12; hover_sb.content_margin_right = 12; hover_sb.content_margin_top = 10; hover_sb.content_margin_bottom = 10
 		if is_unlocked:
-			card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.13), Color(0.84, 0.68, 0.34), 10, 2))
+			card.add_theme_stylebox_override("panel", normal_sb)
+			card.mouse_filter = Control.MOUSE_FILTER_STOP
+			card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			var target_sk: String = sk_id
+			card.mouse_entered.connect(func(): card.add_theme_stylebox_override("panel", hover_sb))
+			card.mouse_exited.connect(func(): card.add_theme_stylebox_override("panel", normal_sb))
+			card.gui_input.connect(func(ev: InputEvent):
+				if ev is InputEventMouseButton:
+					var mb := ev as InputEventMouseButton
+					if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+						AudioManager.confirm()
+						open_skill_guide_modal(target_sk)
+			)
 		else:
-			card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.15, 0.13, 0.11, 0.86), Color(0.42, 0.36, 0.26), 10, 1))
+			var lock_sb := _make_panel_style(Color(0.15, 0.13, 0.11, 0.86), Color(0.42, 0.36, 0.26), 10, 1)
+			lock_sb.content_margin_left = 12; lock_sb.content_margin_right = 12; lock_sb.content_margin_top = 10; lock_sb.content_margin_bottom = 10
+			card.add_theme_stylebox_override("panel", lock_sb)
 		grid.add_child(card)
 		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 5)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(v)
 
+		var hdr := HBoxContainer.new()
+		hdr.add_theme_constant_override("separation", 8)
+		hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(hdr)
+
+		var ic_tex := _get_skill_icon(sk_id)
+		if ic_tex != null:
+			var ic := TextureRect.new()
+			ic.texture = ic_tex
+			ic.custom_minimum_size = Vector2(24, 24)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.modulate = Color.WHITE if is_unlocked else Color(0.55, 0.52, 0.48, 0.72)
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hdr.add_child(ic)
+
 		var l1 := Label.new()
+		l1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if is_unlocked:
-			l1.text = "%s   Lv. %d / 99" % [sk["name"], lvl]
+			l1.text = "%s   Lv. %d / 99" % [str(sk["name"]), lvl]
 			l1.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45))
 		else:
-			l1.text = "%s   (Locked)" % sk["name"]
+			l1.text = "%s   (Locked)" % str(sk["name"])
 			l1.add_theme_color_override("font_color", Color(0.66, 0.60, 0.50))
-		l1.add_theme_font_size_override("font_size", 17)
-		v.add_child(l1)
+		l1.add_theme_font_size_override("font_size", 16)
+		hdr.add_child(l1)
 
 		if is_unlocked:
+			var guide_cue := Label.new()
+			guide_cue.text = "Guide ▸"
+			guide_cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			guide_cue.add_theme_font_size_override("font_size", 12)
+			guide_cue.add_theme_color_override("font_color", Color(0.66, 0.94, 0.62))
+			hdr.add_child(guide_cue)
+
 			var bar := ProgressBar.new()
 			bar.min_value = 0.0
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			if lvl >= 99:
 				bar.max_value = 100.0
 				bar.value = 100.0
 			else:
 				bar.max_value = maxf(1.0, float(next_xp - cur_base))
 				bar.value = float(xp - cur_base)
-			bar.custom_minimum_size = Vector2(0, 16)
+			bar.custom_minimum_size = Vector2(0, 14)
 			_style_bar(bar, Color(0.96, 0.78, 0.22) if lvl >= 99 else Color(0.90, 0.68, 0.18))
 			v.add_child(bar)
 
 			var l2 := Label.new()
-			l2.text = ("XP: %d  •  ★ MAX LEVEL (99)" % xp) if lvl >= 99 else ("XP: %d  (Next Lv: %d XP)" % [xp, maxi(0, next_xp - xp)])
+			l2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			l2.text = ("XP: %d  •  ★ MAX LEVEL (99)" % xp) if lvl >= 99 else ("XP: %d  •  Next Lv: %d XP" % [xp, maxi(0, next_xp - xp)])
 			l2.add_theme_font_size_override("font_size", 12)
+			l2.add_theme_color_override("font_color", Color(0.90, 0.86, 0.76))
 			v.add_child(l2)
 		else:
 			var lock_l := Label.new()
-			lock_l.text = "Complete a starter mentor quest in the Sunmeadow region to unlock."
+			lock_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lock_l.text = str(lock_hints.get(sk_id, "Complete a starter mentor quest in the Sunmeadow region to unlock."))
 			lock_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 			lock_l.add_theme_font_size_override("font_size", 12)
-			lock_l.add_theme_color_override("font_color", Color(0.62, 0.56, 0.46))
+			lock_l.add_theme_color_override("font_color", Color(0.64, 0.58, 0.48))
 			v.add_child(lock_l)
 
-	# Show upcoming locked skills (4 remaining out of the 10-skill launch roadmap)
-	var upcoming := ["Hunting", "Crafting", "Alchemy", "Taming"]
-	for uname in upcoming:
+	# Show upcoming locked skills (3 remaining out of the 10-skill launch roadmap)
+	var upcoming: Array[String] = ["Crafting", "Alchemy", "Taming"]
+	for uname: String in upcoming:
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.12, 0.10, 0.7), Color(0.38, 0.32, 0.24), 10, 1))
+		var up_sb := _make_panel_style(Color(0.14, 0.12, 0.10, 0.72), Color(0.38, 0.32, 0.24), 10, 1)
+		up_sb.content_margin_left = 12; up_sb.content_margin_right = 12; up_sb.content_margin_top = 10; up_sb.content_margin_bottom = 10
+		card.add_theme_stylebox_override("panel", up_sb)
 		grid.add_child(card)
 		var l := Label.new()
 		l.text = "%s   (Coming Soon)" % uname
 		l.add_theme_font_size_override("font_size", 14)
 		l.add_theme_color_override("font_color", Color(0.60, 0.56, 0.48))
 		card.add_child(l)
+
+func _add_skill_guide_row(parent: VBoxContainer, req_lvl: int, cur_lvl: int, icon_tex: Texture2D, title: String, subtitle: String, badge_text: String = "", badge_col: Color = Color(0.56, 0.94, 0.56)) -> void:
+	var unlocked: bool = (cur_lvl >= req_lvl)
+	var row_p := PanelContainer.new()
+	row_p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := _make_panel_style(
+		Color(0.20, 0.17, 0.12, 0.96) if unlocked else Color(0.14, 0.12, 0.10, 0.78),
+		Color(0.64, 0.54, 0.30) if unlocked else Color(0.36, 0.31, 0.24),
+		8, 1
+	)
+	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 7; sb.content_margin_bottom = 7
+	row_p.add_theme_stylebox_override("panel", sb)
+	parent.add_child(row_p)
+
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	row_p.add_child(h)
+
+	# Level Pill (OSRS-style)
+	var lv_p := PanelContainer.new()
+	lv_p.custom_minimum_size = Vector2(68, 30)
+	var lv_sb := _make_panel_style(
+		Color(0.16, 0.34, 0.18, 0.95) if unlocked else Color(0.24, 0.18, 0.14, 0.90),
+		Color(0.48, 0.88, 0.46) if unlocked else Color(0.52, 0.42, 0.32),
+		6, 1
+	)
+	lv_sb.content_margin_left = 4; lv_sb.content_margin_right = 4; lv_sb.content_margin_top = 2; lv_sb.content_margin_bottom = 2
+	lv_p.add_theme_stylebox_override("panel", lv_sb)
+	h.add_child(lv_p)
+
+	var lv_l := Label.new()
+	lv_l.text = ("✓ Lv.%d" % req_lvl) if unlocked else ("Lv.%d" % req_lvl)
+	lv_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lv_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lv_l.add_theme_font_size_override("font_size", 12)
+	lv_l.add_theme_color_override("font_color", Color(0.76, 1.0, 0.70) if unlocked else Color(0.76, 0.66, 0.54))
+	lv_p.add_child(lv_l)
+
+	# Item / Skill Icon
+	if icon_tex != null:
+		var ic := TextureRect.new()
+		ic.texture = icon_tex
+		ic.custom_minimum_size = Vector2(30, 30)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.modulate = Color.WHITE if unlocked else Color(0.65, 0.62, 0.58, 0.72)
+		h.add_child(ic)
+
+	# Title & Subtitle
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_theme_constant_override("separation", 2)
+	h.add_child(tv)
+
+	var tl := Label.new()
+	tl.text = title
+	tl.add_theme_font_size_override("font_size", 14)
+	tl.add_theme_color_override("font_color", Color(1.0, 0.93, 0.64) if unlocked else Color(0.70, 0.65, 0.58))
+	tv.add_child(tl)
+
+	var sl := Label.new()
+	sl.text = subtitle
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	sl.add_theme_font_size_override("font_size", 11)
+	sl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74) if unlocked else Color(0.56, 0.52, 0.46))
+	tv.add_child(sl)
+
+	if not badge_text.is_empty():
+		var bl := Label.new()
+		bl.text = badge_text
+		bl.add_theme_font_size_override("font_size", 11)
+		bl.add_theme_color_override("font_color", badge_col)
+		h.add_child(bl)
+
+func _add_stat_tile(grid: GridContainer, label_txt: String, value_txt: String, sub_txt: String, accent: Color) -> void:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := _make_panel_style(Color(0.18, 0.15, 0.11, 0.96), accent.darkened(0.35), 8, 1)
+	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 8; sb.content_margin_bottom = 8
+	p.add_theme_stylebox_override("panel", sb)
+	grid.add_child(p)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	p.add_child(v)
+
+	var l_top := Label.new()
+	l_top.text = label_txt
+	l_top.add_theme_font_size_override("font_size", 11)
+	l_top.add_theme_color_override("font_color", Color(0.80, 0.75, 0.66))
+	v.add_child(l_top)
+
+	var l_val := Label.new()
+	l_val.text = value_txt
+	l_val.add_theme_font_size_override("font_size", 18)
+	l_val.add_theme_color_override("font_color", accent)
+	v.add_child(l_val)
+
+	var l_sub := Label.new()
+	l_sub.text = sub_txt
+	l_sub.autowrap_mode = TextServer.AUTOWRAP_WORD
+	l_sub.add_theme_font_size_override("font_size", 10)
+	l_sub.add_theme_color_override("font_color", Color(0.68, 0.64, 0.56))
+	v.add_child(l_sub)
+
+func open_skill_guide_modal(skill_id: String, tab_id: String = "", silent: bool = false) -> void:
+	if not GameState.skills.has(skill_id):
+		return
+	var sk: Dictionary = GameState.skills[skill_id]
+	var sk_name: String = str(sk.get("name", skill_id.capitalize()))
+	var cur_lvl: int = int(sk.get("level", 1))
+	var cur_xp: int = int(sk.get("xp", 0))
+	var next_xp: int = GameState.xp_for_level(mini(99, cur_lvl + 1))
+
+	# Define OSRS-style category tabs per skill
+	var tab_defs: Array = []
+	match skill_id:
+		"hunting":
+			tab_defs = [
+				["stats", "My Stats"],
+				["prey", "Wild Prey"],
+				["bows", "Bows"],
+				["arrows", "Arrows"],
+				["traps", "Traps & Slots"],
+			]
+		"woodcutting":
+			tab_defs = [
+				["trees", "Timber Trees"],
+				["axes", "Axes"],
+			]
+		"fishing":
+			tab_defs = [
+				["fish", "Fish Species"],
+				["rods", "Rods"],
+				["baits", "Baits & Lures"],
+			]
+		"harvesting":
+			tab_defs = [
+				["flora", "Wild Flora"],
+				["sickles", "Sickles"],
+			]
+		"mining":
+			tab_defs = [
+				["ores", "Ores & Veins"],
+				["pickaxes", "Pickaxes"],
+			]
+		"cooking":
+			tab_defs = [
+				["recipes", "Recipes"],
+				["mastery", "Mastery & Rules"],
+			]
+		"kindling":
+			tab_defs = [
+				["fuels", "Campfire Fuels"],
+				["buffs", "Hearth Buffs"],
+				["smoke", "Herb Smoke"],
+			]
+		_:
+			tab_defs = [["overview", "Overview"]]
+
+	var chosen_tab: String = tab_id
+	if chosen_tab.is_empty():
+		if _skill_guide_skill == skill_id and not _skill_guide_tab.is_empty():
+			chosen_tab = _skill_guide_tab
+		else:
+			chosen_tab = str(tab_defs[0][0])
+	_skill_guide_skill = skill_id
+	_skill_guide_tab = chosen_tab
+
+	_open_window("%s Skill Guide  —  Lv. %d / 99" % [sk_name, cur_lvl], "skill_guide", silent)
+
+	# 1. Top Header Bar: Back to Skills + Skill Badge + Live XP Summary
+	var top_bar := HBoxContainer.new()
+	top_bar.add_theme_constant_override("separation", 10)
+	_window_body.add_child(top_bar)
+
+	var back_b := _make_btn("← All Skills", Color(0.24, 0.19, 0.13), Color(0.84, 0.68, 0.34))
+	back_b.custom_minimum_size = Vector2(118, 34)
+	back_b.add_theme_font_size_override("font_size", 13)
+	back_b.pressed.connect(func():
+		AudioManager.confirm()
+		open_skills_modal(false)
+	)
+	top_bar.add_child(back_b)
+
+	var sk_ic_tex := _get_skill_icon(skill_id)
+	if sk_ic_tex != null:
+		var sk_ic := TextureRect.new()
+		sk_ic.texture = sk_ic_tex
+		sk_ic.custom_minimum_size = Vector2(28, 28)
+		sk_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sk_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		top_bar.add_child(sk_ic)
+
+	var prog_lbl := Label.new()
+	prog_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prog_lbl.text = ("%s Lv. %d  •  ★ MAX MASTERY (%d XP)" % [sk_name, cur_lvl, cur_xp]) if cur_lvl >= 99 else ("%s Lv. %d  •  %d XP  (%d XP to Lv. %d)" % [sk_name, cur_lvl, cur_xp, maxi(0, next_xp - cur_xp), cur_lvl + 1])
+	prog_lbl.add_theme_font_size_override("font_size", 14)
+	prog_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.54))
+	top_bar.add_child(prog_lbl)
+
+	# 2. OSRS Category Tab Row
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 6)
+	_window_body.add_child(tab_row)
+	for td in tab_defs:
+		var tid: String = str(td[0])
+		var tname: String = str(td[1])
+		var is_sel: bool = (chosen_tab == tid)
+		var tb := _make_btn(
+			tname,
+			Color(0.50, 0.34, 0.14) if is_sel else Color(0.18, 0.15, 0.11),
+			Color(1.0, 0.86, 0.38) if is_sel else Color(0.46, 0.38, 0.28)
+		)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.custom_minimum_size = Vector2(0, 32)
+		tb.add_theme_font_size_override("font_size", 13)
+		var sk_cap: String = skill_id
+		var t_cap: String = tid
+		tb.pressed.connect(func():
+			AudioManager.confirm()
+			open_skill_guide_modal(sk_cap, t_cap, true)
+		)
+		tab_row.add_child(tb)
+
+	# 3. Tab Body
+	var list_box := VBoxContainer.new()
+	list_box.add_theme_constant_override("separation", 6)
+	_window_body.add_child(list_box)
+
+	if skill_id == "hunting":
+		if chosen_tab == "stats":
+			var st: Dictionary = GameState.get_hunting_stats_summary()
+			# Top Active Loadout Row (Bow + Arrows side-by-side)
+			var gear_row := HBoxContainer.new()
+			gear_row.add_theme_constant_override("separation", 10)
+			list_box.add_child(gear_row)
+
+			for g_idx: int in range(2):
+				var gp := PanelContainer.new()
+				gp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var gsb := _make_panel_style(Color(0.22, 0.18, 0.12, 0.98), Color(0.88, 0.72, 0.36) if g_idx == 0 else Color(0.56, 0.82, 0.56), 10, 2)
+				gsb.content_margin_left = 10; gsb.content_margin_right = 10; gsb.content_margin_top = 8; gsb.content_margin_bottom = 8
+				gp.add_theme_stylebox_override("panel", gsb)
+				gear_row.add_child(gp)
+				var gh := HBoxContainer.new()
+				gh.add_theme_constant_override("separation", 10)
+				gp.add_child(gh)
+
+				var item_id_g: String = str(st["bow_id"]) if g_idx == 0 else str(st["arrow_id"])
+				if not item_id_g.is_empty():
+					var g_ic := TextureRect.new()
+					g_ic.texture = GameState.get_item_icon(item_id_g)
+					g_ic.custom_minimum_size = Vector2(36, 36)
+					g_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					g_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					gh.add_child(g_ic)
+				var gv := VBoxContainer.new()
+				gv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				gv.add_theme_constant_override("separation", 2)
+				gh.add_child(gv)
+				var gl1 := Label.new()
+				gl1.text = ("EQUIPPED BOW (Tier %d)" % int(st["bow_tier"])) if g_idx == 0 else ("ACTIVE ARROWS (Tier %d  •  ×%d)" % [int(st["arrow_tier"]), int(st["arrow_qty"])])
+				gl1.add_theme_font_size_override("font_size", 10)
+				gl1.add_theme_color_override("font_color", Color(0.84, 0.78, 0.64))
+				gv.add_child(gl1)
+				var gl2 := Label.new()
+				gl2.text = str(st["bow_name"]) if g_idx == 0 else str(st["arrow_name"])
+				gl2.add_theme_font_size_override("font_size", 15)
+				gl2.add_theme_color_override("font_color", Color(1.0, 0.92, 0.54) if g_idx == 0 else Color(0.78, 0.98, 0.72))
+				gv.add_child(gl2)
+				var gl3 := Label.new()
+				gl3.text = ("Range: %.1fm  •  Draw Power: %d" % [float(st["bow_range_m"]), int(st["bow_power"])]) if g_idx == 0 else ("Armor Pierce: %d  •  Arrow Perfected Base: %d%%" % [int(st["arrow_pierce"]), int(st["perf_arrow_pct"])])
+				gl3.add_theme_font_size_override("font_size", 11)
+				gl3.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
+				gv.add_child(gl3)
+
+			# Easy-to-Digest 2x4 Live Stat Tiles
+			var sgrid := GridContainer.new()
+			sgrid.columns = 4
+			sgrid.add_theme_constant_override("h_separation", 8)
+			sgrid.add_theme_constant_override("v_separation", 8)
+			list_box.add_child(sgrid)
+
+			_add_stat_tile(sgrid, "Standing Hit (Rabbit)", "%d%%" % int(st["hit_stand_pct"]), "Hard cap 96% • Scales w/ Lv+Bow+Arrow", Color(0.56, 0.96, 0.62))
+			_add_stat_tile(sgrid, "Sneaking Hit [Ctrl/C]", "%d%%" % int(st["hit_sneak_pct"]), "+10% Stealth accuracy & quieter stalk", Color(0.46, 0.90, 0.96))
+			_add_stat_tile(sgrid, "Clean Crit Shot", "%d%%" % int(st["crit_pct"]), "Cap 58% • +12% Perfected Pelt on crit", Color(1.00, 0.84, 0.34))
+			_add_stat_tile(sgrid, "Perfected Pelt", "%d%%" % int(st["perf_total_pct"]), "Arrow %d%% + Lv +%d%% (%d%% on Crit)" % [int(st["perf_arrow_pct"]), int(st["perf_lvl_pct"]), int(st["perf_crit_pct"])], Color(1.00, 0.76, 0.24))
+			_add_stat_tile(sgrid, "Bonus Skinning Yield", "%d%%" % int(st["bonus_yield_pct"]), "+1 extra meat & hide • 0→20% by Lv.99", Color(0.76, 0.96, 0.52))
+			_add_stat_tile(sgrid, "Trophy Drop Rate", "%d%%" % int(st["trophy_pct"]), "Antlers, tusks & crowns • 55→80%", Color(0.96, 0.72, 0.42))
+			_add_stat_tile(sgrid, "Arrow Salvage", "%d%%" % int(st["arrow_recovery_pct"]), "Recover intact arrow in loot bag • 15→50%", Color(0.70, 0.86, 1.00))
+			_add_stat_tile(sgrid, "Rare Drops / Traps", "%.1f%%  |  %d/%d" % [float(st["rare_drop_pct"]), int(st["traps_active"]), int(st["traps_max"])], "Rare loot (2→7%) • Active Traps / Max", Color(0.92, 0.66, 1.00))
+
+			# Clean 3-Pillar Progression Summary Card
+			var pcard := PanelContainer.new()
+			var psb := _make_panel_style(Color(0.16, 0.14, 0.10, 0.94), Color(0.56, 0.46, 0.28), 10, 1)
+			psb.content_margin_left = 12; psb.content_margin_right = 12; psb.content_margin_top = 10; psb.content_margin_bottom = 10
+			pcard.add_theme_stylebox_override("panel", psb)
+			list_box.add_child(pcard)
+			var pv := VBoxContainer.new()
+			pv.add_theme_constant_override("separation", 4)
+			pcard.add_child(pv)
+			var pt := Label.new()
+			pt.text = "How Hunting Scales — The 3 Pillars (Balanced & Fair)"
+			pt.add_theme_font_size_override("font_size", 14)
+			pt.add_theme_color_override("font_color", Color(1.0, 0.90, 0.48))
+			pv.add_child(pt)
+			var pbody := Label.new()
+			pbody.autowrap_mode = TextServer.AUTOWRAP_WORD
+			pbody.add_theme_font_size_override("font_size", 12)
+			pbody.add_theme_color_override("font_color", Color(0.88, 0.84, 0.74))
+			pbody.text = "• Pillar 1 — Hunting Level: Always rewards skill even with starter gear! Improves aim steadiness, field-dressing Perfected Pelts (+0→20%), Bonus Yield (0→20%), Trophy odds (55→80%), Arrow Salvage (15→50%), Rare Finds (2→7%), and Trap slots.\n• Pillar 2 — Bow Tier: Upgrades your safe shooting range (8.8→14.5m), draw power, accuracy, and Clean Crit chance. Buy upgraded bows from Huntsman Dain.\n• Pillar 3 — Arrow Tier: Pierces heavier hides (Armor 1→7) and drives base Perfected Pelt odds (8→72%) without tearing the fur. Intact box/cage traps can also yield up to 75% Perfected Pelts!"
+			pv.add_child(pbody)
+		elif chosen_tab == "prey":
+			var prey_arr: Array[Dictionary] = []
+			for pid: String in GameState.HUNTING_PREY_DB.keys():
+				prey_arr.append(GameState.HUNTING_PREY_DB[pid])
+			prey_arr.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
+			for pm: Dictionary in prey_arr:
+				var pid: String = str(pm["id"])
+				var odds_s: Dictionary = GameState.get_hunting_shot_odds(pid, false)
+				var odds_k: Dictionary = GameState.get_hunting_shot_odds(pid, true)
+				var drops: Array[String] = [str(GameState.ITEMS_DB.get(str(pm["meat"]), {}).get("name", pm["meat"])), str(GameState.ITEMS_DB.get(str(pm["pelt"]), {}).get("name", pm["pelt"]))]
+				if not str(pm.get("trophy", "")).is_empty():
+					drops.append("Trophy: %s" % str(GameState.ITEMS_DB.get(str(pm["trophy"]), {}).get("name", pm["trophy"])))
+				if not str(pm.get("rare", "")).is_empty():
+					drops.append("Rare: %s" % str(GameState.ITEMS_DB.get(str(pm["rare"]), {}).get("name", pm["rare"])))
+				var sub: String = "HP %d • Hide Armor %d • +%d XP  |  Drops: %s" % [int(pm["hp"]), int(pm["armor"]), int(pm["xp"]), ", ".join(drops)]
+				var badge: String = "Hit %d%% (%d%% Sneak)" % [int(round(float(odds_s["hit_chance"]) * 100.0)), int(round(float(odds_k["hit_chance"]) * 100.0))]
+				_add_skill_guide_row(list_box, int(pm["min_level"]), cur_lvl, GameState.get_item_icon(str(pm["pelt"])), str(pm["name"]), sub, badge, Color(0.68, 0.94, 0.70))
+		elif chosen_tab == "bows":
+			var eq_bow_id: String = str(GameState.get_equipped_hunting_bow().get("id", ""))
+			for bow: Dictionary in GameState.HUNTING_BOW_TIERS:
+				var bid: String = str(bow["id"])
+				var owned: bool = (GameState.get_item_qty(bid) > 0)
+				var price_txt: String = "Starter Quest" if int(bow["price"]) <= 0 else ("%d G at Dain's Camp" % int(bow["price"]))
+				var sub: String = "Tier %d • Power %d • Range %.1fm • Aim +%d%% • Crit %d%%  |  %s" % [int(bow["tier"]), int(bow["power"]), float(bow["range_m"]), int(round(float(bow["aim_bonus"]) * 100.0)), int(round(float(bow["crit"]) * 100.0)), price_txt]
+				var badge: String = "★ EQUIPPED" if bid == eq_bow_id else ("Owned" if owned else "")
+				var bcol: Color = Color(1.0, 0.88, 0.34) if bid == eq_bow_id else Color(0.64, 0.92, 0.64)
+				_add_skill_guide_row(list_box, int(bow["min_level"]), cur_lvl, GameState.get_item_icon(bid), str(bow["name"]), sub, badge, bcol)
+		elif chosen_tab == "arrows":
+			var eq_ar_id: String = str(GameState.get_active_arrow().get("id", ""))
+			for ar: Dictionary in GameState.HUNTING_ARROW_TIERS:
+				var aid: String = str(ar["id"])
+				var qty_a: int = GameState.get_item_qty(aid)
+				var sub: String = "Tier %d • Power %d • Armor Pierce %d • Perfected Pelt Base %d%%  |  %d G each" % [int(ar["tier"]), int(ar["power"]), int(ar["pierce"]), int(round(float(ar["perfected_chance"]) * 100.0)), int(ar["price"])]
+				var badge: String = ("★ ACTIVE (×%d)" % qty_a) if aid == eq_ar_id else (("In Bag ×%d" % qty_a) if qty_a > 0 else "")
+				var bcol: Color = Color(1.0, 0.88, 0.34) if aid == eq_ar_id else Color(0.64, 0.92, 0.64)
+				_add_skill_guide_row(list_box, int(ar["min_level"]), cur_lvl, GameState.get_item_icon(aid), str(ar["name"]), sub, badge, bcol)
+		elif chosen_tab == "traps":
+			_add_skill_guide_row(list_box, 1, cur_lvl, _get_skill_icon("hunting"), "Trap Capacity: 1 Active Trap", "Place 1 snare or box trap at a time across Solara's hunting routes.", "Milestone", Color(0.68, 0.88, 1.0))
+			_add_skill_guide_row(list_box, 30, cur_lvl, _get_skill_icon("hunting"), "Trap Capacity: 2 Active Traps", "Set and monitor up to 2 baited traps simultaneously.", "Milestone", Color(0.68, 0.88, 1.0))
+			_add_skill_guide_row(list_box, 55, cur_lvl, _get_skill_icon("hunting"), "Trap Capacity: 3 Active Traps", "Master Trapper — run 3 active traps at once for rapid intact Perfected Pelts!", "Milestone", Color(0.68, 0.88, 1.0))
+			for tr: Dictionary in GameState.HUNTING_TRAP_TIERS:
+				var tid: String = str(tr["id"])
+				var targs: Array[String] = []
+				for tg in tr.get("targets", []):
+					targs.append(str(GameState.HUNTING_PREY_DB.get(str(tg), {}).get("name", str(tg))))
+				var sub: String = "Catches: %s • Base Rate %d%% • Intact Perfected +%d%% • +%d XP  |  %d G" % [", ".join(targs), int(round(float(tr["base_rate"]) * 100.0)), int(round(float(tr["pristine_bonus"]) * 100.0)), int(tr["xp"]), int(tr["price"])]
+				var qty_t: int = GameState.get_item_qty(tid)
+				_add_skill_guide_row(list_box, int(tr["min_level"]), cur_lvl, GameState.get_item_icon(tid), str(tr["name"]), sub, ("In Bag ×%d" % qty_t) if qty_t > 0 else "", Color(0.64, 0.92, 0.64))
+
+	elif skill_id == "woodcutting":
+		if chosen_tab == "trees":
+			var trees: Array[Dictionary] = []
+			for k: String in GameState.TIMBER_TREE_DB.keys():
+				trees.append(GameState.TIMBER_TREE_DB[k])
+			trees.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
+			for td: Dictionary in trees:
+				var sub: String = "+%d XP per log • Yields %d–%d logs • Respawn %ds" % [int(td["xp"]), int(td["min_logs"]), int(td["max_logs"]), int(round(float(td["respawn_s"])))]
+				_add_skill_guide_row(list_box, int(td["min_level"]), cur_lvl, GameState.get_item_icon(str(td["log_id"])), str(td["name"]), sub)
+		else:
+			var eq_ax: String = str(GameState.get_equipped_woodcutting_axe().get("id", "")) if GameState.has_method("get_equipped_woodcutting_axe") else ""
+			for ax: Dictionary in GameState.WOODCUTTING_AXE_TIERS:
+				var aid: String = str(ax["id"])
+				var price_txt: String = "Starter Quest" if int(ax["price"]) <= 0 else ("%d G" % int(ax["price"]))
+				var sub: String = "Tier %d • Chop Speed %.2f× • Double Log +%d%% • Bird's Nest +%d%%  |  %s" % [int(ax["tier"]), float(ax["chop_speed"]), int(round(float(ax["double_log"]) * 100.0)), int(round(float(ax["cache_bonus"]) * 100.0)), price_txt]
+				var badge: String = "★ EQUIPPED" if aid == eq_ax else ("Owned" if GameState.get_item_qty(aid) > 0 else "")
+				_add_skill_guide_row(list_box, int(ax["min_level"]), cur_lvl, GameState.get_item_icon(aid), str(ax["name"]), sub, badge, Color(1.0, 0.88, 0.34) if aid == eq_ax else Color(0.64, 0.92, 0.64))
+
+	elif skill_id == "fishing":
+		if chosen_tab == "fish":
+			var fish_arr: Array[Dictionary] = []
+			for k: String in GameState.FISH_SPECIES_DB.keys():
+				fish_arr.append(GameState.FISH_SPECIES_DB[k])
+			fish_arr.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
+			for fd: Dictionary in fish_arr:
+				var habs: Array[String] = []
+				for hb in fd.get("habitats", []): habs.append(str(hb).capitalize())
+				var sub: String = "%s • +%d XP • %.1f–%.1f lb • Base %d G  |  Waters: %s" % [str(fd["rarity"]), int(fd["xp"]), float(fd["min_lb"]), float(fd["max_lb"]), int(fd["base_gold"]), ", ".join(habs)]
+				_add_skill_guide_row(list_box, int(fd["min_level"]), cur_lvl, GameState.get_item_icon(str(fd["id"])), str(fd["name"]), sub)
+		elif chosen_tab == "rods":
+			for rd: Dictionary in GameState.FISHING_ROD_TIERS:
+				var rid: String = str(rd["id"])
+				var price_txt: String = "Starter Quest" if int(rd["price"]) <= 0 else ("%d G" % int(rd["price"]))
+				var sub: String = "Tier %d • Reel Speed %.2f× • Bite +%d%% • Trophy +%d%%  |  %s" % [int(rd["tier"]), float(rd["reel_speed"]), int(round(float(rd["bite_bonus"]) * 100.0)), int(round(float(rd["trophy_bonus"]) * 100.0)), price_txt]
+				var badge: String = "Owned" if GameState.get_item_qty(rid) > 0 else ""
+				_add_skill_guide_row(list_box, int(rd["min_level"]), cur_lvl, GameState.get_item_icon(rid), str(rd["name"]), sub, badge)
+		else:
+			for bk: String in GameState.FISHING_BAIT_DEFS.keys():
+				if bk == "none":
+					continue
+				var bd: Dictionary = GameState.FISHING_BAIT_DEFS[bk]
+				var sub: String = "Bite +%d%% • Trophy +%d%%  |  %s" % [int(round(float(bd["bite_bonus"]) * 100.0)), int(round(float(bd["trophy_bonus"]) * 100.0)), str(bd["tagline"])]
+				var qty_b: int = GameState.get_item_qty(bk)
+				_add_skill_guide_row(list_box, 1, cur_lvl, GameState.get_item_icon(bk), str(bd["name"]), sub, ("In Bag ×%d" % qty_b) if qty_b > 0 else "")
+
+	elif skill_id == "harvesting":
+		if chosen_tab == "flora":
+			var nodes: Array[Dictionary] = []
+			for k: String in GameState.HARVEST_NODE_DB.keys():
+				nodes.append(GameState.HARVEST_NODE_DB[k])
+			nodes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
+			for nd: Dictionary in nodes:
+				var sub: String = "+%d XP • Yields %d–%d • Respawn %ds" % [int(nd["xp"]), int(nd["min_yield"]), int(nd["max_yield"]), int(round(float(nd["respawn_s"])))]
+				_add_skill_guide_row(list_box, int(nd["min_level"]), cur_lvl, GameState.get_item_icon(str(nd["item_id"])), str(nd["name"]), sub)
+		else:
+			for sc: Dictionary in GameState.HARVESTING_SICKLE_TIERS:
+				var sid: String = str(sc["id"])
+				var price_txt: String = "Starter Quest" if int(sc["price"]) <= 0 else ("%d G" % int(sc["price"]))
+				var sub: String = "Tier %d • Speed %.2f× • Double Yield +%d%% • Rare Find +%d%%  |  %s" % [int(sc["tier"]), float(sc["harvest_speed"]), int(round(float(sc["double_yield"]) * 100.0)), int(round(float(sc["rare_bonus"]) * 100.0)), price_txt]
+				_add_skill_guide_row(list_box, int(sc["min_level"]), cur_lvl, GameState.get_item_icon(sid), str(sc["name"]), sub, "Owned" if GameState.get_item_qty(sid) > 0 else "")
+
+	elif skill_id == "mining":
+		if chosen_tab == "ores":
+			var ores: Array[Dictionary] = []
+			for k: String in GameState.MINING_ORE_DB.keys():
+				ores.append(GameState.MINING_ORE_DB[k])
+			ores.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
+			for od: Dictionary in ores:
+				var sub: String = "+%d XP • Yields %d–%d ore • Respawn %ds • Zone: %s" % [int(od["xp"]), int(od["min_ore"]), int(od["max_ore"]), int(round(float(od["respawn_s"]))), str(od["zone"]).replace("_", " ").capitalize()]
+				_add_skill_guide_row(list_box, int(od["min_level"]), cur_lvl, GameState.get_item_icon(str(od["item_id"])), str(od["name"]), sub)
+		else:
+			for pk: Dictionary in GameState.MINING_PICKAXE_TIERS:
+				var pid: String = str(pk["id"])
+				var price_txt: String = "Starter Quest" if int(pk["price"]) <= 0 else ("%d G" % int(pk["price"]))
+				var sub: String = "Tier %d • Speed %.2f× • Double Ore +%d%% • Gem Find +%d%%  |  %s" % [int(pk["tier"]), float(pk["mine_speed"]), int(round(float(pk["double_ore"]) * 100.0)), int(round(float(pk["gem_bonus"]) * 100.0)), price_txt]
+				_add_skill_guide_row(list_box, int(pk["min_level"]), cur_lvl, GameState.get_item_icon(pid), str(pk["name"]), sub, "Owned" if GameState.get_item_qty(pid) > 0 else "")
+
+	elif skill_id == "cooking":
+		if chosen_tab == "recipes":
+			var recs: Array[Dictionary] = []
+			for r: Dictionary in GameState.COOKING_RECIPES:
+				recs.append(r)
+			recs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
+			for r: Dictionary in recs:
+				var ings: Array[String] = []
+				var ing_dict: Dictionary = r.get("ingredients", {})
+				for ik: String in ing_dict.keys():
+					ings.append("%d× %s" % [int(ing_dict[ik]), str(GameState.ITEMS_DB.get(ik, {}).get("name", ik))])
+				var no_burn: int = int(r.get("no_burn_level", 99))
+				var sub: String = "+%d XP • Ingredients: %s\n%s" % [int(r["xp"]), ", ".join(ings), str(r.get("summary", ""))]
+				var badge: String = ("★ Zero Burn" if cur_lvl >= no_burn else "0-Burn Lv.%d" % no_burn)
+				_add_skill_guide_row(list_box, int(r["min_level"]), cur_lvl, GameState.get_item_icon(str(r["id"])), str(r["name"]), sub, badge, Color(0.60, 0.98, 0.62) if cur_lvl >= no_burn else Color(0.95, 0.78, 0.44))
+		else:
+			var dbl_pct: int = int(round(GameState.get_cooking_double_chance() * 100.0))
+			var sgrid := GridContainer.new()
+			sgrid.columns = 2
+			sgrid.add_theme_constant_override("h_separation", 10)
+			sgrid.add_theme_constant_override("v_separation", 10)
+			list_box.add_child(sgrid)
+			_add_stat_tile(sgrid, "Bonus Double-Dish Chance", "%d%%" % dbl_pct, "Scales with Cooking Level for extra cooked meals!", Color(1.0, 0.84, 0.34))
+			_add_stat_tile(sgrid, "Kindling Hearth Bonus", "+%d%%" % int(round(GameState.get_kindling_cook_bonus() * 100.0)), "Higher Kindling reduces burn risk on every campfire.", Color(1.0, 0.56, 0.24))
+
+	elif skill_id == "kindling":
+		if chosen_tab == "fuels":
+			var fuels: Array[Dictionary] = []
+			for k: String in GameState.CAMPFIRE_FUEL_DB.keys():
+				fuels.append(GameState.CAMPFIRE_FUEL_DB[k])
+			fuels.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
+			for fl: Dictionary in fuels:
+				var sub: String = "Light +%d XP • Stoke +%d XP • Burns %ds • Cook +%d%% • Speed %.2f×" % [int(fl["light_xp"]), int(fl["stoke_xp"]), int(round(float(fl["burn_s"]))), int(round(float(fl["cook_bonus"]) * 100.0)), float(fl["speed_mult"])]
+				_add_skill_guide_row(list_box, int(fl["min_level"]), cur_lvl, GameState.get_item_icon(str(fl["id"])), str(fl["name"]), sub)
+		elif chosen_tab == "buffs":
+			var fuels: Array[Dictionary] = []
+			for k: String in GameState.CAMPFIRE_FUEL_DB.keys():
+				fuels.append(GameState.CAMPFIRE_FUEL_DB[k])
+			fuels.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
+			for fl: Dictionary in fuels:
+				var fid: String = str(fl["id"])
+				var hw: Dictionary = GameState.HEARTH_WARMTH_DB.get(fid, {})
+				if hw.is_empty():
+					continue
+				var sub: String = "%s • %dm duration (rest or stoke a lit %s)" % [str(hw["desc"]), int(round(float(hw["dur_s"]) / 60.0)), str(fl["name"])]
+				_add_skill_guide_row(list_box, int(fl["min_level"]), cur_lvl, GameState.get_item_icon(fid), str(hw["name"]), sub)
+		else:
+			var sgrid := GridContainer.new()
+			sgrid.columns = 2
+			sgrid.add_theme_constant_override("h_separation", 10)
+			sgrid.add_theme_constant_override("v_separation", 10)
+			list_box.add_child(sgrid)
+			_add_stat_tile(sgrid, "Campfire Burn Duration", "%.2f×" % GameState.get_kindling_burn_mult(), "Higher Kindling keeps your campfires burning longer!", Color(1.0, 0.68, 0.26))
+			_add_stat_tile(sgrid, "Cooking Success Bonus", "+%d%%" % int(round(GameState.get_kindling_cook_bonus() * 100.0)), "Bonus anti-burn mastery over campfires.", Color(0.68, 0.96, 0.62))
+			for smk_k: String in GameState.KINDLING_SMOKE_DB.keys():
+				var smk: Dictionary = GameState.KINDLING_SMOKE_DB[smk_k]
+				var sub: String = "+%d XP • %dm duration • %s" % [int(smk["xp"]), int(round(float(smk["dur_s"]) / 60.0)), str(smk["desc"])]
+				_add_skill_guide_row(list_box, int(smk["min_level"]), cur_lvl, _get_skill_icon("kindling"), str(smk["name"]), sub)
 
 func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 	if not tab_override.is_empty():

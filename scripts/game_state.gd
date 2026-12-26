@@ -2555,12 +2555,12 @@ const HUNTING_BOW_TIERS: Array[Dictionary] = [
 
 const HUNTING_ARROW_TIERS: Array[Dictionary] = [
 	{"id": "flint_arrows",          "name": "Flint Arrows",          "tier": 1, "min_level": 1,  "price": 2,  "power": 8,  "pierce": 1, "perfected_chance": 0.08},
-	{"id": "copperhead_arrows",     "name": "Copperhead Arrows",     "tier": 2, "min_level": 10, "price": 5,  "power": 14, "pierce": 2, "perfected_chance": 0.18},
-	{"id": "bronze_bodkin_arrows",  "name": "Bronze Bodkin Arrows",  "tier": 3, "min_level": 20, "price": 10, "power": 22, "pierce": 3, "perfected_chance": 0.30},
-	{"id": "iron_broadhead_arrows", "name": "Iron Broadhead Arrows", "tier": 4, "min_level": 30, "price": 18, "power": 32, "pierce": 4, "perfected_chance": 0.44},
-	{"id": "steel_barbed_arrows",   "name": "Steel Barbed Arrows",   "tier": 5, "min_level": 45, "price": 32, "power": 46, "pierce": 5, "perfected_chance": 0.58},
-	{"id": "mythril_piercer_arrows","name": "Mythril Piercer Arrows","tier": 6, "min_level": 60, "price": 56, "power": 64, "pierce": 6, "perfected_chance": 0.74},
-	{"id": "solara_sunfire_arrows", "name": "Solara Sunfire Arrows", "tier": 7, "min_level": 75, "price": 95, "power": 84, "pierce": 7, "perfected_chance": 0.90},
+	{"id": "copperhead_arrows",     "name": "Copperhead Arrows",     "tier": 2, "min_level": 10, "price": 5,  "power": 14, "pierce": 2, "perfected_chance": 0.16},
+	{"id": "bronze_bodkin_arrows",  "name": "Bronze Bodkin Arrows",  "tier": 3, "min_level": 20, "price": 10, "power": 22, "pierce": 3, "perfected_chance": 0.26},
+	{"id": "iron_broadhead_arrows", "name": "Iron Broadhead Arrows", "tier": 4, "min_level": 30, "price": 18, "power": 32, "pierce": 4, "perfected_chance": 0.38},
+	{"id": "steel_barbed_arrows",   "name": "Steel Barbed Arrows",   "tier": 5, "min_level": 45, "price": 32, "power": 46, "pierce": 5, "perfected_chance": 0.50},
+	{"id": "mythril_piercer_arrows","name": "Mythril Piercer Arrows","tier": 6, "min_level": 60, "price": 56, "power": 64, "pierce": 6, "perfected_chance": 0.62},
+	{"id": "solara_sunfire_arrows", "name": "Solara Sunfire Arrows", "tier": 7, "min_level": 75, "price": 95, "power": 84, "pierce": 7, "perfected_chance": 0.72},
 ]
 
 const HUNTING_TRAP_TIERS: Array[Dictionary] = [
@@ -2586,13 +2586,13 @@ const HUNTING_BAIT_DB: Dictionary = {
 const HUNTING_USE_TIMING_BAR: bool = false # Toggle: false = OSRS-style click-to-shoot % accuracy; true = interactive timing bar!
 
 const HUNTING_PREY_DB: Dictionary = {
-	"rabbit":     {"id": "rabbit",     "name": "Meadow Rabbit",       "min_level": 1,  "hp": 18,  "armor": 1, "xp": 32,  "meat": "raw_rabbit",      "pelt": "rabbit_pelt",     "trophy": ""},
-	"doe":        {"id": "doe",        "name": "Woodland Doe",        "min_level": 8,  "hp": 34,  "armor": 2, "xp": 74,  "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": ""},
-	"buck":       {"id": "buck",       "name": "Antlered Stag",       "min_level": 16, "hp": 52,  "armor": 3, "xp": 120, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "stag_antlers"},
-	"boar":       {"id": "boar",       "name": "Nocturnal Wild Boar", "min_level": 24, "hp": 66,  "armor": 3, "xp": 142, "meat": "raw_boar_shank",  "pelt": "coarse_boar_hide","trophy": "boar_tusks"},
-	"wolf":       {"id": "wolf",       "name": "Wild Gray Wolf",      "min_level": 34, "hp": 76,  "armor": 4, "xp": 168, "meat": "raw_wolf_haunch", "pelt": "sturdy_wolf_pelt","trophy": ""},
-	"ghost_stag": {"id": "ghost_stag", "name": "Royal Crowned Stag",  "min_level": 45, "hp": 112, "armor": 5, "xp": 360, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "royal_crown_antlers"},
-	"bear":       {"id": "bear",       "name": "Wild Brown Bear",     "min_level": 50, "hp": 126, "armor": 5, "xp": 255, "meat": "raw_bear_steak",  "pelt": "thick_bear_hide", "trophy": ""},
+	"rabbit":     {"id": "rabbit",     "name": "Meadow Rabbit",       "min_level": 1,  "hp": 18,  "armor": 1, "xp": 32,  "meat": "raw_rabbit",      "pelt": "rabbit_pelt",     "trophy": "",                    "rare": "lucky_rabbits_foot"},
+	"doe":        {"id": "doe",        "name": "Woodland Doe",        "min_level": 8,  "hp": 34,  "armor": 2, "xp": 74,  "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "",                    "rare": ""},
+	"buck":       {"id": "buck",       "name": "Antlered Stag",       "min_level": 16, "hp": 52,  "armor": 3, "xp": 120, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "stag_antlers",        "rare": ""},
+	"boar":       {"id": "boar",       "name": "Nocturnal Wild Boar", "min_level": 24, "hp": 66,  "armor": 3, "xp": 142, "meat": "raw_boar_shank",  "pelt": "coarse_boar_hide","trophy": "boar_tusks",          "rare": ""},
+	"wolf":       {"id": "wolf",       "name": "Wild Gray Wolf",      "min_level": 34, "hp": 76,  "armor": 4, "xp": 168, "meat": "raw_wolf_haunch", "pelt": "sturdy_wolf_pelt","trophy": "",                    "rare": "pristine_wolf_fang"},
+	"ghost_stag": {"id": "ghost_stag", "name": "Royal Crowned Stag",  "min_level": 45, "hp": 112, "armor": 5, "xp": 360, "meat": "raw_venison",     "pelt": "soft_deerskin",   "trophy": "royal_crown_antlers", "rare": ""},
+	"bear":       {"id": "bear",       "name": "Wild Brown Bear",     "min_level": 50, "hp": 126, "armor": 5, "xp": 255, "meat": "raw_bear_steak",  "pelt": "thick_bear_hide", "trophy": "",                    "rare": "grizzly_claw"},
 }
 
 const COOKING_RECIPES: Array[Dictionary] = [
@@ -2826,6 +2826,10 @@ const ITEMS_DB: Dictionary = {
 	"boar_tusks":              {"name": "Wild Boar Tusks",             "desc": "Curved ivory tusks from a nocturnal woodland boar — prized hunter's trophy!", "price": 84,  "sell": 42,  "kind": "trophy", "hunting_loot": true},
 	"stag_antlers":            {"name": "Stag Antlers",                "desc": "Fine branching antlers from a wild woodland buck — prized hunter's trophy!", "price": 96,  "sell": 48,  "kind": "trophy", "hunting_loot": true},
 	"royal_crown_antlers":     {"name": "Royal Crowned Antlers",       "desc": "★ ULTRA-RARE TROPHY: Magnificent pale-ivory antlers from a legendary Royal Crowned Stag!", "price": 420, "sell": 210, "kind": "trophy", "hunting_loot": true},
+	"lucky_rabbits_foot":      {"name": "Lucky Rabbit's Foot",         "desc": "★ RARE HUNTER FIND: A soft lucky meadow charm coveted by travelers and merchants.", "price": 90,  "sell": 45,  "kind": "trophy", "hunting_loot": true},
+	"pristine_wolf_fang":      {"name": "Pristine Wolf Fang",          "desc": "★ RARE HUNTER FIND: Razor-sharp ivory fang from a nocturnal timberland wolf.", "price": 170, "sell": 85,  "kind": "trophy", "hunting_loot": true},
+	"grizzly_claw":            {"name": "Grizzly Bear Claw",           "desc": "★ RARE HUNTER FIND: Massive curved claw from a wild woodland bear — prized hunter keepsake!", "price": 250, "sell": 125, "kind": "trophy", "hunting_loot": true},
+	"wild_honeycomb":          {"name": "Wild Golden Honeycomb",       "desc": "★ RARE HUNTER FIND: Sweet golden forest honeycomb raided by bears! Holdable/Use (+75 HP) or sell for 70 G.", "price": 140, "sell": 70,  "kind": "food", "hunting_loot": true, "holdable": true, "heal": 75},
 	# 5 New Cooked Game Meat Meals
 	"cooked_roast_rabbit":     {"name": "Campfire Roast Rabbit",       "desc": "Holdable Snack or Turn Use: Restores 42 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 32,  "sell": 16,  "kind": "food", "cooked_food": true, "holdable": true, "heal": 42},
 	"cooked_venison_roast":    {"name": "Herb-Crusted Venison",        "desc": "Turn Meal: Restores 82 HP to any Wildkin + Grants +10% Hunting Aim & Trap Luck (5m).", "price": 76,  "sell": 38,  "kind": "food", "cooked_food": true, "heal": 82, "buff_type": "hunting", "buff_val": 0.10, "buff_dur_s": 300.0, "buff_label": "+10% Hunting Aim & Traps"},
@@ -4571,7 +4575,7 @@ func get_item_icon(item_id: String) -> Texture2D:
 				for y in range(16, 22):
 					for x in range(11, 21): img.set_pixel(x, y, b_accent)
 				drawn_dynamic = true
-			if not drawn_dynamic and (item_id.begins_with("raw_") and item_id in ["raw_rabbit", "raw_venison", "raw_boar_meat", "raw_wolf_haunch", "raw_bear_steak", "raw_stag_tenderloin"]):
+			if not drawn_dynamic and (item_id.begins_with("raw_") and item_id in ["raw_rabbit", "raw_venison", "raw_boar_meat", "raw_boar_shank", "raw_wolf_haunch", "raw_bear_steak", "raw_stag_tenderloin"]):
 				# Crisp hand-shaded RPG bone-in wild game meat cut!
 				var meat_c := Color(0.84, 0.36, 0.32) if item_id == "raw_rabbit" else (Color(0.72, 0.22, 0.22) if item_id in ["raw_venison", "raw_bear_steak"] else (Color(0.80, 0.28, 0.26) if item_id == "raw_boar_meat" else Color(0.76, 0.30, 0.34)))
 				var meat_hi := meat_c.lightened(0.28)
@@ -4629,6 +4633,47 @@ func get_item_icon(item_id: String) -> Texture2D:
 						img.set_pixel(25 + d, 6, Color(1.0, 0.94, 0.42))
 						img.set_pixel(25, 6 + d, Color(1.0, 0.94, 0.42))
 					img.set_pixel(25, 6, Color(1.0, 1.0, 1.0))
+				drawn_dynamic = true
+			if not drawn_dynamic and item_id == "wild_honeycomb":
+				# Crisp golden dripping wild honeycomb icon!
+				var wax_hi := Color(1.00, 0.86, 0.30)
+				var wax_mid := Color(0.92, 0.64, 0.14)
+				var wax_dk := Color(0.54, 0.32, 0.06)
+				for y in range(7, 25):
+					for x in range(6, 26):
+						var dx := (x - 15.5) / 9.5
+						var dy := (y - 16.0) / 8.5
+						var d2 := dx * dx + dy * dy
+						if d2 <= 1.0:
+							if d2 > 0.78:
+								img.set_pixel(x, y, wax_dk)
+							elif ((x + (y / 3) * 2) % 4 == 0) or (y % 4 == 0):
+								img.set_pixel(x, y, wax_dk)
+							elif y < 14:
+								img.set_pixel(x, y, wax_hi)
+							else:
+								img.set_pixel(x, y, wax_mid)
+				for y in range(24, 29):
+					img.set_pixel(13, y, wax_hi); img.set_pixel(14, y, wax_mid)
+					if y < 27:
+						img.set_pixel(19, y, wax_hi)
+				drawn_dynamic = true
+			if not drawn_dynamic and item_id == "lucky_rabbits_foot":
+				# Soft lucky woodland rabbit's foot charm with gilded clasp!
+				var fur_l := Color(0.92, 0.86, 0.74)
+				var fur_s := Color(0.74, 0.65, 0.52)
+				var gold_c := Color(0.98, 0.80, 0.24)
+				var out_c := Color(0.28, 0.20, 0.12)
+				for y in range(6, 11):
+					for x in range(13, 19):
+						img.set_pixel(x, y, gold_c if (x > 13 and x < 18) else out_c)
+				for y in range(11, 27):
+					for x in range(10, 22):
+						var dx := (x - 15.5) / (4.4 + float(y - 11) * 0.10)
+						var dy := (y - 19.0) / 8.0
+						var d2 := dx * dx + dy * dy
+						if d2 <= 1.0:
+							img.set_pixel(x, y, out_c if d2 > 0.76 else (fur_l if x < 16 else fur_s))
 				drawn_dynamic = true
 			if not drawn_dynamic and (str(ITEMS_DB.get(item_id, {}).get("kind", "")) == "trophy" or item_id in ["rabbit_foot_charm", "buck_antler", "boar_tusk", "boar_tusks", "wolf_fang", "bear_claw", "radiant_stag_antler"]):
 				# Crisp RPG Hunting Trophy icon (curved ivory fang/tusk/claw or branching antler!)
@@ -5924,14 +5969,22 @@ func collect_hunting_trap(trap_uid: String) -> Dictionary:
 	var prey_id := str(tr.get("rolled_prey", "rabbit"))
 	var pmeta: Dictionary = HUNTING_PREY_DB.get(prey_id, HUNTING_PREY_DB["rabbit"])
 	var tmeta := get_hunting_trap_tier(trap_id)
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var lvl_norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
 	var meat_id := str(pmeta.get("meat", "raw_rabbit"))
-	var pelt_id := str(pmeta.get("pelt", "rabbit_pelt"))
+	var base_pelt_id := str(pmeta.get("pelt", "rabbit_pelt"))
 	var trophy_id := str(pmeta.get("trophy", ""))
-	var pelt_qty := 2 if (randf() < float(tr.get("pristine_bonus", 0.0))) else 1
+	# Humane traps catch prey intact without arrow holes -> clean Perfected Pelt odds (pristine_bonus + Hunting level scaling, capped 75%)!
+	var trap_perf_odds := clampf(float(tr.get("pristine_bonus", 0.0)) + 0.10 + lvl_norm * 0.25 + get_hearth_buff_bonus("rare_odds"), 0.10, 0.75)
+	var got_perf := (randf() < trap_perf_odds)
+	var pelt_id := get_perfected_pelt_id(base_pelt_id) if got_perf else base_pelt_id
+	var bonus_yield := (randf() < lvl_norm * 0.20)
+	var pelt_qty := 2 if bonus_yield else 1
 	add_item(meat_id, 1)
 	add_item(pelt_id, pelt_qty)
 	var got_trophy := false
-	if not trophy_id.is_empty() and randf() < 0.45:
+	var trophy_odds := clampf(0.45 + lvl_norm * 0.28, 0.45, 0.78)
+	if not trophy_id.is_empty() and randf() < trophy_odds:
 		add_item(trophy_id, 1)
 		got_trophy = true
 	var xp_g := maxi(int(tmeta.get("xp", 40)), int(pmeta.get("xp", 32)))
@@ -5991,6 +6044,76 @@ func get_arrow_visual_style(arrow_id: String = "") -> Dictionary:
 
 var hunting_miss_streak: int = 0
 
+func get_hunting_skill_perfected_bonus() -> float:
+	# Pillar 1 (Hunting Level): +0% at Lv.1 -> +20% at Lv.99 Field-Dressing Mastery!
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
+	return norm * 0.20
+
+func get_hunting_bonus_yield_chance() -> float:
+	# Pillar 1 (Hunting Level): 0% at Lv.1 -> 20% at Lv.99 chance for +1 bonus meat or pelt!
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
+	return norm * 0.20
+
+func get_hunting_arrow_recovery_chance() -> float:
+	# Pillar 1 (Hunting Level): 15% at Lv.1 -> 50% at Lv.99 chance to salvage your arrow intact inside the loot bag!
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
+	return lerpf(0.15, 0.50, norm)
+
+func get_hunting_trophy_chance() -> float:
+	# Pillar 1 (Hunting Level): 55% at Lv.1 -> 80% at Lv.99!
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
+	return lerpf(0.55, 0.80, norm)
+
+func get_hunting_rare_drop_chance() -> float:
+	# Pillar 1 (Hunting Level): 2% at Lv.1 -> 7% at Lv.99 (+ Kindling Yew/Solara rare buff)!
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
+	return clampf(lerpf(0.02, 0.07, norm) + get_hearth_buff_bonus("rare_odds"), 0.02, 0.14)
+
+func get_hunting_stats_summary() -> Dictionary:
+	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
+	var bow := get_equipped_hunting_bow()
+	if bow.is_empty():
+		bow = get_best_hunting_bow()
+	var arrow := get_active_arrow()
+	var odds_stand := get_hunting_shot_odds("rabbit", false)
+	var odds_sneak := get_hunting_shot_odds("rabbit", true)
+	var ar_perf := float(arrow.get("perfected_chance", 0.08)) if not arrow.is_empty() else 0.0
+	var lvl_perf := get_hunting_skill_perfected_bonus()
+	var tot_perf := clampf(ar_perf + lvl_perf, 0.05, 0.95)
+	var crit_perf := clampf(tot_perf + 0.12, 0.05, 0.95)
+	return {
+		"level": hu_lvl,
+		"bow_id": str(bow.get("id", "")),
+		"bow_name": str(bow.get("name", "None Equipped")),
+		"bow_tier": int(bow.get("tier", 0)),
+		"bow_power": int(bow.get("power", 0)),
+		"bow_range_m": float(bow.get("range_m", 0.0)),
+		"arrow_id": str(arrow.get("id", "")),
+		"arrow_name": str(arrow.get("name", "No Arrows")),
+		"arrow_tier": int(arrow.get("tier", 0)),
+		"arrow_power": int(arrow.get("power", 0)),
+		"arrow_pierce": int(arrow.get("pierce", 0)),
+		"arrow_qty": get_item_qty(str(arrow.get("id", ""))) if not arrow.is_empty() else 0,
+		"hit_stand_pct": int(round(float(odds_stand["hit_chance"]) * 100.0)),
+		"hit_sneak_pct": int(round(float(odds_sneak["hit_chance"]) * 100.0)),
+		"crit_pct": int(round(float(odds_stand["crit_chance"]) * 100.0)),
+		"perf_arrow_pct": int(round(ar_perf * 100.0)),
+		"perf_lvl_pct": int(round(lvl_perf * 100.0)),
+		"perf_total_pct": int(round(tot_perf * 100.0)),
+		"perf_crit_pct": int(round(crit_perf * 100.0)),
+		"bonus_yield_pct": int(round(get_hunting_bonus_yield_chance() * 100.0)),
+		"trophy_pct": int(round(get_hunting_trophy_chance() * 100.0)),
+		"arrow_recovery_pct": int(round(get_hunting_arrow_recovery_chance() * 100.0)),
+		"rare_drop_pct": snappedf(get_hunting_rare_drop_chance() * 100.0, 0.1),
+		"traps_active": active_traps.size(),
+		"traps_max": get_max_hunting_traps(),
+	}
+
 func get_hunting_shot_odds(prey_id: String, is_sneaking: bool = false) -> Dictionary:
 	var pmeta: Dictionary = HUNTING_PREY_DB.get(prey_id, HUNTING_PREY_DB["rabbit"])
 	var bow := get_equipped_hunting_bow()
@@ -6001,23 +6124,26 @@ func get_hunting_shot_odds(prey_id: String, is_sneaking: bool = false) -> Dictio
 	var req_l := int(pmeta.get("min_level", 1))
 	var bow_tier := int(bow.get("tier", 1))
 	var ar_tier := int(arrow.get("tier", 1))
-	# Fair, progression-driven accuracy:
-	# - Lv.1 starter gear vs Rabbit = 66% (76% sneaking!) -> meaningful misses, never frustrating!
-	# - Scales smoothly with Hunting level (+0.95%/lvl above req), Bow Tier (+2.5%/tier), Arrow Tier (+2.0%/tier), Sneaking (+10%), and anti-frustration streak focus!
+	# 3-Pillar Balanced Accuracy Formula:
+	# - Pillar 1 (Level): +0.40%/lvl above prey req (capped +20%)
+	# - Pillar 2 (Bow):   +2.5%/tier (+ reach & crit)
+	# - Pillar 3 (Arrow): +1.5%/tier (+ hide pierce & perfected pelts)
+	# - Sneaking (+10%) + food buff + anti-frustration miss streak focus -> Hard Cap 96%!
 	var lvl_over := maxi(0, hu_lvl - req_l)
 	var base_hit := 0.66
-	var lvl_b := minf(0.22, float(lvl_over) * 0.0095)
+	var lvl_b := minf(0.20, float(lvl_over) * 0.0040)
 	var bow_b := float(maxi(0, bow_tier - 1)) * 0.025
-	var ar_b := float(maxi(0, ar_tier - 1)) * 0.020
+	var ar_b := float(maxi(0, ar_tier - 1)) * 0.015
 	var sneak_b := 0.10 if is_sneaking else 0.0
 	var food_b := get_food_buff_bonus("hunting")
 	var streak_b := 0.24 if hunting_miss_streak >= 2 else (0.10 if hunting_miss_streak == 1 else 0.0)
 	var hit_chance := clampf(base_hit + lvl_b + bow_b + ar_b + sneak_b + food_b + streak_b, 0.55, 0.96)
-	var crit_chance := clampf(float(bow.get("crit", 0.10)) + minf(0.14, float(lvl_over) * 0.003) + (0.08 if is_sneaking else 0.0) + food_b, 0.08, 0.62)
+	var crit_chance := clampf(float(bow.get("crit", 0.08)) + minf(0.12, float(lvl_over) * 0.0025) + (0.08 if is_sneaking else 0.0) + food_b, 0.08, 0.58)
+	var perf_chance := clampf(float(arrow.get("perfected_chance", 0.08)) + get_hunting_skill_perfected_bonus(), 0.05, 0.95)
 	return {
 		"hit_chance": hit_chance,
 		"crit_chance": crit_chance,
-		"perfected_chance": float(arrow.get("perfected_chance", 0.08)),
+		"perfected_chance": perf_chance,
 	}
 
 func resolve_hunting_bow_shot(prey_id: String, aim_quality: float, is_sneaking: bool) -> Dictionary:
@@ -6141,14 +6267,19 @@ func roll_hunting_prey_loot(prey_id: String, clean_crit: bool = false, arrow_id:
 	var meat_id := str(pmeta.get("meat", "raw_rabbit"))
 	var base_pelt_id := str(pmeta.get("pelt", "rabbit_pelt"))
 	var trophy_id := str(pmeta.get("trophy", ""))
+	var rare_id := str(pmeta.get("rare", ""))
+	var yield_bonus := get_hunting_bonus_yield_chance()
 	var meat_qty := 2 if (prey_id == "ghost_stag" or clean_crit) else 1
-	var pelt_qty := 2 if (clean_crit and randf() < 0.45) else 1
-	# Higher-tier arrows dramatically raise Perfected Pelt chance (+18% bonus on a Gold Bullseye Crit)!
+	if randf() < yield_bonus:
+		meat_qty += 1
+	var pelt_qty := 2 if ((clean_crit and randf() < 0.35) or (randf() < yield_bonus * 0.65)) else 1
+	# 3-Pillar Perfected Pelt Formula: Arrow Tier (8-72%) + Hunting Level Field-Dressing (+0-20%) + Clean Crit (+12%), hard cap 95%!
 	var ar_meta := get_hunting_arrow_tier(arrow_id) if not arrow_id.is_empty() else get_active_arrow()
-	var perf_chance := float(ar_meta.get("perfected_chance", 0.08)) + (0.18 if clean_crit else 0.0)
-	var is_perfected := (randf() < clampf(perf_chance, 0.05, 0.98))
+	var used_arrow_id := str(ar_meta.get("id", arrow_id))
+	var perf_chance := float(ar_meta.get("perfected_chance", 0.08)) + get_hunting_skill_perfected_bonus() + (0.12 if clean_crit else 0.0)
+	var is_perfected := (randf() < clampf(perf_chance, 0.05, 0.95))
 	var pelt_id := get_perfected_pelt_id(base_pelt_id) if is_perfected else base_pelt_id
-	var got_trophy := (not trophy_id.is_empty() and (prey_id == "ghost_stag" or clean_crit or randf() < 0.55))
+	var got_trophy := (not trophy_id.is_empty() and (prey_id == "ghost_stag" or clean_crit or randf() < get_hunting_trophy_chance()))
 	var xp_g := int(round(float(pmeta.get("xp", 32)) * (1.25 if clean_crit else 1.0)))
 	var items: Array[Dictionary] = [
 		{"id": meat_id, "qty": meat_qty},
@@ -6156,6 +6287,16 @@ func roll_hunting_prey_loot(prey_id: String, clean_crit: bool = false, arrow_id:
 	]
 	if got_trophy:
 		items.append({"id": trophy_id, "qty": 1})
+	# Rare Hunter Surprise Drops (2% -> 7% with Hunting Level + Kindling rare aura!)
+	var got_rare_id := ""
+	if not rare_id.is_empty() and randf() < get_hunting_rare_drop_chance():
+		got_rare_id = ("wild_honeycomb" if (prey_id == "bear" and randf() < 0.48) else rare_id)
+		items.append({"id": got_rare_id, "qty": 1})
+	# Intact Arrow Salvage (15% at Lv.1 -> 50% at Lv.99!) right inside the animal's loot bag!
+	var recovered_arrow := false
+	if not used_arrow_id.is_empty() and ITEMS_DB.has(used_arrow_id) and randf() < get_hunting_arrow_recovery_chance():
+		items.append({"id": used_arrow_id, "qty": 1})
+		recovered_arrow = true
 	return {
 		"prey_id": prey_id,
 		"prey_name": str(pmeta["name"]),
@@ -6167,6 +6308,8 @@ func roll_hunting_prey_loot(prey_id: String, clean_crit: bool = false, arrow_id:
 		"pelt_id": pelt_id,
 		"pelt_qty": pelt_qty,
 		"trophy_id": trophy_id if got_trophy else "",
+		"rare_id": got_rare_id,
+		"recovered_arrow": recovered_arrow,
 		"xp": xp_g,
 		"xp_claimed": false,
 	}
