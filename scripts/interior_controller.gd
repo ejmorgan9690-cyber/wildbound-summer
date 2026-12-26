@@ -1018,7 +1018,8 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_exit_uv(0.50, 0.83, 0.50, 0.78)
 
 			var talia_uv := Vector2(0.65, 0.625)
-			_place_npc_uv("talia", "res://assets/sprites/npc_hd2d/npc-baker-talia.png", talia_uv.x, talia_uv.y, 2.12)
+			var talia_h := _place_npc_uv("talia", "res://assets/sprites/npc_hd2d/npc-baker-talia.png", talia_uv.x, talia_uv.y, 2.12)
+			_attach_interior_role_tag(talia_h, "Baker Talia\n[Hearth Bakery]", 2.12 * _room_char_scale + 0.42)
 			player.interactables.append({
 				"kind": "shop", "is_npc": true, "fixed_walk": true, "npc_key": "talia",
 				"label": "Buy Fresh Pastries from Baker Talia",
@@ -1027,7 +1028,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"ring_xz": _uv_to_xz(0.64, 0.66),
 				"click_radius": 2.2,
 				"shop_title": "Talia's Hearth Bakery",
-				"stock": ["sunberry_tart", "crisp_sunapple", "blossom_peach"],
+				"stock": ["sunberry_tart", "cooked_sunapple_pie", "cooked_sunberry_jam"],
 			})
 			return Vector2(0.50, 0.76)
 
@@ -1045,18 +1046,17 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_exit_uv(0.50, 0.83, 0.50, 0.77)
 
 			var corin_uv := Vector2(0.50, 0.562)
-			_place_npc_uv("corin", "res://assets/sprites/npc_hd2d/npc-merchant-corin.png", corin_uv.x, corin_uv.y, 2.12)
+			var corin_h := _place_npc_uv("corin", "res://assets/sprites/npc_hd2d/npc-merchant-corin.png", corin_uv.x, corin_uv.y, 2.12)
+			_attach_interior_role_tag(corin_h, "Merchant Corin\n[Fishing Rods]", 2.12 * _room_char_scale + 0.42)
 			player.interactables.append({
 				"kind": "shop", "is_npc": true, "fixed_walk": true, "npc_key": "corin",
-				"label": "Trade at Hook & Line Tackle (Corin)",
+				"label": "Trade at Hook & Line Tackle (Corin — Fishing Rods)",
 				"pos_xz": _uv_to_xz(corin_uv.x, corin_uv.y),
 				"walk_xz": _uv_to_xz(0.50, 0.67),
 				"ring_xz": _uv_to_xz(0.50, 0.59),
 				"click_radius": 2.2,
-				"shop_title": "Hook & Line Tackle",
+				"shop_title": "Hook & Line Tackle (Fishing Rods)",
 				"stock": [
-					"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
-					"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
 					"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",
 					"coppertip_rod", "silverstream_rod", "ironwood_rod", "amberfin_rod", "brassweave_rod",
 					"coralspine_rod", "tidecaller_rod", "mythril_rod", "stormglass_rod", "sunforged_rod",
@@ -1217,7 +1217,8 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 
 			# Carpenter Rowan works outside at his Timber Shed — Apprentice Leo minds the indoor Axe Workshop so Rowan is NEVER duplicated!
 			var leo_uv := Vector2(0.44, 0.56)
-			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png", leo_uv.x, leo_uv.y, 2.02)
+			var leo_h := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png", leo_uv.x, leo_uv.y, 2.02)
+			_attach_interior_role_tag(leo_h, "Apprentice Leo\n[Woodcutting Axes]", 2.02 * _room_char_scale + 0.42)
 			var rowan_axe_stock: Array[String] = []
 			for ax in GameState.WOODCUTTING_AXE_TIERS:
 				if int(ax["price"]) > 0:
@@ -2050,6 +2051,67 @@ func _sync_maren_head_marker() -> void:
 		return
 	_maren_marker_sprite.texture = tex
 	_maren_marker_sprite.visible = true
+
+static var _interior_tag_pill_tex: ImageTexture = null
+
+static func _get_interior_tag_pill_tex() -> ImageTexture:
+	if _interior_tag_pill_tex != null:
+		return _interior_tag_pill_tex
+	var w := 256
+	var h := 96
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var r := 18.0
+	var fill_col := Color(0.11, 0.08, 0.05, 0.86)
+	var border_col := Color(0.86, 0.70, 0.36, 0.96)
+	for y in range(h):
+		for x in range(w):
+			var cx := clampf(float(x), r, float(w - 1) - r)
+			var cy := clampf(float(y), r, float(h - 1) - r)
+			var dist := Vector2(float(x) - cx, float(y) - cy).length()
+			if dist <= r - 3.0:
+				img.set_pixel(x, y, fill_col)
+			elif dist <= r:
+				var aa := clampf(r - dist + 0.5, 0.0, 1.0)
+				img.set_pixel(x, y, Color(border_col.r, border_col.g, border_col.b, border_col.a * aa))
+	_interior_tag_pill_tex = ImageTexture.create_from_image(img)
+	return _interior_tag_pill_tex
+
+func _attach_interior_role_tag(holder: Node3D, tag_text: String, y_height: float) -> void:
+	if holder == null:
+		return
+	var lbl := Label3D.new()
+	lbl.name = "InteriorRoleTag"
+	lbl.text = tag_text
+	lbl.font_size = 38
+	lbl.outline_size = 10
+	lbl.pixel_size = 0.0064
+	lbl.line_spacing = 4.0
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.no_depth_test = true
+	lbl.render_priority = 11
+	lbl.modulate = Color(1.0, 0.95, 0.76, 0.98)
+	lbl.outline_modulate = Color(0.08, 0.05, 0.02, 0.96)
+	lbl.position = Vector3(0.0, y_height + 0.22, -0.45)
+	var lines := tag_text.split("\n")
+	var max_chars := 12
+	for ln in lines:
+		max_chars = maxi(max_chars, ln.length())
+	var bg := Sprite3D.new()
+	bg.name = "InteriorTagBg"
+	bg.texture = _get_interior_tag_pill_tex()
+	bg.centered = true
+	bg.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	bg.shaded = false
+	bg.no_depth_test = true
+	bg.render_priority = 10
+	bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var world_w := clampf(float(max_chars) * 0.125 + 0.52, 2.0, 3.8)
+	var world_h := 0.80 if lines.size() >= 2 else 0.50
+	bg.pixel_size = 1.0
+	bg.scale = Vector3(world_w / 256.0, world_h / 96.0, 1.0)
+	lbl.add_child(bg)
+	holder.add_child(lbl)
 
 func _sync_all_interior_markers() -> void:
 	_sync_garrick_head_marker()

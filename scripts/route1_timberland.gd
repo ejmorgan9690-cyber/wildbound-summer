@@ -1023,8 +1023,10 @@ func _spawn_r1_ne_encampment() -> void:
 		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(ao)
 
+		var dain_tag_lbl: Label3D = null
 		if str(nd["id"]) == "camp_prospector_dain":
 			_dain_holder = holder
+			dain_tag_lbl = _create_merchant_overhead_tag(holder, "Huntsman Dain\n[Bows, Arrows & Traps]", float(nd["height"]) + 0.42)
 			_sync_dain_quest_marker()
 			if not GameState.state_changed.is_connected(_sync_dain_quest_marker):
 				GameState.state_changed.connect(_sync_dain_quest_marker)
@@ -1098,6 +1100,7 @@ func _spawn_r1_ne_encampment() -> void:
 			"id": str(nd["id"]),
 			"node": holder,
 			"sprite": sp,
+			"shop_tag_lbl": dain_tag_lbl,
 			"mat": cmat,
 			"home": xz,
 			"height": float(nd["height"]),
@@ -2052,7 +2055,7 @@ func _spawn_r1_world_vignettes() -> void:
 
 var _dain_holder: Node3D = null
 var _dain_quest_marker: Sprite3D = null
-var _dain_marker_base_y: float = 2.74
+var _dain_marker_base_y: float = 3.45
 
 func _exit_tree() -> void:
 	if GameState.state_changed.is_connected(_sync_dain_quest_marker):

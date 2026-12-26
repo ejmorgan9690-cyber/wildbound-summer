@@ -253,6 +253,87 @@ func _get_minimap_config() -> Dictionary:
 func _build_zone_geometry() -> void:
 	pass
 
+static var _merchant_tag_pill_tex: ImageTexture = null
+
+static func _get_merchant_tag_pill_tex() -> ImageTexture:
+	if _merchant_tag_pill_tex != null:
+		return _merchant_tag_pill_tex
+	var w := 256
+	var h := 96
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var r := 18.0
+	var fill_col := Color(0.11, 0.08, 0.05, 0.86)
+	var border_col := Color(0.86, 0.70, 0.36, 0.96)
+	for y in range(h):
+		for x in range(w):
+			var cx := clampf(float(x), r, float(w - 1) - r)
+			var cy := clampf(float(y), r, float(h - 1) - r)
+			var dist := Vector2(float(x) - cx, float(y) - cy).length()
+			if dist <= r - 3.0:
+				img.set_pixel(x, y, fill_col)
+			elif dist <= r:
+				var aa := clampf(r - dist + 0.5, 0.0, 1.0)
+				img.set_pixel(x, y, Color(border_col.r, border_col.g, border_col.b, border_col.a * aa))
+	_merchant_tag_pill_tex = ImageTexture.create_from_image(img)
+	return _merchant_tag_pill_tex
+
+func _create_merchant_overhead_tag(holder: Node3D, tag_text: String, y_height: float) -> Label3D:
+	var lbl := Label3D.new()
+	lbl.name = "MerchantOverheadTag"
+	lbl.text = tag_text
+	lbl.font_size = 40
+	lbl.outline_size = 11
+	lbl.pixel_size = 0.0068
+	lbl.line_spacing = 4.0
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.no_depth_test = true
+	lbl.render_priority = 11
+	lbl.modulate = Color(1.0, 0.95, 0.76, 0.0)
+	lbl.outline_modulate = Color(0.08, 0.05, 0.02, 0.0)
+	lbl.position = Vector3(0.0, y_height + 0.24, 0.12)
+	lbl.visible = false
+	var lines := tag_text.split("\n")
+	var max_chars := 12
+	for ln in lines:
+		max_chars = maxi(max_chars, ln.length())
+	var bg := Sprite3D.new()
+	bg.name = "MerchantTagBg"
+	bg.texture = _get_merchant_tag_pill_tex()
+	bg.centered = true
+	bg.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	bg.shaded = false
+	bg.no_depth_test = true
+	bg.render_priority = 10
+	bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var world_w := clampf(float(max_chars) * 0.132 + 0.56, 2.2, 4.1)
+	var world_h := 0.86 if lines.size() >= 2 else 0.54
+	bg.pixel_size = 1.0
+	bg.scale = Vector3(world_w / 256.0, world_h / 96.0, 1.0)
+	bg.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	lbl.add_child(bg)
+	holder.add_child(lbl)
+	return lbl
+
+func _update_merchant_overhead_tags() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var pxz := Vector2(player.global_position.x, player.global_position.z)
+	for ag in _npc_agents:
+		var lbl: Label3D = ag.get("shop_tag_lbl", null)
+		var nd: Node3D = ag.get("node", null)
+		if lbl == null or nd == null or not is_instance_valid(lbl) or not is_instance_valid(nd):
+			continue
+		var d := pxz.distance_to(Vector2(nd.position.x, nd.position.z))
+		var alpha := clampf((10.2 - d) / 3.0, 0.0, 1.0)
+		lbl.visible = alpha > 0.02
+		if lbl.visible:
+			lbl.modulate = Color(1.0, 0.95, 0.76, alpha)
+			lbl.outline_modulate = Color(0.08, 0.05, 0.02, alpha * 0.95)
+			var bg := lbl.get_node_or_null("MerchantTagBg") as Sprite3D
+			if bg != null:
+				bg.modulate = Color(1.0, 1.0, 1.0, alpha)
+
 func _build_zone_pathfinder() -> void:
 	pathfinder.build_from_scene(self)
 
@@ -295,7 +376,8 @@ func _upgrade_world_prop_grounding_and_cleanup() -> void:
 			var in_north_gate_corridor := (absf(px + 0.2) <= 7.4 and pz <= -32.2)
 			var is_outer_edge_tree := (absf(px) >= 40.5 and (nm.begins_with("Tree") or nm.begins_with("WildOutcrop") or nm.begins_with("WildProp") or nm.begins_with("GroundScatter")))
 			var is_south_cliff_shrub := (nm == "WildProp36" or nm == "WildProp58")
-			if in_west_gate_corridor or in_east_gate_corridor or in_north_gate_corridor or is_outer_edge_tree or is_south_cliff_shrub:
+			var is_floating_mooring := (nm == "MooringStone")
+			if in_west_gate_corridor or in_east_gate_corridor or in_north_gate_corridor or is_outer_edge_tree or is_south_cliff_shrub or is_floating_mooring:
 				to_strip.append(n3)
 		for rm in to_strip:
 			props_pre.remove_child(rm)
@@ -3601,15 +3683,17 @@ func _spawn_village_npcs() -> void:
 		{
 			"id": "herbalist_bram", "name": "Herbalist Bram", "sprite": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png",
 			"pos_xz": Vector2(-3.3, -5.6), "height": 2.26, "shop": "herb_stall",
+			"shop_tag": "Herbalist Bram\n[Sickles & Tonics]",
 			"lines": [
-				"Stock up on Herb Tonics and River Bait before exploring the outer meadows or crossing the southern bridges!",
+				"Stock up on Herb Tonics, Aether Dew, and upgraded Forager's Sickles before exploring the outer meadows or crossing the southern bridges!",
 			],
 		},
 		{
 			"id": "grocer_claire", "name": "Grocer Claire", "sprite": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png",
 			"pos_xz": Vector2(3.3, -5.6), "height": 2.24, "shop": "market_grocer",
+			"shop_tag": "Grocer Claire\n[Crystals & Produce]",
 			"lines": [
-				"Fresh Sunmeadow produce and travel supplies! I also pay fair gold for any berries you harvest or fish you reel in from the river.",
+				"Wayfarer Bond Crystals and fresh orchard produce! I also pay fair gold for any berries you harvest or fish you reel in from the river.",
 			],
 		},
 		{
@@ -3624,9 +3708,10 @@ func _spawn_village_npcs() -> void:
 			"sprite": "res://assets/sprites/npc_hd2d/npc-angler-barnaby-fishing.png",
 			"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png",
 			"pos_xz": Vector2(-21.2, 7.5), "height": 2.30, "foot_cx_px": 98.3, "yaw_deg": -14.0,
+			"shop_tag": "Angler Barnaby\n[Fishing Bait & Lures]",
 			"lines": [
-				"Best fishing in Solara is right here along this sunny bend of Sunmeadow River! Click the shoreline by the mooring stone or press E near the water to cast your line.",
-				"Reel in when the bobber hits the green zone — you'll land Sunmeadow Trout, Golden Carp, or even hook a wild aquatic Wildkin!",
+				"Best fishing in Solara is right here along this sunny bend of Sunmeadow River! Click any bubbling river spot or press E near the shoreline to cast your line.",
+				"I stock every kind of live Bait and Lure right here on the bank — and if you need a stronger Fishing Rod, step right inside Merchant Corin's Hook & Line Tackle shop behind me!",
 			],
 		},
 		{
@@ -3639,9 +3724,10 @@ func _spawn_village_npcs() -> void:
 		{
 			"id": "carpenter_rowan", "name": "Carpenter Rowan", "sprite": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png",
 			"pos_xz": Vector2(18.8, 19.4), "height": 2.28, "shop": "timber_axes",
+			"shop_tag": "Carpenter Rowan\n[Pickaxes & Forge]",
 			"lines": [
 				"Both stone-and-timber bridges were rebuilt to curve right over Sunmeadow River. Solid oak beams — not a squeak when you cross!",
-				"Looking to train Woodcutting or Mining? Equip your Axe or Pickaxe from your Tool Belt or Bag -> Tools! Bring cut timber or mined ores and uncut gems back to me for fair gold and masterwork tool upgrades.",
+				"I forge Mining Pickaxes right out here at the Timber Shed — and Apprentice Leo keeps all my upgraded Woodcutting Axes stocked inside my Workshop on the west side of town!",
 			],
 		},
 		{
@@ -3835,12 +3921,19 @@ func _spawn_village_npcs() -> void:
 					{"kind": "walk", "path": [Vector2(17.65, 25.05), Vector2(17.65, 22.10), Vector2(-12.75, 22.10), Vector2(-12.75, 25.15), Vector2(-11.45, 25.15)], "speed": 1.42},
 				]
 
+		# Crisp proximity-fading overhead Merchant Tag (fades in smoothly when walking within ~10m!)
+		var tag_lbl: Label3D = null
+		var shop_tag_txt := str(nd.get("shop_tag", ""))
+		if not shop_tag_txt.is_empty():
+			tag_lbl = _create_merchant_overhead_tag(holder, shop_tag_txt, float(nd["height"]) + 0.42)
+
 		var walk_tex_loaded: Texture2D = GameState.load_crisp_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
 		var walk_diag_loaded: Texture2D = _load_npc_diag_walk_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
 		_npc_agents.append({
 			"id": str(nd["id"]),
 			"node": holder,
 			"sprite": sp,
+			"shop_tag_lbl": tag_lbl,
 			"idle_tex": tex,
 			"walk_tex": walk_tex_loaded,
 			"walk_diag_tex": walk_diag_loaded,
@@ -4457,7 +4550,19 @@ func _on_player_interact(target: Dictionary) -> void:
 			var btns: Array[Dictionary] = []
 			var portrait_path: String = str(nd.get("portrait", nd.get("sprite", "")))
 
-			if str(nd["id"]) == "forager_tobias":
+			if str(nd["id"]) == "scout_lena":
+				if not GameState.starter_chosen:
+					lines_arr = [
+						"Welcome to Sunmeadow Village, %s! The cobbled Market Square is the heart of our valley." % GameState.player_name,
+						"If you haven't bonded with your first Wildkin yet, head up the northwest cobblestone path to the Wildbound Guildhall. Guildmaster Aldric is waiting inside!",
+					]
+				else:
+					var comp_name := str(GameState.SPECIES_DB.get(GameState.starter_species, {}).get("name", "Wildkin"))
+					lines_arr = [
+						"Look at your %s trotting right beside you, %s — you two already look like true Wayfarers!" % [comp_name, GameState.player_name],
+						"Before venturing past the valley, check in with Sunmeadow's craft mentors — Herbalist Fern (east cottage), Grandma Maren (west hearth kitchen), Angler Barnaby by the river, Old Garrick west in Willowmist, and Huntsman Dain north in Whispering Timberland!",
+					]
+			elif str(nd["id"]) == "forager_tobias":
 				var f_stg := int(GameState.flags.get("fern_harv_stage", 0))
 				if not GameState.is_skill_unlocked("harvesting"):
 					if f_stg == 1 or f_stg == 2:
@@ -4479,10 +4584,6 @@ func _on_player_interact(target: Dictionary) -> void:
 				var barnaby_stock := [
 					"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
 					"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
-					"bamboo_rod", "ashwood_rod", "willow_rod", "cedar_rod", "riverbone_rod",
-					"coppertip_rod", "silverstream_rod", "ironwood_rod", "amberfin_rod", "brassweave_rod",
-					"coralspine_rod", "tidecaller_rod", "mythril_rod", "stormglass_rod", "sunforged_rod",
-					"grandmaster_rod", "leviathan_rod", "celestial_rod", "solara_apex_rod",
 				]
 				if not GameState.starter_chosen and not GameState.has_any_fishing_rod():
 					lines_arr = [
@@ -4717,7 +4818,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				lines_arr.append(str(ln))
 			var shop_type: String = str(nd.get("shop", ""))
 			if shop_type == "market_grocer":
-				btns.append({"label": "Browse Market Stall", "callback": func(): hud.open_shop_modal("Grocer Claire's Stall", ["aether_prism", "crisp_sunapple", "blossom_peach"])})
+				btns.append({"label": "Browse Claire's Crystals & Produce", "callback": func(): hud.open_shop_modal("Grocer Claire's Crystals & Produce", ["aether_prism", "crisp_sunapple", "blossom_peach", "sunberries"])})
 			elif shop_type == "herb_stall":
 				var bram_stock: Array[String] = ["herb_tonic", "super_tonic", "aether_ether", "solara_elixir"]
 				for sk in GameState.HARVESTING_SICKLE_TIERS:
@@ -4725,20 +4826,12 @@ func _on_player_interact(target: Dictionary) -> void:
 					if int(sk["price"]) > 0:
 						bram_stock.append(sid)
 				btns.append({"label": "Browse Bram's Sickles & Remedies", "callback": func(): hud.open_shop_modal("Herbalist Bram's Sickles & Remedies", bram_stock)})
-			elif shop_type == "bakery":
-				btns.append({"label": "Browse Hearth Bakery", "callback": func(): hud.open_shop_modal("Talia's Hearth Bakery", ["sunberry_tart", "crisp_sunapple"])})
 			elif shop_type == "timber_axes":
-				var axe_stock: Array[String] = []
-				for ax in GameState.WOODCUTTING_AXE_TIERS:
-					var aid: String = str(ax["id"])
-					if int(ax["price"]) > 0:
-						axe_stock.append(aid)
 				var pick_stock: Array[String] = []
 				for pk in GameState.MINING_PICKAXE_TIERS:
 					var pid: String = str(pk["id"])
 					if int(pk["price"]) > 0:
 						pick_stock.append(pid)
-				btns.append({"label": "Rowan's Axes & Timber", "callback": func(): hud.open_shop_modal("Rowan's Timber & Axe Workshop", axe_stock)})
 				btns.append({"label": "Rowan's Pickaxes & Ore Forge", "callback": func(): hud.open_shop_modal("Rowan's Pickaxes & Ore Forge", pick_stock)})
 			_prepend_rain_dialogue(str(nd["id"]), lines_arr)
 			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
@@ -5831,6 +5924,7 @@ func _process(delta: float) -> void:
 	_process_mining(delta)
 	_process_cooking(delta, t)
 	_update_living_npcs(delta, t)
+	_update_merchant_overhead_tags()
 	_update_barnaby_fishing_rig(t)
 	_update_player_fishing_rig(t)
 	_update_dynamic_fishing_spots(delta, t)
@@ -7747,7 +7841,7 @@ func _init_harvesting_nodes() -> void:
 		["meadow_mushroom",     Vector2(-9.6, 22.8),   false],
 		["meadow_mushroom",     Vector2(19.2, 16.4),   true],
 		# Lv.25 Silvermint Herb Patches (fresh riverside verges & garden edges — strictly on dry walkable grass!)
-		["silvermint_herb",     Vector2(-24.6, 7.6),   false],
+		["silvermint_herb",     Vector2(-26.8, 13.8),  false], # Moved cleanly clear of ClotheslineSW (-24.2, 7.6)!
 		["silvermint_herb",     Vector2(22.8, 7.2),    true],
 		["silvermint_herb",     Vector2(26.6, -5.2),   false],
 		# Lv.40 Golden Lavender Bushes (sunny outer village meadows)
