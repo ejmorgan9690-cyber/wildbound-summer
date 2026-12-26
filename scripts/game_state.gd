@@ -3403,10 +3403,17 @@ func add_item(item_id: String, qty: int = 1) -> void:
 	inventory[item_id] = int(inventory.get(item_id, 0)) + qty
 	if qty > 0:
 		mark_item_recent(item_id)
-		# Gently auto-fill an EMPTY matching Tool Belt slot when gaining your first tool of a skill!
-		var b_slot := get_tool_belt_slot_for_item(item_id)
-		if b_slot >= 0 and b_slot < tool_belt.size() and tool_belt[b_slot].is_empty() and bool(can_use_tool(item_id).get("ok", false)):
-			tool_belt[b_slot] = item_id
+		# Gently auto-fill an EMPTY Tool Belt slot when gaining your first tool of a skill (respecting custom drag-and-drop slots!)
+		var t_kind := get_tool_kind_for_item(item_id)
+		if not t_kind.is_empty() and get_belt_tool_for_kind(t_kind).is_empty() and bool(can_use_tool(item_id).get("ok", false)):
+			var b_slot := get_tool_belt_slot_for_item(item_id)
+			if b_slot >= 0 and b_slot < tool_belt.size() and tool_belt[b_slot].is_empty():
+				tool_belt[b_slot] = item_id
+			else:
+				for si in range(tool_belt.size()):
+					if tool_belt[si].is_empty():
+						tool_belt[si] = item_id
+						break
 	state_changed.emit()
 
 func consume_item(item_id: String, qty: int = 1) -> bool:
@@ -5201,6 +5208,17 @@ func _sanitize_tool_belt(auto_fill_defaults: bool = false) -> void:
 			if not bb.is_empty():
 				tool_belt[4] = str(bb["id"])
 
+func swap_tool_belt_slots(from_idx: int, to_idx: int) -> bool:
+	_sanitize_tool_belt(false)
+	if from_idx < 0 or from_idx >= TOOL_BELT_SIZE or to_idx < 0 or to_idx >= TOOL_BELT_SIZE or from_idx == to_idx:
+		return false
+	var tmp: String = tool_belt[from_idx]
+	tool_belt[from_idx] = tool_belt[to_idx]
+	tool_belt[to_idx] = tmp
+	save_game()
+	state_changed.emit()
+	return true
+
 func assign_tool_to_belt(item_id: String, explicit_slot: int = -1) -> int:
 	var chk := can_use_tool(item_id)
 	if not bool(chk.get("ok", false)):
@@ -5208,7 +5226,25 @@ func assign_tool_to_belt(item_id: String, explicit_slot: int = -1) -> int:
 		toast_requested.emit("Requires %s Level %d to slot %s (currently Lv.%d)!" % [str(chk["skill"]), int(chk["req_lvl"]), m_name, int(chk["cur_lvl"])])
 		return -1
 	_sanitize_tool_belt(false)
-	var slot := explicit_slot if (explicit_slot >= 0 and explicit_slot < TOOL_BELT_SIZE) else get_tool_belt_slot_for_item(item_id)
+	var slot := explicit_slot
+	if slot < 0 or slot >= TOOL_BELT_SIZE:
+		# Respect custom drag-and-drop placement: if another tool of the same kind is already on the belt, upgrade it in-place!
+		var new_kind := get_tool_kind_for_item(item_id)
+		for i in range(TOOL_BELT_SIZE):
+			if not tool_belt[i].is_empty() and get_tool_kind_for_item(tool_belt[i]) == new_kind:
+				slot = i
+				break
+		if slot < 0:
+			var pref := get_tool_belt_slot_for_item(item_id)
+			if pref >= 0 and pref < TOOL_BELT_SIZE and tool_belt[pref].is_empty():
+				slot = pref
+			else:
+				for i in range(TOOL_BELT_SIZE):
+					if tool_belt[i].is_empty():
+						slot = i
+						break
+			if slot < 0:
+				slot = pref
 	if slot < 0 or slot >= TOOL_BELT_SIZE:
 		return -1
 	for i in range(TOOL_BELT_SIZE):
@@ -5239,20 +5275,17 @@ func activate_tool_belt_slot(slot_idx: int) -> Dictionary:
 
 func get_belt_tool_for_kind(kind: String) -> String:
 	_sanitize_tool_belt(false)
-	var slot_idx := -1
-	match kind:
-		"fishing_rod": slot_idx = 0
-		"woodcutting_axe": slot_idx = 1
-		"harvesting_sickle": slot_idx = 2
-		"mining_pickaxe": slot_idx = 3
-	if slot_idx < 0 or slot_idx >= tool_belt.size():
-		return ""
-	var sid := str(tool_belt[slot_idx])
-	if sid.is_empty() or int(inventory.get(sid, 0)) <= 0:
-		return ""
-	if not bool(can_use_tool(sid).get("ok", false)):
-		return ""
-	return sid
+	# Scan ALL custom Tool Belt slots (0..4) so drag-and-drop reordered tools always auto-equip cleanly!
+	for i in range(mini(TOOL_BELT_SIZE, tool_belt.size())):
+		var sid := str(tool_belt[i])
+		if sid.is_empty() or int(inventory.get(sid, 0)) <= 0:
+			continue
+		if get_tool_kind_for_item(sid) != kind:
+			continue
+		if not bool(can_use_tool(sid).get("ok", false)):
+			continue
+		return sid
+	return ""
 
 func has_equipped_or_belt_tool(kind: String) -> bool:
 	if get_active_tool_kind() == kind and not active_tool_id.is_empty():

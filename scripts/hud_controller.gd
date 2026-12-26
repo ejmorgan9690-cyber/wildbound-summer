@@ -742,6 +742,13 @@ var _party_drag_start_pos: Vector2 = Vector2.ZERO
 var _party_drag_moved: bool = false
 var _party_drag_ghost: PanelContainer = null
 
+var _belt_drag_idx: int = -1
+var _belt_drag_hover_idx: int = -1
+var _belt_drag_start_pos: Vector2 = Vector2.ZERO
+var _belt_drag_moved: bool = false
+var _belt_drag_ghost: PanelContainer = null
+var _belt_suppress_click_until_msec: int = 0
+
 func _build_food_buff_pill() -> void:
 	_food_buff_panel = PanelContainer.new()
 	_food_buff_panel.name = "ActiveFoodBuffPill"
@@ -818,7 +825,7 @@ func _build_tool_belt() -> void:
 	hdr.add_child(ttl)
 
 	var hint := Label.new()
-	hint.text = "[1–5] Equip • R-Click Swap"
+	hint.text = "[1–5] Equip • Drag Move • R-Click"
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", Color(0.80, 0.74, 0.62))
 	hdr.add_child(hint)
@@ -842,7 +849,55 @@ func _build_tool_belt() -> void:
 				var mb := ev as InputEventMouseButton
 				if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
 					get_viewport().set_input_as_handled()
+					_clear_belt_drag_state()
 					_on_tool_belt_slot_right_clicked(idx_cap)
+				elif mb.button_index == MOUSE_BUTTON_LEFT:
+					if mb.pressed:
+						var cur_tid := str(GameState.tool_belt[idx_cap]) if idx_cap < GameState.tool_belt.size() else ""
+						if not cur_tid.is_empty() and int(GameState.inventory.get(cur_tid, 0)) > 0:
+							_belt_drag_idx = idx_cap
+							_belt_drag_hover_idx = idx_cap
+							_belt_drag_start_pos = get_viewport().get_mouse_position()
+							_belt_drag_moved = false
+					else:
+						if _belt_drag_idx == idx_cap:
+							var was_drag := _belt_drag_moved
+							var dst_i := _belt_drag_hover_idx
+							_clear_belt_drag_state()
+							if was_drag:
+								_belt_suppress_click_until_msec = Time.get_ticks_msec() + 180
+								get_viewport().set_input_as_handled()
+								if dst_i >= 0 and dst_i < GameState.TOOL_BELT_SIZE and dst_i != idx_cap:
+									GameState.swap_tool_belt_slots(idx_cap, dst_i)
+									AudioManager.confirm()
+								else:
+									_refresh_tool_belt()
+			elif ev is InputEventMouseMotion and _belt_drag_idx == idx_cap:
+				var mpos := get_viewport().get_mouse_position()
+				if not _belt_drag_moved and mpos.distance_to(_belt_drag_start_pos) >= 7.0:
+					_belt_drag_moved = true
+					_spawn_belt_drag_ghost(idx_cap)
+				if _belt_drag_moved:
+					if _belt_drag_ghost != null and is_instance_valid(_belt_drag_ghost):
+						_belt_drag_ghost.position = mpos - Vector2(28.0, 28.0)
+					var prev_h := _belt_drag_hover_idx
+					var best_i := idx_cap
+					var best_d := 99999.0
+					for si in range(_tool_belt_slots.size()):
+						var sb_btn: Button = _tool_belt_slots[si]["btn"]
+						var r := sb_btn.get_global_rect()
+						if r.has_point(mpos):
+							best_i = si
+							best_d = 0.0
+							break
+						var ctr := r.get_center()
+						var d := mpos.distance_to(ctr)
+						if d < best_d and d < 120.0:
+							best_d = d
+							best_i = si
+					_belt_drag_hover_idx = best_i
+					if _belt_drag_hover_idx != prev_h:
+						_refresh_tool_belt()
 		)
 		row.add_child(slot_btn)
 
@@ -918,6 +973,65 @@ func _build_tool_belt() -> void:
 		})
 	_refresh_tool_belt()
 
+func _clear_belt_drag_state() -> void:
+	_belt_drag_idx = -1
+	_belt_drag_hover_idx = -1
+	_belt_drag_moved = false
+	if _belt_drag_ghost != null and is_instance_valid(_belt_drag_ghost):
+		_belt_drag_ghost.queue_free()
+	_belt_drag_ghost = null
+
+func _get_tool_kind_tag(item_id: String) -> String:
+	match GameState.get_tool_kind_for_item(item_id):
+		"fishing_rod": return "ROD"
+		"woodcutting_axe": return "AXE"
+		"harvesting_sickle": return "SICKLE"
+		"mining_pickaxe": return "PICK"
+		"hunting_bow": return "BOW"
+		_: return "TOOL"
+
+func _get_tool_kind_subtab(item_id: String) -> String:
+	var k := GameState.get_tool_kind_for_item(item_id)
+	if k in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe", "hunting_bow"]:
+		return k
+	return "all"
+
+func _spawn_belt_drag_ghost(slot_idx: int) -> void:
+	if _belt_drag_ghost != null and is_instance_valid(_belt_drag_ghost):
+		_belt_drag_ghost.queue_free()
+	var item_id := str(GameState.tool_belt[slot_idx]) if slot_idx < GameState.tool_belt.size() else ""
+	if item_id.is_empty():
+		return
+	_belt_drag_ghost = PanelContainer.new()
+	_belt_drag_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_belt_drag_ghost.z_index = 95
+	_belt_drag_ghost.custom_minimum_size = Vector2(56, 54)
+	var gsb := _make_panel_style(Color(0.24, 0.20, 0.13, 0.94), Color(1.0, 0.88, 0.40), 9, 2)
+	gsb.content_margin_left = 4; gsb.content_margin_right = 4; gsb.content_margin_top = 4; gsb.content_margin_bottom = 4
+	_belt_drag_ghost.add_theme_stylebox_override("panel", gsb)
+	var gv := VBoxContainer.new()
+	gv.alignment = BoxContainer.ALIGNMENT_CENTER
+	gv.add_theme_constant_override("separation", 1)
+	gv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_belt_drag_ghost.add_child(gv)
+	var gic := TextureRect.new()
+	gic.texture = GameState.get_item_icon(item_id)
+	gic.custom_minimum_size = Vector2(34, 32)
+	gic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	gic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gv.add_child(gic)
+	var gl := Label.new()
+	gl.text = _get_tool_kind_tag(item_id)
+	gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gl.add_theme_font_size_override("font_size", 9)
+	gl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.72))
+	gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gv.add_child(gl)
+	add_child(_belt_drag_ghost)
+	_belt_drag_ghost.position = get_viewport().get_mouse_position() - Vector2(28.0, 28.0)
+	_refresh_tool_belt()
+
 func _refresh_tool_belt() -> void:
 	if _tool_belt_panel == null or _tool_belt_slots.is_empty():
 		return
@@ -929,6 +1043,11 @@ func _refresh_tool_belt() -> void:
 		_tool_belt_panel.offset_top = -104
 		_tool_belt_panel.offset_bottom = -14
 	GameState._sanitize_tool_belt(false)
+	var kinds_on_belt: Dictionary = {}
+	for tid_k in GameState.tool_belt:
+		var ks := str(tid_k)
+		if not ks.is_empty() and int(GameState.inventory.get(ks, 0)) > 0:
+			kinds_on_belt[GameState.get_tool_kind_for_item(ks)] = true
 	for i in range(mini(GameState.TOOL_BELT_SIZE, _tool_belt_slots.size())):
 		var sd: Dictionary = _tool_belt_slots[i]
 		var btn: Button = sd["btn"]
@@ -940,6 +1059,9 @@ func _refresh_tool_belt() -> void:
 		var item_id := str(GameState.tool_belt[i]) if i < GameState.tool_belt.size() else ""
 		var has_tool := (not item_id.is_empty()) and int(GameState.inventory.get(item_id, 0)) > 0
 		var is_active := has_tool and (GameState.active_tool_id == item_id)
+		var is_drag_src := (_belt_drag_moved and _belt_drag_idx == i)
+		var is_drop_tgt := (_belt_drag_moved and _belt_drag_hover_idx == i and _belt_drag_idx != i)
+		btn.modulate = Color(1.0, 1.0, 1.0, 0.52) if is_drag_src else Color.WHITE
 
 		if has_tool:
 			ic.texture = GameState.get_item_icon(item_id)
@@ -948,12 +1070,13 @@ func _refresh_tool_belt() -> void:
 			on_lbl.visible = is_active
 			var imeta: Dictionary = GameState.ITEMS_DB.get(item_id, {})
 			var tname := str(imeta.get("name", item_id))
-			tag_lbl.text = str(meta["tag"])
+			tag_lbl.text = _get_tool_kind_tag(item_id)
 			tag_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.72) if is_active else Color(0.88, 0.84, 0.72))
-			btn.tooltip_text = "%s\nLeft-Click [%d]: %s\nRight-Click: Swap Tool in Bag" % [tname, i + 1, "Stow Tool" if is_active else "Equip Tool"]
+			btn.tooltip_text = "%s\nLeft-Click [%d]: %s\nDrag: Move to any slot\nRight-Click: Swap Tool in Bag" % [tname, i + 1, "Stow Tool" if is_active else "Equip Tool"]
 			var bg := Color(0.20, 0.42, 0.24, 0.96) if is_active else Color(0.20, 0.16, 0.12, 0.94)
-			var brd := Color(1.0, 0.86, 0.36) if is_active else Color(0.66, 0.54, 0.32)
-			var st_n := _make_panel_style(bg, brd, 9, 2 if is_active else 1)
+			var brd := Color(0.62, 0.96, 1.0) if is_drop_tgt else (Color(1.0, 0.86, 0.36) if is_active else Color(0.66, 0.54, 0.32))
+			var bw := 3 if is_drop_tgt else (2 if is_active else 1)
+			var st_n := _make_panel_style(bg.lightened(0.14) if is_drop_tgt else bg, brd, 9, bw)
 			st_n.content_margin_left = 0; st_n.content_margin_right = 0; st_n.content_margin_top = 0; st_n.content_margin_bottom = 0
 			var st_h := _make_panel_style(bg.lightened(0.12), Color(1.0, 0.90, 0.48), 9, 2)
 			st_h.content_margin_left = 0; st_h.content_margin_right = 0; st_h.content_margin_top = 0; st_h.content_margin_bottom = 0
@@ -965,10 +1088,11 @@ func _refresh_tool_belt() -> void:
 			ic.visible = false
 			plus.visible = true
 			on_lbl.visible = false
-			tag_lbl.text = str(meta["tag"])
-			tag_lbl.add_theme_color_override("font_color", Color(0.62, 0.56, 0.46))
-			btn.tooltip_text = "%s (Empty)\nClick to open Bag -> Tools and assign one!" % str(meta["empty_hint"])
-			var st_e := _make_panel_style(Color(0.13, 0.10, 0.08, 0.85), Color(0.42, 0.34, 0.24, 0.80), 9, 1)
+			var def_kind := str(meta.get("subtab", ""))
+			tag_lbl.text = "OPEN" if kinds_on_belt.has(def_kind) else str(meta["tag"])
+			tag_lbl.add_theme_color_override("font_color", Color(0.74, 0.96, 1.0) if is_drop_tgt else Color(0.62, 0.56, 0.46))
+			btn.tooltip_text = "Slot %d (Empty)\nDrag any tool here, or click to assign from Bag -> Tools!" % (i + 1)
+			var st_e := _make_panel_style(Color(0.22, 0.28, 0.32, 0.92) if is_drop_tgt else Color(0.13, 0.10, 0.08, 0.85), Color(0.62, 0.96, 1.0) if is_drop_tgt else Color(0.42, 0.34, 0.24, 0.80), 9, 3 if is_drop_tgt else 1)
 			st_e.content_margin_left = 0; st_e.content_margin_right = 0; st_e.content_margin_top = 0; st_e.content_margin_bottom = 0
 			var st_eh := _make_panel_style(Color(0.20, 0.16, 0.11, 0.92), Color(0.84, 0.68, 0.34), 9, 1)
 			st_eh.content_margin_left = 0; st_eh.content_margin_right = 0; st_eh.content_margin_top = 0; st_eh.content_margin_bottom = 0
@@ -977,6 +1101,8 @@ func _refresh_tool_belt() -> void:
 			btn.add_theme_stylebox_override("pressed", st_eh)
 
 func _on_tool_belt_slot_activated(slot_idx: int) -> void:
+	if Time.get_ticks_msec() <= _belt_suppress_click_until_msec:
+		return
 	if _battle_active:
 		return
 	var meta: Dictionary = _BELT_SLOT_META[clampi(slot_idx, 0, _BELT_SLOT_META.size() - 1)]
@@ -999,9 +1125,10 @@ func _on_tool_belt_slot_activated(slot_idx: int) -> void:
 func _on_tool_belt_slot_right_clicked(slot_idx: int) -> void:
 	if _battle_active:
 		return
-	var meta: Dictionary = _BELT_SLOT_META[clampi(slot_idx, 0, _BELT_SLOT_META.size() - 1)]
+	var cur_id := str(GameState.tool_belt[slot_idx]) if slot_idx < GameState.tool_belt.size() else ""
+	var subtab := _get_tool_kind_subtab(cur_id) if not cur_id.is_empty() else str(_BELT_SLOT_META[clampi(slot_idx, 0, _BELT_SLOT_META.size() - 1)]["subtab"])
 	AudioManager.confirm()
-	open_pack_modal("tools", false, str(meta["subtab"]))
+	open_pack_modal("tools", false, subtab)
 
 # ==============================================================================
 # BOTTOM INTERACTION PROMPT & PARCHMENT SCROLL TOAST
@@ -1508,6 +1635,7 @@ func _set_modal_open(open: bool) -> void:
 
 func close_all_modals(keep_fishing: bool = true) -> void:
 	_clear_party_drag_state()
+	_clear_belt_drag_state()
 	_close_wildkin_picker()
 	if _hunt_aim_active:
 		close_hunting_aim_bar(true)
