@@ -1964,13 +1964,13 @@ func _setup_garrick_head_marker(holder: Node3D, npc_h: float) -> void:
 	var sp := Sprite3D.new()
 	sp.name = "GarrickHeadQuestMarker"
 	sp.centered = true
-	sp.pixel_size = 0.0115
+	sp.pixel_size = 0.0096
 	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sp.shaded = false
 	sp.no_depth_test = false
 	sp.render_priority = 6
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_garrick_marker_base_y = npc_h + 0.88
+	_garrick_marker_base_y = npc_h + 1.12
 	sp.position = Vector3(0.0, _garrick_marker_base_y, -0.96)
 	holder.add_child(sp)
 	_garrick_marker_sprite = sp
@@ -1996,13 +1996,13 @@ func _setup_fern_head_marker(holder: Node3D, npc_h: float) -> void:
 	var sp := Sprite3D.new()
 	sp.name = "FernHeadQuestMarker"
 	sp.centered = true
-	sp.pixel_size = 0.0115
+	sp.pixel_size = 0.0096
 	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sp.shaded = false
 	sp.no_depth_test = false
 	sp.render_priority = 6
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_fern_marker_base_y = npc_h + 0.86
+	_fern_marker_base_y = npc_h + 1.12
 	sp.position = Vector3(0.0, _fern_marker_base_y, -0.96)
 	holder.add_child(sp)
 	_fern_marker_sprite = sp
@@ -2028,13 +2028,13 @@ func _setup_maren_head_marker(holder: Node3D, npc_h: float) -> void:
 	var sp := Sprite3D.new()
 	sp.name = "MarenHeadQuestMarker"
 	sp.centered = true
-	sp.pixel_size = 0.0115
+	sp.pixel_size = 0.0096
 	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sp.shaded = false
 	sp.no_depth_test = false
 	sp.render_priority = 6
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_maren_marker_base_y = npc_h + 0.86
+	_maren_marker_base_y = npc_h + 1.12
 	sp.position = Vector3(0.0, _maren_marker_base_y, -0.96)
 	holder.add_child(sp)
 	_maren_marker_sprite = sp
@@ -2763,11 +2763,11 @@ func _process(delta: float) -> void:
 
 	# Gently bob floating RPG quest markers (! / ?) overhead for Old Garrick, Herbalist Fern & Grandma Maren!
 	if _garrick_marker_sprite != null and is_instance_valid(_garrick_marker_sprite) and _garrick_marker_sprite.visible:
-		_garrick_marker_sprite.position.y = _garrick_marker_base_y + sin(t * 3.4) * 0.11
+		_garrick_marker_sprite.position.y = _garrick_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _fern_marker_sprite != null and is_instance_valid(_fern_marker_sprite) and _fern_marker_sprite.visible:
-		_fern_marker_sprite.position.y = _fern_marker_base_y + sin(t * 3.4) * 0.11
+		_fern_marker_sprite.position.y = _fern_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _maren_marker_sprite != null and is_instance_valid(_maren_marker_sprite) and _maren_marker_sprite.visible:
-		_maren_marker_sprite.position.y = _maren_marker_base_y + sin(t * 3.4) * 0.11
+		_maren_marker_sprite.position.y = _maren_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _indoor_cook_active:
 		_update_indoor_cooking(delta)
 

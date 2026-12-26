@@ -2056,7 +2056,7 @@ func _spawn_r1_world_vignettes() -> void:
 
 var _dain_holder: Node3D = null
 var _dain_quest_marker: Sprite3D = null
-var _dain_marker_base_y: float = 3.45
+var _dain_marker_base_y: float = 3.92
 
 func _exit_tree() -> void:
 	if GameState.state_changed.is_connected(_sync_dain_quest_marker):
@@ -2077,13 +2077,13 @@ func _sync_dain_quest_marker() -> void:
 		_dain_quest_marker = Sprite3D.new()
 		_dain_quest_marker.name = "DainHuntQuestMarker"
 		_dain_quest_marker.centered = true
-		_dain_quest_marker.pixel_size = 0.0115
+		_dain_quest_marker.pixel_size = 0.0096
 		_dain_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_dain_quest_marker.shaded = false
 		_dain_quest_marker.no_depth_test = false
 		_dain_quest_marker.render_priority = 6
 		_dain_quest_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_dain_quest_marker.position = Vector3(0.0, _dain_marker_base_y, 0.12)
+		_dain_quest_marker.position = Vector3(0.0, _dain_marker_base_y, -0.18)
 		_dain_holder.add_child(_dain_quest_marker)
 	_dain_quest_marker.texture = tex
 	_dain_quest_marker.visible = true
@@ -2092,4 +2092,4 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if _dain_quest_marker != null and is_instance_valid(_dain_quest_marker) and _dain_quest_marker.visible:
 		var t := Time.get_ticks_msec() * 0.001
-		_dain_quest_marker.position.y = _dain_marker_base_y + sin(t * 3.4) * 0.11
+		_dain_quest_marker.position.y = _dain_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16

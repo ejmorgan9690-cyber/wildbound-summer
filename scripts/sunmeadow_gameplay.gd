@@ -33,7 +33,7 @@ var _barnaby_ripple: MeshInstance3D = null
 var _barnaby_sprite: Sprite3D = null
 var _barnaby_holder: Node3D = null
 var _barnaby_quest_marker: Sprite3D = null
-var _barnaby_marker_base_y: float = 2.86
+var _barnaby_marker_base_y: float = 3.35
 var _barnaby_bobber_base: Vector3 = Vector3(-17.80, -0.56, 9.25)
 var _player_fish_rig: Node3D = null
 var _player_line_mesh: ImmediateMesh = null
@@ -3818,7 +3818,7 @@ func _spawn_village_npcs() -> void:
 		if str(nd["id"]) == "angler_barnaby":
 			_barnaby_sprite = sp
 			_barnaby_holder = holder
-			_barnaby_marker_base_y = float(nd["height"]) + 0.54
+			_barnaby_marker_base_y = float(nd["height"]) + 1.05
 			_build_barnaby_fishing_rig(npc_root)
 			_sync_barnaby_quest_marker()
 
@@ -4035,13 +4035,13 @@ func _sync_barnaby_quest_marker() -> void:
 		_barnaby_quest_marker = Sprite3D.new()
 		_barnaby_quest_marker.name = "BarnabyFishQuestMarker"
 		_barnaby_quest_marker.centered = true
-		_barnaby_quest_marker.pixel_size = 0.0115
+		_barnaby_quest_marker.pixel_size = 0.0096
 		_barnaby_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_barnaby_quest_marker.shaded = false
 		_barnaby_quest_marker.no_depth_test = false
 		_barnaby_quest_marker.render_priority = 6
 		_barnaby_quest_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_barnaby_quest_marker.position = Vector3(0.0, _barnaby_marker_base_y, 0.12)
+		_barnaby_quest_marker.position = Vector3(0.0, _barnaby_marker_base_y, -0.18)
 		_barnaby_holder.add_child(_barnaby_quest_marker)
 	_barnaby_quest_marker.texture = tex
 	_barnaby_quest_marker.visible = true
@@ -6016,7 +6016,7 @@ func _process(delta: float) -> void:
 	_update_merchant_overhead_tags()
 	_update_barnaby_fishing_rig(t)
 	if _barnaby_quest_marker != null and is_instance_valid(_barnaby_quest_marker) and _barnaby_quest_marker.visible:
-		_barnaby_quest_marker.position.y = _barnaby_marker_base_y + sin(t * 3.4) * 0.11
+		_barnaby_quest_marker.position.y = _barnaby_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	_update_player_fishing_rig(t)
 	_update_dynamic_fishing_spots(delta, t)
 	_update_occlusion_fade(delta)
