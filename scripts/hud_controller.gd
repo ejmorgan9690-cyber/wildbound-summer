@@ -7432,7 +7432,7 @@ func _build_battle_overlay() -> void:
 	right_grid.add_theme_constant_override("v_separation", 8)
 	dock_h.add_child(right_grid)
 
-	_battle_prism_btn = _make_btn("◆ Cast Prism (5)", Color(0.09, 0.21, 0.34))
+	_battle_prism_btn = _make_btn("◆ Bond Crystal (5)", Color(0.09, 0.21, 0.34))
 	_battle_prism_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_battle_prism_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_battle_prism_btn.pressed.connect(_battle_throw_prism)
@@ -7651,7 +7651,7 @@ func _refresh_battle_ui() -> void:
 
 	# Utility buttons
 	var prism_cnt := int(GameState.inventory.get("aether_prism", 0))
-	_battle_prism_btn.text = "◆ Locked (Duel)" if _battle_is_trainer else ("◆ Cast Prism (%d)" % prism_cnt)
+	_battle_prism_btn.text = "◆ Locked (Duel)" if _battle_is_trainer else ("◆ Bond Crystal (%d)" % prism_cnt)
 	_battle_prism_btn.disabled = _battle_busy or _battle_is_trainer or prism_cnt <= 0
 	_battle_satchel_btn.disabled = _battle_busy
 	_battle_team_btn.disabled = _battle_busy
@@ -8691,7 +8691,7 @@ func _battle_throw_prism() -> void:
 		_battle_log.text = "Your Bond Team is full (6/6)! Make room before bonding another Wildkin."
 		return
 	if not GameState.consume_item("aether_prism", 1):
-		_battle_log.text = "No Aether Prisms left to channel your Bond Crystal! Buy more at Grocer Claire's Stall in Market Square."
+		_battle_log.text = "No Wayfarer Bond Crystals left! Buy more at Grocer Claire's Stall in Market Square."
 		return
 	_battle_busy = true
 	_battle_menu_tab = "skills"

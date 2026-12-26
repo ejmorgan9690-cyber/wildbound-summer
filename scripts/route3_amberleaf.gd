@@ -589,7 +589,7 @@ func _spawn_r3_landmarks_and_gates() -> void:
 			"preview_only": true,
 			"preview_title": "Eastern Trailhead • Embercrest Outpost",
 			"preview_lines": [
-				"EAST: Embercrest Outpost & Sunstone Ridge (Coming in a future chapter — some gates will unlock after completing quests or defeating gatekeepers!)",
+				"EAST: Embercrest Outpost & Sunstone Ridge (Outer Frontier — finish your Sunmeadow Valley business before venturing beyond!)",
 				"WEST: Sunmeadow Village  •  NORTH: Foothill Mining Pocket  •  SOUTH: Sunlit Meadow Loop",
 			],
 		})

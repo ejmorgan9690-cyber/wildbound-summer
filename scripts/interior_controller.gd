@@ -1532,7 +1532,7 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 				"ring_xz": desk_xz,
 				"click_radius": 1.75,
 			})
-			if not bool(GameState.flags.get("home_desk_claimed", false)):
+			if bool(GameState.flags.get("mom_desk_hint", false)) and not bool(GameState.flags.get("home_desk_claimed", false)):
 				var dr := MeshInstance3D.new()
 				var dtm := TorusMesh.new(); dtm.inner_radius = 0.52; dtm.outer_radius = 0.64; dtm.rings = 28; dtm.ring_segments = 8
 				dr.mesh = dtm
