@@ -2286,7 +2286,7 @@ func _physics_process(delta: float) -> void:
 	var moving := move_dir.length() > 0.08 and actual_moved > 0.004
 
 	if _has_click_target and move_dir.length() > 0.08:
-		# Live Wall-Slide Steering: if hero grazes a rock/tree edge while walking, glide smoothly around its tangent!
+		# Live Wall-Slide Steering: glide forward along the CURRENT A* waypoint tangent (never reverse backward toward _click_dest_world across bridge rails or fences!)
 		if is_on_wall() and actual_moved < active_speed * delta * 0.45 and _wall_slide_timer <= 0.0:
 			var wn := get_wall_normal()
 			var n_xz := Vector2(wn.x, wn.z)
@@ -2294,11 +2294,13 @@ func _physics_process(delta: float) -> void:
 				n_xz = n_xz.normalized()
 				var t1 := Vector2(-n_xz.y, n_xz.x)
 				var t2 := -t1
-				var goal_xz := Vector2(_click_dest_world.x - global_position.x, _click_dest_world.z - global_position.z)
-				if goal_xz.length() > 0.05:
-					goal_xz = goal_xz.normalized()
-				_wall_slide_dir = (t1 if t1.dot(goal_xz) >= t2.dot(goal_xz) else t2)
-				_wall_slide_timer = 0.26
+				# Follow current A* waypoint direction so concave obstacles (bridges, river bends, fences) NEVER ping-pong!
+				var steer_ref := move_dir.normalized() if move_dir.length() > 0.05 else Vector2(_click_dest_world.x - global_position.x, _click_dest_world.z - global_position.z).normalized()
+				var chosen_t := (t1 if t1.dot(steer_ref) >= t2.dot(steer_ref) else t2)
+				# Only wall-slide if the tangent actually makes forward progress along the A* path!
+				if chosen_t.dot(steer_ref) > 0.12:
+					_wall_slide_dir = chosen_t
+					_wall_slide_timer = 0.22
 
 		if actual_moved < 0.014:
 			_stuck_timer += delta

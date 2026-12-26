@@ -5437,22 +5437,46 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 
 	var low_title := shop_title.to_lower()
 	var is_tackle_shop := ("tackle" in low_title or "hook & line" in low_title or "barnaby" in low_title)
+	var is_corin_tackle := is_tackle_shop and ("hook & line" in low_title or "tackle" in low_title or "corin" in low_title)
 	var is_mining_shop := ("pickaxe" in low_title or "ore forge" in low_title or "mining" in low_title)
 	var is_timber_shop := (not is_mining_shop) and ("rowan" in low_title or "timber" in low_title or "axe" in low_title)
 	var is_harvest_shop := ("herb" in low_title or "bram" in low_title or "sickle" in low_title or "harvest" in low_title)
 	var is_bakery_shop := ("bakery" in low_title or "talia" in low_title)
+	if is_corin_tackle:
+		if not (_shop_active_tab in ["fresh_fish", "rods", "baits", "sell"]):
+			_shop_active_tab = "rods"
+	else:
+		if _shop_active_tab != "sell":
+			_shop_active_tab = "buy"
 	var is_buy := (_shop_active_tab != "sell")
-	var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Pickaxes" if is_mining_shop else ("Buy Axes" if is_timber_shop else ("Buy Sickles & Tonics" if is_harvest_shop else "Buy Supplies")))
-	var buy_tab := _make_btn(buy_lbl, Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
-	buy_tab.custom_minimum_size = Vector2(158 if (is_tackle_shop or is_harvest_shop) else 138, 32)
-	buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
-	tab_row.add_child(buy_tab)
 
-	var sell_lbl := "Sell Fish" if is_tackle_shop else ("Sell Ores & Gems" if is_mining_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else ("Sell Dishes" if is_bakery_shop else "Sell Goods"))))
-	var sell_tab := _make_btn(sell_lbl, Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
-	sell_tab.custom_minimum_size = Vector2(146 if is_mining_shop else 132, 32)
-	sell_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "sell"))
-	tab_row.add_child(sell_tab)
+	if is_corin_tackle:
+		for t_spec in [
+			["fresh_fish", "Fresh Fish", Color(0.16, 0.42, 0.48), 108],
+			["rods", "Fishing Rods", Color(0.20, 0.46, 0.24), 116],
+			["baits", "Bait & Lures", Color(0.24, 0.36, 0.54), 114],
+			["sell", "Sell Fish & Rods", Color(0.52, 0.36, 0.14), 134],
+		]:
+			var tk: String = str(t_spec[0])
+			var is_act := (_shop_active_tab == tk)
+			var tbtn := _make_btn(str(t_spec[1]), t_spec[2] if is_act else Color(0.22, 0.18, 0.14))
+			tbtn.custom_minimum_size = Vector2(int(t_spec[3]), 32)
+			tbtn.add_theme_font_size_override("font_size", 12)
+			var tk_cap := tk
+			tbtn.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, tk_cap))
+			tab_row.add_child(tbtn)
+	else:
+		var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Pickaxes" if is_mining_shop else ("Buy Axes" if is_timber_shop else ("Buy Sickles & Tonics" if is_harvest_shop else "Buy Supplies")))
+		var buy_tab := _make_btn(buy_lbl, Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
+		buy_tab.custom_minimum_size = Vector2(158 if (is_tackle_shop or is_harvest_shop) else 138, 32)
+		buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
+		tab_row.add_child(buy_tab)
+
+		var sell_lbl := "Sell Fish & Rods" if is_tackle_shop else ("Sell Ores & Gems" if is_mining_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else ("Sell Dishes" if is_bakery_shop else "Sell Goods"))))
+		var sell_tab := _make_btn(sell_lbl, Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
+		sell_tab.custom_minimum_size = Vector2(146 if (is_mining_shop or is_tackle_shop) else 132, 32)
+		sell_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "sell"))
+		tab_row.add_child(sell_tab)
 
 	# Gilded Gold Purse Badge
 	var purse := PanelContainer.new()
@@ -5488,8 +5512,8 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	_window_body.add_child(grid)
 
 	if is_buy:
-		# Dedicated Hook & Line Tackle Daily Fresh Fish Section (Restocks every calendar day!)
-		if is_tackle_shop and ("hook & line" in low_title or "tackle shop" in low_title or "corin" in low_title):
+		# Dedicated Hook & Line Tackle Daily Fresh Fish Tab (strictly separated from Fishing Rods & Bait!)
+		if is_corin_tackle and _shop_active_tab == "fresh_fish":
 			var daily_hdr := Label.new()
 			daily_hdr.text = "TODAY'S FRESH CATCH  (RANDOM DAILY STOCK)"
 			daily_hdr.add_theme_font_size_override("font_size", 13)
@@ -5580,22 +5604,22 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 					if bool(res.get("ok", false)):
 						_play_xp_chime(true)
 						show_toast("Bought fresh %s (%s) for %d G!" % [str(slot_cap["name"]), fw_s, fprice])
-						open_shop_modal(shop_title, stock_ids, "buy")
+						open_shop_modal(shop_title, stock_ids, "fresh_fish")
 					else:
 						show_toast(str(res.get("reason", "Cannot buy right now.")))
 				)
 				dfoot.add_child(dbtn)
-
-			var gear_hdr := Label.new()
-			gear_hdr.text = "BAIT, LURES & PROGRESSIVE FISHING RODS"
-			gear_hdr.add_theme_font_size_override("font_size", 13)
-			gear_hdr.add_theme_color_override("font_color", Color(0.98, 0.86, 0.48))
-			_window_body.add_child(gear_hdr)
-			_window_body.move_child(gear_hdr, grid.get_index())
+			return
 
 		for item_id in stock_ids:
 			if not GameState.ITEMS_DB.has(item_id): continue
 			var meta: Dictionary = GameState.ITEMS_DB[item_id]
+			if is_corin_tackle:
+				var k_f := str(meta.get("kind", ""))
+				if _shop_active_tab == "rods" and k_f != "tool":
+					continue
+				if _shop_active_tab == "baits" and k_f != "bait":
+					continue
 			var price: int = int(meta["price"])
 			var owned: int = int(GameState.inventory.get(item_id, 0))
 			var can_afford := (GameState.gold >= price)
@@ -5749,7 +5773,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				GameState.save_game()
 				_play_xp_chime(true)
 				show_toast("Purchased %s for %d G!" % [m_name, price])
-				open_shop_modal(shop_title, stock_ids, "buy")
+				open_shop_modal(shop_title, stock_ids, _shop_active_tab)
 			)
 			foot.add_child(btn)
 			if str(meta.get("kind", "")) == "bait" and not bool(meta.get("unique_tool", false)):
@@ -5768,7 +5792,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 					GameState.save_game()
 					_play_xp_chime(true)
 					show_toast("Purchased 5x %s for %d G!" % [m_name, p5])
-					open_shop_modal(shop_title, stock_ids, "buy")
+					open_shop_modal(shop_title, stock_ids, _shop_active_tab)
 				)
 				foot.add_child(b5)
 	else:
@@ -5929,9 +5953,12 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			if sv <= 0: continue
 			var kind_s := str(meta.get("kind", ""))
 			var is_fish := (kind_s == "fish")
+			var is_rod_tool := (kind_s == "tool" and int(meta.get("min_fishing_level", 0)) > 0)
 			if is_fish and not is_tackle_shop:
 				continue
-			if is_tackle_shop and not (is_fish or kind_s == "bait"):
+			if is_tackle_shop and not (is_fish or kind_s == "bait" or is_rod_tool):
+				continue
+			if is_rod_tool and not is_tackle_shop:
 				continue
 			if is_mining_shop and not (kind_s in ["ore", "gem"] or bool(meta.get("mining_loot", false))):
 				continue
@@ -6087,6 +6114,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			s1.pressed.connect(func():
 				if GameState.consume_item(id_s, 1):
 					GameState.gold += sv
+					GameState._sanitize_tool_belt()
 					GameState.save_game()
 					GameState.state_changed.emit()
 					_play_xp_chime(true)

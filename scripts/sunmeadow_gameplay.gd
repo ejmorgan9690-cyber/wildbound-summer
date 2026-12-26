@@ -31,6 +31,9 @@ var _barnaby_line_mesh: ImmediateMesh = null
 var _barnaby_bobber: Node3D = null
 var _barnaby_ripple: MeshInstance3D = null
 var _barnaby_sprite: Sprite3D = null
+var _barnaby_holder: Node3D = null
+var _barnaby_quest_marker: Sprite3D = null
+var _barnaby_marker_base_y: float = 2.86
 var _barnaby_bobber_base: Vector3 = Vector3(-17.80, -0.56, 9.25)
 var _player_fish_rig: Node3D = null
 var _player_line_mesh: ImmediateMesh = null
@@ -253,86 +256,134 @@ func _get_minimap_config() -> Dictionary:
 func _build_zone_geometry() -> void:
 	pass
 
-static var _merchant_tag_pill_tex: ImageTexture = null
+static var _merchant_ribbon_tex: ImageTexture = null
 
-static func _get_merchant_tag_pill_tex() -> ImageTexture:
-	if _merchant_tag_pill_tex != null:
-		return _merchant_tag_pill_tex
-	var w := 256
+static func _get_merchant_ribbon_tex() -> ImageTexture:
+	if _merchant_ribbon_tex != null:
+		return _merchant_ribbon_tex
+	var w := 384
 	var h := 96
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	var r := 18.0
-	var fill_col := Color(0.11, 0.08, 0.05, 0.86)
-	var border_col := Color(0.86, 0.70, 0.36, 0.96)
+	var notch := 26.0
 	for y in range(h):
+		var yn := float(y) / float(h - 1)
+		var v_dist := absf(yn - 0.5) * 2.0
+		var x_cut := notch * (1.0 - v_dist)
+		var top_col := Color(0.16, 0.115, 0.08, 0.90)
+		var bot_col := Color(0.085, 0.06, 0.042, 0.94)
+		var base_col := top_col.lerp(bot_col, yn)
 		for x in range(w):
-			var cx := clampf(float(x), r, float(w - 1) - r)
-			var cy := clampf(float(y), r, float(h - 1) - r)
-			var dist := Vector2(float(x) - cx, float(y) - cy).length()
-			if dist <= r - 3.0:
-				img.set_pixel(x, y, fill_col)
-			elif dist <= r:
-				var aa := clampf(r - dist + 0.5, 0.0, 1.0)
-				img.set_pixel(x, y, Color(border_col.r, border_col.g, border_col.b, border_col.a * aa))
-	_merchant_tag_pill_tex = ImageTexture.create_from_image(img)
-	return _merchant_tag_pill_tex
+			var lx := float(x)
+			var rx := float(w - 1 - x)
+			var edge_d := minf(lx, rx) - x_cut
+			if edge_d < 0.0:
+				continue
+			var y_edge := minf(float(y), float(h - 1 - y))
+			if y_edge < 4.0:
+				continue
+			var outer_d := minf(edge_d, y_edge - 4.0)
+			if outer_d < 2.2:
+				img.set_pixel(x, y, Color(0.86, 0.70, 0.34, clampf(outer_d / 1.2, 0.45, 0.96)))
+			elif outer_d >= 5.0 and outer_d < 6.4 and lx > notch + 10.0 and rx > notch + 10.0:
+				img.set_pixel(x, y, Color(0.94, 0.80, 0.42, 0.34))
+			else:
+				img.set_pixel(x, y, base_col)
+	for cx in [34, w - 35]:
+		var cy := h / 2
+		for dy in range(-5, 6):
+			for dx in range(-5, 6):
+				if abs(dx) + abs(dy) <= 5:
+					img.set_pixel(cx + dx, cy + dy, Color(0.98, 0.84, 0.44, 0.96))
+	_merchant_ribbon_tex = ImageTexture.create_from_image(img)
+	return _merchant_ribbon_tex
 
-func _create_merchant_overhead_tag(holder: Node3D, tag_text: String, y_height: float) -> Label3D:
-	var lbl := Label3D.new()
-	lbl.name = "MerchantOverheadTag"
-	lbl.text = tag_text
-	lbl.font_size = 40
-	lbl.outline_size = 11
-	lbl.pixel_size = 0.0068
-	lbl.line_spacing = 4.0
-	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.no_depth_test = true
-	lbl.render_priority = 11
-	lbl.modulate = Color(1.0, 0.95, 0.76, 0.0)
-	lbl.outline_modulate = Color(0.08, 0.05, 0.02, 0.0)
-	lbl.position = Vector3(0.0, y_height + 0.24, 0.12)
-	lbl.visible = false
-	var lines := tag_text.split("\n")
-	var max_chars := 12
-	for ln in lines:
-		max_chars = maxi(max_chars, ln.length())
+func _create_merchant_overhead_tag(holder: Node3D, tag_text: String, y_height: float) -> Node3D:
+	var parts := tag_text.split("\n")
+	var npc_name := parts[0].strip_edges() if parts.size() >= 1 else tag_text
+	var role_sub := parts[1].replace("[", "").replace("]", "").strip_edges() if parts.size() >= 2 else ""
+
+	var root_t := Node3D.new()
+	root_t.name = "MerchantOverheadTag"
+	root_t.position = Vector3(0.0, y_height + 0.42, 0.14)
+	root_t.visible = false
+	holder.add_child(root_t)
+
+	var max_chars := maxi(npc_name.length(), role_sub.length() + 4)
+	var world_w := clampf(float(max_chars) * 0.125 + 0.88, 2.40, 3.80)
+	var world_h := 0.76 if not role_sub.is_empty() else 0.48
+
 	var bg := Sprite3D.new()
 	bg.name = "MerchantTagBg"
-	bg.texture = _get_merchant_tag_pill_tex()
+	bg.texture = _get_merchant_ribbon_tex()
 	bg.centered = true
 	bg.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	bg.shaded = false
 	bg.no_depth_test = true
 	bg.render_priority = 10
 	bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var world_w := clampf(float(max_chars) * 0.132 + 0.56, 2.2, 4.1)
-	var world_h := 0.86 if lines.size() >= 2 else 0.54
 	bg.pixel_size = 1.0
-	bg.scale = Vector3(world_w / 256.0, world_h / 96.0, 1.0)
+	bg.scale = Vector3(world_w / 384.0, world_h / 96.0, 1.0)
 	bg.modulate = Color(1.0, 1.0, 1.0, 0.0)
-	lbl.add_child(bg)
-	holder.add_child(lbl)
-	return lbl
+	root_t.add_child(bg)
+
+	var l_name := Label3D.new()
+	l_name.name = "TagNameLbl"
+	l_name.text = npc_name
+	l_name.font_size = 38
+	l_name.outline_size = 6
+	l_name.pixel_size = 0.0066
+	l_name.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l_name.no_depth_test = true
+	l_name.render_priority = 11
+	l_name.modulate = Color(1.0, 0.98, 0.90, 0.0)
+	l_name.outline_modulate = Color(0.06, 0.04, 0.02, 0.0)
+	l_name.position = Vector3.ZERO
+	l_name.offset = Vector2(0.0, 19.5 if not role_sub.is_empty() else 0.0)
+	root_t.add_child(l_name)
+
+	if not role_sub.is_empty():
+		var l_sub := Label3D.new()
+		l_sub.name = "TagSubLbl"
+		l_sub.text = "✦ %s ✦" % role_sub
+		l_sub.font_size = 28
+		l_sub.outline_size = 5
+		l_sub.pixel_size = 0.0062
+		l_sub.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l_sub.no_depth_test = true
+		l_sub.render_priority = 11
+		l_sub.modulate = Color(1.0, 0.85, 0.40, 0.0)
+		l_sub.outline_modulate = Color(0.06, 0.04, 0.02, 0.0)
+		l_sub.position = Vector3.ZERO
+		l_sub.offset = Vector2(0.0, -21.0)
+		root_t.add_child(l_sub)
+
+	return root_t
 
 func _update_merchant_overhead_tags() -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	var pxz := Vector2(player.global_position.x, player.global_position.z)
 	for ag in _npc_agents:
-		var lbl: Label3D = ag.get("shop_tag_lbl", null)
+		var tag_root: Node3D = ag.get("shop_tag_lbl", null)
 		var nd: Node3D = ag.get("node", null)
-		if lbl == null or nd == null or not is_instance_valid(lbl) or not is_instance_valid(nd):
+		if tag_root == null or nd == null or not is_instance_valid(tag_root) or not is_instance_valid(nd):
 			continue
 		var d := pxz.distance_to(Vector2(nd.position.x, nd.position.z))
 		var alpha := clampf((10.2 - d) / 3.0, 0.0, 1.0)
-		lbl.visible = alpha > 0.02
-		if lbl.visible:
-			lbl.modulate = Color(1.0, 0.95, 0.76, alpha)
-			lbl.outline_modulate = Color(0.08, 0.05, 0.02, alpha * 0.95)
-			var bg := lbl.get_node_or_null("MerchantTagBg") as Sprite3D
+		tag_root.visible = alpha > 0.02
+		if tag_root.visible:
+			var bg := tag_root.get_node_or_null("MerchantTagBg") as Sprite3D
 			if bg != null:
 				bg.modulate = Color(1.0, 1.0, 1.0, alpha)
+			var ln := tag_root.get_node_or_null("TagNameLbl") as Label3D
+			if ln != null:
+				ln.modulate = Color(1.0, 0.97, 0.88, alpha)
+				ln.outline_modulate = Color(0.08, 0.05, 0.02, alpha * 0.95)
+			var ls := tag_root.get_node_or_null("TagSubLbl") as Label3D
+			if ls != null:
+				ls.modulate = Color(0.98, 0.80, 0.36, alpha)
+				ls.outline_modulate = Color(0.08, 0.05, 0.02, alpha * 0.95)
 
 func _build_zone_pathfinder() -> void:
 	pathfinder.build_from_scene(self)
@@ -2759,16 +2810,8 @@ func _ready() -> void:
 	hud.hunting_aim_cancelled.connect(_on_hunting_aim_cancelled)
 	hud.hunting_loot_take_one_requested.connect(_on_take_one_hunting_loot)
 	hud.hunting_loot_take_all_requested.connect(_on_collect_hunting_loot_bag)
-	GameState.state_changed.connect(func():
-		if _player_fish_active and not GameState.is_fishing_rod_equipped():
-			hud.stop_fishing()
-		if not _active_chop_tree_id.is_empty() and not GameState.is_woodcutting_axe_equipped():
-			_stop_woodcutting()
-		if not _active_harvest_node_id.is_empty() and not GameState.is_harvesting_sickle_equipped():
-			_stop_harvesting()
-		if not _active_mining_spot_id.is_empty() and not GameState.is_mining_pickaxe_equipped():
-			_stop_mining()
-	)
+	if not GameState.state_changed.is_connected(_on_world_state_changed):
+		GameState.state_changed.connect(_on_world_state_changed)
 
 	# Build player fishing rig & populate zone-specific NPCs, nodes, foliage & wildlife!
 	_build_player_fishing_rig()
@@ -3709,10 +3752,9 @@ func _spawn_village_npcs() -> void:
 			"sprite": "res://assets/sprites/npc_hd2d/npc-angler-barnaby-fishing.png",
 			"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png",
 			"pos_xz": Vector2(-21.2, 7.5), "height": 2.30, "foot_cx_px": 98.3, "yaw_deg": -14.0,
-			"shop_tag": "Angler Barnaby\n[Fishing Bait & Lures]",
 			"lines": [
 				"Best fishing in Solara is right here along this sunny bend of Sunmeadow River! Click any bubbling river spot or press E near the shoreline to cast your line.",
-				"I stock every kind of live Bait and Lure right here on the bank — and if you need a stronger Fishing Rod, step right inside Merchant Corin's Hook & Line Tackle shop behind me!",
+				"If you want to buy or sell Fishing Rods, fresh fish, or specialized river baits, step right inside Merchant Corin's Hook & Line Tackle shop behind me!",
 			],
 		},
 		{
@@ -3772,10 +3814,13 @@ func _spawn_village_npcs() -> void:
 		sp.material_override = cmat
 		holder.add_child(sp)
 
-		# Live 3D taut fishing line + floating red-and-white cork bobber + water ripple in Sunmeadow River for Angler Barnaby!
+		# Live 3D taut fishing line + floating red-and-white cork bobber + water ripple + quest marker for Angler Barnaby!
 		if str(nd["id"]) == "angler_barnaby":
 			_barnaby_sprite = sp
+			_barnaby_holder = holder
+			_barnaby_marker_base_y = float(nd["height"]) + 0.54
 			_build_barnaby_fishing_rig(npc_root)
+			_sync_barnaby_quest_marker()
 
 		var ao := MeshInstance3D.new()
 		ao.name = "ContactAO"
@@ -3923,10 +3968,10 @@ func _spawn_village_npcs() -> void:
 				]
 
 		# Crisp proximity-fading overhead Merchant Tag (fades in smoothly when walking within ~10m!)
-		var tag_lbl: Label3D = null
+		var tag_lbl: Node3D = null
 		var shop_tag_txt := str(nd.get("shop_tag", ""))
 		if not shop_tag_txt.is_empty():
-			tag_lbl = _create_merchant_overhead_tag(holder, shop_tag_txt, float(nd["height"]) + 0.42)
+			tag_lbl = _create_merchant_overhead_tag(holder, shop_tag_txt, float(nd["height"]) + 0.12)
 
 		var walk_tex_loaded: Texture2D = GameState.load_crisp_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
 		var walk_diag_loaded: Texture2D = _load_npc_diag_walk_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
@@ -3959,6 +4004,47 @@ func _spawn_village_npcs() -> void:
 			"phase": randf_range(0.0, TAU),
 			"highlight_timer": 0.0,
 		})
+
+func _exit_tree() -> void:
+	if GameState.state_changed.is_connected(_on_world_state_changed):
+		GameState.state_changed.disconnect(_on_world_state_changed)
+
+func _on_world_state_changed() -> void:
+	if _player_fish_active and not GameState.is_fishing_rod_equipped():
+		hud.stop_fishing()
+	if not _active_chop_tree_id.is_empty() and not GameState.is_woodcutting_axe_equipped():
+		_stop_woodcutting()
+	if not _active_harvest_node_id.is_empty() and not GameState.is_harvesting_sickle_equipped():
+		_stop_harvesting()
+	if not _active_mining_spot_id.is_empty() and not GameState.is_mining_pickaxe_equipped():
+		_stop_mining()
+	_sync_barnaby_quest_marker()
+
+func _sync_barnaby_quest_marker() -> void:
+	if _barnaby_holder == null or not is_instance_valid(_barnaby_holder):
+		return
+	var mk := GameState.get_barnaby_quest_marker()
+	if mk.is_empty():
+		if _barnaby_quest_marker != null and is_instance_valid(_barnaby_quest_marker):
+			_barnaby_quest_marker.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		return
+	if _barnaby_quest_marker == null or not is_instance_valid(_barnaby_quest_marker):
+		_barnaby_quest_marker = Sprite3D.new()
+		_barnaby_quest_marker.name = "BarnabyFishQuestMarker"
+		_barnaby_quest_marker.centered = true
+		_barnaby_quest_marker.pixel_size = 0.0115
+		_barnaby_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_barnaby_quest_marker.shaded = false
+		_barnaby_quest_marker.no_depth_test = false
+		_barnaby_quest_marker.render_priority = 6
+		_barnaby_quest_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_barnaby_quest_marker.position = Vector3(0.0, _barnaby_marker_base_y, 0.12)
+		_barnaby_holder.add_child(_barnaby_quest_marker)
+	_barnaby_quest_marker.texture = tex
+	_barnaby_quest_marker.visible = true
 
 func _build_barnaby_fishing_rig(parent: Node3D) -> void:
 	# Taut crisp fishing line connecting exact rod tip -> floating cork bobber in Sunmeadow River!
@@ -4582,10 +4668,6 @@ func _on_player_interact(target: Dictionary) -> void:
 						"Don't forget to drop back inside Herbalist Fern's Cottage each day for her Daily Foraging Orders — she pays great Gold and Harvesting XP for fresh baskets!",
 					]
 			elif str(nd["id"]) == "angler_barnaby":
-				var barnaby_stock := [
-					"bread_crumb", "river_worm", "cricket_hopper", "honey_grub", "minnow_jig",
-					"shimmer_lure", "deep_stinkbait", "solara_spoon", "aether_bait",
-				]
 				if not GameState.starter_chosen and not GameState.has_any_fishing_rod():
 					lines_arr = [
 						"Howdy, %s! Fine afternoon down by Sunmeadow River, isn't it?" % GameState.player_name,
@@ -4593,40 +4675,46 @@ func _on_player_interact(target: Dictionary) -> void:
 					]
 				elif not GameState.has_any_fishing_rod():
 					if bool(GameState.flags.get("found_brass_reel", false)):
-						GameState.consume_item("brass_reel", 1)
-						GameState.add_item("reed_rod", 1)
-						GameState.add_item("river_worm", 5)
-						GameState.flags["earned_fishing_rod"] = true
-						GameState.add_skill_xp("fishing", 45, "reed_rod")
-						GameState.save_game()
-						_sync_brass_reel_quest_prop()
-						lines_arr = [
-							"By Solara's tide, you found my Heirloom Brass Reel! Thank you kindly, %s!" % GameState.player_name,
-							"As promised, this hand-bound Reed Fishing Rod (Tier 1) and 5 River Worms are yours! Click any riverbank spot to cast your line — and check my Tackle Shop anytime for stronger Rods & specialized Baits as your Fishing level grows!",
-						]
-						btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", barnaby_stock)})
+						hud.play_cutscene("barnaby_fish_complete", func():
+							GameState.consume_item("brass_reel", 1)
+							if GameState.get_item_qty("reed_rod") <= 0:
+								GameState.add_item("reed_rod", 1)
+							GameState.add_item("river_worm", 5)
+							GameState.flags["earned_fishing_rod"] = true
+							GameState.flags["fishing_unlocked"] = true
+							if GameState.skills.has("fishing"):
+								GameState.skills["fishing"]["unlocked"] = true
+								GameState.skills["fishing"]["level"] = maxi(1, int(GameState.skills["fishing"].get("level", 1)))
+							GameState.add_skill_xp("fishing", 45, "reed_rod")
+							GameState.save_game()
+							GameState.state_changed.emit()
+							_sync_brass_reel_quest_prop()
+							_sync_barnaby_quest_marker()
+							hud.show_toast("FISHING UNLOCKED! Angler Barnaby gifted you the Reed Fishing Rod & 5 River Worms (+45 Fishing XP)!")
+						)
+						return
 					elif bool(GameState.flags.get("barnaby_rod_quest_started", false)):
 						lines_arr = [
-							"Still looking for my Heirloom Brass Reel? I dropped it near the southern riverbank grass just across the east wooden bridge!",
+							"Still looking for my Heirloom Brass Reel? I dropped it near the southern riverbank grass just across the wooden bridge!",
 							"Bring it back to me and I'll gift you your very own Reed Fishing Rod and starter River Worms!",
 						]
 					else:
-						GameState.flags["barnaby_rod_quest_started"] = true
-						GameState.save_game()
-						GameState.state_changed.emit()
-						_sync_brass_reel_quest_prop()
-						lines_arr = [
-							"Ah, I see you've bonded with your Wildkin Companion, %s! Ready to learn the art of Solara angling?" % GameState.player_name,
-							"I've got a spare Reed Fishing Rod with your name on it, but I dropped my Heirloom Brass Reel across the wooden bridge along the southern riverbank meadow! Fetch that gleaming brass reel for me and the rod is yours!",
-						]
+						hud.play_cutscene("barnaby_fish_intro", func():
+							GameState.flags["barnaby_rod_quest_started"] = true
+							GameState.save_game()
+							GameState.state_changed.emit()
+							_sync_brass_reel_quest_prop()
+							_sync_barnaby_quest_marker()
+							hud.show_toast("Quest Started: Find Angler Barnaby's Heirloom Brass Reel across the wooden bridge on the south riverbank!")
+						)
+						return
 				else:
 					var best_rod := GameState.get_best_fishing_rod()
 					var f_lvl := int(GameState.skills["fishing"]["level"])
 					lines_arr = [
 						"Good to see you back at the bend, %s! You're fishing at Lv.%d with your %s." % [GameState.player_name, f_lvl, str(best_rod.get("name", "Reed Fishing Rod"))],
-						"Match your Bait to rivers, ponds, lakes, or future ocean waters for extra synergy — and upgrade your Rod as you level up for faster bites and much stronger odds of hooking higher-level fish & ★ Trophies!",
+						"Whenever you're ready for a stronger Fishing Rod, fresh Bait, or want to sell your catch or old rods, step right inside Merchant Corin's Hook & Line Tackle cottage behind me!",
 					]
-					btns.append({"label": "Browse Barnaby's Tackle & Rods", "callback": func(): hud.open_shop_modal("Barnaby's Bait & Tackle Shop", barnaby_stock)})
 				_prepend_rain_dialogue("angler_barnaby", lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 				return
@@ -5927,6 +6015,8 @@ func _process(delta: float) -> void:
 	_update_living_npcs(delta, t)
 	_update_merchant_overhead_tags()
 	_update_barnaby_fishing_rig(t)
+	if _barnaby_quest_marker != null and is_instance_valid(_barnaby_quest_marker) and _barnaby_quest_marker.visible:
+		_barnaby_quest_marker.position.y = _barnaby_marker_base_y + sin(t * 3.4) * 0.11
 	_update_player_fishing_rig(t)
 	_update_dynamic_fishing_spots(delta, t)
 	_update_occlusion_fade(delta)

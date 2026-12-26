@@ -1024,10 +1024,10 @@ func _spawn_r1_ne_encampment() -> void:
 		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(ao)
 
-		var dain_tag_lbl: Label3D = null
+		var dain_tag_lbl: Node3D = null
 		if str(nd["id"]) == "camp_prospector_dain":
 			_dain_holder = holder
-			dain_tag_lbl = _create_merchant_overhead_tag(holder, "Huntsman Dain\n[Bows, Arrows & Traps]", float(nd["height"]) + 0.42)
+			dain_tag_lbl = _create_merchant_overhead_tag(holder, "Huntsman Dain\nBows, Arrows & Traps", float(nd["height"]) + 0.12)
 			_sync_dain_quest_marker()
 			if not GameState.state_changed.is_connected(_sync_dain_quest_marker):
 				GameState.state_changed.connect(_sync_dain_quest_marker)

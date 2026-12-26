@@ -2788,25 +2788,25 @@ const ITEMS_DB: Dictionary = {
 	"parents_letter": {"name": "Mom & Dad's Sealed Letter", "desc": "A weathered wax-sealed letter left on your bedroom desk by your parents before they disappeared. Click Read to open.", "price": 0, "sell": 0, "kind": "quest", "book_id": "parents_letter"},
 	"heirloom_bond_crystal": {"name": "Heirloom Wayfarer Crystal", "desc": "Your parents' luminous rite-of-passage Bond Crystal, entrusted to you for your 18th year. Resonates with wild Wildkin to forge a bond!", "price": 0, "sell": 0, "kind": "quest"},
 	"reed_rod": {"name": "Reed Fishing Rod", "desc": "Tier 1 Rod (Lv. 1) — Starter river rod. Unlocks fishing across Solara's waters.", "price": 0, "sell": 0, "kind": "tool", "min_fishing_level": 1, "unique_tool": true},
-	"bamboo_rod": {"name": "Bamboo River Rod", "desc": "Tier 2 Rod (Lv. 5) — 1.05x cast pace, +22% higher-tier fish odds, +0.8% Trophy.", "price": 130, "sell": 0, "kind": "tool", "min_fishing_level": 5, "unique_tool": true},
-	"ashwood_rod": {"name": "Ashwood Creek Rod", "desc": "Tier 3 Rod (Lv. 10) — 1.10x cast pace, +45% higher-tier fish odds, +1.6% Trophy.", "price": 280, "sell": 0, "kind": "tool", "min_fishing_level": 10, "unique_tool": true},
-	"willow_rod": {"name": "Willow Angler Rod", "desc": "Tier 4 Rod (Lv. 15) — 1.15x cast pace, +72% higher-tier fish odds, +2.5% Trophy.", "price": 520, "sell": 0, "kind": "tool", "min_fishing_level": 15, "unique_tool": true},
-	"cedar_rod": {"name": "Cedar Cast Rod", "desc": "Tier 5 Rod (Lv. 20) — 1.20x cast pace, +100% higher-tier fish odds, +3.4% Trophy.", "price": 840, "sell": 0, "kind": "tool", "min_fishing_level": 20, "unique_tool": true},
-	"riverbone_rod": {"name": "Riverbone Rod", "desc": "Tier 6 Rod (Lv. 25) — 1.25x cast pace, +132% higher-tier fish odds, +4.4% Trophy.", "price": 1300, "sell": 0, "kind": "tool", "min_fishing_level": 25, "unique_tool": true},
-	"coppertip_rod": {"name": "Copper-Tipped Rod", "desc": "Tier 7 Rod (Lv. 30) — 1.30x cast pace, +165% higher-tier fish odds, +5.4% Trophy.", "price": 1900, "sell": 0, "kind": "tool", "min_fishing_level": 30, "unique_tool": true},
-	"silverstream_rod": {"name": "Silverstream Rod", "desc": "Tier 8 Rod (Lv. 35) — 1.34x cast pace, +200% higher-tier fish odds, +6.5% Trophy.", "price": 2700, "sell": 0, "kind": "tool", "min_fishing_level": 35, "unique_tool": true},
-	"ironwood_rod": {"name": "Ironwood Caster", "desc": "Tier 9 Rod (Lv. 40) — 1.38x cast pace, +238% higher-tier fish odds, +7.6% Trophy.", "price": 3700, "sell": 0, "kind": "tool", "min_fishing_level": 40, "unique_tool": true},
-	"amberfin_rod": {"name": "Amberfin Rod", "desc": "Tier 10 Rod (Lv. 45) — 1.42x cast pace, +275% higher-tier fish odds, +8.8% Trophy.", "price": 5000, "sell": 0, "kind": "tool", "min_fishing_level": 45, "unique_tool": true},
-	"brassweave_rod": {"name": "Brassweave Spinner", "desc": "Tier 11 Rod (Lv. 50) — 1.46x cast pace, +315% higher-tier fish odds, +10.0% Trophy.", "price": 6600, "sell": 0, "kind": "tool", "min_fishing_level": 50, "unique_tool": true},
-	"coralspine_rod": {"name": "Coralspine Rod", "desc": "Tier 12 Rod (Lv. 55) — 1.50x cast pace, +355% higher-tier fish odds, +11.2% Trophy.", "price": 8600, "sell": 0, "kind": "tool", "min_fishing_level": 55, "unique_tool": true},
-	"tidecaller_rod": {"name": "Sovereign Tidecaller Rod", "desc": "Tier 13 Rod (Lv. 60) — Violet rune prestige aura, 1.54x pace, +395% higher-tier, +12.4% Trophy.", "price": 11200, "sell": 0, "kind": "tool", "min_fishing_level": 60, "unique_tool": true},
-	"mythril_rod": {"name": "Mythril-Spun Rod", "desc": "Tier 14 Rod (Lv. 65) — Icy-silver mythril shimmer, 1.58x pace, +435% higher-tier, +13.6% Trophy.", "price": 14400, "sell": 0, "kind": "tool", "min_fishing_level": 65, "unique_tool": true},
-	"stormglass_rod": {"name": "Stormglass Rod", "desc": "Tier 15 Rod (Lv. 70) — Electric cyan storm aura, 1.62x pace, +475% higher-tier, +14.8% Trophy.", "price": 18400, "sell": 0, "kind": "tool", "min_fishing_level": 70, "unique_tool": true},
-	"sunforged_rod": {"name": "Sunforged Caster", "desc": "Tier 16 Rod (Lv. 75) — Radiant golden ember aura, 1.66x pace, +515% higher-tier, +16.0% Trophy.", "price": 23600, "sell": 0, "kind": "tool", "min_fishing_level": 75, "unique_tool": true},
-	"grandmaster_rod": {"name": "Grandmaster Aether Rod", "desc": "Tier 17 Rod (Lv. 80) — Violet-gold Aether aura, 1.70x pace, +555% higher-tier, +17.2% Trophy.", "price": 30000, "sell": 0, "kind": "tool", "min_fishing_level": 80, "unique_tool": true},
-	"leviathan_rod": {"name": "Leviathan Spine Rod", "desc": "Tier 18 Rod (Lv. 85) — Bioluminescent ocean aura, 1.74x pace, +595% higher-tier, +18.4% Trophy.", "price": 39000, "sell": 0, "kind": "tool", "min_fishing_level": 85, "unique_tool": true},
-	"celestial_rod": {"name": "Celestial Current Rod", "desc": "Tier 19 Rod (Lv. 90) — Orbiting starlight aura, 1.78x pace, +635% higher-tier, +19.6% Trophy.", "price": 50000, "sell": 0, "kind": "tool", "min_fishing_level": 90, "unique_tool": true},
-	"solara_apex_rod": {"name": "Solara Apex Rod", "desc": "Tier 20 Rod (Lv. 95) — APEX PASSIVE: 25% Bare Hook Snag (5x normal!) • 1.82x pace, +680% higher-tier, +21% Trophy!", "price": 64000, "sell": 0, "kind": "tool", "min_fishing_level": 95, "unique_tool": true},
+	"bamboo_rod": {"name": "Bamboo River Rod", "desc": "Tier 2 Rod (Lv. 5) — 1.05x cast pace, +22% higher-tier fish odds, +0.8% Trophy.", "price": 130, "sell": 58, "kind": "tool", "min_fishing_level": 5, "unique_tool": true},
+	"ashwood_rod": {"name": "Ashwood Creek Rod", "desc": "Tier 3 Rod (Lv. 10) — 1.10x cast pace, +45% higher-tier fish odds, +1.6% Trophy.", "price": 280, "sell": 126, "kind": "tool", "min_fishing_level": 10, "unique_tool": true},
+	"willow_rod": {"name": "Willow Angler Rod", "desc": "Tier 4 Rod (Lv. 15) — 1.15x cast pace, +72% higher-tier fish odds, +2.5% Trophy.", "price": 520, "sell": 234, "kind": "tool", "min_fishing_level": 15, "unique_tool": true},
+	"cedar_rod": {"name": "Cedar Cast Rod", "desc": "Tier 5 Rod (Lv. 20) — 1.20x cast pace, +100% higher-tier fish odds, +3.4% Trophy.", "price": 840, "sell": 378, "kind": "tool", "min_fishing_level": 20, "unique_tool": true},
+	"riverbone_rod": {"name": "Riverbone Rod", "desc": "Tier 6 Rod (Lv. 25) — 1.25x cast pace, +132% higher-tier fish odds, +4.4% Trophy.", "price": 1300, "sell": 585, "kind": "tool", "min_fishing_level": 25, "unique_tool": true},
+	"coppertip_rod": {"name": "Copper-Tipped Rod", "desc": "Tier 7 Rod (Lv. 30) — 1.30x cast pace, +165% higher-tier fish odds, +5.4% Trophy.", "price": 1900, "sell": 855, "kind": "tool", "min_fishing_level": 30, "unique_tool": true},
+	"silverstream_rod": {"name": "Silverstream Rod", "desc": "Tier 8 Rod (Lv. 35) — 1.34x cast pace, +200% higher-tier fish odds, +6.5% Trophy.", "price": 2700, "sell": 1215, "kind": "tool", "min_fishing_level": 35, "unique_tool": true},
+	"ironwood_rod": {"name": "Ironwood Caster", "desc": "Tier 9 Rod (Lv. 40) — 1.38x cast pace, +238% higher-tier fish odds, +7.6% Trophy.", "price": 3700, "sell": 1665, "kind": "tool", "min_fishing_level": 40, "unique_tool": true},
+	"amberfin_rod": {"name": "Amberfin Rod", "desc": "Tier 10 Rod (Lv. 45) — 1.42x cast pace, +275% higher-tier fish odds, +8.8% Trophy.", "price": 5000, "sell": 2250, "kind": "tool", "min_fishing_level": 45, "unique_tool": true},
+	"brassweave_rod": {"name": "Brassweave Spinner", "desc": "Tier 11 Rod (Lv. 50) — 1.46x cast pace, +315% higher-tier fish odds, +10.0% Trophy.", "price": 6600, "sell": 2970, "kind": "tool", "min_fishing_level": 50, "unique_tool": true},
+	"coralspine_rod": {"name": "Coralspine Rod", "desc": "Tier 12 Rod (Lv. 55) — 1.50x cast pace, +355% higher-tier fish odds, +11.2% Trophy.", "price": 8600, "sell": 3870, "kind": "tool", "min_fishing_level": 55, "unique_tool": true},
+	"tidecaller_rod": {"name": "Sovereign Tidecaller Rod", "desc": "Tier 13 Rod (Lv. 60) — Violet rune prestige aura, 1.54x pace, +395% higher-tier, +12.4% Trophy.", "price": 11200, "sell": 5040, "kind": "tool", "min_fishing_level": 60, "unique_tool": true},
+	"mythril_rod": {"name": "Mythril-Spun Rod", "desc": "Tier 14 Rod (Lv. 65) — Icy-silver mythril shimmer, 1.58x pace, +435% higher-tier, +13.6% Trophy.", "price": 14400, "sell": 6480, "kind": "tool", "min_fishing_level": 65, "unique_tool": true},
+	"stormglass_rod": {"name": "Stormglass Rod", "desc": "Tier 15 Rod (Lv. 70) — Electric cyan storm aura, 1.62x pace, +475% higher-tier, +14.8% Trophy.", "price": 18400, "sell": 8280, "kind": "tool", "min_fishing_level": 70, "unique_tool": true},
+	"sunforged_rod": {"name": "Sunforged Caster", "desc": "Tier 16 Rod (Lv. 75) — Radiant golden ember aura, 1.66x pace, +515% higher-tier, +16.0% Trophy.", "price": 23600, "sell": 10620, "kind": "tool", "min_fishing_level": 75, "unique_tool": true},
+	"grandmaster_rod": {"name": "Grandmaster Aether Rod", "desc": "Tier 17 Rod (Lv. 80) — Violet-gold Aether aura, 1.70x pace, +555% higher-tier, +17.2% Trophy.", "price": 30000, "sell": 13500, "kind": "tool", "min_fishing_level": 80, "unique_tool": true},
+	"leviathan_rod": {"name": "Leviathan Spine Rod", "desc": "Tier 18 Rod (Lv. 85) — Bioluminescent ocean aura, 1.74x pace, +595% higher-tier, +18.4% Trophy.", "price": 39000, "sell": 17550, "kind": "tool", "min_fishing_level": 85, "unique_tool": true},
+	"celestial_rod": {"name": "Celestial Current Rod", "desc": "Tier 19 Rod (Lv. 90) — Orbiting starlight aura, 1.78x pace, +635% higher-tier, +19.6% Trophy.", "price": 50000, "sell": 22500, "kind": "tool", "min_fishing_level": 90, "unique_tool": true},
+	"solara_apex_rod": {"name": "Solara Apex Rod", "desc": "Tier 20 Rod (Lv. 95) — APEX PASSIVE: 25% Bare Hook Snag (5x normal!) • 1.82x pace, +680% higher-tier, +21% Trophy!", "price": 64000, "sell": 28800, "kind": "tool", "min_fishing_level": 95, "unique_tool": true},
 	# 9 Purchasable Baits with Habitat Synergy, Fish/Wildkin Mix & High-Tier Boosts
 	"bread_crumb": {"name": "Bread Crumbs", "desc": "100% Fish (River/Pond) — Affordable rookie bait with +12% higher-tier lift.", "price": 2, "sell": 1, "kind": "bait"},
 	"river_worm": {"name": "River Worms", "desc": "100% Fish (River/Lake) — Classic live worms with +35% higher-tier & +1.2% Trophy odds.", "price": 5, "sell": 2, "kind": "bait"},
@@ -3853,6 +3853,17 @@ func complete_dain_daily() -> Dictionary:
 		"gold": gold_reward,
 		"completed_count": int(flags.get("dain_daily_count", 0)),
 	}
+
+func get_barnaby_quest_marker() -> String:
+	if has_any_fishing_rod():
+		return ""
+	if not starter_chosen:
+		return ""
+	if bool(flags.get("found_brass_reel", false)):
+		return "gold_question"
+	if bool(flags.get("barnaby_rod_quest_started", false)):
+		return "silver_question"
+	return "gold_exclaim"
 
 func get_dain_quest_marker() -> String:
 	var h_stage := int(flags.get("dain_hunt_stage", 0))

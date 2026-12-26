@@ -356,7 +356,7 @@ func _carve_bridge_deck(center_xz: Vector2, rot_y: float, span: float, _deck_w: 
 	var dir_x := Vector2(cos(rot_y), -sin(rot_y))
 	var dir_z := Vector2(sin(rot_y), cos(rot_y))
 	var half_span := span * 0.5
-	var max_r := half_span + 2.6
+	var max_r := half_span + 3.2
 	var x0 := clampi(int(floor((center_xz.x - max_r - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
 	var x1 := clampi(int(ceil((center_xz.x + max_r - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
 	var z0 := clampi(int(floor((center_xz.y - max_r - world_min_z) / CELL_SIZE)), 0, grid_h - 1)
@@ -369,16 +369,16 @@ func _carve_bridge_deck(center_xz: Vector2, rot_y: float, span: float, _deck_w: 
 			var lx := rel.dot(dir_x)
 			var lz := rel.dot(dir_z)
 			var cell := Vector2i(gx, gy)
-			# Solid bridge railing barriers spanning all the way past the end lantern posts!
-			if absf(lx) <= (half_span + 0.65) and absf(lz) >= 1.08 and absf(lz) <= 2.45:
+			# Solid bridge railing barriers spanning past the full 11.6m physical BridgeRailWall + hero capsule radius!
+			if absf(lx) <= (half_span + 0.98) and absf(lz) >= 0.96 and absf(lz) <= 2.55:
 				_astar.set_point_solid(cell, true)
-			elif absf(lx) <= (half_span + 1.05) and absf(lz) <= 0.96:
+			elif absf(lx) <= (half_span + 1.40) and absf(lz) <= 0.86:
 				_astar.set_point_solid(cell, false)
-				_astar.set_point_weight_scale(cell, 0.72)
+				_astar.set_point_weight_scale(cell, 0.70)
 
-	# Unblock dry road landings STRICTLY beyond the outer railing posts (never carve away railing ends!)
-	_unblock_circle(center_xz + dir_x * (half_span + 1.45), 0.92)
-	_unblock_circle(center_xz - dir_x * (half_span + 1.45), 0.92)
+	# Wide dry road landings strictly beyond the railing ends so A* clears the posts cleanly before turning!
+	_unblock_circle(center_xz + dir_x * (half_span + 1.85), 1.15)
+	_unblock_circle(center_xz - dir_x * (half_span + 1.85), 1.15)
 
 func world_to_cell(pos: Vector3) -> Vector2i:
 	return Vector2i(

@@ -49,6 +49,10 @@ const BACKDROPS := {
 	"cg_cook_02_maren_lesson": "res://assets/cutscenes/cg-cook-02-maren-lesson.jpg",
 	"cg_cook_03_maren_taste": "res://assets/cutscenes/cg-cook-03-maren-taste.jpg",
 	"cg_cook_04_maren_mastery": "res://assets/cutscenes/cg-cook-04-maren-mastery.jpg",
+	"cg_fish_01_barnaby_meet": "res://assets/cutscenes/cg-fish-01-barnaby-meet.jpg",
+	"cg_fish_02_barnaby_quest": "res://assets/cutscenes/cg-fish-02-barnaby-quest.jpg",
+	"cg_fish_03_barnaby_reel": "res://assets/cutscenes/cg-fish-03-barnaby-reel.jpg",
+	"cg_fish_04_barnaby_mastery": "res://assets/cutscenes/cg-fish-04-barnaby-mastery.jpg",
 }
 
 var _root: Control
@@ -797,6 +801,61 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 					},
 				],
 			}
+		"barnaby_fish_intro":
+			var has_f1 := FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/cutscenes/cg-fish-01-barnaby-meet.jpg"))
+			var has_f2 := FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/cutscenes/cg-fish-02-barnaby-quest.jpg"))
+			return {
+				"chapter": "FISHING QUEST",
+				"title": "ANGLER BARNABY'S RIVER LESSON",
+				"default_bg": "cg_fish_01_barnaby_meet" if has_f1 else "sunmeadow_peaceful",
+				"beats": [
+					{
+						"speaker": "Angler Barnaby", "sub": "Sunmeadow Master Angler", "accent": Color(0.38, 0.84, 0.98),
+						"bg": "cg_fish_01_barnaby_meet" if has_f1 else "sunmeadow_peaceful",
+						"full_cg": has_f1, "left": "barnaby", "right": "hero", "active": "left", "music": "village",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.018, 0.008),
+						"text": "Well howdy there, %s! Fine afternoon down by Sunmeadow River, isn't it? Hear those bubbles dancing along the bend — the brook perch and silver trout are biting strong today!" % pname,
+					},
+					{
+						"speaker": "Angler Barnaby", "sub": "Sunmeadow Master Angler", "accent": Color(0.38, 0.84, 0.98),
+						"bg": "cg_fish_01_barnaby_meet" if has_f1 else "sunmeadow_peaceful",
+						"full_cg": has_f1, "left": "barnaby", "right": "hero", "active": "left",
+						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.014, 0.006), "kb_p1": Vector2(-0.024, 0.010),
+						"text": "Every seasoned Wayfarer learns how to read the water. Catching fresh river fish keeps your Wildkin fed on long trails — and with the right bait, you can even haul in prized ★ Trophy lunkers or rare Water Wildkin!",
+					},
+					{
+						"speaker": "Angler Barnaby", "sub": "Sunmeadow Master Angler", "accent": Color(0.38, 0.84, 0.98),
+						"bg": "cg_fish_02_barnaby_quest" if has_f2 else "sunmeadow_dawn",
+						"full_cg": has_f2, "left": "barnaby", "right": "hero", "active": "left", "sfx": "confirm",
+						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(0.006, 0.004), "kb_p1": Vector2(0.018, 0.008),
+						"text": "I've got a spare hand-bound Reed Fishing Rod with your name on it — trouble is, I dropped my Heirloom Brass Reel across the wooden bridge along the southern riverbank meadow! Fetch that gleaming brass reel back to me, and I'll teach you the ways of Solara angling!",
+					},
+				],
+			}
+		"barnaby_fish_complete":
+			var has_f3 := FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/cutscenes/cg-fish-03-barnaby-reel.jpg"))
+			var has_f4 := FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/cutscenes/cg-fish-04-barnaby-mastery.jpg"))
+			return {
+				"chapter": "FISHING UNLOCKED",
+				"title": "THE RIVER WAYFARER",
+				"default_bg": "cg_fish_03_barnaby_reel" if has_f3 else "sunmeadow_dawn",
+				"beats": [
+					{
+						"speaker": "Angler Barnaby", "sub": "Sunmeadow Master Angler", "accent": Color(0.38, 0.84, 0.98),
+						"bg": "cg_fish_03_barnaby_reel" if has_f3 else "sunmeadow_dawn",
+						"full_cg": has_f3, "left": "barnaby", "right": "hero", "active": "left", "music": "village",
+						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(-0.010, 0.004), "kb_p1": Vector2(0.006, 0.008),
+						"text": "By Solara's tide — you found my Heirloom Brass Reel, %s! Not a scratch on the gears either. That reel's been in my tackle box since I was your age!" % pname,
+					},
+					{
+						"speaker": "Angler Barnaby", "sub": "Sunmeadow Master Angler", "accent": Color(0.38, 0.84, 0.98),
+						"bg": "cg_fish_04_barnaby_mastery" if has_f4 else "sunmeadow_peaceful",
+						"full_cg": has_f4, "left": "barnaby", "right": "hero", "active": "left", "sfx": "skill_level_up",
+						"kb_z0": 1.03, "kb_z1": 1.10, "kb_p0": Vector2(0.004, 0.006), "kb_p1": Vector2(0.018, 0.010),
+						"text": "As promised, this hand-bound Reed Fishing Rod and 5 fresh River Worms are officially yours! Click any bubbling river or pond spot to cast your line — and step inside Merchant Corin's Hook & Line Tackle shop behind me anytime for upgraded Fishing Rods, Baits, or to sell your catch!",
+					},
+				],
+			}
 		_:
 			return {}
 
@@ -843,6 +902,8 @@ func _resolve_portrait(key: String, mood: String) -> Dictionary:
 		return {"tex": GameState.load_tex(p), "is_hero": false}
 	if key == "vex":
 		return {"tex": GameState.load_tex("res://assets/cutscenes/portrait-vex.png"), "is_hero": false}
+	if key == "barnaby":
+		return {"tex": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-angler-barnaby.png"), "is_hero": false}
 	return {"tex": null, "is_hero": false}
 
 func _apply_portrait(rect: TextureRect, mat: ShaderMaterial, key: String, mood: String, is_active: bool) -> void:
