@@ -1073,11 +1073,65 @@ const MOVES_DB: Dictionary = {
 		"desc": "ELITE Lv.50 EXCLUSIVE: Strikes first in a frost-silver blur with gilded scout claws.",
 	},
 	"gilded_gale_barrage": {
-		"id": "gilded_gale_barrage", "name": "Gilded Gale Barrage", "type": "Flying", "category": "Spirit",
-		"power": 104, "accuracy": 96, "max_uses": 7, "priority": 0, "high_crit": true,
+		"id": "gilded_gale_barrage", "name": "Gilded Swarm Barrage", "type": "Bug", "category": "Spirit",
+		"power": 106, "accuracy": 96, "max_uses": 7, "priority": 0, "high_crit": true,
 		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 0.50},
-		"elite_signature": true, "vfx": "wind",
-		"desc": "ELITE Lv.50 EXCLUSIVE: Whips up sapphire-gold stained-glass gusts that slice and accelerate the user.",
+		"elite_signature": true, "vfx": "bug_swarm",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Unleashes a dazzling amber-gold swarm of sonic wingbeats that slices foes and boosts Speed.",
+	},
+	# --- BUG (BUZZNIB / CLOVERWING / AMBERHORN & FUTURE INSECT LINES) ---
+	"nectar_sting": {
+		"id": "nectar_sting", "name": "Nectar Sting", "type": "Bug", "category": "Physical",
+		"power": 42, "accuracy": 100, "max_uses": 30, "priority": 0, "high_crit": false,
+		"vfx": "sting",
+		"desc": "A darting, needle-sharp stinger jab packed with meadow nectar.",
+	},
+	"chitin_hum": {
+		"id": "chitin_hum", "name": "Chitin Hum", "type": "Bug", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 20, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "self", "stat": "spd", "stages": 1, "chance": 1.0},
+		"vfx": "bug_swarm",
+		"desc": "Vibrates wing casings at high speed, sharpening reflexes and raising Speed.",
+	},
+	"buzz_dart": {
+		"id": "buzz_dart", "name": "Buzz Dart", "type": "Bug", "category": "Spirit",
+		"power": 58, "accuracy": 98, "max_uses": 22, "priority": 1, "high_crit": false,
+		"vfx": "bug_swarm",
+		"desc": "Always strikes first with a zipping sonic buzz that rattles the foe.",
+	},
+	"pollen_burst": {
+		"id": "pollen_burst", "name": "Pollen Burst", "type": "Bug", "category": "Spirit",
+		"power": 68, "accuracy": 95, "max_uses": 18, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "foe", "stat": "spd", "stages": -1, "chance": 0.25},
+		"vfx": "pollen_drift",
+		"desc": "Scatters a cloud of golden meadow pollen that stings and may slow the target.",
+	},
+	"amber_lance": {
+		"id": "amber_lance", "name": "Amber Lance", "type": "Bug", "category": "Physical",
+		"power": 82, "accuracy": 95, "max_uses": 15, "priority": 0, "high_crit": true,
+		"vfx": "sting",
+		"desc": "Charges forward with hardened amber horns for a high-crit piercing strike.",
+	},
+	"swarm_tempest": {
+		"id": "swarm_tempest", "name": "Swarm Tempest", "type": "Bug", "category": "Spirit",
+		"power": 96, "accuracy": 92, "max_uses": 10, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "foe", "stat": "res", "stages": -1, "chance": 0.25},
+		"vfx": "bug_swarm",
+		"desc": "Whips up a deafening cyclone of buzzing wingbeats that may lower Spirit Resistance.",
+	},
+	"honeycomb_ward": {
+		"id": "honeycomb_ward", "name": "Honeycomb Ward", "type": "Bug", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 12, "priority": 0, "high_crit": false,
+		"heal_pct": 0.30,
+		"stat_change": {"target": "self", "stat": "def", "stages": 1, "chance": 1.0},
+		"vfx": "buff",
+		"desc": "Coats chitin in soothing golden nectar, restoring 30% HP and raising Defense.",
+	},
+	"solara_horn_rush": {
+		"id": "solara_horn_rush", "name": "Solara Horn Rush", "type": "Bug", "category": "Physical",
+		"power": 114, "accuracy": 90, "max_uses": 6, "priority": 0, "high_crit": true,
+		"vfx": "sting",
+		"desc": "A blinding, full-speed golden beetle charge that shatters enemy guards.",
 	},
 	"rosewood_cinder_volley": {
 		"id": "rosewood_cinder_volley", "name": "Rosewood Cinder Volley", "type": "Fire", "category": "Physical",
@@ -1138,6 +1192,16 @@ const BOND_INSTINCTS_DB: Dictionary = {
 		"id": "prism_aegis", "name": "Prism Aegis",
 		"base_desc": "Refracts super-effective hits (-15% damage) & boosts Spirit power by 8%.",
 		"awakened_desc": "Awakened (Bond 50+): -22% super-effective damage & +14% Spirit power.",
+	},
+	"hive_reflex": {
+		"id": "hive_reflex", "name": "Hive Reflex",
+		"base_desc": "Sharpens insect reflexes for +15% Bug move power below 40% HP & +6% crit chance.",
+		"awakened_desc": "Awakened (Bond 50+): +24% Bug move power below 40% HP & +12% crit chance.",
+	},
+	"meadow_sprinter": {
+		"id": "meadow_sprinter", "name": "Meadow Sprinter",
+		"base_desc": "Nimble woodland scout instincts granting +8% Physical power & +6% crit chance.",
+		"awakened_desc": "Awakened (Bond 50+): +14% Physical power & +12% crit chance.",
 	},
 }
 
@@ -2101,11 +2165,11 @@ const SPECIES_DB: Dictionary = {
 			{"level": 1,  "move_id": "scratch"},
 			{"level": 1,  "move_id": "tail_flick"},
 			{"level": 5,  "move_id": "quick_pounce"},
-			{"level": 10, "move_id": "burrow_rush"},
+			{"level": 10, "move_id": "scurry_dash"},
 			{"level": 16, "move_id": "swift_step"},
-			{"level": 24, "move_id": "fang_crunch"},
-			{"level": 36, "move_id": "feral_lunge"},
-			{"level": 52, "move_id": "apex_maul"},
+			{"level": 24, "move_id": "gnaw_crunch"},
+			{"level": 36, "move_id": "body_slam"},
+			{"level": 52, "move_id": "wild_charge"},
 		],
 	},
 	"rufftail": {
@@ -2116,10 +2180,11 @@ const SPECIES_DB: Dictionary = {
 		"learnset": [
 			{"level": 1,  "move_id": "scratch"},
 			{"level": 1,  "move_id": "quick_pounce"},
+			{"level": 10, "move_id": "scurry_dash"},
 			{"level": 16, "move_id": "swift_step"},
-			{"level": 24, "move_id": "fang_crunch"},
-			{"level": 36, "move_id": "feral_lunge"},
-			{"level": 52, "move_id": "apex_maul"},
+			{"level": 24, "move_id": "gnaw_crunch"},
+			{"level": 36, "move_id": "body_slam"},
+			{"level": 52, "move_id": "wild_charge"},
 		],
 	},
 	"maskprowl": {
@@ -2129,52 +2194,57 @@ const SPECIES_DB: Dictionary = {
 		"sprite": "res://assets/sprites/maskprowl.png",
 		"learnset": [
 			{"level": 1,  "move_id": "quick_pounce"},
-			{"level": 1,  "move_id": "fang_crunch"},
-			{"level": 36, "move_id": "feral_lunge"},
-			{"level": 52, "move_id": "apex_maul"},
+			{"level": 1,  "move_id": "gnaw_crunch"},
+			{"level": 36, "move_id": "body_slam"},
+			{"level": 52, "move_id": "wild_charge"},
 		],
 	},
 	# ==========================================================================
-	# 16: BUZZNIB -> CLOVERWING (Lv.16) -> AMBERHORN (Lv.36) [COMMON GALE INSECT]
+	# 16: BUZZNIB -> CLOVERWING (Lv.16) -> AMBERHORN (Lv.36) [COMMON BUG INSECT]
 	# ==========================================================================
 	"buzznib": {
-		"name": "Buzznib", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 245, "base_exp": 38,
+		"name": "Buzznib", "type": "Bug", "trait": "Hive Reflex", "instinct_id": "hive_reflex", "rarity_tier": "common", "catch_rate": 245, "base_exp": 38,
 		"stage": 1, "evolves_to": "cloverwing", "evolve_level": 16,
 		"hp": 34, "atk": 36, "def": 34, "spi": 38, "res": 32, "spd": 42,
 		"sprite": "res://assets/sprites/buzznib.png",
 		"learnset": [
 			{"level": 1,  "move_id": "tackle"},
-			{"level": 1,  "move_id": "gust_peck"},
-			{"level": 6,  "move_id": "feather_guard"},
-			{"level": 12, "move_id": "gale_slash"},
-			{"level": 20, "move_id": "tailwind_rush"},
-			{"level": 32, "move_id": "sky_dive"},
-			{"level": 48, "move_id": "tempest_wing"},
+			{"level": 1,  "move_id": "nectar_sting"},
+			{"level": 6,  "move_id": "chitin_hum"},
+			{"level": 12, "move_id": "buzz_dart"},
+			{"level": 18, "move_id": "pollen_burst"},
+			{"level": 26, "move_id": "amber_lance"},
+			{"level": 38, "move_id": "swarm_tempest"},
+			{"level": 48, "move_id": "honeycomb_ward"},
+			{"level": 62, "move_id": "solara_horn_rush"},
 		],
 	},
 	"cloverwing": {
-		"name": "Cloverwing", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 140, "base_exp": 108,
+		"name": "Cloverwing", "type": "Bug", "trait": "Hive Reflex", "instinct_id": "hive_reflex", "rarity_tier": "common", "catch_rate": 140, "base_exp": 108,
 		"stage": 2, "evolves_to": "amberhorn", "evolve_level": 36,
 		"hp": 52, "atk": 56, "def": 50, "spi": 58, "res": 48, "spd": 64,
 		"sprite": "res://assets/sprites/cloverwing.png",
 		"learnset": [
-			{"level": 1,  "move_id": "gust_peck"},
-			{"level": 1,  "move_id": "gale_slash"},
-			{"level": 20, "move_id": "tailwind_rush"},
-			{"level": 32, "move_id": "sky_dive"},
-			{"level": 48, "move_id": "tempest_wing"},
+			{"level": 1,  "move_id": "nectar_sting"},
+			{"level": 1,  "move_id": "buzz_dart"},
+			{"level": 18, "move_id": "pollen_burst"},
+			{"level": 26, "move_id": "amber_lance"},
+			{"level": 38, "move_id": "swarm_tempest"},
+			{"level": 48, "move_id": "honeycomb_ward"},
+			{"level": 62, "move_id": "solara_horn_rush"},
 		],
 	},
 	"amberhorn": {
-		"name": "Amberhorn", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 65, "base_exp": 178,
+		"name": "Amberhorn", "type": "Bug", "trait": "Hive Reflex", "instinct_id": "hive_reflex", "rarity_tier": "common", "catch_rate": 65, "base_exp": 178,
 		"stage": 3, "evolves_to": "", "evolve_level": 0,
 		"hp": 70, "atk": 78, "def": 68, "spi": 80, "res": 66, "spd": 86,
 		"sprite": "res://assets/sprites/amberhorn.png",
 		"learnset": [
-			{"level": 1,  "move_id": "gale_slash"},
-			{"level": 1,  "move_id": "tailwind_rush"},
-			{"level": 32, "move_id": "sky_dive"},
-			{"level": 48, "move_id": "tempest_wing"},
+			{"level": 1,  "move_id": "buzz_dart"},
+			{"level": 1,  "move_id": "amber_lance"},
+			{"level": 38, "move_id": "swarm_tempest"},
+			{"level": 48, "move_id": "honeycomb_ward"},
+			{"level": 62, "move_id": "solara_horn_rush"},
 		],
 	},
 	# ==========================================================================
@@ -3334,6 +3404,10 @@ func compute_wildkin_damage(attacker: Dictionary, defender: Dictionary, move_def
 		trait_mult *= (1.22 if a_awk else 1.15)
 	elif a_iid == "gale_stride" and a_awk and mv_type in ["Flying", "Gale"]:
 		trait_mult *= 1.08
+	elif a_iid == "hive_reflex" and mv_type == "Bug" and hp_frac <= 0.40:
+		trait_mult *= (1.24 if a_awk else 1.15)
+	elif a_iid == "meadow_sprinter" and cat == "Physical":
+		trait_mult *= (1.14 if a_awk else 1.08)
 	elif a_iid == "prism_aegis" and cat == "Spirit":
 		trait_mult *= (1.14 if a_awk else 1.08)
 
@@ -3351,7 +3425,8 @@ func compute_wildkin_damage(attacker: Dictionary, defender: Dictionary, move_def
 
 	# Scorched reduces physical attack damage by 20%
 	var burn_mult := 0.80 if (str(attacker.get("status", "None")) == "Scorched" and cat == "Physical") else 1.0
-	var crit_chance := (0.167 if bool(move_def.get("high_crit", false)) else 0.0625) + (0.08 if bool(attacker.get("is_elite", false)) else 0.0)
+	var inst_crit_bonus := (0.12 if a_awk else 0.06) if (a_iid in ["hive_reflex", "meadow_sprinter"]) else 0.0
+	var crit_chance := (0.167 if bool(move_def.get("high_crit", false)) else 0.0625) + (0.08 if bool(attacker.get("is_elite", false)) else 0.0) + inst_crit_bonus
 	var is_crit := randf() < crit_chance
 	var crit_mult := 1.0
 	if is_crit:
@@ -6907,18 +6982,21 @@ func should_flip_battle_sprite(species_id: String, want_right: bool) -> bool:
 func type_multiplier(move_type: String, target_type: String) -> float:
 	if move_type == "Grass":
 		if target_type in ["Water", "Earth"]: return 2.0
-		if target_type in ["Fire", "Flying", "Grass"]: return 0.5
+		if target_type in ["Fire", "Flying", "Grass", "Bug"]: return 0.5
 	elif move_type == "Water":
 		if target_type in ["Fire", "Earth"]: return 2.0
 		if target_type in ["Grass", "Water"]: return 0.5
 	elif move_type == "Fire":
-		if target_type in ["Grass", "Frost"]: return 2.0
+		if target_type in ["Grass", "Frost", "Bug"]: return 2.0
 		if target_type in ["Water", "Earth", "Fire"]: return 0.5
 	elif move_type == "Flying":
-		if target_type == "Grass": return 2.0
+		if target_type in ["Grass", "Bug"]: return 2.0
 		if target_type == "Earth": return 0.5
+	elif move_type == "Bug":
+		if target_type in ["Grass", "Aether"]: return 2.0
+		if target_type in ["Fire", "Flying", "Earth"]: return 0.5
 	elif move_type == "Earth":
-		if target_type in ["Fire", "Flying", "Frost"]: return 2.0
+		if target_type in ["Fire", "Flying", "Frost", "Bug"]: return 2.0
 		if target_type in ["Grass", "Earth"]: return 0.5
 	elif move_type == "Frost":
 		if target_type in ["Grass", "Flying", "Earth"]: return 2.0

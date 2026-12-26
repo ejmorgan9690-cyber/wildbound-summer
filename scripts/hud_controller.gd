@@ -6972,6 +6972,8 @@ func _elem_colors(el: String) -> Dictionary:
 			return {"bg": Color(0.10, 0.34, 0.58), "border": Color(0.30, 0.78, 0.98), "text": Color(0.84, 0.96, 1.0)}
 		"Flying", "Gale", "Wind":
 			return {"bg": Color(0.12, 0.42, 0.48), "border": Color(0.42, 0.88, 0.88), "text": Color(0.86, 1.0, 0.98)}
+		"Bug":
+			return {"bg": Color(0.28, 0.38, 0.08), "border": Color(0.74, 0.90, 0.24), "text": Color(0.95, 1.0, 0.76)}
 		"Earth", "Stone":
 			return {"bg": Color(0.38, 0.28, 0.14), "border": Color(0.84, 0.66, 0.38), "text": Color(0.98, 0.92, 0.80)}
 		"Aether":

@@ -158,6 +158,10 @@ static func resolve_move_vfx(move_name: String, move_type: String, explicit_vfx:
 		return "bite"
 	if "peck" in n or "beak" in n:
 		return "peck"
+	if "sting" in n or "lance" in n or "horn" in n:
+		return "sting"
+	if "swarm" in n or "buzz" in n or "chitin" in n:
+		return "bug_swarm"
 	if "gust" in n or "wind" in n or "gale" in n or "wing" in n:
 		return "gust"
 	if "spore" in n or "pollen" in n or "puff" in n or "seed" in n:
@@ -184,6 +188,7 @@ static func resolve_move_vfx(move_name: String, move_type: String, explicit_vfx:
 		"Grass", "Verdant": return "leaf"
 		"Aether": return "beam"
 		"Flying", "Gale": return "gust"
+		"Bug": return "bug_swarm"
 		"Volt": return "spark"
 		"Frost": return "frost"
 		"Earth", "Stone": return "rock"
@@ -197,6 +202,7 @@ static func element_color(move_type: String) -> Color:
 		"Grass", "Verdant": return Color(0.28, 0.88, 0.44)
 		"Aether": return Color(0.76, 0.56, 1.0)
 		"Flying", "Gale": return Color(0.58, 0.94, 0.88)
+		"Bug": return Color(0.76, 0.92, 0.24)
 		"Volt": return Color(1.0, 0.88, 0.24)
 		"Frost": return Color(0.68, 0.94, 1.0)
 		"Earth", "Stone": return Color(0.84, 0.66, 0.42)
@@ -279,7 +285,7 @@ func _particle_kind_for(vfx_type: String, move_type: String) -> String:
 		return "drop"
 	if vfx_type in ["leaf", "thorn_barrage", "worldbloom", "root_ward", "root_snare", "pollen_drift", "spore", "lullaby"] or move_type in ["Grass", "Verdant"]:
 		return "leaf"
-	if vfx_type in ["slash", "crystal_snap", "gale_cutter", "sky_plunge"]:
+	if vfx_type in ["slash", "crystal_snap", "gale_cutter", "sky_plunge", "sting"]:
 		return "slash"
 	return "star"
 
@@ -623,6 +629,10 @@ func _draw() -> void:
 				_draw_bite(b, p, col)
 			"peck":
 				_draw_peck(a, b, p, col)
+			"sting":
+				_draw_sting(a, b, p, col)
+			"bug_swarm":
+				_draw_bug_swarm(a, b, p, col, sd)
 			"gust":
 				_draw_gust(a, b, p, col)
 			"spore":
@@ -1000,6 +1010,46 @@ func _draw_peck(a: Vector2, b: Vector2, p: float, col: Color) -> void:
 		if pu > 0.45:
 			var sp := (pu - 0.45) / 0.55
 			draw_arc(hit_c, 10.0 + sp * 42.0, 0.0, TAU, 16, Color(col.r, col.g, col.b, 1.0 - sp), 4.0, true)
+
+func _draw_sting(a: Vector2, b: Vector2, p: float, col: Color) -> void:
+	var dir := (b - a).normalized()
+	if dir.length() < 0.01:
+		dir = Vector2.RIGHT
+	var perp := Vector2(-dir.y, dir.x)
+	var lp := clampf(p / 0.65, 0.0, 1.0)
+	var tip := a.lerp(b, lp)
+	var alpha := sin(clampf(p, 0.0, 1.0) * PI)
+	var pts := PackedVector2Array([
+		tip + dir * 28.0,
+		tip - dir * 26.0 + perp * 11.0,
+		tip - dir * 18.0,
+		tip - dir * 26.0 - perp * 11.0,
+	])
+	draw_colored_polygon(pts, Color(col.r, col.g, col.b, alpha * 0.95))
+	draw_line(tip - dir * 48.0, tip + dir * 24.0, Color(1.0, 0.98, 0.72, alpha), 3.5, true)
+	if p > 0.45:
+		var ip := clampf((p - 0.45) / 0.55, 0.0, 1.0)
+		draw_arc(b, 14.0 + ip * 62.0, 0.0, TAU, 24, Color(col.r, col.g, col.b, (1.0 - ip) * 0.85), 4.0, true)
+
+func _draw_bug_swarm(a: Vector2, b: Vector2, p: float, col: Color, sd: float) -> void:
+	var dir := (b - a).normalized()
+	if dir.length() < 0.01:
+		dir = Vector2.RIGHT
+	var perp := Vector2(-dir.y, dir.x)
+	for i in range(10):
+		var fi := float(i)
+		var delay := fi * 0.045
+		var lp := clampf((p - delay) / 0.58, 0.0, 1.0)
+		if lp <= 0.0 or lp >= 1.0:
+			continue
+		var wave := sin(lp * TAU * 2.2 + fi * 1.7 + sd) * (24.0 + (i % 3) * 14.0)
+		var pos := a.lerp(b, lp) + perp * wave
+		var alpha := sin(lp * PI)
+		draw_line(pos - dir * 22.0, pos + dir * 8.0, Color(col.r, col.g, col.b, alpha * 0.92), 4.5, true)
+		draw_circle(pos + dir * 6.0, 4.2, Color(1.0, 0.96, 0.62, alpha))
+	if p > 0.35:
+		var rp := clampf((p - 0.35) / 0.65, 0.0, 1.0)
+		draw_arc(b, 18.0 + rp * 82.0, 0.0, TAU, 28, Color(col.r, col.g, col.b, (1.0 - rp) * 0.75), 3.2, true)
 
 func _draw_gust(a: Vector2, b: Vector2, p: float, col: Color) -> void:
 	var fade := sin(p * PI)
