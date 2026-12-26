@@ -63,6 +63,63 @@ const ZONE_LOADING_COPY: Dictionary = {
 	},
 }
 
+const WAYSTONES_DB: Array[Dictionary] = [
+	{"id": "sunmeadow_waystone", "name": "Sunmeadow Village Waystone", "zone_id": "sunmeadow_village", "pos": Vector3(-2.4, 0.0, 7.6), "facing": "south"},
+]
+
+func get_nearest_waystone() -> Dictionary:
+	# Prioritize any Waystone in the player's current zone; otherwise pick the nearest regional Waystone!
+	var cur_pos := Vector3.ZERO
+	if _active_player_node != null and is_instance_valid(_active_player_node):
+		cur_pos = _active_player_node.global_position
+	var best_same: Dictionary = {}
+	var best_same_d := 999999.0
+	for ws: Dictionary in WAYSTONES_DB:
+		if str(ws["zone_id"]) == current_zone_id:
+			var d := cur_pos.distance_to(ws["pos"] as Vector3)
+			if d < best_same_d:
+				best_same_d = d
+				best_same = ws
+	if not best_same.is_empty():
+		return best_same
+	return WAYSTONES_DB[0]
+
+func teleport_to_nearest_waystone() -> Dictionary:
+	var ws := get_nearest_waystone()
+	var target_zone: String = str(ws["zone_id"])
+	var target_pos: Vector3 = ws["pos"]
+	var target_facing: String = str(ws.get("facing", "south"))
+	var ws_name: String = str(ws["name"])
+	if (not _active_player_is_interior) and current_zone_id == target_zone and _active_player_node != null and is_instance_valid(_active_player_node):
+		var p := _active_player_node
+		if p.has_method("reset_navigation"):
+			p.reset_navigation()
+		if p.has_method("set_chopping_stance"):
+			p.set_chopping_stance(false)
+		if p.has_method("set_fishing_stance"):
+			p.set_fishing_stance(false)
+		if p.has_method("set_harvesting_stance"):
+			p.set_harvesting_stance(false)
+		if p.has_method("set_mining_stance"):
+			p.set_mining_stance(false)
+		if p.has_method("set_cooking_stance"):
+			p.set_cooking_stance(false)
+		p.global_position = target_pos + Vector3(0.0, 0.14, 0.0)
+		p.velocity = Vector3.ZERO
+		if p.has_method("snap_follower_to_player"):
+			p.snap_follower_to_player()
+		return_world_pos = target_pos
+		has_saved_world_pos = true
+		save_game()
+		return {"ok": true, "same_zone": true, "waystone_name": ws_name}
+	# Cross-zone or escaping an interior: load directly beside the nearest Waystone!
+	current_interior_id = ""
+	has_saved_interior_pos = false
+	has_saved_world_pos = true
+	return_world_pos = target_pos
+	transition_to_zone_with_loading(target_zone, target_pos, target_facing)
+	return {"ok": true, "same_zone": false, "waystone_name": ws_name}
+
 var gold: int = 120
 var rank: String = "Unbound"
 var starter_chosen: bool = false

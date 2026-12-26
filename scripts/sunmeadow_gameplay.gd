@@ -2824,7 +2824,7 @@ func _cache_ambient_animals() -> void:
 
 var _occluder_sprite_ids: Dictionary = {}
 
-func _register_occluder(node: Node3D, sp: Sprite3D, half_w: float, depth_z: float, min_behind: float = 2.20, fade_amt: float = 0.58) -> void:
+func _register_occluder(node: Node3D, sp: Sprite3D, half_w: float, depth_z: float, min_behind: float = 2.20, fade_amt: float = 0.58, is_core: bool = true) -> void:
 	if node == null or sp == null or not is_instance_valid(node) or not is_instance_valid(sp):
 		return
 	var sid := sp.get_instance_id()
@@ -2835,11 +2835,13 @@ func _register_occluder(node: Node3D, sp: Sprite3D, half_w: float, depth_z: floa
 		"node": node, "sprite": sp,
 		"half_w": half_w, "depth_z": depth_z,
 		"min_behind": min_behind, "fade_amt": fade_amt,
+		"is_core": is_core,
 		"cur_tr": 0.0,
 	})
 
 func _register_all_tall_props_as_occluders() -> void:
-	# Strictly fade ONLY Houses/Buildings/Cabins AND Outer Boundary Hillsides/Cliff Ridges (keep trees, tents, & small props solid!)
+	# Core occluders (Houses/Buildings/Cabins & Outer Boundary Hillsides/Cliffs) ALWAYS fade by default.
+	# Non-core tall props (Trees, Camp Tents, Tall Rocks/Props) ONLY fade when Settings -> "See-Through Objects: All Props & Trees" is ON!
 	for container_name: String in ["Buildings", "Farmlands", "VillageProps", "PerimeterCliffRidges", "WildernessBorders", "BorderCliffs"]:
 		var root_c := get_node_or_null(container_name)
 		if root_c == null:
@@ -2850,7 +2852,8 @@ func _register_all_tall_props_as_occluders() -> void:
 			var cn := str(child.name).to_lower()
 			var is_bldg: bool = (container_name == "Buildings") or (cn in ["carpentertimbershed", "chickencoop", "r2garrickcabin", "r2northwoodlandshack", "r2southwoodlandshack"])
 			var is_cliff: bool = (container_name == "PerimeterCliffRidges") or ("cliff" in cn) or ("gatehouse" in cn)
-			if not is_bldg and not is_cliff:
+			var is_core_occ: bool = is_bldg or is_cliff
+			if not is_core_occ and ("flower" in cn or "grass" in cn or "sign" in cn or "lamp" in cn or "fence" in cn or "bench" in cn or "stump" in cn or "mushroom" in cn or "herb" in cn or "berry" in cn):
 				continue
 			var sp := child.get_node_or_null("Sprite") as Sprite3D
 			if sp == null:
@@ -2862,11 +2865,13 @@ func _register_all_tall_props_as_occluders() -> void:
 				continue
 			var w_world := float(sp.texture.get_width()) * sp.pixel_size * absf(sp.scale.x)
 			var h_world := float(sp.texture.get_height()) * sp.pixel_size * absf(sp.scale.y)
-			var hw := w_world * (0.62 if is_cliff else 0.44)
-			var dz := h_world * (1.48 if is_cliff else 0.85)
-			var mb := 0.35 if is_cliff else 2.05
+			if not is_core_occ and h_world < 2.25:
+				continue
+			var hw := w_world * (0.62 if is_cliff else (0.44 if is_bldg else 0.36))
+			var dz := h_world * (1.48 if is_cliff else (0.85 if is_bldg else 0.78))
+			var mb := 0.35 if is_cliff else (2.05 if is_bldg else 0.65)
 			var fa := 0.78 if is_cliff else 0.58
-			_register_occluder(child as Node3D, sp, hw, dz, mb, fa)
+			_register_occluder(child as Node3D, sp, hw, dz, mb, fa, is_core_occ)
 
 func _cache_occluders_and_lamps() -> void:
 	# Client-side see-through fade ONLY when local player walks behind Houses/Buildings or Outer Boundary Cliffs/Hillsides!
@@ -2956,7 +2961,8 @@ func _cache_occluders_and_lamps() -> void:
 				bsp.offset = Vector2(-float(btex.get_width()) * 0.5, 0.0)
 				bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-	# Hide stone end piers on village bridges so wooden bridge decks descend cleanly straight into the ground!
+	# Hide stone end piers on village bridges so wooden bridge decks descend cleanly straight into the ground,
+	# AND guarantee full-length solid Layer-2 side railing colliders extending past both ends so players never clip off!
 	var bridges_root := get_node_or_null("Bridges") as Node3D
 	if bridges_root != null:
 		for bchild in bridges_root.get_children():
@@ -2965,6 +2971,20 @@ func _cache_occluders_and_lamps() -> void:
 					var mi := part as MeshInstance3D
 					if mi.name == "StonePier" or (mi.mesh is CylinderMesh and absf(mi.position.x) > 4.0):
 						mi.visible = false
+			if bchild is Node3D and bchild.get_node_or_null("BridgeRailWall_N") == null:
+				for side_i: int in range(2):
+					var rz_w: float = -1.92 if side_i == 0 else 1.92
+					var r_sb := StaticBody3D.new()
+					r_sb.name = "BridgeRailWall_%s" % ("N" if side_i == 0 else "S")
+					r_sb.collision_layer = 2
+					r_sb.collision_mask = 0
+					var r_cs := CollisionShape3D.new()
+					var r_box := BoxShape3D.new()
+					r_box.size = Vector3(11.6, 2.8, 0.44)
+					r_cs.shape = r_box
+					r_cs.position = Vector3(0.0, 1.10, rz_w)
+					r_sb.add_child(r_cs)
+					bchild.add_child(r_sb)
 
 	# Depth-split BenchSouth (seat plank behind occupant, wooden backrest cleanly in front of occupant!)
 	_setup_south_bench_depth_split()
@@ -6818,6 +6838,7 @@ func _update_occlusion_fade(delta: float) -> void:
 		return
 	var px := player.global_position.x
 	var pz := player.global_position.z
+	var allow_all := bool(GameState.flags.get("fade_all_occluders", false))
 	for occ in _occluders:
 		if not is_instance_valid(occ["node"]) or not is_instance_valid(occ["sprite"]):
 			continue
@@ -6825,13 +6846,15 @@ func _update_occlusion_fade(delta: float) -> void:
 		var sp: Sprite3D = occ["sprite"]
 		if not sp.visible:
 			continue
-		var bx := node.global_position.x
-		var bz := node.global_position.z
-		# Smoothly fade whenever the local player walks behind ANY building, cliff ridge, gate arch, tent, rock, or tall tree!
-		var min_b := float(occ.get("min_behind", 2.20))
-		var fade_amt := float(occ.get("fade_amt", 0.58))
-		var behind := absf(px - bx) < float(occ["half_w"]) and pz < (bz - min_b) and pz > (bz - float(occ["depth_z"]))
-		var target_tr := fade_amt if behind else 0.0
+		var is_core_occ := bool(occ.get("is_core", true))
+		var target_tr := 0.0
+		if is_core_occ or allow_all:
+			var bx := node.global_position.x
+			var bz := node.global_position.z
+			var min_b := float(occ.get("min_behind", 2.20))
+			var fade_amt := float(occ.get("fade_amt", 0.58))
+			var behind := absf(px - bx) < float(occ["half_w"]) and pz < (bz - min_b) and pz > (bz - float(occ["depth_z"]))
+			target_tr = fade_amt if behind else 0.0
 		var cur_tr := lerpf(float(occ["cur_tr"]), target_tr, clampf(delta * 9.0, 0.0, 1.0))
 		occ["cur_tr"] = cur_tr
 		if cur_tr > 0.02:
@@ -7040,7 +7063,10 @@ func _spawn_extra_timber_tree(parent: Node3D, node_name: String, species_id: Str
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(sh)
 
-	# Keep trees solid (only Houses/Buildings & Outer Boundary Hillsides/Cliffs fade when walking behind them!)
+	# Register tree canopy as an optional non-core occluder (stays solid by default; fades only if "See-Through Objects: All Props & Trees" is ON!)
+	var w_world := float(tex.get_width()) * sp.pixel_size
+	var h_world := float(tex.get_height()) * sp.pixel_size
+	_register_occluder(holder, sp, w_world * 0.34, h_world * 0.72, 0.65, 0.58, false)
 	return holder
 
 func _register_timber_tree_node(tree_id: String, holder: Node3D, sp: Sprite3D, species_id: String, stump_tex: Texture2D) -> void:

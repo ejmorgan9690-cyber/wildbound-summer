@@ -1015,6 +1015,17 @@ func _unhandled_input(event: InputEvent) -> void:
 					_set_click_destination(Vector3(pw_xz.x, global_position.y, pw_xz.y))
 					_pending_interact = near
 					return
+			if str(near.get("kind", "")) == "timber_tree" and not bool(near.get("is_felled", false)) and GameState.has_equipped_or_belt_tool("woodcutting_axe"):
+				var tr_xz_e: Vector2 = near["pos_xz"]
+				var p_xz_e := Vector2(global_position.x, global_position.z)
+				var dx_e := absf(tr_xz_e.x - p_xz_e.x)
+				var dz_e := absf(tr_xz_e.y - p_xz_e.y)
+				if dx_e < 0.65 or dz_e > 0.55:
+					var side_spot := _compute_tree_chop_spot(tr_xz_e)
+					near["walk_xz"] = side_spot
+					_set_click_destination(Vector3(side_spot.x, global_position.y, side_spot.y))
+					_pending_interact = near
+					return
 			_execute_interaction(near)
 
 func _handle_world_click(screen_pos: Vector2) -> void:
@@ -1383,12 +1394,14 @@ func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
 	# into the trunk in the camera plane; fall back to South/North only if both side flanks are blocked!
 	var p_xz := Vector2(global_position.x, global_position.z)
 	var candidates: Array[Dictionary] = [
-		{"pos": tree_xz + Vector2(-1.26, 0.10), "bias": 0.0},  # West flank (faces East — crispest side cleave!)
-		{"pos": tree_xz + Vector2(1.26, 0.10),  "bias": 0.0},  # East flank (faces West — crispest side cleave!)
-		{"pos": tree_xz + Vector2(-1.14, 0.62), "bias": 0.45},
-		{"pos": tree_xz + Vector2(1.14, 0.62),  "bias": 0.45},
-		{"pos": tree_xz + Vector2(0.0, 1.24),   "bias": 3.4},  # South fallback (faces North)
-		{"pos": tree_xz + Vector2(0.0, -1.18),  "bias": 4.8},  # North last resort
+		{"pos": tree_xz + Vector2(-1.24, 0.10), "bias": 0.0},  # West flank (faces East — crispest side cleave!)
+		{"pos": tree_xz + Vector2(1.24, 0.10),  "bias": 0.0},  # East flank (faces West — crispest side cleave!)
+		{"pos": tree_xz + Vector2(-1.22, 0.36), "bias": 0.35},
+		{"pos": tree_xz + Vector2(1.22, 0.36),  "bias": 0.35},
+		{"pos": tree_xz + Vector2(-1.22, -0.22),"bias": 0.55},
+		{"pos": tree_xz + Vector2(1.22, -0.22), "bias": 0.55},
+		{"pos": tree_xz + Vector2(-1.55, 0.12), "bias": 1.25},
+		{"pos": tree_xz + Vector2(1.55, 0.12),  "bias": 1.25},
 	]
 	var best: Vector2 = candidates[0]["pos"]
 	var best_score := 99999.0
@@ -2317,7 +2330,10 @@ func _physics_process(delta: float) -> void:
 				if not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) in ["timber_tree", "harvest_node", "mining_vein", "garrick_woodpile"]:
 					var p_xz_tr := Vector2(global_position.x, global_position.z)
 					var tr_pos_xz: Vector2 = _pending_interact["pos_xz"]
-					if p_xz_tr.distance_to(tr_pos_xz) <= 2.45:
+					var tr_walk_xz: Vector2 = _pending_interact.get("walk_xz", tr_pos_xz)
+					var is_tr := str(_pending_interact.get("kind", "")) == "timber_tree"
+					var close_enough := (p_xz_tr.distance_to(tr_walk_xz) <= 0.78) if is_tr else (p_xz_tr.distance_to(tr_pos_xz) <= 2.45)
+					if close_enough:
 						var tree_target := _pending_interact
 						_pending_interact = {}
 						_execute_interaction(tree_target)

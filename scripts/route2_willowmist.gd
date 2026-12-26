@@ -564,6 +564,22 @@ func _build_r2_river_and_bridge() -> void:
 					rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 					br_root.add_child(rail)
 
+	# Full-length solid Layer-2 Railing Colliders along BOTH sides of the bridge (extending past all 4 end lantern posts!)
+	# Prevents walking through the bridge sides or off the middle into the river at ANY point along the span!
+	for side_idx: int in range(2):
+		var rz_wall: float = (-R2_BRIDGE_HALF_W - 0.04) if side_idx == 0 else (R2_BRIDGE_HALF_W + 0.04)
+		var rail_sb := StaticBody3D.new()
+		rail_sb.name = "BridgeRailWall_%s" % ("N" if side_idx == 0 else "S")
+		rail_sb.collision_layer = 2
+		rail_sb.collision_mask = 0
+		var rail_cs := CollisionShape3D.new()
+		var rail_box := BoxShape3D.new()
+		rail_box.size = Vector3(R2_BRIDGE_SPAN + 1.15, 2.8, 0.44)
+		rail_cs.shape = rail_box
+		rail_cs.position = Vector3(0.0, 1.10, rz_wall)
+		rail_sb.add_child(rail_cs)
+		br_root.add_child(rail_sb)
+
 # ==============================================================================
 # 2. PATHFINDER & ZONE CONTENT POPULATION
 # ==============================================================================

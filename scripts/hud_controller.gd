@@ -1767,6 +1767,17 @@ func open_game_menu_modal() -> void:
 	)
 	_window_body.add_child(al_btn)
 
+	var fade_all_on := bool(GameState.flags.get("fade_all_occluders", false))
+	var fade_btn := _make_btn("See-Through Objects: %s" % ("All Props & Trees" if fade_all_on else "Houses & Hillsides Only"), Color(0.18, 0.36, 0.24) if fade_all_on else Color(0.26, 0.24, 0.22))
+	fade_btn.custom_minimum_size = Vector2(0, 42)
+	fade_btn.pressed.connect(func():
+		GameState.flags["fade_all_occluders"] = not bool(GameState.flags.get("fade_all_occluders", false))
+		GameState.save_game()
+		AudioManager.confirm()
+		open_game_menu_modal()
+	)
+	_window_body.add_child(fade_btn)
+
 	var is_fs := (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 	var disp_btn := _make_btn("Display: %s  (F11 / Alt+Enter)" % ("Fullscreen" if is_fs else "Windowed"), Color(0.18, 0.30, 0.44))
 	disp_btn.custom_minimum_size = Vector2(0, 42)
@@ -1796,6 +1807,17 @@ func open_game_menu_modal() -> void:
 		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
 	)
 	_window_body.add_child(title_btn)
+
+	var unstuck_btn := _make_btn("Get Unstuck  (Teleport to Nearest Waystone)", Color(0.22, 0.30, 0.44), Color(0.62, 0.86, 1.0))
+	unstuck_btn.custom_minimum_size = Vector2(0, 42)
+	unstuck_btn.pressed.connect(func():
+		AudioManager.confirm()
+		close_all_modals(false)
+		var res := GameState.teleport_to_nearest_waystone()
+		if bool(res.get("same_zone", false)):
+			show_toast("Teleported safely to the %s!" % str(res.get("waystone_name", "Waystone")))
+	)
+	_window_body.add_child(unstuck_btn)
 
 func _close_wildkin_picker() -> void:
 	if _wildkin_picker_layer != null and is_instance_valid(_wildkin_picker_layer):

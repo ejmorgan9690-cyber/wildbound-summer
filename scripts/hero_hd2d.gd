@@ -1128,6 +1128,12 @@ func _get_swing_dir4() -> String:
 	if _chop_tree_target != Vector3.ZERO:
 		var dx := _chop_tree_target.x - global_position.x
 		var dz := _chop_tree_target.z - global_position.z
+		# For Woodcutting trees, ALWAYS use the crisp East/West side-profile cleave straight into the trunk
+		# (never the awkward back-facing "up" swing where the axe raises off to the wrong side of the trunk!).
+		if _is_chopping:
+			if absf(dx) > 0.04:
+				return "left" if dx < 0.0 else "right"
+			return "left" if _dir8 in ["left", "up_left", "down_left"] else "right"
 		if absf(dz) > absf(dx) * 0.92 and absf(dz) > 0.14:
 			return "up" if dz < 0.0 else "down"
 		if absf(dx) > 0.10:
