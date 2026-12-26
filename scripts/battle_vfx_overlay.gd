@@ -349,6 +349,111 @@ func play_prism_throw(from_pos: Vector2, to_pos: Vector2, duration: float = 0.48
 	})
 	queue_redraw()
 
+func play_bond_arc(from_pos: Vector2, to_pos: Vector2, is_heirloom: bool = false, duration: float = 0.56) -> void:
+	_effects.append({
+		"vfx": "bond_arc",
+		"col": Color(1.0, 0.88, 0.42) if is_heirloom else Color(0.42, 0.90, 1.0),
+		"from": from_pos,
+		"to": to_pos,
+		"t": 0.0,
+		"dur": duration,
+		"surge": is_heirloom,
+		"seed": randi() % 997,
+		"impact_spawned": true,
+	})
+	queue_redraw()
+
+func play_bond_seal(center: Vector2, seal_idx: int, is_heirloom: bool = false, duration: float = 0.72) -> void:
+	_effects.append({
+		"vfx": "bond_seal",
+		"col": Color(1.0, 0.88, 0.42) if (seal_idx >= 3 or is_heirloom) else Color(0.42, 0.92, 1.0),
+		"from": center,
+		"to": center,
+		"t": 0.0,
+		"dur": duration,
+		"surge": is_heirloom,
+		"seal_idx": clampi(seal_idx, 1, 3),
+		"seed": randi() % 997,
+		"impact_spawned": true,
+	})
+	for i in range(8 + seal_idx * 4):
+		var ang := randf() * TAU
+		var rad := randf_range(95.0, 145.0)
+		var start_p := center + Vector2(cos(ang), sin(ang)) * rad
+		var vel := (center - start_p).normalized() * randf_range(120.0, 210.0)
+		_particles.append({
+			"kind": "sparkle",
+			"pos": start_p,
+			"vel": vel,
+			"grav": 0.0,
+			"drag": 0.96,
+			"rot": ang, "vrot": randf_range(-4.0, 4.0),
+			"sz0": randf_range(14.0, 26.0), "sz1": 4.0,
+			"col": Color(1.0, 0.92, 0.52) if (i % 2 == 0 or seal_idx >= 3) else Color(0.46, 0.94, 1.0),
+			"t": 0.0, "dur": randf_range(0.36, 0.58),
+		})
+	queue_redraw()
+
+func play_bond_shatter(center: Vector2, failed_seal: int = 1, duration: float = 0.52) -> void:
+	_effects.append({
+		"vfx": "bond_shatter",
+		"col": Color(0.62, 0.88, 1.0),
+		"from": center,
+		"to": center,
+		"t": 0.0,
+		"dur": duration,
+		"surge": false,
+		"seal_idx": clampi(failed_seal, 1, 3),
+		"seed": randi() % 997,
+		"impact_spawned": true,
+	})
+	for i in range(18):
+		var ang := (TAU * float(i)) / 18.0 + randf_range(-0.15, 0.15)
+		var spd := randf_range(170.0, 340.0)
+		_particles.append({
+			"kind": "sparkle",
+			"pos": center + Vector2(cos(ang), sin(ang)) * randf_range(28.0, 68.0),
+			"vel": Vector2(cos(ang), sin(ang)) * spd,
+			"grav": 240.0,
+			"drag": 0.95,
+			"rot": ang, "vrot": randf_range(-9.0, 9.0),
+			"sz0": randf_range(14.0, 24.0), "sz1": 2.0,
+			"col": Color(0.75, 0.94, 1.0) if (i % 2 == 0) else Color(1.0, 0.82, 0.58),
+			"t": 0.0, "dur": randf_range(0.36, 0.56),
+		})
+	queue_redraw()
+
+func play_bond_forged(center: Vector2, from_pos: Vector2, duration: float = 1.05) -> void:
+	_effects.append({
+		"vfx": "bond_forged",
+		"col": Color(1.0, 0.90, 0.42),
+		"from": from_pos,
+		"to": center,
+		"t": 0.0,
+		"dur": duration,
+		"surge": true,
+		"seed": randi() % 997,
+		"impact_spawned": true,
+	})
+	_screen_flash_col = Color(1.0, 0.94, 0.68, 0.28)
+	_screen_flash_dur = 0.45
+	_screen_flash_t = 0.0
+	for i in range(26):
+		var ang := randf() * TAU
+		var rad := randf_range(14.0, 88.0)
+		_particles.append({
+			"kind": "sparkle",
+			"pos": center + Vector2(cos(ang) * rad, sin(ang) * rad * 0.75),
+			"vel": Vector2(randf_range(-65.0, 65.0), randf_range(-190.0, -75.0)),
+			"grav": -25.0,
+			"drag": 0.96,
+			"rot": randf() * TAU, "vrot": randf_range(-5.0, 5.0),
+			"sz0": randf_range(16.0, 34.0), "sz1": 4.0,
+			"col": Color(1.0, 0.90, 0.42) if (i % 3 == 0) else (Color(0.38, 0.98, 0.72) if (i % 3 == 1) else Color(0.54, 0.94, 1.0)),
+			"t": 0.0, "dur": randf_range(0.55, 0.95),
+		})
+	queue_redraw()
+
 func clear_all() -> void:
 	_effects.clear()
 	_particles.clear()
@@ -651,6 +756,14 @@ func _draw() -> void:
 				_draw_buff(a, p, col)
 			"prism_throw":
 				_draw_prism_throw(a, b, p)
+			"bond_arc":
+				_draw_bond_arc(a, b, p, col)
+			"bond_seal":
+				_draw_bond_seal(b, p, int(fx.get("seal_idx", 1)), col)
+			"bond_shatter":
+				_draw_bond_shatter(b, p, int(fx.get("seal_idx", 1)), col)
+			"bond_forged":
+				_draw_bond_forged(a, b, p, col)
 			_:
 				_draw_impact(b, p, col)
 
@@ -1167,6 +1280,104 @@ func _draw_prism_throw(a: Vector2, b: Vector2, p: float) -> void:
 	])
 	draw_colored_polygon(pts, Color(0.42, 0.92, 1.0, 0.96))
 	draw_circle(pos, 7.0, Color(1.0, 1.0, 1.0, 0.98))
+
+func _draw_diamond_seal(pos: Vector2, radius: float, fill_col: Color, rim_col: Color, glow_a: float = 0.0) -> void:
+	if glow_a > 0.01:
+		draw_circle(pos, radius * 1.9, Color(rim_col.r, rim_col.g, rim_col.b, glow_a * 0.35))
+	var pts := PackedVector2Array([
+		pos + Vector2(0.0, -radius * 1.32),
+		pos + Vector2(radius * 0.92, 0.0),
+		pos + Vector2(0.0, radius * 1.32),
+		pos + Vector2(-radius * 0.92, 0.0),
+	])
+	draw_colored_polygon(pts, fill_col)
+	draw_polyline(pts + PackedVector2Array([pts[0]]), rim_col, 2.4, true)
+
+func _draw_bond_arc(a: Vector2, b: Vector2, p: float, col: Color) -> void:
+	var steps := 26
+	var head_i := maxi(1, int(round(p * float(steps))))
+	var pts_main := PackedVector2Array()
+	var pts_wave := PackedVector2Array()
+	for i in range(head_i + 1):
+		var u := float(i) / float(steps)
+		var base := a.lerp(b, u) + Vector2(0.0, -sin(u * PI) * 112.0)
+		var osc := sin(u * PI * 5.0 - p * 12.0) * 12.0 * sin(u * PI)
+		pts_main.append(base)
+		pts_wave.append(base + Vector2(0.0, osc))
+	var fade := clampf(1.0 - maxf(0.0, (p - 0.78) / 0.22), 0.0, 1.0)
+	if pts_main.size() >= 2:
+		draw_polyline(pts_main, Color(col.r, col.g, col.b, 0.34 * fade), 11.0, true)
+		draw_polyline(pts_main, Color(1.0, 0.98, 0.88, 0.88 * fade), 3.2, true)
+		draw_polyline(pts_wave, Color(1.0, 0.88, 0.44, 0.72 * fade), 2.4, true)
+	var head_pos := a.lerp(b, p) + Vector2(0.0, -sin(p * PI) * 112.0)
+	_draw_diamond_seal(head_pos, 13.0, Color(0.55, 0.95, 1.0, 0.96 * fade), Color(1.0, 0.96, 0.78, 0.98 * fade), fade)
+	draw_circle(a, 16.0 + sin(p * PI) * 14.0, Color(col.r, col.g, col.b, 0.35 * fade))
+
+func _draw_bond_seal(center: Vector2, p: float, seal_idx: int, col: Color) -> void:
+	var env := clampf(sin(minf(p, 0.92) * PI), 0.25, 1.0) * clampf((1.0 - p) * 5.5, 0.0, 1.0)
+	var ring_radii := [104.0, 82.0, 62.0]
+	var seal_offsets := [
+		Vector2(-78.0, -48.0),
+		Vector2(78.0, -48.0),
+		Vector2(0.0, -108.0),
+	]
+	for ri in range(seal_idx):
+		var r: float = ring_radii[ri]
+		var is_cur := (ri == seal_idx - 1)
+		var sweep := clampf(p * 1.85, 0.0, 1.0) if is_cur else 1.0
+		var rot := (p * 1.4 if ri % 2 == 0 else -p * 1.6) + float(ri) * 0.8
+		var rcol := Color(1.0, 0.88, 0.38, 0.90 * env) if (ri == 2 or is_cur) else Color(0.42, 0.92, 1.0, 0.72 * env)
+		var segs := 36
+		var rpts := PackedVector2Array()
+		var max_s := maxi(2, int(round(sweep * float(segs))))
+		for s in range(max_s + 1):
+			var ang := rot + (TAU * float(s)) / float(segs)
+			rpts.append(center + Vector2(cos(ang) * r, sin(ang) * r * 0.78))
+		if rpts.size() >= 2:
+			draw_polyline(rpts, Color(rcol.r, rcol.g, rcol.b, rcol.a * 0.32), 9.0, true)
+			draw_polyline(rpts, rcol, 3.0 if is_cur else 2.2, true)
+	if p < 0.55:
+		var sp := p / 0.55
+		var sr := 36.0 + sp * 96.0
+		draw_arc(center, sr, 0.0, TAU, 36, Color(col.r, col.g, col.b, (1.0 - sp) * 0.85), 3.6 * (1.0 - sp) + 1.0, true)
+	for si in range(3):
+		var spos: Vector2 = center + seal_offsets[si]
+		spos.y += sin(p * PI * 2.0 + float(si) * 1.4) * 4.0
+		if si < seal_idx:
+			var is_new := (si == seal_idx - 1)
+			var sc := 1.0 + (sin(minf(1.0, p * 2.2) * PI) * 0.45 if is_new else 0.0)
+			var d_fill := Color(1.0, 0.90, 0.42, 0.98 * env) if si == 2 else Color(0.46, 0.94, 1.0, 0.98 * env)
+			_draw_diamond_seal(spos, 11.5 * sc, d_fill, Color(1.0, 0.98, 0.88, env), env if is_new else env * 0.55)
+		else:
+			_draw_diamond_seal(spos, 8.0, Color(0.14, 0.24, 0.36, 0.45 * env), Color(0.45, 0.70, 0.88, 0.55 * env), 0.0)
+
+func _draw_bond_shatter(center: Vector2, p: float, failed_seal: int, col: Color) -> void:
+	var fade := clampf(1.0 - p, 0.0, 1.0)
+	var expand := 1.0 + p * 0.72
+	for ri in range(failed_seal):
+		var r := (104.0 - float(ri) * 20.0) * expand
+		for seg in range(6):
+			var a0 := (TAU * float(seg)) / 6.0 + p * 0.65 + float(ri) * 0.4
+			var a1 := a0 + 0.52 * fade
+			draw_arc(center, r, a0, a1, 8, Color(col.r, col.g, col.b, fade * 0.88), 3.2, true)
+
+func _draw_bond_forged(from_pos: Vector2, center: Vector2, p: float, col: Color) -> void:
+	var fade := clampf(1.0 - maxf(0.0, (p - 0.68) / 0.32), 0.0, 1.0)
+	var tether_pts := PackedVector2Array()
+	for i in range(21):
+		var u := float(i) / 20.0
+		var pt := from_pos.lerp(center, u) + Vector2(0.0, -sin(u * PI) * 48.0 + sin(u * PI * 4.0 - p * 8.0) * 6.0 * sin(u * PI))
+		tether_pts.append(pt)
+	draw_polyline(tether_pts, Color(1.0, 0.88, 0.38, 0.30 * fade), 10.0, true)
+	draw_polyline(tether_pts, Color(0.48, 0.98, 0.78, 0.85 * fade), 3.0, true)
+	var conv := clampf(p * 2.4, 0.0, 1.0)
+	var crest_c := center + Vector2(0.0, -74.0)
+	var crest_offs: Array[Vector2] = [Vector2(-78.0, -48.0), Vector2(78.0, -48.0), Vector2(0.0, -108.0)]
+	for off: Vector2 in crest_offs:
+		var sp: Vector2 = (center + off).lerp(crest_c, conv)
+		_draw_diamond_seal(sp, lerpf(11.0, 15.0, conv), Color(1.0, 0.92, 0.46, fade), Color(1.0, 1.0, 0.94, fade), fade)
+	draw_arc(center, 44.0 + p * 98.0, 0.0, TAU, 40, Color(0.38, 0.98, 0.68, fade * 0.82), 4.2 * fade + 1.0, true)
+	draw_arc(center, 26.0 + p * 68.0, 0.0, TAU, 36, Color(col.r, col.g, col.b, fade * 0.90), 3.2 * fade + 1.0, true)
 
 # ==============================================================================
 # LV.50 EXCLUSIVE STARTER ULTIMATES & LATE-GAME BESPOKE VFX

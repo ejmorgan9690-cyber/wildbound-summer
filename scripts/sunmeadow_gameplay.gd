@@ -12695,8 +12695,9 @@ func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool, 
 	if atex == null:
 		atex = GameState.load_crisp_tex("res://assets/sprites/bow_arrows/arrow-flint_arrows.png")
 	if atex != null:
-		# Crossed twin hand-painted storybook arrow planes so it looks crisp from EVERY top-down/isometric flight angle!
-		for rot_z_deg: float in [0.0, 90.0]:
+		# Twin co-axial hand-painted arrow planes rolled around the shaft (X before Y=90) so ONE single arrow
+		# looks crisp & solid from every top-down/isometric angle (never crossed!).
+		for rot_x_deg: float in [0.0, 90.0]:
 			var sp := Sprite3D.new()
 			sp.texture = atex
 			sp.centered = true
@@ -12707,8 +12708,8 @@ func _spawn_hunting_arrow_fx(from_pos: Vector3, to_pos: Vector3, is_crit: bool, 
 			sp.alpha_scissor_threshold = 0.25
 			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			sp.modulate = Color(1.18, 1.12, 0.85, 1.0) if is_crit else Color(1.0, 1.0, 1.0, 1.0)
-			# arrow-*.png points +X right; rotate +90 deg around Y so +X points along -Z (Node3D.look_at forward!)
-			sp.rotation_degrees = Vector3(0.0, 90.0, rot_z_deg)
+			# arrow-*.png points +X right; roll around X first (stays co-axial along +X), then Y +90 points +X along -Z!
+			sp.rotation_degrees = Vector3(rot_x_deg, 90.0, 0.0)
 			arrow_root.add_child(sp)
 	add_child(arrow_root)
 	var dest := to_pos

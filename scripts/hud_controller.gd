@@ -28,6 +28,7 @@ const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
 const CutsceneOverlayScript := preload("res://scripts/cutscene_overlay.gd")
 const BattleVfxScript := preload("res://scripts/battle_vfx_overlay.gd")
 const MinimapWidgetScript := preload("res://scripts/minimap_widget.gd")
+const ToolPreviewStageScript := preload("res://scripts/tool_preview_stage.gd")
 
 var _location_name: String = "Sunmeadow Village"
 var _minimap_widget: Control = null
@@ -245,6 +246,11 @@ var _battle_enemy_hp_lbl: Label
 var _battle_player_stage: Control
 var _battle_player_sprite: TextureRect
 var _battle_player_vfx: Label
+var _battle_wayfarer_box: Control = null
+var _battle_wayfarer_sprite: TextureRect = null
+var _battle_wayfarer_crystal: TextureRect = null
+var _battle_wayfarer_halo: Panel = null
+var _tool_preview_overlay: Control = null
 var _battle_enemy_stage: Control
 var _battle_enemy_sprite: TextureRect
 var _battle_enemy_prism_box: Control
@@ -1671,6 +1677,9 @@ func close_all_modals(keep_fishing: bool = true) -> void:
 	if _book_overlay != null:
 		_book_overlay.visible = false
 	_book_flipping = false
+	close_tool_preview_modal()
+	if _battle_wayfarer_box != null:
+		_battle_wayfarer_box.visible = false
 	_hunt_loot_bag_id = ""
 	_open_cooking_fire_id = ""
 	_levelup_panel.visible = false
@@ -5073,6 +5082,310 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", "sub": "Progressive Woodcutting Axes (Lv.1–95) & fair gold for cut Solara timber"}
 	return {"portrait": "", "sub": "Quality goods & fair coin for every Wayfarer"}
 
+func _is_previewable_tool(item_id: String) -> bool:
+	return not _get_tool_preview_info(item_id).is_empty()
+
+func _get_tool_preview_info(item_id: String) -> Dictionary:
+	for pk in GameState.MINING_PICKAXE_TIERS:
+		if str(pk["id"]) == item_id:
+			var t := int(pk["tier"])
+			var tex := GameState.load_crisp_tex("res://assets/sprites/pickaxe-%s.png" % item_id)
+			return {
+				"id": item_id, "name": str(pk["name"]), "category": "Mining Pickaxe", "skill_id": "mining", "skill_label": "Mining",
+				"tier": t, "max_tier": 20, "min_level": int(pk["min_level"]), "price": int(pk["price"]),
+				"accent": pk.get("accent", Color(0.86, 0.72, 0.36)),
+				"tex": tex if tex != null else GameState.get_item_icon(item_id),
+				"stats": [
+					{"k": "Mining Pace", "v": "%.2f×" % float(pk["mine_speed"])},
+					{"k": "Double Ore", "v": "+%d%%" % int(round(float(pk["double_ore"]) * 100.0))},
+					{"k": "Uncut Gem Odds", "v": "+%.1f%%" % (float(pk["gem_bonus"]) * 100.0)},
+				],
+			}
+	for ax in GameState.WOODCUTTING_AXE_TIERS:
+		if str(ax["id"]) == item_id:
+			var t := int(ax["tier"])
+			var tex := GameState.load_crisp_tex("res://assets/sprites/axe-%s.png" % item_id)
+			return {
+				"id": item_id, "name": str(ax["name"]), "category": "Woodcutting Axe", "skill_id": "woodcutting", "skill_label": "Woodcutting",
+				"tier": t, "max_tier": 20, "min_level": int(ax["min_level"]), "price": int(ax["price"]),
+				"accent": ax.get("accent", Color(0.86, 0.72, 0.36)),
+				"tex": tex if tex != null else GameState.get_item_icon(item_id),
+				"stats": [
+					{"k": "Chop Speed", "v": "%.2f×" % float(ax["chop_speed"])},
+					{"k": "Double Logs", "v": "+%d%%" % int(round(float(ax["double_log"]) * 100.0))},
+					{"k": "Bird's Nest Odds", "v": "+%.1f%%" % (float(ax["cache_bonus"]) * 100.0)},
+				],
+			}
+	for sc in GameState.HARVESTING_SICKLE_TIERS:
+		if str(sc["id"]) == item_id:
+			var t := int(sc["tier"])
+			var tex := GameState.load_crisp_tex("res://assets/sprites/sickle-%s.png" % item_id)
+			return {
+				"id": item_id, "name": str(sc["name"]), "category": "Harvesting Sickle", "skill_id": "harvesting", "skill_label": "Harvesting",
+				"tier": t, "max_tier": 20, "min_level": int(sc["min_level"]), "price": int(sc["price"]),
+				"accent": sc.get("accent", Color(0.56, 0.88, 0.44)),
+				"tex": tex if tex != null else GameState.get_item_icon(item_id),
+				"stats": [
+					{"k": "Harvest Pace", "v": "%.2f×" % float(sc["harvest_speed"])},
+					{"k": "Double Yield", "v": "+%d%%" % int(round(float(sc["double_yield"]) * 100.0))},
+					{"k": "Rare Find Bonus", "v": "+%.1f%%" % (float(sc["rare_bonus"]) * 100.0)},
+				],
+			}
+	for rd in GameState.FISHING_ROD_TIERS:
+		if str(rd["id"]) == item_id:
+			var t := int(rd["tier"])
+			var tex := GameState.load_crisp_tex("res://assets/sprites/rods_hi/rod_hi-%s.png" % item_id)
+			if tex == null:
+				tex = GameState.load_crisp_tex("res://assets/sprites/rod-%s.png" % item_id)
+			return {
+				"id": item_id, "name": str(rd["name"]), "category": "Fishing Rod", "skill_id": "fishing", "skill_label": "Fishing",
+				"tier": t, "max_tier": 20, "min_level": int(rd["min_level"]), "price": int(rd["price"]),
+				"accent": rd.get("accent", Color(0.42, 0.84, 0.98)),
+				"tex": tex if tex != null else GameState.get_item_icon(item_id),
+				"stats": [
+					{"k": "Cast Pace", "v": "%.2f×" % float(rd["reel_speed"])},
+					{"k": "Higher-Tier Fish", "v": "+%d%%" % int(round(float(rd["high_tier_boost"]) * 100.0))},
+					{"k": "Trophy Odds", "v": "+%.1f%%" % (float(rd["trophy_bonus"]) * 100.0)},
+				],
+			}
+	for bw in GameState.HUNTING_BOW_TIERS:
+		if str(bw["id"]) == item_id:
+			var t := int(bw["tier"])
+			var tex := GameState.load_crisp_tex("res://assets/sprites/hunt-%s.png" % item_id)
+			return {
+				"id": item_id, "name": str(bw["name"]), "category": "Hunting Bow", "skill_id": "hunting", "skill_label": "Hunting",
+				"tier": t, "max_tier": 8, "min_level": int(bw["min_level"]), "price": int(bw["price"]),
+				"accent": bw.get("accent", Color(0.90, 0.72, 0.34)),
+				"tex": tex if tex != null else GameState.get_item_icon(item_id),
+				"stats": [
+					{"k": "Bow Power", "v": "%d" % int(bw["power"])},
+					{"k": "Safe Range", "v": "%.1fm" % float(bw["range_m"])},
+					{"k": "Aim / Clean Crit", "v": "+%d%% / %d%%" % [int(round(float(bw["aim_bonus"]) * 100.0)), int(round(float(bw["crit"]) * 100.0))]},
+				],
+			}
+	return {}
+
+func close_tool_preview_modal() -> void:
+	if _tool_preview_overlay != null and is_instance_valid(_tool_preview_overlay):
+		_tool_preview_overlay.queue_free()
+	_tool_preview_overlay = null
+
+func open_tool_preview_modal(item_id: String, shop_title: String = "", stock_ids: Array = []) -> void:
+	var info := _get_tool_preview_info(item_id)
+	if info.is_empty():
+		return
+	close_tool_preview_modal()
+
+	var meta: Dictionary = GameState.ITEMS_DB.get(item_id, {})
+	var tier := int(info["tier"])
+	var max_tier := int(info["max_tier"])
+	var vis_tier := int(round(float(tier) / float(max_tier) * 20.0))
+	var accent: Color = info["accent"]
+	var req_lvl := int(info["min_level"])
+	var skill_id := str(info["skill_id"])
+	var cur_lvl := int(GameState.skills.get(skill_id, {}).get("level", 1))
+	var price := int(info["price"])
+	var owned := int(GameState.inventory.get(item_id, 0))
+	var is_unique_owned := bool(meta.get("unique_tool", false)) and owned > 0
+	var level_locked := (req_lvl > 0 and cur_lvl < req_lvl)
+	var can_afford := (GameState.gold >= price)
+	var can_buy := (price > 0) and can_afford and not is_unique_owned and not level_locked
+
+	# Backdrop dimming overlay
+	var overlay := ColorRect.new()
+	overlay.name = "ToolPreviewOverlay"
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.02, 0.02, 0.03, 0.72)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			AudioManager.blip()
+			close_tool_preview_modal()
+	)
+	add_child(overlay)
+	_tool_preview_overlay = overlay
+
+	# Centered Showcase Window Frame
+	var frame := PanelContainer.new()
+	frame.set_anchors_preset(Control.PRESET_CENTER)
+	frame.offset_left = -355; frame.offset_right = 355
+	frame.offset_top = -225; frame.offset_bottom = 225
+	frame.mouse_filter = Control.MOUSE_FILTER_STOP
+	var frame_sb := _make_panel_style(Color(0.12, 0.095, 0.075, 0.99), accent.lerp(Color(0.96, 0.80, 0.36), 0.45), 16, 3)
+	frame_sb.content_margin_left = 20; frame_sb.content_margin_right = 20
+	frame_sb.content_margin_top = 18; frame_sb.content_margin_bottom = 18
+	frame_sb.shadow_size = 18
+	frame.add_theme_stylebox_override("panel", frame_sb)
+	overlay.add_child(frame)
+
+	var main_v := VBoxContainer.new()
+	main_v.add_theme_constant_override("separation", 14)
+	frame.add_child(main_v)
+
+	# Header Row
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 10)
+	main_v.add_child(hdr)
+
+	var title_v := VBoxContainer.new()
+	title_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_v.add_theme_constant_override("separation", 2)
+	hdr.add_child(title_v)
+
+	var title_l := Label.new()
+	title_l.text = str(info["name"])
+	title_l.add_theme_font_size_override("font_size", 22)
+	title_l.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78))
+	title_v.add_child(title_l)
+
+	var rarity_tag := "APEX LEGENDARY" if vis_tier >= 20 else ("CELESTIAL MASTERWORK" if vis_tier >= 19 else ("MYTHIC AURA" if vis_tier >= 16 else ("PRESTIGE AURA" if vis_tier >= 13 else ("REFINED CRAFT" if vis_tier >= 7 else "WORKSHOP GEAR"))))
+	var sub_l := Label.new()
+	sub_l.text = "%s  •  Tier %d / %d  •  %s" % [str(info["category"]), tier, max_tier, rarity_tag]
+	sub_l.add_theme_font_size_override("font_size", 12)
+	sub_l.add_theme_color_override("font_color", accent.lerp(Color(1.0, 0.94, 0.76), 0.35))
+	title_v.add_child(sub_l)
+
+	var close_b := _make_btn("X Close", Color(0.42, 0.16, 0.14), Color(0.96, 0.78, 0.42))
+	close_b.custom_minimum_size = Vector2(88, 34)
+	close_b.pressed.connect(func():
+		AudioManager.blip()
+		close_tool_preview_modal()
+	)
+	hdr.add_child(close_b)
+
+	# Middle Split: Live Animated In-Game Tool Pedestal (Left) + Specs & Aura Breakdown (Right)
+	var mid_h := HBoxContainer.new()
+	mid_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid_h.add_theme_constant_override("separation", 18)
+	main_v.add_child(mid_h)
+
+	var stage_panel := PanelContainer.new()
+	stage_panel.custom_minimum_size = Vector2(276, 276)
+	var stage_sb := _make_panel_style(Color(0.06, 0.055, 0.065, 0.98), accent.lerp(Color(0.76, 0.60, 0.30), 0.35), 14, 2)
+	stage_sb.content_margin_left = 4; stage_sb.content_margin_right = 4; stage_sb.content_margin_top = 4; stage_sb.content_margin_bottom = 4
+	stage_panel.add_theme_stylebox_override("panel", stage_sb)
+	mid_h.add_child(stage_panel)
+
+	var preview_stage := ToolPreviewStageScript.new()
+	preview_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	preview_stage.custom_minimum_size = Vector2(268, 268)
+	preview_stage.configure(info["tex"], vis_tier, accent, item_id)
+	stage_panel.add_child(preview_stage)
+
+	# Right Column: Description, Visual Aura Note, Stat Tiles, Requirement Pill
+	var right_v := VBoxContainer.new()
+	right_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_v.add_theme_constant_override("separation", 10)
+	mid_h.add_child(right_v)
+
+	var desc_l := Label.new()
+	desc_l.text = str(meta.get("desc", ""))
+	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	desc_l.add_theme_font_size_override("font_size", 13)
+	desc_l.add_theme_color_override("font_color", Color(0.90, 0.86, 0.76))
+	right_v.add_child(desc_l)
+
+	# Visual Effect Tag Pill
+	var aura_txt := "In-Game Look: Hand-crafted %s finish" % str(info["category"]).to_lower()
+	if vis_tier >= 20:
+		aura_txt = "★ In-Game VFX: Prismatic Solara Apex starburst & orbiting starlight!"
+	elif vis_tier >= 19:
+		aura_txt = "★ In-Game VFX: Orbiting golden starlight constellation aura!"
+	elif vis_tier >= 16:
+		aura_txt = "★ In-Game VFX: Radiant dual-ring glowing energy aura & rising wisps!"
+	elif vis_tier >= 13:
+		aura_txt = "✦ In-Game VFX: Glowing prestige aura ring & rising sparks!"
+	elif vis_tier >= 7:
+		aura_txt = "✦ In-Game VFX: Subtle tinted sheen & metallic rim gleam!"
+	var aura_panel := PanelContainer.new()
+	var aura_sb := _make_panel_style(Color(0.16, 0.13, 0.10, 0.96), accent.lerp(Color(0.84, 0.70, 0.36), 0.35), 9, 1)
+	aura_sb.content_margin_left = 10; aura_sb.content_margin_right = 10; aura_sb.content_margin_top = 6; aura_sb.content_margin_bottom = 6
+	aura_panel.add_theme_stylebox_override("panel", aura_sb)
+	right_v.add_child(aura_panel)
+	var aura_l := Label.new()
+	aura_l.text = aura_txt
+	aura_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	aura_l.add_theme_font_size_override("font_size", 12)
+	aura_l.add_theme_color_override("font_color", accent.lerp(Color(1.0, 0.96, 0.82), 0.50))
+	aura_panel.add_child(aura_l)
+
+	# Stats List
+	for st in info["stats"]:
+		var srow := PanelContainer.new()
+		var ssb := _make_panel_style(Color(0.16, 0.125, 0.095, 0.94), Color(0.46, 0.38, 0.24), 8, 1)
+		ssb.content_margin_left = 12; ssb.content_margin_right = 12; ssb.content_margin_top = 6; ssb.content_margin_bottom = 6
+		srow.add_theme_stylebox_override("panel", ssb)
+		right_v.add_child(srow)
+		var sh := HBoxContainer.new()
+		srow.add_child(sh)
+		var kl := Label.new()
+		kl.text = str(st["k"])
+		kl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		kl.add_theme_font_size_override("font_size", 13)
+		kl.add_theme_color_override("font_color", Color(0.82, 0.78, 0.68))
+		sh.add_child(kl)
+		var vl := Label.new()
+		vl.text = str(st["v"])
+		vl.add_theme_font_size_override("font_size", 14)
+		vl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
+		sh.add_child(vl)
+
+	var req_l := Label.new()
+	req_l.text = "Requires %s Lv.%d  (Your Level: %d)" % [str(info["skill_label"]), req_lvl, cur_lvl]
+	req_l.add_theme_font_size_override("font_size", 13)
+	req_l.add_theme_color_override("font_color", Color(0.56, 0.92, 0.58) if not level_locked else Color(0.96, 0.58, 0.44))
+	right_v.add_child(req_l)
+
+	# Footer Action Row: Back to Shop + Direct Buy Button!
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 12)
+	main_v.add_child(foot)
+
+	var back_b := _make_btn("← Back to Shop", Color(0.24, 0.19, 0.14), Color(0.84, 0.68, 0.34))
+	back_b.custom_minimum_size = Vector2(148, 38)
+	back_b.pressed.connect(func():
+		AudioManager.blip()
+		close_tool_preview_modal()
+	)
+	foot.add_child(back_b)
+
+	var price_lbl := Label.new()
+	price_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	price_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	price_lbl.text = ("Starter Tool" if price <= 0 else ("Price: %d G  •  Your Gold: %d G" % [price, GameState.gold]))
+	price_lbl.add_theme_font_size_override("font_size", 14)
+	price_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.40) if can_afford else Color(0.92, 0.48, 0.42))
+	foot.add_child(price_lbl)
+
+	if price > 0:
+		var buy_txt := "Buy for %d G" % price
+		var buy_col := Color(0.20, 0.50, 0.25)
+		if is_unique_owned:
+			buy_txt = "Already Owned"
+			buy_col = Color(0.24, 0.36, 0.26)
+		elif level_locked:
+			buy_txt = "Requires %s Lv.%d" % [str(info["skill_label"]), req_lvl]
+			buy_col = Color(0.34, 0.22, 0.20)
+		elif not can_afford:
+			buy_txt = "Need %d G" % price
+			buy_col = Color(0.28, 0.22, 0.18)
+		var buy_b := _make_btn(buy_txt, buy_col)
+		buy_b.custom_minimum_size = Vector2(170, 38)
+		buy_b.disabled = not can_buy
+		buy_b.pressed.connect(func():
+			if not can_buy:
+				return
+			GameState.gold -= price
+			GameState.add_item(item_id, 1)
+			GameState.save_game()
+			_play_xp_chime(true)
+			show_toast("Purchased %s for %d G!" % [str(info["name"]), price])
+			close_tool_preview_modal()
+			if not shop_title.is_empty():
+				open_shop_modal(shop_title, stock_ids, "buy")
+		)
+		foot.add_child(buy_b)
+
 func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = "") -> void:
 	if not active_tab.is_empty():
 		_shop_active_tab = active_tab
@@ -5286,12 +5599,26 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var owned: int = int(GameState.inventory.get(item_id, 0))
 			var can_afford := (GameState.gold >= price)
 
+			var is_tool_item := _is_previewable_tool(item_id)
 			var card := PanelContainer.new()
 			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var card_sb := _make_panel_style(Color(0.18, 0.14, 0.10, 0.96), Color(0.68, 0.54, 0.28), 11, 2)
 			card_sb.content_margin_left = 12; card_sb.content_margin_right = 12; card_sb.content_margin_top = 10; card_sb.content_margin_bottom = 10
 			card_sb.shadow_size = 3
 			card.add_theme_stylebox_override("panel", card_sb)
+			if is_tool_item:
+				var card_hover_sb := _make_panel_style(Color(0.23, 0.18, 0.12, 0.98), Color(1.0, 0.86, 0.40), 11, 2)
+				card_hover_sb.content_margin_left = 12; card_hover_sb.content_margin_right = 12; card_hover_sb.content_margin_top = 10; card_hover_sb.content_margin_bottom = 10
+				card_hover_sb.shadow_size = 5
+				card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+				var id_prev: String = item_id
+				card.mouse_entered.connect(func(): card.add_theme_stylebox_override("panel", card_hover_sb))
+				card.mouse_exited.connect(func(): card.add_theme_stylebox_override("panel", card_sb))
+				card.gui_input.connect(func(ev: InputEvent):
+					if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+						AudioManager.blip()
+						open_tool_preview_modal(id_prev, shop_title, stock_ids)
+				)
 			grid.add_child(card)
 
 			var cv := VBoxContainer.new()
@@ -5365,12 +5692,14 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var req_wc_lvl: int = int(meta.get("min_woodcutting_level", 0))
 			var req_harv_lvl: int = int(meta.get("min_harvesting_level", 0))
 			var req_mine_lvl: int = int(meta.get("min_mining_level", 0))
+			var req_hunt_lvl: int = int(meta.get("min_hunting_level", 0))
 			var cur_fish_lvl: int = int(GameState.skills.get("fishing", {}).get("level", 1))
 			var cur_wc_lvl: int = int(GameState.skills.get("woodcutting", {}).get("level", 1))
 			var cur_harv_lvl: int = int(GameState.skills.get("harvesting", {}).get("level", 1))
 			var cur_mine_lvl: int = int(GameState.skills.get("mining", {}).get("level", 1))
+			var cur_hunt_lvl: int = int(GameState.skills.get("hunting", {}).get("level", 1))
 			var is_unique_owned: bool = bool(meta.get("unique_tool", false)) and owned > 0
-			var level_locked: bool = (req_fish_lvl > 0 and cur_fish_lvl < req_fish_lvl) or (req_wc_lvl > 0 and cur_wc_lvl < req_wc_lvl) or (req_harv_lvl > 0 and cur_harv_lvl < req_harv_lvl) or (req_mine_lvl > 0 and cur_mine_lvl < req_mine_lvl)
+			var level_locked: bool = (req_fish_lvl > 0 and cur_fish_lvl < req_fish_lvl) or (req_wc_lvl > 0 and cur_wc_lvl < req_wc_lvl) or (req_harv_lvl > 0 and cur_harv_lvl < req_harv_lvl) or (req_mine_lvl > 0 and cur_mine_lvl < req_mine_lvl) or (req_hunt_lvl > 0 and cur_hunt_lvl < req_hunt_lvl)
 			var can_buy: bool = can_afford and not is_unique_owned and not level_locked
 			var btn_txt := "Buy"
 			var btn_col := Color(0.20, 0.48, 0.25)
@@ -5378,11 +5707,20 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				btn_txt = "Owned"
 				btn_col = Color(0.24, 0.36, 0.26)
 			elif level_locked:
-				btn_txt = ("Mine Lv.%d" % req_mine_lvl) if req_mine_lvl > 0 else (("Harv Lv.%d" % req_harv_lvl) if req_harv_lvl > 0 else (("WC Lv.%d" % req_wc_lvl) if req_wc_lvl > 0 else ("Fish Lv.%d" % req_fish_lvl)))
+				btn_txt = ("Mine Lv.%d" % req_mine_lvl) if req_mine_lvl > 0 else (("Harv Lv.%d" % req_harv_lvl) if req_harv_lvl > 0 else (("WC Lv.%d" % req_wc_lvl) if req_wc_lvl > 0 else (("Hunt Lv.%d" % req_hunt_lvl) if req_hunt_lvl > 0 else ("Fish Lv.%d" % req_fish_lvl))))
 				btn_col = Color(0.32, 0.22, 0.20)
 			elif not can_afford:
 				btn_txt = "Need %dG" % price
 				btn_col = Color(0.28, 0.22, 0.18)
+			if is_tool_item:
+				var prev_btn := _make_btn("View Tool", Color(0.18, 0.28, 0.42), Color(0.62, 0.86, 1.0))
+				prev_btn.custom_minimum_size = Vector2(88, 32)
+				prev_btn.add_theme_font_size_override("font_size", 12)
+				prev_btn.pressed.connect(func():
+					AudioManager.blip()
+					open_tool_preview_modal(id_c, shop_title, stock_ids)
+				)
+				foot.add_child(prev_btn)
 			var btn := _make_btn(btn_txt, btn_col)
 			btn.custom_minimum_size = Vector2(96, 32)
 			btn.disabled = not can_buy
@@ -5397,6 +5735,8 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 						show_toast("Requires Harvesting Level %d to wield %s!" % [req_harv_lvl, m_name])
 					elif req_wc_lvl > 0:
 						show_toast("Requires Woodcutting Level %d to wield %s!" % [req_wc_lvl, m_name])
+					elif req_hunt_lvl > 0:
+						show_toast("Requires Hunting Level %d to wield %s!" % [req_hunt_lvl, m_name])
 					else:
 						show_toast("Requires Fishing Level %d to wield %s!" % [req_fish_lvl, m_name])
 					return
@@ -7481,6 +7821,42 @@ func _build_battle_overlay() -> void:
 	_battle_player_vfx.visible = false
 	_battle_player_stage.add_child(_battle_player_vfx)
 
+	# Wayfarer Bonding Stage (Steps in on the left holding the luminous Bond Crystal when resonating!)
+	_battle_wayfarer_box = Control.new()
+	_battle_wayfarer_box.name = "BattleWayfarerBondStage"
+	_battle_wayfarer_box.anchor_left = 0.08
+	_battle_wayfarer_box.anchor_right = 0.08
+	_battle_wayfarer_box.anchor_top = 1.0
+	_battle_wayfarer_box.anchor_bottom = 1.0
+	_battle_wayfarer_box.offset_left = -75
+	_battle_wayfarer_box.offset_right = 125
+	_battle_wayfarer_box.offset_top = -325
+	_battle_wayfarer_box.offset_bottom = -65
+	_battle_wayfarer_box.visible = false
+	_battle_arena_stage.add_child(_battle_wayfarer_box)
+
+	_battle_wayfarer_sprite = TextureRect.new()
+	_battle_wayfarer_sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_wayfarer_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_wayfarer_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_battle_wayfarer_box.add_child(_battle_wayfarer_sprite)
+
+	_battle_wayfarer_halo = Panel.new()
+	_battle_wayfarer_halo.position = Vector2(126, 76)
+	_battle_wayfarer_halo.size = Vector2(72, 72)
+	_battle_wayfarer_halo.pivot_offset = Vector2(36, 36)
+	_battle_wayfarer_halo.add_theme_stylebox_override("panel", _make_panel_style(Color(0.32, 0.88, 1.0, 0.28), Color(0.72, 0.96, 1.0, 0.92), 36, 2))
+	_battle_wayfarer_box.add_child(_battle_wayfarer_halo)
+
+	_battle_wayfarer_crystal = TextureRect.new()
+	_battle_wayfarer_crystal.position = Vector2(134, 84)
+	_battle_wayfarer_crystal.size = Vector2(56, 56)
+	_battle_wayfarer_crystal.pivot_offset = Vector2(28, 28)
+	_battle_wayfarer_crystal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_wayfarer_crystal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_battle_wayfarer_crystal.texture = GameState.get_item_icon("aether_prism")
+	_battle_wayfarer_box.add_child(_battle_wayfarer_crystal)
+
 	# Enemy Wildkin (Right — ALWAYS faces LEFT toward player!)
 	_battle_enemy_stage = Control.new()
 	_battle_enemy_stage.anchor_left = 0.80
@@ -8874,30 +9250,58 @@ func _battle_throw_prism() -> void:
 	_battle_menu_tab = "skills"
 	var has_heirloom := GameState.get_item_qty("heirloom_bond_crystal") > 0
 	var crystal_lbl := "Heirloom Wayfarer Crystal" if has_heirloom else "Wayfarer Bond Crystal"
-	_battle_log.text = "You raise your %s — harmonic light ripples toward wild %s..." % [crystal_lbl, _battle_enemy["name"]]
-	AudioManager.move_cast("beam")
-	if _battle_vfx_overlay != null:
-		_battle_vfx_overlay.play_move("beam", "Aether", _battle_stage_center(false), _battle_stage_center(true), has_heirloom, 0.50)
+	var preset := str(GameState.hero_preset) if not str(GameState.hero_preset).is_empty() else "hero-male-1"
+	var hero_tex := GameState.load_crisp_tex("res://assets/sprites/%s-right.png" % preset)
+	if hero_tex == null:
+		hero_tex = GameState.load_crisp_tex("res://assets/sprites/hero-male-1-right.png")
+
+	# 1. Wayfarer steps out beside your Wildkin holding the glowing Bond Crystal aloft!
+	var orig_p_anchor_l := _battle_player_stage.anchor_left
+	var orig_p_anchor_r := _battle_player_stage.anchor_right
+	if _battle_wayfarer_box != null:
+		_battle_wayfarer_sprite.texture = hero_tex
+		_battle_wayfarer_crystal.texture = GameState.get_item_icon("heirloom_bond_crystal" if has_heirloom else "aether_prism")
+		var halo_col := Color(1.0, 0.88, 0.36, 0.34) if has_heirloom else Color(0.32, 0.88, 1.0, 0.32)
+		var halo_rim := Color(1.0, 0.94, 0.62, 0.96) if has_heirloom else Color(0.68, 0.96, 1.0, 0.94)
+		_battle_wayfarer_halo.add_theme_stylebox_override("panel", _make_panel_style(halo_col, halo_rim, 36, 2))
+		_battle_wayfarer_box.visible = true
+		_battle_wayfarer_box.modulate.a = 0.0
+		_battle_wayfarer_box.offset_left = -165
+		_battle_wayfarer_box.offset_right = 35
+		_battle_wayfarer_crystal.scale = Vector2(0.55, 0.55)
+		var tw_in := create_tween().set_parallel(true)
+		tw_in.tween_property(_battle_wayfarer_box, "modulate:a", 1.0, 0.24)
+		tw_in.tween_property(_battle_wayfarer_box, "offset_left", -55.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw_in.tween_property(_battle_wayfarer_box, "offset_right", 145.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw_in.tween_property(_battle_wayfarer_crystal, "scale", Vector2(1.08, 1.08), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		# Gently step your active Wildkin slightly forward/inward so you stand proudly beside it!
+		tw_in.tween_property(_battle_player_stage, "anchor_left", orig_p_anchor_l + 0.075, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_in.tween_property(_battle_player_stage, "anchor_right", orig_p_anchor_r + 0.075, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	_battle_log.text = "%s steps forward and raises the %s — a harmonic crystal arc reaches toward wild %s!" % [GameState.player_name, crystal_lbl, _battle_enemy["name"]]
 	_refresh_battle_ui()
-	await get_tree().create_timer(0.48).timeout
+	AudioManager.pickup()
+	await get_tree().create_timer(0.32).timeout
 	if not _battle_active: return
 
-	# Original Non-Pokemon Wayfarer Crystal Resonance (3 harmonic attunement waves — Wildkin stays visible & glows!)
-	_battle_enemy_prism_box.visible = false
-	_battle_enemy_sprite.visible = true
-	for wave_i: int in range(1, 4):
-		if not _battle_active: return
-		_battle_flash_vfx(true, "HARMONY %d/3" % wave_i, Color(0.46, 0.92, 1.0) if wave_i < 3 else Color(1.0, 0.88, 0.36))
-		if _battle_vfx_overlay != null:
-			_battle_vfx_overlay.play_move("buff", "Aether", _battle_stage_center(true), _battle_stage_center(true), wave_i == 3, 0.42)
-		AudioManager.confirm()
-		if _battle_enemy_sprite != null:
-			var tw_r := create_tween()
-			tw_r.tween_property(_battle_enemy_sprite, "modulate", Color(0.66, 0.96, 1.0, 1.0), 0.16)
-			tw_r.tween_property(_battle_enemy_sprite, "modulate", Color.WHITE, 0.22)
-		await get_tree().create_timer(0.44).timeout
+	# Compute exact crystal-hand origin inside _battle_arena_stage -> wild Wildkin center!
+	var crystal_origin := _battle_stage_center(false) + Vector2(-70.0, -45.0)
+	if _battle_wayfarer_crystal != null and _battle_arena_stage != null:
+		crystal_origin = (_battle_wayfarer_crystal.global_position + _battle_wayfarer_crystal.size * 0.5) - _battle_arena_stage.global_position
+	var enemy_center := _battle_stage_center(true)
 
+	# 2. Launch Twin-Helix Crystal Resonance Arc from the Player's raised crystal (NEVER from your Wildkin!)
+	AudioManager.move_cast("prism")
+	if _battle_vfx_overlay != null and _battle_vfx_overlay.has_method("play_bond_arc"):
+		_battle_vfx_overlay.play_bond_arc(crystal_origin, enemy_center, has_heirloom, 0.56)
+	if _battle_wayfarer_halo != null:
+		var htw := create_tween()
+		htw.tween_property(_battle_wayfarer_halo, "scale", Vector2(1.42, 1.42), 0.18).set_trans(Tween.TRANS_QUAD)
+		htw.tween_property(_battle_wayfarer_halo, "scale", Vector2(1.0, 1.0), 0.26).set_trans(Tween.TRANS_SINE)
+	await get_tree().create_timer(0.54).timeout
 	if not _battle_active: return
+
+	# 3. Pre-roll exact bond odds and build genuine 1... 2... 3... Tri-Seal Resonance suspense!
 	var hp_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
 	var e_st := str(_battle_enemy.get("status", "None"))
 	var st_mult := 1.65 if (e_st == "Drowsy" or e_st == "Chilled") else (1.35 if (e_st == "Scorched" or e_st == "Toxified") else 1.0)
@@ -8905,36 +9309,114 @@ func _battle_throw_prism() -> void:
 	var sp_cr := clampf((sp_cr_raw / 255.0) if sp_cr_raw > 1.0 else sp_cr_raw, 0.08, 1.0)
 	var heirloom_b := 0.08 if has_heirloom else 0.0
 	var chance := clampf((0.24 + sp_cr * 0.28 + (1.0 - hp_ratio) * 0.46 + heirloom_b) * st_mult, 0.18, 0.96)
-	if randf() < chance:
-		AudioManager.capture_success()
-		if _battle_vfx_overlay != null:
-			_battle_vfx_overlay.play_move("buff", "Aether", _battle_stage_center(true), _battle_stage_center(true), true, 0.65)
-		_battle_flash_vfx(true, "★ BOND FORGED!", Color(0.32, 0.96, 0.62))
-		_battle_log.text = "★ Resonance Complete! Wild %s answered your %s and joined your party!" % [_battle_enemy["name"], crystal_lbl]
-		if GameState.party.size() < 6:
-			var caught: Dictionary = _battle_enemy.duplicate(true)
-			GameState.normalize_wildkin(caught)
-			GameState.party.append(caught)
-		var pouch_g := _battle_bonus_gold
-		_battle_bonus_gold = 0
-		if pouch_g > 0:
-			GameState.gold += pouch_g
-		GameState.save_game()
-		GameState.state_changed.emit()
-		await get_tree().create_timer(1.10).timeout
-		if not _battle_active: return
-		close_all_modals()
-		var pouch_txt := (" (+%dG sunken pouch!)" % pouch_g) if pouch_g > 0 else ""
-		show_toast("Bond forged with %s via your %s!%s" % [_battle_enemy["name"], crystal_lbl, pouch_txt])
-		return
+	var roll := randf()
+	var did_bond := (roll < chance)
+	var break_on := 3
+	if not did_bond:
+		var miss_frac := clampf((roll - chance) / maxf(0.05, 1.0 - chance), 0.0, 1.0)
+		break_on = 1 if miss_frac > 0.62 else (2 if miss_frac > 0.26 else 3)
 
-	_battle_prism_state = "none"
-	_battle_enemy_sprite.modulate = Color.WHITE
-	_battle_log.text = "Wild %s resisted the crystal's harmonic call! Weaken it further and try resonating again." % _battle_enemy["name"]
-	_refresh_battle_ui()
-	await get_tree().create_timer(0.65).timeout
+	_battle_enemy_prism_box.visible = false
+	_battle_enemy_sprite.visible = true
+	var roman := ["I", "II", "III"]
+	var beat_durs := [0.66, 0.72, 0.78]
+	for seal_i: int in range(1, 4):
+		if not _battle_active: return
+		var stars := "✦".repeat(seal_i)
+		_battle_flash_vfx(true, "%s RESONANCE %s..." % [stars, roman[seal_i - 1]], Color(0.46, 0.94, 1.0) if seal_i < 3 else Color(1.0, 0.88, 0.36))
+		_battle_log.text = "%s Crystal Seal %d of 3 resonates around wild %s..." % [stars, seal_i, _battle_enemy["name"]]
+		if _battle_vfx_overlay != null and _battle_vfx_overlay.has_method("play_bond_seal"):
+			_battle_vfx_overlay.play_bond_seal(enemy_center, seal_i, has_heirloom, beat_durs[seal_i - 1] + 0.06)
+		if seal_i == 1:
+			AudioManager.blip()
+		elif seal_i == 2:
+			AudioManager.confirm()
+		else:
+			AudioManager.pickup()
+		# Gentle pulsing glow + testing sway on the visible wild Wildkin & Wayfarer's crystal!
+		if _battle_enemy_sprite != null:
+			var sway := 9.0 if seal_i % 2 == 1 else -9.0
+			var tw_r := create_tween()
+			tw_r.tween_property(_battle_enemy_sprite, "modulate", Color(0.72, 0.96, 1.0, 1.0) if seal_i < 3 else Color(1.0, 0.96, 0.72, 1.0), 0.16)
+			tw_r.parallel().tween_property(_battle_enemy_sprite, "position:x", sway, 0.14).set_trans(Tween.TRANS_SINE)
+			tw_r.tween_property(_battle_enemy_sprite, "position:x", 0.0, 0.24).set_trans(Tween.TRANS_SINE)
+			tw_r.parallel().tween_property(_battle_enemy_sprite, "modulate", Color.WHITE, 0.28)
+		if _battle_wayfarer_crystal != null:
+			var ctw := create_tween()
+			ctw.tween_property(_battle_wayfarer_crystal, "scale", Vector2(1.22, 1.22), 0.14)
+			ctw.tween_property(_battle_wayfarer_crystal, "scale", Vector2(1.05, 1.05), 0.22)
+		await get_tree().create_timer(beat_durs[seal_i - 1]).timeout
+		if not _battle_active: return
+
+		# Did the wild Wildkin break free on this beat?
+		if not did_bond and seal_i == break_on:
+			if _battle_vfx_overlay != null and _battle_vfx_overlay.has_method("play_bond_shatter"):
+				_battle_vfx_overlay.play_bond_shatter(enemy_center, seal_i, 0.54)
+			AudioManager.hit()
+			_battle_shake_t = 0.24
+			_battle_shake_amp = 6.5
+			_battle_flash_vfx(true, "RESONANCE BROKEN!", Color(1.0, 0.46, 0.38))
+			if _battle_enemy_sprite != null:
+				var ftw := create_tween()
+				ftw.tween_property(_battle_enemy_sprite, "modulate", Color(1.0, 0.76, 0.68, 1.0), 0.10)
+				ftw.tween_property(_battle_enemy_sprite, "modulate", Color.WHITE, 0.22)
+			var fail_msg := "Wild %s shrugged off the first resonance chord! Weaken it further before trying again." % _battle_enemy["name"]
+			if seal_i == 2:
+				fail_msg = "Wild %s broke free on the second crystal seal! It's starting to listen — lower its HP a bit more!" % _battle_enemy["name"]
+			elif seal_i == 3:
+				fail_msg = "So close!! Wild %s shattered the third seal right before the bond locked!" % _battle_enemy["name"]
+			_battle_log.text = fail_msg
+			# Slide Wayfarer smoothly back off-stage and restore your Wildkin's stance
+			if _battle_wayfarer_box != null:
+				var tw_out := create_tween().set_parallel(true)
+				tw_out.tween_property(_battle_wayfarer_box, "modulate:a", 0.0, 0.24)
+				tw_out.tween_property(_battle_wayfarer_box, "offset_left", -165.0, 0.26)
+				tw_out.tween_property(_battle_wayfarer_box, "offset_right", 35.0, 0.26)
+				tw_out.tween_property(_battle_player_stage, "anchor_left", orig_p_anchor_l, 0.26)
+				tw_out.tween_property(_battle_player_stage, "anchor_right", orig_p_anchor_r, 0.26)
+				tw_out.chain().tween_callback(func():
+					if _battle_wayfarer_box != null:
+						_battle_wayfarer_box.visible = false
+				)
+			_battle_prism_state = "none"
+			_refresh_battle_ui()
+			await get_tree().create_timer(0.72).timeout
+			if not _battle_active: return
+			await _battle_enemy_turn()
+			return
+
+	# 4. ALL 3 SEALS LOCKED — ★ BOND FORGED!!
+	AudioManager.capture_success()
+	if _battle_vfx_overlay != null and _battle_vfx_overlay.has_method("play_bond_forged"):
+		_battle_vfx_overlay.play_bond_forged(enemy_center, crystal_origin, 1.08)
+	_battle_flash_vfx(true, "★ BOND FORGED!", Color(0.32, 0.98, 0.64))
+	_battle_log.text = "★ Tri-Seal Resonance Complete! Wild %s answered your %s and joined your Bond Team!" % [_battle_enemy["name"], crystal_lbl]
+	# Joyful hop animation on the newly bonded Wildkin!
+	if _battle_enemy_sprite != null:
+		var jtw := create_tween()
+		jtw.tween_property(_battle_enemy_sprite, "modulate", Color(1.18, 1.12, 0.84, 1.0), 0.18)
+		jtw.parallel().tween_property(_battle_enemy_sprite, "position:y", -28.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		jtw.tween_property(_battle_enemy_sprite, "position:y", 0.0, 0.20).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		jtw.parallel().tween_property(_battle_enemy_sprite, "modulate", Color.WHITE, 0.30)
+	if GameState.party.size() < 6:
+		var caught: Dictionary = _battle_enemy.duplicate(true)
+		GameState.normalize_wildkin(caught)
+		GameState.party.append(caught)
+	var pouch_g := _battle_bonus_gold
+	_battle_bonus_gold = 0
+	if pouch_g > 0:
+		GameState.gold += pouch_g
+	GameState.save_game()
+	GameState.state_changed.emit()
+	await get_tree().create_timer(1.22).timeout
 	if not _battle_active: return
-	await _battle_enemy_turn()
+	if _battle_wayfarer_box != null:
+		_battle_wayfarer_box.visible = false
+	_battle_player_stage.anchor_left = orig_p_anchor_l
+	_battle_player_stage.anchor_right = orig_p_anchor_r
+	close_all_modals()
+	var pouch_txt := (" (+%dG sunken pouch!)" % pouch_g) if pouch_g > 0 else ""
+	show_toast("Bond forged with %s via your %s!%s" % [_battle_enemy["name"], crystal_lbl, pouch_txt])
 
 func _battle_use_heal_item(item_id: String, amt: int, target_idx: int = -1) -> void:
 	if not _battle_active or _battle_busy:
@@ -9390,6 +9872,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					close_hunting_aim_bar(true)
 					get_viewport().set_input_as_handled()
 					return
+	if _tool_preview_overlay != null and is_instance_valid(_tool_preview_overlay) and _tool_preview_overlay.visible:
+		if event is InputEventKey:
+			var tk := event as InputEventKey
+			if tk.pressed and not tk.echo and tk.keycode == KEY_ESCAPE:
+				AudioManager.blip()
+				close_tool_preview_modal()
+				get_viewport().set_input_as_handled()
+				return
 	if _hunt_loot_panel != null and _hunt_loot_panel.visible and not _battle_active:
 		if event is InputEventKey:
 			var lk := event as InputEventKey
@@ -9528,6 +10018,9 @@ func close_hunting_loot_modal() -> void:
 	if _book_overlay != null:
 		_book_overlay.visible = false
 	_book_flipping = false
+	close_tool_preview_modal()
+	if _battle_wayfarer_box != null:
+		_battle_wayfarer_box.visible = false
 	_hunt_loot_bag_id = ""
 	if _active_window_kind == "hunting_loot":
 		_active_window_kind = ""
