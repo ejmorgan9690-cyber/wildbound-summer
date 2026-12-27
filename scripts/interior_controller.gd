@@ -32,7 +32,8 @@ var _room_root: Node3D = null
 var _pedestal_nodes: Dictionary = {}
 var _hearth_effects: Array[Dictionary] = []
 var _fountain_rings: Array[MeshInstance3D] = []
-var _home_desk_ring: MeshInstance3D = null
+var _home_desk_ring: Node3D = null
+var _home_desk_marker_base_y: float = 0.0
 var _interior_npcs: Dictionary = {}
 var _living_interior_npcs: Array[Dictionary] = []
 var _interior_animals: Array[Dictionary] = []
@@ -1104,9 +1105,9 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.49, 0.86, 1.0, 1.0)
 			# Interior living-to-bedroom divider wall (wide open passage between living & kitchen at v=0.41..0.52!)
 			_add_wall_uv(0.485, 0.52, 0.515, 0.88)
-			# Interior kitchen-to-bedroom partition wall (true floor footprint leaving arched wooden doorway open at u=0.618..0.686!)
-			_add_wall_uv(0.50, 0.51, 0.618, 0.690)
-			_add_wall_uv(0.686, 0.51, 0.77, 0.720) # Includes bedroom oak wardrobe
+			# Interior kitchen-to-bedroom partition wall (wide open arched doorway at u=0.614..0.690 & wide hallway at v=0.456..0.522!)
+			_add_wall_uv(0.50, 0.522, 0.614, 0.688)
+			_add_wall_uv(0.690, 0.522, 0.768, 0.718) # Includes bedroom oak wardrobe
 			# Furniture colliders (every hearth, bookshelf, window box, barrel, table & chair blocked so nobody walks on objects!)
 			_add_wall_uv(0.215, 0.41, 0.290, 0.468)  # Living room bookshelf
 			_add_wall_uv(0.170, 0.472, 0.244, 0.528) # Wooden crate/box tucked under the west window!
@@ -1116,7 +1117,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.26, 0.50, 0.37, 0.59)     # Living coffee table
 			_add_wall_uv(0.22, 0.56, 0.29, 0.65)     # Living green armchair
 			_add_wall_uv(0.500, 0.35, 0.548, 0.472)  # Kitchen sink counter & wooden floor bucket
-			_add_wall_uv(0.608, 0.382, 0.728, 0.488) # Kitchen dining table & all 4 chairs
+			_add_wall_uv(0.618, 0.378, 0.722, 0.458) # Kitchen dining table (leaves 1.1m-wide open corridor above bedroom arch!)
 			_add_wall_uv(0.51, 0.62, 0.61, 0.85)     # Downstairs patchwork bed & nightstand
 			_add_wall_uv(0.738, 0.34, 0.89, 0.755)   # Ascending right oak staircase & upper railing (foot of stairs in bedroom WIDE OPEN!)
 			# True hollow-arch partition wall cutout at floor base v=0.690 so hero walks UNDER the wooden arch & between doorposts!
@@ -1176,7 +1177,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"speaker": "Harlan (Dad)", "portrait": "res://assets/sprites/npc_hd2d/npc-dad-harlan.png",
 				"lines": [
 					"Hard to believe both you and Kael are eighteen already, %s. Feels like only yesterday your parents asked Clara and me to watch over you while they chased that trail past the northern Waystones." % GameState.player_name,
-					"You've been a son to us every single day since — and Kael's got the best brother a guy could ask for. Take care of each other out there, and come home to rest in your room upstairs whenever you need!",
+					"You've been a son to us every single day since — and Kael's got the best brother a guy could ask for. You're always welcome back home anytime: your bed and your 50-slot storage chest upstairs are always here whenever you need a warm rest or a safe place to stash extra gear!",
 				],
 			}
 			player.interactables.append(harlan_inter)
@@ -1607,77 +1608,96 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			return Vector2(0.35, 0.69)
 
 		"sunmeadow_home":
-			# Dedicated Two-Bedroom Upstairs Floor (Your Bedroom on the Left, Kael's Bedroom on the Right!)
+			# Dedicated Two-Bedroom Upstairs Floor (Your Single-Bed Room Left, Kael's Furnished Single-Bed Room Right, Open Center Walkway!)
 			var img := _set_backdrop_image("res://assets/interiors/int-home-2f-tworoom.jpg")
-			_add_room_perimeter_uv(0.17, 0.42, 0.74, 0.72)
-			# Center partition wall between Your Room (left) & Kael's Room (right), leaving wide open hallway doorway at v=0.43..0.525!
-			_add_wall_uv(0.482, 0.34, 0.518, 0.430)
-			_add_wall_uv(0.482, 0.528, 0.518, 0.74)
+			_add_room_perimeter_uv(0.175, 0.415, 0.745, 0.715)
+			# Center wooden-framed open archway pillars (wide open wooden walkway across v=0.558..0.642!)
+			_add_wall_uv(0.486, 0.34, 0.514, 0.558)
+			_add_wall_uv(0.486, 0.642, 0.514, 0.74)
 			# Left Room (Your Bedroom) furniture colliders
-			_add_wall_uv(0.228, 0.38, 0.286, 0.468) # Iron-banded 50-slot Storage Chest
-			_add_wall_uv(0.264, 0.36, 0.376, 0.542) # Your Patchwork Quilt Bed
-			_add_wall_uv(0.376, 0.37, 0.418, 0.475) # Bedside Lantern Nightstand
-			_add_wall_uv(0.422, 0.35, 0.484, 0.470) # Left Oak Wardrobe
-			_add_wall_uv(0.262, 0.612, 0.392, 0.725) # Your Study Desk (with Parents' Sealed Letter & Heirloom Crystal!)
+			_add_wall_uv(0.135, 0.525, 0.205, 0.720) # Left bookcase under sunlit window
+			_add_wall_uv(0.242, 0.38, 0.296, 0.460)  # Iron-banded 50-slot Storage Chest
+			_add_wall_uv(0.280, 0.36, 0.376, 0.545)  # Your Single Patchwork Quilt Bed
+			_add_wall_uv(0.376, 0.37, 0.414, 0.462)  # Bedside Lantern Nightstand
+			_add_wall_uv(0.262, 0.605, 0.390, 0.725) # Your Study Desk (with Parents' Sealed Letter & 100G Pouch!)
 			# Right Room (Kael's Bedroom) furniture colliders
-			_add_wall_uv(0.514, 0.35, 0.576, 0.470) # Kael's Wardrobe
-			_add_wall_uv(0.660, 0.36, 0.785, 0.485) # Kael's Navy-Blue Plaid Bed & Backpack
-			_add_wall_uv(0.70, 0.49, 0.84, 0.78)    # Recessed far-right oak staircase
-			_add_hearth_fire_uv(0.396, 0.368, 0.70, 0.30, "lantern")
-			_register_stairs_uv(0.74, 0.50, 0.665, 0.525, false)
+			_add_wall_uv(0.518, 0.35, 0.578, 0.462)  # Kael's Oak Wardrobe
+			_add_wall_uv(0.655, 0.36, 0.785, 0.495)  # Kael's Single Blue Plaid Bed & Backpack
+			_add_wall_uv(0.572, 0.605, 0.692, 0.725) # Kael's Study Desk & Candle Lantern
+			_add_wall_uv(0.695, 0.495, 0.84, 0.78)   # Recessed far-right oak staircase
+			_add_hearth_fire_uv(0.394, 0.368, 0.70, 0.30, "lantern")
+			_add_hearth_fire_uv(0.668, 0.645, 0.56, 0.24, "lantern")
+			_register_stairs_uv(0.735, 0.50, 0.655, 0.535, false)
 
-			# Your Bed (Walk right up beside it to rest & heal!)
+			# Your Single Bed (Walk right up beside it to rest & heal!)
 			player.interactables.append({
 				"kind": "home_bed",
 				"label": "Rest in Your Bed (Full Heal & Save)",
-				"pos_xz": _uv_to_xz(0.325, 0.455),
-				"walk_xz": _uv_to_xz(0.392, 0.515),
-				"ring_xz": _uv_to_xz(0.325, 0.455),
+				"pos_xz": _uv_to_xz(0.330, 0.455),
+				"walk_xz": _uv_to_xz(0.408, 0.505),
+				"ring_xz": _uv_to_xz(0.330, 0.455),
 				"click_radius": 1.65,
 			})
-			# Your 50-Slot Storage Chest!
+			# Your 50-Slot Storage Chest (with crisp overhead ribbon tag so players immediately spot it's clickable!)
+			var chest_xz := _uv_to_xz(0.270, 0.430)
+			var chest_anchor := Node3D.new()
+			chest_anchor.name = "BedroomStorageChestAnchor"
+			chest_anchor.position = Vector3(chest_xz.x, 0.0, chest_xz.y)
+			_room_root.add_child(chest_anchor)
+			_attach_interior_role_tag(chest_anchor, "Storage Chest", "50-Slot Storage", 1.38)
 			player.interactables.append({
 				"kind": "storage_chest",
 				"label": "Open Your Bedroom Storage Chest (50 Slots)",
-				"pos_xz": _uv_to_xz(0.256, 0.425),
-				"walk_xz": _uv_to_xz(0.246, 0.525),
-				"ring_xz": _uv_to_xz(0.256, 0.425),
-				"click_radius": 1.55,
+				"pos_xz": chest_xz,
+				"walk_xz": _uv_to_xz(0.255, 0.510),
+				"ring_xz": chest_xz,
+				"click_radius": 1.65,
 			})
-			# Your Study Desk (Glowing golden quest circle until you claim your Parents' Letter & Heirloom Wayfarer Crystal!)
+			# Your Study Desk (Official floating golden '!' quest marker until you claim your Parents' Sealed Letter & 100G!)
 			var desk_xz := _uv_to_xz(0.326, 0.658)
 			player.interactables.append({
 				"kind": "home_desk",
 				"label": "Check Your Study Desk" if not bool(GameState.flags.get("home_desk_claimed", false)) else "Your Study Desk",
 				"pos_xz": desk_xz,
-				"walk_xz": _uv_to_xz(0.402, 0.635),
+				"walk_xz": _uv_to_xz(0.418, 0.630),
 				"ring_xz": desk_xz,
 				"click_radius": 1.75,
 			})
-			if bool(GameState.flags.get("mom_desk_hint", false)) and not bool(GameState.flags.get("home_desk_claimed", false)):
-				var dr := MeshInstance3D.new()
-				var dtm := TorusMesh.new(); dtm.inner_radius = 0.52; dtm.outer_radius = 0.64; dtm.rings = 28; dtm.ring_segments = 8
-				dr.mesh = dtm
-				var dmat := StandardMaterial3D.new()
-				dmat.albedo_color = Color(1.0, 0.88, 0.24, 0.92)
-				dmat.emission_enabled = true; dmat.emission = Color(1.0, 0.82, 0.18); dmat.emission_energy_multiplier = 1.6
-				dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				dr.material_override = dmat
-				dr.position = Vector3(desk_xz.x, 0.14, desk_xz.y)
-				dr.scale = Vector3(1.0, 0.08, 1.0)
-				_room_root.add_child(dr)
-				_home_desk_ring = dr
-			# Kael's Bed (right room)
+			if not bool(GameState.flags.get("home_desk_claimed", false)):
+				var qtex := GameState.get_quest_marker_texture("gold_exclaim")
+				if qtex != null:
+					var mk := Sprite3D.new()
+					mk.name = "DeskQuestMarker"
+					mk.texture = qtex
+					mk.centered = true
+					mk.pixel_size = 0.0096
+					mk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+					mk.shaded = false
+					mk.no_depth_test = false
+					mk.render_priority = 6
+					mk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					_home_desk_marker_base_y = 0.92
+					mk.position = Vector3(desk_xz.x, _home_desk_marker_base_y, desk_xz.y + 0.15)
+					_room_root.add_child(mk)
+					_home_desk_ring = mk
+			# Kael's Bed & Study Desk (right room)
 			player.interactables.append({
 				"kind": "kael_bed",
 				"label": "Kael's Bed",
-				"pos_xz": _uv_to_xz(0.715, 0.425),
-				"walk_xz": _uv_to_xz(0.635, 0.465),
-				"ring_xz": _uv_to_xz(0.715, 0.425),
+				"pos_xz": _uv_to_xz(0.715, 0.430),
+				"walk_xz": _uv_to_xz(0.635, 0.485),
+				"ring_xz": _uv_to_xz(0.715, 0.430),
 				"click_radius": 1.5,
 			})
-			return Vector2(0.645, 0.525)
+			player.interactables.append({
+				"kind": "kael_desk",
+				"label": "Inspect Kael's Study Desk",
+				"pos_xz": _uv_to_xz(0.632, 0.658),
+				"walk_xz": _uv_to_xz(0.632, 0.565),
+				"ring_xz": _uv_to_xz(0.632, 0.658),
+				"click_radius": 1.5,
+			})
+			return Vector2(0.645, 0.535)
 
 		_:
 			# Cozy Upstairs Loft (Orin's Cottage, Rowan's Workshop!)
@@ -1976,7 +1996,16 @@ func _on_interact(target: Dictionary) -> void:
 
 		"kael_bed":
 			AudioManager.blip()
-			hud.show_toast("That's Kael's bed — your own room is right through the doorway to the left!")
+			hud.show_toast("That's Kael's bed — your own room is right through the walkway to the left!")
+
+		"kael_desk":
+			hud.open_dialogue(
+				"Kael's Study Desk",
+				[
+					"Kael's leather-bound travel journal sits open beside a flickering brass candle, packed with hand-drawn maps of Whispering Timberland and notes about Wildkin types.",
+					"On the corner lies a scribbled note: \"Race you to the northern Waystones once we're both ready! — Kael\"",
+				]
+			)
 
 		"mom_clara":
 			_face_interior_npc_toward_player("clara")
@@ -1989,7 +2018,8 @@ func _on_interact(target: Dictionary) -> void:
 					[
 						"Oh, %s... look at you and Kael, both eighteen already. It breaks my heart a little seeing my two boys heading off on your own — I'd be lying if I said I wasn't a little scared for you." % GameState.player_name,
 						"When your parents left on that journey all those years ago and trusted Harlan and me to raise you alongside Kael, we promised we'd love you just like our own. And now you're both grown men ready for Solara.",
-						"Don't forget to head upstairs and grab your things off your study desk before you head out, sweetheart! Your parents' sealed letter and the Heirloom Crystal they left for you are waiting right there.",
+						"Don't forget to head upstairs and check your study desk before you head out, sweetheart! Your parents left a sealed letter and a pouch of travel gold tucked inside the drawer for your eighteenth year.",
+						"And remember — you're always welcome home whenever you need! Your bed and your big 50-slot storage chest are right there in your room upstairs anytime your pack starts filling up.",
 					],
 					"res://assets/sprites/npc_hd2d/npc-mom-clara.png"
 				)
@@ -1997,7 +2027,7 @@ func _on_interact(target: Dictionary) -> void:
 				hud.open_dialogue(
 					"Clara (Mom)",
 					[
-						"You've got your parents' letter and your Heirloom Crystal safe in your pack, %s — I know they'd be so proud of the Wayfarer you're becoming." % GameState.player_name,
+						"You've got your parents' sealed letter safe in your pack, %s — and that heirloom crystal you've carried all these years. I know they'd be so proud of the Wayfarer you're becoming." % GameState.player_name,
 						"Your bed and your 50-slot storage chest are always waiting upstairs whenever you need a warm rest or extra pack space!",
 					],
 					"res://assets/sprites/npc_hd2d/npc-mom-clara.png"
@@ -2007,7 +2037,7 @@ func _on_interact(target: Dictionary) -> void:
 			if not bool(GameState.flags.get("home_desk_claimed", false)):
 				GameState.flags["home_desk_claimed"] = true
 				GameState.add_item("parents_letter", 1)
-				GameState.add_item("heirloom_bond_crystal", 1)
+				GameState.gold += 100
 				GameState.add_item("herb_tonic", 3)
 				GameState.add_item("crisp_sunapple", 2)
 				GameState.unlock_book("parents_letter")
@@ -2020,12 +2050,12 @@ func _on_interact(target: Dictionary) -> void:
 				hud.open_dialogue(
 					"Your Bedroom Study Desk",
 					[
-						"You open the desk drawer and gather everything your parents left behind for your 18th year:",
-						"• Mom & Dad's Sealed Letter (added to Bag -> Key & Books!)\n• Heirloom Wayfarer Crystal (+8% Bond Resonance bonus in Wildkin battles!)\n• 3× Herb Tonic & 2× Crisp Sunapple for the road!",
+						"You open the desk drawer and gather everything your parents tucked away for your 18th year:",
+						"• Mom & Dad's Sealed Letter (handwritten keepsake explaining the origin of the crystal in your pocket!)\n• +100 Gold travel pouch from Mom & Dad\n• 3× Herb Tonic & 2× Crisp Sunapple for the road!",
 					],
 					"",
 					[
-						{"label": "Read Mom & Dad's Letter Now", "color": Color(0.46, 0.30, 0.12), "callback": func(): hud.open_book_reader("parents_letter")},
+						{"label": "Open Mom & Dad's Sealed Letter", "color": Color(0.46, 0.30, 0.12), "callback": func(): hud.open_book_reader("parents_letter")},
 					]
 				)
 			else:
@@ -3465,8 +3495,7 @@ func _process(delta: float) -> void:
 		ped_i += 1
 
 	if _home_desk_ring != null and is_instance_valid(_home_desk_ring):
-		var dp := 0.92 + sin(t * 4.2) * 0.14
-		_home_desk_ring.scale = Vector3(dp, 0.08, dp)
+		_home_desk_ring.position.y = _home_desk_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 
 	# Gentle healing fountain water ripples in Sanctuary Lodge!
 	for ring in _fountain_rings:

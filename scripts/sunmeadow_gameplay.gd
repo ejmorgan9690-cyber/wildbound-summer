@@ -707,7 +707,7 @@ func _can_pass_zone_gate(gate_info: Dictionary) -> bool:
 	if bool(gate_info.get("preview_only", false)):
 		var todo_hints: Array[String] = []
 		if not bool(GameState.flags.get("home_desk_claimed", false)):
-			todo_hints.append("Visit Clara & Harlan at your Family Home in Sunmeadow and check your upstairs desk for your parents' letter & Heirloom Crystal")
+			todo_hints.append("Visit Clara & Harlan at your Family Home in Sunmeadow and check your upstairs study desk for your parents' sealed letter")
 		if not bool(GameState.skills.get("woodcutting", {}).get("unlocked", false)):
 			todo_hints.append("Learn Woodcutting from Old Garrick on Willowmist Riverway")
 		if not bool(GameState.skills.get("hunting", {}).get("unlocked", false)):

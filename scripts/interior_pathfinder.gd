@@ -16,9 +16,9 @@ const ROWS := int((MAX_Z - MIN_Z) / CELL)
 
 var _grid: AStarGrid2D
 var _wall_rects: Array[Rect2] = []
-var _inflate: float = 0.34
+var _inflate: float = 0.24
 
-func build_from_wall_rects(rects: Array[Rect2], player_radius: float = 0.34) -> void:
+func build_from_wall_rects(rects: Array[Rect2], player_radius: float = 0.24) -> void:
 	_wall_rects = rects.duplicate()
 	_inflate = player_radius
 	_grid = AStarGrid2D.new()

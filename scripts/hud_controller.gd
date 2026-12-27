@@ -184,6 +184,14 @@ var _book_left_pg: Label = null
 var _book_right_pg: Label = null
 var _book_flip_leaf: Panel = null
 var _book_frame: Control = null
+var _book_is_letter: bool = false
+var _letter_open_root: Control = null
+var _letter_title_lbl: Label = null
+var _letter_body_lbl: Label = null
+var _letter_prev_lbl: Label = null
+var _letter_pg_lbl: Label = null
+var _letter_next_lbl: Label = null
+var _letter_sheet_box: Control = null
 var _font_handwritten: Font = null
 var _font_handwritten_bold: Font = null
 var _font_antique_title: Font = null
@@ -2169,6 +2177,134 @@ func _build_book_reader_overlay() -> void:
 	hint_row.add_theme_constant_override("shadow_offset_y", 1)
 	_book_open_root.add_child(hint_row)
 
+	# =========================================================================
+	# STAGE 2B: OPEN SINGLE-SHEET HANDWRITTEN LETTER ON AGED PARCHMENT!
+	# =========================================================================
+	_letter_open_root = Control.new()
+	_letter_open_root.set_anchors_preset(Control.PRESET_CENTER)
+	_letter_open_root.offset_left = -255; _letter_open_root.offset_right = 255
+	_letter_open_root.offset_top = -284; _letter_open_root.offset_bottom = 356
+	_letter_open_root.pivot_offset = Vector2(255.0, 320.0)
+	_letter_open_root.visible = false
+	_book_overlay.add_child(_letter_open_root)
+
+	_letter_title_lbl = Label.new()
+	_letter_title_lbl.position = Vector2(24, -18)
+	_letter_title_lbl.size = Vector2(316, 30)
+	_letter_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if _font_antique_title != null:
+		_letter_title_lbl.add_theme_font_override("font", _font_antique_title)
+		_letter_title_lbl.add_theme_font_size_override("font_size", 22)
+	else:
+		_letter_title_lbl.add_theme_font_size_override("font_size", 18)
+	_letter_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.91, 0.62))
+	_letter_title_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+	_letter_title_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_letter_open_root.add_child(_letter_title_lbl)
+
+	var l_close := _make_btn("Close Letter [Esc]", Color(0.36, 0.16, 0.10, 0.94), Color(0.92, 0.76, 0.42))
+	l_close.position = Vector2(354, -22)
+	l_close.size = Vector2(142, 30)
+	l_close.add_theme_font_size_override("font_size", 12)
+	l_close.pressed.connect(func():
+		AudioManager.confirm()
+		close_all_modals(true)
+	)
+	_letter_open_root.add_child(l_close)
+
+	_letter_sheet_box = Control.new()
+	_letter_sheet_box.position = Vector2(22, 16)
+	_letter_sheet_box.size = Vector2(466, 608)
+	_letter_sheet_box.pivot_offset = Vector2(233.0, 304.0)
+	_letter_open_root.add_child(_letter_sheet_box)
+
+	var l_img := TextureRect.new()
+	l_img.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	l_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	l_img.texture = GameState.load_crisp_tex("res://assets/ui/letter-parchment-sheet.png")
+	l_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letter_sheet_box.add_child(l_img)
+
+	# Clickable Left/Right halves of the letter sheet to flip smoothly through separate handwritten pages!
+	for side_l: int in range(2):
+		var hit_l := Control.new()
+		hit_l.position = Vector2(0.0 if side_l == 0 else 233.0, 0.0)
+		hit_l.size = Vector2(233.0, 608.0)
+		hit_l.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var step_l: int = -1 if side_l == 0 else 1
+		hit_l.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton:
+				var mb := ev as InputEventMouseButton
+				if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+					_turn_book_page(step_l)
+		)
+		_letter_sheet_box.add_child(hit_l)
+
+	_letter_body_lbl = Label.new()
+	_letter_body_lbl.position = Vector2(54, 72)
+	_letter_body_lbl.size = Vector2(358, 452)
+	_letter_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	if _font_handwritten != null:
+		_letter_body_lbl.add_theme_font_override("font", _font_handwritten)
+		_letter_body_lbl.add_theme_font_size_override("font_size", 14)
+	else:
+		_letter_body_lbl.add_theme_font_size_override("font_size", 13)
+	_letter_body_lbl.add_theme_constant_override("line_spacing", 3)
+	_letter_body_lbl.add_theme_color_override("font_color", Color(0.22, 0.13, 0.06, 0.96))
+	_letter_body_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letter_sheet_box.add_child(_letter_body_lbl)
+
+	var l_foot := HBoxContainer.new()
+	l_foot.position = Vector2(52, 548)
+	l_foot.size = Vector2(322, 26)
+	l_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letter_sheet_box.add_child(l_foot)
+
+	_letter_prev_lbl = Label.new()
+	_letter_prev_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_letter_prev_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if _font_handwritten_bold != null:
+		_letter_prev_lbl.add_theme_font_override("font", _font_handwritten_bold)
+	_letter_prev_lbl.add_theme_font_size_override("font_size", 12)
+	_letter_prev_lbl.add_theme_color_override("font_color", Color(0.42, 0.26, 0.12, 0.92))
+	_letter_prev_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l_foot.add_child(_letter_prev_lbl)
+
+	_letter_pg_lbl = Label.new()
+	_letter_pg_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_letter_pg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _font_handwritten != null:
+		_letter_pg_lbl.add_theme_font_override("font", _font_handwritten)
+	_letter_pg_lbl.add_theme_font_size_override("font_size", 12)
+	_letter_pg_lbl.add_theme_color_override("font_color", Color(0.38, 0.24, 0.12, 0.90))
+	_letter_pg_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l_foot.add_child(_letter_pg_lbl)
+
+	_letter_next_lbl = Label.new()
+	_letter_next_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_letter_next_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if _font_handwritten_bold != null:
+		_letter_next_lbl.add_theme_font_override("font", _font_handwritten_bold)
+	_letter_next_lbl.add_theme_font_size_override("font_size", 12)
+	_letter_next_lbl.add_theme_color_override("font_color", Color(0.42, 0.26, 0.12, 0.92))
+	_letter_next_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l_foot.add_child(_letter_next_lbl)
+
+	var l_hint := Label.new()
+	l_hint.position = Vector2(0, 626)
+	l_hint.size = Vector2(510, 24)
+	l_hint.text = "◀ Click Left Side for Previous Page   •   Click Right Side for Next Page ▶"
+	l_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _font_handwritten != null:
+		l_hint.add_theme_font_override("font", _font_handwritten)
+	l_hint.add_theme_font_size_override("font_size", 13)
+	l_hint.add_theme_color_override("font_color", Color(0.94, 0.86, 0.66))
+	l_hint.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	l_hint.add_theme_constant_override("shadow_offset_y", 1)
+	l_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letter_open_root.add_child(l_hint)
+
 func open_book_reader(book_id: String, start_spread: int = 0) -> void:
 	var bdef: Dictionary = GameState.BOOKS_DB.get(book_id, {})
 	if bdef.is_empty() or _book_overlay == null:
@@ -2186,10 +2322,13 @@ func open_book_reader(book_id: String, start_spread: int = 0) -> void:
 	_book_cover_title.text = title_s
 	_book_cover_cat.text = "— %s —" % cat_s
 	_book_cover_author.text = "Written by\n%s" % author_s
-	# Match each book's distinct antique cover binding & crisp readable ink contrast!
+	# Match each book's distinct antique cover binding OR folded wax-sealed handwritten letter!
 	var cstyle := str(bdef.get("cover_style", "red"))
+	_book_is_letter = (cstyle == "letter")
 	var cov_path := "res://assets/ui/book-cover-antique.png"
-	if cstyle == "emerald":
+	if _book_is_letter:
+		cov_path = "res://assets/ui/letter-envelope-sealed.png"
+	elif cstyle == "emerald":
 		cov_path = "res://assets/ui/book-cover-emerald.png"
 	elif cstyle == "sapphire":
 		cov_path = "res://assets/ui/book-cover-sapphire.png"
@@ -2199,22 +2338,50 @@ func open_book_reader(book_id: String, start_spread: int = 0) -> void:
 		var ctex := GameState.load_crisp_tex(cov_path)
 		if ctex != null:
 			_book_cover_img.texture = ctex
-	var is_light_cov := (cstyle == "vellum")
+	if _letter_title_lbl != null:
+		_letter_title_lbl.text = title_s
+	if _book_is_letter:
+		_book_cover_title.position = Vector2(74, 108)
+		_book_cover_title.size = Vector2(300, 96)
+		_book_cover_cat.position = Vector2(88, 204)
+		_book_cover_cat.size = Vector2(272, 32)
+		_book_cover_author.position = Vector2(88, 240)
+		_book_cover_author.size = Vector2(272, 52)
+		_book_cover_author.text = "From %s" % author_s
+		if _book_cover_hint != null:
+			_book_cover_hint.position = Vector2(64, 598)
+			_book_cover_hint.size = Vector2(320, 32)
+			_book_cover_hint.text = "✦ Click Wax Seal to Open Letter ✦"
+	else:
+		_book_cover_title.position = Vector2(122, 148)
+		_book_cover_title.size = Vector2(204, 100)
+		_book_cover_cat.position = Vector2(106, 286)
+		_book_cover_cat.size = Vector2(236, 36)
+		_book_cover_author.position = Vector2(100, 336)
+		_book_cover_author.size = Vector2(248, 56)
+		if _book_cover_hint != null:
+			_book_cover_hint.position = Vector2(76, 468)
+			_book_cover_hint.size = Vector2(296, 34)
+			_book_cover_hint.text = "✦ Click Book Cover to Open ✦"
+	var is_light_cov := (cstyle == "vellum" or _book_is_letter)
 	_book_cover_title.add_theme_color_override("font_color", Color(0.24, 0.14, 0.06) if is_light_cov else Color(0.98, 0.88, 0.54))
 	_book_cover_title.add_theme_color_override("font_shadow_color", Color(0.96, 0.90, 0.78, 0.55) if is_light_cov else Color(0.10, 0.05, 0.01, 0.90))
 	_book_cover_cat.add_theme_color_override("font_color", Color(0.36, 0.22, 0.10, 0.95) if is_light_cov else Color(0.94, 0.82, 0.56, 0.92))
 	_book_cover_author.add_theme_color_override("font_color", Color(0.28, 0.17, 0.08) if is_light_cov else Color(0.96, 0.85, 0.60))
 	_book_cover_author.add_theme_color_override("font_shadow_color", Color(0.96, 0.90, 0.78, 0.45) if is_light_cov else Color(0.10, 0.05, 0.01, 0.85))
 	if _book_cover_hint != null:
-		_book_cover_hint.add_theme_color_override("font_color", Color(0.32, 0.18, 0.06) if is_light_cov else Color(1.0, 0.90, 0.56))
-		_book_cover_hint.add_theme_color_override("font_shadow_color", Color(0.96, 0.90, 0.78, 0.55) if is_light_cov else Color(0.10, 0.05, 0.01, 0.90))
+		var gold_hint := _book_is_letter or not is_light_cov
+		_book_cover_hint.add_theme_color_override("font_color", Color(1.0, 0.90, 0.56) if gold_hint else Color(0.32, 0.18, 0.06))
+		_book_cover_hint.add_theme_color_override("font_shadow_color", Color(0.10, 0.05, 0.01, 0.92) if gold_hint else Color(0.96, 0.90, 0.78, 0.55))
 	_render_book_spread()
-	# Always present the Closed Antique Leather Cover first so the player clicks to swing it open!
+	# Always present the Closed Envelope / Book Cover first so the player clicks to open it!
 	_book_is_open = false
 	_book_cover_root.visible = true
 	_book_cover_root.scale = Vector2(0.92, 0.92)
 	_book_cover_root.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	_book_open_root.visible = false
+	if _letter_open_root != null:
+		_letter_open_root.visible = false
 	_book_overlay.visible = true
 	_set_modal_open(true)
 	var tw := create_tween()
@@ -2226,18 +2393,19 @@ func _open_book_from_cover() -> void:
 		return
 	_book_flipping = true
 	AudioManager.confirm()
+	var target_open: Control = _letter_open_root if (_book_is_letter and _letter_open_root != null) else _book_open_root
 	var tw := create_tween()
-	tw.tween_property(_book_cover_root, "scale:x", 0.06, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(_book_cover_root, "scale", Vector2(0.86, 0.18) if _book_is_letter else Vector2(0.06, 1.0), 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(_book_cover_root, "modulate", Color(0.75, 0.68, 0.58, 0.9), 0.18)
 	tw.tween_callback(func():
 		_book_cover_root.visible = false
 		_book_is_open = true
-		_book_open_root.visible = true
-		_book_open_root.scale = Vector2(0.14, 0.96)
-		_book_open_root.modulate = Color(1.0, 1.0, 1.0, 0.75)
+		target_open.visible = true
+		target_open.scale = Vector2(0.90, 0.22) if _book_is_letter else Vector2(0.14, 0.96)
+		target_open.modulate = Color(1.0, 1.0, 1.0, 0.75)
 	)
-	tw.tween_property(_book_open_root, "scale", Vector2(1.0, 1.0), 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(_book_open_root, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.22)
+	tw.tween_property(target_open, "scale", Vector2(1.0, 1.0), 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(target_open, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.22)
 	tw.tween_callback(func():
 		_book_flipping = false
 	)
@@ -2247,16 +2415,17 @@ func _close_book_to_cover() -> void:
 		return
 	_book_flipping = true
 	AudioManager.confirm()
+	var target_open: Control = _letter_open_root if (_book_is_letter and _letter_open_root != null) else _book_open_root
 	var tw := create_tween()
-	tw.tween_property(_book_open_root, "scale:x", 0.12, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(target_open, "scale", Vector2(0.88, 0.18) if _book_is_letter else Vector2(0.12, 1.0), 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
-		_book_open_root.visible = false
+		target_open.visible = false
 		_book_is_open = false
 		_book_cover_root.visible = true
-		_book_cover_root.scale = Vector2(0.08, 1.0)
+		_book_cover_root.scale = Vector2(0.88, 0.18) if _book_is_letter else Vector2(0.08, 1.0)
 		_book_cover_root.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	)
-	tw.tween_property(_book_cover_root, "scale:x", 1.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_book_cover_root, "scale", Vector2(1.0, 1.0), 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func():
 		_book_flipping = false
 	)
@@ -2265,6 +2434,13 @@ func _render_book_spread() -> void:
 	var bdef: Dictionary = GameState.BOOKS_DB.get(_book_id, {})
 	var pages: Array = bdef.get("pages", [])
 	var total_pgs: int = pages.size()
+	if _book_is_letter and _letter_body_lbl != null:
+		var pi := clampi(_book_spread_idx, 0, maxi(0, total_pgs - 1))
+		_letter_body_lbl.text = str(pages[pi]) if pi < total_pgs else ""
+		_letter_prev_lbl.text = "◀ Page %d" % pi if pi > 0 else "◀ Refold"
+		_letter_pg_lbl.text = "Page %d of %d" % [pi + 1, maxi(1, total_pgs)]
+		_letter_next_lbl.text = "Page %d ▶" % (pi + 2) if (pi + 1 < total_pgs) else "— Fin —"
+		return
 	var li: int = _book_spread_idx * 2
 	var ri: int = li + 1
 	_book_left_lbl.text = str(pages[li]) if li < total_pgs else ""
@@ -2278,7 +2454,7 @@ func _turn_book_page(dir_step: int) -> void:
 		return
 	var bdef: Dictionary = GameState.BOOKS_DB.get(_book_id, {})
 	var pages: Array = bdef.get("pages", [])
-	var max_spread: int = maxi(0, (pages.size() - 1) / 2)
+	var max_spread: int = maxi(0, pages.size() - 1) if _book_is_letter else maxi(0, (pages.size() - 1) / 2)
 	var next_sp: int = _book_spread_idx + dir_step
 	if next_sp < 0:
 		_close_book_to_cover()
@@ -2287,6 +2463,23 @@ func _turn_book_page(dir_step: int) -> void:
 		return
 	_book_flipping = true
 	AudioManager.confirm()
+	if _book_is_letter and _letter_sheet_box != null:
+		var slide_px: float = -24.0 if dir_step > 0 else 24.0
+		var orig_x: float = 22.0
+		var ltw := create_tween()
+		ltw.tween_property(_letter_sheet_box, "position:x", orig_x + slide_px, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		ltw.parallel().tween_property(_letter_sheet_box, "modulate:a", 0.18, 0.12)
+		ltw.tween_callback(func():
+			_book_spread_idx = next_sp
+			_render_book_spread()
+			_letter_sheet_box.position.x = orig_x - slide_px
+		)
+		ltw.tween_property(_letter_sheet_box, "position:x", orig_x, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		ltw.parallel().tween_property(_letter_sheet_box, "modulate:a", 1.0, 0.15)
+		ltw.tween_callback(func():
+			_book_flipping = false
+		)
+		return
 	var host := _book_flip_leaf.get_parent() as Control
 	var hw: float = host.size.x * 0.5
 	var hh: float = host.size.y
@@ -9457,7 +9650,7 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 	var c_tier := int(c_meta.get("bond_tier", 1))
 	var c_mult := float(c_meta.get("bond_mult", 1.0))
 	var is_guaranteed := bool(c_meta.get("guaranteed_bond", false))
-	var has_heirloom := GameState.get_item_qty("heirloom_bond_crystal") > 0
+	var has_heirloom := false
 	var crystal_lbl := str(c_meta.get("name", "Basic Bond Crystal"))
 	var preset := str(GameState.hero_preset) if not str(GameState.hero_preset).is_empty() else "hero-male-1"
 	var hero_tex := GameState.load_crisp_tex("res://assets/sprites/%s-right.png" % preset)

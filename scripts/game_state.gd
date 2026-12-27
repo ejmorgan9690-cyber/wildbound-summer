@@ -2836,7 +2836,7 @@ const ITEMS_DB: Dictionary = {
 	# Quest & 20 Progressive Fishing Rods (Lv. 1 -> Lv. 95, major driver of higher-level fish & Trophy odds!)
 	"brass_reel": {"name": "Heirloom Brass Reel", "desc": "Angler Barnaby's lost brass fishing reel. Return it to him by the West Riverbank!", "price": 0, "sell": 0, "kind": "quest"},
 	"garrick_birch_bundle": {"name": "Seasoned Birch Bundle", "desc": "Dry, split birch firewood gathered from Old Garrick's woodshed. Bring it inside to stoke his hearth!", "price": 0, "sell": 0, "kind": "quest"},
-	"parents_letter": {"name": "Mom & Dad's Sealed Letter", "desc": "A weathered wax-sealed letter left on your bedroom desk by your parents before they disappeared. Click Read to open.", "price": 0, "sell": 0, "kind": "quest", "book_id": "parents_letter"},
+	"parents_letter": {"name": "Mom & Dad's Sealed Letter", "desc": "A folded handwritten wax-sealed letter left in your study desk drawer by your parents. Click Read to open.", "price": 0, "sell": 0, "kind": "quest", "book_id": "parents_letter"},
 	"heirloom_bond_crystal": {"name": "Heirloom Wayfarer Crystal", "desc": "Your parents' luminous rite-of-passage Bond Crystal, entrusted to you for your 18th year. Resonates with wild Wildkin to forge a bond!", "price": 0, "sell": 0, "kind": "quest"},
 	"reed_rod": {"name": "Reed Fishing Rod", "desc": "Tier 1 Rod (Lv. 1) — Starter river rod. Unlocks fishing across Solara's waters.", "price": 0, "sell": 0, "kind": "tool", "min_fishing_level": 1, "unique_tool": true},
 	"bamboo_rod": {"name": "Bamboo River Rod", "desc": "Tier 2 Rod (Lv. 5) — 1.05x cast pace, +22% higher-tier fish odds, +0.8% Trophy.", "price": 130, "sell": 58, "kind": "tool", "min_fishing_level": 5, "unique_tool": true},
@@ -7830,15 +7830,15 @@ const BOOKS_DB: Dictionary = {
 	"parents_letter": {
 		"id": "parents_letter",
 		"title": "Mom & Dad's Sealed Letter",
-		"author": "Your Parents",
-		"category": "Personal Keepsake",
-		"cover_style": "vellum",
+		"author": "Mom & Dad",
+		"category": "Handwritten Letter",
+		"cover_style": "letter",
 		"cover_col": Color(0.50, 0.30, 0.16),
 		"pages": [
-			"To our dearest child,\n\nIf Clara has finally handed you the key to your desk, then you and Kael have reached your eighteenth year — and we wish more than anything in Solara that we could stand beside you at the Waystone today.",
-			"Leaving you when you were small was the hardest choice we ever made. Something ancient began shifting beyond the far northern Waystones, and we had to follow the trail before it reached Sunmeadow. We trusted Clara and Harlan with our whole hearts to raise you and Kael as brothers.",
-			"Inside this drawer we left you our Heirloom Wayfarer Crystal. Unlike standard guild crystals, it has walked with our family for two generations. Raise it with a steady hand and a kind heart, and Wildkin across Solara will answer its chime.",
-			"Grow strong in Sunmeadow first — learn the craft of the woods, the rivers, and the hearth, and watch out for Kael as he watches out for you. Follow the Waystones north when the frontier opens. We are still out here, and we will find our way back together.\n\n— With all our love, Mom & Dad"
+			"To our dearest child,\n\nIf Clara finally told you to check your desk drawer, then you and Kael have reached your eighteenth year — and we wish more than anything in Solara that we could be standing beside you today.\n\nWe tucked a small pouch of 100 Gold and a few road supplies in with this letter to help get you started. Clara and Harlan promised to love and raise you alongside Kael like brothers, and we know you grew up in the warmest home we could ever ask for.",
+			"You've carried that strange glowing crystal in your pocket ever since the morning we left, and it's finally time you knew where it truly came from.\n\nLong before you were born, your mother's parents were relic archaeologists who traveled the farthest corners of Solara searching ancient ruins for rare crystals. Most scholars insisted a crystal like yours was only a myth — until your grandparents unearthed it deep beneath an overgrown sanctuary and passed it down through our family.",
+			"Your mother grew up enchanted by their stories and took up the very same calling her mother held before her — exploring ancient mysteries, forgotten ruins, and rare crystals across the realm. Your father fell in love with those expeditions almost from the day they met, and joined her down every trail.\n\nWhen we uncovered signs of an old disturbance stirring north of the Waystones, we had to follow the trail before it ever reached Sunmeadow — and we placed our family's crystal into your pocket to keep it, and you, safe.",
+			"Keep that crystal close, trust your instincts, and grow strong in Sunmeadow first. Learn the ways of the woods, the rivers, and the hearth, and look out for Kael just as he looks out for you.\n\nWhen the northern road opens and you're ready for the frontier, follow the Waystones. We are still out here, and one day we will find our way back to each other.\n\nWith all our love,\nMom & Dad"
 		],
 	},
 	"book_ember_smith": {
