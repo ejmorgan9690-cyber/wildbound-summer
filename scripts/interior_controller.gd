@@ -36,6 +36,7 @@ var _home_desk_ring: Node3D = null
 var _home_desk_marker_base_y: float = 0.0
 var _interior_npcs: Dictionary = {}
 var _living_interior_npcs: Array[Dictionary] = []
+var _talking_interior_npc_key: String = ""
 var _interior_animals: Array[Dictionary] = []
 var _garrick_marker_sprite: Sprite3D = null
 var _garrick_marker_base_y: float = 0.0
@@ -88,7 +89,11 @@ func _ready() -> void:
 	player.attach_camera(_camera)
 	hud.set_local_player_ref(player)
 
-	hud.modal_state_changed.connect(func(is_open: bool): player.input_locked = is_open)
+	hud.modal_state_changed.connect(func(is_open: bool):
+		player.input_locked = is_open
+		if not is_open:
+			_talking_interior_npc_key = ""
+	)
 	hud.mobile_vector_changed.connect(func(v: Vector2): player.mobile_move_vec = v)
 	hud.mobile_interact_pressed.connect(func():
 		var ev := InputEventAction.new()
@@ -812,6 +817,21 @@ func _place_npc_uv(npc_key: String, sprite_path: String, u: float, v: float, hei
 		holder.set_meta("dir_tex_right", GameState.load_crisp_tex(right_p))
 	if ResourceLoader.exists(up_p) or FileAccess.file_exists(up_p):
 		holder.set_meta("dir_tex_up", GameState.load_crisp_tex(up_p))
+	# Auto-load matched 4-dir & 8-dir walk/turn sheets for EVERY indoor NPC so anyone turns naturally to face you!
+	var fname := sprite_path.get_file().get_basename()
+	if fname.begins_with("npc-"):
+		var stem := fname.substr(4)
+		var dir_p := sprite_path.get_base_dir()
+		var wp := "%s/walk-%s.png" % [dir_p, stem]
+		var dp := "%s/walk_diag-%s.png" % [dir_p, stem]
+		if ResourceLoader.exists(wp) or FileAccess.file_exists(wp):
+			var wtx := GameState.load_crisp_tex(wp)
+			if wtx != null:
+				holder.set_meta("walk_tex", wtx)
+		if ResourceLoader.exists(dp) or FileAccess.file_exists(dp):
+			var dtx := GameState.load_crisp_tex(dp)
+			if dtx != null:
+				holder.set_meta("walk_diag_tex", dtx)
 	_interior_npcs[npc_key] = holder
 	return holder
 
@@ -907,6 +927,7 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 	_home_desk_ring = null
 	_interior_npcs.clear()
 	_living_interior_npcs.clear()
+	_talking_interior_npc_key = ""
 	_interior_animals.clear()
 	_npc_flash_timers.clear()
 	_wall_rects_xz.clear()
@@ -1854,7 +1875,7 @@ func _on_interact(target: Dictionary) -> void:
 			hud.show_toast("Walked back downstairs.")
 
 		"rival_kael":
-			_face_interior_npc_toward_player("rival_kael")
+			_face_interior_npc_toward_player("kael")
 			hud.open_dialogue(
 				"Kael",
 				[
@@ -1927,7 +1948,7 @@ func _on_interact(target: Dictionary) -> void:
 			)
 
 		"healer":
-			_face_interior_npc_toward_player("healer_mira")
+			_face_interior_npc_toward_player("mira")
 			if GameState.party.is_empty():
 				hud.open_dialogue(
 					"Healer Mira",
@@ -1948,6 +1969,9 @@ func _on_interact(target: Dictionary) -> void:
 				)
 
 		"shop":
+			var skey := str(target.get("npc_key", ""))
+			if not skey.is_empty():
+				_face_interior_npc_toward_player(skey)
 			var stock_arr: Array[String] = []
 			for s in target["stock"]:
 				stock_arr.append(str(s))
@@ -2937,6 +2961,8 @@ func _face_interior_npc_toward_player(npc_id: String) -> void:
 	var tex_right: Texture2D = n_node.get_meta("dir_tex_right") if n_node.has_meta("dir_tex_right") else null
 	var tex_up: Texture2D = n_node.get_meta("dir_tex_up") if n_node.has_meta("dir_tex_up") else null
 	var walk_tex: Texture2D = n_node.get_meta("walk_tex") if n_node.has_meta("walk_tex") else null
+	var walk_diag: Texture2D = n_node.get_meta("walk_diag_tex") if n_node.has_meta("walk_diag_tex") else null
+	_talking_interior_npc_key = npc_id
 
 	# Pause any active living indoor stroll for this NPC so they stay put & listen attentively!
 	for ag in _living_interior_npcs:
@@ -2945,13 +2971,9 @@ func _face_interior_npc_toward_player(npc_id: String) -> void:
 			ag["state"] = "idle"
 			ag["path"] = [] as Array[Vector3]
 
-	# True 4-directional mutual face-to-face turning using walk sheet neutral frames OR directional portraits!
+	# True 8-directional (or 4-directional) face-to-face turning using walk/diag sheets OR directional portraits!
 	if walk_tex != null:
-		var want_dir := "down"
-		if absf(dx) > absf(dz) * 0.78:
-			want_dir = "right" if dx >= 0.0 else "left"
-		elif dz < -0.22:
-			want_dir = "up"
+		var want_dir := _vec_to_interior_dir(dx, dz, walk_diag != null)
 		_apply_interior_npc_idle_dir(n_node, sp, want_dir)
 		for ag2 in _living_interior_npcs:
 			if ag2.get("node", null) == n_node:
@@ -3185,6 +3207,13 @@ func _register_living_interior_npc(npc_key: String, walk_sheet_path: String, sto
 		wtex = GameState.load_crisp_tex(walk_sheet_path)
 		if wtex != null:
 			holder.set_meta("walk_tex", wtex)
+		var dp := walk_sheet_path.replace("walk-", "walk_diag-")
+		if "walk-" in walk_sheet_path and (ResourceLoader.exists(dp) or FileAccess.file_exists(dp)):
+			var dtx := GameState.load_crisp_tex(dp)
+			if dtx != null:
+				holder.set_meta("walk_diag_tex", dtx)
+		elif holder.has_meta("walk_diag_tex"):
+			holder.remove_meta("walk_diag_tex")
 	var stop_world: Array[Dictionary] = []
 	for st in stops:
 		var uv: Vector2 = st["uv"]
@@ -3232,15 +3261,52 @@ func _is_interior_path_clear_of_objects(start_pos: Vector3, pts: Array[Vector3],
 		prev = nxt
 	return true
 
+func _vec_to_interior_dir(dx: float, dz: float, allow_diag: bool) -> String:
+	var ang := rad_to_deg(atan2(dz, dx)) # 0=right, 90=down, -90=up, +/-180=left
+	if allow_diag:
+		if ang >= -22.5 and ang < 22.5: return "right"
+		if ang >= 22.5 and ang < 67.5: return "down_right"
+		if ang >= 67.5 and ang < 112.5: return "down"
+		if ang >= 112.5 and ang < 157.5: return "down_left"
+		if ang >= -67.5 and ang < -22.5: return "up_right"
+		if ang >= -112.5 and ang < -67.5: return "up"
+		if ang >= -157.5 and ang < -112.5: return "up_left"
+		return "left"
+	if ang >= -45.0 and ang < 45.0: return "right"
+	if ang >= 45.0 and ang < 135.0: return "down"
+	if ang >= -135.0 and ang < -45.0: return "up"
+	return "left"
+
+func _set_npc_diag_frame(sp: Sprite3D, dtex: Texture2D, dir_s: String, frame_idx: int, world_h: float) -> void:
+	if sp == null or dtex == null:
+		return
+	var cw := float(dtex.get_width()) / 4.0
+	var ch := float(dtex.get_height()) / 2.0
+	var row := 0 if (dir_s == "down_right" or dir_s == "down_left") else 1
+	var flip := (dir_s == "down_left" or dir_s == "up_left")
+	sp.texture = dtex
+	sp.region_enabled = true
+	sp.region_rect = Rect2(float(frame_idx % 4) * cw, float(row) * ch, cw, ch)
+	sp.pixel_size = world_h / maxf(1.0, ch)
+	sp.offset = Vector2(-cw * 0.5, 0.0)
+	sp.flip_h = flip
+	var cmat := sp.material_override as ShaderMaterial
+	if cmat != null:
+		cmat.set_shader_parameter("sprite_tex", dtex)
+
 func _apply_interior_npc_idle_dir(holder: Node3D, sp: Sprite3D, dir4: String) -> void:
 	if holder == null or sp == null:
 		return
 	var scaled_h: float = float(holder.get_meta("scaled_h")) if holder.has_meta("scaled_h") else 2.05 * _room_char_scale
 	var wtex: Texture2D = holder.get_meta("walk_tex") if holder.has_meta("walk_tex") else null
+	var dtex: Texture2D = holder.get_meta("walk_diag_tex") if holder.has_meta("walk_diag_tex") else null
 	var tex_down: Texture2D = holder.get_meta("dir_tex_down") if holder.has_meta("dir_tex_down") else null
 	sp.position.y = -0.02
 	sp.rotation_degrees.y = 0.0
 	sp.rotation_degrees.z = 0.0
+	if dir4 in ["down_right", "down_left", "up_right", "up_left"] and dtex != null:
+		_set_npc_diag_frame(sp, dtex, dir4, 1, scaled_h)
+		return
 	if dir4 == "down" and tex_down != null:
 		sp.region_enabled = false
 		sp.texture = tex_down
@@ -3252,7 +3318,8 @@ func _apply_interior_npc_idle_dir(holder: Node3D, sp: Sprite3D, dir4: String) ->
 			cm0.set_shader_parameter("sprite_tex", tex_down)
 		return
 	if wtex != null:
-		_set_npc_sheet_frame(sp, wtex, dir4, 1, scaled_h)
+		var card := "right" if dir4 in ["down_right", "up_right"] else ("left" if dir4 in ["down_left", "up_left"] else dir4)
+		_set_npc_sheet_frame(sp, wtex, card, 1, scaled_h)
 		return
 	var tex_right: Texture2D = holder.get_meta("dir_tex_right") if holder.has_meta("dir_tex_right") else null
 	var tex_up: Texture2D = holder.get_meta("dir_tex_up") if holder.has_meta("dir_tex_up") else null

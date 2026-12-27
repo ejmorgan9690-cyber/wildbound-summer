@@ -28,6 +28,7 @@ var _bird_chirp_timer: float = 9.0
 var _bgm_zone: String = ""
 var _talking_npc_id: String = ""
 var _barnaby_line_mesh: ImmediateMesh = null
+var _barnaby_line_mi: MeshInstance3D = null
 var _barnaby_bobber: Node3D = null
 var _barnaby_ripple: MeshInstance3D = null
 var _barnaby_sprite: Sprite3D = null
@@ -4249,14 +4250,22 @@ func _spawn_village_npcs() -> void:
 		if not shop_tag_txt.is_empty():
 			tag_lbl = _create_merchant_overhead_tag(holder, shop_tag_txt, float(nd["height"]) + 0.12)
 
+		if walk_sheet_path.is_empty():
+			walk_sheet_path = _auto_walk_sheet_for_sprite(str(nd.get("portrait", nd.get("sprite", ""))))
 		var walk_tex_loaded: Texture2D = GameState.load_crisp_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
 		var walk_diag_loaded: Texture2D = _load_npc_diag_walk_tex(walk_sheet_path) if not walk_sheet_path.is_empty() else null
+		inter_entry["has_4dir"] = (walk_tex_loaded != null)
+		var is_barnaby := (str(nd["id"]) == "angler_barnaby")
+		var idle_tex_loaded: Texture2D = GameState.load_crisp_tex(str(nd.get("portrait", nd["sprite"]))) if is_barnaby else tex
 		_npc_agents.append({
 			"id": str(nd["id"]),
 			"node": holder,
 			"sprite": sp,
 			"shop_tag_lbl": tag_lbl,
-			"idle_tex": tex,
+			"idle_tex": idle_tex_loaded,
+			"fish_tex": tex if is_barnaby else null,
+			"fish_foot_cx": 98.3 if is_barnaby else 100.0,
+			"fish_flip_h": false,
 			"walk_tex": walk_tex_loaded,
 			"walk_diag_tex": walk_diag_loaded,
 			"action_textures": action_textures,
@@ -4340,6 +4349,7 @@ func _build_barnaby_fishing_rig(parent: Node3D) -> void:
 	line_mi.material_override = lmat
 	line_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(line_mi)
+	_barnaby_line_mi = line_mi
 
 	# Floating Red-and-White Cork Fishing Bobber sitting right on the river surface!
 	_barnaby_bobber = Node3D.new()
@@ -4384,6 +4394,20 @@ func _build_barnaby_fishing_rig(parent: Node3D) -> void:
 	_barnaby_ripple.material_override = rmat
 	_barnaby_ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(_barnaby_ripple)
+
+func _auto_walk_sheet_for_sprite(sprite_path: String) -> String:
+	if sprite_path.is_empty():
+		return ""
+	var fname := sprite_path.get_file().get_basename()
+	if not fname.begins_with("npc-"):
+		return ""
+	var stem := fname.substr(4)
+	if stem.ends_with("-fishing"):
+		stem = stem.substr(0, stem.length() - 8)
+	var wp := "%s/walk-%s.png" % [sprite_path.get_base_dir(), stem]
+	if ResourceLoader.exists(wp) or FileAccess.file_exists(wp):
+		return wp
+	return ""
 
 func _load_npc_diag_walk_tex(walk_path: String) -> Texture2D:
 	if walk_path.is_empty() or not ("walk-" in walk_path):
@@ -4457,6 +4481,8 @@ func _spawn_river_angler_npc(npc_root: Node3D, cfg: Dictionary) -> Dictionary:
 	player.interactables.append(inter_entry)
 
 	var walk_p := str(cfg.get("walk_sheet", ""))
+	if walk_p.is_empty():
+		walk_p = _auto_walk_sheet_for_sprite(str(cfg.get("portrait", cfg.get("sprite", ""))))
 	var ag_entry := {
 		"id": str(cfg["id"]),
 		"node": holder,
@@ -4557,31 +4583,30 @@ func _update_barnaby_fishing_rig(t: float) -> void:
 		var rrip: MeshInstance3D = rig["ripple"]
 		if rsp == null or not is_instance_valid(rsp) or rlm == null or rbob == null:
 			continue
-		var is_act := bool(rig.get("active", true))
+		var is_talking_here := (str(rig.get("id", "")) == _talking_npc_id)
+		var is_act := bool(rig.get("active", true)) and not is_talking_here
 		if rlmi != null and is_instance_valid(rlmi):
 			rlmi.visible = is_act
 		rbob.visible = is_act
 		if rrip != null and is_instance_valid(rrip):
 			rrip.visible = is_act
 		if not is_act:
+			if is_talking_here:
+				rsp.rotation_degrees.z = 0.0
+				rsp.scale = Vector3.ONE
 			continue
 
 		var rph := t + float(rig["phase"])
 		# Natural gentle fisherman body breathing, weight-shift sway & occasional rod-tip jig/twitch!
-		var is_talking_here := (str(rig.get("id", "")) == _talking_npc_id)
 		var dir_sign := -1.0 if rsp.flip_h else 1.0
-		if not is_talking_here:
-			var body_rock := sin(rph * 1.15) * 1.10 + sin(rph * 0.48) * 0.55
-			var rod_jig := pow(maxf(0.0, sin(rph * 0.62 + 0.9)), 12.0) * 2.35
-			var rod_lift := (body_rock + rod_jig) * dir_sign
-			rsp.rotation_degrees.z = rod_lift
-			rsp.rotation_degrees.y = sin(rph * 0.72) * 2.1
-			var breath := sin(rph * 1.85) * 0.011
-			rsp.scale = Vector3(1.0 - breath * 0.45, 1.0 + breath, 1.0)
-			rsp.position.y = -0.04 + maxf(0.0, rod_jig * 0.008)
-		else:
-			rsp.rotation_degrees.z = 0.0
-			rsp.scale = Vector3.ONE
+		var body_rock := sin(rph * 1.15) * 1.10 + sin(rph * 0.48) * 0.55
+		var rod_jig := pow(maxf(0.0, sin(rph * 0.62 + 0.9)), 12.0) * 2.35
+		var rod_lift := (body_rock + rod_jig) * dir_sign
+		rsp.rotation_degrees.z = rod_lift
+		rsp.rotation_degrees.y = sin(rph * 0.72) * 2.1
+		var breath := sin(rph * 1.85) * 0.011
+		rsp.scale = Vector3(1.0 - breath * 0.45, 1.0 + breath, 1.0)
+		rsp.position.y = -0.04 + maxf(0.0, rod_jig * 0.008)
 
 		var rpx := rsp.pixel_size
 		var rtip_w := rsp.to_global(Vector3(dir_sign * float(rig["tip_dx_px"]) * rpx, float(rig["tip_from_bottom_px"]) * rpx, 0.0))
@@ -4613,17 +4638,23 @@ func _update_barnaby_fishing_rig(t: float) -> void:
 				rrmat.albedo_color.a = (1.0 - rc) * 0.58
 	if _barnaby_sprite == null or _barnaby_line_mesh == null or _barnaby_bobber == null:
 		return
-	# Subtle natural fisherman motion on Barnaby too!
-	if _talking_npc_id != "angler_barnaby":
-		var b_rock := sin(t * 1.12) * 1.05 + sin(t * 0.44) * 0.50
-		var b_jig := pow(maxf(0.0, sin(t * 0.58 + 1.4)), 12.0) * 2.15
-		_barnaby_sprite.rotation_degrees.z = b_rock + b_jig
-		_barnaby_sprite.rotation_degrees.y = sin(t * 0.68) * 1.8
-		var b_br := sin(t * 1.78) * 0.010
-		_barnaby_sprite.scale = Vector3(1.0 - b_br * 0.45, 1.0 + b_br, 1.0)
-	else:
+	var barnaby_talking := (_talking_npc_id == "angler_barnaby")
+	if _barnaby_line_mi != null and is_instance_valid(_barnaby_line_mi):
+		_barnaby_line_mi.visible = not barnaby_talking
+	_barnaby_bobber.visible = not barnaby_talking
+	if _barnaby_ripple != null and is_instance_valid(_barnaby_ripple):
+		_barnaby_ripple.visible = not barnaby_talking
+	if barnaby_talking:
 		_barnaby_sprite.rotation_degrees.z = 0.0
 		_barnaby_sprite.scale = Vector3.ONE
+		return
+	# Subtle natural fisherman motion on Barnaby too!
+	var b_rock := sin(t * 1.12) * 1.05 + sin(t * 0.44) * 0.50
+	var b_jig := pow(maxf(0.0, sin(t * 0.58 + 1.4)), 12.0) * 2.15
+	_barnaby_sprite.rotation_degrees.z = b_rock + b_jig
+	_barnaby_sprite.rotation_degrees.y = sin(t * 0.68) * 1.8
+	var b_br := sin(t * 1.78) * 0.010
+	_barnaby_sprite.scale = Vector3(1.0 - b_br * 0.45, 1.0 + b_br, 1.0)
 	# Exact rod tip pixel (812, 370) in 819x512 sprite (from_bottom=142, foot_cx=98.3) -> 3D world space!
 	var px := _barnaby_sprite.pixel_size
 	var tip_local := Vector3((812.0 - 98.3) * px, 142.0 * px, 0.0)
@@ -7360,9 +7391,6 @@ func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 	var sp: Sprite3D = ag["sprite"]
 	if sp == null:
 		return
-	# Keep dedicated stationary rod anglers holding their long rods steady over the water!
-	if str(ag["id"]) in ["angler_barnaby", "river_angler_hal"]:
-		return
 	if ag.get("walk_tex", null) != null:
 		var has_diag: bool = (ag.get("walk_diag_tex", null) != null)
 		var d8 := _vec_to_dir8(dx, dz, "", has_diag)
@@ -7550,10 +7578,20 @@ func _update_living_npcs(delta: float, t: float) -> void:
 			continue
 
 		if bool(ag["stationary"]) or player.input_locked:
-			if not (str(ag["id"]) in ["angler_barnaby", "river_angler_hal"]):
+			if str(ag["id"]) in ["angler_barnaby", "river_angler_hal"]:
+				if ag.get("fish_tex", null) != null and sp.texture != ag["fish_tex"]:
+					_set_npc_fishing_sprite(ag)
+			else:
 				sp.rotation_degrees.y = lerpf(sp.rotation_degrees.y, 0.0, clampf(delta * 6.0, 0.0, 1.0))
 				sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
 				sp.rotation_degrees.z = 0.0
+				# Gently face forward again once the player walks away from a stationary shopkeeper!
+				if bool(ag["stationary"]) and ag.get("walk_tex", null) != null and str(ag.get("dir4", "down")) != "down" and player != null:
+					var dist_away := Vector2(player.global_position.x - node.position.x, player.global_position.z - node.position.z).length()
+					if dist_away > 4.5:
+						ag["dir4"] = "down"
+						ag["dir8"] = "down"
+						_set_npc_walk_frame(ag, "down", 1)
 			continue
 
 		var wps: Array = ag["waypoints"]
