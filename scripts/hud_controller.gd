@@ -4724,7 +4724,7 @@ func open_skill_guide_modal(skill_id: String, tab_id: String = "", silent: bool 
 			nodes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_level"]) < int(b["min_level"]))
 			for nd: Dictionary in nodes:
 				var icon_k: String = str(nd.get("icon_id", nd["item_id"]))
-				var sub: String = "+%d XP • Forages River Worms, Meadow Crickets & Honeyed Grubs (%d–%d pulls) • Respawn %ds" % [int(nd["xp"]), int(nd["min_yield"]), int(nd["max_yield"]), int(round(float(nd["respawn_s"])))] if bool(nd.get("is_bug_log", false)) else "+%d XP • Yields %d–%d • Respawn %ds" % [int(nd["xp"]), int(nd["min_yield"]), int(nd["max_yield"]), int(round(float(nd["respawn_s"])))]
+				var sub: String = "+%d XP • Bare-handed (no tool needed) — River Worms, Meadow Crickets & Honeyed Grubs (%d–%d pulls) • Respawn %ds" % [int(nd["xp"]), int(nd["min_yield"]), int(nd["max_yield"]), int(round(float(nd["respawn_s"])))] if bool(nd.get("is_bug_log", false)) else "+%d XP • Yields %d–%d • Respawn %ds" % [int(nd["xp"]), int(nd["min_yield"]), int(nd["max_yield"]), int(round(float(nd["respawn_s"])))]
 				_add_skill_guide_row(list_box, int(nd["min_level"]), cur_lvl, GameState.get_item_icon(icon_k), str(nd["name"]), sub)
 		else:
 			for sc: Dictionary in GameState.HARVESTING_SICKLE_TIERS:

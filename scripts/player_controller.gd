@@ -337,7 +337,7 @@ func set_chop_swing_phase(swing_t: float) -> void:
 	if _hero_model != null and _hero_model.has_method("set_chop_swing_phase"):
 		_hero_model.set_chop_swing_phase(swing_t)
 
-func set_harvesting_stance(active: bool, face_node_pos: Vector3 = Vector3.ZERO, is_tree: bool = false) -> void:
+func set_harvesting_stance(active: bool, face_node_pos: Vector3 = Vector3.ZERO, is_tree: bool = false, bare_handed: bool = false) -> void:
 	is_harvesting = active
 	if active:
 		is_cooking = false
@@ -356,9 +356,9 @@ func set_harvesting_stance(active: bool, face_node_pos: Vector3 = Vector3.ZERO, 
 				_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
 	if _hero_model != null:
 		if _hero_model.has_method("set_active_tool_kind"):
-			_hero_model.set_active_tool_kind(GameState.get_active_tool_kind())
+			_hero_model.set_active_tool_kind("" if (active and bare_handed) else GameState.get_active_tool_kind())
 		if _hero_model.has_method("set_active_sickle_id"):
-			_hero_model.set_active_sickle_id(GameState.active_tool_id)
+			_hero_model.set_active_sickle_id("" if (active and bare_handed) else GameState.active_tool_id)
 		if _hero_model.has_method("set_harvesting_pose"):
 			_hero_model.set_harvesting_pose(is_harvesting, face_node_pos, 0.0, is_tree)
 		_hero_model.set_locomotion(0.0, false, false)
@@ -1574,6 +1574,8 @@ func _find_screen_clicked_harvest_node(screen_pos: Vector2) -> Dictionary:
 	var best_score := 99999.0
 	for item in interactables:
 		if str(item.get("kind", "")) != "harvest_node":
+			continue
+		if not bool(item.get("active", true)):
 			continue
 		var pos_xz: Vector2 = item["pos_xz"]
 		var py: float = float(item.get("pos_y", 0.0))

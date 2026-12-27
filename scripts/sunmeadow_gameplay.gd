@@ -4014,11 +4014,15 @@ func _on_world_state_changed() -> void:
 		hud.stop_fishing()
 	if not _active_chop_tree_id.is_empty() and not GameState.is_woodcutting_axe_equipped():
 		_stop_woodcutting()
-	if not _active_harvest_node_id.is_empty() and not GameState.is_harvesting_sickle_equipped():
-		_stop_harvesting()
+	if not _active_harvest_node_id.is_empty():
+		var active_hn: Dictionary = _harvest_nodes.get(_active_harvest_node_id, {})
+		var active_is_bug_log := bool((active_hn.get("def", {}) as Dictionary).get("is_bug_log", false))
+		if not active_is_bug_log and not GameState.is_harvesting_sickle_equipped():
+			_stop_harvesting()
 	if not _active_mining_spot_id.is_empty() and not GameState.is_mining_pickaxe_equipped():
 		_stop_mining()
 	_sync_barnaby_quest_marker()
+	_sync_hollow_log_interactables()
 
 func _sync_barnaby_quest_marker() -> void:
 	if _barnaby_holder == null or not is_instance_valid(_barnaby_holder):
@@ -8293,18 +8297,33 @@ func _register_existing_hollow_logs() -> void:
 		_register_harvest_node("hollow_log_%02d" % log_idx, holder, sp, null, "fallen_hollow_log", null, stand_xz)
 		log_idx += 1
 
+func _is_hollow_log_unlocked() -> bool:
+	var h_skill: Dictionary = GameState.skills.get("harvesting", {})
+	var req_lvl := int((GameState.HARVEST_NODE_DB.get("fallen_hollow_log", {}) as Dictionary).get("min_level", 5))
+	return bool(h_skill.get("unlocked", false)) and int(h_skill.get("level", 1)) >= req_lvl
+
+func _sync_hollow_log_interactables() -> void:
+	var unlocked := _is_hollow_log_unlocked()
+	for hn in _harvest_nodes.values():
+		var def: Dictionary = hn.get("def", {})
+		if bool(def.get("is_bug_log", false)):
+			var inter: Dictionary = hn.get("interactable", {})
+			inter["active"] = unlocked
+
 func _register_harvest_node(node_id: String, holder: Node3D, sp: Sprite3D, dep_sp: Sprite3D, species_id: String, glow_light: OmniLight3D, custom_walk_xz: Vector2 = Vector2(99999.0, 99999.0)) -> void:
 	var def: Dictionary = GameState.HARVEST_NODE_DB[species_id]
 	var pos_xz := Vector2(holder.position.x, holder.position.z)
 	var is_tree := bool(def.get("is_tree", false))
 	var is_bug_log := bool(def.get("is_bug_log", false))
 	var walk_target := custom_walk_xz if custom_walk_xz.x < 90000.0 else (pos_xz + Vector2(0.0, 1.45 if is_tree else 1.15))
-	var verb := "Forage" if is_bug_log else "Harvest"
+	var verb := "Search" if is_bug_log else "Harvest"
 	var inter_dict: Dictionary = {
 		"kind": "harvest_node",
 		"id": node_id,
 		"species_id": species_id,
 		"is_tree": is_tree,
+		"is_bug_log": is_bug_log,
+		"active": _is_hollow_log_unlocked() if is_bug_log else true,
 		"world_h": float(def.get("world_h", 1.25)),
 		"is_depleted": false,
 		"label": "%s %s (Lv.%d)" % [verb, str(def["name"]), int(def["min_level"])],
@@ -8347,20 +8366,26 @@ func _start_harvesting_node(node_id: String) -> void:
 			hud.show_overhead_note("%s (%s)" % [wait_lbl, _fmt_respawn_duration(rem)], Color(0.86, 0.92, 0.72))
 		return
 
-	if not GameState.has_any_harvesting_sickle():
-		hud.show_toast("You don't have a Harvesting Sickle yet! Visit Herbalist Fern inside Herbalist Fern's Cottage in Sunmeadow Village to learn Harvesting.")
-		return
-
-	var h_lvl := int(GameState.skills["harvesting"]["level"])
-	var req_lvl := int(def["min_level"])
-	if h_lvl < req_lvl:
-		hud.show_toast("%s requires Harvesting Lv.%d (currently Lv.%d) — gather lower-tier plants first!" % [str(def["name"]), req_lvl, h_lvl])
-		return
-
-	if not GameState.is_harvesting_sickle_equipped():
-		if GameState.auto_equip_belt_tool_for_kind("harvesting_sickle").is_empty():
-			hud.show_toast("Equip a Forager's Sickle first! Assign one to your Tool Belt [3] or Bag -> Tools.")
+	var is_bug_log := bool(def.get("is_bug_log", false))
+	if is_bug_log:
+		# Fallen logs are purely inert scenery until Harvesting Lv.5 unlocks bare-handed bug foraging (no sickle needed!).
+		if not _is_hollow_log_unlocked():
 			return
+	else:
+		if not GameState.has_any_harvesting_sickle():
+			hud.show_toast("You don't have a Harvesting Sickle yet! Visit Herbalist Fern inside Herbalist Fern's Cottage in Sunmeadow Village to learn Harvesting.")
+			return
+
+		var h_lvl := int(GameState.skills["harvesting"]["level"])
+		var req_lvl := int(def["min_level"])
+		if h_lvl < req_lvl:
+			hud.show_toast("%s requires Harvesting Lv.%d (currently Lv.%d) — gather lower-tier plants first!" % [str(def["name"]), req_lvl, h_lvl])
+			return
+
+		if not GameState.is_harvesting_sickle_equipped():
+			if GameState.auto_equip_belt_tool_for_kind("harvesting_sickle").is_empty():
+				hud.show_toast("Equip a Forager's Sickle first! Assign one to your Tool Belt [3] or Bag -> Tools.")
+				return
 
 	if _player_fish_active:
 		hud.stop_fishing()
@@ -8384,11 +8409,11 @@ func _start_harvesting_node(node_id: String) -> void:
 	var pos_xz: Vector2 = hn["pos_xz"]
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
 	var is_tree_node := bool(def.get("is_tree", false))
-	player.set_harvesting_stance(true, Vector3(pos_xz.x, gy + (1.05 if is_tree_node else 0.85), pos_xz.y), is_tree_node)
+	player.set_harvesting_stance(true, Vector3(pos_xz.x, gy + (1.05 if is_tree_node else 0.85), pos_xz.y), is_tree_node, is_bug_log)
 
-	var sickle := GameState.get_equipped_harvesting_sickle()
+	var tool_lbl := "Bare Hands" if is_bug_log else str(GameState.get_equipped_harvesting_sickle().get("name", "Forager's Sickle"))
 	if hud.has_method("set_harvesting_dock"):
-		hud.set_harvesting_dock(true, str(def["name"]), str(sickle.get("name", "Forager's Sickle")), 0.0, int(hn["yields_left"]), _harvest_session_items, str(def["id"]))
+		hud.set_harvesting_dock(true, str(def["name"]), tool_lbl, 0.0, int(hn["yields_left"]), _harvest_session_items, str(def["id"]))
 
 func _stop_harvesting(toast_msg: String = "") -> void:
 	_active_harvest_node_id = ""
@@ -8419,12 +8444,13 @@ func _process_harvesting(delta: float) -> void:
 		_stop_harvesting()
 		return
 	var hn: Dictionary = _harvest_nodes[_active_harvest_node_id]
-	if bool(hn["depleted"]) or not player.is_harvesting or not GameState.is_harvesting_sickle_equipped():
+	var def: Dictionary = hn["def"]
+	var is_bug_log_active := bool(def.get("is_bug_log", false))
+	if bool(hn["depleted"]) or not player.is_harvesting or (not is_bug_log_active and not GameState.is_harvesting_sickle_equipped()):
 		_stop_harvesting()
 		return
 
-	var def: Dictionary = hn["def"]
-	var sickle := GameState.get_equipped_harvesting_sickle()
+	var sickle: Dictionary = {} if is_bug_log_active else GameState.get_equipped_harvesting_sickle()
 	var h_lvl := int(GameState.skills["harvesting"]["level"])
 
 	# Rhythmic OSRS-style sickle sweep roll cadence (1.00s .. 1.52s per sweep roll + Culinary Buffs!)
@@ -8493,7 +8519,8 @@ func _process_harvesting(delta: float) -> void:
 			_harvest_dry_swings += 1
 
 	if hud.has_method("set_harvesting_dock"):
-		hud.set_harvesting_dock(true, str(def["name"]), str(sickle.get("name", "Forager's Sickle")), clampf(_harvest_progress, 0.0, 1.0), int(hn["yields_left"]), _harvest_session_items, str(def["id"]))
+		var cur_tool_lbl := "Bare Hands" if is_bug_log_active else str(sickle.get("name", "Forager's Sickle"))
+		hud.set_harvesting_dock(true, str(def["name"]), cur_tool_lbl, clampf(_harvest_progress, 0.0, 1.0), int(hn["yields_left"]), _harvest_session_items, str(def["id"]))
 
 func _play_harvest_fx(hn: Dictionary) -> void:
 	var sp: Sprite3D = hn["sprite"]
