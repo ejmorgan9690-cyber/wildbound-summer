@@ -1159,8 +1159,19 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 		"sunmeadow_barn":
 			var img := _set_backdrop_image("res://assets/interiors/int-barn-1f.jpg")
 			_add_room_perimeter_uv(0.38, 0.41, 0.62, 0.85, 0.42, 0.58, 0.06)
-			# Depth-sorted open red double barn doors + front & middle stall walls/posts so ALL 4 cows stand 100% INSIDE their stalls!
-			_add_foreground_cutout(img, 0.35, 0.64, 0.65, 0.94, 0.88, 6)
+			# Depth-sorted open red double barn doors (beam + left/right door leaves ONLY — doorway center stays 100% open!) + stall walls/posts!
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.404, 0.634), Vector2(0.596, 0.634),
+				Vector2(0.596, 0.678), Vector2(0.404, 0.678),
+			], 0.88, 0.95)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.428, 0.675), Vector2(0.360, 0.728),
+				Vector2(0.352, 0.910), Vector2(0.432, 0.880),
+			], 0.88, 0.95)
+			_add_polygon_foreground_cutout(img, [
+				Vector2(0.572, 0.675), Vector2(0.640, 0.728),
+				Vector2(0.648, 0.910), Vector2(0.568, 0.880),
+			], 0.88, 0.95)
 			_add_foreground_cutout(img, 0.12, 0.675, 0.365, 0.89, 0.78, 6)
 			_add_foreground_cutout(img, 0.635, 0.675, 0.88, 0.89, 0.78, 6)
 			_add_foreground_cutout(img, 0.312, 0.505, 0.365, 0.725, 0.78, 4) # Front-left stall inner timber post
