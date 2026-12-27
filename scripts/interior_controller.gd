@@ -34,6 +34,7 @@ var _hearth_effects: Array[Dictionary] = []
 var _fountain_rings: Array[MeshInstance3D] = []
 var _home_desk_ring: MeshInstance3D = null
 var _interior_npcs: Dictionary = {}
+var _living_interior_npcs: Array[Dictionary] = []
 var _interior_animals: Array[Dictionary] = []
 var _garrick_marker_sprite: Sprite3D = null
 var _garrick_marker_base_y: float = 0.0
@@ -904,6 +905,7 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 	_fountain_rings.clear()
 	_home_desk_ring = null
 	_interior_npcs.clear()
+	_living_interior_npcs.clear()
 	_interior_animals.clear()
 	_npc_flash_timers.clear()
 	_wall_rects_xz.clear()
@@ -1034,7 +1036,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var talia_uv := Vector2(0.65, 0.625)
 			var talia_h := _place_npc_uv("talia", "res://assets/sprites/npc_hd2d/npc-baker-talia.png", talia_uv.x, talia_uv.y, 2.12)
 			_attach_interior_role_tag(talia_h, "Baker Talia", "Hearth Bakery", 2.12 * _room_char_scale + 0.36)
-			player.interactables.append({
+			var talia_inter := {
 				"kind": "shop", "is_npc": true, "fixed_walk": true, "npc_key": "talia",
 				"label": "Buy Fresh Pastries from Baker Talia",
 				"pos_xz": _uv_to_xz(talia_uv.x, talia_uv.y),
@@ -1043,7 +1045,13 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"click_radius": 2.2,
 				"shop_title": "Talia's Hearth Bakery",
 				"stock": ["sunberry_tart", "cooked_sunapple_pie", "cooked_sunberry_jam"],
-			})
+			}
+			player.interactables.append(talia_inter)
+			_register_living_interior_npc("talia", "res://assets/sprites/npc_hd2d/walk-baker-talia.png", [
+				{"uv": Vector2(0.650, 0.625), "face": "down", "wait_min": 3.4, "wait_max": 5.8},
+				{"uv": Vector2(0.555, 0.625), "face": "down", "wait_min": 3.2, "wait_max": 5.4},
+				{"uv": Vector2(0.745, 0.625), "face": "down", "wait_min": 3.4, "wait_max": 5.6},
+			], talia_inter, 1.32, true, 2.2)
 			return Vector2(0.50, 0.76)
 
 		"outfitter_shop":
@@ -1102,9 +1110,9 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			# Furniture colliders (trim coffee table slightly so front doorway mat walkway stays wide open!)
 			_add_wall_uv(0.26, 0.50, 0.37, 0.59)  # Living coffee table
 			_add_wall_uv(0.22, 0.56, 0.29, 0.65)  # Living green armchair
-			_add_wall_uv(0.62, 0.36, 0.72, 0.46)  # Kitchen dining table & chairs
+			_add_wall_uv(0.62, 0.385, 0.72, 0.46)  # Kitchen dining table & chairs (leaves clean floor path right along stove & counters!)
 			_add_wall_uv(0.51, 0.62, 0.61, 0.85)  # Downstairs patchwork bed & nightstand
-			_add_wall_uv(0.765, 0.34, 0.89, 0.755) # Ascending right oak staircase upper flight (foot of stairs in bedroom WIDE OPEN!)
+			_add_wall_uv(0.738, 0.34, 0.89, 0.755) # Ascending right oak staircase & upper railing (foot of stairs in bedroom WIDE OPEN!)
 			# True hollow-arch partition wall cutout at floor base v=0.690 so hero walks UNDER the wooden arch & between doorposts!
 			_add_archway_wall_cutout(img, 0.495, 0.490, 0.760, 0.692, 0.690, 0.625, 0.680, 0.534, 0.584)
 			_add_hearth_fire_uv(0.343, 0.402, 1.04, 1.60, "fireplace") # Living room hearth
@@ -1134,17 +1142,26 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			# Adopted Mom Clara & Adopted Dad Harlan (raised you and Kael together like brothers!)
 			var clara_uv := Vector2(0.565, 0.455)
 			_place_npc_uv("clara", "res://assets/sprites/npc_hd2d/npc-mom-clara.png", clara_uv.x, clara_uv.y, 2.04)
-			player.interactables.append({
+			var clara_inter := {
 				"kind": "mom_clara", "is_npc": true, "npc_key": "clara",
 				"label": "Talk with Mom (Clara)",
 				"pos_xz": _uv_to_xz(clara_uv.x, clara_uv.y),
 				"walk_xz": _uv_to_xz(0.565, 0.50),
 				"ring_xz": _uv_to_xz(clara_uv.x, clara_uv.y),
 				"click_radius": 1.65,
-			})
+			}
+			player.interactables.append(clara_inter)
+			_register_living_interior_npc("clara", "res://assets/sprites/npc_hd2d/walk-mom-clara.png", [
+				{"uv": Vector2(0.555, 0.425), "face": "up",    "wait_min": 3.4, "wait_max": 5.8}, # Kitchen sink & counter
+				{"uv": Vector2(0.696, 0.366), "face": "up",    "wait_min": 4.0, "wait_max": 6.6}, # Stirring stew pot right at hearth stove
+				{"uv": Vector2(0.582, 0.455), "face": "right", "wait_min": 2.8, "wait_max": 4.8}, # Checking dining table
+				{"uv": Vector2(0.495, 0.462), "face": "left",  "wait_min": 2.8, "wait_max": 4.6}, # Glancing into living room at Harlan
+				{"uv": Vector2(0.652, 0.486), "face": "down",  "wait_min": 2.6, "wait_max": 4.4}, # Looking toward bedroom hallway
+			], clara_inter, 1.38, false, 1.4)
+
 			var harlan_uv := Vector2(0.415, 0.465)
 			_place_npc_uv("harlan", "res://assets/sprites/npc_hd2d/npc-dad-harlan.png", harlan_uv.x, harlan_uv.y, 2.08)
-			player.interactables.append({
+			var harlan_inter := {
 				"kind": "resident", "is_npc": true, "npc_key": "harlan",
 				"label": "Talk with Dad (Harlan)",
 				"pos_xz": _uv_to_xz(harlan_uv.x, harlan_uv.y),
@@ -1156,7 +1173,15 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 					"Hard to believe both you and Kael are eighteen already, %s. Feels like only yesterday your parents asked Clara and me to watch over you while they chased that trail past the northern Waystones." % GameState.player_name,
 					"You've been a son to us every single day since — and Kael's got the best brother a guy could ask for. Take care of each other out there, and come home to rest in your room upstairs whenever you need!",
 				],
-			})
+			}
+			player.interactables.append(harlan_inter)
+			_register_living_interior_npc("harlan", "res://assets/sprites/npc_hd2d/walk-dad-harlan.png", [
+				{"uv": Vector2(0.365, 0.452), "face": "up",    "wait_min": 3.8, "wait_max": 6.4}, # Warming by living room fireplace
+				{"uv": Vector2(0.245, 0.455), "face": "up",    "wait_min": 3.4, "wait_max": 5.8}, # Browsing cottage bookshelf
+				{"uv": Vector2(0.208, 0.515), "face": "left",  "wait_min": 3.0, "wait_max": 5.2}, # Looking out west window
+				{"uv": Vector2(0.425, 0.568), "face": "left",  "wait_min": 2.8, "wait_max": 4.8}, # Standing by the warm rug
+				{"uv": Vector2(0.452, 0.462), "face": "right", "wait_min": 3.0, "wait_max": 5.0}, # Checking in toward Clara in kitchen
+			], harlan_inter, 1.36, false, 2.4)
 			player.interactables.append({
 				"kind": "parents_bed",
 				"label": "Clara & Harlan's Bed",
@@ -1200,14 +1225,22 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var martha_uv := Vector2(0.50, 0.51)
 			var martha_h := _place_npc_uv("martha", "res://assets/sprites/npc_hd2d/npc-barn-martha.png", martha_uv.x, martha_uv.y, 2.08)
 			_attach_interior_role_tag(martha_h, "Barn Keeper Martha", "Dairy & Eggs", 2.08 * _room_char_scale + 0.36)
-			player.interactables.append({
+			var martha_inter := {
 				"kind": "barn_martha", "is_npc": true, "npc_key": "martha",
 				"label": "Talk & Trade with Barn Keeper Martha (Dairy & Eggs)",
 				"pos_xz": _uv_to_xz(martha_uv.x, martha_uv.y),
 				"walk_xz": _uv_to_xz(0.50, 0.61),
 				"ring_xz": _uv_to_xz(martha_uv.x, martha_uv.y),
 				"click_radius": 1.65,
-			})
+			}
+			player.interactables.append(martha_inter)
+			_register_living_interior_npc("martha", "res://assets/sprites/npc_hd2d/walk-barn-martha.png", [
+				{"uv": Vector2(0.455, 0.495), "face": "left",  "wait_min": 3.4, "wait_max": 5.8}, # Checking Daisy's stall
+				{"uv": Vector2(0.545, 0.515), "face": "right", "wait_min": 3.4, "wait_max": 5.8}, # Checking Clover's stall
+				{"uv": Vector2(0.455, 0.615), "face": "left",  "wait_min": 3.2, "wait_max": 5.4}, # Checking Buttercup's stall
+				{"uv": Vector2(0.545, 0.625), "face": "right", "wait_min": 3.2, "wait_max": 5.4}, # Checking Maple's stall
+				{"uv": Vector2(0.500, 0.455), "face": "up",    "wait_min": 3.0, "wait_max": 5.0}, # Inspecting milk barrels
+			], martha_inter, 1.38, false, 1.9)
 			return Vector2(0.50, 0.66)
 
 		"rowan_cottage":
@@ -1241,7 +1274,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			# Apprentice Leo — friendly village acquaintance hanging out at home (no shop yet; reserved for future quest!)
 			var leo_uv := Vector2(0.44, 0.56)
 			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png", leo_uv.x, leo_uv.y, 2.02)
-			player.interactables.append({
+			var leo_inter := {
 				"kind": "resident", "is_npc": true, "npc_key": "host",
 				"label": "Talk with Leo",
 				"pos_xz": _uv_to_xz(leo_uv.x, leo_uv.y),
@@ -1253,7 +1286,14 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 					"Hey, %s! Good to see you drop by — I'm just tinkering with a few sketches at the workbench today." % GameState.player_name,
 					"Whenever you're out exploring Sunmeadow or the northern trails, swing back in and tell me what you find!",
 				],
-			})
+			}
+			player.interactables.append(leo_inter)
+			_register_living_interior_npc("host", "res://assets/sprites/npc_hd2d/walk-apprentice-leo.png", [
+				{"uv": Vector2(0.485, 0.535), "face": "up",    "wait_min": 3.4, "wait_max": 5.8}, # Fireplace hearth
+				{"uv": Vector2(0.555, 0.628), "face": "right", "wait_min": 3.8, "wait_max": 6.4}, # Craftsman desk sketches
+				{"uv": Vector2(0.355, 0.605), "face": "left",  "wait_min": 3.0, "wait_max": 5.2}, # Bookshelf & armchair
+				{"uv": Vector2(0.455, 0.610), "face": "down",  "wait_min": 2.8, "wait_max": 4.8}, # Center floorboards
+			], leo_inter, 1.44, false, 1.8)
 			return Vector2(0.50, 0.67)
 
 		"orin_cottage":
@@ -1285,14 +1325,21 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var orin_uv := Vector2(0.45, 0.57)
 			var orin_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-keeper-orin.png", orin_uv.x, orin_uv.y, 2.02)
 			_setup_orin_head_marker(orin_holder, 2.02 * _room_char_scale)
-			player.interactables.append({
+			var orin_inter := {
 				"kind": "keeper_orin", "is_npc": true, "npc_key": "host",
 				"label": "Talk with Keeper Orin (Book Collector)",
 				"pos_xz": _uv_to_xz(orin_uv.x, orin_uv.y),
 				"walk_xz": _uv_to_xz(0.45, 0.66),
 				"ring_xz": _uv_to_xz(orin_uv.x, orin_uv.y),
 				"click_radius": 1.6,
-			})
+			}
+			player.interactables.append(orin_inter)
+			_register_living_interior_npc("host", "res://assets/sprites/npc_hd2d/walk-keeper-orin.png", [
+				{"uv": Vector2(0.245, 0.565), "face": "left", "wait_min": 4.2, "wait_max": 6.8}, # Inspecting tall library bookcase
+				{"uv": Vector2(0.485, 0.535), "face": "up",   "wait_min": 3.5, "wait_max": 5.8}, # Warming by hearth
+				{"uv": Vector2(0.618, 0.555), "face": "up",   "wait_min": 4.0, "wait_max": 6.6}, # Celestial globe study desk
+				{"uv": Vector2(0.445, 0.615), "face": "down", "wait_min": 2.8, "wait_max": 4.8}, # Center study rug
+			], orin_inter, 1.32, false, 1.9)
 			player.interactables.append({
 				"kind": "orin_bookcase",
 				"label": "Browse Keeper Orin's Bookcase (2 Books)",
@@ -1335,14 +1382,21 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var maren_uv := Vector2(0.545, 0.55)
 			var maren_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-grandma-maren.png", maren_uv.x, maren_uv.y, 2.04)
 			_setup_maren_head_marker(maren_holder, 2.04 * _room_char_scale)
-			player.interactables.append({
+			var maren_inter := {
 				"kind": "grandma_maren", "is_npc": true, "npc_key": "host",
 				"label": "Talk with Grandma Maren (Cooking Mentor)",
 				"pos_xz": _uv_to_xz(maren_uv.x, maren_uv.y),
 				"walk_xz": _uv_to_xz(0.545, 0.64),
 				"ring_xz": _uv_to_xz(maren_uv.x, maren_uv.y),
 				"click_radius": 1.7,
-			})
+			}
+			player.interactables.append(maren_inter)
+			_register_living_interior_npc("host", "res://assets/sprites/npc_hd2d/walk-grandma-maren.png", [
+				{"uv": Vector2(0.575, 0.515), "face": "up",    "wait_min": 4.0, "wait_max": 6.6}, # Tending hearth cookstove
+				{"uv": Vector2(0.455, 0.575), "face": "up",    "wait_min": 3.4, "wait_max": 5.8}, # Cozy cottage fireplace
+				{"uv": Vector2(0.525, 0.525), "face": "up",    "wait_min": 3.2, "wait_max": 5.4}, # Kitchen prep counter
+				{"uv": Vector2(0.545, 0.618), "face": "right", "wait_min": 3.0, "wait_max": 5.0}, # Setting dining table
+			], maren_inter, 1.24, false, 2.0)
 			# Grandma Maren's Glowing Hearth Cookstove (interactable indoor cooking station with +12% burn protection!)
 			player.interactables.append({
 				"kind": "maren_stove",
@@ -1377,7 +1431,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var pip_h := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", pip_uv.x, pip_uv.y, 2.08)
 			_attach_interior_role_tag(pip_h, "Miller Pip", "Flour & Grains", 2.08 * _room_char_scale + 0.36)
 			_setup_pip_head_marker(pip_h, 2.08 * _room_char_scale)
-			player.interactables.append({
+			var pip_inter := {
 				"kind": "miller_pip", "is_npc": true, "npc_key": "host",
 				"label": "Talk & Trade with Miller Pip",
 				"pos_xz": _uv_to_xz(pip_uv.x, pip_uv.y),
@@ -1386,7 +1440,14 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"click_radius": 1.8,
 				"shop_title": "Miller Pip's Mill & Pantry",
 				"stock": ["golden_wheat", "wheat_flour", "wild_oats", "fresh_butter", "wildflower_honey", "hearth_spices"],
-			})
+			}
+			player.interactables.append(pip_inter)
+			_register_living_interior_npc("host", "res://assets/sprites/npc_hd2d/walk-herbalist-bram.png", [
+				{"uv": Vector2(0.405, 0.545), "face": "up",    "wait_min": 3.8, "wait_max": 6.2}, # Flour sacks & kneading table
+				{"uv": Vector2(0.515, 0.535), "face": "up",    "wait_min": 3.4, "wait_max": 5.6}, # Fireplace hearth
+				{"uv": Vector2(0.575, 0.595), "face": "right", "wait_min": 3.0, "wait_max": 5.2}, # Checkered dining table
+				{"uv": Vector2(0.465, 0.625), "face": "down",  "wait_min": 2.8, "wait_max": 4.8}, # Center floorboards
+			], pip_inter, 1.38, false, 1.9)
 			return Vector2(0.50, 0.67)
 
 		"garrick_cabin":
@@ -1426,7 +1487,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 					"Good to see you back by the fire, %s! That hearth's been roaring warm ever since you brought in that birch." % GameState.player_name,
 					"Keep swinging out in Willowmist and Whispering Timberland — once you've got a steadier hand, those sturdy Oaks and riverbank Silver Willows yield the finest timber around!",
 				]
-			player.interactables.append({
+			var garrick_inter := {
 				"kind": "garrick_host" if wc_stage >= 5 else "resident",
 				"is_npc": true, "has_4dir": true, "npc_key": "host",
 				"label": "Talk with Old Garrick",
@@ -1436,7 +1497,13 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"click_radius": 1.65,
 				"speaker": "Old Garrick", "portrait": "res://assets/sprites/npc_hd2d/npc-old-garrick.png",
 				"lines": g_lines,
-			})
+			}
+			player.interactables.append(garrick_inter)
+			_register_living_interior_npc("host", "", [
+				{"uv": Vector2(0.535, 0.560), "face": "up",    "wait_min": 4.2, "wait_max": 7.0}, # Warming by hearth
+				{"uv": Vector2(0.665, 0.595), "face": "right", "wait_min": 3.8, "wait_max": 6.4}, # Carpenter's workbench
+				{"uv": Vector2(0.555, 0.635), "face": "down",  "wait_min": 3.2, "wait_max": 5.4}, # Center cabin rug
+			], garrick_inter, 1.18, false, 2.4)
 			return Vector2(0.50, 0.72)
 
 		_:
@@ -1485,14 +1552,21 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var fern_uv := Vector2(0.60, 0.58)
 			var fern_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", fern_uv.x, fern_uv.y, 2.08)
 			_setup_fern_head_marker(fern_holder, 2.08 * _room_char_scale)
-			player.interactables.append({
+			var fern_inter := {
 				"kind": "herbalist_fern", "is_npc": true, "npc_key": "host",
 				"label": "Talk with Herbalist Fern (Harvesting Mentor)",
 				"pos_xz": _uv_to_xz(fern_uv.x, fern_uv.y),
 				"walk_xz": _uv_to_xz(0.60, 0.67),
 				"ring_xz": _uv_to_xz(fern_uv.x, fern_uv.y),
 				"click_radius": 1.65,
-			})
+			}
+			player.interactables.append(fern_inter)
+			_register_living_interior_npc("host", "res://assets/sprites/npc_hd2d/walk-herbalist-fern.png", [
+				{"uv": Vector2(0.615, 0.468), "face": "up",   "wait_min": 3.8, "wait_max": 6.2}, # Herbalist stove & drying herbs
+				{"uv": Vector2(0.395, 0.468), "face": "up",   "wait_min": 3.6, "wait_max": 6.0}, # Parlor fireplace
+				{"uv": Vector2(0.615, 0.605), "face": "down", "wait_min": 3.0, "wait_max": 5.2}, # Cottage foyer
+				{"uv": Vector2(0.672, 0.542), "face": "up",   "wait_min": 3.0, "wait_max": 5.0}, # Beside dining table
+			], fern_inter, 1.38, false, 1.8)
 			return Vector2(0.615, 0.76)
 
 func _build_second_floor_diorama(int_id: String) -> Vector2:
@@ -2824,10 +2898,32 @@ func _face_interior_npc_toward_player(npc_id: String) -> void:
 		return
 	var dx := player.global_position.x - n_node.position.x
 	var dz := player.global_position.z - n_node.position.z
-	var scaled_h: float = float(n_node.get_meta("scaled_h", 2.10 * _room_char_scale))
-	var tex_down: Texture2D = n_node.get_meta("dir_tex_down", null)
-	var tex_right: Texture2D = n_node.get_meta("dir_tex_right", null)
-	var tex_up: Texture2D = n_node.get_meta("dir_tex_up", null)
+	var scaled_h: float = float(n_node.get_meta("scaled_h", 2.10 * _room_char_scale)) if n_node.has_meta("scaled_h") else 2.10 * _room_char_scale
+	var tex_down: Texture2D = n_node.get_meta("dir_tex_down") if n_node.has_meta("dir_tex_down") else null
+	var tex_right: Texture2D = n_node.get_meta("dir_tex_right") if n_node.has_meta("dir_tex_right") else null
+	var tex_up: Texture2D = n_node.get_meta("dir_tex_up") if n_node.has_meta("dir_tex_up") else null
+	var walk_tex: Texture2D = n_node.get_meta("walk_tex") if n_node.has_meta("walk_tex") else null
+
+	# Pause any active living indoor stroll for this NPC so they stay put & listen attentively!
+	for ag in _living_interior_npcs:
+		if ag.get("node", null) == n_node:
+			ag["pause_timer"] = maxf(float(ag.get("pause_timer", 0.0)), 4.5)
+			ag["state"] = "idle"
+			ag["path"] = [] as Array[Vector3]
+
+	# True 4-directional mutual face-to-face turning using walk sheet neutral frames OR directional portraits!
+	if walk_tex != null:
+		var want_dir := "down"
+		if absf(dx) > absf(dz) * 0.78:
+			want_dir = "right" if dx >= 0.0 else "left"
+		elif dz < -0.22:
+			want_dir = "up"
+		_apply_interior_npc_idle_dir(n_node, sp, want_dir)
+		for ag2 in _living_interior_npcs:
+			if ag2.get("node", null) == n_node:
+				ag2["dir4"] = want_dir
+		player.face_toward_xz(Vector2(n_node.position.x, n_node.position.z))
+		return
 
 	# True 4-directional mutual face-to-face turning whenever directional sprites exist!
 	var chosen_tex: Texture2D = tex_down
@@ -2846,6 +2942,7 @@ func _face_interior_npc_toward_player(npc_id: String) -> void:
 		flip_x = false
 
 	if chosen_tex != null:
+		sp.region_enabled = false
 		sp.texture = chosen_tex
 		sp.pixel_size = scaled_h / maxf(1.0, float(chosen_tex.get_height()))
 		sp.offset = Vector2(-float(chosen_tex.get_width()) * 0.5, 0.0)
@@ -3042,8 +3139,246 @@ func _animate_kael_exit_guildhall() -> void:
 		hud.show_toast("Kael headed outside to train his new Wildkin! Train in the tall grass, then head north to Whispering Timberland to warn Trailwarden Bram.")
 	)
 
+func _register_living_interior_npc(npc_key: String, walk_sheet_path: String, stops: Array[Dictionary], interactable_ref: Dictionary, speed: float = 1.38, direct_move: bool = false, initial_wait: float = 1.8) -> void:
+	var holder: Node3D = _interior_npcs.get(npc_key, null)
+	if holder == null or stops.size() < 2:
+		return
+	var sp := holder.get_node_or_null("Sprite") as Sprite3D
+	if sp == null:
+		return
+	var wtex: Texture2D = null
+	if not walk_sheet_path.is_empty():
+		wtex = GameState.load_crisp_tex(walk_sheet_path)
+		if wtex != null:
+			holder.set_meta("walk_tex", wtex)
+	var stop_world: Array[Dictionary] = []
+	for st in stops:
+		var uv: Vector2 = st["uv"]
+		stop_world.append({
+			"world": _uv_to_world(uv.x, uv.y),
+			"face": str(st.get("face", "down")),
+			"wait_min": float(st.get("wait_min", 3.0)),
+			"wait_max": float(st.get("wait_max", 5.5)),
+		})
+	_living_interior_npcs.append({
+		"key": npc_key,
+		"node": holder,
+		"sprite": sp,
+		"walk_tex": wtex,
+		"scaled_h": float(holder.get_meta("scaled_h", 2.05 * _room_char_scale)),
+		"stops": stop_world,
+		"stop_idx": 0,
+		"state": "idle",
+		"timer": initial_wait,
+		"pause_timer": 0.0,
+		"path": [] as Array[Vector3],
+		"walk_phase": 0.0,
+		"dir4": "down",
+		"speed": speed,
+		"direct_move": direct_move,
+		"interactable": interactable_ref,
+		"phase": randf() * TAU,
+	})
+
+func _apply_interior_npc_idle_dir(holder: Node3D, sp: Sprite3D, dir4: String) -> void:
+	if holder == null or sp == null:
+		return
+	var scaled_h: float = float(holder.get_meta("scaled_h")) if holder.has_meta("scaled_h") else 2.05 * _room_char_scale
+	var wtex: Texture2D = holder.get_meta("walk_tex") if holder.has_meta("walk_tex") else null
+	var tex_down: Texture2D = holder.get_meta("dir_tex_down") if holder.has_meta("dir_tex_down") else null
+	sp.position.y = -0.02
+	sp.rotation_degrees.y = 0.0
+	sp.rotation_degrees.z = 0.0
+	if dir4 == "down" and tex_down != null:
+		sp.region_enabled = false
+		sp.texture = tex_down
+		sp.pixel_size = scaled_h / maxf(1.0, float(tex_down.get_height()))
+		sp.offset = Vector2(-float(tex_down.get_width()) * 0.5, 0.0)
+		sp.flip_h = false
+		var cm0 := sp.material_override as ShaderMaterial
+		if cm0 != null:
+			cm0.set_shader_parameter("sprite_tex", tex_down)
+		return
+	if wtex != null:
+		_set_npc_sheet_frame(sp, wtex, dir4, 1, scaled_h)
+		return
+	var tex_right: Texture2D = holder.get_meta("dir_tex_right") if holder.has_meta("dir_tex_right") else null
+	var tex_up: Texture2D = holder.get_meta("dir_tex_up") if holder.has_meta("dir_tex_up") else null
+	var chosen: Texture2D = tex_down
+	var fl := false
+	if dir4 == "right" and tex_right != null:
+		chosen = tex_right; fl = false
+	elif dir4 == "left" and tex_right != null:
+		chosen = tex_right; fl = true
+	elif dir4 == "up" and tex_up != null:
+		chosen = tex_up; fl = false
+	if chosen != null:
+		sp.region_enabled = false
+		sp.texture = chosen
+		sp.pixel_size = scaled_h / maxf(1.0, float(chosen.get_height()))
+		sp.offset = Vector2(-float(chosen.get_width()) * 0.5, 0.0)
+		sp.flip_h = fl
+		var cm1 := sp.material_override as ShaderMaterial
+		if cm1 != null:
+			cm1.set_shader_parameter("sprite_tex", chosen)
+
+func _pick_interior_npc_walk_xz(npc_xz: Vector2) -> Vector2:
+	var p_xz := Vector2(player.global_position.x, player.global_position.z) if player != null else npc_xz + Vector2(0.0, 1.2)
+	var offsets: Array[Vector2] = [Vector2(0.0, 1.22), Vector2(-1.22, 0.0), Vector2(1.22, 0.0), Vector2(0.0, -1.22)]
+	var best_pt := npc_xz + Vector2(0.0, 1.15)
+	var best_score := 99999.0
+	for off in offsets:
+		var cand: Vector2 = npc_xz + off
+		var blocked := false
+		for wr in _wall_rects_xz:
+			if wr.grow(0.32).has_point(cand):
+				blocked = true
+				break
+		if not blocked:
+			var d: float = cand.distance_to(p_xz)
+			if d < best_score:
+				best_score = d
+				best_pt = cand
+	return best_pt
+
+func _update_living_interior_npcs(delta: float, t: float) -> void:
+	if _living_interior_npcs.is_empty():
+		return
+	var ui_busy: bool = (hud != null and (bool(hud._any_modal_open) or (hud._dialogue_box != null and bool(hud._dialogue_box.visible)))) or AudioManager.cutscene_active
+	var pend_key := ""
+	if player != null and is_instance_valid(player):
+		var pi_v: Variant = player.get("_pending_interact")
+		if pi_v is Dictionary:
+			pend_key = str((pi_v as Dictionary).get("npc_key", ""))
+
+	for ag in _living_interior_npcs:
+		var holder: Node3D = ag.get("node", null)
+		var sp: Sprite3D = ag.get("sprite", null)
+		if holder == null or sp == null or not is_instance_valid(holder) or not is_instance_valid(sp):
+			continue
+		var nkey := str(ag["key"])
+		var ph := float(ag["phase"])
+		var wtex: Texture2D = ag.get("walk_tex", null)
+		var scaled_h: float = float(ag["scaled_h"])
+		var inter: Dictionary = ag.get("interactable", {})
+
+		# Subtle organic breathing whether standing or pausing!
+		var breath := sin(t * 2.0 + ph) * 0.008
+		sp.scale = Vector3(1.0 - breath * 0.3, 1.0 + breath, 1.0)
+
+		var p_pause := float(ag["pause_timer"])
+		if p_pause > 0.0:
+			ag["pause_timer"] = maxf(0.0, p_pause - delta)
+
+		var p_dist := 99.0
+		if player != null and is_instance_valid(player):
+			p_dist = Vector2(holder.position.x, holder.position.z).distance_to(Vector2(player.global_position.x, player.global_position.z))
+		var should_hold: bool = ui_busy or (float(ag["pause_timer"]) > 0.0) or (not pend_key.is_empty() and pend_key == nkey)
+		if not should_hold and p_dist < 1.25 and not bool(ag["direct_move"]):
+			should_hold = true
+
+		if should_hold:
+			if str(ag["state"]) == "walk":
+				ag["state"] = "idle"
+				ag["path"] = [] as Array[Vector3]
+				ag["timer"] = maxf(float(ag["timer"]), 1.4)
+				_apply_interior_npc_idle_dir(holder, sp, str(ag["dir4"]))
+			continue
+
+		if str(ag["state"]) == "idle":
+			ag["timer"] = float(ag["timer"]) - delta
+			if float(ag["timer"]) <= 0.0:
+				var stops: Array = ag["stops"]
+				var cur_i := int(ag["stop_idx"])
+				var nxt_i := (cur_i + 1 + (randi() % maxi(1, stops.size() - 1))) % stops.size()
+				if nxt_i == cur_i:
+					nxt_i = (cur_i + 1) % stops.size()
+				var dst_w: Vector3 = stops[nxt_i]["world"]
+				var path_pts: Array[Vector3] = []
+				if bool(ag["direct_move"]) or _int_pathfinder == null:
+					path_pts = [dst_w]
+				else:
+					path_pts = _int_pathfinder.find_path(holder.position, dst_w)
+				if path_pts.is_empty():
+					ag["timer"] = 2.0
+				else:
+					ag["stop_idx"] = nxt_i
+					ag["path"] = path_pts
+					ag["state"] = "walk"
+					ag["walk_phase"] = 0.0
+		else:
+			var path_pts: Array = ag["path"]
+			if path_pts.is_empty():
+				var st_done: Dictionary = ag["stops"][int(ag["stop_idx"])]
+				ag["state"] = "idle"
+				ag["dir4"] = str(st_done.get("face", "down"))
+				ag["timer"] = randf_range(float(st_done["wait_min"]), float(st_done["wait_max"]))
+				_apply_interior_npc_idle_dir(holder, sp, str(ag["dir4"]))
+				continue
+
+			var wp: Vector3 = path_pts[0]
+			var to_wp := Vector2(wp.x - holder.position.x, wp.z - holder.position.z)
+			var dist := to_wp.length()
+			var spd := float(ag["speed"])
+			var step := spd * delta
+
+			# Polite yield if another roaming indoor NPC (e.g. Harlan & Clara at kitchen archway) is directly ahead!
+			var blocked_by_peer := false
+			if dist > 0.05 and not bool(ag["direct_move"]):
+				var fwd := to_wp / dist
+				for other in _living_interior_npcs:
+					if other == ag:
+						continue
+					var onode: Node3D = other.get("node", null)
+					if onode == null or not is_instance_valid(onode):
+						continue
+					var rel := Vector2(onode.position.x - holder.position.x, onode.position.z - holder.position.z)
+					if rel.length() < 1.15 and rel.normalized().dot(fwd) > 0.45:
+						blocked_by_peer = true
+						break
+			if blocked_by_peer:
+				_apply_interior_npc_idle_dir(holder, sp, str(ag["dir4"]))
+				continue
+
+			if dist <= maxf(0.08, step):
+				holder.position = Vector3(wp.x, 0.0, wp.z)
+				path_pts.remove_at(0)
+				ag["path"] = path_pts
+				if path_pts.is_empty():
+					var st_arr: Dictionary = ag["stops"][int(ag["stop_idx"])]
+					ag["state"] = "idle"
+					ag["dir4"] = str(st_arr.get("face", "down"))
+					ag["timer"] = randf_range(float(st_arr["wait_min"]), float(st_arr["wait_max"]))
+					_apply_interior_npc_idle_dir(holder, sp, str(ag["dir4"]))
+			else:
+				var mv := (to_wp / dist) * step
+				holder.position = Vector3(holder.position.x + mv.x, 0.0, holder.position.z + mv.y)
+				var d4 := str(ag["dir4"])
+				if absf(mv.x) > absf(mv.y) * 1.15:
+					d4 = "right" if mv.x >= 0.0 else "left"
+				else:
+					d4 = "down" if mv.y >= 0.0 else "up"
+				ag["dir4"] = d4
+				ag["walk_phase"] = float(ag["walk_phase"]) + (step / 0.68) * 2.0
+				var frm := int(floor(float(ag["walk_phase"]))) % 4
+				if wtex != null:
+					_set_npc_sheet_frame(sp, wtex, d4, frm, scaled_h)
+					sp.position.y = -0.02 + absf(sin(float(ag["walk_phase"]) * PI * 0.5)) * 0.022
+				else:
+					_apply_interior_npc_idle_dir(holder, sp, d4)
+					sp.position.y = -0.02 + absf(sin(float(ag["walk_phase"]) * PI * 0.5)) * 0.032
+
+			# Keep click hitbox & approach spot synced smoothly to the NPC's live position!
+			if not inter.is_empty():
+				var live_xz := Vector2(holder.position.x, holder.position.z)
+				inter["pos_xz"] = live_xz
+				if not bool(inter.get("fixed_walk", false)):
+					inter["ring_xz"] = live_xz
+					inter["walk_xz"] = _pick_interior_npc_walk_xz(live_xz)
+
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
+	_update_living_interior_npcs(delta, t)
 
 	# Gently bob floating RPG quest markers (! / ?) overhead for Old Garrick, Herbalist Fern & Grandma Maren!
 	if _garrick_marker_sprite != null and is_instance_valid(_garrick_marker_sprite) and _garrick_marker_sprite.visible:
