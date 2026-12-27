@@ -5152,6 +5152,12 @@ func _on_hud_fishing_state_changed(is_active: bool, phase: String, on_target: bo
 func _on_hud_fishing_catch_visual(item_or_species_id: String, is_wildkin: bool, is_trophy: bool) -> void:
 	if player == null or not is_instance_valid(player):
 		return
+	# Each catch thins out the active fishing school (OSRS-style anti-AFK balance alongside the <3 min timer!)
+	if not _player_fish_spot_id.is_empty():
+		for sp in _dynamic_fish_spots:
+			if str(sp.get("id", "")) == _player_fish_spot_id and bool(sp.get("active", false)):
+				sp["time_left"] = maxf(0.0, float(sp.get("time_left", 0.0)) - randf_range(12.0, 20.0))
+				break
 	var start_w := _player_fish_water_pos + Vector3(0.0, 0.16, 0.0)
 	var end_w := player.global_position + Vector3(0.0, 1.15, 0.0)
 	var tex: Texture2D = null
@@ -5482,9 +5488,9 @@ func _init_dynamic_fishing_spots() -> void:
 	var initial_ids := ["fish_barnaby_reach", "fish_waystone_bend", "fish_waystone_e", "fish_east_creek"]
 	for sp in _dynamic_fish_spots:
 		var on := str(sp["id"]) in initial_ids
-		_set_fish_spot_active(sp, on, randf_range(300.0, 600.0))
+		_set_fish_spot_active(sp, on, randf_range(65.0, 175.0))
 
-func _set_fish_spot_active(sp: Dictionary, active: bool, duration_sec: float = 420.0) -> void:
+func _set_fish_spot_active(sp: Dictionary, active: bool, duration_sec: float = 120.0) -> void:
 	sp["active"] = active
 	sp["time_left"] = duration_sec if active else 0.0
 	(sp["interactable"] as Dictionary)["active"] = active
@@ -5537,7 +5543,7 @@ func _update_dynamic_fishing_spots(delta: float, t: float) -> void:
 			else:
 				sp["leap_cd"] = l_cd
 
-	# Maintain 3-5 active rippling spots organically across the river (each lasts 5-10 minutes!)
+	# Maintain 3-4 active rippling spots organically across the river (each lasts ~1-2.9 min max and thins on catches!)
 	if active_count < 4:
 		_fish_spot_respawn_cd -= delta
 		if _fish_spot_respawn_cd <= 0.0:
@@ -5547,8 +5553,8 @@ func _update_dynamic_fishing_spots(delta: float, t: float) -> void:
 					inactive.append(sp)
 			if not inactive.is_empty():
 				var pick: Dictionary = inactive[randi() % inactive.size()]
-				_set_fish_spot_active(pick, true, randf_range(300.0, 600.0))
-			_fish_spot_respawn_cd = randf_range(4.0, 10.0)
+				_set_fish_spot_active(pick, true, randf_range(65.0, 175.0))
+			_fish_spot_respawn_cd = randf_range(2.5, 6.5)
 
 func _spawn_fish_spot_leap(water_pos: Vector3) -> void:
 	# Only animate leaps within visible proximity of the player to stay ultra-lightweight!

@@ -1509,7 +1509,7 @@ func _spawn_r1_pond_fishing_spots() -> void:
 
 	var initial_ids := ["r1_pond_pier_tip", "r1_pond_north_cove", "r1_pond_south_reed"]
 	for sp in _dynamic_fish_spots:
-		_set_fish_spot_active(sp, str(sp["id"]) in initial_ids, randf_range(320.0, 580.0))
+		_set_fish_spot_active(sp, str(sp["id"]) in initial_ids, randf_range(65.0, 175.0))
 
 func _spawn_r1_tall_grass_glades() -> void:
 	var tex_lush := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass.png")
