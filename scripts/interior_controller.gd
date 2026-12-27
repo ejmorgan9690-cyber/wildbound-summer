@@ -1177,7 +1177,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"speaker": "Harlan (Dad)", "portrait": "res://assets/sprites/npc_hd2d/npc-dad-harlan.png",
 				"lines": [
 					"Hard to believe both you and Kael are eighteen already, %s. Feels like only yesterday your parents asked Clara and me to watch over you while they chased that trail past the northern Waystones." % GameState.player_name,
-					"You've been a son to us every single day since — and Kael's got the best brother a guy could ask for. You're always welcome back home anytime: your bed and your 50-slot storage chest upstairs are always here whenever you need a warm rest or a safe place to stash extra gear!",
+					"You've been a son to us every single day since — and Kael's got the best brother a guy could ask for. You're always welcome back home anytime: your bed and your storage chest upstairs are always here whenever you need a warm rest or a safe place to stash extra gear!",
 				],
 			}
 			player.interactables.append(harlan_inter)
@@ -1644,10 +1644,10 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			chest_anchor.name = "BedroomStorageChestAnchor"
 			chest_anchor.position = Vector3(chest_xz.x, 0.0, chest_xz.y)
 			_room_root.add_child(chest_anchor)
-			_attach_interior_role_tag(chest_anchor, "Storage Chest", "50-Slot Storage", 1.38)
+			_attach_interior_role_tag(chest_anchor, "Storage Chest", "Store Your Gear", 1.38)
 			player.interactables.append({
 				"kind": "storage_chest",
-				"label": "Open Your Bedroom Storage Chest (50 Slots)",
+				"label": "Open Your Bedroom Storage Chest",
 				"pos_xz": chest_xz,
 				"walk_xz": _uv_to_xz(0.255, 0.510),
 				"ring_xz": chest_xz,
@@ -2019,7 +2019,7 @@ func _on_interact(target: Dictionary) -> void:
 						"Oh, %s... look at you and Kael, both eighteen already. It breaks my heart a little seeing my two boys heading off on your own — I'd be lying if I said I wasn't a little scared for you." % GameState.player_name,
 						"When your parents left on that journey all those years ago and trusted Harlan and me to raise you alongside Kael, we promised we'd love you just like our own. And now you're both grown men ready for Solara.",
 						"Don't forget to head upstairs and check your study desk before you head out, sweetheart! Your parents left a sealed letter and a pouch of travel gold tucked inside the drawer for your eighteenth year.",
-						"And remember — you're always welcome home whenever you need! Your bed and your big 50-slot storage chest are right there in your room upstairs anytime your pack starts filling up.",
+						"And remember — you're always welcome home whenever you need! Your bed and your storage chest are right there in your room upstairs anytime your pack starts filling up.",
 					],
 					"res://assets/sprites/npc_hd2d/npc-mom-clara.png"
 				)
@@ -2028,7 +2028,7 @@ func _on_interact(target: Dictionary) -> void:
 					"Clara (Mom)",
 					[
 						"You've got your parents' sealed letter safe in your pack, %s — and that heirloom crystal you've carried all these years. I know they'd be so proud of the Wayfarer you're becoming." % GameState.player_name,
-						"Your bed and your 50-slot storage chest are always waiting upstairs whenever you need a warm rest or extra pack space!",
+						"Your bed and your storage chest are always waiting upstairs whenever you need a warm rest or a safe place to keep your things!",
 					],
 					"res://assets/sprites/npc_hd2d/npc-mom-clara.png"
 				)

@@ -4052,7 +4052,7 @@ func _spawn_village_npcs() -> void:
 			"shop_tag": "Wayfarer Galen\n[Bags & Tool Belts]",
 			"lines": [
 				"Welcome to my Outfitter Stall, %s! Every serious Wayfarer outgrows their starter pack sooner or later." % GameState.player_name,
-				"I stitch Quick Tool Belts (2 to 5 quick-draw slots so you never have to dig through your bag mid-gather!) and reinforced Travel Packs holding up to 110 unique item slots.",
+				"I stitch sturdy leather tool belts so you can keep your favorite tools right at your hip, along with reinforced travel packs roomy enough for the longest expeditions across Solara.",
 			],
 		},
 	]
