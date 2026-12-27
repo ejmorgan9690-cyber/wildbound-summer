@@ -6386,12 +6386,13 @@ func _process(delta: float) -> void:
 	_update_merchant_overhead_tags()
 	_update_barnaby_fishing_rig(t)
 	if _windmill_sails_pivot != null and is_instance_valid(_windmill_sails_pivot):
-		var windy := (GameState.weather == "rain" or GameState.weather == "heavy_rain")
-		var base_spd := 0.88 if windy else 0.44
+		var windy := (GameState.weather != "clear")
+		var base_spd := (1.05 if GameState.weather == "heavy_rain" else 0.72) if windy else 0.44
 		var gust := 1.0 + 0.18 * sin(t * 0.55) + 0.08 * sin(t * 1.37)
 		_windmill_sails_pivot.rotation.z -= base_spd * gust * delta
 		if _windmill_tower_sp != null and _windmill_sails_sp != null and is_instance_valid(_windmill_tower_sp) and is_instance_valid(_windmill_sails_sp):
-			_windmill_sails_sp.transparency = _windmill_tower_sp.transparency
+			_windmill_sails_sp.modulate.a = _windmill_tower_sp.modulate.a
+			_windmill_sails_sp.alpha_cut = _windmill_tower_sp.alpha_cut
 	if _barnaby_quest_marker != null and is_instance_valid(_barnaby_quest_marker) and _barnaby_quest_marker.visible:
 		_barnaby_quest_marker.position.y = _barnaby_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	_update_player_fishing_rig(t)

@@ -1335,13 +1335,6 @@ func _update_cook_prop_transform() -> void:
 		var lift_y := lerpf(0.76, 0.56, push_t)
 		_cook_prop_sprite.position = Vector3(sx * reach_x, lift_y, 0.05)
 		_cook_prop_sprite.rotation_degrees = Vector3(0.0, 0.0, sx * lerpf(-12.0, -28.0, push_t))
-	elif _cook_mode == "stove":
-		_cook_prop_sprite.texture = _cook_skillet_tex
-		var bob_s := sin(_cook_phase * 5.2) * 0.032
-		var tilt_s := sin(_cook_phase * 5.2 + 0.6) * 5.5
-		_cook_prop_sprite.flip_h = false
-		_cook_prop_sprite.position = Vector3(0.16, 1.04 + bob_s, -0.14)
-		_cook_prop_sprite.rotation_degrees = Vector3(0.0, 0.0, -4.0 + tilt_s)
 	else:
 		_cook_prop_sprite.texture = _cook_skillet_tex
 		var bob := sin(_cook_phase * 5.2) * 0.045
@@ -2305,8 +2298,8 @@ func _apply_frame() -> void:
 	if _sprite == null:
 		return
 
-	# Dedicated 2-Frame Kneeling Sheet for Petting & Outdoor Campfire Cooking / Stoking (indoor stove cooks standing upright!)
-	if (_is_petting or (_is_cooking and _cook_mode != "stove")) and _state != "Sit" and _preset_id == "hero-male-1":
+	# Dedicated 2-Frame Kneeling Sheet for Petting & Campfire / Hearth Stove Cooking & Stoking!
+	if (_is_petting or _is_cooking) and _state != "Sit" and _preset_id == "hero-male-1":
 		var pet_tex := _get_tex(TEX_PET_KNEEL)
 		if pet_tex != null:
 			var pf_idx := clampi(_chop_frame_idx, 0, 1)

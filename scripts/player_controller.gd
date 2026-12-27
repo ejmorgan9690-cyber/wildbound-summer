@@ -46,6 +46,9 @@ var is_chopping: bool = false
 var is_harvesting: bool = false
 var is_mining: bool = false
 var is_cooking: bool = false
+# Optional fixed spot for the Wildkin companion (e.g. sitting beside the hero while he cooks at an indoor stove)
+var follower_hold_active: bool = false
+var follower_hold_pos: Vector3 = Vector3.ZERO
 var _cook_fire_target: Vector3 = Vector3.ZERO
 var _cook_mode: String = "cook"
 var _cook_anim_phase: float = 0.0
@@ -2198,7 +2201,7 @@ func _physics_process(delta: float) -> void:
 				var is_portal_pend := (pend_kind in ["exit_door", "stairs_up", "stairs_down"])
 				var is_door_pend := (pend_kind == "door")
 				var is_pet_pend := (pend_kind == "village_pet")
-				var is_close_int_pend := pend_kind in ["home_bed", "parents_bed", "kael_bed", "storage_chest", "home_desk", "orin_bookcase"]
+				var is_close_int_pend := pend_kind in ["home_bed", "parents_bed", "kael_bed", "storage_chest", "home_desk", "orin_bookcase", "maren_stove"]
 				var is_gather_pend := not _pending_interact.is_empty() and str(_pending_interact.get("kind", "")) in ["timber_tree", "harvest_node", "mining_vein"]
 				var arrive_r := (0.16 if is_pet_pend else (0.24 if is_close_int_pend else (0.28 if is_gather_pend else (0.45 if is_npc_pend else (1.18 if (is_portal_pend or is_door_pend) else (0.72 if not _pending_interact.is_empty() else 0.36)))))) if is_last else 0.42
 				if to_wp.length() <= arrive_r:
@@ -2587,6 +2590,8 @@ func _update_follower(delta: float) -> void:
 		_wk_idle_anim_t = 0.0
 
 	var desired := _clamp_follower_to_dry_land(global_position + back_offset)
+	if follower_hold_active:
+		desired = follower_hold_pos
 	if not _is_follower_dry_xz(_follower_root.global_position.x, _follower_root.global_position.z):
 		_follower_root.global_position = desired
 	var diff := desired - _follower_root.global_position

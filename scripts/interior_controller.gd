@@ -51,6 +51,15 @@ var _indoor_cook_done: int = 0
 var _indoor_cook_burned: int = 0
 var _indoor_cook_progress: float = 0.0
 var _indoor_cook_dur: float = 1.65
+var _indoor_cook_anim_t: float = 0.0
+var _stove_approach_tries: int = 0
+
+# Exact kneeling spot right beside Grandma Maren's oven door (hero kneels facing the firebox, skillet held to the door!)
+func _maren_stove_kneel_xz() -> Vector2:
+	return _uv_to_xz(0.624, 0.512)
+
+func _maren_stove_door_xz() -> Vector2:
+	return _uv_to_xz(0.651, 0.470)
 var _npc_flash_timers: Dictionary = {}
 var _soft_glow_tex: Texture2D = null
 var _room_char_scale: float = INTERIOR_NPC_SCALE
@@ -1949,8 +1958,20 @@ func _on_interact(target: Dictionary) -> void:
 			if m_stg <= 0 and not GameState.is_skill_unlocked("cooking"):
 				hud.show_toast("Talk to Grandma Maren right beside the stove first to begin her Cooking lesson!")
 			else:
-				var stove_xz := _uv_to_xz(0.640, 0.425)
-				if player != null and is_instance_valid(player) and player.has_method("face_toward_xz"):
+				# Always step ALL the way up to the oven door before cooking (grid padding & arrival radius used to stop us ~2m back!)
+				var kneel_xz := _maren_stove_kneel_xz()
+				var p_now := Vector2(player.global_position.x, player.global_position.z)
+				if p_now.distance_to(kneel_xz) > 0.30 and _stove_approach_tries < 2:
+					_stove_approach_tries += 1
+					player.set("_path_waypoints", [Vector3(kneel_xz.x, 0.08, kneel_xz.y)] as Array[Vector3])
+					player.set("_has_click_target", true)
+					player.set("_pending_interact", target)
+					return
+				_stove_approach_tries = 0
+				player.global_position = Vector3(kneel_xz.x, player.global_position.y, kneel_xz.y)
+				player.velocity = Vector3.ZERO
+				var stove_xz := _maren_stove_door_xz()
+				if player.has_method("face_toward_xz"):
 					player.face_toward_xz(stove_xz)
 				hud.open_cooking_modal({
 					"fire_id": "maren_hearth_stove",
@@ -2526,9 +2547,26 @@ func _start_indoor_cooking(station_info: Dictionary, recipe_id: String, batch_co
 	_indoor_cook_progress = 0.0
 	var spd := maxf(0.5, float(station_info.get("speed_mult", 1.10)))
 	_indoor_cook_dur = maxf(0.65, float(rec.get("cook_s", 1.65)) / spd)
+	_indoor_cook_anim_t = 0.0
 	if player != null and is_instance_valid(player) and player.has_method("set_cooking_stance"):
-		var sxz: Vector2 = station_info.get("pos_xz", _uv_to_xz(0.640, 0.425))
-		player.set_cooking_stance(true, Vector3(sxz.x, 0.35, sxz.y), "stove")
+		# Kneel right at the oven door facing the firebox (same natural kneel pose as campfire cooking!)
+		if str(station_info.get("fire_id", "")) == "maren_hearth_stove" and _int_id == "kael_home":
+			var kxz := _maren_stove_kneel_xz()
+			player.global_position = Vector3(kxz.x, player.global_position.y, kxz.y)
+			player.velocity = Vector3.ZERO
+		var sxz: Vector2 = station_info.get("pos_xz", _maren_stove_door_xz())
+		player.set_cooking_stance(true, Vector3(sxz.x, 0.35, sxz.y), "cook")
+		if str(station_info.get("fire_id", "")) == "maren_hearth_stove" and _int_id == "kael_home":
+			# Wildkin settles just to the hero's left (between him & Maren), turned to watch the skillet — never on his legs or the pan!
+			player.set("facing_dir", "right")
+			player.set("_follower_dir", "right")
+			var fr = player.get("_follower_root")
+			if fr != null and is_instance_valid(fr):
+				var kx := _maren_stove_kneel_xz()
+				var hold := Vector3(kx.x - 0.95, (fr as Node3D).global_position.y, kx.y + 0.55)
+				(fr as Node3D).global_position = hold
+				player.set("follower_hold_pos", hold)
+				player.set("follower_hold_active", true)
 	if hud != null and hud.has_method("set_cooking_dock"):
 		hud.set_cooking_dock(true, str(rec["name"]), str(station_info.get("title", "Hearth Stove")), 0.0, _indoor_cook_remaining, _indoor_cook_done, _indoor_cook_burned, false)
 
@@ -2536,6 +2574,8 @@ func _stop_indoor_cooking(toast_msg: String = "") -> void:
 	_indoor_cook_active = false
 	_indoor_cook_remaining = 0
 	_indoor_cook_progress = 0.0
+	if player != null and is_instance_valid(player):
+		player.set("follower_hold_active", false)
 	if player != null and is_instance_valid(player) and player.has_method("set_cooking_stance"):
 		player.set_cooking_stance(false)
 	if hud != null and hud.has_method("set_cooking_dock"):
@@ -2554,8 +2594,9 @@ func _update_indoor_cooking(delta: float) -> void:
 		_stop_indoor_cooking()
 		return
 	_indoor_cook_progress += delta / maxf(0.4, _indoor_cook_dur)
+	_indoor_cook_anim_t += delta
 	if player != null and is_instance_valid(player) and player.has_method("update_cooking_anim"):
-		player.update_cooking_anim(_indoor_cook_progress * 4.0, "stove")
+		player.update_cooking_anim(_indoor_cook_anim_t, "cook")
 	if _indoor_cook_progress >= 1.0:
 		_indoor_cook_progress = 0.0
 		var st_b := float(_indoor_cook_station.get("station_bonus", 0.12))

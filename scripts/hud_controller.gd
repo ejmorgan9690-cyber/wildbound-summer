@@ -359,7 +359,7 @@ func set_prompt_text(txt: String) -> void:
 
 func show_toast(msg: String) -> void:
 	_toast_label.text = msg
-	var any_right_dock := (_fish_active) or (_wc_panel != null and _wc_panel.visible) or (_harv_panel != null and _harv_panel.visible) or (_mine_panel != null and _mine_panel.visible) or (_cook_panel != null and _cook_panel.visible)
+	var any_right_dock := (_fish_active) or (_wc_panel != null and _wc_panel.visible) or (_harv_panel != null and _harv_panel.visible) or (_mine_panel != null and _mine_panel.visible)
 	if any_right_dock:
 		_toast_panel.offset_left = -360
 		_toast_panel.offset_right = 110
@@ -6553,12 +6553,14 @@ func set_mining_dock(_active: bool, _vein_name: String = "", _pick_name: String 
 func _build_cooking_overlay() -> void:
 	_cook_panel = PanelContainer.new()
 	_cook_panel.name = "ContinuousCookingDock"
-	_cook_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_cook_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_cook_panel.offset_left = -496
-	_cook_panel.offset_right = -14
-	_cook_panel.offset_top = 252
-	_cook_panel.offset_bottom = 252
+	# Bottom-center dock (just above the interaction prompt) so it NEVER covers the hero working at a stove or campfire!
+	_cook_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_cook_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_cook_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_cook_panel.offset_left = -241
+	_cook_panel.offset_right = 241
+	_cook_panel.offset_top = -100
+	_cook_panel.offset_bottom = -100
 	_cook_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.20, 0.11, 0.06, 0.94), Color(1.0, 0.68, 0.28), 14, 2))
 	_cook_panel.visible = false
 	add_child(_cook_panel)
@@ -6624,10 +6626,6 @@ func set_cooking_dock(active: bool, dish_name: String = "", station_name: String
 	_cook_panel.visible = active
 	if not active:
 		return
-	if _toast_panel != null and _toast_panel.visible:
-		_toast_panel.offset_left = -360
-		_toast_panel.offset_right = 110
-		_toast_panel.pivot_offset = Vector2(235, 37)
 	if is_stoking:
 		var k_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
 		_cook_title_lbl.text = "STOKING %s • KINDLING LV. %d" % [dish_name.to_upper(), k_lvl]
@@ -6935,7 +6933,7 @@ func open_cooking_modal(station_info: Dictionary, filter_override: String = "", 
 	fbar.add_theme_constant_override("separation", 6)
 	_window_body.add_child(fbar)
 	var filters := [
-		{"id": "all", "label": "All Recipes (16)"},
+		{"id": "all", "label": "All Recipes (%d)" % GameState.COOKING_RECIPES.size()},
 		{"id": "ready", "label": "Ready to Cook"},
 		{"id": "fish", "label": "Fish Meals"},
 		{"id": "buff", "label": "Potions & Buffs"},
@@ -6959,7 +6957,10 @@ func open_cooking_modal(station_info: Dictionary, filter_override: String = "", 
 	_window_body.add_child(grid)
 
 	var shown_any := false
-	for rec in GameState.COOKING_RECIPES:
+	# List recipes in natural Cooking level order (new Pantry, Dairy & Hunting dishes slot in beside their level peers!)
+	var sorted_recipes: Array = GameState.COOKING_RECIPES.duplicate()
+	sorted_recipes.sort_custom(func(a, b): return int(a.get("min_level", 1)) < int(b.get("min_level", 1)))
+	for rec in sorted_recipes:
 		var rid := str(rec["id"])
 		var min_l := int(rec.get("min_level", 1))
 		var no_burn_l := int(rec.get("no_burn_level", min_l + 18))
