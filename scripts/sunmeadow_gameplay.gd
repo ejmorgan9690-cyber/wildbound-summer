@@ -8301,7 +8301,7 @@ func _init_harvesting_nodes() -> void:
 	var patch_specs := [
 		# Lv.1 Wild Berry Bushes (accessible village yards & meadow borders)
 		["wild_berry_bush",     Vector2(-10.8, 3.2),   false],
-		["wild_berry_bush",     Vector2(10.8, 3.6),    true],
+		["wild_berry_bush",     Vector2(9.3, 5.3),     true], # Moved out from behind the East Crossroads Signpost so it's clearly visible!
 		["wild_berry_bush",     Vector2(-21.2, 4.4),   false],
 		["wild_berry_bush",     Vector2(21.4, -4.6),   true],
 		# Lv.12 Meadow Mushroom Patches (shady tree edges & meadow verges)
@@ -9516,6 +9516,25 @@ func _populate_town_yard_scenery() -> void:
 	# Iconic Animated Sunmeadow Windmill overlooking the Southeast Farmlands (balances Sunmeadow Red Barn on the west!)
 	_spawn_sunmeadow_windmill(keep_clear)
 
+	# East Crossroads Signpost (Market Square -> East Bridge): clickable village directions so travelers always know the way!
+	var sign_e := get_node_or_null("MarketSquare/SignpostE") as Node3D
+	if sign_e != null and player != null:
+		var sp_xz := Vector2(sign_e.global_position.x, sign_e.global_position.z)
+		player.interactables.append({
+			"kind": "route_sign",
+			"id": "sm_east_crossroads_sign",
+			"label": "Read the East Crossroads Signpost",
+			"pos_xz": sp_xz,
+			"walk_xz": sp_xz + Vector2(-0.9, 1.0),
+			"ring_xz": sp_xz,
+			"click_radius": 1.45,
+			"sign_title": "Sunmeadow East Crossroads",
+			"sign_lines": [
+				"↘ EAST BRIDGE — Southern Farmlands, the Sunmeadow Windmill & Carpenter Rowan's Timber Shed.\n→ EAST LANE — Baker Talia's Hearth Bakery, Herbalist Fern & Miller Pip's Mill & Pantry.",
+				"↑ NORTH — Wildbound Guildhall, Sanctuary Lodge & Keeper Orin's Library, then the trail to Whispering Timberland.\n← WEST — Market Square, the Waystone & the West Bridge to Sunmeadow Red Barn.",
+			],
+		})
+
 	# Curated house yards & cozy in-town grassy zones around ALL 10 cottages/halls + riverbank verges!
 	var house_yards: Array[Dictionary] = [
 		{"name": "HookLineTackle", "center": Vector2(-17.4, -1.8), "r_min": 4.2, "r_max": 9.8,  "flowers": 4, "rocks": 2},
@@ -10199,7 +10218,7 @@ func _update_ambient_wildlife(delta: float, t: float) -> void:
 		elif st == "ground_forage":
 			# Resting & foraging on the ground with tucked wings (Frame 3): tiny hops + beak-pecks -> flushes upward if player walks near!
 			var gpos: Vector3 = b.get("ground_pos", sp.position)
-			var dist_to_p := bird_p_xz.distance_to(Vector2(gpos.x, gpos.z))
+			var dist_to_p := minf(bird_p_xz.distance_to(Vector2(gpos.x, gpos.z)), _nearest_npc_dist(Vector2(gpos.x, gpos.z)) + 0.6)
 			b["timer"] = float(b["timer"]) - delta
 			if dist_to_p < flush_r or float(b["timer"]) <= 0.0:
 				_launch_songbird_flight(b, true, sp.position)
@@ -10289,7 +10308,7 @@ func _update_ambient_wildlife(delta: float, t: float) -> void:
 		var bpos: Vector3 = fr["bank_pos"]
 		var wpos: Vector3 = fr["water_pos"]
 		var b_xz := Vector2(bpos.x, bpos.z)
-		var dist_p := p_xz.distance_to(b_xz)
+		var dist_p := minf(p_xz.distance_to(b_xz), _nearest_npc_dist(b_xz) + 0.4)
 
 		if fst == "sitting":
 			fsp.visible = true
@@ -11677,6 +11696,33 @@ func _fauna_set_path(f: Dictionary, goal_xz: Vector2, avoid_xz: Vector2 = Vector
 	f["path"] = pts
 	f["target"] = pts[0]
 
+func _collect_npc_xz() -> Array[Vector2]:
+	var pts: Array[Vector2] = []
+	for ag in _npc_agents:
+		var n = ag.get("node", null)
+		if n != null and is_instance_valid(n) and (n as Node3D).visible:
+			var gp := (n as Node3D).global_position
+			pts.append(Vector2(gp.x, gp.z))
+	# Also include any stationary route/camp NPCs registered on player.interactables!
+	if player != null and is_instance_valid(player):
+		for it in player.interactables:
+			if str(it.get("kind", "")) == "npc" and it.has("pos_xz"):
+				var nxz: Vector2 = it["pos_xz"]
+				var dup := false
+				for ep in pts:
+					if ep.distance_squared_to(nxz) < 0.25:
+						dup = true
+						break
+				if not dup:
+					pts.append(nxz)
+	return pts
+
+func _nearest_npc_dist(xz: Vector2) -> float:
+	var best := 9999.0
+	for pt in _collect_npc_xz():
+		best = minf(best, xz.distance_to(pt))
+	return best
+
 func _update_woodland_fauna(delta: float, _t: float) -> void:
 	if _woodland_fauna.is_empty():
 		return
@@ -11689,6 +11735,7 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 		p_sprinting = bool(player.get("is_sprinting_now"))
 
 	var is_night_now: bool = (GameState.time_of_day == "night")
+	var npc_pts: Array[Vector2] = _collect_npc_xz()
 	# Collect active predator positions (Bears, active Nocturnal Wolves & Boars) so Deer & Rabbits naturally bolt away!
 	var predator_positions: Array[Dictionary] = []
 	for pf in _woodland_fauna:
@@ -11844,6 +11891,15 @@ func _update_woodland_fauna(delta: float, _t: float) -> void:
 					break
 
 		var dist_to_p := pos.distance_to(p_xz)
+		# Villagers & NPCs spook wildlife exactly like the player does (walking-pace radius)!
+		if not triggered_predator and not npc_pts.is_empty():
+			var npc_r: float = 4.9 if is_rabbit else (5.8 if is_bear else (6.8 if is_wolf else (6.0 if is_boar else (7.6 if d_var == "ghost_stag" else (6.1 if d_var == "doe" else 6.5)))))
+			for nxz in npc_pts:
+				var dn := pos.distance_to(nxz)
+				if dn < npc_r and dn < dist_to_p and (st != "flee" or (flee_cd <= 0.0 and dn < npc_r * 0.72)):
+					threat_xz = nxz
+					triggered_predator = true
+					break
 		var is_charging_pred: bool = (st == "charge")
 		if not is_charging_pred and (triggered_predator or (dist_to_p < spook_r and (st != "flee" or (flee_cd <= 0.0 and dist_to_p < spook_r * 0.72)))):
 			var escape_dist := 18.0 if is_rabbit else (22.0 if (is_bear or is_boar) else (28.0 if is_wolf else (30.0 if d_var == "ghost_stag" else 26.0)))
@@ -12880,12 +12936,13 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 		var ph := float(sq["phase"])
 		var cur2 := Vector2(ssp.position.x, ssp.position.z)
 		var pdist := p_xz.distance_to(cur2)
+		var ndist := _nearest_npc_dist(cur2)
 		if st == "nibble":
 			ssp.visible = true
 			ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 			ssp.region_rect = Rect2(0.0, 0.0, 192.0, 160.0)
 			ssp.scale.y = 1.0 + sin(t * 7.2 + ph) * 0.025
-			if pdist < 5.0 and not p_sneak:
+			if (pdist < 5.0 and not p_sneak) or ndist < 5.0:
 				sq["state"] = "alert"
 				sq["timer"] = 0.36
 				sq["spooked"] = true

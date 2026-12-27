@@ -75,6 +75,7 @@ var _lmb_hold_time: float = 0.0
 var _lmb_drag_steering: bool = false
 var _lmb_sprint_drag: bool = false
 var _lmb_down_screen_pos: Vector2 = Vector2.ZERO
+var _lmb_drag_ground_xz: Vector2 = Vector2(99999.0, 99999.0)
 
 var _cam_zoom: float = 1.72
 var _cam_focus: Vector3 = Vector3.ZERO
@@ -2138,6 +2139,7 @@ func _physics_process(delta: float) -> void:
 				var gres := _raycast_ground_at_screen(mpos)
 				if bool(gres["ok"]):
 					var gp: Vector3 = gres["pos"]
+					_lmb_drag_ground_xz = Vector2(gp.x, gp.z)
 					var to_cur := Vector2(gp.x - global_position.x, gp.z - global_position.z)
 					var dist_cur := to_cur.length()
 					if dist_cur > 0.34:
@@ -2262,10 +2264,21 @@ func _physics_process(delta: float) -> void:
 	if manual_move and not is_interior_mode and not input_locked and _door_walk_cooldown <= 0.0 and move_dir.length() > 0.25:
 		var p_xz_k := Vector2(global_position.x, global_position.z)
 		var m_n := move_dir.normalized()
+		var drag_door_id := ""
+		if _lmb_drag_steering:
+			var hover_door := _find_screen_clicked_door(get_viewport().get_mouse_position())
+			if not hover_door.is_empty():
+				drag_door_id = str(hover_door.get("interior_id", hover_door.get("id", "")))
 		for item in interactables:
 			if str(item.get("kind", "")) != "door":
 				continue
 			var d_xz: Vector2 = item["pos_xz"]
+			# Hold-to-steer ONLY enters a house if the mouse cursor is held directly ON that door (never when dragging past!)
+			if _lmb_drag_steering:
+				var this_did := str(item.get("interior_id", item.get("id", "")))
+				var cursor_on_door := (not drag_door_id.is_empty() and drag_door_id == this_did) or (_lmb_drag_ground_xz.distance_to(d_xz) <= 0.65)
+				if not cursor_on_door:
+					continue
 			var to_door := d_xz - p_xz_k
 			var dist := to_door.length()
 			if dist <= 1.45 and dist > 0.01 and m_n.dot(to_door / dist) > 0.52:

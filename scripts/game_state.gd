@@ -2786,10 +2786,10 @@ const COOKING_RECIPES: Array[Dictionary] = [
 
 const ITEMS_DB: Dictionary = {
 	# 5 Progressive Pure Bond Crystal Tiers (Basic -> Fine -> Radiant -> Sovereign -> Solara Apex!)
-	"aether_prism": {"name": "Basic Bond Crystal", "desc": "Tier 1 Bond Crystal (1.0× power) — Basic cerulean quartz crystal for bonding common early Wildkin.", "price": 25, "sell": 10, "kind": "prism", "bond_mult": 1.0, "bond_tier": 1},
-	"fine_bond_crystal": {"name": "Fine Bond Crystal", "desc": "Tier 2 Bond Crystal (1.5× power) — Cut emerald prism with stronger resonance for mid-level & uncommon Wildkin.", "price": 90, "sell": 36, "kind": "prism", "bond_mult": 1.5, "bond_tier": 2},
-	"radiant_bond_crystal": {"name": "Radiant Bond Crystal", "desc": "Tier 3 Bond Crystal (2.2× power) — Royal amethyst-gold crystal forged for high-level & elusive rare Wildkin.", "price": 280, "sell": 112, "kind": "prism", "bond_mult": 2.2, "bond_tier": 3},
-	"sovereign_bond_crystal": {"name": "Sovereign Bond Crystal", "desc": "Tier 4 Bond Crystal (3.5× power) — Blazing sunburst crystal capable of attuning formidable rare & ultra-rare Wildkin.", "price": 850, "sell": 340, "kind": "prism", "bond_mult": 3.5, "bond_tier": 4},
+	"aether_prism": {"name": "Basic Bond Crystal", "desc": "Tier 1 Bond Crystal (1.0× bond rate) — Works on ANY Wildkin. The standard crystal: stronger, higher-level & rarer Wildkin resist it the most.", "price": 25, "sell": 10, "kind": "prism", "bond_mult": 1.0, "bond_tier": 1},
+	"fine_bond_crystal": {"name": "Fine Bond Crystal", "desc": "Tier 2 Bond Crystal (1.5× bond rate) — Higher bond chance on every Wildkin, and cuts through 20% of the resistance of higher-level & rarer Wildkin.", "price": 90, "sell": 36, "kind": "prism", "bond_mult": 1.5, "bond_tier": 2},
+	"radiant_bond_crystal": {"name": "Radiant Bond Crystal", "desc": "Tier 3 Bond Crystal (2.2× bond rate) — Much higher bond chance on every Wildkin, and cuts through 40% of the resistance of higher-level & rarer Wildkin.", "price": 280, "sell": 112, "kind": "prism", "bond_mult": 2.2, "bond_tier": 3},
+	"sovereign_bond_crystal": {"name": "Sovereign Bond Crystal", "desc": "Tier 4 Bond Crystal (3.5× bond rate) — Excellent bond chance on every Wildkin, and cuts through 60% of the resistance of higher-level & rarer Wildkin.", "price": 850, "sell": 340, "kind": "prism", "bond_mult": 3.5, "bond_tier": 4},
 	"solara_apex_crystal": {"name": "Solara Apex Crystal", "desc": "Master-Tier Bond Crystal (100% Guaranteed Bond) — Priceless celestial crystal that resonates effortlessly with any wild Wildkin.", "price": 0, "sell": 0, "kind": "prism", "bond_mult": 99.0, "bond_tier": 5, "guaranteed_bond": true},
 	# Village Wells & Fresh Water Buckets (Empty bucket sold by Grocer Claire; filled at any Stone Well!)
 	"wooden_bucket": {"name": "Wooden Bucket", "desc": "Sturdy iron-banded oak bucket sold by Grocer Claire. Click any Stone Well to draw Fresh Spring Water!", "price": 15, "sell": 6, "kind": "ingredient"},

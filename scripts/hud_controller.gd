@@ -5103,7 +5103,7 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 	if "orin" in low or "book" in low or "archive" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-keeper-orin.png", "sub": "Collector of rare antique books, Solara chronicles & lost journals"}
 	if "guild" in low or "bond crystal" in low or "aldric" in low:
-		return {"portrait": "res://assets/sprites/portrait-aldric.png", "sub": "Official Wildbound Guild Bond Crystals — Basic, Fine, Radiant & Sovereign"}
+		return {"portrait": "res://assets/sprites/portrait-aldric.png", "sub": "Works on any Wildkin — higher tiers boost bond odds on stronger & rarer Wildkin"}
 	if "barnaby" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png", "sub": "Riverbank baits, progressive rods & fair coin for your fresh catch"}
 	if "hook & line" in low or "tackle" in low or "outfitter" in low or "corin" in low:
@@ -9122,7 +9122,7 @@ func _show_battle_evolution_ceremony(pwk: Dictionary, evo_preview: Dictionary, x
 		lrn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.36))
 		_battle_lvl_body.add_child(lrn)
 
-	var ok_lbl := "Choose Evolution Move →" if not pending.is_empty() else "Awesome! Continue →"
+	var ok_lbl := "Choose Evolution Move →" if not pending.is_empty() else "Continue →"
 	var ok_b := _make_btn(ok_lbl, Color(0.16, 0.44, 0.26))
 	ok_b.pressed.connect(func():
 		if not pending.is_empty():
@@ -9256,7 +9256,7 @@ func _show_battle_new_move_celebration(pwk: Dictionary, learned_queue: Array[Str
 	desc_l.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0))
 	cv.add_child(desc_l)
 
-	var next_lbl := "Next Learned Move →" if not rest.is_empty() else ("Choose Move to Replace →" if not pending_queue.is_empty() else "Awesome! Continue →")
+	var next_lbl := "Next Learned Move →" if not rest.is_empty() else ("Choose Move to Replace →" if not pending_queue.is_empty() else "Continue →")
 	var ok_b := _make_btn(next_lbl, Color(0.20, 0.48, 0.26), Color(0.98, 0.84, 0.36))
 	ok_b.custom_minimum_size = Vector2(0, 36)
 	ok_b.pressed.connect(func():
@@ -9423,8 +9423,12 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 	var sp_cr := clampf((sp_cr_raw / 255.0) if sp_cr_raw > 1.0 else sp_cr_raw, 0.08, 1.0)
 	var rarity_s := str(sp_meta.get("rarity_tier", "common"))
 	var rarity_mult := 1.0 if rarity_s == "common" else (0.78 if rarity_s == "uncommon" else (0.52 if rarity_s == "rare" else 0.34))
-	# Higher-level Wildkin resist weaker Basic crystals more strongly, rewarding Fine/Radiant/Sovereign upgrades!
-	var lvl_resist := clampf(1.0 - maxf(0.0, float(e_lvl - 5)) * 0.018, 0.38, 1.0)
+	# Every crystal tier works on ANY Wildkin — higher tiers simply raise the bond rate across the board AND
+	# cut through the extra resistance of high-level, stronger & rarer Wildkin (Tier 1 = full resistance, Tier 4 = ~60% softer)!
+	var tier_soften := clampf(float(c_tier - 1) * 0.20, 0.0, 0.60)
+	rarity_mult = lerpf(rarity_mult, 1.0, tier_soften)
+	var lvl_pen_per := 0.018 * (1.0 - tier_soften)
+	var lvl_resist := clampf(1.0 - maxf(0.0, float(e_lvl - 5)) * lvl_pen_per, 0.38, 1.0)
 	var heirloom_b := 0.06 if has_heirloom else 0.0
 	var base_odds := (0.14 + sp_cr * 0.26 + (1.0 - hp_ratio) * 0.44 + heirloom_b) * rarity_mult * lvl_resist * c_mult * st_mult
 	var chance := 1.0 if is_guaranteed else clampf(base_odds, 0.06, 0.96)
