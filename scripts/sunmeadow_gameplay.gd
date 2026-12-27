@@ -95,6 +95,15 @@ var _stoke_log_id: String = ""
 var _stoke_remaining: int = 0
 var _stoke_progress: float = 0.0
 var _stoke_session_done: int = 0
+# Timed Animated Windmill Wheat Milling (2.8s per sheaf — unlocked via Miller Pip's "The Jammed Millstone" quest!)
+var _mill_active: bool = false
+var _mill_remaining: int = 0
+var _mill_done: int = 0
+var _mill_progress: float = 0.0
+var _mill_dur: float = 2.8
+var _mill_anim_t: float = 0.0
+var _mill_dust_cd: float = 0.0
+var _mill_pos_xz: Vector2 = Vector2(29.35, 19.95)
 # Hand-painted Village Yard Scenery (flowers & mossy town stones) + Ambient Wildlife (butterflies & tree-roosting songbirds!)
 var _village_flower_spots: Array[Vector3] = []
 var _yard_flower_sprites: Array[Dictionary] = []
@@ -393,6 +402,7 @@ func _build_zone_pathfinder() -> void:
 
 func _populate_zone_content() -> void:
 	_upgrade_world_prop_grounding_and_cleanup()
+	_swap_galen_bags_stall()
 	_upgrade_river_water_texture()
 	_spawn_village_npcs()
 	_register_world_interactables()
@@ -726,6 +736,8 @@ func _transition_to_zone(target_zone_id: String, spawn_pos: Vector3, facing: Str
 		_stop_cooking()
 	if _stoke_active:
 		_stop_stoking()
+	if _mill_active:
+		_stop_windmill_milling()
 	if player != null:
 		player.reset_navigation()
 		player.input_locked = true
@@ -1261,24 +1273,140 @@ func _spawn_sunmeadow_windmill(keep_clear: Array) -> void:
 			"click_radius": 2.85,
 		})
 
-func _mill_wheat_at_windmill(qty: int) -> void:
+func _swap_galen_bags_stall() -> void:
+	if not _is_sunmeadow_village():
+		return
+	var stall_sp := get_node_or_null("MarketSquare/StallCreamNE/Sprite") as Sprite3D
+	if stall_sp == null:
+		return
+	var tex := GameState.load_crisp_tex("res://assets/sprites/prop-stall-bags-belts.png")
+	if tex == null:
+		return
+	stall_sp.texture = tex
+	stall_sp.flip_h = false
+	stall_sp.centered = false
+	stall_sp.pixel_size = 3.75 / maxf(1.0, float(tex.get_height()))
+	stall_sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	stall_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	stall_sp.alpha_scissor_threshold = 0.36
+	stall_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+func _start_windmill_milling(qty: int) -> void:
 	var avail := GameState.get_item_qty("golden_wheat")
 	var cnt := mini(avail, maxi(1, qty))
 	if cnt <= 0:
 		hud.show_toast("You don't have any Golden Wheat to mill! Pick some up from Miller Pip across the river.")
 		return
-	if not GameState.consume_item("golden_wheat", cnt):
+	if not GameState.can_add_item("wheat_flour", 1) and avail > 1:
+		hud.show_toast("Your bag is full (%d/%d slots)! Free 1 slot before milling Golden Wheat into Flour." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
 		return
-	GameState.add_item("wheat_flour", cnt)
-	var xp_msg := ""
-	if GameState.is_skill_unlocked("cooking"):
-		var xp_g := cnt * 8
-		GameState.add_skill_xp("cooking", xp_g, "wheat_flour", cnt)
-		xp_msg = " (+%d Cooking XP)" % xp_g
-	AudioManager.item_received()
-	GameState.save_game()
-	GameState.state_changed.emit()
-	hud.show_toast("Milled %d× Golden Wheat into %d× Milled Wheat Flour at the Sunmeadow Windmill!%s" % [cnt, cnt, xp_msg])
+	if _player_fish_active:
+		hud.stop_fishing()
+	if not _active_chop_tree_id.is_empty():
+		_stop_woodcutting()
+	if not _active_harvest_node_id.is_empty():
+		_stop_harvesting()
+	if not _active_mining_spot_id.is_empty():
+		_stop_mining()
+	if _cook_active:
+		_stop_cooking()
+	if _stoke_active:
+		_stop_stoking()
+	_mill_active = true
+	_mill_remaining = cnt
+	_mill_done = 0
+	_mill_progress = 0.0
+	_mill_anim_t = 0.0
+	_mill_dust_cd = 0.18
+	if player != null and is_instance_valid(player):
+		player.reset_navigation()
+		if player.has_method("face_toward_xz"):
+			player.face_toward_xz(_mill_pos_xz)
+	AudioManager.confirm()
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(true, "Milled Wheat Flour", "Sunmeadow Windmill", 0.0, _mill_remaining, _mill_done, 0, false)
+
+func _stop_windmill_milling(toast_msg: String = "") -> void:
+	var was_active := _mill_active
+	var done_cnt := _mill_done
+	_mill_active = false
+	_mill_remaining = 0
+	_mill_done = 0
+	_mill_progress = 0.0
+	if player != null and is_instance_valid(player):
+		var sp_node := player.get_node_or_null("Sprite") as Sprite3D
+		if sp_node != null:
+			sp_node.position.y = 0.0
+	if hud != null and hud.has_method("set_cooking_dock") and not _cook_active and not _stoke_active:
+		hud.set_cooking_dock(false)
+	if not toast_msg.is_empty() and hud != null:
+		hud.show_toast(toast_msg)
+	elif was_active and done_cnt > 0 and hud != null:
+		hud.show_toast("Finished milling %d× Milled Wheat Flour at the Sunmeadow Windmill." % done_cnt)
+
+func _spawn_mill_flour_puff() -> void:
+	var base := Vector3(_mill_pos_xz.x, _sample_ground_y(_mill_pos_xz.x, _mill_pos_xz.y) + 1.05, _mill_pos_xz.y + 0.55)
+	for _i in range(4):
+		_spawn_micro_particle(
+			base + Vector3(randf_range(-0.32, 0.32), randf_range(-0.15, 0.25), randf_range(-0.18, 0.28)),
+			Vector3(randf_range(-0.28, 0.28), randf_range(0.45, 0.95), randf_range(0.18, 0.48)),
+			Color(0.98, 0.94, 0.80, 0.72),
+			randf_range(0.16, 0.30),
+			randf_range(0.55, 0.95),
+			-0.18
+		)
+
+func _process_windmill_milling(delta: float, _t: float) -> void:
+	if not _mill_active:
+		return
+	if player == null or not is_instance_valid(player):
+		_stop_windmill_milling()
+		return
+	# Cancel automatically if player walks away or opens movement
+	var p_xz := Vector2(player.global_position.x, player.global_position.z)
+	if p_xz.distance_to(_mill_pos_xz) > 3.9 or player.velocity.length() > 0.25:
+		_stop_windmill_milling()
+		return
+	if GameState.get_item_qty("golden_wheat") <= 0:
+		_stop_windmill_milling("Out of Golden Wheat! Milled %d× Milled Wheat Flour." % _mill_done)
+		return
+	if not GameState.can_add_item("wheat_flour", 1) and GameState.get_item_qty("golden_wheat") > 1:
+		_stop_windmill_milling("Bag full (%d/%d slots)! Free a slot to mill more flour." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+		return
+
+	_mill_anim_t += delta
+	_mill_progress += delta
+	_mill_dust_cd -= delta
+	if _mill_dust_cd <= 0.0:
+		_mill_dust_cd = 0.48
+		_spawn_mill_flour_puff()
+	var sp_node := player.get_node_or_null("Sprite") as Sprite3D
+	if sp_node != null:
+		sp_node.position.y = absf(sin(_mill_anim_t * 5.2)) * 0.055
+
+	var frac := clampf(_mill_progress / maxf(0.1, _mill_dur), 0.0, 1.0)
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(true, "Milled Wheat Flour", "Sunmeadow Windmill", frac, _mill_remaining, _mill_done, 0, false)
+
+	if _mill_progress >= _mill_dur:
+		_mill_progress -= _mill_dur
+		if not GameState.consume_item("golden_wheat", 1):
+			_stop_windmill_milling()
+			return
+		GameState.add_item("wheat_flour", 1)
+		_mill_done += 1
+		_mill_remaining -= 1
+		if GameState.is_skill_unlocked("cooking"):
+			GameState.add_skill_xp("cooking", 5, "wheat_flour", 1)
+		_spawn_mill_flour_puff()
+		AudioManager.pickup()
+		if hud != null and hud.has_method("show_overhead_loot"):
+			hud.show_overhead_loot("wheat_flour", 1, "Milled: ")
+		GameState.save_game()
+		GameState.state_changed.emit()
+		if _mill_remaining <= 0 or GameState.get_item_qty("golden_wheat") <= 0:
+			var xp_note := " (+%d Cooking XP)" % (_mill_done * 5) if GameState.is_skill_unlocked("cooking") else ""
+			_stop_windmill_milling("Milled %d× Golden Wheat into Milled Wheat Flour!%s" % [_mill_done, xp_note])
 
 func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false, facing_dir: String = "") -> Node3D:
 	var tex_path := "res://assets/sprites/prop-lamp-25d.png"
@@ -2936,7 +3064,14 @@ func _ready() -> void:
 			_stop_cooking()
 		if _stoke_active:
 			_stop_stoking()
+		if _mill_active:
+			_stop_windmill_milling()
 	)
+	if hud.has_signal("cooking_dock_stop_requested"):
+		hud.cooking_dock_stop_requested.connect(func():
+			if _mill_active:
+				_stop_windmill_milling()
+		)
 	hud.fishing_state_changed.connect(_on_hud_fishing_state_changed)
 	hud.fishing_catch_visual.connect(_on_hud_fishing_catch_visual)
 	hud.light_fire_requested.connect(_on_light_fire_requested)
@@ -3314,8 +3449,6 @@ func _attach_exterior_house_lanterns(play_cam: Camera3D) -> void:
 		{"node_path": "Buildings/OutfitterShop",   "px": Vector2(178.0, 173.0), "fire_s": 1.08, "halo_r": 0.13, "range": 8.4, "dusk_e": 1.65, "night_e": 3.05},
 		{"node_path": "MarketSquare/StallBlueNW",  "px": Vector2(21.5, 79.0),   "fire_s": 0.72, "halo_r": 0.08, "range": 4.6, "dusk_e": 0.80, "night_e": 1.50},
 		{"node_path": "MarketSquare/StallBlueNW",  "px": Vector2(55.5, 103.5),  "fire_s": 0.76, "halo_r": 0.09, "range": 5.0, "dusk_e": 0.90, "night_e": 1.65},
-		{"node_path": "MarketSquare/StallCreamNE", "px": Vector2(21.5, 79.0),   "fire_s": 0.72, "halo_r": 0.08, "range": 4.6, "dusk_e": 0.80, "night_e": 1.50},
-		{"node_path": "MarketSquare/StallCreamNE", "px": Vector2(55.5, 103.5),  "fire_s": 0.76, "halo_r": 0.09, "range": 5.0, "dusk_e": 0.90, "night_e": 1.65},
 	]
 	var idx := 0
 	for ldef in lantern_defs:
@@ -3915,9 +4048,11 @@ func _spawn_village_npcs() -> void:
 		},
 		{
 			"id": "wayfarer_galen", "name": "Wayfarer Galen", "sprite": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png",
-			"pos_xz": Vector2(4.2, 2.2), "height": 2.20,
+			"pos_xz": Vector2(5.1, -0.5), "height": 2.20, "shop": "bags_belts",
+			"shop_tag": "Wayfarer Galen\n[Bags & Tool Belts]",
 			"lines": [
-				"Nothing beats watching the Sunmeadow fountain shimmer between journeys! If you need a warm tart, Baker Talia's ovens are roaring right inside the Hearth Bakery — and Apprentice Leo's minding the Pickaxe & Ore Forge inside the Craft Workshop.",
+				"Welcome to my Outfitter Stall, %s! Every serious Wayfarer outgrows their starter pack sooner or later." % GameState.player_name,
+				"I stitch Quick Tool Belts (2 to 5 quick-draw slots so you never have to dig through your bag mid-gather!) and reinforced Travel Packs holding up to 110 unique item slots.",
 			],
 		},
 	]
@@ -4008,7 +4143,8 @@ func _spawn_village_npcs() -> void:
 			"wayfarer_galen":
 				stationary = false
 				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-wayfarer-galen.png"
-				waypoints = [Vector2(5.6, 1.2), Vector2(6.0, -3.4), Vector2(4.2, -5.0), Vector2(5.8, -1.2)]
+				# Stroll strictly in front of his Bags & Tool Belts Stall on open cobblestone (never walking behind the roof!)
+				waypoints = [Vector2(5.1, -0.5), Vector2(5.6, 0.4), Vector2(4.7, -1.0)]
 			"forager_tobias":
 				stationary = false
 				walk_sheet_path = "res://assets/sprites/npc_hd2d/walk-forager-tobias.png"
@@ -5114,8 +5250,19 @@ func _on_player_interact(target: Dictionary) -> void:
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
 
-			for ln in nd["lines"]:
-				lines_arr.append(str(ln))
+			if str(nd["id"]) == "carpenter_rowan" and int(GameState.flags.get("pip_mill_stage", 0)) == 1:
+				GameState.flags["pip_mill_stage"] = 2
+				GameState.add_item("oak_mill_pin", 1)
+				GameState.save_game()
+				GameState.state_changed.emit()
+				AudioManager.item_received()
+				lines_arr = [
+					"Aha — Miller Pip's drive pin sheared clean off, did it? I warned him that old pine peg wouldn't survive another harvest breeze!",
+					"Here you go, %s — one hand-turned Seasoned Oak Mill Pin, fresh off my lathe. Walk right up to the Sunmeadow Windmill just east of here and slot it into the hopper door!" % GameState.player_name,
+				]
+			else:
+				for ln in nd["lines"]:
+					lines_arr.append(str(ln))
 			var shop_type: String = str(nd.get("shop", ""))
 			if shop_type == "market_grocer":
 				btns.append({"label": "Browse Claire's Produce & Buckets", "callback": func(): hud.open_shop_modal("Grocer Claire's Produce & Buckets", ["wooden_bucket", "crisp_sunapple", "blossom_peach", "sunberries"])})
@@ -5133,6 +5280,15 @@ func _on_player_interact(target: Dictionary) -> void:
 					if int(ax["price"]) > 0:
 						axe_stock.append(aid)
 				btns.append({"label": "Rowan's Timber & Axe Workshop", "callback": func(): hud.open_shop_modal("Rowan's Timber & Axe Workshop", axe_stock)})
+			elif shop_type == "bags_belts":
+				btns.append({
+					"label": "Browse Galen's Bags & Tool Belts",
+					"color": Color(0.20, 0.48, 0.26),
+					"callback": func(): hud.open_shop_modal("Wayfarer Galen's Bags & Tool Belts", [
+						"tool_belt_2", "tool_belt_3", "tool_belt_4", "tool_belt_5",
+						"bag_satchel_24", "bag_rucksack_36", "bag_wayfarer_52", "bag_expedition_75", "bag_solara_110",
+					]),
+				})
 			_prepend_rain_dialogue(str(nd["id"]), lines_arr)
 			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 
@@ -5149,6 +5305,9 @@ func _on_player_interact(target: Dictionary) -> void:
 			var bid := str(target.get("book_id", ""))
 			var bnode: Node3D = target.get("node_ref", null)
 			if not bid.is_empty() and GameState.BOOKS_DB.has(bid):
+				if not GameState.can_add_item(bid, 1):
+					hud.show_toast("Your bag is full (%d/%d slots)! Free a slot to pick up this rare book." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+					return
 				AudioManager.item_received()
 				GameState.add_item(bid, 1)
 				GameState.unlock_book(bid)
@@ -5283,27 +5442,68 @@ func _on_player_interact(target: Dictionary) -> void:
 			hud.open_dialogue(title, lines_typed)
 
 		"sunmeadow_windmill":
-			var wheat_qty := GameState.get_item_qty("golden_wheat")
-			var w_lines: Array[String] = [
-				"The Sunmeadow Windmill hums softly as the valley breeze turns its great canvas sails, grinding golden valley wheat into fine flour for the whole village.",
-			]
+			var pip_stg := int(GameState.flags.get("pip_mill_stage", 0))
+			var mill_ready := bool(GameState.flags.get("windmill_unlocked", false)) or pip_stg >= 3
+			var w_lines: Array[String] = []
 			var w_btns: Array[Dictionary] = []
-			if wheat_qty > 0:
-				w_lines.append("You have %d× Golden Wheat in your pack! Drop a sheaf into the hopper to mill fresh Milled Wheat Flour for free." % wheat_qty)
-				w_btns.append({
-					"label": "Mill 1× Golden Wheat → Flour",
-					"color": Color(0.24, 0.50, 0.24),
-					"callback": func(): _mill_wheat_at_windmill(1),
-				})
-				if wheat_qty >= 2:
+			if not mill_ready:
+				if pip_stg == 2 and GameState.get_item_qty("oak_mill_pin") >= 1:
+					w_lines = [
+						"The great wooden sails turn overhead, but the stone hopper gear sits uncoupled — the old drive pin sheared right out of the axle slot.",
+						"Carpenter Rowan's Seasoned Oak Mill Pin looks like an exact fit!",
+					]
 					w_btns.append({
-						"label": "Mill All (%d×) Wheat → Flour" % wheat_qty,
-						"color": Color(0.56, 0.38, 0.14),
-						"callback": func(): _mill_wheat_at_windmill(wheat_qty),
+						"label": "Fit Seasoned Oak Mill Pin & Repair Windmill",
+						"color": Color(0.20, 0.50, 0.24),
+						"callback": func():
+							if not GameState.consume_item("oak_mill_pin", 1):
+								return
+							GameState.flags["pip_mill_stage"] = 3
+							GameState.flags["windmill_unlocked"] = true
+							GameState.save_game()
+							GameState.state_changed.emit()
+							AudioManager.capture_success()
+							_spawn_mill_flour_puff()
+							hud.show_toast("Windmill Repaired! The millstone hums back to life — return to Miller Pip across the river to complete his quest!")
 					})
+				elif pip_stg == 1:
+					w_lines = [
+						"The Sunmeadow Windmill's stone hopper is jammed — its oak drive pin sheared clean off!",
+						"Speak with Carpenter Rowan right outside his Timber Shed (just west of here) to get a replacement Seasoned Oak Mill Pin.",
+					]
+				else:
+					w_lines = [
+						"The Sunmeadow Windmill's canvas sails catch the valley breeze, but the stone hopper gear inside is jammed and won't turn.",
+						"Talk to Miller Pip inside Miller Pip's Cottage across the river — he owns the mill and needs a hand repairing it!",
+					]
+				hud.open_dialogue("Sunmeadow Windmill", w_lines, "", w_btns)
 			else:
-				w_lines.append("Bring Golden Wheat from Miller Pip's Mill & Pantry just across the river — you can grind it into Milled Wheat Flour right here for free!")
-			hud.open_dialogue("Sunmeadow Windmill", w_lines, "", w_btns)
+				var wheat_qty := GameState.get_item_qty("golden_wheat")
+				w_lines = [
+					"The Sunmeadow Windmill hums smoothly as the valley breeze turns its great canvas sails, steadily grinding Golden Wheat into fresh flour (~2.8s per sheaf).",
+				]
+				if wheat_qty > 0:
+					w_lines.append("You have %d× Golden Wheat in your pack! Feed the hopper to grind fresh Milled Wheat Flour for free." % wheat_qty)
+					w_btns.append({
+						"label": "Mill 1× Golden Wheat",
+						"color": Color(0.24, 0.50, 0.24),
+						"callback": func(): _start_windmill_milling(1),
+					})
+					if wheat_qty >= 5:
+						w_btns.append({
+							"label": "Mill 5× Golden Wheat",
+							"color": Color(0.28, 0.44, 0.56),
+							"callback": func(): _start_windmill_milling(5),
+						})
+					if wheat_qty >= 2:
+						w_btns.append({
+							"label": "Mill All (%d×) Wheat" % wheat_qty,
+							"color": Color(0.56, 0.38, 0.14),
+							"callback": func(): _start_windmill_milling(wheat_qty),
+						})
+				else:
+					w_lines.append("Bring Golden Wheat from Miller Pip's Mill & Pantry across the river to grind fresh Milled Wheat Flour here for free!")
+				hud.open_dialogue("Sunmeadow Windmill", w_lines, "", w_btns)
 
 		"fishing":
 			if not GameState.has_any_fishing_rod():
@@ -5318,8 +5518,11 @@ func _on_player_interact(target: Dictionary) -> void:
 				return
 			if not GameState.is_fishing_rod_equipped():
 				if GameState.auto_equip_belt_tool_for_kind("fishing_rod").is_empty():
-					hud.show_toast("Equip a Fishing Rod first! Assign one to your Tool Belt [1] or Bag -> Tools.")
+					var belt_tip := " (or buy a Tool Belt from Wayfarer Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
+					hud.show_toast("Equip a Fishing Rod from Bag -> Tools first%s" % belt_tip)
 					return
+			if _mill_active:
+				_stop_windmill_milling()
 			if not _active_chop_tree_id.is_empty():
 				_stop_woodcutting()
 			if not _active_harvest_node_id.is_empty():
@@ -6382,6 +6585,7 @@ func _process(delta: float) -> void:
 	_process_harvesting(delta)
 	_process_mining(delta)
 	_process_cooking(delta, t)
+	_process_windmill_milling(delta, t)
 	_update_living_npcs(delta, t)
 	_update_merchant_overhead_tags()
 	_update_barnaby_fishing_rig(t)
@@ -7938,8 +8142,11 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 
 	if not GameState.is_woodcutting_axe_equipped():
 		if GameState.auto_equip_belt_tool_for_kind("woodcutting_axe").is_empty():
-			hud.show_toast("Equip a Woodcutting Axe first! Assign one to your Tool Belt [2] or Bag -> Tools.")
+			var belt_tip := " (or buy a Tool Belt from Wayfarer Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
+			hud.show_toast("Equip a Woodcutting Axe from Bag -> Tools first%s" % belt_tip)
 			return
+	if _mill_active:
+		_stop_windmill_milling()
 
 	if _player_fish_active:
 		hud.stop_fishing()
@@ -7951,6 +8158,8 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 		_stop_cooking()
 	if _stoke_active:
 		_stop_stoking()
+	if _mill_active:
+		_stop_windmill_milling()
 
 	_active_chop_tree_id = tree_id
 	_chop_swing_accum = 0.0
@@ -8029,6 +8238,10 @@ func _process_woodcutting(delta: float) -> void:
 		if landed:
 			_chop_dry_swings = 0
 			var log_id: String = str(def["log_id"])
+			if not GameState.can_add_item(log_id, 1):
+				_stop_woodcutting()
+				hud.show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+				return
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
 			if randf() < clampf(GameState.get_woodcutting_double_chance(wc_lvl, axe) + wc_food_b * 0.6, 0.0, 0.65):
@@ -8045,11 +8258,12 @@ func _process_woodcutting(delta: float) -> void:
 			if randf() < cache_odds:
 				var roll_c := randf()
 				var bonus_id := "crisp_sunapple" if roll_c < 0.50 else ("blossom_peach" if roll_c < 0.80 else "aether_prism")
-				GameState.add_item(bonus_id, 1)
-				AudioManager.pickup()
-				cache_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
-				if hud != null and hud.has_method("show_overhead_loot"):
-					hud.show_overhead_loot(bonus_id, 1, "Bonus: ")
+				if GameState.can_add_item(bonus_id, 1):
+					GameState.add_item(bonus_id, 1)
+					AudioManager.pickup()
+					cache_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
+					if hud != null and hud.has_method("show_overhead_loot"):
+						hud.show_overhead_loot(bonus_id, 1, "Bonus: ")
 
 			var rem_logs := int(tr["logs_left"]) - 1
 			tr["logs_left"] = rem_logs
@@ -8729,8 +8943,11 @@ func _start_harvesting_node(node_id: String) -> void:
 
 		if not GameState.is_harvesting_sickle_equipped():
 			if GameState.auto_equip_belt_tool_for_kind("harvesting_sickle").is_empty():
-				hud.show_toast("Equip a Forager's Sickle first! Assign one to your Tool Belt [3] or Bag -> Tools.")
+				var belt_tip := " (or buy a Tool Belt from Wayfarer Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
+				hud.show_toast("Equip a Forager's Sickle from Bag -> Tools first%s" % belt_tip)
 				return
+	if _mill_active:
+		_stop_windmill_milling()
 
 	if _player_fish_active:
 		hud.stop_fishing()
@@ -8742,6 +8959,8 @@ func _start_harvesting_node(node_id: String) -> void:
 		_stop_cooking()
 	if _stoke_active:
 		_stop_stoking()
+	if _mill_active:
+		_stop_windmill_milling()
 
 	_active_harvest_node_id = node_id
 	_harvest_swing_accum = 0.0
@@ -8821,6 +9040,10 @@ func _process_harvesting(delta: float) -> void:
 			_harvest_dry_swings = 0
 			var is_bug_log := bool(def.get("is_bug_log", false))
 			var item_id: String = GameState.roll_hollow_log_bug_drop(h_lvl, sickle) if is_bug_log else str(def["item_id"])
+			if not GameState.can_add_item(item_id, 1):
+				_stop_harvesting()
+				hud.show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+				return
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
 			if randf() < clampf(GameState.get_harvesting_double_chance(h_lvl, sickle) + harv_food_b * 0.6, 0.0, 0.65):
@@ -8848,11 +9071,12 @@ func _process_harvesting(delta: float) -> void:
 					bonus_id = "woodland_chanterelle" if r_roll < 0.55 else ("sunberries" if r_roll < 0.85 else "herb_tonic")
 				else:
 					bonus_id = "herb_tonic" if r_roll < 0.45 else ("blossom_peach" if r_roll < 0.80 else "aether_prism")
-				GameState.add_item(bonus_id, 1)
-				AudioManager.pickup()
-				rare_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
-				if hud != null and hud.has_method("show_overhead_loot"):
-					hud.show_overhead_loot(bonus_id, 1, "Bonus: ")
+				if GameState.can_add_item(bonus_id, 1):
+					GameState.add_item(bonus_id, 1)
+					AudioManager.pickup()
+					rare_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
+					if hud != null and hud.has_method("show_overhead_loot"):
+						hud.show_overhead_loot(bonus_id, 1, "Bonus: ")
 
 			var rem_y := int(hn["yields_left"]) - 1
 			hn["yields_left"] = rem_y
@@ -9159,8 +9383,11 @@ func _start_mining_spot(spot_id: String) -> void:
 		return
 	if not GameState.is_mining_pickaxe_equipped():
 		if GameState.auto_equip_belt_tool_for_kind("mining_pickaxe").is_empty():
-			hud.show_toast("Equip a Mining Pickaxe first! Assign one to your Tool Belt [4] or Bag -> Tools -> Pickaxes.")
+			var belt_tip := " (or buy a Tool Belt from Wayfarer Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
+			hud.show_toast("Equip a Mining Pickaxe from Bag -> Tools first%s" % belt_tip)
 			return
+	if _mill_active:
+		_stop_windmill_milling()
 
 	if _player_fish_active:
 		hud.stop_fishing()
@@ -9172,6 +9399,8 @@ func _start_mining_spot(spot_id: String) -> void:
 		_stop_cooking()
 	if _stoke_active:
 		_stop_stoking()
+	if _mill_active:
+		_stop_windmill_milling()
 
 	_active_mining_spot_id = spot_id
 	_mine_swing_accum = 0.0
@@ -9251,6 +9480,10 @@ func _process_mining(delta: float) -> void:
 		if landed:
 			_mine_dry_swings = 0
 			var item_id: String = str(def["item_id"])
+			if not GameState.can_add_item(item_id, 1):
+				_stop_mining()
+				hud.show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+				return
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
 			if randf() < clampf(GameState.get_mining_double_chance(m_lvl, pick) + mine_food_b * 0.6, 0.0, 0.65):
@@ -9267,11 +9500,12 @@ func _process_mining(delta: float) -> void:
 			if randf() < gem_odds:
 				var g_roll := randf()
 				var bonus_id := "uncut_sunquartz" if g_roll < 0.55 else ("uncut_sapphire" if g_roll < 0.85 else "uncut_amethyst")
-				GameState.add_item(bonus_id, 1)
-				AudioManager.pickup()
-				gem_name = str(GameState.ITEMS_DB[bonus_id]["name"])
-				if hud != null and hud.has_method("show_overhead_loot"):
-					hud.show_overhead_loot(bonus_id, 1, "Gem: ")
+				if GameState.can_add_item(bonus_id, 1):
+					GameState.add_item(bonus_id, 1)
+					AudioManager.pickup()
+					gem_name = str(GameState.ITEMS_DB[bonus_id]["name"])
+					if hud != null and hud.has_method("show_overhead_loot"):
+						hud.show_overhead_loot(bonus_id, 1, "Gem: ")
 
 			var rem_o := int(ms["ores_left"]) - 1
 			ms["ores_left"] = rem_o
@@ -10634,6 +10868,8 @@ func _on_light_fire_requested(log_id: String) -> void:
 		_stop_cooking()
 	if _stoke_active:
 		_stop_stoking()
+	if _mill_active:
+		_stop_windmill_milling()
 
 	# Consume 1 log & award Kindling XP!
 	GameState.consume_item(log_id, 1)
@@ -10736,6 +10972,8 @@ func _on_stoke_batch_requested(fire_id: String, log_id: String, count: int) -> v
 		_stop_cooking()
 	if _stoke_active:
 		_stop_stoking()
+	if _mill_active:
+		_stop_windmill_milling()
 
 	_stoke_active = true
 	_stoke_fire_id = fire_id
@@ -10815,6 +11053,8 @@ func _open_campfire_cooking(fire_id: String) -> void:
 		_stop_cooking()
 	if _stoke_active:
 		_stop_stoking()
+	if _mill_active:
+		_stop_windmill_milling()
 	var cf: Dictionary = _campfires[fire_id]
 	player.face_toward_xz(cf["pos_xz"])
 	var now_s := Time.get_ticks_msec() / 1000.0
@@ -10863,6 +11103,8 @@ func _on_cook_batch_requested(station_info: Dictionary, recipe_id: String, count
 		_stop_cooking()
 	if _stoke_active:
 		_stop_stoking()
+	if _mill_active:
+		_stop_windmill_milling()
 	if not _active_mining_spot_id.is_empty():
 		_stop_mining()
 
@@ -13167,18 +13409,21 @@ func _try_hunt_woodland_fauna(fauna_id: String) -> void:
 		if not auto_b.is_empty():
 			bow = GameState.get_equipped_hunting_bow()
 	if bow.is_empty():
-		bow = GameState.get_best_hunting_bow()
-	if bow.is_empty():
-		hud.show_toast("You need a Hunting Bow & Arrows to hunt %s! (Sneak with Ctrl/C to approach closely.)" % prey_nm)
+		if GameState.get_best_hunting_bow().is_empty():
+			hud.show_toast("You need a Hunting Bow & Arrows to hunt %s! (Sneak with Ctrl/C to approach closely.)" % prey_nm)
+		else:
+			var belt_tip := " (or buy a Tool Belt from Wayfarer Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
+			hud.show_toast("Equip your Hunting Bow from Bag -> Tools first%s" % belt_tip)
 		return
-	# Always promote the drawn bow into active_tool_id + Hunting belt slot (index 4) so after releasing the shot
-	# the bow stays cleanly slung on your back instead of reverting awkwardly to your last axe/rod!
+	if _mill_active:
+		_stop_windmill_milling()
 	var bow_id_eq := str(bow["id"])
-	var belt_idx := GameState.get_tool_belt_slot_for_item(bow_id_eq)
 	var need_sync := (GameState.active_tool_id != bow_id_eq)
-	if belt_idx >= 0 and belt_idx < GameState.tool_belt.size() and GameState.tool_belt[belt_idx] != bow_id_eq:
-		GameState.tool_belt[belt_idx] = bow_id_eq
-		need_sync = true
+	if GameState.tool_belt_capacity > 0:
+		var belt_idx := GameState.get_tool_belt_slot_for_item(bow_id_eq)
+		if belt_idx >= 0 and belt_idx < GameState.tool_belt_capacity and GameState.tool_belt[belt_idx] != bow_id_eq:
+			GameState.tool_belt[belt_idx] = bow_id_eq
+			need_sync = true
 	if need_sync:
 		GameState.active_tool_id = bow_id_eq
 		GameState.save_game()
@@ -14193,6 +14438,9 @@ func _on_take_one_hunting_loot(bag_id: String, item_idx: int) -> void:
 	var loot_d: Dictionary = _hunting_loot_bags[idx]["loot"]
 	var res := GameState.take_hunting_loot_item(loot_d, item_idx)
 	if not bool(res.get("ok", false)):
+		if bool(res.get("full", false)):
+			AudioManager.blip()
+			hud.show_toast(str(res.get("msg", "Your bag is full!")))
 		return
 	AudioManager.pickup()
 	if bool(res.get("dain_advanced", false)):
@@ -14217,14 +14465,30 @@ func _on_collect_hunting_loot_bag(bag_id: String) -> void:
 		return
 	var bd: Dictionary = _hunting_loot_bags[idx]
 	var aw := GameState.collect_hunting_loot_bag(bd["loot"])
+	var leftover_cnt := int(aw.get("leftover", 0))
+	var loot_txt_s := str(aw.get("loot_txt", ""))
+	if loot_txt_s.is_empty() and leftover_cnt > 0:
+		AudioManager.blip()
+		hud.show_toast("Your bag is full (%d/%d slots)! Free space or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+		return
 	AudioManager.pickup()
-	_remove_hunting_loot_bag_at(idx)
+	if leftover_cnt <= 0:
+		_remove_hunting_loot_bag_at(idx)
+		hud.close_hunting_loot_modal()
+	else:
+		var anchor_sp := Vector2.ZERO
+		var rn: Node3D = _hunting_loot_bags[idx].get("root", null)
+		var cam := get_viewport().get_camera_3d()
+		if rn != null and is_instance_valid(rn) and cam != null and not cam.is_position_behind(rn.global_position):
+			anchor_sp = cam.unproject_position(rn.global_position + Vector3(0.0, 0.45, 0.0))
+		hud.open_hunting_loot_modal(bag_id, bd["loot"], anchor_sp)
 	if bool(aw.get("dain_advanced", false)):
 		hud.show_toast("Got the Rabbit Pelt! Bring it back to Huntsman Dain at the NE Hunters' Camp in Whispering Timberland!")
 	else:
 		var crit_tag := "★ CLEAN CRITICAL LOOT! " if bool(bd["loot"].get("clean_crit", false)) else "Harvested "
 		var xp_note := "+%d Hunting XP • " % int(aw["xp"]) if int(aw["xp"]) > 0 else ""
-		hud.show_toast("%s%s (%s%s)" % [crit_tag, str(aw["prey_name"]), xp_note, str(aw["loot_txt"])])
+		var left_note := " (%d item%s left — bag full!)" % [leftover_cnt, "" if leftover_cnt == 1 else "s"] if leftover_cnt > 0 else ""
+		hud.show_toast("%s%s (%s%s)%s" % [crit_tag, str(aw["prey_name"]), xp_note, loot_txt_s, left_note])
 
 func _is_near_water_xz(pos_xz: Vector2, max_dist: float = 5.5) -> bool:
 	if pathfinder == null or not pathfinder.has_method("is_river_water"):

@@ -23,6 +23,7 @@ signal hunting_shot_released(prey_uid: String, aim_quality: float)
 signal hunting_aim_cancelled
 signal hunting_loot_take_one_requested(bag_id: String, item_idx: int)
 signal hunting_loot_take_all_requested(bag_id: String)
+signal cooking_dock_stop_requested
 
 const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
 const CutsceneOverlayScript := preload("res://scripts/cutscene_overlay.gd")
@@ -96,8 +97,9 @@ var _pack_tool_subtab: String = "all_tools"
 var _expanded_fish_species: Dictionary = {}
 var _cutscene_overlay: CanvasLayer = null
 
-# Main-Screen 4-Slot Quick Tool Belt (Bottom-Right Corner — 1-Click / [1]-[4] Equip!)
+# Main-Screen Progressive Quick Tool Belt (Bottom-Right Corner — Unlocked via Wayfarer Galen: 2/3/4/5 slots!)
 var _tool_belt_panel: PanelContainer = null
+var _tool_belt_hint_lbl: Label = null
 var _tool_belt_slots: Array[Dictionary] = []
 
 var _levelup_panel: PanelContainer
@@ -859,6 +861,7 @@ func _build_tool_belt() -> void:
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", Color(0.80, 0.74, 0.62))
 	hdr.add_child(hint)
+	_tool_belt_hint_lbl = hint
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -897,7 +900,7 @@ func _build_tool_belt() -> void:
 							if was_drag:
 								_belt_suppress_click_until_msec = Time.get_ticks_msec() + 180
 								get_viewport().set_input_as_handled()
-								if dst_i >= 0 and dst_i < GameState.TOOL_BELT_SIZE and dst_i != idx_cap:
+								if dst_i >= 0 and dst_i < GameState.tool_belt_capacity and dst_i != idx_cap:
 									GameState.swap_tool_belt_slots(idx_cap, dst_i)
 									AudioManager.confirm()
 								else:
@@ -913,8 +916,10 @@ func _build_tool_belt() -> void:
 					var prev_h := _belt_drag_hover_idx
 					var best_i := idx_cap
 					var best_d := 99999.0
-					for si in range(_tool_belt_slots.size()):
+					for si in range(mini(GameState.tool_belt_capacity, _tool_belt_slots.size())):
 						var sb_btn: Button = _tool_belt_slots[si]["btn"]
+						if not sb_btn.visible:
+							continue
 						var r := sb_btn.get_global_rect()
 						if r.has_point(mpos):
 							best_i = si
@@ -1065,7 +1070,15 @@ func _spawn_belt_drag_ghost(slot_idx: int) -> void:
 func _refresh_tool_belt() -> void:
 	if _tool_belt_panel == null or _tool_belt_slots.is_empty():
 		return
-	_tool_belt_panel.visible = not _battle_active
+	var belt_cap := clampi(GameState.tool_belt_capacity, 0, GameState.TOOL_BELT_SIZE)
+	_tool_belt_panel.visible = (not _battle_active) and (belt_cap > 0)
+	if belt_cap <= 0:
+		return
+	var panel_w := maxi(198, belt_cap * 64 + 22)
+	_tool_belt_panel.offset_left = -14 - panel_w
+	_tool_belt_panel.offset_right = -14
+	if _tool_belt_hint_lbl != null and is_instance_valid(_tool_belt_hint_lbl):
+		_tool_belt_hint_lbl.text = ("[1–%d] Equip • Drag • R-Click" % belt_cap) if belt_cap >= 4 else ("[1–%d] Equip • Drag" % belt_cap)
 	if GameState.show_touch_pad:
 		_tool_belt_panel.offset_top = -224
 		_tool_belt_panel.offset_bottom = -134
@@ -1074,13 +1087,16 @@ func _refresh_tool_belt() -> void:
 		_tool_belt_panel.offset_bottom = -14
 	GameState._sanitize_tool_belt(false)
 	var kinds_on_belt: Dictionary = {}
-	for tid_k in GameState.tool_belt:
-		var ks := str(tid_k)
+	for bi_k in range(mini(belt_cap, GameState.tool_belt.size())):
+		var ks := str(GameState.tool_belt[bi_k])
 		if not ks.is_empty() and int(GameState.inventory.get(ks, 0)) > 0:
 			kinds_on_belt[GameState.get_tool_kind_for_item(ks)] = true
 	for i in range(mini(GameState.TOOL_BELT_SIZE, _tool_belt_slots.size())):
 		var sd: Dictionary = _tool_belt_slots[i]
 		var btn: Button = sd["btn"]
+		btn.visible = (i < belt_cap)
+		if i >= belt_cap:
+			continue
 		var ic: TextureRect = sd["icon"]
 		var plus: Label = sd["plus"]
 		var on_lbl: Label = sd["on"]
@@ -1134,6 +1150,8 @@ func _on_tool_belt_slot_activated(slot_idx: int) -> void:
 	if Time.get_ticks_msec() <= _belt_suppress_click_until_msec:
 		return
 	if _battle_active:
+		return
+	if GameState.tool_belt_capacity <= 0 or slot_idx < 0 or slot_idx >= GameState.tool_belt_capacity:
 		return
 	var meta: Dictionary = _BELT_SLOT_META[clampi(slot_idx, 0, _BELT_SLOT_META.size() - 1)]
 	var cur_id := str(GameState.tool_belt[slot_idx]) if slot_idx < GameState.tool_belt.size() else ""
@@ -2415,8 +2433,12 @@ func open_storage_chest_modal(silent: bool = false) -> void:
 			b1.custom_minimum_size = Vector2(56, 26)
 			b1.add_theme_font_size_override("font_size", 11)
 			b1.pressed.connect(func():
+				var wres := GameState.withdraw_from_chest(iid_c, 1)
+				if not bool(wres.get("ok", false)):
+					AudioManager.blip()
+					show_toast(str(wres.get("msg", "Your bag is full!")))
+					return
 				AudioManager.confirm()
-				GameState.withdraw_from_chest(iid_c, 1)
 				open_storage_chest_modal(true)
 			)
 			rh.add_child(b1)
@@ -2425,8 +2447,12 @@ func open_storage_chest_modal(silent: bool = false) -> void:
 				ba.custom_minimum_size = Vector2(40, 26)
 				ba.add_theme_font_size_override("font_size", 11)
 				ba.pressed.connect(func():
+					var wres_a := GameState.withdraw_from_chest(iid_c, q_c)
+					if not bool(wres_a.get("ok", false)):
+						AudioManager.blip()
+						show_toast(str(wres_a.get("msg", "Your bag is full!")))
+						return
 					AudioManager.confirm()
-					GameState.withdraw_from_chest(iid_c, q_c)
 					open_storage_chest_modal(true)
 				)
 				rh.add_child(ba)
@@ -2436,7 +2462,7 @@ func open_storage_chest_modal(silent: bool = false) -> void:
 	bag_col.add_theme_constant_override("separation", 6)
 	cols.add_child(bag_col)
 	var bg_hdr := Label.new()
-	bg_hdr.text = "IN YOUR BAG"
+	bg_hdr.text = "IN YOUR BAG (%d / %d SLOTS)" % [GameState.get_bag_used_slots(), GameState.bag_capacity]
 	bg_hdr.add_theme_font_size_override("font_size", 14)
 	bg_hdr.add_theme_color_override("font_color", Color(0.74, 0.94, 1.0))
 	bag_col.add_child(bg_hdr)
@@ -3511,6 +3537,33 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		return str(a["meta"]["name"]) < str(b["meta"]["name"])
 	)
 
+	# Bag Capacity & Tool Belt Status Strip right above the Category Tab Bar
+	var bag_used := GameState.get_bag_used_slots()
+	var bag_max := GameState.bag_capacity
+	var bag_ratio := float(bag_used) / maxf(1.0, float(bag_max))
+	var cap_panel := PanelContainer.new()
+	var cap_brd := Color(0.96, 0.38, 0.32) if bag_used >= bag_max else (Color(0.98, 0.78, 0.32) if bag_ratio >= 0.82 else Color(0.56, 0.46, 0.28))
+	var cap_bg := Color(0.26, 0.12, 0.10, 0.94) if bag_used >= bag_max else Color(0.16, 0.13, 0.10, 0.94)
+	var cap_sb := _make_panel_style(cap_bg, cap_brd, 8, 1)
+	cap_sb.content_margin_left = 10; cap_sb.content_margin_right = 10; cap_sb.content_margin_top = 6; cap_sb.content_margin_bottom = 6
+	cap_panel.add_theme_stylebox_override("panel", cap_sb)
+	_window_body.add_child(cap_panel)
+	var cap_h := HBoxContainer.new()
+	cap_h.add_theme_constant_override("separation", 10)
+	cap_panel.add_child(cap_h)
+	var cap_l := Label.new()
+	var belt_status := ("Tool Belt: %d Slots" % GameState.tool_belt_capacity) if GameState.tool_belt_capacity > 0 else "No Tool Belt (Equip tools here)"
+	cap_l.text = "%s: %d / %d Slots  •  %s" % [GameState.get_bag_tier_name(), bag_used, bag_max, belt_status]
+	cap_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cap_l.add_theme_font_size_override("font_size", 12)
+	cap_l.add_theme_color_override("font_color", Color(1.0, 0.62, 0.56) if bag_used >= bag_max else (Color(1.0, 0.88, 0.44) if bag_ratio >= 0.82 else Color(0.94, 0.88, 0.74)))
+	cap_h.add_child(cap_l)
+	var cap_tip := Label.new()
+	cap_tip.text = "Key/Quest & belted tools free • Upgrade at Wayfarer Galen"
+	cap_tip.add_theme_font_size_override("font_size", 11)
+	cap_tip.add_theme_color_override("font_color", Color(0.74, 0.68, 0.56))
+	cap_h.add_child(cap_tip)
+
 	# MMORPG Category Tab Bar
 	var tab_bar := HBoxContainer.new()
 	tab_bar.add_theme_constant_override("separation", 4)
@@ -3997,22 +4050,23 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 			)
 			btn_col.add_child(tool_btn)
 
-			var belt_lbl := "★ On Belt" if is_on_belt else "+ Tool Belt"
-			var belt_bg := Color(0.18, 0.38, 0.30) if is_on_belt else (Color(0.26, 0.20, 0.18) if tool_locked else Color(0.22, 0.26, 0.36))
-			var belt_brd := Color(0.98, 0.84, 0.38) if is_on_belt else Color(0.56, 0.68, 0.84)
-			var belt_btn := _make_btn(belt_lbl, belt_bg, belt_brd)
-			belt_btn.custom_minimum_size = Vector2(126, 26)
-			belt_btn.add_theme_font_size_override("font_size", 11)
-			belt_btn.disabled = tool_locked
-			belt_btn.pressed.connect(func():
-				AudioManager.confirm()
-				if GameState.is_tool_on_belt(tool_cap):
-					GameState.unassign_tool_from_belt(tool_cap)
-				else:
-					GameState.assign_tool_to_belt(tool_cap)
-				open_pack_modal(_pack_active_tab, true)
-			)
-			btn_col.add_child(belt_btn)
+			if GameState.tool_belt_capacity > 0:
+				var belt_lbl := "★ On Belt" if is_on_belt else "+ Tool Belt"
+				var belt_bg := Color(0.18, 0.38, 0.30) if is_on_belt else (Color(0.26, 0.20, 0.18) if tool_locked else Color(0.22, 0.26, 0.36))
+				var belt_brd := Color(0.98, 0.84, 0.38) if is_on_belt else Color(0.56, 0.68, 0.84)
+				var belt_btn := _make_btn(belt_lbl, belt_bg, belt_brd)
+				belt_btn.custom_minimum_size = Vector2(126, 26)
+				belt_btn.add_theme_font_size_override("font_size", 11)
+				belt_btn.disabled = tool_locked
+				belt_btn.pressed.connect(func():
+					AudioManager.confirm()
+					if GameState.is_tool_on_belt(tool_cap):
+						GameState.unassign_tool_from_belt(tool_cap)
+					else:
+						GameState.assign_tool_to_belt(tool_cap)
+					open_pack_modal(_pack_active_tab, true)
+				)
+				btn_col.add_child(belt_btn)
 		elif kind == "log":
 			var log_cap: String = item_id
 			var fuel_meta: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(log_cap, {})
@@ -5113,6 +5167,8 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 		return {"portrait": p_port, "sub": "Progressive Mining Pickaxes (Lv.1–95) & fair gold for mined ores and uncut gems"}
 	if "rowan" in low or "timber" in low or "axe" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", "sub": "Progressive Woodcutting Axes (Lv.1–95) & fair gold for cut Solara timber"}
+	if "galen" in low or "tool belt" in low or "bags" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png", "sub": "Quick Tool Belts (2–5 slots) & Travel Packs (24–110 bag slots)"}
 	return {"portrait": "", "sub": "Quality goods & fair coin for every Wayfarer"}
 
 func _is_previewable_tool(item_id: String) -> bool:
@@ -5408,6 +5464,10 @@ func open_tool_preview_modal(item_id: String, shop_title: String = "", stock_ids
 		buy_b.pressed.connect(func():
 			if not can_buy:
 				return
+			if not GameState.can_add_item(item_id, 1):
+				AudioManager.blip()
+				show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+				return
 			GameState.gold -= price
 			GameState.add_item(item_id, 1)
 			GameState.save_game()
@@ -5475,6 +5535,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	var is_harvest_shop := ("herb" in low_title or "bram" in low_title or "sickle" in low_title or "harvest" in low_title)
 	var is_bakery_shop := ("bakery" in low_title or "talia" in low_title)
 	var is_book_shop := ("orin" in low_title or "book" in low_title or "archive" in low_title)
+	var is_gear_shop := ("galen" in low_title or "tool belt" in low_title or "bags" in low_title)
 	if is_corin_tackle:
 		if not (_shop_active_tab in ["fresh_fish", "rods", "baits", "sell"]):
 			_shop_active_tab = "rods"
@@ -5501,7 +5562,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			tbtn.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, tk_cap))
 			tab_row.add_child(tbtn)
 	else:
-		var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Pickaxes" if is_mining_shop else ("Buy Axes" if is_timber_shop else ("Buy Sickles & Tonics" if is_harvest_shop else "Buy Supplies")))
+		var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Pickaxes" if is_mining_shop else ("Buy Axes" if is_timber_shop else ("Buy Sickles & Tonics" if is_harvest_shop else ("Bags & Belts" if is_gear_shop else "Buy Supplies"))))
 		var buy_tab := _make_btn(buy_lbl, Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
 		buy_tab.custom_minimum_size = Vector2(158 if (is_tackle_shop or is_harvest_shop) else 138, 32)
 		buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
@@ -5720,7 +5781,23 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			nl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78))
 			name_row.add_child(nl)
 
-			if owned > 0:
+			var is_gear_upg := (str(meta.get("kind", "")) == "gear_upgrade")
+			var upg_belt_slots := int(meta.get("belt_slots", 0))
+			var upg_bag_slots := int(meta.get("bag_slots", 0))
+			var gear_owned := false
+			if is_gear_upg:
+				if upg_belt_slots > 0:
+					gear_owned = GameState.tool_belt_capacity >= upg_belt_slots
+				elif upg_bag_slots > 0:
+					gear_owned = GameState.bag_capacity >= upg_bag_slots
+
+			if gear_owned:
+				var own_l := Label.new()
+				own_l.text = "✓ Equipped"
+				own_l.add_theme_font_size_override("font_size", 11)
+				own_l.add_theme_color_override("font_color", Color(0.56, 0.96, 0.60))
+				name_row.add_child(own_l)
+			elif owned > 0 and not is_gear_upg:
 				var own_l := Label.new()
 				own_l.text = "Owned: %d" % owned
 				own_l.add_theme_font_size_override("font_size", 11)
@@ -5758,13 +5835,13 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var cur_harv_lvl: int = int(GameState.skills.get("harvesting", {}).get("level", 1))
 			var cur_mine_lvl: int = int(GameState.skills.get("mining", {}).get("level", 1))
 			var cur_hunt_lvl: int = int(GameState.skills.get("hunting", {}).get("level", 1))
-			var is_unique_owned: bool = bool(meta.get("unique_tool", false)) and owned > 0
+			var is_unique_owned: bool = (bool(meta.get("unique_tool", false)) and owned > 0) or gear_owned
 			var level_locked: bool = (req_fish_lvl > 0 and cur_fish_lvl < req_fish_lvl) or (req_wc_lvl > 0 and cur_wc_lvl < req_wc_lvl) or (req_harv_lvl > 0 and cur_harv_lvl < req_harv_lvl) or (req_mine_lvl > 0 and cur_mine_lvl < req_mine_lvl) or (req_hunt_lvl > 0 and cur_hunt_lvl < req_hunt_lvl)
 			var can_buy: bool = can_afford and not is_unique_owned and not level_locked
-			var btn_txt := "Buy"
-			var btn_col := Color(0.20, 0.48, 0.25)
+			var btn_txt := "Upgrade" if is_gear_upg else "Buy"
+			var btn_col := Color(0.54, 0.38, 0.14) if is_gear_upg else Color(0.20, 0.48, 0.25)
 			if is_unique_owned:
-				btn_txt = "Owned"
+				btn_txt = "✓ Owned" if is_gear_upg else "Owned"
 				btn_col = Color(0.24, 0.36, 0.26)
 			elif level_locked:
 				btn_txt = ("Mine Lv.%d" % req_mine_lvl) if req_mine_lvl > 0 else (("Harv Lv.%d" % req_harv_lvl) if req_harv_lvl > 0 else (("WC Lv.%d" % req_wc_lvl) if req_wc_lvl > 0 else (("Hunt Lv.%d" % req_hunt_lvl) if req_hunt_lvl > 0 else ("Fish Lv.%d" % req_fish_lvl))))
@@ -5785,6 +5862,16 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			btn.custom_minimum_size = Vector2(96, 32)
 			btn.disabled = not can_buy
 			btn.pressed.connect(func():
+				if is_gear_upg:
+					var gres := GameState.purchase_gear_upgrade(id_c)
+					if not bool(gres.get("ok", false)):
+						AudioManager.blip()
+						show_toast(str(gres.get("msg", "Unable to upgrade right now.")))
+						return
+					_play_xp_chime(true)
+					show_toast(str(gres.get("msg", "Upgraded!")))
+					open_shop_modal(shop_title, stock_ids, _shop_active_tab)
+					return
 				if is_unique_owned:
 					show_toast("You already own the %s!" % m_name)
 					return
@@ -5802,6 +5889,10 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 					return
 				if GameState.gold < price:
 					show_toast("Not enough Gold!")
+					return
+				if not GameState.can_add_item(id_c, 1):
+					AudioManager.blip()
+					show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
 					return
 				GameState.gold -= price
 				GameState.add_item(id_c, 1)
@@ -5821,6 +5912,10 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				b5.pressed.connect(func():
 					if GameState.gold < p5:
 						show_toast("Not enough Gold for 5x %s!" % m_name)
+						return
+					if not GameState.can_add_item(id_c, 5):
+						AudioManager.blip()
+						show_toast("Your bag is full (%d/%d slots)! Free a slot before buying %s." % [GameState.get_bag_used_slots(), GameState.bag_capacity, m_name])
 						return
 					GameState.gold -= p5
 					GameState.add_item(id_c, 5)
@@ -6601,6 +6696,7 @@ func _build_cooking_overlay() -> void:
 				_local_player.set_cooking_stance(false)
 			if _local_player.has_signal("cooking_cancelled"):
 				_local_player.cooking_cancelled.emit()
+		cooking_dock_stop_requested.emit()
 		set_cooking_dock(false)
 	)
 	hdr.add_child(stop_b)
@@ -6625,6 +6721,12 @@ func set_cooking_dock(active: bool, dish_name: String = "", station_name: String
 		return
 	_cook_panel.visible = active
 	if not active:
+		return
+	if station_name == "Sunmeadow Windmill":
+		_cook_title_lbl.text = "MILLING WHEAT • SUNMEADOW WINDMILL"
+		_cook_sub_lbl.text = "Stone Hopper Grinding (~2.8s per sheaf)"
+		_cook_progress_bar.value = clampf(progress, 0.0, 1.0)
+		_cook_status_lbl.text = "Remaining: %d  •  Flour Milled: %d" % [maxi(0, remaining), session_ok]
 		return
 	if is_stoking:
 		var k_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
@@ -9961,28 +10063,33 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_fullscreen_mode()
 			get_viewport().set_input_as_handled()
 			return
-		if ke.pressed and not ke.echo and not _any_modal_open and not _battle_active and (_dialogue_box == null or not _dialogue_box.visible):
+		if ke.pressed and not ke.echo and not _any_modal_open and not _battle_active and (_dialogue_box == null or not _dialogue_box.visible) and GameState.tool_belt_capacity > 0:
 			match ke.keycode:
 				KEY_1:
-					_on_tool_belt_slot_activated(0)
-					get_viewport().set_input_as_handled()
-					return
+					if GameState.tool_belt_capacity >= 1:
+						_on_tool_belt_slot_activated(0)
+						get_viewport().set_input_as_handled()
+						return
 				KEY_2:
-					_on_tool_belt_slot_activated(1)
-					get_viewport().set_input_as_handled()
-					return
+					if GameState.tool_belt_capacity >= 2:
+						_on_tool_belt_slot_activated(1)
+						get_viewport().set_input_as_handled()
+						return
 				KEY_3:
-					_on_tool_belt_slot_activated(2)
-					get_viewport().set_input_as_handled()
-					return
+					if GameState.tool_belt_capacity >= 3:
+						_on_tool_belt_slot_activated(2)
+						get_viewport().set_input_as_handled()
+						return
 				KEY_4:
-					_on_tool_belt_slot_activated(3)
-					get_viewport().set_input_as_handled()
-					return
+					if GameState.tool_belt_capacity >= 4:
+						_on_tool_belt_slot_activated(3)
+						get_viewport().set_input_as_handled()
+						return
 				KEY_5:
-					_on_tool_belt_slot_activated(4)
-					get_viewport().set_input_as_handled()
-					return
+					if GameState.tool_belt_capacity >= 5:
+						_on_tool_belt_slot_activated(4)
+						get_viewport().set_input_as_handled()
+						return
 	if _hunt_aim_active:
 		if event is InputEventKey:
 			var hk := event as InputEventKey
@@ -10054,6 +10161,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_local_player.set_cooking_stance(false)
 			if _local_player.has_signal("cooking_cancelled"):
 				_local_player.cooking_cancelled.emit()
+		cooking_dock_stop_requested.emit()
 		set_cooking_dock(false)
 		get_viewport().set_input_as_handled()
 

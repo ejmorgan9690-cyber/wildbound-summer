@@ -3045,12 +3045,28 @@ const ITEMS_DB: Dictionary = {
 	"cooked_boar_roast":       {"name": "Glazed Boar Hearth Shank",    "desc": "Holdable Snack or Turn Use: Restores 102 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 96,  "sell": 48,  "kind": "food", "cooked_food": true, "holdable": true, "heal": 102},
 	"cooked_wolf_jerky":       {"name": "Smoked Trail Jerky",          "desc": "Holdable Snack or Turn Use: Restores 115 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 112, "sell": 56,  "kind": "food", "cooked_food": true, "holdable": true, "heal": 115},
 	"cooked_bear_steak":       {"name": "Hearty Bear Hearth Steak",    "desc": "Turn Meal: Restores 185 HP to any Wildkin + Grants +10% All Gathering XP (6m).", "price": 188, "sell": 94,  "kind": "food", "cooked_food": true, "heal": 185, "buff_type": "all_xp", "buff_val": 0.10, "buff_dur_s": 360.0, "buff_label": "+10% All Gathering XP"},
+	# Miller Pip's Windmill Quest Item
+	"oak_mill_pin": {"name": "Seasoned Oak Mill Pin", "desc": "A sturdy hand-carved oak gear pin shaped by Carpenter Rowan. Fit it into the Sunmeadow Windmill to unjam the millstones!", "price": 0, "sell": 0, "kind": "quest"},
+	# Wayfarer Galen's Tool Belt Upgrades (0 slots by default -> 2 / 3 / 4 / 5 quick-draw slots!)
+	"tool_belt_2": {"name": "2-Slot Leather Tool Belt", "desc": "Unlocks a 2-slot Quick Tool Belt ([1–2] hotkeys & quick-switching). Tools on your belt don't use Bag slots!", "price": 2000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 2},
+	"tool_belt_3": {"name": "3-Slot Ranger Tool Belt",  "desc": "Upgrades your Quick Tool Belt to 3 slots ([1–3] hotkeys, drag-and-drop & quick-switching, frees 3 Bag slots!).", "price": 6000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 3},
+	"tool_belt_4": {"name": "4-Slot Hunter Tool Belt",  "desc": "Upgrades your Quick Tool Belt to 4 slots ([1–4] hotkeys, drag-and-drop & quick-switching, frees 4 Bag slots!).", "price": 9000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 4},
+	"tool_belt_5": {"name": "5-Slot Solara Master Belt","desc": "Masterwork 5-slot Quick Tool Belt — carry Rod, Axe, Sickle, Pickaxe & Bow on your belt at once!", "price": 20000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 5},
+	# Wayfarer Galen's Progressive Backpack Upgrades (16 default -> 24 / 36 / 52 / 75 / 110 slots!)
+	"bag_satchel_24":    {"name": "Forager's Leather Satchel",   "desc": "Upgrades your Bag capacity to 24 unique item slots (up from 16). Stackables take 1 slot; Quest & belted tools are free!", "price": 1500,  "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 24},
+	"bag_rucksack_36":   {"name": "Ranger's Stitched Rucksack",  "desc": "Upgrades your Bag capacity to 36 unique item slots. Built for longer valley foraging, fishing & hunting trips.", "price": 4500,  "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 36},
+	"bag_wayfarer_52":   {"name": "Reinforced Wayfarer's Pack",  "desc": "Upgrades your Bag capacity to 52 unique item slots — structured leather compartments for serious multi-skill runs.", "price": 10000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 52},
+	"bag_expedition_75": {"name": "Expedition Master's Pack",    "desc": "Upgrades your Bag capacity to 75 unique item slots — grand adventurer's pack with twin pouches & bronze trim.", "price": 22000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 75},
+	"bag_solara_110":    {"name": "Solara Aether-Weave Pack",    "desc": "Endgame luxury backpack expanding your Bag to 110 unique item slots with celestial Aether-woven capacity!", "price": 45000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 110},
 }
 
 var active_bait_id: String = "none"
 var active_tool_id: String = "" # Currently held active tool in hand (rods, axes, sickles, pickaxes, hunting bows)
 const TOOL_BELT_SIZE: int = 5
-# 5-Slot Quick Tool Belt: [0]=Fishing Rod, [1]=Woodcutting Axe, [2]=Harvesting Sickle, [3]=Mining Pickaxe, [4]=Hunting Bow
+# Tool Belt & Bag Capacities (start with 0 Tool Belt slots & 16-slot Starter Travel Pack — upgrade at Wayfarer Galen!)
+var tool_belt_capacity: int = 0
+var bag_capacity: int = 16
+# Up to 5 Quick Tool Belt slots unlocked via Wayfarer Galen (2 -> 3 -> 4 -> 5 slots)
 var tool_belt: Array[String] = ["", "", "", "", ""]
 
 func reset_new_game(p_name: String, preset: String, top_name: String = "Classic", bottom_name: String = "Classic") -> void:
@@ -3084,6 +3100,8 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	}
 	active_bait_id = "none"
 	active_tool_id = ""
+	tool_belt_capacity = 0
+	bag_capacity = 16
 	tool_belt = ["", "", "", "", ""]
 	caught_fish.clear()
 	fish_records.clear()
@@ -3123,6 +3141,8 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"harvesting_unlocked": false,
 		"maren_cook_stage": 0,
 		"cooking_unlocked": false,
+		"pip_mill_stage": 0,
+		"windmill_unlocked": false,
 		"dain_daily_count": 0,
 		"dain_daily_active": {},
 		"dain_daily_next_unix": 0.0,
@@ -3566,21 +3586,97 @@ func mark_item_recent(item_id: String) -> void:
 	_item_recent_counter += 1
 	item_recent_seq[item_id] = _item_recent_counter
 
+func get_bag_tier_name() -> String:
+	if bag_capacity >= 110:
+		return "Solara Aether-Weave Pack"
+	if bag_capacity >= 75:
+		return "Expedition Master's Pack"
+	if bag_capacity >= 52:
+		return "Reinforced Wayfarer's Pack"
+	if bag_capacity >= 36:
+		return "Ranger's Stitched Rucksack"
+	if bag_capacity >= 24:
+		return "Forager's Leather Satchel"
+	return "Starter Travel Pack"
+
+func get_bag_used_slots() -> int:
+	var used := 0
+	for iid in inventory.keys():
+		if int(inventory[iid]) <= 0 or not ITEMS_DB.has(iid):
+			continue
+		var meta: Dictionary = ITEMS_DB.get(iid, {})
+		var k := str(meta.get("kind", ""))
+		if k == "quest" or k == "gear_upgrade":
+			continue
+		# Tools carried on your purchased Quick Tool Belt don't consume Bag slots!
+		if is_tool_on_belt(str(iid)):
+			continue
+		used += 1
+	return used
+
+func can_add_item(item_id: String, qty: int = 1) -> bool:
+	if qty <= 0:
+		return true
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	var k := str(meta.get("kind", ""))
+	if k == "quest" or k == "gear_upgrade":
+		return true
+	# Already holding at least 1 of this stackable item (or slotted on Tool Belt) -> always fits!
+	if int(inventory.get(item_id, 0)) > 0 or is_tool_on_belt(item_id):
+		return true
+	return get_bag_used_slots() < bag_capacity
+
+func purchase_gear_upgrade(item_id: String) -> Dictionary:
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	if meta.is_empty() or str(meta.get("kind", "")) != "gear_upgrade":
+		return {"ok": false, "msg": "Not a gear upgrade."}
+	var price := int(meta.get("price", 0))
+	var up_kind := str(meta.get("upgrade_kind", ""))
+	if up_kind == "tool_belt":
+		var target_slots := int(meta.get("belt_slots", 2))
+		if tool_belt_capacity >= target_slots:
+			return {"ok": false, "msg": "You already have a %d-slot Tool Belt!" % tool_belt_capacity}
+		if gold < price:
+			return {"ok": false, "msg": "Need %d G (you have %d G)." % [price, gold]}
+		gold -= price
+		var prev_cap := tool_belt_capacity
+		tool_belt_capacity = target_slots
+		# If this is the player's very first Tool Belt, neatly place their active tool into Slot 1!
+		if prev_cap == 0 and not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) > 0 and bool(can_use_tool(active_tool_id).get("ok", false)):
+			tool_belt[0] = active_tool_id
+		_sanitize_tool_belt(false)
+		save_game()
+		state_changed.emit()
+		return {"ok": true, "msg": "Equipped %s — %d Quick Tool Belt slots unlocked!" % [str(meta["name"]), tool_belt_capacity]}
+	elif up_kind == "bag":
+		var target_bag := int(meta.get("bag_slots", 24))
+		if bag_capacity >= target_bag:
+			return {"ok": false, "msg": "You already carry a %d-slot pack!" % bag_capacity}
+		if gold < price:
+			return {"ok": false, "msg": "Need %d G (you have %d G)." % [price, gold]}
+		gold -= price
+		bag_capacity = target_bag
+		save_game()
+		state_changed.emit()
+		return {"ok": true, "msg": "Upgraded to %s — Bag now holds %d unique slots!" % [str(meta["name"]), bag_capacity]}
+	return {"ok": false, "msg": "Unknown upgrade."}
+
 func add_item(item_id: String, qty: int = 1) -> void:
 	inventory[item_id] = int(inventory.get(item_id, 0)) + qty
 	if qty > 0:
 		mark_item_recent(item_id)
-		# Gently auto-fill an EMPTY Tool Belt slot when gaining your first tool of a skill (respecting custom drag-and-drop slots!)
-		var t_kind := get_tool_kind_for_item(item_id)
-		if not t_kind.is_empty() and get_belt_tool_for_kind(t_kind).is_empty() and bool(can_use_tool(item_id).get("ok", false)):
-			var b_slot := get_tool_belt_slot_for_item(item_id)
-			if b_slot >= 0 and b_slot < tool_belt.size() and tool_belt[b_slot].is_empty():
-				tool_belt[b_slot] = item_id
-			else:
-				for si in range(tool_belt.size()):
-					if tool_belt[si].is_empty():
-						tool_belt[si] = item_id
-						break
+		# Only auto-slot into an EMPTY unlocked Tool Belt slot if the player actually owns a Tool Belt!
+		if tool_belt_capacity > 0:
+			var t_kind := get_tool_kind_for_item(item_id)
+			if not t_kind.is_empty() and get_belt_tool_for_kind(t_kind).is_empty() and bool(can_use_tool(item_id).get("ok", false)):
+				var b_slot := get_tool_belt_slot_for_item(item_id)
+				if b_slot >= 0 and b_slot < tool_belt_capacity and tool_belt[b_slot].is_empty():
+					tool_belt[b_slot] = item_id
+				else:
+					for si in range(tool_belt_capacity):
+						if tool_belt[si].is_empty():
+							tool_belt[si] = item_id
+							break
 	state_changed.emit()
 
 func consume_item(item_id: String, qty: int = 1) -> bool:
@@ -4251,6 +4347,16 @@ func get_maren_quest_marker() -> String:
 			return "gold_question"
 	return ""
 
+func get_pip_quest_marker() -> String:
+	var stg := int(flags.get("pip_mill_stage", 0))
+	if stg == 0:
+		return "gold_exclaim"
+	if stg == 1 or stg == 2:
+		return "silver_question"
+	if stg == 3:
+		return "gold_question"
+	return ""
+
 func accept_garrick_daily() -> Dictionary:
 	var ds := get_garrick_daily_status()
 	if str(ds.get("state", "")) != "available":
@@ -4381,6 +4487,37 @@ func get_quest_journal_data() -> Dictionary:
 		})
 
 	# 2b. Skill Unlock Quest — Huntsman Dain's Trial (Hunting, Whispering Timberland NE Hunters' Camp)
+	# 2a-bis. Village Side Quest — Miller Pip's "The Jammed Millstone" (Unlocks Free Timed Windmill Milling!)
+	var pip_stg := int(flags.get("pip_mill_stage", 0))
+	if pip_stg >= 4:
+		completed_list.append({
+			"title": "The Jammed Millstone",
+			"region": "Sunmeadow Village",
+			"category": "Side Quest",
+			"summary": "Fetched Carpenter Rowan's Seasoned Oak Mill Pin, repaired the Sunmeadow Windmill hopper, and earned free wheat milling for life.",
+		})
+	elif pip_stg > 0:
+		var pip_obj := ""
+		match pip_stg:
+			1: pip_obj = "Ask Carpenter Rowan outside his Timber Shed (SE Sunmeadow, west of the Windmill) for a replacement Seasoned Oak Mill Pin."
+			2: pip_obj = "Walk to the Sunmeadow Windmill on the southeast bluff and fit the Seasoned Oak Mill Pin into the jammed hopper door."
+			3: pip_obj = "Return to Miller Pip inside Miller Pip's Cottage across the river to report the repaired Windmill and claim your reward!"
+		active_list.append({
+			"title": "The Jammed Millstone",
+			"region": "Sunmeadow Village",
+			"category": "Side Quest",
+			"objective": pip_obj,
+			"giver": "Miller Pip",
+		})
+	else:
+		active_list.append({
+			"title": "The Jammed Millstone (Available)",
+			"region": "Sunmeadow Village",
+			"category": "Side Quest",
+			"objective": "Visit Miller Pip inside Miller Pip's Cottage to help repair the jammed Sunmeadow Windmill.",
+			"giver": "Miller Pip",
+		})
+
 	var hu_stg := int(flags.get("dain_hunt_stage", 0))
 	if hu_stg >= 3:
 		completed_list.append({
@@ -5774,51 +5911,45 @@ func get_tool_belt_slot_for_item(item_id: String) -> int:
 		_: return -1
 
 func is_tool_on_belt(item_id: String) -> bool:
-	if item_id.is_empty():
+	if item_id.is_empty() or tool_belt_capacity <= 0:
 		return false
-	for sid in tool_belt:
-		if sid == item_id:
+	for i in range(mini(tool_belt_capacity, tool_belt.size())):
+		if tool_belt[i] == item_id:
 			return true
 	return false
 
 func _sanitize_tool_belt(auto_fill_defaults: bool = false) -> void:
+	tool_belt_capacity = clampi(tool_belt_capacity, 0, TOOL_BELT_SIZE)
 	while tool_belt.size() < TOOL_BELT_SIZE:
 		tool_belt.append("")
 	if tool_belt.size() > TOOL_BELT_SIZE:
 		tool_belt.resize(TOOL_BELT_SIZE)
 	var seen_tools: Dictionary = {}
 	for i in range(TOOL_BELT_SIZE):
+		if i >= tool_belt_capacity:
+			tool_belt[i] = ""
+			continue
 		var sid := str(tool_belt[i])
 		if not sid.is_empty():
 			if seen_tools.has(sid) or int(inventory.get(sid, 0)) <= 0 or not bool(can_use_tool(sid).get("ok", false)):
 				tool_belt[i] = ""
 			else:
 				seen_tools[sid] = true
-	if auto_fill_defaults:
-		if tool_belt[0].is_empty():
-			var br := get_best_fishing_rod()
-			if not br.is_empty() and not is_tool_on_belt(str(br["id"])):
-				tool_belt[0] = str(br["id"])
-		if tool_belt[1].is_empty():
-			var ba := get_best_woodcutting_axe()
-			if not ba.is_empty() and not is_tool_on_belt(str(ba["id"])):
-				tool_belt[1] = str(ba["id"])
-		if tool_belt[2].is_empty():
-			var bs := get_best_harvesting_sickle()
-			if not bs.is_empty() and not is_tool_on_belt(str(bs["id"])):
-				tool_belt[2] = str(bs["id"])
-		if tool_belt[3].is_empty():
-			var bp := get_best_mining_pickaxe()
-			if not bp.is_empty() and not is_tool_on_belt(str(bp["id"])):
-				tool_belt[3] = str(bp["id"])
-		if tool_belt[4].is_empty():
-			var bb := get_best_hunting_bow()
-			if not bb.is_empty() and not is_tool_on_belt(str(bb["id"])):
-				tool_belt[4] = str(bb["id"])
+	if auto_fill_defaults and tool_belt_capacity > 0:
+		var best_cands := [
+			get_best_fishing_rod(), get_best_woodcutting_axe(), get_best_harvesting_sickle(),
+			get_best_mining_pickaxe(), get_best_hunting_bow(),
+		]
+		for bi in range(mini(tool_belt_capacity, best_cands.size())):
+			var bc: Dictionary = best_cands[bi]
+			if tool_belt[bi].is_empty() and not bc.is_empty() and not is_tool_on_belt(str(bc["id"])):
+				tool_belt[bi] = str(bc["id"])
 
 func swap_tool_belt_slots(from_idx: int, to_idx: int) -> bool:
 	_sanitize_tool_belt(false)
-	if from_idx < 0 or from_idx >= TOOL_BELT_SIZE or to_idx < 0 or to_idx >= TOOL_BELT_SIZE or from_idx == to_idx:
+	if tool_belt_capacity <= 1:
+		return false
+	if from_idx < 0 or from_idx >= tool_belt_capacity or to_idx < 0 or to_idx >= tool_belt_capacity or from_idx == to_idx:
 		return false
 	var tmp: String = tool_belt[from_idx]
 	tool_belt[from_idx] = tool_belt[to_idx]
@@ -5835,6 +5966,9 @@ func swap_tool_belt_slots(from_idx: int, to_idx: int) -> bool:
 	return true
 
 func assign_tool_to_belt(item_id: String, explicit_slot: int = -1) -> int:
+	if tool_belt_capacity <= 0:
+		toast_requested.emit("You don't have a Tool Belt yet! Buy a 2-Slot Tool Belt from Wayfarer Galen in Market Square.")
+		return -1
 	var chk := can_use_tool(item_id)
 	if not bool(chk.get("ok", false)):
 		var m_name := str(ITEMS_DB.get(item_id, {}).get("name", item_id))
@@ -5842,27 +5976,27 @@ func assign_tool_to_belt(item_id: String, explicit_slot: int = -1) -> int:
 		return -1
 	_sanitize_tool_belt(false)
 	var slot := explicit_slot
-	if slot < 0 or slot >= TOOL_BELT_SIZE:
+	if slot < 0 or slot >= tool_belt_capacity:
 		# Respect custom drag-and-drop placement: if another tool of the same kind is already on the belt, upgrade it in-place!
 		var new_kind := get_tool_kind_for_item(item_id)
-		for i in range(TOOL_BELT_SIZE):
+		for i in range(tool_belt_capacity):
 			if not tool_belt[i].is_empty() and get_tool_kind_for_item(tool_belt[i]) == new_kind:
 				slot = i
 				break
 		if slot < 0:
 			var pref := get_tool_belt_slot_for_item(item_id)
-			if pref >= 0 and pref < TOOL_BELT_SIZE and tool_belt[pref].is_empty():
+			if pref >= 0 and pref < tool_belt_capacity and tool_belt[pref].is_empty():
 				slot = pref
 			else:
-				for i in range(TOOL_BELT_SIZE):
+				for i in range(tool_belt_capacity):
 					if tool_belt[i].is_empty():
 						slot = i
 						break
 			if slot < 0:
-				slot = pref
-	if slot < 0 or slot >= TOOL_BELT_SIZE:
+				slot = clampi(pref, 0, tool_belt_capacity - 1)
+	if slot < 0 or slot >= tool_belt_capacity:
 		return -1
-	for i in range(TOOL_BELT_SIZE):
+	for i in range(tool_belt_capacity):
 		if tool_belt[i] == item_id:
 			tool_belt[i] = ""
 	tool_belt[slot] = item_id
@@ -5880,7 +6014,7 @@ func unassign_tool_from_belt(item_id: String) -> void:
 
 func activate_tool_belt_slot(slot_idx: int) -> Dictionary:
 	_sanitize_tool_belt(false)
-	if slot_idx < 0 or slot_idx >= TOOL_BELT_SIZE:
+	if slot_idx < 0 or slot_idx >= tool_belt_capacity:
 		return {"ok": false, "empty": true, "equipped": false, "item_id": ""}
 	var sid := str(tool_belt[slot_idx])
 	if sid.is_empty():
@@ -5890,8 +6024,10 @@ func activate_tool_belt_slot(slot_idx: int) -> Dictionary:
 
 func get_belt_tool_for_kind(kind: String) -> String:
 	_sanitize_tool_belt(false)
-	# Scan ALL custom Tool Belt slots (0..4) so drag-and-drop reordered tools always auto-equip cleanly!
-	for i in range(mini(TOOL_BELT_SIZE, tool_belt.size())):
+	if tool_belt_capacity <= 0:
+		return ""
+	# Scan ALL unlocked Tool Belt slots (0..tool_belt_capacity-1) so drag-and-drop reordered tools always auto-equip cleanly!
+	for i in range(mini(tool_belt_capacity, tool_belt.size())):
 		var sid := str(tool_belt[i])
 		if sid.is_empty() or int(inventory.get(sid, 0)) <= 0:
 			continue
@@ -6025,9 +6161,10 @@ func toggle_active_tool(item_id: String) -> bool:
 		return false
 	active_tool_id = item_id
 	_sanitize_tool_belt(false)
-	var b_slot := get_tool_belt_slot_for_item(item_id)
-	if b_slot >= 0 and b_slot < tool_belt.size():
-		tool_belt[b_slot] = item_id
+	if tool_belt_capacity > 0 and not is_tool_on_belt(item_id):
+		var b_slot := get_tool_belt_slot_for_item(item_id)
+		if b_slot >= 0 and b_slot < tool_belt_capacity and tool_belt[b_slot].is_empty():
+			tool_belt[b_slot] = item_id
 	save_game()
 	state_changed.emit()
 	return true
@@ -7075,6 +7212,8 @@ func take_hunting_loot_item(loot: Dictionary, item_idx: int) -> Dictionary:
 	var entry: Dictionary = items[item_idx]
 	var iid := str(entry.get("id", ""))
 	var qty := int(entry.get("qty", 1))
+	if not can_add_item(iid, qty):
+		return {"ok": false, "full": true, "msg": "Bag full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [get_bag_used_slots(), bag_capacity]}
 	items.remove_at(item_idx)
 	loot["items"] = items
 	add_item(iid, qty)
@@ -7100,12 +7239,16 @@ func take_hunting_loot_item(loot: Dictionary, item_idx: int) -> Dictionary:
 func collect_hunting_loot_bag(loot: Dictionary) -> Dictionary:
 	var items: Array = loot.get("items", [])
 	var taken_parts: Array[String] = []
+	var leftover_items: Array = []
 	var first_id := ""
 	var first_qty := 1
 	var dain_advanced := false
 	for entry in items:
 		var iid := str(entry.get("id", ""))
 		var qty := int(entry.get("qty", 1))
+		if not can_add_item(iid, qty):
+			leftover_items.append(entry)
+			continue
 		if first_id.is_empty():
 			first_id = iid; first_qty = qty
 		add_item(iid, qty)
@@ -7115,10 +7258,9 @@ func collect_hunting_loot_bag(loot: Dictionary) -> Dictionary:
 			flags["dain_hunt_stage"] = 2
 			dain_advanced = true
 		taken_parts.append("+%d %s" % [qty, str(ITEMS_DB.get(iid, {}).get("name", iid))])
-	items.clear()
-	loot["items"] = items
+	loot["items"] = leftover_items
 	var xp_g := 0
-	if not bool(loot.get("xp_claimed", false)):
+	if not taken_parts.is_empty() and not bool(loot.get("xp_claimed", false)):
 		loot["xp_claimed"] = true
 		xp_g = int(loot.get("xp", 32))
 		if xp_g > 0:
@@ -7127,7 +7269,7 @@ func collect_hunting_loot_bag(loot: Dictionary) -> Dictionary:
 		hunting_records[prey_id] = int(hunting_records.get(prey_id, 0)) + 1
 	save_game()
 	state_changed.emit()
-	return {"xp": xp_g, "loot_txt": ", ".join(taken_parts), "prey_name": str(loot.get("prey_name", "Wild Game")), "dain_advanced": dain_advanced}
+	return {"xp": xp_g, "loot_txt": ", ".join(taken_parts), "prey_name": str(loot.get("prey_name", "Wild Game")), "dain_advanced": dain_advanced, "leftover": leftover_items.size(), "empty": leftover_items.is_empty()}
 
 func award_hunting_prey_kill(prey_id: String, clean_crit: bool = false) -> Dictionary:
 	var rolled := roll_hunting_prey_loot(prey_id, clean_crit)
@@ -7975,6 +8117,8 @@ func withdraw_from_chest(item_id: String, qty: int = 1) -> Dictionary:
 	if have <= 0 or qty <= 0:
 		return {"ok": false, "msg": "None in your chest."}
 	var move_q := mini(have, qty)
+	if not can_add_item(item_id, move_q):
+		return {"ok": false, "full": true, "msg": "Your bag is full (%d/%d slots)! Free a slot or upgrade your pack at Wayfarer Galen's stall." % [get_bag_used_slots(), bag_capacity]}
 	var rem := have - move_q
 	if rem <= 0:
 		storage_chest.erase(item_id)
@@ -8020,6 +8164,8 @@ func save_game() -> void:
 		"fish_records": fish_records,
 		"active_bait_id": active_bait_id,
 		"active_tool_id": active_tool_id,
+		"tool_belt_capacity": tool_belt_capacity,
+		"bag_capacity": bag_capacity,
 		"tool_belt": tool_belt,
 		"skills": skills,
 		"active_food_buff": active_food_buff,
@@ -8194,6 +8340,8 @@ func load_game() -> bool:
 				skills[sk_key]["unlocked"] = true
 	if not active_tool_id.is_empty() and not bool(can_use_tool(active_tool_id).get("ok", false)):
 		active_tool_id = ""
+	tool_belt_capacity = clampi(int(d.get("tool_belt_capacity", 0)), 0, TOOL_BELT_SIZE)
+	bag_capacity = maxi(16, int(d.get("bag_capacity", 16)))
 	var has_saved_belt := d.has("tool_belt") and typeof(d.get("tool_belt", null)) == TYPE_ARRAY
 	if has_saved_belt:
 		tool_belt.clear()
@@ -8201,16 +8349,7 @@ func load_game() -> bool:
 			tool_belt.append(str(tb_item))
 	else:
 		tool_belt = ["", "", "", "", ""]
-	_sanitize_tool_belt(not has_saved_belt)
-	# Also welcome newly introduced Mining Pickaxe (Slot 4) & Hunting Bow (Slot 5) if open!
-	if tool_belt[3].is_empty():
-		var bp_mig := get_best_mining_pickaxe()
-		if not bp_mig.is_empty():
-			tool_belt[3] = str(bp_mig["id"])
-	if tool_belt[4].is_empty():
-		var bb_mig := get_best_hunting_bow()
-		if not bb_mig.is_empty():
-			tool_belt[4] = str(bb_mig["id"])
+	_sanitize_tool_belt(false)
 	for cf_entry in caught_fish:
 		var sid := str(cf_entry.get("species_id", ""))
 		if FISH_SPECIES_DB.has(sid):

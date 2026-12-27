@@ -43,6 +43,8 @@ var _maren_marker_sprite: Sprite3D = null
 var _maren_marker_base_y: float = 0.0
 var _orin_marker_sprite: Sprite3D = null
 var _orin_marker_base_y: float = 0.0
+var _pip_marker_sprite: Sprite3D = null
+var _pip_marker_base_y: float = 0.0
 var _indoor_cook_active: bool = false
 var _indoor_cook_recipe_id: String = ""
 var _indoor_cook_station: Dictionary = {}
@@ -1374,9 +1376,10 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var pip_uv := Vector2(0.46, 0.57)
 			var pip_h := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", pip_uv.x, pip_uv.y, 2.08)
 			_attach_interior_role_tag(pip_h, "Miller Pip", "Flour & Grains", 2.08 * _room_char_scale + 0.36)
+			_setup_pip_head_marker(pip_h, 2.08 * _room_char_scale)
 			player.interactables.append({
-				"kind": "shop", "is_npc": true, "npc_key": "host",
-				"label": "Trade at Miller Pip's Mill & Pantry",
+				"kind": "miller_pip", "is_npc": true, "npc_key": "host",
+				"label": "Talk & Trade with Miller Pip",
 				"pos_xz": _uv_to_xz(pip_uv.x, pip_uv.y),
 				"walk_xz": _uv_to_xz(0.46, 0.65),
 				"ring_xz": _uv_to_xz(pip_uv.x, pip_uv.y),
@@ -1875,6 +1878,10 @@ func _on_interact(target: Dictionary) -> void:
 			_face_interior_npc_toward_player("host")
 			_open_keeper_orin_dialogue()
 
+		"miller_pip":
+			_face_interior_npc_toward_player("host")
+			_open_miller_pip_dialogue()
+
 		"orin_bookcase":
 			if player != null and player.has_method("face_toward_xz"):
 				player.face_toward_xz(_uv_to_xz(0.060, 0.592))
@@ -2308,11 +2315,109 @@ func _open_keeper_orin_dialogue() -> void:
 
 	hud.open_dialogue("Keeper Orin", lines, portrait, btns)
 
+func _setup_pip_head_marker(holder: Node3D, npc_h: float) -> void:
+	if holder == null:
+		return
+	var sp := Sprite3D.new()
+	sp.name = "PipHeadQuestMarker"
+	sp.centered = true
+	sp.pixel_size = 0.0096
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = false
+	sp.render_priority = 6
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pip_marker_base_y = npc_h + 1.48
+	sp.position = Vector3(0.0, _pip_marker_base_y, -0.96)
+	holder.add_child(sp)
+	_pip_marker_sprite = sp
+	_sync_pip_head_marker()
+
+func _sync_pip_head_marker() -> void:
+	if _pip_marker_sprite == null or not is_instance_valid(_pip_marker_sprite):
+		return
+	var mk := GameState.get_pip_quest_marker()
+	if mk.is_empty():
+		_pip_marker_sprite.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		_pip_marker_sprite.visible = false
+		return
+	_pip_marker_sprite.texture = tex
+	_pip_marker_sprite.visible = true
+
+func _open_miller_pip_dialogue() -> void:
+	var portrait := "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png"
+	var stg := int(GameState.flags.get("pip_mill_stage", 0))
+	var shop_btn := {
+		"label": "Browse Pip's Mill & Pantry",
+		"color": Color(0.20, 0.48, 0.26),
+		"callback": func(): hud.open_shop_modal("Miller Pip's Mill & Pantry", ["golden_wheat", "wheat_flour", "wild_oats", "fresh_butter", "wildflower_honey", "hearth_spices"]),
+	}
+	var lines: Array[String] = []
+	var btns: Array[Dictionary] = []
+	match stg:
+		0:
+			lines = [
+				"Morning, %s! Smell that fresh grain? I've got valley oats, churned butter, honey, and Golden Wheat ready on the shelves." % GameState.player_name,
+				"Though I'm in a bit of a bind — the main oak drive pin on the Sunmeadow Windmill across the river sheared clean off yesterday! The sails still turn in the breeze, but the stone hopper's jammed until it's replaced.",
+				"If you'd fetch a fresh Seasoned Oak Mill Pin from Carpenter Rowan down by his Timber Shed and fit it into the Windmill hopper for me, you can use my Windmill to grind your own wheat into flour for free anytime!",
+			]
+			btns.append({
+				"label": "Accept Quest: The Jammed Millstone",
+				"color": Color(0.54, 0.36, 0.14),
+				"callback": func():
+					GameState.flags["pip_mill_stage"] = 1
+					GameState.save_game()
+					GameState.state_changed.emit()
+					AudioManager.confirm()
+					hud.show_toast("Quest Started: The Jammed Millstone — Ask Carpenter Rowan by the Timber Shed for a Seasoned Oak Mill Pin!")
+			})
+		1:
+			lines = [
+				"Carpenter Rowan works right outside his Timber Shed across the southeast river bridge, %s — just west of the Windmill." % GameState.player_name,
+				"Ask him for a Seasoned Oak Mill Pin, then slot it straight into the Sunmeadow Windmill hopper to unjam the millstone!",
+			]
+		2:
+			lines = [
+				"Oh, beauty! That Seasoned Oak Mill Pin from Rowan looks sturdy enough to last twenty winters!",
+				"Head right back to the Sunmeadow Windmill on the southeast bluff and click the hopper door to fit that pin in place — then swing back here to let me know she's humming again!",
+			]
+		3:
+			lines = [
+				"I heard the old millstone hum all the way across the river, %s! Smooth as butter again — you're a lifesaver!" % GameState.player_name,
+				"A deal's a deal: you've got free run of the Sunmeadow Windmill anytime you want to grind Golden Wheat into fresh Milled Wheat Flour. Take these 5 sheaves of Golden Wheat on the house to try it out!",
+			]
+			btns.append({
+				"label": "Complete Quest (+5× Golden Wheat & Free Milling!)",
+				"color": Color(0.20, 0.50, 0.24),
+				"callback": func():
+					if not GameState.can_add_item("golden_wheat", 5):
+						hud.show_toast("Make room for 1 bag slot first to receive Miller Pip's 5× Golden Wheat reward!")
+						return
+					GameState.flags["pip_mill_stage"] = 4
+					GameState.flags["windmill_unlocked"] = true
+					GameState.add_item("golden_wheat", 5)
+					GameState.save_game()
+					GameState.state_changed.emit()
+					AudioManager.capture_success()
+					hud.show_toast("Quest Complete: The Jammed Millstone! +5× Golden Wheat & Free Windmill Milling Unlocked!")
+			})
+		_:
+			lines = [
+				"Thanks again for fixing up the Windmill, %s! Every sack of flour's been silky smooth since you slotted Rowan's oak pin in." % GameState.player_name,
+				"Need Golden Wheat, Wild Oats, Hearth Spices, or Fresh Butter? Browse my Pantry anytime — and feel free to grind your own wheat at the Windmill whenever you like!",
+			]
+	btns.append(shop_btn)
+	hud.open_dialogue("Miller Pip", lines, portrait, btns)
+
 func _sync_all_interior_markers() -> void:
 	_sync_garrick_head_marker()
 	_sync_fern_head_marker()
 	_sync_maren_head_marker()
 	_sync_orin_head_marker()
+	_sync_pip_head_marker()
 
 func _exit_tree() -> void:
 	if GameState.state_changed.is_connected(_sync_all_interior_markers):
@@ -2949,6 +3054,8 @@ func _process(delta: float) -> void:
 		_maren_marker_sprite.position.y = _maren_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _orin_marker_sprite != null and is_instance_valid(_orin_marker_sprite) and _orin_marker_sprite.visible:
 		_orin_marker_sprite.position.y = _orin_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
+	if _pip_marker_sprite != null and is_instance_valid(_pip_marker_sprite) and _pip_marker_sprite.visible:
+		_pip_marker_sprite.position.y = _pip_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _indoor_cook_active:
 		_update_indoor_cooking(delta)
 
