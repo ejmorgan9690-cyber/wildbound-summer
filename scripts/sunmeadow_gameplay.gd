@@ -4750,12 +4750,11 @@ func _on_player_interact(target: Dictionary) -> void:
 							if GameState.skills.has("fishing"):
 								GameState.skills["fishing"]["unlocked"] = true
 								GameState.skills["fishing"]["level"] = maxi(1, int(GameState.skills["fishing"].get("level", 1)))
-							GameState.add_skill_xp("fishing", 45, "reed_rod")
 							GameState.save_game()
 							GameState.state_changed.emit()
 							_sync_brass_reel_quest_prop()
 							_sync_barnaby_quest_marker()
-							hud.show_toast("FISHING UNLOCKED! Angler Barnaby gifted you the Reed Fishing Rod & 5 River Worms (+45 Fishing XP)!")
+							hud.show_toast("FISHING UNLOCKED! Angler Barnaby gifted you the Reed Fishing Rod & 5 River Worms — Fishing starts at Lv. 1!")
 						)
 						return
 					elif bool(GameState.flags.get("barnaby_rod_quest_started", false)):

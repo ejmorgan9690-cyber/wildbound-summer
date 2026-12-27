@@ -66,6 +66,9 @@ func _get_minimap_config() -> Dictionary:
 			{"pos": Vector2(0.0, 42.5), "label": "South: Sunmeadow Village"},
 			{"pos": Vector2(0.0, -42.5), "label": "North: Verdant Highlands"},
 		],
+		"poi_icons": [
+			{"pos": Vector2(22.6, -9.2), "icon": "hunting", "label": "Hunters' Camp (Huntsman Dain)"},
+		],
 		"neighbors": [
 			{
 				"side": "south", "seam": 42.5,

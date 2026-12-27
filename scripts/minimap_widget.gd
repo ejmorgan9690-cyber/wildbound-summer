@@ -29,6 +29,7 @@ var _pulse_time: float = 0.0
 var _hovering_map: bool = false
 var _last_flag_xz: Vector2 = Vector2.ZERO
 var _has_flag: bool = false
+var _poi_icons: Array[Dictionary] = []
 
 var _map_tex: ImageTexture = null
 var _map_rect: TextureRect = null
@@ -344,14 +345,33 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 
 			img.set_pixel(px, py, col)
 
-	# 2. Paint all Building Roof Footprints directly from live scene StaticBody3D boxes!
+	# 2. Paint all Building Roof Footprints directly from live scene StaticBody3D boxes & record crisp POI landmark icons!
+	_poi_icons.clear()
 	if village_root != null:
 		var b_grp := village_root.get_node_or_null("Buildings")
 		if b_grp != null:
 			_paint_group_boxes(img, b_grp, Color(0.68, 0.33, 0.22, 1.0), Color(0.30, 0.16, 0.10, 1.0), true)
+			_collect_building_poi_icons(b_grp)
 		var m_grp := village_root.get_node_or_null("MarketSquare")
 		if m_grp != null:
 			_paint_group_boxes(img, m_grp, Color(0.76, 0.56, 0.28, 1.0), Color(0.34, 0.22, 0.10, 1.0), false)
+			var ws := m_grp.get_node_or_null("WaystoneObelisk") as Node3D
+			if ws != null:
+				_poi_icons.append({
+					"pos": Vector2(ws.global_position.x, ws.global_position.z),
+					"icon": "waystone",
+					"label": "Sunmeadow Waystone",
+				})
+	if has_doors:
+		# Carpenter Rowan's outdoor Woodcutting Axes stand south of the east bridge
+		_poi_icons.append({
+			"pos": Vector2(18.8, 19.4),
+			"icon": "woodcutting",
+			"label": "Carpenter Rowan (Woodcutting Axes)",
+		})
+	for p_cfg in map_cfg.get("poi_icons", []):
+		if p_cfg is Dictionary:
+			_poi_icons.append(p_cfg)
 
 	# 2B. Paint extra route cabins/shacks AND mirrored neighboring village cottages right onto the minimap!
 	var extra_blds: Array = map_cfg.get("extra_buildings", [])
@@ -486,6 +506,48 @@ func _paint_group_boxes(img: Image, node: Node, fill_col: Color, border_col: Col
 	for c in node.get_children():
 		_paint_group_boxes(img, c, fill_col, border_col, is_building)
 
+func _collect_building_poi_icons(b_grp: Node) -> void:
+	# Map each important village building directly to its live roof center so icons sit dead-center on every roof!
+	var poi_map := {
+		"wildboundguildhall": {"icon": "guildhall",    "label": "Wildbound Guildhall"},
+		"sanctuarylodge":     {"icon": "healer",       "label": "Sanctuary Lodge (Wildkin Healer)"},
+		"outfittershop":      {"icon": "fishing_shop", "label": "Hook & Line Tackle (Fishing Store)"},
+		"taliabakery":        {"icon": "bakery",       "label": "Baker Talia's Hearth Bakery"},
+		"yourhomecottage":    {"icon": "home",         "label": "Family Home (Bed & 50-Slot Chest)"},
+		"rowancottage":       {"icon": "forge",        "label": "Craft Workshop (Pickaxes & Forge)"},
+		"kaelcottage":        {"icon": "cooking",      "label": "Grandma Maren's Hearth Kitchen (Cooking)"},
+		"orincottage":        {"icon": "library",      "label": "Keeper Orin's Lore Library (Books)"},
+		"ferncottage":        {"icon": "harvesting",   "label": "Herbalist Fern's Cottage (Harvesting)"},
+	}
+	for bnode in b_grp.get_children():
+		var key := str(bnode.name).to_lower()
+		if not poi_map.has(key):
+			continue
+		var spec: Dictionary = poi_map[key]
+		var center_xz := Vector2.ZERO
+		var found_pos := false
+		for sub in bnode.get_children():
+			if sub is StaticBody3D:
+				for cs in sub.get_children():
+					if cs is CollisionShape3D and cs.shape is BoxShape3D:
+						var bs := cs.shape as BoxShape3D
+						if bs.size.x >= 1.8 and bs.size.z >= 1.8:
+							center_xz = Vector2(cs.global_position.x, cs.global_position.z)
+							found_pos = true
+							break
+			if found_pos:
+				break
+		if not found_pos and bnode is Node3D:
+			var gp := (bnode as Node3D).global_position
+			center_xz = Vector2(gp.x, gp.z)
+			found_pos = true
+		if found_pos:
+			_poi_icons.append({
+				"pos": center_xz,
+				"icon": str(spec["icon"]),
+				"label": str(spec["label"]),
+			})
+
 func _paint_oriented_box(img: Image, xform: Transform3D, hx: float, hz: float, fill_col: Color, border_col: Color, pitched_roof: bool = false, ridge_col: Color = Color(0.92, 0.80, 0.56, 1.0)) -> void:
 	var tw := img.get_width()
 	var th := img.get_height()
@@ -586,6 +648,19 @@ func _gui_input(event: InputEvent) -> void:
 		if inside != _hovering_map:
 			_hovering_map = inside
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if (inside and not _is_indoors()) else Control.CURSOR_ARROW
+		if inside and not _is_indoors() and _player != null:
+			var p_xz := Vector2(_player.global_position.x, _player.global_position.z)
+			var hit_lbl := ""
+			var best_d := 12.5
+			for poi in _poi_icons:
+				var mp := _world_to_minimap(poi["pos"], p_xz)
+				var d := m.position.distance_to(mp)
+				if d < best_d:
+					best_d = d
+					hit_lbl = str(poi.get("label", ""))
+			tooltip_text = hit_lbl if not hit_lbl.is_empty() else "Left-click to walk • Scroll wheel to zoom"
+		else:
+			tooltip_text = ""
 		return
 
 	if event is InputEventMouseButton:
@@ -712,6 +787,13 @@ func _draw_overlay() -> void:
 					c.draw_circle(mp, 3.2 * fl, Color(1.0, 0.56, 0.14, 1.0))
 					c.draw_circle(mp, 1.5, Color(1.0, 0.94, 0.54, 1.0))
 
+		# 1B. Crisp OSRS-Style Building & Landmark Icons (Guildhall, Healer, Fishing Store, Bakery, Forge, Home, Cooking, Harvesting, Library, Waystone, etc.)
+		for poi in _poi_icons:
+			var pmp := _world_to_minimap(poi["pos"], p_xz)
+			if pmp.distance_to(MAP_CENTER) > clip_r - 3.0:
+				continue
+			_draw_poi_icon(c, pmp, str(poi.get("icon", "")))
+
 		# 2. Wildkin Follower subtle dot
 		var froot = _player.get("_follower_root")
 		if froot is Node3D and (froot as Node3D).visible:
@@ -783,3 +865,159 @@ func _draw_overlay() -> void:
 		var p0 := MAP_CENTER + Vector2(cos(a), sin(a)) * r0
 		var p1 := MAP_CENTER + Vector2(cos(a), sin(a)) * r1
 		c.draw_line(p0, p1, Color(1.0, 0.88, 0.46, 0.92 if is_card else 0.55), 2.0 if is_card else 1.2, true)
+
+func _draw_poi_icon(c: Control, pos: Vector2, icon_kind: String) -> void:
+	# Crisp circular dark-and-gold enamel medallion so every building icon pops unmistakably at a glance!
+	var r := 7.6
+	var bg_col := Color(0.14, 0.11, 0.08, 0.95)
+	var ring_col := Color(0.94, 0.78, 0.36, 0.98)
+	match icon_kind:
+		"healer":
+			bg_col = Color(0.96, 0.92, 0.86, 0.96)
+			ring_col = Color(0.84, 0.20, 0.20, 0.98)
+		"fishing_shop":
+			bg_col = Color(0.08, 0.26, 0.36, 0.96)
+			ring_col = Color(0.56, 0.92, 1.0, 0.98)
+		"guildhall":
+			bg_col = Color(0.14, 0.24, 0.42, 0.96)
+			ring_col = Color(1.0, 0.84, 0.34, 0.98)
+		"bakery":
+			bg_col = Color(0.32, 0.16, 0.08, 0.96)
+			ring_col = Color(0.98, 0.78, 0.38, 0.98)
+		"home":
+			bg_col = Color(0.28, 0.20, 0.10, 0.96)
+			ring_col = Color(0.98, 0.86, 0.48, 0.98)
+		"forge":
+			bg_col = Color(0.18, 0.20, 0.26, 0.96)
+			ring_col = Color(0.76, 0.84, 0.94, 0.98)
+		"cooking":
+			bg_col = Color(0.28, 0.10, 0.06, 0.96)
+			ring_col = Color(1.0, 0.64, 0.22, 0.98)
+		"library":
+			bg_col = Color(0.24, 0.14, 0.30, 0.96)
+			ring_col = Color(0.96, 0.86, 0.60, 0.98)
+		"harvesting":
+			bg_col = Color(0.10, 0.28, 0.14, 0.96)
+			ring_col = Color(0.54, 0.94, 0.46, 0.98)
+		"woodcutting":
+			bg_col = Color(0.26, 0.17, 0.09, 0.96)
+			ring_col = Color(0.88, 0.70, 0.40, 0.98)
+		"hunting":
+			bg_col = Color(0.14, 0.24, 0.12, 0.96)
+			ring_col = Color(0.94, 0.76, 0.34, 0.98)
+		"waystone":
+			bg_col = Color(0.08, 0.20, 0.30, 0.96)
+			ring_col = Color(0.46, 0.94, 1.0, 0.98)
+
+	# Outer dark shadow + colored enamel disc + crisp rim
+	c.draw_circle(pos + Vector2(0.5, 0.8), r + 1.2, Color(0.04, 0.03, 0.02, 0.75))
+	c.draw_circle(pos, r + 0.8, Color(0.08, 0.06, 0.04, 0.96))
+	c.draw_circle(pos, r - 0.3, bg_col)
+	c.draw_arc(pos, r - 0.3, 0.0, TAU, 20, ring_col, 1.3, true)
+
+	match icon_kind:
+		"healer":
+			# Crisp crimson healing cross '+'
+			c.draw_rect(Rect2(pos + Vector2(-1.6, -4.4), Vector2(3.2, 8.8)), Color(0.86, 0.16, 0.18, 1.0))
+			c.draw_rect(Rect2(pos + Vector2(-4.4, -1.6), Vector2(8.8, 3.2)), Color(0.86, 0.16, 0.18, 1.0))
+		"fishing_shop":
+			# Classic golden-silver J fishing hook with top eyelet & barb!
+			c.draw_circle(pos + Vector2(1.4, -3.6), 1.4, Color(1.0, 0.88, 0.42, 1.0))
+			c.draw_circle(pos + Vector2(1.4, -3.6), 0.6, bg_col)
+			c.draw_line(pos + Vector2(1.4, -2.2), pos + Vector2(1.4, 2.2), Color(1.0, 0.88, 0.42, 1.0), 1.7, true)
+			c.draw_arc(pos + Vector2(-0.8, 2.0), 2.2, 0.0, PI, 12, Color(1.0, 0.88, 0.42, 1.0), 1.7, true)
+			c.draw_line(pos + Vector2(-3.0, 2.0), pos + Vector2(-3.0, 0.2), Color(1.0, 0.88, 0.42, 1.0), 1.6, true)
+			c.draw_line(pos + Vector2(-3.0, 0.2), pos + Vector2(-1.6, 1.3), Color(1.0, 0.88, 0.42, 1.0), 1.4, true)
+		"guildhall":
+			# Golden 4-point Wayfarer Star / Crest!
+			var star := PackedVector2Array([
+				pos + Vector2(0.0, -5.0), pos + Vector2(1.5, -1.5),
+				pos + Vector2(5.0, 0.0),  pos + Vector2(1.5, 1.5),
+				pos + Vector2(0.0, 5.0),  pos + Vector2(-1.5, 1.5),
+				pos + Vector2(-5.0, 0.0), pos + Vector2(-1.5, -1.5),
+			])
+			c.draw_colored_polygon(star, Color(1.0, 0.88, 0.34, 1.0))
+			c.draw_circle(pos, 1.4, Color(0.42, 0.90, 1.0, 1.0))
+		"bakery":
+			# Warm golden bread loaf with diagonal score marks
+			var loaf := PackedVector2Array([
+				pos + Vector2(-4.5, 2.6), pos + Vector2(-4.2, -1.2), pos + Vector2(-2.2, -3.2),
+				pos + Vector2(2.2, -3.2), pos + Vector2(4.2, -1.2),  pos + Vector2(4.5, 2.6),
+			])
+			c.draw_colored_polygon(loaf, Color(0.95, 0.70, 0.30, 1.0))
+			c.draw_line(pos + Vector2(-2.2, -2.0), pos + Vector2(-0.8, 0.2), Color(0.48, 0.24, 0.08, 1.0), 1.2, true)
+			c.draw_line(pos + Vector2(0.6, -2.0),  pos + Vector2(2.0, 0.2),  Color(0.48, 0.24, 0.08, 1.0), 1.2, true)
+		"home":
+			# Cozy little cottage silhouette with warm glowing window
+			var roof := PackedVector2Array([
+				pos + Vector2(0.0, -4.6), pos + Vector2(4.8, -0.4), pos + Vector2(-4.8, -0.4),
+			])
+			c.draw_colored_polygon(roof, Color(0.96, 0.48, 0.24, 1.0))
+			c.draw_rect(Rect2(pos + Vector2(-3.4, -0.5), Vector2(6.8, 4.5)), Color(0.96, 0.90, 0.74, 1.0))
+			c.draw_rect(Rect2(pos + Vector2(-1.1, 1.0), Vector2(2.2, 3.0)), Color(0.42, 0.24, 0.10, 1.0))
+		"forge":
+			# Crisp steel mining pickaxe
+			c.draw_line(pos + Vector2(-3.2, 3.8), pos + Vector2(2.6, -2.2), Color(0.76, 0.54, 0.30, 1.0), 1.8, true)
+			var head := PackedVector2Array([
+				pos + Vector2(-1.8, -4.4), pos + Vector2(2.4, -3.4), pos + Vector2(4.6, 0.6),
+				pos + Vector2(2.8, -0.6),  pos + Vector2(1.4, -2.0), pos + Vector2(-0.6, -2.8),
+			])
+			c.draw_colored_polygon(head, Color(0.84, 0.90, 0.98, 1.0))
+		"cooking":
+			# Bright glowing hearth flame
+			var fl_out := PackedVector2Array([
+				pos + Vector2(0.0, -5.0), pos + Vector2(3.4, -0.6), pos + Vector2(3.6, 2.4),
+				pos + Vector2(0.0, 4.4),  pos + Vector2(-3.6, 2.4), pos + Vector2(-3.4, -0.6),
+			])
+			c.draw_colored_polygon(fl_out, Color(1.0, 0.46, 0.12, 1.0))
+			var fl_in := PackedVector2Array([
+				pos + Vector2(0.0, -2.4), pos + Vector2(1.8, 1.2), pos + Vector2(0.0, 3.4), pos + Vector2(-1.8, 1.2),
+			])
+			c.draw_colored_polygon(fl_in, Color(1.0, 0.92, 0.42, 1.0))
+		"library":
+			# Open ivory storybook pages
+			var lpg := PackedVector2Array([
+				pos + Vector2(-4.4, -2.8), pos + Vector2(-0.4, -2.0), pos + Vector2(-0.4, 3.4), pos + Vector2(-4.4, 2.6),
+			])
+			var rpg := PackedVector2Array([
+				pos + Vector2(4.4, -2.8),  pos + Vector2(0.4, -2.0),  pos + Vector2(0.4, 3.4),  pos + Vector2(4.4, 2.6),
+			])
+			c.draw_colored_polygon(lpg, Color(0.98, 0.94, 0.80, 1.0))
+			c.draw_colored_polygon(rpg, Color(0.92, 0.86, 0.70, 1.0))
+			c.draw_line(pos + Vector2(0.0, -2.2), pos + Vector2(0.0, 3.6), Color(0.48, 0.28, 0.14, 1.0), 1.2, true)
+		"harvesting":
+			# Vibrant green botanical leaf with central vein
+			var leaf := PackedVector2Array([
+				pos + Vector2(-4.2, 3.4), pos + Vector2(-3.2, -1.6), pos + Vector2(0.4, -4.2),
+				pos + Vector2(4.2, -3.6), pos + Vector2(3.4, 1.2),   pos + Vector2(0.2, 3.6),
+			])
+			c.draw_colored_polygon(leaf, Color(0.38, 0.88, 0.34, 1.0))
+			c.draw_line(pos + Vector2(-3.8, 3.2), pos + Vector2(2.8, -2.4), Color(0.14, 0.44, 0.14, 1.0), 1.3, true)
+		"woodcutting":
+			# Crisp woodcutting axe (wooden haft + curved silver axe blade)
+			c.draw_line(pos + Vector2(-3.4, 3.8), pos + Vector2(2.2, -3.4), Color(0.80, 0.56, 0.30, 1.0), 1.9, true)
+			var blade := PackedVector2Array([
+				pos + Vector2(0.4, -2.8), pos + Vector2(4.6, -2.6), pos + Vector2(4.2, 1.6), pos + Vector2(0.8, 0.2),
+			])
+			c.draw_colored_polygon(blade, Color(0.86, 0.90, 0.96, 1.0))
+		"hunting":
+			# Curved hunting bow + arrow!
+			c.draw_arc(pos + Vector2(-1.4, 0.0), 4.2, -PI * 0.42, PI * 0.42, 12, Color(0.86, 0.62, 0.30, 1.0), 1.8, true)
+			c.draw_line(pos + Vector2(-0.6, -4.0), pos + Vector2(-0.6, 4.0), Color(0.92, 0.90, 0.82, 0.92), 1.0, true)
+			c.draw_line(pos + Vector2(-4.2, 0.0), pos + Vector2(4.4, 0.0), Color(0.96, 0.86, 0.52, 1.0), 1.3, true)
+			var tip := PackedVector2Array([
+				pos + Vector2(5.2, 0.0), pos + Vector2(3.0, -1.6), pos + Vector2(3.0, 1.6),
+			])
+			c.draw_colored_polygon(tip, Color(0.90, 0.94, 0.98, 1.0))
+		"waystone":
+			# Glowing Solara cyan Waystone crystal diamond!
+			var dm := PackedVector2Array([
+				pos + Vector2(0.0, -4.8), pos + Vector2(3.4, 0.0),
+				pos + Vector2(0.0, 4.8),  pos + Vector2(-3.4, 0.0),
+			])
+			c.draw_colored_polygon(dm, Color(0.36, 0.90, 1.0, 1.0))
+			var dm_in := PackedVector2Array([
+				pos + Vector2(0.0, -2.4), pos + Vector2(1.5, 0.0),
+				pos + Vector2(0.0, 2.4),  pos + Vector2(-1.5, 0.0),
+			])
+			c.draw_colored_polygon(dm_in, Color(0.88, 0.98, 1.0, 1.0))

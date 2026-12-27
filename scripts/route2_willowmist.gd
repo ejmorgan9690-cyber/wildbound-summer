@@ -73,6 +73,9 @@ func _get_minimap_config() -> Dictionary:
 			{"pos": Vector2(-6.5, -25.8), "half": Vector2(2.6, 2.0), "col": Color(0.54, 0.38, 0.22, 1.0)},
 			{"pos": Vector2(2.6, 21.8),   "half": Vector2(2.6, 2.0), "col": Color(0.54, 0.38, 0.22, 1.0)},
 		],
+		"poi_icons": [
+			{"pos": Vector2(-6.5, -25.8), "icon": "woodcutting", "label": "Old Garrick's Timber Cabin (Woodcutting)"},
+		],
 		"neighbors": [
 			{
 				"side": "east", "seam": 43.2,

@@ -2188,11 +2188,10 @@ func _open_herbalist_fern_dialogue() -> void:
 				if not GameState.has_any_harvesting_sickle():
 					GameState.add_item("flint_sickle", 1)
 				GameState.gold += 45
-				GameState.add_skill_xp("harvesting", 75, "sunberries", 3)
 				GameState.save_game()
 				GameState.state_changed.emit()
 				AudioManager.capture_success()
-				hud.show_toast("HARVESTING UNLOCKED! Kept your Flint Sickle, earned +75 Harvesting XP & +45 Gold — Daily Foraging Orders are now open!")
+				hud.show_toast("HARVESTING UNLOCKED! Kept your Flint Sickle & earned +45 Gold — Harvesting starts at Lv. 1 and Daily Foraging Orders are open!")
 			)
 		else:
 			var refill_note := ""
@@ -2293,11 +2292,10 @@ func _open_grandma_maren_dialogue() -> void:
 				GameState.skills["cooking"]["unlocked"] = true
 				GameState.skills["cooking"]["level"] = maxi(1, int(GameState.skills["cooking"].get("level", 1)))
 				GameState.gold += 45
-				GameState.add_skill_xp("cooking", 80, "cooked_minnow_skewer", 1)
 				GameState.save_game()
 				GameState.state_changed.emit()
 				AudioManager.capture_success()
-				hud.show_toast("COOKING UNLOCKED! Earned +80 Cooking XP & +45 Gold — cook at Maren's Stove or any campfire, and take Daily Hearth Orders!")
+				hud.show_toast("COOKING UNLOCKED! Earned +45 Gold — Cooking starts at Lv. 1; cook at Maren's Stove or any campfire, and take Daily Hearth Orders!")
 			)
 		else:
 			var refill_note := ""
