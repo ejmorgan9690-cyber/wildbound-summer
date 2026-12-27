@@ -948,7 +948,8 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_stairs_uv(0.22, 0.62, 0.33, 0.72, true)
 
 			var aldric_uv := Vector2(0.38, 0.49)
-			_place_npc_uv("aldric", "res://assets/sprites/npc_hd2d/npc-guildmaster-aldric.png", aldric_uv.x, aldric_uv.y, 2.15)
+			var aldric_holder := _place_npc_uv("aldric", "res://assets/sprites/npc_hd2d/npc-guildmaster-aldric.png", aldric_uv.x, aldric_uv.y, 2.15)
+			_attach_interior_role_tag(aldric_holder, "Guildmaster Aldric", "Bond Crystals", 2.15 * _room_char_scale + 0.36)
 			player.interactables.append({
 				"kind": "aldric", "is_npc": true, "npc_key": "aldric",
 				"label": "Speak with Guildmaster Aldric",
@@ -1292,7 +1293,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.428, 0.42, 0.488, 0.515) # Fireside wooden armchair
 			_add_wall_uv(0.505, 0.42, 0.705, 0.495) # Kitchen counter & hearth cooking stove
 			_add_wall_uv(0.735, 0.42, 0.86, 0.705)  # Bookshelf, storage trunk & potted fern
-			_add_wall_uv(0.585, 0.515, 0.728, 0.645) # Oak dining table & chairs
+			_add_wall_uv(0.585, 0.542, 0.728, 0.645) # Oak dining table & chairs (leaves clean aisle right in front of the cast-iron stove!)
 			# Exact polygon cutouts of Kael's Fireside Wooden Chair armrest + BOTH Kitchen Chair Backrests & Rear Legs!
 			_add_polygon_foreground_cutout(img, [
 				Vector2(0.453, 0.436), Vector2(0.478, 0.422), Vector2(0.481, 0.432),
@@ -1328,9 +1329,9 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			player.interactables.append({
 				"kind": "maren_stove",
 				"label": "Cook at Grandma Maren's Hearth Stove (+12% Safe)",
-				"pos_xz": _uv_to_xz(0.648, 0.468),
-				"walk_xz": _uv_to_xz(0.555, 0.515),
-				"ring_xz": _uv_to_xz(0.648, 0.478),
+				"pos_xz": _uv_to_xz(0.642, 0.462),
+				"walk_xz": _uv_to_xz(0.640, 0.514),
+				"ring_xz": _uv_to_xz(0.642, 0.474),
 				"click_radius": 1.85,
 			})
 			return Vector2(0.50, 0.67)
@@ -1922,7 +1923,9 @@ func _on_interact(target: Dictionary) -> void:
 			if m_stg <= 0 and not GameState.is_skill_unlocked("cooking"):
 				hud.show_toast("Talk to Grandma Maren right beside the stove first to begin her Cooking lesson!")
 			else:
-				var stove_xz := _uv_to_xz(0.648, 0.468)
+				var stove_xz := _uv_to_xz(0.640, 0.425)
+				if player != null and is_instance_valid(player) and player.has_method("face_toward_xz"):
+					player.face_toward_xz(stove_xz)
 				hud.open_cooking_modal({
 					"fire_id": "maren_hearth_stove",
 					"title": "Grandma Maren's Hearth Cookstove",
@@ -2498,8 +2501,8 @@ func _start_indoor_cooking(station_info: Dictionary, recipe_id: String, batch_co
 	var spd := maxf(0.5, float(station_info.get("speed_mult", 1.10)))
 	_indoor_cook_dur = maxf(0.65, float(rec.get("cook_s", 1.65)) / spd)
 	if player != null and is_instance_valid(player) and player.has_method("set_cooking_stance"):
-		var sxz: Vector2 = station_info.get("pos_xz", _uv_to_xz(0.648, 0.468))
-		player.set_cooking_stance(true, Vector3(sxz.x, 0.35, sxz.y))
+		var sxz: Vector2 = station_info.get("pos_xz", _uv_to_xz(0.640, 0.425))
+		player.set_cooking_stance(true, Vector3(sxz.x, 0.35, sxz.y), "stove")
 	if hud != null and hud.has_method("set_cooking_dock"):
 		hud.set_cooking_dock(true, str(rec["name"]), str(station_info.get("title", "Hearth Stove")), 0.0, _indoor_cook_remaining, _indoor_cook_done, _indoor_cook_burned, false)
 
@@ -2525,6 +2528,8 @@ func _update_indoor_cooking(delta: float) -> void:
 		_stop_indoor_cooking()
 		return
 	_indoor_cook_progress += delta / maxf(0.4, _indoor_cook_dur)
+	if player != null and is_instance_valid(player) and player.has_method("update_cooking_anim"):
+		player.update_cooking_anim(_indoor_cook_progress * 4.0, "stove")
 	if _indoor_cook_progress >= 1.0:
 		_indoor_cook_progress = 0.0
 		var st_b := float(_indoor_cook_station.get("station_bonus", 0.12))

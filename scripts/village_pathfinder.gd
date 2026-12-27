@@ -77,8 +77,8 @@ func build_from_scene(village_root: Node3D) -> void:
 				_astar.set_point_solid(cell, true)
 				continue
 
-			# Mark river water solid (bridges will punch clean walkable decks through below!)
-			if _river_dist_at(wx, wz) < 2.85:
+			# Mark river water + wet bank margin solid (bridges will punch clean walkable decks through below!)
+			if _river_dist_at(wx, wz) < 3.40:
 				_astar.set_point_solid(cell, true)
 				continue
 
@@ -184,7 +184,7 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 			if water_kind == "pond" and pond_norm_dist(wx, wz) < 1.06 and not is_on_pier_xz(wx, wz):
 				_astar.set_point_solid(cell, true)
 				continue
-			elif water_kind == "river" and _river_dist_at(wx, wz) < 2.85:
+			elif water_kind == "river" and _river_dist_at(wx, wz) < 3.40:
 				_astar.set_point_solid(cell, true)
 				continue
 
@@ -352,6 +352,21 @@ func _unblock_circle(center_xz: Vector2, r: float) -> void:
 				_astar.set_point_solid(Vector2i(gx, gy), false)
 				_astar.set_point_weight_scale(Vector2i(gx, gy), 1.0)
 
+func _unblock_circle_dry(center_xz: Vector2, r: float) -> void:
+	var x0 := clampi(int(floor((center_xz.x - r - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
+	var x1 := clampi(int(ceil((center_xz.x + r - world_min_x) / CELL_SIZE)), 0, grid_w - 1)
+	var z0 := clampi(int(floor((center_xz.y - r - world_min_z) / CELL_SIZE)), 0, grid_h - 1)
+	var z1 := clampi(int(ceil((center_xz.y + r - world_min_z) / CELL_SIZE)), 0, grid_h - 1)
+	for gy in range(z0, z1 + 1):
+		var wz := world_min_z + (float(gy) + 0.5) * CELL_SIZE
+		for gx in range(x0, x1 + 1):
+			var wx := world_min_x + (float(gx) + 0.5) * CELL_SIZE
+			if Vector2(wx, wz).distance_to(center_xz) <= r:
+				if water_kind == "river" and not _is_on_bridge_xz(wx, wz) and _river_dist_at(wx, wz) < 3.15:
+					continue
+				_astar.set_point_solid(Vector2i(gx, gy), false)
+				_astar.set_point_weight_scale(Vector2i(gx, gy), 1.0)
+
 func _carve_bridge_deck(center_xz: Vector2, rot_y: float, span: float, _deck_w: float) -> void:
 	var dir_x := Vector2(cos(rot_y), -sin(rot_y))
 	var dir_z := Vector2(sin(rot_y), cos(rot_y))
@@ -376,9 +391,9 @@ func _carve_bridge_deck(center_xz: Vector2, rot_y: float, span: float, _deck_w: 
 				_astar.set_point_solid(cell, false)
 				_astar.set_point_weight_scale(cell, 0.70)
 
-	# Wide dry road landings strictly beyond the railing ends so A* clears the posts cleanly before turning!
-	_unblock_circle(center_xz + dir_x * (half_span + 1.85), 1.15)
-	_unblock_circle(center_xz - dir_x * (half_span + 1.85), 1.15)
+	# Wide dry road landings strictly beyond the railing ends (water-safe so shore edge beside abutments stays solid!)
+	_unblock_circle_dry(center_xz + dir_x * (half_span + 1.85), 1.15)
+	_unblock_circle_dry(center_xz - dir_x * (half_span + 1.85), 1.15)
 
 func world_to_cell(pos: Vector3) -> Vector2i:
 	return Vector2i(
@@ -527,7 +542,7 @@ func is_water_xz(wx: float, wz: float) -> bool:
 	elif water_kind == "river":
 		if _is_on_bridge_xz(wx, wz):
 			return false
-		return _river_dist_at(wx, wz) < 2.65
+		return _river_dist_at(wx, wz) < 3.20
 	return false
 
 func _river_z_at(x: float) -> float:
@@ -569,8 +584,9 @@ func _is_on_bridge_xz(wx: float, wz: float) -> bool:
 	for b in blist:
 		var c: Vector2 = b["c"]
 		var ang: float = float(b["a"])
-		var half_len: float = float(b.get("span", 10.8)) * 0.5
-		var half_w: float = float(b.get("half_w", 2.15))
+		var half_len: float = float(b.get("span", 10.8)) * 0.5 + 0.55
+		# Only the actual walkable wooden deck between the rails is exempt from river water (never outside the stone abutments!)
+		var half_w: float = minf(float(b.get("half_w", 1.05)), 1.05)
 		var dx := wx - c.x
 		var dz := wz - c.y
 		var lx := dx * cos(ang) - dz * sin(ang)
@@ -626,7 +642,7 @@ func find_nearest_bank_point(from_pos: Vector3, water_pos: Vector3) -> Vector3:
 				if _is_on_bridge_xz(wp.x, wp.z):
 					continue
 				var rdist := _river_dist_at(wp.x, wp.z)
-				if rdist < 2.95:
+				if rdist < 3.45:
 					continue
 				var cand_north := wp.z < _river_z_at(wp.x)
 				var side_pen := 0.0 if (cand_north == player_north) else 28.0

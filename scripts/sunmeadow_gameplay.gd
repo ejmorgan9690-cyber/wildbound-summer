@@ -1129,10 +1129,11 @@ func _spawn_scenery_landmark(parent: Node3D, node_name: String, tex_path: String
 		holder.add_child(sb)
 
 	if not inspect_id.is_empty() and player != null:
+		var prompt_lbl := ("Draw Water at %s" % inspect_title) if inspect_id.ends_with("_stone_well") else ("Inspect %s" % inspect_title)
 		player.interactables.append({
 			"kind": "route_sign",
 			"id": inspect_id,
-			"label": "Inspect %s" % inspect_title,
+			"label": prompt_lbl,
 			"pos_xz": pos_xz,
 			"walk_xz": pos_xz + Vector2(0.0, maxf(1.45, col_r + 0.75)),
 			"ring_xz": pos_xz,
@@ -3736,9 +3737,9 @@ func _spawn_village_npcs() -> void:
 		{
 			"id": "grocer_claire", "name": "Grocer Claire", "sprite": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png",
 			"pos_xz": Vector2(3.3, -5.6), "height": 2.24, "shop": "market_grocer",
-			"shop_tag": "Grocer Claire\n[Orchard Produce]",
+			"shop_tag": "Grocer Claire\n[Produce & Buckets]",
 			"lines": [
-				"Fresh-picked Sunmeadow orchard produce and sweet berries! I also pay fair gold for any berries or fruit you gather around the valley.",
+				"Fresh-picked Sunmeadow orchard produce, sweet berries, and sturdy Wooden Buckets for drawing fresh water at the village well!",
 				"Looking for Bond Crystals? Guildmaster Aldric stocks Basic through Sovereign Bond Crystals right inside the Wildbound Guildhall!",
 			],
 		},
@@ -4738,6 +4739,9 @@ func _on_player_interact(target: Dictionary) -> void:
 						"Good to see another proper forager working the glades, %s! Keep an eye on the eastern woods behind the cottages — Woodland Chanterelles open up at Harvesting Lv.12 and fragrant Silvermint at Lv.25." % GameState.player_name,
 						"Don't forget to drop back inside Herbalist Fern's Cottage each day for her Daily Foraging Orders — she pays great Gold and Harvesting XP for fresh baskets!",
 					]
+				_prepend_rain_dialogue("forager_tobias", lines_arr)
+				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+				return
 			elif str(nd["id"]) == "angler_barnaby":
 				if not GameState.starter_chosen and not GameState.has_any_fishing_rod():
 					lines_arr = [
@@ -4977,7 +4981,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				lines_arr.append(str(ln))
 			var shop_type: String = str(nd.get("shop", ""))
 			if shop_type == "market_grocer":
-				btns.append({"label": "Browse Claire's Orchard Produce", "callback": func(): hud.open_shop_modal("Grocer Claire's Orchard Produce", ["crisp_sunapple", "blossom_peach", "sunberries"])})
+				btns.append({"label": "Browse Claire's Produce & Buckets", "callback": func(): hud.open_shop_modal("Grocer Claire's Produce & Buckets", ["wooden_bucket", "crisp_sunapple", "blossom_peach", "sunberries"])})
 			elif shop_type == "herb_stall":
 				var bram_stock: Array[String] = ["herb_tonic", "super_tonic", "aether_ether", "solara_elixir"]
 				for sk in GameState.HARVESTING_SICKLE_TIERS:
@@ -5115,7 +5119,26 @@ func _on_player_interact(target: Dictionary) -> void:
 					break
 
 		"route_sign":
+			var sign_id := str(target.get("id", ""))
 			var title := str(target.get("sign_title", "Trailhead Signpost"))
+			if sign_id.ends_with("_stone_well"):
+				var empty_cnt := GameState.get_item_qty("wooden_bucket")
+				if empty_cnt <= 0:
+					var has_full := GameState.get_item_qty("water_bucket") > 0
+					var no_b_lines: Array[String] = [
+						"I don't have an empty bucket to draw water here." if has_full else "I don't have a bucket to get water here.",
+						"Grocer Claire at the Market Square stall sells sturdy Wooden Buckets — bring one back here anytime to draw fresh spring water for teas, broths, stews, and porridge!",
+					]
+					hud.open_dialogue(title, no_b_lines)
+				else:
+					GameState.consume_item("wooden_bucket", empty_cnt)
+					GameState.add_item("water_bucket", empty_cnt)
+					AudioManager.item_received()
+					GameState.save_game()
+					GameState.state_changed.emit()
+					var s_plural := "s" if empty_cnt != 1 else ""
+					hud.show_toast("Drew %d Bucket%s of Fresh Water from the %s!" % [empty_cnt, s_plural, title])
+				return
 			var lines_raw: Array = target.get("sign_lines", ["Follow the winding forest road."])
 			var lines_typed: Array[String] = []
 			for ln in lines_raw:
@@ -8262,22 +8285,58 @@ func _spawn_rare_world_book() -> void:
 	if randf() > 0.32:
 		return
 	var spots: Array[Vector2] = [
-		Vector2(-36.5, -18.0), Vector2(36.0, -18.5), Vector2(-32.0, 24.5),
-		Vector2(30.5, 22.0), Vector2(12.5, -26.5), Vector2(-18.5, -28.0),
+		Vector2(-5.5, -24.5), Vector2(5.5, -24.5), Vector2(0.5, -28.5),
+		Vector2(-11.0, -28.5), Vector2(21.5, -26.5), Vector2(-3.5, 22.0),
+		Vector2(12.0, 23.0), Vector2(23.5, 22.0), Vector2(3.5, 27.5),
+		Vector2(-24.0, 3.0), Vector2(24.5, 1.5),
 	]
 	if GameState.current_zone_id != "sunmeadow":
 		spots = [
 			Vector2(-24.0, -18.0), Vector2(26.0, 14.0), Vector2(-18.0, 22.0),
 			Vector2(18.0, -24.0), Vector2(-28.0, 4.0), Vector2(24.0, -4.0),
 		]
+	# Collect building footprints so a book can NEVER spawn under a roof overhang or cottage foundation!
+	var bld_centers: Array[Vector2] = []
+	if GameState.current_zone_id == "sunmeadow":
+		for bd in GameState.BUILDING_DOORS:
+			var dxz: Vector2 = bd.get("door_xz", Vector2.ZERO)
+			bld_centers.append(dxz)
+			bld_centers.append(dxz + Vector2(0.0, -3.2)) # Visual building body sits north of its doorway
+	var bld_grp := get_node_or_null("Buildings")
+	if bld_grp != null:
+		for ch in bld_grp.get_children():
+			if ch is Node3D:
+				var gp := (ch as Node3D).global_position
+				bld_centers.append(Vector2(gp.x, gp.z))
 	spots.shuffle()
 	var chosen := Vector2.ZERO
 	var ok_spot := false
 	for cand in spots:
-		if pathfinder == null or (pathfinder.has_method("is_walkable_xz") and bool(pathfinder.is_walkable_xz(cand.x, cand.y))):
-			chosen = cand
-			ok_spot = true
-			break
+		var near_bld := false
+		for bc in bld_centers:
+			if cand.distance_to(bc) < 6.2:
+				near_bld = true
+				break
+		if near_bld:
+			continue
+		if pathfinder != null and pathfinder.has_method("is_walkable_xz"):
+			if not bool(pathfinder.is_walkable_xz(cand.x, cand.y)):
+				continue
+			if pathfinder.has_method("is_water_xz") and bool(pathfinder.is_water_xz(cand.x, cand.y)):
+				continue
+			var clear_ring := true
+			for k in range(8):
+				var ang := float(k) * (TAU / 8.0)
+				var rx := cand.x + cos(ang) * 1.45
+				var rz := cand.y + sin(ang) * 1.45
+				if not bool(pathfinder.is_walkable_xz(rx, rz)):
+					clear_ring = false
+					break
+			if not clear_ring:
+				continue
+		chosen = cand
+		ok_spot = true
+		break
 	if not ok_spot:
 		return
 	var bid := GameState.roll_random_rare_book_id()

@@ -2274,7 +2274,11 @@ func _physics_process(delta: float) -> void:
 	if not is_interior_mode:
 		global_position.x = clampf(global_position.x, world_bounds_min.x, world_bounds_max.x)
 		global_position.z = clampf(global_position.z, world_bounds_min.y, world_bounds_max.y)
-		if global_position.y < WATER_GUARD_Y:
+		var stepped_in_water := (global_position.y < WATER_GUARD_Y)
+		if not stepped_in_water and pathfinder != null and pathfinder.has_method("is_water_xz"):
+			if pathfinder.is_water_xz(global_position.x, global_position.z) and not pathfinder.is_water_xz(prev_pos.x, prev_pos.z):
+				stepped_in_water = true
+		if stepped_in_water:
 			global_position = prev_pos
 			velocity = Vector3.ZERO
 			_has_click_target = false
@@ -2534,6 +2538,37 @@ func _update_follower_at_bench(delta: float) -> void:
 			_wk_wag_phase = 0.0
 			_wk_bench_timer = 0.90
 
+func _is_follower_dry_xz(wx: float, wz: float) -> bool:
+	if is_interior_mode or pathfinder == null:
+		return true
+	if pathfinder.has_method("is_water_xz") and bool(pathfinder.is_water_xz(wx, wz)):
+		return false
+	var wkind := str(pathfinder.get("water_kind"))
+	if wkind == "river" and pathfinder.has_method("_is_on_bridge_xz") and pathfinder.has_method("_river_dist_at"):
+		if not bool(pathfinder.call("_is_on_bridge_xz", wx, wz)) and float(pathfinder.call("_river_dist_at", wx, wz)) < 3.55:
+			return false
+	elif wkind == "pond" and pathfinder.has_method("is_on_pier_xz") and pathfinder.has_method("pond_norm_dist"):
+		if not bool(pathfinder.call("is_on_pier_xz", wx, wz)) and float(pathfinder.call("pond_norm_dist", wx, wz)) < 1.15:
+			return false
+	return true
+
+func _clamp_follower_to_dry_land(cand: Vector3) -> Vector3:
+	if _is_follower_dry_xz(cand.x, cand.z):
+		return cand
+	# Try radial dry spots around the player (preferring the direction away from water & behind the hero!)
+	var base_ang := atan2(cand.z - global_position.z, cand.x - global_position.x)
+	for rad_v in [1.25, 1.05, 1.55, 0.75]:
+		var rad := float(rad_v)
+		for step_i in range(12):
+			var off := float(step_i / 2 + 1) * (PI / 6.0) * (1.0 if step_i % 2 == 0 else -1.0)
+			var ang := base_ang + off
+			var tx: float = global_position.x + cos(ang) * rad
+			var tz: float = global_position.z + sin(ang) * rad
+			if _is_follower_dry_xz(tx, tz):
+				if pathfinder == null or not pathfinder.has_method("is_walkable_xz") or bool(pathfinder.is_walkable_xz(tx, tz)):
+					return Vector3(tx, global_position.y, tz)
+	return global_position
+
 func _update_follower(delta: float) -> void:
 	if _follower_root == null or not _follower_root.visible:
 		return
@@ -2551,7 +2586,9 @@ func _update_follower(delta: float) -> void:
 		_wk_idle_timer = 0.0
 		_wk_idle_anim_t = 0.0
 
-	var desired := global_position + back_offset
+	var desired := _clamp_follower_to_dry_land(global_position + back_offset)
+	if not _is_follower_dry_xz(_follower_root.global_position.x, _follower_root.global_position.z):
+		_follower_root.global_position = desired
 	var diff := desired - _follower_root.global_position
 	var flat_dist := Vector2(diff.x, diff.z).length()
 	var in_autonomous_wander := (not player_moved and _wk_stand_idle_time >= 30.0 and _wk_idle_state == "local_wander")
@@ -2565,7 +2602,11 @@ func _update_follower(delta: float) -> void:
 		_wk_stand_idle_time = 0.0
 		_wk_idle_state = "calm"
 		var prev_pos := _follower_root.global_position
-		_follower_root.global_position = _follower_root.global_position.lerp(desired, clampf(delta * 5.2, 0.0, 1.0))
+		var next_fpos := _follower_root.global_position.lerp(desired, clampf(delta * 5.2, 0.0, 1.0))
+		if _is_follower_dry_xz(next_fpos.x, next_fpos.z):
+			_follower_root.global_position = next_fpos
+		else:
+			_follower_root.global_position = _clamp_follower_to_dry_land(next_fpos)
 		var step_dist := Vector2(_follower_root.global_position.x - prev_pos.x, _follower_root.global_position.z - prev_pos.z).length()
 		var fdir := "down"
 		if absf(diff.x) > absf(diff.z):
@@ -2623,8 +2664,15 @@ func _update_follower_standing_idle(delta: float) -> void:
 		if wflat.length() > 0.14 and _wk_idle_timer > 0.0:
 			var step := minf(wflat.length(), 1.65 * delta)
 			var dir2 := wflat.normalized()
-			_follower_root.global_position.x += dir2.x * step
-			_follower_root.global_position.z += dir2.y * step
+			var cand_x := _follower_root.global_position.x + dir2.x * step
+			var cand_z := _follower_root.global_position.z + dir2.y * step
+			if not _is_follower_dry_xz(cand_x, cand_z):
+				_wk_idle_state = "idle_look"
+				_wk_idle_timer = randf_range(1.5, 2.5)
+				_set_follower_walk_frame(_follower_dir, 1)
+				return
+			_follower_root.global_position.x = cand_x
+			_follower_root.global_position.z = cand_z
 			var target_y := global_position.y
 			var par := get_parent()
 			if par != null and par.has_method("_sample_ground_y"):
@@ -2740,9 +2788,8 @@ func _update_follower_standing_idle(delta: float) -> void:
 					if pathfinder != null and pathfinder.has_method("is_walkable_xz"):
 						if not pathfinder.is_walkable_xz(cx, cz):
 							continue
-					if pathfinder != null and pathfinder.has_method("is_water_xz"):
-						if pathfinder.is_water_xz(cx, cz):
-							continue
+					if not _is_follower_dry_xz(cx, cz):
+						continue
 					chosen = Vector3(cx, global_position.y, cz)
 					found = true
 					break
