@@ -35,6 +35,9 @@ var _barnaby_holder: Node3D = null
 var _barnaby_quest_marker: Sprite3D = null
 var _barnaby_marker_base_y: float = 3.35
 var _barnaby_bobber_base: Vector3 = Vector3(-17.80, -0.56, 9.25)
+var _windmill_sails_pivot: Node3D = null
+var _windmill_tower_sp: Sprite3D = null
+var _windmill_sails_sp: Sprite3D = null
 var _player_fish_rig: Node3D = null
 var _player_line_mesh: ImmediateMesh = null
 var _player_bobber: Node3D = null
@@ -1142,6 +1145,140 @@ func _spawn_scenery_landmark(parent: Node3D, node_name: String, tex_path: String
 			"sign_lines": inspect_lines,
 		})
 	return holder
+
+func _spawn_sunmeadow_windmill(keep_clear: Array) -> void:
+	var bld_parent := get_node_or_null("Buildings") as Node3D
+	if bld_parent == null:
+		bld_parent = self
+	var tower_tex := GameState.load_crisp_tex("res://assets/sprites/prop-windmill-tower.png")
+	var sails_tex := GameState.load_crisp_tex("res://assets/sprites/prop-windmill-sails.png")
+	if tower_tex == null or sails_tex == null:
+		return
+
+	# Sunny Southeast Farmlands bluff overlooking the cabbage & pumpkin plots (balances Sunmeadow Red Barn on the west!)
+	var pos_xz := Vector2(29.8, 19.3)
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+
+	var holder := Node3D.new()
+	holder.name = "SunmeadowWindmill"
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	bld_parent.add_child(holder)
+
+	var tower_h := 8.8
+	var aspect := float(tower_tex.get_width()) / maxf(1.0, float(tower_tex.get_height()))
+	var tower_w := tower_h * aspect
+
+	var tower_sp := Sprite3D.new()
+	tower_sp.name = "Sprite"
+	tower_sp.texture = tower_tex
+	tower_sp.centered = false
+	tower_sp.pixel_size = tower_h / maxf(1.0, float(tower_tex.get_height()))
+	tower_sp.offset = Vector2(-float(tower_tex.get_width()) * 0.5, 0.0)
+	tower_sp.position = Vector3(0.0, -0.10, 0.0)
+	tower_sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	tower_sp.shaded = true
+	tower_sp.double_sided = true
+	tower_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	tower_sp.alpha_scissor_threshold = 0.36
+	tower_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	tower_sp.modulate = Color(1.0, 0.97, 0.91, 1.0)
+	tower_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(tower_sp)
+	_windmill_tower_sp = tower_sp
+
+	# Animated 4-Blade Wooden Sails mounted cleanly in front of the iron axle hub (zero roof/wall clipping at all 360 deg!)
+	var sails_pivot := Node3D.new()
+	sails_pivot.name = "SailsPivot"
+	var hub_x := (0.3362 - 0.5) * tower_w
+	var hub_y := 0.8761 * tower_h
+	sails_pivot.position = Vector3(hub_x, hub_y, 0.72)
+	sails_pivot.rotation_degrees = Vector3(0.0, -6.0, 24.0)
+	tower_sp.add_child(sails_pivot)
+	_windmill_sails_pivot = sails_pivot
+
+	var sails_diam := 7.0
+	var sails_sp := Sprite3D.new()
+	sails_sp.name = "SailsSprite"
+	sails_sp.texture = sails_tex
+	sails_sp.centered = true
+	sails_sp.pixel_size = sails_diam / maxf(1.0, float(sails_tex.get_height()))
+	sails_sp.position = Vector3.ZERO
+	sails_sp.shaded = true
+	sails_sp.double_sided = true
+	sails_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sails_sp.alpha_scissor_threshold = 0.36
+	sails_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sails_sp.modulate = Color(1.0, 0.97, 0.92, 1.0)
+	sails_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	sails_pivot.add_child(sails_sp)
+	_windmill_sails_sp = sails_sp
+
+	# Grounded contact AO shadow beneath stone foundation & grain lean-to shed
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if ao_tex != null:
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(tower_w * 1.12, tower_w * 0.68)
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = ao_tex
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = smat
+		ao.position = Vector3(0.0, 0.025, 0.08)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(ao)
+
+	# Solid stone foundation collider (BoxShape3D so minimap auto-paints footprint & POI icon cleanly!)
+	var sb := StaticBody3D.new()
+	sb.name = "Collider"
+	sb.collision_layer = 2
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(4.2, 3.6, 3.2)
+	cs.shape = bx
+	cs.position = Vector3(0.0, 1.8, -0.35)
+	sb.add_child(cs)
+	holder.add_child(sb)
+
+	# Core building see-through fade when player walks behind the windmill tower!
+	_register_occluder(holder, tower_sp, tower_w * 0.46, tower_h * 0.88, 1.65, 0.62, true)
+	if pathfinder != null and pathfinder.has_method("mark_dynamic_circle"):
+		pathfinder.mark_dynamic_circle(pos_xz + Vector2(0.0, -0.35), 2.35)
+	keep_clear.append(Vector3(pos_xz.x, pos_xz.y, 4.4))
+
+	if player != null:
+		player.interactables.append({
+			"kind": "sunmeadow_windmill",
+			"id": "sm_windmill",
+			"label": "Sunmeadow Windmill (Mill Wheat & Inspect)",
+			"pos_xz": pos_xz + Vector2(-0.45, 0.65),
+			"walk_xz": pos_xz + Vector2(-0.55, 2.35),
+			"ring_xz": pos_xz + Vector2(-0.45, 0.75),
+			"click_radius": 2.85,
+		})
+
+func _mill_wheat_at_windmill(qty: int) -> void:
+	var avail := GameState.get_item_qty("golden_wheat")
+	var cnt := mini(avail, maxi(1, qty))
+	if cnt <= 0:
+		hud.show_toast("You don't have any Golden Wheat to mill! Pick some up from Miller Pip across the river.")
+		return
+	if not GameState.consume_item("golden_wheat", cnt):
+		return
+	GameState.add_item("wheat_flour", cnt)
+	var xp_msg := ""
+	if GameState.is_skill_unlocked("cooking"):
+		var xp_g := cnt * 8
+		GameState.add_skill_xp("cooking", xp_g, "wheat_flour", cnt)
+		xp_msg = " (+%d Cooking XP)" % xp_g
+	AudioManager.item_received()
+	GameState.save_game()
+	GameState.state_changed.emit()
+	hud.show_toast("Milled %d× Golden Wheat into %d× Milled Wheat Flour at the Sunmeadow Windmill!%s" % [cnt, cnt, xp_msg])
 
 func _spawn_hd_trail_lantern(parent: Node3D, node_name: String, pos_xz: Vector2, flip_h: bool = false, facing_dir: String = "") -> Node3D:
 	var tex_path := "res://assets/sprites/prop-lamp-25d.png"
@@ -5145,6 +5282,29 @@ func _on_player_interact(target: Dictionary) -> void:
 				lines_typed.append(str(ln))
 			hud.open_dialogue(title, lines_typed)
 
+		"sunmeadow_windmill":
+			var wheat_qty := GameState.get_item_qty("golden_wheat")
+			var w_lines: Array[String] = [
+				"The Sunmeadow Windmill hums softly as the valley breeze turns its great canvas sails, grinding golden valley wheat into fine flour for the whole village.",
+			]
+			var w_btns: Array[Dictionary] = []
+			if wheat_qty > 0:
+				w_lines.append("You have %d× Golden Wheat in your pack! Drop a sheaf into the hopper to mill fresh Milled Wheat Flour for free." % wheat_qty)
+				w_btns.append({
+					"label": "Mill 1× Golden Wheat → Flour",
+					"color": Color(0.24, 0.50, 0.24),
+					"callback": func(): _mill_wheat_at_windmill(1),
+				})
+				if wheat_qty >= 2:
+					w_btns.append({
+						"label": "Mill All (%d×) Wheat → Flour" % wheat_qty,
+						"color": Color(0.56, 0.38, 0.14),
+						"callback": func(): _mill_wheat_at_windmill(wheat_qty),
+					})
+			else:
+				w_lines.append("Bring Golden Wheat from Miller Pip's Mill & Pantry just across the river — you can grind it into Milled Wheat Flour right here for free!")
+			hud.open_dialogue("Sunmeadow Windmill", w_lines, "", w_btns)
+
 		"fishing":
 			if not GameState.has_any_fishing_rod():
 				if not GameState.starter_chosen:
@@ -6225,6 +6385,13 @@ func _process(delta: float) -> void:
 	_update_living_npcs(delta, t)
 	_update_merchant_overhead_tags()
 	_update_barnaby_fishing_rig(t)
+	if _windmill_sails_pivot != null and is_instance_valid(_windmill_sails_pivot):
+		var windy := (GameState.weather == "rain" or GameState.weather == "heavy_rain")
+		var base_spd := 0.88 if windy else 0.44
+		var gust := 1.0 + 0.18 * sin(t * 0.55) + 0.08 * sin(t * 1.37)
+		_windmill_sails_pivot.rotation.z -= base_spd * gust * delta
+		if _windmill_tower_sp != null and _windmill_sails_sp != null and is_instance_valid(_windmill_tower_sp) and is_instance_valid(_windmill_sails_sp):
+			_windmill_sails_sp.transparency = _windmill_tower_sp.transparency
 	if _barnaby_quest_marker != null and is_instance_valid(_barnaby_quest_marker) and _barnaby_quest_marker.visible:
 		_barnaby_quest_marker.position.y = _barnaby_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	_update_player_fishing_rig(t)
@@ -9344,6 +9511,9 @@ func _populate_town_yard_scenery() -> void:
 		if pathfinder != null and pathfinder.has_method("mark_dynamic_circle"):
 			pathfinder.mark_dynamic_circle(lm_pos, float(lm["col"]) + 0.25)
 		keep_clear.append(Vector3(lm_pos.x, lm_pos.y, float(lm["col"]) + 1.45))
+
+	# Iconic Animated Sunmeadow Windmill overlooking the Southeast Farmlands (balances Sunmeadow Red Barn on the west!)
+	_spawn_sunmeadow_windmill(keep_clear)
 
 	# Curated house yards & cozy in-town grassy zones around ALL 10 cottages/halls + riverbank verges!
 	var house_yards: Array[Dictionary] = [

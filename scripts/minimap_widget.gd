@@ -519,6 +519,7 @@ func _collect_building_poi_icons(b_grp: Node) -> void:
 		"ferncottage":        {"icon": "harvesting",   "label": "Herbalist Fern's Cottage (Harvesting)"},
 		"pipcottage":         {"icon": "mill",         "label": "Miller Pip's Mill & Pantry (Flour & Grains)"},
 		"sunmeadowredbarn":   {"icon": "dairy",        "label": "Sunmeadow Red Barn (Milk, Eggs & Dairy)"},
+		"sunmeadowwindmill":  {"icon": "windmill",     "label": "Sunmeadow Windmill (Grain Mill)"},
 	}
 	for bnode in b_grp.get_children():
 		var key := str(bnode.name).to_lower()
@@ -906,6 +907,9 @@ func _draw_poi_icon(c: Control, pos: Vector2, icon_kind: String) -> void:
 		"dairy":
 			bg_col = Color(0.46, 0.14, 0.12, 0.96)
 			ring_col = Color(0.98, 0.94, 0.84, 0.98)
+		"windmill":
+			bg_col = Color(0.28, 0.21, 0.13, 0.96)
+			ring_col = Color(1.0, 0.90, 0.56, 0.98)
 		"woodcutting":
 			bg_col = Color(0.26, 0.17, 0.09, 0.96)
 			ring_col = Color(0.88, 0.70, 0.40, 0.98)
@@ -1017,6 +1021,22 @@ func _draw_poi_icon(c: Control, pos: Vector2, icon_kind: String) -> void:
 			c.draw_colored_polygon(bottle, Color(0.98, 0.96, 0.90, 1.0))
 			c.draw_rect(Rect2(pos + Vector2(-1.3, -5.2), Vector2(2.6, 1.3)), Color(0.76, 0.54, 0.30, 1.0))
 			c.draw_line(pos + Vector2(-2.2, 0.2), pos + Vector2(2.2, 0.2), Color(0.78, 0.86, 0.92, 0.9), 1.1, true)
+		"windmill":
+			# Crisp spinning-style 4-blade Sunmeadow Windmill cross!
+			var ang_w := -_pulse_time * 0.55
+			for bi in range(4):
+				var ba := ang_w + float(bi) * (PI * 0.5)
+				var bv := Vector2(cos(ba), sin(ba))
+				var bp := Vector2(-bv.y, bv.x)
+				var sail := PackedVector2Array([
+					pos + bv * 1.1,
+					pos + bv * 4.8,
+					pos + bv * 4.8 + bp * 1.9,
+					pos + bv * 1.5 + bp * 1.6,
+				])
+				c.draw_colored_polygon(sail, Color(0.98, 0.93, 0.78, 1.0))
+				c.draw_line(pos, pos + bv * 5.0, Color(0.62, 0.40, 0.20, 1.0), 1.3, true)
+			c.draw_circle(pos, 1.4, Color(0.86, 0.68, 0.36, 1.0))
 		"woodcutting":
 			# Crisp woodcutting axe (wooden haft + curved silver axe blade)
 			c.draw_line(pos + Vector2(-3.4, 3.8), pos + Vector2(2.2, -3.4), Color(0.80, 0.56, 0.30, 1.0), 1.9, true)
