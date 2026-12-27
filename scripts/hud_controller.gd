@@ -2183,18 +2183,18 @@ func _build_book_reader_overlay() -> void:
 	_letter_open_root = Control.new()
 	_letter_open_root.set_anchors_preset(Control.PRESET_CENTER)
 	_letter_open_root.offset_left = -255; _letter_open_root.offset_right = 255
-	_letter_open_root.offset_top = -284; _letter_open_root.offset_bottom = 356
-	_letter_open_root.pivot_offset = Vector2(255.0, 320.0)
+	_letter_open_root.offset_top = -258; _letter_open_root.offset_bottom = 342
+	_letter_open_root.pivot_offset = Vector2(255.0, 300.0)
 	_letter_open_root.visible = false
 	_book_overlay.add_child(_letter_open_root)
 
 	_letter_title_lbl = Label.new()
-	_letter_title_lbl.position = Vector2(24, -18)
+	_letter_title_lbl.position = Vector2(30, -14)
 	_letter_title_lbl.size = Vector2(316, 30)
 	_letter_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if _font_antique_title != null:
 		_letter_title_lbl.add_theme_font_override("font", _font_antique_title)
-		_letter_title_lbl.add_theme_font_size_override("font_size", 22)
+		_letter_title_lbl.add_theme_font_size_override("font_size", 21)
 	else:
 		_letter_title_lbl.add_theme_font_size_override("font_size", 18)
 	_letter_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.91, 0.62))
@@ -2203,7 +2203,7 @@ func _build_book_reader_overlay() -> void:
 	_letter_open_root.add_child(_letter_title_lbl)
 
 	var l_close := _make_btn("Close Letter [Esc]", Color(0.36, 0.16, 0.10, 0.94), Color(0.92, 0.76, 0.42))
-	l_close.position = Vector2(354, -22)
+	l_close.position = Vector2(342, -16)
 	l_close.size = Vector2(142, 30)
 	l_close.add_theme_font_size_override("font_size", 12)
 	l_close.pressed.connect(func():
@@ -2213,9 +2213,9 @@ func _build_book_reader_overlay() -> void:
 	_letter_open_root.add_child(l_close)
 
 	_letter_sheet_box = Control.new()
-	_letter_sheet_box.position = Vector2(22, 16)
-	_letter_sheet_box.size = Vector2(466, 608)
-	_letter_sheet_box.pivot_offset = Vector2(233.0, 304.0)
+	_letter_sheet_box.position = Vector2(32, 20)
+	_letter_sheet_box.size = Vector2(446, 560)
+	_letter_sheet_box.pivot_offset = Vector2(223.0, 280.0)
 	_letter_open_root.add_child(_letter_sheet_box)
 
 	var l_img := TextureRect.new()
@@ -2229,8 +2229,8 @@ func _build_book_reader_overlay() -> void:
 	# Clickable Left/Right halves of the letter sheet to flip smoothly through separate handwritten pages!
 	for side_l: int in range(2):
 		var hit_l := Control.new()
-		hit_l.position = Vector2(0.0 if side_l == 0 else 233.0, 0.0)
-		hit_l.size = Vector2(233.0, 608.0)
+		hit_l.position = Vector2(0.0 if side_l == 0 else 223.0, 0.0)
+		hit_l.size = Vector2(223.0, 560.0)
 		hit_l.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var step_l: int = -1 if side_l == 0 else 1
 		hit_l.gui_input.connect(func(ev: InputEvent):
@@ -2242,8 +2242,8 @@ func _build_book_reader_overlay() -> void:
 		_letter_sheet_box.add_child(hit_l)
 
 	_letter_body_lbl = Label.new()
-	_letter_body_lbl.position = Vector2(54, 72)
-	_letter_body_lbl.size = Vector2(358, 452)
+	_letter_body_lbl.position = Vector2(54, 66)
+	_letter_body_lbl.size = Vector2(338, 424)
 	_letter_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	if _font_handwritten != null:
 		_letter_body_lbl.add_theme_font_override("font", _font_handwritten)
@@ -2256,8 +2256,8 @@ func _build_book_reader_overlay() -> void:
 	_letter_sheet_box.add_child(_letter_body_lbl)
 
 	var l_foot := HBoxContainer.new()
-	l_foot.position = Vector2(52, 548)
-	l_foot.size = Vector2(322, 26)
+	l_foot.position = Vector2(52, 508)
+	l_foot.size = Vector2(292, 26)
 	l_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_letter_sheet_box.add_child(l_foot)
 
@@ -2292,7 +2292,7 @@ func _build_book_reader_overlay() -> void:
 	l_foot.add_child(_letter_next_lbl)
 
 	var l_hint := Label.new()
-	l_hint.position = Vector2(0, 626)
+	l_hint.position = Vector2(0, 584)
 	l_hint.size = Vector2(510, 24)
 	l_hint.text = "◀ Click Left Side for Previous Page   •   Click Right Side for Next Page ▶"
 	l_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2341,20 +2341,26 @@ func open_book_reader(book_id: String, start_spread: int = 0) -> void:
 	if _letter_title_lbl != null:
 		_letter_title_lbl.text = title_s
 	if _book_is_letter:
-		_book_cover_title.position = Vector2(74, 108)
-		_book_cover_title.size = Vector2(300, 96)
-		_book_cover_cat.position = Vector2(88, 204)
-		_book_cover_cat.size = Vector2(272, 32)
-		_book_cover_author.position = Vector2(88, 240)
-		_book_cover_author.size = Vector2(272, 52)
-		_book_cover_author.text = "From %s" % author_s
+		_book_cover_root.offset_left = -320; _book_cover_root.offset_right = 320
+		_book_cover_root.offset_top = -208; _book_cover_root.offset_bottom = 208
+		_book_cover_root.pivot_offset = Vector2(320.0, 208.0)
+		_book_cover_title.position = Vector2(140, 44)
+		_book_cover_title.size = Vector2(360, 74)
+		_book_cover_cat.visible = false
+		_book_cover_author.position = Vector2(170, 314)
+		_book_cover_author.size = Vector2(300, 44)
+		_book_cover_author.text = "— From %s —" % author_s
 		if _book_cover_hint != null:
-			_book_cover_hint.position = Vector2(64, 598)
-			_book_cover_hint.size = Vector2(320, 32)
+			_book_cover_hint.position = Vector2(140, 428)
+			_book_cover_hint.size = Vector2(360, 32)
 			_book_cover_hint.text = "✦ Click Wax Seal to Open Letter ✦"
 	else:
+		_book_cover_root.offset_left = -224; _book_cover_root.offset_right = 224
+		_book_cover_root.offset_top = -298; _book_cover_root.offset_bottom = 298
+		_book_cover_root.pivot_offset = Vector2(224.0, 298.0)
 		_book_cover_title.position = Vector2(122, 148)
 		_book_cover_title.size = Vector2(204, 100)
+		_book_cover_cat.visible = true
 		_book_cover_cat.position = Vector2(106, 286)
 		_book_cover_cat.size = Vector2(236, 36)
 		_book_cover_author.position = Vector2(100, 336)
@@ -2393,15 +2399,41 @@ func _open_book_from_cover() -> void:
 		return
 	_book_flipping = true
 	AudioManager.confirm()
-	var target_open: Control = _letter_open_root if (_book_is_letter and _letter_open_root != null) else _book_open_root
+	if _book_is_letter and _letter_open_root != null:
+		# Crisp wax-seal pop -> envelope glides downward as the handwritten parchment letter slides smoothly UP & OUT!
+		var tw_l := create_tween()
+		tw_l.tween_property(_book_cover_root, "scale", Vector2(1.04, 1.04), 0.09).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw_l.tween_callback(func():
+			_book_is_open = true
+			_letter_open_root.visible = true
+			_letter_open_root.offset_top = -182; _letter_open_root.offset_bottom = 418
+			_letter_open_root.scale = Vector2(0.84, 0.84)
+			_letter_open_root.modulate = Color(1.0, 1.0, 1.0, 0.0)
+		)
+		tw_l.tween_property(_book_cover_root, "offset_top", -148.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw_l.parallel().tween_property(_book_cover_root, "offset_bottom", 268.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw_l.parallel().tween_property(_book_cover_root, "modulate:a", 0.0, 0.20)
+		tw_l.parallel().tween_property(_letter_open_root, "offset_top", -258.0, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw_l.parallel().tween_property(_letter_open_root, "offset_bottom", 342.0, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw_l.parallel().tween_property(_letter_open_root, "scale", Vector2(1.0, 1.0), 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw_l.parallel().tween_property(_letter_open_root, "modulate:a", 1.0, 0.22)
+		tw_l.tween_callback(func():
+			_book_cover_root.visible = false
+			_book_cover_root.offset_top = -208; _book_cover_root.offset_bottom = 208
+			_book_cover_root.scale = Vector2.ONE
+			_book_cover_root.modulate = Color.WHITE
+			_book_flipping = false
+		)
+		return
+	var target_open: Control = _book_open_root
 	var tw := create_tween()
-	tw.tween_property(_book_cover_root, "scale", Vector2(0.86, 0.18) if _book_is_letter else Vector2(0.06, 1.0), 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(_book_cover_root, "scale", Vector2(0.06, 1.0), 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(_book_cover_root, "modulate", Color(0.75, 0.68, 0.58, 0.9), 0.18)
 	tw.tween_callback(func():
 		_book_cover_root.visible = false
 		_book_is_open = true
 		target_open.visible = true
-		target_open.scale = Vector2(0.90, 0.22) if _book_is_letter else Vector2(0.14, 0.96)
+		target_open.scale = Vector2(0.14, 0.96)
 		target_open.modulate = Color(1.0, 1.0, 1.0, 0.75)
 	)
 	tw.tween_property(target_open, "scale", Vector2(1.0, 1.0), 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -2415,14 +2447,40 @@ func _close_book_to_cover() -> void:
 		return
 	_book_flipping = true
 	AudioManager.confirm()
-	var target_open: Control = _letter_open_root if (_book_is_letter and _letter_open_root != null) else _book_open_root
+	if _book_is_letter and _letter_open_root != null:
+		# Smoothly tuck the handwritten letter back down into the sealed envelope!
+		var tw_c := create_tween()
+		tw_c.tween_property(_letter_open_root, "offset_top", -186.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw_c.parallel().tween_property(_letter_open_root, "offset_bottom", 414.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw_c.parallel().tween_property(_letter_open_root, "scale", Vector2(0.84, 0.84), 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tw_c.parallel().tween_property(_letter_open_root, "modulate:a", 0.0, 0.18)
+		tw_c.tween_callback(func():
+			_letter_open_root.visible = false
+			_letter_open_root.offset_top = -258; _letter_open_root.offset_bottom = 342
+			_letter_open_root.scale = Vector2.ONE
+			_letter_open_root.modulate = Color.WHITE
+			_book_is_open = false
+			_book_cover_root.visible = true
+			_book_cover_root.offset_top = -172; _book_cover_root.offset_bottom = 244
+			_book_cover_root.scale = Vector2(0.94, 0.94)
+			_book_cover_root.modulate = Color(1.0, 1.0, 1.0, 0.0)
+		)
+		tw_c.tween_property(_book_cover_root, "offset_top", -208.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw_c.parallel().tween_property(_book_cover_root, "offset_bottom", 208.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw_c.parallel().tween_property(_book_cover_root, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw_c.parallel().tween_property(_book_cover_root, "modulate:a", 1.0, 0.20)
+		tw_c.tween_callback(func():
+			_book_flipping = false
+		)
+		return
+	var target_open: Control = _book_open_root
 	var tw := create_tween()
-	tw.tween_property(target_open, "scale", Vector2(0.88, 0.18) if _book_is_letter else Vector2(0.12, 1.0), 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(target_open, "scale", Vector2(0.12, 1.0), 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		target_open.visible = false
 		_book_is_open = false
 		_book_cover_root.visible = true
-		_book_cover_root.scale = Vector2(0.88, 0.18) if _book_is_letter else Vector2(0.08, 1.0)
+		_book_cover_root.scale = Vector2(0.08, 1.0)
 		_book_cover_root.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	)
 	tw.tween_property(_book_cover_root, "scale", Vector2(1.0, 1.0), 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
