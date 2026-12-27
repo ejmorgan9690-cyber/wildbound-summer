@@ -1107,12 +1107,18 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			# Interior kitchen-to-bedroom partition wall (true floor footprint leaving arched wooden doorway open at u=0.618..0.686!)
 			_add_wall_uv(0.50, 0.51, 0.618, 0.690)
 			_add_wall_uv(0.686, 0.51, 0.77, 0.720) # Includes bedroom oak wardrobe
-			# Furniture colliders (trim coffee table slightly so front doorway mat walkway stays wide open!)
-			_add_wall_uv(0.26, 0.50, 0.37, 0.59)  # Living coffee table
-			_add_wall_uv(0.22, 0.56, 0.29, 0.65)  # Living green armchair
-			_add_wall_uv(0.62, 0.385, 0.72, 0.46)  # Kitchen dining table & chairs (leaves clean floor path right along stove & counters!)
-			_add_wall_uv(0.51, 0.62, 0.61, 0.85)  # Downstairs patchwork bed & nightstand
-			_add_wall_uv(0.738, 0.34, 0.89, 0.755) # Ascending right oak staircase & upper railing (foot of stairs in bedroom WIDE OPEN!)
+			# Furniture colliders (every hearth, bookshelf, window box, barrel, table & chair blocked so nobody walks on objects!)
+			_add_wall_uv(0.215, 0.41, 0.290, 0.468)  # Living room bookshelf
+			_add_wall_uv(0.170, 0.472, 0.244, 0.528) # Wooden crate/box tucked under the west window!
+			_add_wall_uv(0.285, 0.39, 0.402, 0.468)  # Living room raised stone fireplace hearth slab
+			_add_wall_uv(0.398, 0.40, 0.492, 0.462)  # Fireplace tools, stacked firewood & corner barrel
+			_add_wall_uv(0.418, 0.615, 0.495, 0.695) # Front-right oak barrels by living divider
+			_add_wall_uv(0.26, 0.50, 0.37, 0.59)     # Living coffee table
+			_add_wall_uv(0.22, 0.56, 0.29, 0.65)     # Living green armchair
+			_add_wall_uv(0.500, 0.35, 0.548, 0.472)  # Kitchen sink counter & wooden floor bucket
+			_add_wall_uv(0.608, 0.382, 0.728, 0.488) # Kitchen dining table & all 4 chairs
+			_add_wall_uv(0.51, 0.62, 0.61, 0.85)     # Downstairs patchwork bed & nightstand
+			_add_wall_uv(0.738, 0.34, 0.89, 0.755)   # Ascending right oak staircase & upper railing (foot of stairs in bedroom WIDE OPEN!)
 			# True hollow-arch partition wall cutout at floor base v=0.690 so hero walks UNDER the wooden arch & between doorposts!
 			_add_archway_wall_cutout(img, 0.495, 0.490, 0.760, 0.692, 0.690, 0.625, 0.680, 0.534, 0.584)
 			_add_hearth_fire_uv(0.343, 0.402, 1.04, 1.60, "fireplace") # Living room hearth
@@ -1139,33 +1145,32 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 
 			_register_exit_uv(0.325, 0.68, 0.325, 0.65)
 			_register_stairs_uv(0.81, 0.77, 0.755, 0.805, true)
-			# Adopted Mom Clara & Adopted Dad Harlan (raised you and Kael together like brothers!)
-			var clara_uv := Vector2(0.565, 0.455)
+			# Adopted Mom Clara & Adopted Dad Harlan (gentle natural living-room & kitchen strolls strictly on wide-open floorboards!)
+			var clara_uv := Vector2(0.568, 0.428)
 			_place_npc_uv("clara", "res://assets/sprites/npc_hd2d/npc-mom-clara.png", clara_uv.x, clara_uv.y, 2.04)
 			var clara_inter := {
 				"kind": "mom_clara", "is_npc": true, "npc_key": "clara",
 				"label": "Talk with Mom (Clara)",
 				"pos_xz": _uv_to_xz(clara_uv.x, clara_uv.y),
-				"walk_xz": _uv_to_xz(0.565, 0.50),
+				"walk_xz": _uv_to_xz(0.568, 0.485),
 				"ring_xz": _uv_to_xz(clara_uv.x, clara_uv.y),
 				"click_radius": 1.65,
 			}
 			player.interactables.append(clara_inter)
 			_register_living_interior_npc("clara", "res://assets/sprites/npc_hd2d/walk-mom-clara.png", [
-				{"uv": Vector2(0.555, 0.425), "face": "up",    "wait_min": 3.4, "wait_max": 5.8}, # Kitchen sink & counter
-				{"uv": Vector2(0.696, 0.366), "face": "up",    "wait_min": 4.0, "wait_max": 6.6}, # Stirring stew pot right at hearth stove
-				{"uv": Vector2(0.582, 0.455), "face": "right", "wait_min": 2.8, "wait_max": 4.8}, # Checking dining table
-				{"uv": Vector2(0.495, 0.462), "face": "left",  "wait_min": 2.8, "wait_max": 4.6}, # Glancing into living room at Harlan
-				{"uv": Vector2(0.652, 0.486), "face": "down",  "wait_min": 2.6, "wait_max": 4.4}, # Looking toward bedroom hallway
-			], clara_inter, 1.38, false, 1.4)
+				{"uv": Vector2(0.568, 0.428), "face": "left",  "alt_face": "up",    "wait_min": 4.2, "wait_max": 7.0}, # By kitchen sink & braided rug
+				{"uv": Vector2(0.588, 0.392), "face": "up",    "alt_face": "right", "wait_min": 4.5, "wait_max": 7.2}, # Tending breadboard counter & glancing toward stove
+				{"uv": Vector2(0.578, 0.468), "face": "right", "alt_face": "down",  "wait_min": 3.8, "wait_max": 6.4}, # Open floor beside dining table
+				{"uv": Vector2(0.512, 0.480), "face": "left",  "alt_face": "down",  "wait_min": 3.6, "wait_max": 6.0}, # Glancing into living room toward Harlan
+			], clara_inter, 1.24, false, 2.2)
 
-			var harlan_uv := Vector2(0.415, 0.465)
+			var harlan_uv := Vector2(0.412, 0.496)
 			_place_npc_uv("harlan", "res://assets/sprites/npc_hd2d/npc-dad-harlan.png", harlan_uv.x, harlan_uv.y, 2.08)
 			var harlan_inter := {
 				"kind": "resident", "is_npc": true, "npc_key": "harlan",
 				"label": "Talk with Dad (Harlan)",
 				"pos_xz": _uv_to_xz(harlan_uv.x, harlan_uv.y),
-				"walk_xz": _uv_to_xz(0.415, 0.545),
+				"walk_xz": _uv_to_xz(0.412, 0.560),
 				"ring_xz": _uv_to_xz(harlan_uv.x, harlan_uv.y),
 				"click_radius": 1.65,
 				"speaker": "Harlan (Dad)", "portrait": "res://assets/sprites/npc_hd2d/npc-dad-harlan.png",
@@ -1176,12 +1181,11 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			}
 			player.interactables.append(harlan_inter)
 			_register_living_interior_npc("harlan", "res://assets/sprites/npc_hd2d/walk-dad-harlan.png", [
-				{"uv": Vector2(0.365, 0.452), "face": "up",    "wait_min": 3.8, "wait_max": 6.4}, # Warming by living room fireplace
-				{"uv": Vector2(0.245, 0.455), "face": "up",    "wait_min": 3.4, "wait_max": 5.8}, # Browsing cottage bookshelf
-				{"uv": Vector2(0.208, 0.515), "face": "left",  "wait_min": 3.0, "wait_max": 5.2}, # Looking out west window
-				{"uv": Vector2(0.425, 0.568), "face": "left",  "wait_min": 2.8, "wait_max": 4.8}, # Standing by the warm rug
-				{"uv": Vector2(0.452, 0.462), "face": "right", "wait_min": 3.0, "wait_max": 5.0}, # Checking in toward Clara in kitchen
-			], harlan_inter, 1.36, false, 2.4)
+				{"uv": Vector2(0.412, 0.496), "face": "left",  "alt_face": "up",    "wait_min": 4.4, "wait_max": 7.2}, # Open floorboards beside the warm fireplace
+				{"uv": Vector2(0.456, 0.494), "face": "right", "alt_face": "down",  "wait_min": 3.8, "wait_max": 6.2}, # Chatting across the kitchen doorway
+				{"uv": Vector2(0.415, 0.556), "face": "left",  "alt_face": "down",  "wait_min": 4.0, "wait_max": 6.6}, # Relaxing by the living room rug
+				{"uv": Vector2(0.392, 0.600), "face": "down",  "alt_face": "left",  "wait_min": 3.6, "wait_max": 6.0}, # Looking toward the front door & armchair
+			], harlan_inter, 1.22, false, 3.0)
 			player.interactables.append({
 				"kind": "parents_bed",
 				"label": "Clara & Harlan's Bed",
@@ -3157,19 +3161,21 @@ func _register_living_interior_npc(npc_key: String, walk_sheet_path: String, sto
 		stop_world.append({
 			"world": _uv_to_world(uv.x, uv.y),
 			"face": str(st.get("face", "down")),
-			"wait_min": float(st.get("wait_min", 3.0)),
-			"wait_max": float(st.get("wait_max", 5.5)),
+			"alt_face": str(st.get("alt_face", "")),
+			"wait_min": float(st.get("wait_min", 3.4)),
+			"wait_max": float(st.get("wait_max", 5.8)),
 		})
 	_living_interior_npcs.append({
 		"key": npc_key,
 		"node": holder,
 		"sprite": sp,
 		"walk_tex": wtex,
-		"scaled_h": float(holder.get_meta("scaled_h", 2.05 * _room_char_scale)),
+		"scaled_h": float(holder.get_meta("scaled_h")) if holder.has_meta("scaled_h") else 2.05 * _room_char_scale,
 		"stops": stop_world,
 		"stop_idx": 0,
 		"state": "idle",
 		"timer": initial_wait,
+		"glance_timer": randf_range(1.8, 3.2),
 		"pause_timer": 0.0,
 		"path": [] as Array[Vector3],
 		"walk_phase": 0.0,
@@ -3179,6 +3185,22 @@ func _register_living_interior_npc(npc_key: String, walk_sheet_path: String, sto
 		"interactable": interactable_ref,
 		"phase": randf() * TAU,
 	})
+
+func _is_interior_path_clear_of_objects(start_pos: Vector3, pts: Array[Vector3], pad: float = 0.08) -> bool:
+	if pts.is_empty():
+		return false
+	var prev := Vector2(start_pos.x, start_pos.z)
+	for p3 in pts:
+		var nxt := Vector2(p3.x, p3.z)
+		var dist := prev.distance_to(nxt)
+		var steps := maxi(2, int(ceil(dist / 0.14)))
+		for si in range(1, steps + 1):
+			var sample := prev.lerp(nxt, float(si) / float(steps))
+			for wr in _wall_rects_xz:
+				if (wr as Rect2).grow(pad).has_point(sample):
+					return false
+		prev = nxt
+	return true
 
 func _apply_interior_npc_idle_dir(holder: Node3D, sp: Sprite3D, dir4: String) -> void:
 	if holder == null or sp == null:
@@ -3287,6 +3309,19 @@ func _update_living_interior_npcs(delta: float, t: float) -> void:
 
 		if str(ag["state"]) == "idle":
 			ag["timer"] = float(ag["timer"]) - delta
+			# Gentle natural glance/look-around while standing relaxed at a spot!
+			var gt := float(ag.get("glance_timer", 2.5)) - delta
+			if gt <= 0.0:
+				ag["glance_timer"] = randf_range(2.2, 3.8)
+				var st_now: Dictionary = ag["stops"][int(ag["stop_idx"])]
+				var primary_f := str(st_now.get("face", "down"))
+				var alt_f := str(st_now.get("alt_face", ""))
+				if not alt_f.is_empty():
+					var next_f := alt_f if str(ag["dir4"]) == primary_f else primary_f
+					ag["dir4"] = next_f
+					_apply_interior_npc_idle_dir(holder, sp, next_f)
+			else:
+				ag["glance_timer"] = gt
 			if float(ag["timer"]) <= 0.0:
 				var stops: Array = ag["stops"]
 				var cur_i := int(ag["stop_idx"])
@@ -3299,8 +3334,11 @@ func _update_living_interior_npcs(delta: float, t: float) -> void:
 					path_pts = [dst_w]
 				else:
 					path_pts = _int_pathfinder.find_path(holder.position, dst_w)
+					# STRICT GUARD: NEVER walk along any fallback segment that cuts through a table, box, bed, or hearth!
+					if not _is_interior_path_clear_of_objects(holder.position, path_pts, 0.06):
+						path_pts.clear()
 				if path_pts.is_empty():
-					ag["timer"] = 2.0
+					ag["timer"] = 2.2
 				else:
 					ag["stop_idx"] = nxt_i
 					ag["path"] = path_pts
