@@ -305,7 +305,7 @@ func _create_merchant_overhead_tag(holder: Node3D, tag_text: String, y_height: f
 
 	var root_t := Node3D.new()
 	root_t.name = "MerchantOverheadTag"
-	root_t.position = Vector3(0.0, y_height + 0.42, 0.14)
+	root_t.position = Vector3(0.0, y_height + 0.96, -0.18)
 	root_t.visible = false
 	holder.add_child(root_t)
 

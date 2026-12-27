@@ -2056,7 +2056,7 @@ func _spawn_r1_world_vignettes() -> void:
 
 var _dain_holder: Node3D = null
 var _dain_quest_marker: Sprite3D = null
-var _dain_marker_base_y: float = 3.92
+var _dain_marker_base_y: float = 4.35
 
 func _exit_tree() -> void:
 	if GameState.state_changed.is_connected(_sync_dain_quest_marker):

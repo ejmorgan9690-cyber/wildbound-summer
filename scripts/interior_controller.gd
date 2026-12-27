@@ -2102,7 +2102,7 @@ func _attach_interior_role_tag(holder: Node3D, npc_name: String, role_sub: Strin
 		return
 	var root_t := Node3D.new()
 	root_t.name = "InteriorRoleTag"
-	root_t.position = Vector3(0.0, y_height + 0.14, -0.45)
+	root_t.position = Vector3(0.0, y_height + 0.56, -0.45)
 	holder.add_child(root_t)
 
 	var max_chars := maxi(npc_name.length(), role_sub.length() + 4)
