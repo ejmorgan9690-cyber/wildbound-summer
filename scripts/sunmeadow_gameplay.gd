@@ -3753,7 +3753,7 @@ func _spawn_village_npcs() -> void:
 			"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png",
 			"pos_xz": Vector2(-21.2, 7.5), "height": 2.30, "foot_cx_px": 98.3, "yaw_deg": -14.0,
 			"lines": [
-				"Best fishing in Solara is right here along this sunny bend of Sunmeadow River! Click any bubbling river spot or press E near the shoreline to cast your line.",
+				"Best fishing in Solara is right here along this sunny bend of Sunmeadow River! Click any rippling river spot where fish are splashing or press E near the shoreline to cast your line.",
 				"If you want to buy or sell Fishing Rods, fresh fish, or specialized river baits, step right inside Merchant Corin's Hook & Line Tackle shop behind me!",
 			],
 		},
@@ -4563,36 +4563,101 @@ func _sync_brass_reel_quest_prop() -> void:
 		var ry := _sample_ground_y(rxz.x, rxz.y)
 		_brass_reel_node = Node3D.new()
 		_brass_reel_node.name = "BrassReelPickup"
-		_brass_reel_node.position = Vector3(rxz.x, ry + 0.22, rxz.y)
+		_brass_reel_node.position = Vector3(rxz.x, ry, rxz.y)
 		add_child(_brass_reel_node)
 
-		var orb := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.24; sm.height = 0.42
-		orb.mesh = sm
-		var omat := StandardMaterial3D.new()
-		omat.albedo_color = Color(0.98, 0.80, 0.26)
-		omat.emission_enabled = true
-		omat.emission = Color(1.0, 0.78, 0.22)
-		omat.emission_energy_multiplier = 1.6
-		omat.metallic = 0.65; omat.roughness = 0.25
-		orb.material_override = omat
-		_brass_reel_node.add_child(orb)
+		# Grounded ContactAO shadow so the Heirloom Brass Reel rests naturally in the meadow grass!
+		var ao := MeshInstance3D.new()
+		ao.name = "BrassReelAO"
+		var aom := PlaneMesh.new()
+		aom.size = Vector2(0.76, 0.44)
+		ao.mesh = aom
+		var aomat := StandardMaterial3D.new()
+		aomat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+		aomat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		aomat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		aomat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		aomat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = aomat
+		ao.position = Vector3(0.0, 0.02, 0.0)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_brass_reel_node.add_child(ao)
 
-		var gl := OmniLight3D.new()
-		gl.light_color = Color(1.0, 0.84, 0.34)
-		gl.light_energy = 1.2
-		gl.omni_range = 3.2
-		gl.position = Vector3(0.0, 0.35, 0.0)
-		_brass_reel_node.add_child(gl)
+		# Crisp hand-drawn antique Heirloom Brass Reel sprite resting on the grass!
+		var reel_sp := Sprite3D.new()
+		reel_sp.name = "BrassReelSprite"
+		var rtex := GameState.load_crisp_tex("res://assets/sprites/item-brass_reel.png")
+		if rtex != null:
+			reel_sp.texture = rtex
+			reel_sp.pixel_size = 0.68 / maxf(1.0, float(rtex.get_height()))
+		reel_sp.centered = false
+		if rtex != null:
+			reel_sp.offset = Vector2(-float(rtex.get_width()) * 0.5, 0.0)
+		reel_sp.rotation_degrees = Vector3(-22.0, 0.0, 0.0)
+		reel_sp.position = Vector3(0.0, 0.02, 0.0)
+		reel_sp.shaded = true
+		reel_sp.double_sided = true
+		reel_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		reel_sp.alpha_scissor_threshold = 0.40
+		reel_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		reel_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_brass_reel_node.add_child(reel_sp)
+
+		# Subtle warm golden beacon ring + tiny occasional glint sparkle so players can spot it in the grass (never a giant glowing orb!)
+		var ring_mi := MeshInstance3D.new()
+		ring_mi.name = "BrassReelRing"
+		var rm := TorusMesh.new()
+		rm.inner_radius = 0.36
+		rm.outer_radius = 0.42
+		rm.rings = 24
+		rm.ring_segments = 8
+		ring_mi.mesh = rm
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(1.0, 0.88, 0.38, 0.55)
+		rmat.emission_enabled = true
+		rmat.emission = Color(1.0, 0.84, 0.32)
+		rmat.emission_energy_multiplier = 0.9
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		ring_mi.material_override = rmat
+		ring_mi.position = Vector3(0.0, 0.03, 0.0)
+		ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_brass_reel_node.add_child(ring_mi)
+
+		var glint := CPUParticles3D.new()
+		glint.name = "BrassReelGlint"
+		glint.position = Vector3(0.0, 0.28, 0.04)
+		glint.amount = 4
+		glint.lifetime = 1.15
+		glint.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		glint.emission_sphere_radius = 0.22
+		glint.direction = Vector3(0.0, 1.0, 0.0)
+		glint.spread = 35.0
+		glint.initial_velocity_min = 0.14
+		glint.initial_velocity_max = 0.32
+		glint.gravity = Vector3.ZERO
+		var gm := SphereMesh.new()
+		gm.radius = 0.025
+		gm.height = 0.05
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(1.0, 0.96, 0.72, 0.92)
+		gmat.emission_enabled = true
+		gmat.emission = Color(1.0, 0.88, 0.42)
+		gmat.emission_energy_multiplier = 1.5
+		gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.material = gmat
+		glint.mesh = gm
+		_brass_reel_node.add_child(glint)
 
 		player.interactables.append({
 			"kind": "brass_reel_pickup",
 			"id": "brass_reel_pickup",
 			"is_quest_objective": true,
-			"fx_world_pos": Vector3(rxz.x, ry + 0.18, rxz.y),
+			"fx_world_pos": Vector3(rxz.x, ry + 0.22, rxz.y),
 			"fx_upright": false,
-			"label": "Pick up Gleaming Brass Fishing Reel",
+			"label": "Pick up Heirloom Brass Fishing Reel",
 			"pos_xz": rxz,
 			"walk_xz": rxz + Vector2(0.0, 1.15),
 			"ring_xz": rxz,
@@ -5364,14 +5429,14 @@ func _init_dynamic_fishing_spots() -> void:
 
 	# 8 scenic candidate spots spanning Sunmeadow River (3-5 active at once, each stays 5-10 minutes!)
 	var candidates: Array[Dictionary] = [
-		{"id": "fish_west_bend",     "label": "Bubbling Fishing Spot (West Bend)",        "x": -23.5, "side": "north"},
-		{"id": "fish_barnaby_reach", "label": "Bubbling Fishing Spot (Barnaby's Bend)",   "x": -16.8, "side": "north"},
-		{"id": "fish_waystone_w",    "label": "Bubbling Fishing Spot (Waystone West)",    "x": -5.6,  "side": "north"},
-		{"id": "fish_waystone_bend", "label": "Bubbling Fishing Spot (Waystone Bend)",    "x": -1.0,  "side": "north"},
-		{"id": "fish_waystone_e",    "label": "Bubbling Fishing Spot (Waystone East)",    "x": 5.4,   "side": "north"},
-		{"id": "fish_south_meadow",  "label": "Bubbling Fishing Spot (South Farm Shore)", "x": -3.8,  "side": "south"},
-		{"id": "fish_east_creek",    "label": "Bubbling Fishing Spot (East Bridge Bank)", "x": 17.5,  "side": "north"},
-		{"id": "fish_far_east",      "label": "Bubbling Fishing Spot (East Shallows)",    "x": 24.5,  "side": "north"},
+		{"id": "fish_west_bend",     "label": "Rippling Fishing Spot (West Bend)",        "x": -23.5, "side": "north"},
+		{"id": "fish_barnaby_reach", "label": "Rippling Fishing Spot (Barnaby's Bend)",   "x": -16.8, "side": "north"},
+		{"id": "fish_waystone_w",    "label": "Rippling Fishing Spot (Waystone West)",    "x": -5.6,  "side": "north"},
+		{"id": "fish_waystone_bend", "label": "Rippling Fishing Spot (Waystone Bend)",    "x": -1.0,  "side": "north"},
+		{"id": "fish_waystone_e",    "label": "Rippling Fishing Spot (Waystone East)",    "x": 5.4,   "side": "north"},
+		{"id": "fish_south_meadow",  "label": "Rippling Fishing Spot (South Farm Shore)", "x": -3.8,  "side": "south"},
+		{"id": "fish_east_creek",    "label": "Rippling Fishing Spot (East Bridge Bank)", "x": 17.5,  "side": "north"},
+		{"id": "fish_far_east",      "label": "Rippling Fishing Spot (East Shallows)",    "x": 24.5,  "side": "north"},
 	]
 
 	for i in range(candidates.size()):
@@ -5411,6 +5476,7 @@ func _init_dynamic_fishing_spots() -> void:
 			"active": false,
 			"time_left": 0.0,
 			"phase_offset": float(i) * 0.37,
+			"leap_cd": randf_range(2.2, 6.8),
 		})
 
 	# Start with 4 active spots immediately (including Waystone Bend & Barnaby's Bend so players see them right away!)
@@ -5462,6 +5528,15 @@ func _update_dynamic_fishing_spots(delta: float, t: float) -> void:
 			r2.rotation_degrees.y = 62.0 + cos(t * 0.48 + off * 6.0) * 20.0
 			(r1.material_override as StandardMaterial3D).albedo_color.a = sin(p1 * PI) * 0.52
 			(r2.material_override as StandardMaterial3D).albedo_color.a = sin(p2 * PI) * 0.46
+			# Occasional natural leaping fish + splash ring so active fishing spots look alive!
+			var l_cd := float(sp.get("leap_cd", 4.5)) - delta
+			if l_cd <= 0.0:
+				sp["leap_cd"] = randf_range(5.2, 10.8)
+				var s_root: Node3D = sp["root"]
+				if s_root != null and is_instance_valid(s_root):
+					_spawn_fish_spot_leap(s_root.global_position)
+			else:
+				sp["leap_cd"] = l_cd
 
 	# Maintain 3-5 active rippling spots organically across the river (each lasts 5-10 minutes!)
 	if active_count < 4:
@@ -5475,6 +5550,89 @@ func _update_dynamic_fishing_spots(delta: float, t: float) -> void:
 				var pick: Dictionary = inactive[randi() % inactive.size()]
 				_set_fish_spot_active(pick, true, randf_range(300.0, 600.0))
 			_fish_spot_respawn_cd = randf_range(4.0, 10.0)
+
+func _spawn_fish_spot_leap(water_pos: Vector3) -> void:
+	# Only animate leaps within visible proximity of the player to stay ultra-lightweight!
+	if player != null and player.global_position.distance_to(water_pos) > 26.0:
+		return
+	var fish_paths := [
+		"res://assets/sprites/fish-silver_trout.png",
+		"res://assets/sprites/fish-brook_perch.png",
+		"res://assets/sprites/fish-sunmeadow_minnow.png",
+	]
+	var ftex := GameState.load_crisp_tex(fish_paths[randi() % fish_paths.size()])
+	if ftex == null:
+		return
+	var leap_root := Node3D.new()
+	leap_root.name = "RiverFishLeap"
+	var off_x := randf_range(-0.55, 0.55)
+	var off_z := randf_range(-0.35, 0.35)
+	leap_root.position = Vector3(water_pos.x + off_x, water_pos.y - 0.02, water_pos.z + off_z)
+	add_child(leap_root)
+
+	var dir_sign := 1.0 if randf() < 0.5 else -1.0
+	var arc_w := randf_range(0.58, 0.86) * dir_sign
+	var arc_h := randf_range(0.42, 0.64)
+	var dur := randf_range(0.56, 0.74)
+
+	var fsp := Sprite3D.new()
+	fsp.texture = ftex
+	fsp.centered = true
+	fsp.pixel_size = 0.36 / maxf(1.0, float(ftex.get_width()))
+	fsp.flip_h = dir_sign < 0.0
+	fsp.shaded = false
+	fsp.double_sided = true
+	fsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	fsp.alpha_scissor_threshold = 0.35
+	fsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	fsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fsp.modulate = Color(0.95, 0.99, 1.0, 0.0)
+	fsp.rotation_degrees = Vector3(-16.0, 0.0, 38.0 * dir_sign)
+	leap_root.add_child(fsp)
+
+	# Crisp expanding white splash ring when the fish jumps out & dives back in!
+	var sring := MeshInstance3D.new()
+	var sm := TorusMesh.new()
+	sm.inner_radius = 0.16; sm.outer_radius = 0.22
+	sm.rings = 18; sm.ring_segments = 6
+	sring.mesh = sm
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.92, 0.98, 1.0, 0.72)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	sring.material_override = smat
+	sring.position = Vector3(0.0, 0.02, 0.0)
+	sring.scale = Vector3(0.55, 0.22, 0.55)
+	sring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	leap_root.add_child(sring)
+
+	var tw := create_tween()
+	tw.tween_method(func(u: float):
+		if not is_instance_valid(fsp) or not is_instance_valid(sring):
+			return
+		var lx := lerpf(-arc_w * 0.5, arc_w * 0.5, u)
+		var ly := sin(u * PI) * arc_h - 0.06
+		fsp.position = Vector3(lx, ly, 0.0)
+		var pitch_z := lerpf(42.0, -48.0, u) * dir_sign
+		fsp.rotation_degrees = Vector3(-16.0, 0.0, pitch_z)
+		var alpha := sin(clampf(u, 0.0, 1.0) * PI)
+		fsp.modulate.a = clampf(alpha * 2.4, 0.0, 0.96)
+		if u < 0.5:
+			var su := u * 2.0
+			sring.position = Vector3(-arc_w * 0.5, 0.02, 0.0)
+			sring.scale = Vector3(0.55 + su * 1.45, 0.22, 0.55 + su * 1.45)
+			smat.albedo_color.a = (1.0 - su) * 0.65
+		else:
+			var du := (u - 0.5) * 2.0
+			sring.position = Vector3(arc_w * 0.5, 0.02, 0.0)
+			sring.scale = Vector3(0.45 + du * 1.65, 0.22, 0.45 + du * 1.65)
+			smat.albedo_color.a = (1.0 - du) * 0.72
+	, 0.0, 1.0, dur)
+	tw.tween_callback(func():
+		if is_instance_valid(leap_root):
+			leap_root.queue_free()
+	)
 
 var _vfx_woodchip_texs: Array[Texture2D] = []
 var _vfx_leaf_texs: Array[Texture2D] = []

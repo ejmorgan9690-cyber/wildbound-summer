@@ -814,7 +814,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"bg": "cg_fish_01_barnaby_meet" if has_f1 else "sunmeadow_peaceful",
 						"full_cg": has_f1, "left": "barnaby", "right": "hero", "active": "left", "music": "village",
 						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.018, 0.008),
-						"text": "Well howdy there, %s! Fine afternoon down by Sunmeadow River, isn't it? Hear those bubbles dancing along the bend — the brook perch and silver trout are biting strong today!" % pname,
+						"text": "Well howdy there, %s! Fine afternoon down by Sunmeadow River, isn't it? See those ripples and splashes along the bend — the brook perch and silver trout are jumping and biting strong today!" % pname,
 					},
 					{
 						"speaker": "Angler Barnaby", "sub": "Sunmeadow Master Angler", "accent": Color(0.38, 0.84, 0.98),
@@ -852,7 +852,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"bg": "cg_fish_04_barnaby_mastery" if has_f4 else "sunmeadow_peaceful",
 						"full_cg": has_f4, "left": "barnaby", "right": "hero", "active": "left", "sfx": "skill_level_up",
 						"kb_z0": 1.03, "kb_z1": 1.10, "kb_p0": Vector2(0.004, 0.006), "kb_p1": Vector2(0.018, 0.010),
-						"text": "As promised, this hand-bound Reed Fishing Rod and 5 fresh River Worms are officially yours! Click any bubbling river or pond spot to cast your line — and step inside Merchant Corin's Hook & Line Tackle shop behind me anytime for upgraded Fishing Rods, Baits, or to sell your catch!",
+						"text": "As promised, this hand-bound Reed Fishing Rod and 5 fresh River Worms are officially yours! Click any rippling river or pond spot where fish are splashing to cast your line — and step inside Merchant Corin's Hook & Line Tackle shop behind me anytime for upgraded Fishing Rods, Baits, or to sell your catch!",
 					},
 				],
 			}
