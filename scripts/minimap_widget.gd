@@ -518,6 +518,7 @@ func _collect_building_poi_icons(b_grp: Node) -> void:
 		"orincottage":        {"icon": "library",      "label": "Keeper Orin's Lore Library (Books)"},
 		"ferncottage":        {"icon": "harvesting",   "label": "Herbalist Fern's Cottage (Harvesting)"},
 		"pipcottage":         {"icon": "mill",         "label": "Miller Pip's Mill & Pantry (Flour & Grains)"},
+		"sunmeadowredbarn":   {"icon": "dairy",        "label": "Sunmeadow Red Barn (Milk, Eggs & Dairy)"},
 	}
 	for bnode in b_grp.get_children():
 		var key := str(bnode.name).to_lower()
@@ -902,6 +903,9 @@ func _draw_poi_icon(c: Control, pos: Vector2, icon_kind: String) -> void:
 		"mill":
 			bg_col = Color(0.30, 0.22, 0.08, 0.96)
 			ring_col = Color(1.0, 0.86, 0.42, 0.98)
+		"dairy":
+			bg_col = Color(0.46, 0.14, 0.12, 0.96)
+			ring_col = Color(0.98, 0.94, 0.84, 0.98)
 		"woodcutting":
 			bg_col = Color(0.26, 0.17, 0.09, 0.96)
 			ring_col = Color(0.88, 0.70, 0.40, 0.98)
@@ -1002,6 +1006,17 @@ func _draw_poi_icon(c: Control, pos: Vector2, icon_kind: String) -> void:
 			for g_off in [Vector2(-1.6, 0.6), Vector2(0.0, -1.0), Vector2(1.6, -2.6)]:
 				c.draw_circle(pos + g_off + Vector2(-1.4, -0.8), 1.4, Color(1.0, 0.88, 0.38, 1.0))
 				c.draw_circle(pos + g_off + Vector2(1.4, 0.8), 1.4, Color(0.96, 0.78, 0.28, 1.0))
+		"dairy":
+			# Crisp creamy milk bottle + cork stopper for Barn Keeper Martha's Red Barn!
+			var bottle := PackedVector2Array([
+				pos + Vector2(-1.5, -4.4), pos + Vector2(1.5, -4.4),
+				pos + Vector2(1.6, -2.2),  pos + Vector2(3.2, -0.4),
+				pos + Vector2(3.2, 4.2),   pos + Vector2(-3.2, 4.2),
+				pos + Vector2(-3.2, -0.4), pos + Vector2(-1.6, -2.2),
+			])
+			c.draw_colored_polygon(bottle, Color(0.98, 0.96, 0.90, 1.0))
+			c.draw_rect(Rect2(pos + Vector2(-1.3, -5.2), Vector2(2.6, 1.3)), Color(0.76, 0.54, 0.30, 1.0))
+			c.draw_line(pos + Vector2(-2.2, 0.2), pos + Vector2(2.2, 0.2), Color(0.78, 0.86, 0.92, 0.9), 1.1, true)
 		"woodcutting":
 			# Crisp woodcutting axe (wooden haft + curved silver axe blade)
 			c.draw_line(pos + Vector2(-3.4, 3.8), pos + Vector2(2.2, -3.4), Color(0.80, 0.56, 0.30, 1.0), 1.9, true)

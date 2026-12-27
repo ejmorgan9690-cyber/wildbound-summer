@@ -1176,19 +1176,15 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_place_animal_uv("res://assets/sprites/prop-cow-stand-25d.png", 0.714, 0.522, 1.12, true, "res://assets/sprites/prop-cow-graze-25d.png", "cow")
 
 			var martha_uv := Vector2(0.50, 0.51)
-			_place_npc_uv("martha", "res://assets/sprites/npc_hd2d/npc-barn-martha.png", martha_uv.x, martha_uv.y, 2.08)
+			var martha_h := _place_npc_uv("martha", "res://assets/sprites/npc_hd2d/npc-barn-martha.png", martha_uv.x, martha_uv.y, 2.08)
+			_attach_interior_role_tag(martha_h, "Barn Keeper Martha", "Dairy & Eggs", 2.08 * _room_char_scale + 0.36)
 			player.interactables.append({
-				"kind": "resident", "is_npc": true, "npc_key": "martha",
-				"label": "Talk with Barn Keeper Martha",
+				"kind": "barn_martha", "is_npc": true, "npc_key": "martha",
+				"label": "Talk & Trade with Barn Keeper Martha (Dairy & Eggs)",
 				"pos_xz": _uv_to_xz(martha_uv.x, martha_uv.y),
 				"walk_xz": _uv_to_xz(0.50, 0.61),
 				"ring_xz": _uv_to_xz(martha_uv.x, martha_uv.y),
-				"click_radius": 1.6,
-				"speaker": "Barn Keeper Martha", "portrait": "res://assets/sprites/npc_hd2d/npc-barn-martha.png",
-				"lines": [
-					"Morning, dear! Milo's outside tending the cabbage rows and the hens, while I keep all four of our dairy cows — Daisy, Buttercup, Clover, and Maple — fed and brushed in their stalls.",
-					"If you see Barley loafing out by the barn yard, go give the old boy a pat — he'll roll right over for a belly rub!"
-				],
+				"click_radius": 1.65,
 			})
 			return Vector2(0.50, 0.66)
 
@@ -1835,6 +1831,25 @@ func _on_interact(target: Dictionary) -> void:
 			for s in target["stock"]:
 				stock_arr.append(str(s))
 			hud.open_shop_modal(str(target["shop_title"]), stock_arr)
+
+		"barn_martha":
+			_face_interior_npc_toward_player("martha")
+			hud.open_dialogue(
+				"Barn Keeper Martha",
+				[
+					"Morning, %s! Daisy, Buttercup, Clover, and Maple gave us a rich milking at dawn, and Milo just brought in fresh speckled eggs from the yard hens." % GameState.player_name,
+					"Need Fresh Farm Milk, Sunmeadow Farm Eggs, Thick Barn Cream, or Aged Cheddar for Grandma Maren's hearth recipes? I keep a cool crate right here in the barn!",
+					"Oh, and if you spot Barley loafing out by the barn yard, go give the old boy a pat — he'll roll right over for a belly rub!",
+				],
+				"res://assets/sprites/npc_hd2d/npc-barn-martha.png",
+				[
+					{
+						"label": "Browse Martha's Dairy & Eggs",
+						"color": Color(0.20, 0.48, 0.26),
+						"callback": func(): hud.open_shop_modal("Barn Keeper Martha's Dairy & Eggs", ["fresh_milk", "farm_eggs", "farmstead_cream", "aged_cheddar"]),
+					},
+				]
+			)
 
 		"keeper_orin":
 			_face_interior_npc_toward_player("host")

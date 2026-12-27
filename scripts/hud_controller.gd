@@ -5098,6 +5098,8 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", "sub": "Sunmeadow orchard produce, fresh fruit & fair trade"}
 	if "pip" in low or "mill" in low or "pantry" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", "sub": "Stone-ground flour, golden wheat, farm butter, honey & hearth spices"}
+	if "martha" in low or "dairy" in low or "red barn" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-barn-martha.png", "sub": "Fresh morning milk, free-range eggs, thick barn cream & aged farmstead cheddar"}
 	if "orin" in low or "book" in low or "archive" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-keeper-orin.png", "sub": "Collector of rare antique books, Solara chronicles & lost journals"}
 	if "guild" in low or "bond crystal" in low or "aldric" in low:
