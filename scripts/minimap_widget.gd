@@ -514,10 +514,10 @@ func _collect_building_poi_icons(b_grp: Node) -> void:
 		"outfittershop":      {"icon": "fishing_shop", "label": "Hook & Line Tackle (Fishing Store)"},
 		"taliabakery":        {"icon": "bakery",       "label": "Baker Talia's Hearth Bakery"},
 		"yourhomecottage":    {"icon": "home",         "label": "Family Home (Bed & 50-Slot Chest)"},
-		"rowancottage":       {"icon": "forge",        "label": "Craft Workshop (Pickaxes & Forge)"},
 		"kaelcottage":        {"icon": "cooking",      "label": "Grandma Maren's Hearth Kitchen (Cooking)"},
 		"orincottage":        {"icon": "library",      "label": "Keeper Orin's Lore Library (Books)"},
 		"ferncottage":        {"icon": "harvesting",   "label": "Herbalist Fern's Cottage (Harvesting)"},
+		"pipcottage":         {"icon": "mill",         "label": "Miller Pip's Mill & Pantry (Flour & Grains)"},
 	}
 	for bnode in b_grp.get_children():
 		var key := str(bnode.name).to_lower()
@@ -899,6 +899,9 @@ func _draw_poi_icon(c: Control, pos: Vector2, icon_kind: String) -> void:
 		"harvesting":
 			bg_col = Color(0.10, 0.28, 0.14, 0.96)
 			ring_col = Color(0.54, 0.94, 0.46, 0.98)
+		"mill":
+			bg_col = Color(0.30, 0.22, 0.08, 0.96)
+			ring_col = Color(1.0, 0.86, 0.42, 0.98)
 		"woodcutting":
 			bg_col = Color(0.26, 0.17, 0.09, 0.96)
 			ring_col = Color(0.88, 0.70, 0.40, 0.98)
@@ -993,6 +996,12 @@ func _draw_poi_icon(c: Control, pos: Vector2, icon_kind: String) -> void:
 			])
 			c.draw_colored_polygon(leaf, Color(0.38, 0.88, 0.34, 1.0))
 			c.draw_line(pos + Vector2(-3.8, 3.2), pos + Vector2(2.8, -2.4), Color(0.14, 0.44, 0.14, 1.0), 1.3, true)
+		"mill":
+			# Golden wheat sheaf stalk for Miller Pip's Mill & Pantry!
+			c.draw_line(pos + Vector2(-3.4, 4.0), pos + Vector2(3.4, -3.8), Color(0.92, 0.72, 0.24, 1.0), 1.6, true)
+			for g_off in [Vector2(-1.6, 0.6), Vector2(0.0, -1.0), Vector2(1.6, -2.6)]:
+				c.draw_circle(pos + g_off + Vector2(-1.4, -0.8), 1.4, Color(1.0, 0.88, 0.38, 1.0))
+				c.draw_circle(pos + g_off + Vector2(1.4, 0.8), 1.4, Color(0.96, 0.78, 0.28, 1.0))
 		"woodcutting":
 			# Crisp woodcutting axe (wooden haft + curved silver axe blade)
 			c.draw_line(pos + Vector2(-3.4, 3.8), pos + Vector2(2.2, -3.4), Color(0.80, 0.56, 0.30, 1.0), 1.9, true)

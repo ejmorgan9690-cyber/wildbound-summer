@@ -2817,6 +2817,7 @@ func _ready() -> void:
 	_build_player_fishing_rig()
 	_populate_zone_content()
 	_register_existing_hollow_logs()
+	_spawn_rare_world_book()
 	_sync_zone_hunting_traps()
 	_init_world_life_atmosphere()
 	hud.init_minimap(self, pathfinder, _get_minimap_config())
@@ -3735,9 +3736,10 @@ func _spawn_village_npcs() -> void:
 		{
 			"id": "grocer_claire", "name": "Grocer Claire", "sprite": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png",
 			"pos_xz": Vector2(3.3, -5.6), "height": 2.24, "shop": "market_grocer",
-			"shop_tag": "Grocer Claire\n[Crystals & Produce]",
+			"shop_tag": "Grocer Claire\n[Orchard Produce]",
 			"lines": [
-				"Wayfarer Bond Crystals and fresh orchard produce! I also pay fair gold for any berries you harvest or fish you reel in from the river.",
+				"Fresh-picked Sunmeadow orchard produce and sweet berries! I also pay fair gold for any berries or fruit you gather around the valley.",
+				"Looking for Bond Crystals? Guildmaster Aldric stocks Basic through Sovereign Bond Crystals right inside the Wildbound Guildhall!",
 			],
 		},
 		{
@@ -4975,7 +4977,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				lines_arr.append(str(ln))
 			var shop_type: String = str(nd.get("shop", ""))
 			if shop_type == "market_grocer":
-				btns.append({"label": "Browse Claire's Crystals & Produce", "callback": func(): hud.open_shop_modal("Grocer Claire's Crystals & Produce", ["aether_prism", "crisp_sunapple", "blossom_peach", "sunberries"])})
+				btns.append({"label": "Browse Claire's Orchard Produce", "callback": func(): hud.open_shop_modal("Grocer Claire's Orchard Produce", ["crisp_sunapple", "blossom_peach", "sunberries"])})
 			elif shop_type == "herb_stall":
 				var bram_stock: Array[String] = ["herb_tonic", "super_tonic", "aether_ether", "solara_elixir"]
 				for sk in GameState.HARVESTING_SICKLE_TIERS:
@@ -5001,6 +5003,24 @@ func _on_player_interact(target: Dictionary) -> void:
 			GameState.state_changed.emit()
 			_sync_brass_reel_quest_prop()
 			hud.show_toast("Found Angler Barnaby's Heirloom Brass Reel! Bring it back to him at the West Riverbank.")
+
+		"rare_world_book":
+			var bid := str(target.get("book_id", ""))
+			var bnode: Node3D = target.get("node_ref", null)
+			if not bid.is_empty() and GameState.BOOKS_DB.has(bid):
+				AudioManager.item_received()
+				GameState.add_item(bid, 1)
+				GameState.unlock_book(bid)
+				GameState.save_game()
+				GameState.state_changed.emit()
+				if bnode != null and is_instance_valid(bnode):
+					bnode.queue_free()
+				var kept_b: Array[Dictionary] = []
+				for it in player.interactables:
+					if str(it.get("id", "")) != str(target.get("id", "")):
+						kept_b.append(it)
+				player.interactables = kept_b
+				hud.show_toast("Found Rare Book: \"%s\"! Read it in your Bag, keep it, or sell it to Keeper Orin!" % str(GameState.BOOKS_DB[bid]["title"]))
 
 		"garrick_woodpile":
 			AudioManager.item_received()
@@ -8236,6 +8256,104 @@ func _spawn_harvest_patch(parent: Node3D, node_name: String, species_id: String,
 		holder.add_child(glow_light)
 
 	return {"holder": holder, "sprite": sp, "depleted": dep_sp, "glow": glow_light}
+
+func _spawn_rare_world_book() -> void:
+	# Rare antique book ground spawn (~32% chance per zone visit — never cluttered, feels genuinely rare & exciting!)
+	if randf() > 0.32:
+		return
+	var spots: Array[Vector2] = [
+		Vector2(-36.5, -18.0), Vector2(36.0, -18.5), Vector2(-32.0, 24.5),
+		Vector2(30.5, 22.0), Vector2(12.5, -26.5), Vector2(-18.5, -28.0),
+	]
+	if GameState.current_zone_id != "sunmeadow":
+		spots = [
+			Vector2(-24.0, -18.0), Vector2(26.0, 14.0), Vector2(-18.0, 22.0),
+			Vector2(18.0, -24.0), Vector2(-28.0, 4.0), Vector2(24.0, -4.0),
+		]
+	spots.shuffle()
+	var chosen := Vector2.ZERO
+	var ok_spot := false
+	for cand in spots:
+		if pathfinder == null or (pathfinder.has_method("is_walkable_xz") and bool(pathfinder.is_walkable_xz(cand.x, cand.y))):
+			chosen = cand
+			ok_spot = true
+			break
+	if not ok_spot:
+		return
+	var bid := GameState.roll_random_rare_book_id()
+	var bdef: Dictionary = GameState.BOOKS_DB.get(bid, {})
+	if bdef.is_empty():
+		return
+	var by := _sample_ground_y(chosen.x, chosen.y)
+	var holder := Node3D.new()
+	holder.name = "RareWorldBook_" + bid
+	holder.position = Vector3(chosen.x, by, chosen.y)
+	add_child(holder)
+
+	var ao := MeshInstance3D.new()
+	var aom := PlaneMesh.new(); aom.size = Vector2(0.70, 0.42)
+	ao.mesh = aom
+	var aomat := StandardMaterial3D.new()
+	aomat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	aomat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	aomat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	aomat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	aomat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ao.material_override = aomat
+	ao.position = Vector3(0.0, 0.02, 0.0)
+	ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ao)
+
+	var sp := Sprite3D.new()
+	var btex := GameState.get_item_icon(bid)
+	if btex != null:
+		sp.texture = btex
+		sp.pixel_size = 0.54 / maxf(1.0, float(btex.get_height()))
+		sp.offset = Vector2(-float(btex.get_width()) * 0.5, 0.0)
+	sp.centered = false
+	sp.rotation_degrees = Vector3(-24.0, 0.0, 0.0)
+	sp.position = Vector3(0.0, 0.03, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.40
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	holder.add_child(sp)
+
+	var glint := CPUParticles3D.new()
+	glint.position = Vector3(0.0, 0.28, 0.04)
+	glint.amount = 3
+	glint.lifetime = 1.25
+	glint.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	glint.emission_sphere_radius = 0.22
+	glint.direction = Vector3(0.0, 1.0, 0.0)
+	glint.spread = 32.0
+	glint.initial_velocity_min = 0.14
+	glint.initial_velocity_max = 0.28
+	glint.gravity = Vector3.ZERO
+	var gm := SphereMesh.new(); gm.radius = 0.024; gm.height = 0.048
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(1.0, 0.94, 0.66, 0.90)
+	gmat.emission_enabled = true
+	gmat.emission = Color(1.0, 0.86, 0.40)
+	gmat.emission_energy_multiplier = 1.4
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.material = gmat
+	glint.mesh = gm
+	holder.add_child(glint)
+
+	player.interactables.append({
+		"kind": "rare_world_book",
+		"id": "rare_world_book_" + bid,
+		"book_id": bid,
+		"node_ref": holder,
+		"label": "Pick up Rare Book: %s" % str(bdef["title"]),
+		"pos_xz": chosen,
+		"walk_xz": chosen + Vector2(0.0, 1.1),
+		"ring_xz": chosen,
+		"click_radius": 1.8,
+	})
 
 func _register_existing_hollow_logs() -> void:
 	# Turns every walkable hand-placed Mossy Hollow Log (prop-wild-hollow-log.png) across Sunmeadow & Routes 1-3

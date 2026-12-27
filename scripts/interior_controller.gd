@@ -41,6 +41,8 @@ var _fern_marker_sprite: Sprite3D = null
 var _fern_marker_base_y: float = 0.0
 var _maren_marker_sprite: Sprite3D = null
 var _maren_marker_base_y: float = 0.0
+var _orin_marker_sprite: Sprite3D = null
+var _orin_marker_base_y: float = 0.0
 var _indoor_cook_active: bool = false
 var _indoor_cook_recipe_id: String = ""
 var _indoor_cook_station: Dictionary = {}
@@ -1217,23 +1219,21 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 			_register_stairs_uv(0.795, 0.56, 0.765, 0.635, true)
 
-			# Carpenter Rowan sells Woodcutting Axes outside at his Timber Shed — Apprentice Leo minds the indoor Pickaxes & Ore Forge!
+			# Apprentice Leo — friendly village acquaintance hanging out at home (no shop yet; reserved for future quest!)
 			var leo_uv := Vector2(0.44, 0.56)
-			var leo_h := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png", leo_uv.x, leo_uv.y, 2.02)
-			_attach_interior_role_tag(leo_h, "Apprentice Leo", "Pickaxes & Forge", 2.02 * _room_char_scale + 0.36)
-			var leo_pick_stock: Array[String] = []
-			for pk in GameState.MINING_PICKAXE_TIERS:
-				if int(pk["price"]) > 0:
-					leo_pick_stock.append(str(pk["id"]))
+			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png", leo_uv.x, leo_uv.y, 2.02)
 			player.interactables.append({
-				"kind": "shop", "is_npc": true, "npc_key": "host",
-				"label": "Trade with Apprentice Leo (Pickaxes & Ore Forge)",
+				"kind": "resident", "is_npc": true, "npc_key": "host",
+				"label": "Talk with Leo",
 				"pos_xz": _uv_to_xz(leo_uv.x, leo_uv.y),
 				"walk_xz": _uv_to_xz(0.44, 0.65),
 				"ring_xz": _uv_to_xz(leo_uv.x, leo_uv.y),
 				"click_radius": 1.8,
-				"shop_title": "Apprentice Leo's Pickaxes & Ore Forge",
-				"stock": leo_pick_stock,
+				"speaker": "Leo", "portrait": "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png",
+				"lines": [
+					"Hey, %s! Good to see you drop by — I'm just tinkering with a few sketches at the workbench today." % GameState.player_name,
+					"Whenever you're out exploring Sunmeadow or the northern trails, swing back in and tell me what you find!",
+				],
 			})
 			return Vector2(0.50, 0.67)
 
@@ -1264,26 +1264,22 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_stairs_uv(0.795, 0.56, 0.790, 0.665, true)
 
 			var orin_uv := Vector2(0.45, 0.57)
-			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-keeper-orin.png", orin_uv.x, orin_uv.y, 2.02)
+			var orin_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-keeper-orin.png", orin_uv.x, orin_uv.y, 2.02)
+			_setup_orin_head_marker(orin_holder, 2.02 * _room_char_scale)
 			player.interactables.append({
-				"kind": "resident", "is_npc": true, "npc_key": "host",
-				"label": "Talk with Keeper Orin",
+				"kind": "keeper_orin", "is_npc": true, "npc_key": "host",
+				"label": "Talk with Keeper Orin (Book Collector)",
 				"pos_xz": _uv_to_xz(orin_uv.x, orin_uv.y),
 				"walk_xz": _uv_to_xz(0.45, 0.66),
 				"ring_xz": _uv_to_xz(orin_uv.x, orin_uv.y),
 				"click_radius": 1.6,
-				"speaker": "Keeper Orin", "portrait": "res://assets/sprites/npc_hd2d/npc-keeper-orin.png",
-				"lines": [
-					"Welcome to my Lore Library, %s! These shelves hold centuries of Solara's Waystone chronicles and Wildkin studies." % GameState.player_name,
-					"Feel free to browse my tall bookcase over on the left wall! I've set out two volumes for new Wayfarers: the Chronicles of the Waystones and the Wildkin Field Compendium.",
-				],
 			})
 			player.interactables.append({
 				"kind": "orin_bookcase",
 				"label": "Browse Keeper Orin's Bookcase (2 Books)",
-				"pos_xz": _uv_to_xz(0.160, 0.575),
-				"walk_xz": _uv_to_xz(0.228, 0.580),
-				"ring_xz": _uv_to_xz(0.175, 0.580),
+				"pos_xz": _uv_to_xz(0.155, 0.592),
+				"walk_xz": _uv_to_xz(0.208, 0.592),
+				"ring_xz": _uv_to_xz(0.165, 0.592),
 				"click_radius": 2.2,
 			})
 			return Vector2(0.50, 0.67)
@@ -1359,18 +1355,17 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_exit_uv(0.50, 0.75, 0.50, 0.69)
 
 			var pip_uv := Vector2(0.46, 0.57)
-			_place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", pip_uv.x, pip_uv.y, 2.08)
+			var pip_h := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", pip_uv.x, pip_uv.y, 2.08)
+			_attach_interior_role_tag(pip_h, "Miller Pip", "Flour & Grains", 2.08 * _room_char_scale + 0.36)
 			player.interactables.append({
-				"kind": "resident", "is_npc": true, "npc_key": "host",
-				"label": "Talk with Miller Pip",
+				"kind": "shop", "is_npc": true, "npc_key": "host",
+				"label": "Trade at Miller Pip's Mill & Pantry",
 				"pos_xz": _uv_to_xz(pip_uv.x, pip_uv.y),
 				"walk_xz": _uv_to_xz(0.46, 0.65),
 				"ring_xz": _uv_to_xz(pip_uv.x, pip_uv.y),
-				"click_radius": 1.6,
-				"speaker": "Miller Pip", "portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png",
-				"lines": [
-					"Fresh-milled golden wheat flour from the river mill, %s! Pull up a chair by the cauldron fire and grab a slice of warm bread anytime." % GameState.player_name,
-				],
+				"click_radius": 1.8,
+				"shop_title": "Miller Pip's Mill & Pantry",
+				"stock": ["golden_wheat", "wheat_flour", "wild_oats", "fresh_butter", "wildflower_honey", "hearth_spices"],
 			})
 			return Vector2(0.50, 0.67)
 
@@ -1786,10 +1781,18 @@ func _on_interact(target: Dictionary) -> void:
 						"You and %s already share a remarkable bond, %s! Take your time training in the meadow tall grass and gearing up around Sunmeadow first." % [GameState.SPECIES_DB[GameState.starter_species]["name"], GameState.player_name],
 						"Once you feel ready, head north into Whispering Timberland and warn Trailwarden Bram that Commander Vex's scouts are watching the valley roads.",
 					]
+				var aldric_btns: Array[Dictionary] = [
+					{
+						"label": "Guild Bond Crystal Supply",
+						"color": Color(0.16, 0.38, 0.58),
+						"callback": func(): hud.open_shop_modal("Wildbound Guild Bond Crystals", ["aether_prism", "fine_bond_crystal", "radiant_bond_crystal", "sovereign_bond_crystal"]),
+					},
+				]
 				hud.open_dialogue(
 					"Guildmaster Aldric",
 					aldric_post,
-					"res://assets/sprites/portrait-aldric.png"
+					"res://assets/sprites/portrait-aldric.png",
+					aldric_btns
 				)
 
 		"starter_pedestal":
@@ -1832,9 +1835,13 @@ func _on_interact(target: Dictionary) -> void:
 				stock_arr.append(str(s))
 			hud.open_shop_modal(str(target["shop_title"]), stock_arr)
 
+		"keeper_orin":
+			_face_interior_npc_toward_player("host")
+			_open_keeper_orin_dialogue()
+
 		"orin_bookcase":
 			if player != null and player.has_method("face_toward_xz"):
-				player.face_toward_xz(_uv_to_xz(0.140, 0.580))
+				player.face_toward_xz(_uv_to_xz(0.060, 0.592))
 			AudioManager.confirm()
 			hud.open_bookcase_modal("Keeper Orin's Lore Bookcase", ["chronicles_of_solara", "wildkin_field_compendium"])
 
@@ -2150,10 +2157,112 @@ func _attach_interior_role_tag(holder: Node3D, npc_name: String, role_sub: Strin
 	l_sub.offset = Vector2(0.0, -21.0)
 	root_t.add_child(l_sub)
 
+func _setup_orin_head_marker(holder: Node3D, npc_h: float) -> void:
+	if holder == null:
+		return
+	var sp := Sprite3D.new()
+	sp.name = "OrinHeadQuestMarker"
+	sp.centered = true
+	sp.pixel_size = 0.0096
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = false
+	sp.render_priority = 6
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_orin_marker_base_y = npc_h + 1.12
+	sp.position = Vector3(0.0, _orin_marker_base_y, -0.96)
+	holder.add_child(sp)
+	_orin_marker_sprite = sp
+	_sync_orin_head_marker()
+
+func _sync_orin_head_marker() -> void:
+	if _orin_marker_sprite == null or not is_instance_valid(_orin_marker_sprite):
+		return
+	var mk := GameState.get_orin_quest_marker()
+	if mk.is_empty():
+		_orin_marker_sprite.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		_orin_marker_sprite.visible = false
+		return
+	_orin_marker_sprite.texture = tex
+	_orin_marker_sprite.visible = true
+
+func _open_keeper_orin_dialogue() -> void:
+	var portrait := "res://assets/sprites/npc_hd2d/npc-keeper-orin.png"
+	var ds := GameState.get_orin_daily_book_status()
+	var st := str(ds.get("state", "cooldown"))
+	var lines: Array[String] = []
+	var btns: Array[Dictionary] = []
+
+	# Count any rare collectible books the player currently carries in their Bag!
+	var owned_books: Array[String] = []
+	for bid in GameState.RARE_COLLECTIBLE_BOOK_IDS:
+		if GameState.get_item_qty(bid) > 0:
+			owned_books.append(bid)
+
+	match st:
+		"available":
+			var req_title := str(ds["title"])
+			var bounty := int(ds["bounty"])
+			lines = [
+				"Welcome to my library, %s! Feel free to browse the antique volumes on my tall bookcase to the left anytime." % GameState.player_name,
+				"I'm also collecting rare old books scattered across Solara's trails and woodland dens. Today I'm hunting for a copy of \"%s\" — bring it to me and I'll pay a Collector's Bounty of %d Gold!" % [req_title, bounty],
+			]
+			btns.append({
+				"label": "Accept Book Bounty: %s (+%d G)" % [req_title, bounty],
+				"color": Color(0.24, 0.36, 0.56),
+				"callback": func():
+					var res := GameState.accept_orin_daily_book()
+					if bool(res.get("ok", false)):
+						AudioManager.confirm()
+						hud.show_toast("Book Bounty Accepted: Find \"%s\" for Keeper Orin (+%d G)!" % [str(res["title"]), int(res["bounty"])])
+			})
+		"ready_turn_in":
+			var req_title := str(ds["title"])
+			var bounty := int(ds["bounty"])
+			lines = [
+				"By the Waystones — you actually found a genuine copy of \"%s\", %s!" % [req_title, GameState.player_name],
+				"You're always welcome to keep any rare book for your own collection, of course — or deliver this volume for today's %d Gold Collector's Bounty!" % bounty,
+			]
+			btns.append({
+				"label": "Deliver \"%s\" (+%d G Bounty)" % [req_title, bounty],
+				"color": Color(0.20, 0.48, 0.24),
+				"callback": func():
+					var res := GameState.complete_orin_daily_book()
+					if bool(res.get("ok", false)):
+						AudioManager.capture_success()
+						hud.show_toast("Collector's Bounty Complete! Delivered \"%s\" for +%d Gold!" % [str(res["title"]), int(res["gold"])])
+			})
+		"in_progress":
+			var req_title := str(ds["title"])
+			var bounty := int(ds["bounty"])
+			lines = [
+				"Still keeping an eye out for \"%s\" (%d Gold Bounty), %s? Rare old books occasionally turn up tucked along woodland trails or dropped near wild animal dens." % [req_title, bounty, GameState.player_name],
+				"You can also sell me any other rare books you find along your travels — or read and store them in your own chest at home!",
+			]
+		_:
+			var rem_txt := GameState.format_cooldown_hm(int(ds.get("cooldown_s", 0)))
+			lines = [
+				"My shelves are richer thanks to you, %s! Check back in %s and I'll have a new Rare Book Bounty ready." % [GameState.player_name, rem_txt],
+				"In the meantime, feel free to browse my bookcase or sell any spare rare volumes you uncover across Solara.",
+			]
+
+	if not owned_books.is_empty():
+		btns.append({
+			"label": "Sell Rare Books to Keeper Orin (%d in Bag)" % owned_books.size(),
+			"color": Color(0.52, 0.36, 0.14),
+			"callback": func(): hud.open_shop_modal("Keeper Orin's Rare Book Archive", [], "sell"),
+		})
+
+	hud.open_dialogue("Keeper Orin", lines, portrait, btns)
+
 func _sync_all_interior_markers() -> void:
 	_sync_garrick_head_marker()
 	_sync_fern_head_marker()
 	_sync_maren_head_marker()
+	_sync_orin_head_marker()
 
 func _exit_tree() -> void:
 	if GameState.state_changed.is_connected(_sync_all_interior_markers):
@@ -2766,6 +2875,8 @@ func _process(delta: float) -> void:
 		_fern_marker_sprite.position.y = _fern_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _maren_marker_sprite != null and is_instance_valid(_maren_marker_sprite) and _maren_marker_sprite.visible:
 		_maren_marker_sprite.position.y = _maren_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
+	if _orin_marker_sprite != null and is_instance_valid(_orin_marker_sprite) and _orin_marker_sprite.visible:
+		_orin_marker_sprite.position.y = _orin_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _indoor_cook_active:
 		_update_indoor_cooking(delta)
 

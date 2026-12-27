@@ -2771,10 +2771,42 @@ const COOKING_RECIPES: Array[Dictionary] = [
 	{"id": "cooked_boar_roast",       "name": "Glazed Boar Hearth Shank",  "category": "buff", "min_level": 30, "no_burn_level": 50, "xp": 106, "cook_s": 2.10, "ingredients": {"raw_boar_shank": 1}, "summary": "Holdable Auto-Heal (+102 HP at ≤50% HP) or Use on any Wildkin • 48 G"},
 	{"id": "cooked_wolf_jerky",       "name": "Smoked Trail Jerky",        "category": "buff", "min_level": 38, "no_burn_level": 58, "xp": 128, "cook_s": 2.15, "ingredients": {"raw_wolf_haunch": 1}, "summary": "Holdable Auto-Heal (+115 HP at ≤50% HP) or Use on any Wildkin • 56 G"},
 	{"id": "cooked_bear_steak",       "name": "Hearty Bear Hearth Steak",  "category": "buff", "min_level": 54, "no_burn_level": 76, "xp": 195, "cook_s": 2.30, "ingredients": {"raw_bear_steak": 1}, "summary": "Turn Meal: +185 HP to any Wildkin + BUFF (6m): +10% All Gathering XP • 94 G"},
+	# Miller Pip's Pantry Hearth Baking & Seasoning Recipes!
+	{"id": "cooked_hearth_bread",     "name": "Golden Hearth Bread",       "category": "buff", "min_level": 3,  "no_burn_level": 20, "xp": 32,  "cook_s": 1.70, "ingredients": {"wheat_flour": 1, "fresh_butter": 1}, "summary": "Holdable Auto-Heal (+38 HP at ≤50% HP) or Use on any Wildkin • 24 G"},
+	{"id": "cooked_oat_porridge",     "name": "Honeyed Oat Porridge",      "category": "buff", "min_level": 10, "no_burn_level": 28, "xp": 48,  "cook_s": 1.85, "ingredients": {"wild_oats": 1, "wildflower_honey": 1}, "summary": "Turn Meal: +54 HP to any Wildkin + BUFF (5m): +10% Woodcutting & Mining • 34 G"},
+	{"id": "cooked_honey_pie",        "name": "Honey-Glazed Sunapple Pie", "category": "buff", "min_level": 22, "no_burn_level": 42, "xp": 84,  "cook_s": 2.00, "ingredients": {"wheat_flour": 1, "crisp_sunapple": 1, "wildflower_honey": 1}, "summary": "Holdable Auto-Heal (+90 HP at ≤50% HP) or Use on any Wildkin • 54 G"},
+	{"id": "cooked_spiced_venison",   "name": "Spiced Butter Venison",     "category": "buff", "min_level": 32, "no_burn_level": 52, "xp": 115, "cook_s": 2.10, "ingredients": {"raw_venison": 1, "fresh_butter": 1, "hearth_spices": 1}, "summary": "Turn Meal: +120 HP to any Wildkin + BUFF (6m): +12% Hunting & Fishing • 68 G"},
 ]
 
 const ITEMS_DB: Dictionary = {
-	"aether_prism": {"name": "Wayfarer Bond Crystal", "desc": "Resonates with wild Wildkin in battle to forge a lasting bond.", "price": 25, "sell": 10, "kind": "prism"},
+	# 5 Progressive Pure Bond Crystal Tiers (Basic -> Fine -> Radiant -> Sovereign -> Solara Apex!)
+	"aether_prism": {"name": "Basic Bond Crystal", "desc": "Tier 1 Bond Crystal (1.0× power) — Basic cerulean quartz crystal for bonding common early Wildkin.", "price": 25, "sell": 10, "kind": "prism", "bond_mult": 1.0, "bond_tier": 1},
+	"fine_bond_crystal": {"name": "Fine Bond Crystal", "desc": "Tier 2 Bond Crystal (1.5× power) — Cut emerald prism with stronger resonance for mid-level & uncommon Wildkin.", "price": 90, "sell": 36, "kind": "prism", "bond_mult": 1.5, "bond_tier": 2},
+	"radiant_bond_crystal": {"name": "Radiant Bond Crystal", "desc": "Tier 3 Bond Crystal (2.2× power) — Royal amethyst-gold crystal forged for high-level & elusive rare Wildkin.", "price": 280, "sell": 112, "kind": "prism", "bond_mult": 2.2, "bond_tier": 3},
+	"sovereign_bond_crystal": {"name": "Sovereign Bond Crystal", "desc": "Tier 4 Bond Crystal (3.5× power) — Blazing sunburst crystal capable of attuning formidable rare & ultra-rare Wildkin.", "price": 850, "sell": 340, "kind": "prism", "bond_mult": 3.5, "bond_tier": 4},
+	"solara_apex_crystal": {"name": "Solara Apex Crystal", "desc": "Master-Tier Bond Crystal (100% Guaranteed Bond) — Priceless celestial crystal that resonates effortlessly with any wild Wildkin.", "price": 0, "sell": 0, "kind": "prism", "bond_mult": 99.0, "bond_tier": 5, "guaranteed_bond": true},
+	# Miller Pip's Mill & Pantry Ingredients + Hearth Baked Dishes!
+	"golden_wheat": {"name": "Golden Wheat", "desc": "Sun-ripened Solara wheat sheaves harvested from the valley farms. Used in milling, bait, and hearth baking.", "price": 4, "sell": 2, "kind": "ingredient"},
+	"wheat_flour": {"name": "Milled Wheat Flour", "desc": "Fine stone-ground flour from Miller Pip's Mill. Essential for baking Hearth Bread and Sunapple Pies.", "price": 8, "sell": 3, "kind": "ingredient"},
+	"wild_oats": {"name": "Wild Oats", "desc": "Hearty rolled valley oats used to simmer warming Honeyed Oat Porridge over a hearth or campfire.", "price": 6, "sell": 2, "kind": "ingredient"},
+	"fresh_butter": {"name": "Fresh Churn Butter", "desc": "Creamy hand-churned farmstead butter that elevates breads, pies, and seared venison.", "price": 12, "sell": 5, "kind": "ingredient"},
+	"wildflower_honey": {"name": "Wildflower Honey Jar", "desc": "Thick golden valley honey prized for glazes, sweet pies, and warming trail porridge.", "price": 18, "sell": 7, "kind": "ingredient"},
+	"hearth_spices": {"name": "Rock Salt & Hearth Spices", "desc": "Savory blend of pink mountain salt, thyme, and dried herbs for seasoning roasts and stews.", "price": 10, "sell": 4, "kind": "ingredient"},
+	"cooked_hearth_bread": {"name": "Golden Hearth Bread", "desc": "Holdable or Use: Warm buttered loaf restoring 38 HP (auto-eats at ≤50% HP).", "price": 32, "sell": 24, "kind": "cooked", "heal": 38, "holdable": true, "icon_override": "sunberry_tart"},
+	"cooked_oat_porridge": {"name": "Honeyed Oat Porridge", "desc": "Turn Meal: +54 HP & BUFF (5m): +10% Woodcutting & Mining.", "price": 46, "sell": 34, "kind": "cooked", "heal": 54, "buff_skill": "woodcutting", "buff_amount": 0.10, "buff_dur": 300.0, "icon_override": "cooked_chanterelle_stew"},
+	"cooked_honey_pie": {"name": "Honey-Glazed Sunapple Pie", "desc": "Holdable or Use: Rich glazed pie restoring 90 HP (auto-eats at ≤50% HP).", "price": 72, "sell": 54, "kind": "cooked", "heal": 90, "holdable": true, "icon_override": "cooked_sunapple_pie"},
+	"cooked_spiced_venison": {"name": "Spiced Butter Venison", "desc": "Turn Meal: +120 HP & BUFF (6m): +12% Hunting & Fishing.", "price": 90, "sell": 68, "kind": "cooked", "heal": 120, "buff_skill": "hunting", "buff_amount": 0.12, "buff_dur": 360.0, "icon_override": "cooked_venison_roast"},
+	# 10 Rare Collectible Solara Books (Readable from Bag, Keepable, or Sellable to Keeper Orin!)
+	"book_ember_smith": {"name": "The Ember-Smith of Cinderfall", "desc": "Rare Antique Book — Click Read in Bag, keep in your Chest, or sell to Keeper Orin (85 G).", "price": 0, "sell": 85, "kind": "book", "book_id": "book_ember_smith", "icon_override": "book_red"},
+	"book_willow_lanterns": {"name": "Lanterns Along the Willowmist", "desc": "Rare Antique Book — Click Read in Bag, keep in your Chest, or sell to Keeper Orin (90 G).", "price": 0, "sell": 90, "kind": "book", "book_id": "book_willow_lanterns", "icon_override": "book_emerald"},
+	"book_waystone_riddle": {"name": "The Seventh Waystone Riddle", "desc": "Rare Antique Book — Click Read in Bag, keep in your Chest, or sell to Keeper Orin (120 G).", "price": 0, "sell": 120, "kind": "book", "book_id": "book_waystone_riddle", "icon_override": "book_sapphire"},
+	"book_crimson_angler": {"name": "Memoirs of the Crimson Angler", "desc": "Rare Antique Book — Click Read in Bag, keep in your Chest, or sell to Keeper Orin (80 G).", "price": 0, "sell": 80, "kind": "book", "book_id": "book_crimson_angler", "icon_override": "book_vellum"},
+	"book_frostpeak_journal": {"name": "Frostpeak Expedition Journal", "desc": "Rare Antique Book — Click Read in Bag, keep in your Chest, or sell to Keeper Orin (115 G).", "price": 0, "sell": 115, "kind": "book", "book_id": "book_frostpeak_journal", "icon_override": "book_vellum"},
+	"book_bramble_fable": {"name": "The Fox and the Bramble-Thorn", "desc": "Rare Antique Book — Click Read in Bag, keep in your Chest, or sell to Keeper Orin (75 G).", "price": 0, "sell": 75, "kind": "book", "book_id": "book_bramble_fable", "icon_override": "book_emerald"},
+	"book_starlight_mariner": {"name": "Charts of the Starlight Mariner", "desc": "Rare Antique Book — Click Read in Bag, keep in your Chest, or sell to Keeper Orin (130 G).", "price": 0, "sell": 130, "kind": "book", "book_id": "book_starlight_mariner", "icon_override": "book_sapphire"},
+	"book_ironbark_ballad": {"name": "Ballad of the Ironbark Woods", "desc": "Rare Antique Book — Click Read in Bag, keep in your Chest, or sell to Keeper Orin (95 G).", "price": 0, "sell": 95, "kind": "book", "book_id": "book_ironbark_ballad", "icon_override": "book_emerald"},
+	"book_hollow_crown": {"name": "The Sovereign Without a Crown", "desc": "Rare Antique Book — Click Read in Bag, keep in your Chest, or sell to Keeper Orin (140 G).", "price": 0, "sell": 140, "kind": "book", "book_id": "book_hollow_crown", "icon_override": "book_red"},
+	"book_solara_hearth_tales": {"name": "Tales Around the Sunmeadow Hearth", "desc": "Rare Antique Book — Click Read in Bag, keep in your Chest, or sell to Keeper Orin (85 G).", "price": 0, "sell": 85, "kind": "book", "book_id": "book_solara_hearth_tales", "icon_override": "book_vellum"},
 	"herb_tonic": {"name": "Herb Tonic", "desc": "Turn Use: Restores 35 HP to any chosen Wildkin.", "price": 20, "sell": 8, "kind": "heal", "heal": 35},
 	"super_tonic": {"name": "Super Tonic", "desc": "Turn Use: Restores 90 HP to any chosen Wildkin.", "price": 55, "sell": 22, "kind": "heal", "heal": 90},
 	"aether_ether": {"name": "Aether Dew", "desc": "Turn Use: Recharges +5 Uses on ALL moves for a chosen Wildkin (recharges Lv.50 Ultimates!).", "price": 45, "sell": 18, "kind": "heal", "heal": 0, "pp_restore": 5},
@@ -5011,6 +5043,19 @@ func get_item_qty(item_id: String) -> int:
 func get_item_icon(item_id: String) -> Texture2D:
 	if _item_icon_cache.has(item_id):
 		return _item_icon_cache[item_id]
+	var ov_id := str((ITEMS_DB.get(item_id, {}) as Dictionary).get("icon_override", ""))
+	if not ov_id.is_empty():
+		var ov_path := "res://assets/sprites/item-%s.png" % ov_id
+		if FileAccess.file_exists(ProjectSettings.globalize_path(ov_path)):
+			var ovt := load_crisp_tex(ov_path)
+			if ovt != null:
+				_item_icon_cache[item_id] = ovt
+				return ovt
+		if ov_id != item_id:
+			var rec_t := get_item_icon(ov_id)
+			if rec_t != null:
+				_item_icon_cache[item_id] = rec_t
+				return rec_t
 	var item_art_path := "res://assets/sprites/item-%s.png" % item_id
 	if FileAccess.file_exists(ProjectSettings.globalize_path(item_art_path)):
 		var itex := load_crisp_tex(item_art_path)
@@ -6981,6 +7026,10 @@ func roll_hunting_prey_loot(prey_id: String, clean_crit: bool = false, arrow_id:
 	if not used_arrow_id.is_empty() and ITEMS_DB.has(used_arrow_id) and randf() < get_hunting_arrow_recovery_chance():
 		items.append({"id": used_arrow_id, "qty": 1})
 		recovered_arrow = true
+	# Rare (~4%) weathered lost book found near woodland prey dens/trails (deer, boar, wolf, bear)!
+	if prey_id in ["deer", "boar", "wolf", "bear"] and randf() < 0.04:
+		var rbook := roll_random_rare_book_id()
+		items.append({"id": rbook, "qty": 1})
 	return {
 		"prey_id": prey_id,
 		"prey_name": str(pmeta["name"]),
@@ -7008,6 +7057,8 @@ func take_hunting_loot_item(loot: Dictionary, item_idx: int) -> Dictionary:
 	items.remove_at(item_idx)
 	loot["items"] = items
 	add_item(iid, qty)
+	if str(ITEMS_DB.get(iid, {}).get("kind", "")) == "book":
+		unlock_book(str(ITEMS_DB[iid].get("book_id", iid)))
 	var dain_advanced := false
 	if iid == "rabbit_pelt" and int(flags.get("dain_hunt_stage", 0)) == 1:
 		flags["dain_hunt_stage"] = 2
@@ -7037,6 +7088,8 @@ func collect_hunting_loot_bag(loot: Dictionary) -> Dictionary:
 		if first_id.is_empty():
 			first_id = iid; first_qty = qty
 		add_item(iid, qty)
+		if str(ITEMS_DB.get(iid, {}).get("kind", "")) == "book":
+			unlock_book(str(ITEMS_DB[iid].get("book_id", iid)))
 		if iid == "rabbit_pelt" and int(flags.get("dain_hunt_stage", 0)) == 1:
 			flags["dain_hunt_stage"] = 2
 			dain_advanced = true
@@ -7584,31 +7637,31 @@ const BOOKS_DB: Dictionary = {
 	"chronicles_of_solara": {
 		"id": "chronicles_of_solara",
 		"title": "Chronicles of the Waystones",
-		"author": "Keeper Orin of Sunmeadow",
-		"category": "Solara Lore",
-		"cover_col": Color(0.24, 0.34, 0.52),
+		"author": "Archivist Maelen of Highcrest (Third Age)",
+		"category": "Ancient History",
+		"cover_style": "sapphire",
+		"cover_col": Color(0.18, 0.28, 0.46),
 		"pages": [
 			"Chapter I — The Quiet Anchors\n\nLong before timber cottages lined the banks of Sunmeadow River, the ancient Waystones stood sentinel at the crossroads of Solara. Each monolith hums along hidden ley currents beneath the soil, calming storms and guiding travelers safely home.",
 			"For generations, villagers gathered beside the Sunmeadow Waystone whenever a youth turned eighteen — the traditional Rite of the Wayfarer. On that day, young Wayfarers receive their first Bond Crystal and step beyond the hedgerows to walk with Wildkin.",
-			"Chapter II — The Bond Crystal\n\nA Bond Crystal is neither trap nor cage. Carved from resonant Waystone quartz, it rings at the exact harmonic pitch of a Wildkin's spirit. When a Wayfarer raises their crystal in battle, the crystal tests whether the wild creature's heart answers the call.",
-			"Those who treat Wildkin with patience and courage find their crystals glowing brighter with every mile traveled. Ancient chronicles whisper that certain Heirloom Crystals carry an echo of the Wayfarers who held them before.",
-			"Chapter III — The Sky Fracture\n\nThree nights past, the calm above Sunmeadow broke. A ribbon of violet light split the northern clouds above the foothills, sending tremors through every Waystone from the river bend to the highland passes.",
-			"Old legends warn that when the Waystones ring unprompted, something sleeping beyond the outer frontiers has stirred. Until the regional paths are safe, Guildmaster Aldric urges new Wayfarers to hone their craft across Sunmeadow, Whispering Timberland, Willowmist Riverway, and Amberleaf Foothills."
+			"Chapter II — The Bond Crystal\n\nA Bond Crystal is neither trap nor cage. Carved from resonant Waystone quartz, it rings at the exact harmonic pitch of a Wildkin's spirit. Basic quartz shards suffice for gentle meadow kin, while stronger, higher-grade crystals are needed to attune older or elusive creatures.",
+			"Those who treat Wildkin with patience and courage find their bonds deepening with every mile traveled. Ancient chronicles whisper that certain Heirloom Crystals carry an echo of the Wayfarers who held them before.",
+			"Chapter III — The Sky Fracture\n\nOlder annals warn that whenever the Waystones hum unprompted beneath a calm sky, something sleeping beyond the northern frontiers has stirred. Wayfarers are urged to keep their wits sharp across every woodland trail and valley pass."
 		],
 	},
 	"wildkin_field_compendium": {
 		"id": "wildkin_field_compendium",
 		"title": "Field Compendium of Wildkin",
-		"author": "Solara Naturalists' Guild",
-		"category": "Wildkin Guide",
-		"cover_col": Color(0.22, 0.42, 0.26),
+		"author": "Naturalist Clara Vance (Solara Guild)",
+		"category": "Wildkin Study",
+		"cover_style": "emerald",
+		"cover_col": Color(0.20, 0.40, 0.24),
 		"pages": [
-			"Chapter I — The Six Core Elements\n\nEvery Wildkin in Solara draws strength from nature's elements: Fire, Water, Grass, Flying, Earth, and Normal. Fire scorches Grass, Water douses Fire, and Grass roots deep through Water and Earth.",
-			"Flying Wildkin strike swiftly from above against Grass foes, while Earth Wildkin endure heavy blows and shatter Fire and Flying attackers. Normal Wildkin rely on pure grit, speed, and versatile physical techniques.",
+			"Chapter I — Elemental Harmony\n\nEvery Wildkin in Solara draws strength from nature's elements: Fire, Water, Grass, Bug, Flying, Earth, and Normal. Fire scorches Grass and Bug, Water douses Fire, Grass roots deep through Water and Earth, and Bug thrives against Grass.",
+			"Flying Wildkin strike swiftly from above against Grass and Bug foes, while Earth Wildkin endure heavy blows and shatter Fire attackers. Normal Wildkin rely on pure grit, speed, and versatile physical techniques.",
 			"Chapter II — Natural Leans & Instincts\n\nNo two Wildkin of the same species grow identically. Each creature carries a subtle Natural Lean — such as Fierce, Sturdy, Swift, or Spirited — shifting its strengths in battle, alongside an innate Bond Instinct that awakens as your bond deepens.",
-			"Take care to inspect your partners in your Wildkin roster. Reordering their move list, holding berries or cooked meals for auto-healing, and matching elemental types can turn even an uphill fight around.",
-			"Chapter III — Rare & Elite Sightings\n\nWhile common woodland Wildkin roam freely across the starter meadows, sharp-eyed travelers occasionally spot elusive species like the solitary Pyrofox, the heavy-armored Pebblite, or the mysterious Morphkin hidden in quiet pockets.",
-			"Rarest of all are Elite Wildkin — sighted perhaps once in five thousand encounters. Marked by distinct radiant forms, heightened vitality, and a signature Level 50 art no ordinary kin can learn, an Elite partner is the pride of any Wayfarer's lifelong journey."
+			"Chapter III — Rare & Elite Sightings\n\nWhile common woodland Wildkin roam freely across the starter meadows, sharp-eyed travelers occasionally spot elusive species like the solitary Pyrofox, the heavy-armored Pebblite, or the mysterious Morphkin — requiring Fine, Radiant, or Sovereign Bond Crystals to attune reliably.",
+			"Rarest of all are Elite Wildkin — sighted perhaps once in five thousand encounters. Marked by radiant forms, heightened vitality, and signature Level 50 arts, an Elite partner is the pride of any Wayfarer's lifelong journey."
 		],
 	},
 	"parents_letter": {
@@ -7616,6 +7669,7 @@ const BOOKS_DB: Dictionary = {
 		"title": "Mom & Dad's Sealed Letter",
 		"author": "Your Parents",
 		"category": "Personal Keepsake",
+		"cover_style": "vellum",
 		"cover_col": Color(0.50, 0.30, 0.16),
 		"pages": [
 			"To our dearest child,\n\nIf Clara has finally handed you the key to your desk, then you and Kael have reached your eighteenth year — and we wish more than anything in Solara that we could stand beside you at the Waystone today.",
@@ -7624,7 +7678,236 @@ const BOOKS_DB: Dictionary = {
 			"Grow strong in Sunmeadow first — learn the craft of the woods, the rivers, and the hearth, and watch out for Kael as he watches out for you. Follow the Waystones north when the frontier opens. We are still out here, and we will find our way back together.\n\n— With all our love, Mom & Dad"
 		],
 	},
+	"book_ember_smith": {
+		"id": "book_ember_smith",
+		"title": "The Ember-Smith of Cinderfall",
+		"author": "Scribe Torin Ashfell",
+		"category": "Solara Legend",
+		"cover_style": "red",
+		"cover_col": Color(0.52, 0.20, 0.16),
+		"pages": [
+			"In the old foothills east of Sunmeadow once lived a blacksmith named Halden who refused to burn living timber in his forge. Instead, he shared his hearth with a tiny wounded Blazeling he had sheltered through a winter blizzard.",
+			"Each dawn, the Blazeling breathed a single steady ribbon of golden fire into Halden's crucible. In return, the smith baked sweet sunapples in the cooling ashes and forged bells whose chime could calm startled mountain deer.",
+			"When a landslide sealed the Cinderfall mine with six villagers inside, Halden and his now-evolved partner melted through six feet of fallen granite in a single night. Travelers still claim that on warm autumn evenings, you can hear Halden's bronze bells ringing softly across the amber ridges."
+		],
+	},
+	"book_willow_lanterns": {
+		"id": "book_willow_lanterns",
+		"title": "Lanterns Along the Willowmist",
+		"author": "Bard Elowen of Willowbrook",
+		"category": "Folk Tale",
+		"cover_style": "emerald",
+		"cover_col": Color(0.18, 0.38, 0.24),
+		"pages": [
+			"Every autumn when mist settles thick over Willowmist Riverway, old ferrymen hang paper lanterns dipped in golden beeswax from the lowest willow boughs. Young travelers assume the lanterns are merely for guiding boats to shore.",
+			"Yet the eldest woodcutters tell a gentler story: centuries ago, a lost child followed glowing blue fireflies down the fogbound bank, only to discover they were the luminous tail-sparks of a school of Puddletads leading her safely back to the wooden bridge.",
+			"Since that autumn, the villagers light the willow lanterns once a year to thank the river Wildkin — and anyone who leaves a crumb of sweet bread beside the bridge rails is said to fish with calm waters all winter long."
+		],
+	},
+	"book_waystone_riddle": {
+		"id": "book_waystone_riddle",
+		"title": "The Seventh Waystone Riddle",
+		"author": "Magister Veyra Solis",
+		"category": "Arcane Treatise",
+		"cover_style": "sapphire",
+		"cover_col": Color(0.16, 0.24, 0.44),
+		"pages": [
+			"Every valley map of Solara charts six great Waystones forming a tranquil ring around the central lowlands. Yet survey records from the Second Age repeatedly mention a seventh resonant pulse — heard only during eclipses and heavy summer storms.",
+			"When three Guild surveyors triangulated the faint harmonic chime from Amberleaf Peak and Whispering Ridge, their compasses pointed neither to a village nor a ruin, but directly beneath the deep northern pass.",
+			"I leave this treatise incomplete for whichever curious Wayfarer finds it next: listen closely whenever your Bond Crystal rings on its own. The Waystones do not merely mark roads — they remember who built them."
+		],
+	},
+	"book_crimson_angler": {
+		"id": "book_crimson_angler",
+		"title": "Memoirs of the Crimson Angler",
+		"author": "Captain Corvus Brightwater",
+		"category": "Travel Journal",
+		"cover_style": "vellum",
+		"cover_col": Color(0.56, 0.44, 0.30),
+		"pages": [
+			"Day 14 — Sunmeadow Bend:\nNever trust an angler who claims fish bite best at noon. The wisest silver trout rise just as morning mist lifts off the reeds, and the biggest sturgeon lurk in deep eddies where willow roots overhang the bank.",
+			"Day 29 — The Crimson Salmon:\nFor three seasons I chased a scarred Crimson Salmon along the eastern rapids. Ordinary bread crumbs earned nothing but a mocking flick of its tail — until an old trapper taught me to set a reed frog trap by the reeds at dusk.",
+			"Day 31:\nWhen the salmon finally struck, the fight lasted half an hour down both banks. I measured her at forty-two inches, sketched her crimson scales in this very margin, and released her back into the foam. Some trophies belong to the river."
+		],
+	},
+	"book_frostpeak_journal": {
+		"id": "book_frostpeak_journal",
+		"title": "Frostpeak Expedition Journal",
+		"author": "Cartographer Bramwell Vance",
+		"category": "Expedition Log",
+		"cover_style": "vellum",
+		"cover_col": Color(0.48, 0.44, 0.38),
+		"pages": [
+			"Entry IV — Above the Timberline:\nOur pack mules balked at the frozen shale ridge today, yet our guide's sturdy Pebblite trotted up the scree without a single slip, nudging loose rocks aside to clear a path for our boots.",
+			"Entry IX — Crystal Cavern:\nBeneath an overhang of blue ice we discovered raw quartz seams humming with the exact frequency of Solara's Waystones. Even our lantern flames bent gently toward the cavern walls as though pulled by a quiet tide.",
+			"Entry XII — Turning Back:\nWinter storms closed the upper pass before we could map the valley beyond. I sealed my rough sketches inside my saddlebag — should this journal ever drift south to Sunmeadow, tell the Guild the northern peaks hold far more than snow."
+		],
+	},
+	"book_bramble_fable": {
+		"id": "book_bramble_fable",
+		"title": "The Fox and the Bramble-Thorn",
+		"author": "Storyteller Maren-the-Elder",
+		"category": "Solara Fable",
+		"cover_style": "emerald",
+		"cover_col": Color(0.22, 0.40, 0.22),
+		"pages": [
+			"Once a proud crimson Pyrofox boasted to all the meadow that no creature could outrun her fiery paws. A small Bramblet, curled quietly beneath a sunberry bush, merely smiled and offered a race to the top of Whispering Hill.",
+			"The Pyrofox sprinted ahead in a blaze of sparks, pausing twice to chase butterflies and once to admire her reflection in a woodland pond. Meanwhile, the Bramblet crept steadily along the shaded root paths without wasting a single breath.",
+			"When the Pyrofox arrived panting at the summit, the Bramblet was already sharing wild sunberries with a flock of Peepchicks. From that day on, village elders tell young Wayfarers: speed wins a sprint, but steady roots win the valley."
+		],
+	},
+	"book_starlight_mariner": {
+		"id": "book_starlight_mariner",
+		"title": "Charts of the Starlight Mariner",
+		"author": "Navigator Lyra Tideborn",
+		"category": "Celestial Lore",
+		"cover_style": "sapphire",
+		"cover_col": Color(0.14, 0.22, 0.42),
+		"pages": [
+			"Sailors of the Southern Reach do not steer by sun alone. Three constellations govern Solara's seasons: the Ember Stag of summer, the Silver Heron of autumn, and the Sleeping Wyrm that circles low over the northern mountains each winter.",
+			"On cloudless nights when the Heron's brightest star aligns above Sunmeadow River, water surfaces take on an unmistakable silver-blue shimmer. Old fishermen swear rare crystal-scaled fish rise to the surface under that very star.",
+			"Keep this chart dry and folded inside your pack. Whether you navigate tall timberlands or open coast, the sky above Solara never forgets the way home."
+		],
+	},
+	"book_ironbark_ballad": {
+		"id": "book_ironbark_ballad",
+		"title": "Ballad of the Ironbark Woods",
+		"author": "Forester Garrick's Grandfather",
+		"category": "Woodland Verse",
+		"cover_style": "emerald",
+		"cover_col": Color(0.20, 0.34, 0.20),
+		"pages": [
+			"Strike true, young axe, but spare the root,\nLeave sapling green beneath your boot;\nFor every Ironbark you fell,\nPlant two fresh acorns in the dell.",
+			"The birch stands silver, straight, and tall,\nThe willow weeps beside the fall,\nThe ancient yew remembers kings,\nAnd Aetherwood in moonlight sings.",
+			"So keep your edge both keen and clean,\nRespect the shadows of the green,\nAnd Solara's woods from hill to glen\nWill shelter Wayfarers again."
+		],
+	},
+	"book_hollow_crown": {
+		"id": "book_hollow_crown",
+		"title": "The Sovereign Without a Crown",
+		"author": "Chronicler Aldous of Oakhaven",
+		"category": "Historical Fiction",
+		"cover_style": "red",
+		"cover_col": Color(0.48, 0.18, 0.16),
+		"pages": [
+			"Three hundred years ago, a young prince of Oakhaven grew weary of marble halls and courtly decrees. One midsummer eve he left his golden circlet on the council table, slipped on a woolen cloak, and walked west with nothing but a walking stick and a Basic Bond Crystal.",
+			"For seven years he worked as an ordinary miller's hand, fisherman, and woodcutter across Solara's quiet villages. Nobody knew his name, yet everywhere he passed he mended broken bridges, planted orchards, and mediated quarrels with gentle humor.",
+			"When he finally returned to Oakhaven, the people begged him to wear the crown once more. He melted the gold down to forge a Waystone lantern for the town gate instead, declaring that a true sovereign walks beside the people, never above them."
+		],
+	},
+	"book_solara_hearth_tales": {
+		"id": "book_solara_hearth_tales",
+		"title": "Tales Around the Sunmeadow Hearth",
+		"author": "Collected Village Elders",
+		"category": "Short Stories",
+		"cover_style": "vellum",
+		"cover_col": Color(0.54, 0.42, 0.28),
+		"pages": [
+			"Story I — The Baker's Missing Pie:\nOne summer morning Baker Talia set three warm Sunapple Pies on her windowsill to cool, only to return five minutes later to find three neat pawprints of cinnamon leading straight toward the fountain.",
+			"Everyone suspected a cheeky Ringkit from the eastern woods — until the town spotted Barley the Barn Dog fast asleep beneath the willow tree with bright red sunapple jam smeared squarely across his nose.",
+			"Story II — The Whispering Millstone:\nWhenever Miller Pip grinds the first harvest of autumn wheat, children press their ears to the millhouse wall and swear the turning wheel hums an old lullaby. Pip just laughs, hands them warm buttered hearth bread, and says good grain always sings when it's happy."
+		],
+	},
 }
+
+const RARE_COLLECTIBLE_BOOK_IDS: Array[String] = [
+	"book_ember_smith",
+	"book_willow_lanterns",
+	"book_waystone_riddle",
+	"book_crimson_angler",
+	"book_frostpeak_journal",
+	"book_bramble_fable",
+	"book_starlight_mariner",
+	"book_ironbark_ballad",
+	"book_hollow_crown",
+	"book_solara_hearth_tales",
+]
+
+func get_bond_crystal_ids() -> Array[String]:
+	return ["aether_prism", "fine_bond_crystal", "radiant_bond_crystal", "sovereign_bond_crystal", "solara_apex_crystal"]
+
+func get_total_bond_crystal_count() -> int:
+	var tot := 0
+	for cid in get_bond_crystal_ids():
+		tot += int(inventory.get(cid, 0))
+	return tot
+
+func roll_random_rare_book_id() -> String:
+	return RARE_COLLECTIBLE_BOOK_IDS[randi() % RARE_COLLECTIBLE_BOOK_IDS.size()]
+
+func get_orin_daily_book_status() -> Dictionary:
+	var now_s := int(Time.get_unix_time_from_system())
+	var active_book := str(flags.get("orin_daily_book_id", ""))
+	var last_done := int(flags.get("orin_daily_last_done", 0))
+	var count := int(flags.get("orin_daily_count", 0))
+	if not active_book.is_empty() and BOOKS_DB.has(active_book):
+		var base_sell := int((ITEMS_DB.get(active_book, {}) as Dictionary).get("sell", 90))
+		var bounty := int(round(float(base_sell) * 2.8))
+		var have_q := get_item_qty(active_book)
+		return {
+			"state": "ready_turn_in" if have_q >= 1 else "in_progress",
+			"book_id": active_book,
+			"title": str(BOOKS_DB[active_book]["title"]),
+			"bounty": bounty,
+			"have_qty": have_q,
+			"completed_count": count,
+		}
+	var elapsed := now_s - last_done
+	if last_done > 0 and elapsed < 86400:
+		return {
+			"state": "cooldown",
+			"cooldown_s": 86400 - elapsed,
+			"completed_count": count,
+		}
+	# Deterministically pick today's requested rare book from the 10 collectible titles!
+	var day_seed := int(now_s / 86400) + count * 3
+	var next_bid := RARE_COLLECTIBLE_BOOK_IDS[abs(day_seed) % RARE_COLLECTIBLE_BOOK_IDS.size()]
+	var base_s := int((ITEMS_DB.get(next_bid, {}) as Dictionary).get("sell", 90))
+	return {
+		"state": "available",
+		"book_id": next_bid,
+		"title": str(BOOKS_DB[next_bid]["title"]),
+		"bounty": int(round(float(base_s) * 2.8)),
+		"completed_count": count,
+	}
+
+func accept_orin_daily_book() -> Dictionary:
+	var st := get_orin_daily_book_status()
+	if str(st.get("state", "")) != "available":
+		return {"ok": false}
+	flags["orin_daily_book_id"] = str(st["book_id"])
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "book_id": str(st["book_id"]), "title": str(st["title"]), "bounty": int(st["bounty"])}
+
+func complete_orin_daily_book() -> Dictionary:
+	var st := get_orin_daily_book_status()
+	if str(st.get("state", "")) != "ready_turn_in":
+		return {"ok": false}
+	var bid := str(st["book_id"])
+	var bounty := int(st["bounty"])
+	if not consume_item(bid, 1):
+		return {"ok": false}
+	gold += bounty
+	flags["orin_daily_book_id"] = ""
+	flags["orin_daily_last_done"] = int(Time.get_unix_time_from_system())
+	flags["orin_daily_count"] = int(flags.get("orin_daily_count", 0)) + 1
+	unlock_book(bid)
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "title": str(st["title"]), "gold": bounty}
+
+func get_orin_quest_marker() -> String:
+	var st := get_orin_daily_book_status()
+	match str(st.get("state", "")):
+		"available":
+			return "gold_exclaim"
+		"in_progress":
+			return "silver_question"
+		"ready_turn_in":
+			return "gold_question"
+		_:
+			return ""
 
 func unlock_book(book_id: String) -> bool:
 	if not BOOKS_DB.has(book_id):

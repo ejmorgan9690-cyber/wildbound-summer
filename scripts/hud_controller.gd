@@ -168,9 +168,11 @@ var _book_spread_idx: int = 0
 var _book_flipping: bool = false
 var _book_is_open: bool = false
 var _book_cover_root: Control = null
+var _book_cover_img: TextureRect = null
 var _book_cover_title: Label = null
 var _book_cover_author: Label = null
 var _book_cover_cat: Label = null
+var _book_cover_hint: Label = null
 var _book_open_root: Control = null
 var _book_title_lbl: Label = null
 var _book_author_lbl: Label = null
@@ -1945,26 +1947,26 @@ func _build_book_reader_overlay() -> void:
 	)
 	_book_overlay.add_child(_book_cover_root)
 
-	var cov_img := TextureRect.new()
-	cov_img.set_anchors_preset(Control.PRESET_FULL_RECT)
-	cov_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	cov_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	cov_img.texture = GameState.load_crisp_tex("res://assets/ui/book-cover-antique.png")
-	cov_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_book_cover_root.add_child(cov_img)
+	_book_cover_img = TextureRect.new()
+	_book_cover_img.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_book_cover_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_book_cover_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_book_cover_img.texture = GameState.load_crisp_tex("res://assets/ui/book-cover-antique.png")
+	_book_cover_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_cover_root.add_child(_book_cover_img)
 
-	# Embossed gold-leaf title centered cleanly inside the leather cover's upper recessed cartouche!
+	# Embossed gold-leaf title dead-centered inside the cover's recessed upper cartouche!
 	_book_cover_title = Label.new()
-	_book_cover_title.position = Vector2(106, 152)
-	_book_cover_title.size = Vector2(218, 96)
+	_book_cover_title.position = Vector2(122, 148)
+	_book_cover_title.size = Vector2(204, 100)
 	_book_cover_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_book_cover_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_book_cover_title.autowrap_mode = TextServer.AUTOWRAP_WORD
 	if _font_antique_title != null:
 		_book_cover_title.add_theme_font_override("font", _font_antique_title)
-		_book_cover_title.add_theme_font_size_override("font_size", 27)
+		_book_cover_title.add_theme_font_size_override("font_size", 25)
 	else:
-		_book_cover_title.add_theme_font_size_override("font_size", 20)
+		_book_cover_title.add_theme_font_size_override("font_size", 19)
 	_book_cover_title.add_theme_color_override("font_color", Color(0.98, 0.86, 0.50))
 	_book_cover_title.add_theme_color_override("font_shadow_color", Color(0.14, 0.07, 0.02, 0.85))
 	_book_cover_title.add_theme_constant_override("shadow_offset_x", 1)
@@ -1973,7 +1975,7 @@ func _build_book_reader_overlay() -> void:
 	_book_cover_root.add_child(_book_cover_title)
 
 	_book_cover_cat = Label.new()
-	_book_cover_cat.position = Vector2(98, 286)
+	_book_cover_cat.position = Vector2(106, 286)
 	_book_cover_cat.size = Vector2(236, 36)
 	_book_cover_cat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if _font_handwritten != null:
@@ -1984,7 +1986,7 @@ func _build_book_reader_overlay() -> void:
 	_book_cover_root.add_child(_book_cover_cat)
 
 	_book_cover_author = Label.new()
-	_book_cover_author.position = Vector2(92, 336)
+	_book_cover_author.position = Vector2(100, 336)
 	_book_cover_author.size = Vector2(248, 56)
 	_book_cover_author.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_book_cover_author.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -1997,19 +1999,19 @@ func _build_book_reader_overlay() -> void:
 	_book_cover_author.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_book_cover_root.add_child(_book_cover_author)
 
-	var open_hint := Label.new()
-	open_hint.position = Vector2(68, 468)
-	open_hint.size = Vector2(296, 34)
-	open_hint.text = "✦ Click Book Cover to Open ✦"
-	open_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_book_cover_hint = Label.new()
+	_book_cover_hint.position = Vector2(76, 468)
+	_book_cover_hint.size = Vector2(296, 34)
+	_book_cover_hint.text = "✦ Click Book Cover to Open ✦"
+	_book_cover_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if _font_handwritten_bold != null:
-		open_hint.add_theme_font_override("font", _font_handwritten_bold)
-	open_hint.add_theme_font_size_override("font_size", 14)
-	open_hint.add_theme_color_override("font_color", Color(1.0, 0.90, 0.56))
-	open_hint.add_theme_color_override("font_shadow_color", Color(0.10, 0.05, 0.01, 0.90))
-	open_hint.add_theme_constant_override("shadow_offset_y", 1)
-	open_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_book_cover_root.add_child(open_hint)
+		_book_cover_hint.add_theme_font_override("font", _font_handwritten_bold)
+	_book_cover_hint.add_theme_font_size_override("font_size", 14)
+	_book_cover_hint.add_theme_color_override("font_color", Color(1.0, 0.90, 0.56))
+	_book_cover_hint.add_theme_color_override("font_shadow_color", Color(0.10, 0.05, 0.01, 0.90))
+	_book_cover_hint.add_theme_constant_override("shadow_offset_y", 1)
+	_book_cover_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_cover_root.add_child(_book_cover_hint)
 
 	# =========================================================================
 	# STAGE 2: OPEN HAND-PAINTED AGED PARCHMENT BOOK (HANDWRITTEN QUILL INK!)
@@ -2166,6 +2168,28 @@ func open_book_reader(book_id: String, start_spread: int = 0) -> void:
 	_book_cover_title.text = title_s
 	_book_cover_cat.text = "— %s —" % cat_s
 	_book_cover_author.text = "Written by\n%s" % author_s
+	# Match each book's distinct antique cover binding & crisp readable ink contrast!
+	var cstyle := str(bdef.get("cover_style", "red"))
+	var cov_path := "res://assets/ui/book-cover-antique.png"
+	if cstyle == "emerald":
+		cov_path = "res://assets/ui/book-cover-emerald.png"
+	elif cstyle == "sapphire":
+		cov_path = "res://assets/ui/book-cover-sapphire.png"
+	elif cstyle == "vellum":
+		cov_path = "res://assets/ui/book-cover-vellum.png"
+	if _book_cover_img != null:
+		var ctex := GameState.load_crisp_tex(cov_path)
+		if ctex != null:
+			_book_cover_img.texture = ctex
+	var is_light_cov := (cstyle == "vellum")
+	_book_cover_title.add_theme_color_override("font_color", Color(0.24, 0.14, 0.06) if is_light_cov else Color(0.98, 0.88, 0.54))
+	_book_cover_title.add_theme_color_override("font_shadow_color", Color(0.96, 0.90, 0.78, 0.55) if is_light_cov else Color(0.10, 0.05, 0.01, 0.90))
+	_book_cover_cat.add_theme_color_override("font_color", Color(0.36, 0.22, 0.10, 0.95) if is_light_cov else Color(0.94, 0.82, 0.56, 0.92))
+	_book_cover_author.add_theme_color_override("font_color", Color(0.28, 0.17, 0.08) if is_light_cov else Color(0.96, 0.85, 0.60))
+	_book_cover_author.add_theme_color_override("font_shadow_color", Color(0.96, 0.90, 0.78, 0.45) if is_light_cov else Color(0.10, 0.05, 0.01, 0.85))
+	if _book_cover_hint != null:
+		_book_cover_hint.add_theme_color_override("font_color", Color(0.32, 0.18, 0.06) if is_light_cov else Color(1.0, 0.90, 0.56))
+		_book_cover_hint.add_theme_color_override("font_shadow_color", Color(0.96, 0.90, 0.78, 0.55) if is_light_cov else Color(0.10, 0.05, 0.01, 0.90))
 	_render_book_spread()
 	# Always present the Closed Antique Leather Cover first so the player clicks to swing it open!
 	_book_is_open = false
@@ -5071,7 +5095,13 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 	if "herb" in low or "bram" in low or "sickle" in low or "harvest" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", "sub": "Progressive Forager's Sickles (Lv.1–95), Wildkin tonics & fair gold for harvested flora"}
 	if "grocer" in low or "claire" in low or "market" in low:
-		return {"portrait": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", "sub": "Sunmeadow fresh produce, supplies & fair trade"}
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-grocer-claire.png", "sub": "Sunmeadow orchard produce, fresh fruit & fair trade"}
+	if "pip" in low or "mill" in low or "pantry" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png", "sub": "Stone-ground flour, golden wheat, farm butter, honey & hearth spices"}
+	if "orin" in low or "book" in low or "archive" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-keeper-orin.png", "sub": "Collector of rare antique books, Solara chronicles & lost journals"}
+	if "guild" in low or "bond crystal" in low or "aldric" in low:
+		return {"portrait": "res://assets/sprites/portrait-aldric.png", "sub": "Official Wildbound Guild Bond Crystals — Basic, Fine, Radiant & Sovereign"}
 	if "barnaby" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png", "sub": "Riverbank baits, progressive rods & fair coin for your fresh catch"}
 	if "hook & line" in low or "tackle" in low or "outfitter" in low or "corin" in low:
@@ -5442,9 +5472,12 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	var is_timber_shop := (not is_mining_shop) and ("rowan" in low_title or "timber" in low_title or "axe" in low_title)
 	var is_harvest_shop := ("herb" in low_title or "bram" in low_title or "sickle" in low_title or "harvest" in low_title)
 	var is_bakery_shop := ("bakery" in low_title or "talia" in low_title)
+	var is_book_shop := ("orin" in low_title or "book" in low_title or "archive" in low_title)
 	if is_corin_tackle:
 		if not (_shop_active_tab in ["fresh_fish", "rods", "baits", "sell"]):
 			_shop_active_tab = "rods"
+	elif is_book_shop:
+		_shop_active_tab = "sell"
 	else:
 		if _shop_active_tab != "sell":
 			_shop_active_tab = "buy"
@@ -5472,7 +5505,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 		buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
 		tab_row.add_child(buy_tab)
 
-		var sell_lbl := "Sell Fish & Rods" if is_tackle_shop else ("Sell Ores & Gems" if is_mining_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else ("Sell Dishes" if is_bakery_shop else "Sell Goods"))))
+		var sell_lbl := "Sell Fish & Rods" if is_tackle_shop else ("Sell Rare Books" if is_book_shop else ("Sell Ores & Gems" if is_mining_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else ("Sell Dishes" if is_bakery_shop else "Sell Goods")))))
 		var sell_tab := _make_btn(sell_lbl, Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
 		sell_tab.custom_minimum_size = Vector2(146 if (is_mining_shop or is_tackle_shop) else 132, 32)
 		sell_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "sell"))
@@ -5965,6 +5998,10 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			if is_timber_shop and kind_s != "log":
 				continue
 			if is_harvest_shop and not (kind_s == "harvest" or bool(meta.get("harvest_produce", false))):
+				continue
+			if is_book_shop and kind_s != "book":
+				continue
+			if not is_book_shop and kind_s == "book":
 				continue
 			if is_fish:
 				var regs := GameState.get_fish_by_species(item_id, false, true)
@@ -8231,9 +8268,9 @@ func _refresh_battle_ui() -> void:
 	_battle_e_base_sc = 0.74 if (e_sp_id in GameState.TINY_BATTLE_SPECIES) else 0.96
 	_battle_enemy_sprite.scale = Vector2(_battle_e_base_sc, _battle_e_base_sc)
 
-	# Utility buttons
-	var prism_cnt := int(GameState.inventory.get("aether_prism", 0))
-	_battle_prism_btn.text = "◆ Locked (Duel)" if _battle_is_trainer else ("◆ Bond Crystal (%d)" % prism_cnt)
+	# Utility buttons (total Bond Crystals across all 5 tiers!)
+	var prism_cnt := GameState.get_total_bond_crystal_count()
+	_battle_prism_btn.text = "◆ Locked (Duel)" if _battle_is_trainer else ("◆ Bond Crystals (%d)" % prism_cnt)
 	_battle_prism_btn.disabled = _battle_busy or _battle_is_trainer or prism_cnt <= 0
 	_battle_satchel_btn.disabled = _battle_busy
 	_battle_team_btn.disabled = _battle_busy
@@ -8299,9 +8336,27 @@ func _refresh_battle_ui() -> void:
 			btn.pressed.connect(func(): _battle_player_attack_slot(cap_idx))
 			_battle_moves_box.add_child(btn)
 	elif _battle_menu_tab == "bag":
-		var bag_items: Array[Dictionary] = [
-			{"id": "aether_prism", "label": "Resonate Bond Crystal", "sub": "Attune Wildkin", "col": Color(0.10, 0.28, 0.46), "cb": _battle_throw_prism},
-		]
+		var bag_items: Array[Dictionary] = []
+		var crystal_styles := {
+			"aether_prism":           {"sub": "1.0× Basic",     "col": Color(0.12, 0.30, 0.46)},
+			"fine_bond_crystal":      {"sub": "1.5× Fine",      "col": Color(0.12, 0.38, 0.24)},
+			"radiant_bond_crystal":   {"sub": "2.2× Radiant",   "col": Color(0.28, 0.16, 0.46)},
+			"sovereign_bond_crystal": {"sub": "3.5× Sovereign", "col": Color(0.48, 0.30, 0.10)},
+			"solara_apex_crystal":    {"sub": "100% Master",    "col": Color(0.32, 0.24, 0.48)},
+		}
+		for cid in GameState.get_bond_crystal_ids():
+			var cq := int(GameState.inventory.get(cid, 0))
+			if cq > 0 or cid == "aether_prism":
+				var cmeta: Dictionary = GameState.ITEMS_DB.get(cid, {})
+				var cst: Dictionary = crystal_styles.get(cid, {"sub": "Attune", "col": Color(0.12, 0.30, 0.46)})
+				var cap_cid := cid
+				bag_items.append({
+					"id": cid,
+					"label": str(cmeta.get("name", "Bond Crystal")),
+					"sub": str(cst["sub"]),
+					"col": cst["col"],
+					"cb": func(): _battle_throw_prism(cap_cid),
+				})
 		var heal_candidates: Array[String] = [
 			"solara_elixir", "aether_ether",
 			"cooked_sturgeon_feast", "cooked_starberry_tart", "cooked_cedar_salmon", "cooked_glowcap_broth",
@@ -9263,7 +9318,7 @@ func _show_battle_move_learn_modal(pwk: Dictionary, queue: Array[String], xp_g: 
 	_battle_lvl_body.add_child(skip_b)
 	_battle_lvl_popup.visible = true
 
-func _battle_throw_prism() -> void:
+func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 	if not _battle_active or _battle_busy:
 		return
 	if _battle_is_trainer:
@@ -9272,26 +9327,53 @@ func _battle_throw_prism() -> void:
 	if GameState.party.size() >= 6:
 		_battle_log.text = "Your Bond Team is full (6/6)! Make room before bonding another Wildkin."
 		return
-	if not GameState.consume_item("aether_prism", 1):
-		_battle_log.text = "No Wayfarer Bond Crystals left! Buy more at Grocer Claire's Stall in Market Square."
+	var crystal_id := chosen_crystal_id
+	if crystal_id.is_empty():
+		# Count distinct crystal tiers owned: if multiple tiers owned, open Satchel so player chooses!
+		var owned_tiers: Array[String] = []
+		for cid in GameState.get_bond_crystal_ids():
+			if GameState.get_item_qty(cid) > 0:
+				owned_tiers.append(cid)
+		if owned_tiers.is_empty():
+			_battle_log.text = "No Bond Crystals left! Buy more from Guildmaster Aldric inside the Wildbound Guildhall."
+			return
+		if owned_tiers.size() > 1:
+			_battle_menu_tab = "bag"
+			_battle_log.text = "Choose which Bond Crystal tier to resonate from your Satchel!"
+			_refresh_battle_ui()
+			return
+		crystal_id = owned_tiers[0]
+	if not GameState.consume_item(crystal_id, 1):
+		_battle_log.text = "No %s left! Visit Guildmaster Aldric inside the Wildbound Guildhall for Bond Crystals." % str(GameState.ITEMS_DB.get(crystal_id, {}).get("name", "Bond Crystals"))
 		return
 	_battle_busy = true
 	_battle_menu_tab = "skills"
+	var c_meta: Dictionary = GameState.ITEMS_DB.get(crystal_id, {})
+	var c_tier := int(c_meta.get("bond_tier", 1))
+	var c_mult := float(c_meta.get("bond_mult", 1.0))
+	var is_guaranteed := bool(c_meta.get("guaranteed_bond", false))
 	var has_heirloom := GameState.get_item_qty("heirloom_bond_crystal") > 0
-	var crystal_lbl := "Heirloom Wayfarer Crystal" if has_heirloom else "Wayfarer Bond Crystal"
+	var crystal_lbl := str(c_meta.get("name", "Basic Bond Crystal"))
 	var preset := str(GameState.hero_preset) if not str(GameState.hero_preset).is_empty() else "hero-male-1"
 	var hero_tex := GameState.load_crisp_tex("res://assets/sprites/%s-right.png" % preset)
 	if hero_tex == null:
 		hero_tex = GameState.load_crisp_tex("res://assets/sprites/hero-male-1-right.png")
 
-	# 1. Wayfarer steps out beside your Wildkin holding the glowing Bond Crystal aloft!
+	# 1. Wayfarer steps out beside your Wildkin holding the chosen Bond Crystal aloft!
 	var orig_p_anchor_l := _battle_player_stage.anchor_left
 	var orig_p_anchor_r := _battle_player_stage.anchor_right
+	var tier_halo_cols := [
+		Color(0.32, 0.86, 1.0, 0.34), # Tier 1 Basic sky-blue
+		Color(0.30, 0.92, 0.50, 0.36), # Tier 2 Fine emerald
+		Color(0.76, 0.44, 1.0, 0.38),  # Tier 3 Radiant amethyst
+		Color(1.0, 0.80, 0.24, 0.42),  # Tier 4 Sovereign gold
+		Color(0.60, 0.96, 1.0, 0.46),  # Tier 5 Solara Apex starlight
+	]
+	var halo_col: Color = tier_halo_cols[clampi(c_tier - 1, 0, tier_halo_cols.size() - 1)]
+	var halo_rim: Color = halo_col.lightened(0.35); halo_rim.a = 0.96
 	if _battle_wayfarer_box != null:
 		_battle_wayfarer_sprite.texture = hero_tex
-		_battle_wayfarer_crystal.texture = GameState.get_item_icon("heirloom_bond_crystal" if has_heirloom else "aether_prism")
-		var halo_col := Color(1.0, 0.88, 0.36, 0.34) if has_heirloom else Color(0.32, 0.88, 1.0, 0.32)
-		var halo_rim := Color(1.0, 0.94, 0.62, 0.96) if has_heirloom else Color(0.68, 0.96, 1.0, 0.94)
+		_battle_wayfarer_crystal.texture = GameState.get_item_icon(crystal_id)
 		_battle_wayfarer_halo.add_theme_stylebox_override("panel", _make_panel_style(halo_col, halo_rim, 36, 2))
 		_battle_wayfarer_box.visible = true
 		_battle_wayfarer_box.modulate.a = 0.0
@@ -9303,26 +9385,24 @@ func _battle_throw_prism() -> void:
 		tw_in.tween_property(_battle_wayfarer_box, "offset_left", -55.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw_in.tween_property(_battle_wayfarer_box, "offset_right", 145.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw_in.tween_property(_battle_wayfarer_crystal, "scale", Vector2(1.08, 1.08), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		# Gently step your active Wildkin slightly forward/inward so you stand proudly beside it!
 		tw_in.tween_property(_battle_player_stage, "anchor_left", orig_p_anchor_l + 0.075, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw_in.tween_property(_battle_player_stage, "anchor_right", orig_p_anchor_r + 0.075, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-	_battle_log.text = "%s steps forward and raises the %s — a harmonic crystal arc reaches toward wild %s!" % [GameState.player_name, crystal_lbl, _battle_enemy["name"]]
+	_battle_log.text = "%s raises a %s — a resonant crystal arc reaches toward wild %s!" % [GameState.player_name, crystal_lbl, _battle_enemy["name"]]
 	_refresh_battle_ui()
 	AudioManager.pickup()
 	await get_tree().create_timer(0.32).timeout
 	if not _battle_active: return
 
-	# Compute exact crystal-hand origin inside _battle_arena_stage -> wild Wildkin center!
 	var crystal_origin := _battle_stage_center(false) + Vector2(-70.0, -45.0)
 	if _battle_wayfarer_crystal != null and _battle_arena_stage != null:
 		crystal_origin = (_battle_wayfarer_crystal.global_position + _battle_wayfarer_crystal.size * 0.5) - _battle_arena_stage.global_position
 	var enemy_center := _battle_stage_center(true)
 
-	# 2. Launch Twin-Helix Crystal Resonance Arc from the Player's raised crystal (NEVER from your Wildkin!)
+	# 2. Launch Twin-Helix Crystal Resonance Arc from the Player's raised crystal
 	AudioManager.move_cast("prism")
 	if _battle_vfx_overlay != null and _battle_vfx_overlay.has_method("play_bond_arc"):
-		_battle_vfx_overlay.play_bond_arc(crystal_origin, enemy_center, has_heirloom, 0.56)
+		_battle_vfx_overlay.play_bond_arc(crystal_origin, enemy_center, c_tier >= 4 or has_heirloom, 0.56)
 	if _battle_wayfarer_halo != null:
 		var htw := create_tween()
 		htw.tween_property(_battle_wayfarer_halo, "scale", Vector2(1.42, 1.42), 0.18).set_trans(Tween.TRANS_QUAD)
@@ -9330,16 +9410,23 @@ func _battle_throw_prism() -> void:
 	await get_tree().create_timer(0.54).timeout
 	if not _battle_active: return
 
-	# 3. Pre-roll exact bond odds and build genuine 1... 2... 3... Tri-Seal Resonance suspense!
+	# 3. Progressive Bond Formula: scales cleanly with Crystal Tier, Wildkin Level, Rarity Tier, HP & Status!
 	var hp_ratio := float(_battle_enemy["hp"]) / maxf(1.0, float(_battle_enemy["max_hp"]))
+	var e_lvl := int(_battle_enemy.get("level", 3))
 	var e_st := str(_battle_enemy.get("status", "None"))
-	var st_mult := 1.65 if (e_st == "Drowsy" or e_st == "Chilled") else (1.35 if (e_st == "Scorched" or e_st == "Toxified") else 1.0)
-	var sp_cr_raw := float(GameState.SPECIES_DB.get(str(_battle_enemy["species_id"]), {}).get("catch_rate", 140.0))
+	var st_mult := 1.55 if (e_st == "Drowsy" or e_st == "Chilled") else (1.30 if (e_st == "Scorched" or e_st == "Toxified") else 1.0)
+	var sp_meta: Dictionary = GameState.SPECIES_DB.get(str(_battle_enemy["species_id"]), {})
+	var sp_cr_raw := float(sp_meta.get("catch_rate", 140.0))
 	var sp_cr := clampf((sp_cr_raw / 255.0) if sp_cr_raw > 1.0 else sp_cr_raw, 0.08, 1.0)
-	var heirloom_b := 0.08 if has_heirloom else 0.0
-	var chance := clampf((0.24 + sp_cr * 0.28 + (1.0 - hp_ratio) * 0.46 + heirloom_b) * st_mult, 0.18, 0.96)
+	var rarity_s := str(sp_meta.get("rarity_tier", "common"))
+	var rarity_mult := 1.0 if rarity_s == "common" else (0.78 if rarity_s == "uncommon" else (0.52 if rarity_s == "rare" else 0.34))
+	# Higher-level Wildkin resist weaker Basic crystals more strongly, rewarding Fine/Radiant/Sovereign upgrades!
+	var lvl_resist := clampf(1.0 - maxf(0.0, float(e_lvl - 5)) * 0.018, 0.38, 1.0)
+	var heirloom_b := 0.06 if has_heirloom else 0.0
+	var base_odds := (0.14 + sp_cr * 0.26 + (1.0 - hp_ratio) * 0.44 + heirloom_b) * rarity_mult * lvl_resist * c_mult * st_mult
+	var chance := 1.0 if is_guaranteed else clampf(base_odds, 0.06, 0.96)
 	var roll := randf()
-	var did_bond := (roll < chance)
+	var did_bond := is_guaranteed or (roll < chance)
 	var break_on := 3
 	if not did_bond:
 		var miss_frac := clampf((roll - chance) / maxf(0.05, 1.0 - chance), 0.0, 1.0)
