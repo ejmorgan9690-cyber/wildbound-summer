@@ -309,6 +309,7 @@ func _ready() -> void:
 	_build_food_buff_pill()
 	_build_tool_belt()
 	_build_skills_dock()
+	_build_backpack_dock()
 	_build_xp_tracker()
 	_build_prompt_and_toast()
 	_build_fishing_overlay()
@@ -329,13 +330,19 @@ func _ready() -> void:
 	add_child(_cutscene_overlay)
 	_cutscene_overlay.cutscene_finished.connect(func(_cid: String):
 		_set_modal_open(false)
+		_refresh_skills_dock()
+		_refresh_backpack_dock()
 	)
 
 	GameState.state_changed.connect(_refresh_top_bar)
 	GameState.skill_xp_gained.connect(_on_local_skill_xp_gained)
 	GameState.skill_leveled_up.connect(_on_skill_leveled_up)
 	GameState.toast_requested.connect(show_toast)
+	var vp := get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_fit_hud_to_viewport):
+		vp.size_changed.connect(_fit_hud_to_viewport)
 	_refresh_top_bar()
+	call_deferred("_fit_hud_to_viewport")
 
 func set_local_player_ref(p: Node3D) -> void:
 	_local_player = p
@@ -356,6 +363,10 @@ func play_cutscene(cutscene_id: String, on_complete: Callable = Callable()) -> v
 		return
 	close_all_modals(false)
 	_set_modal_open(true)
+	if _skills_dock_panel != null:
+		_skills_dock_panel.visible = false
+	if _backpack_dock_panel != null:
+		_backpack_dock_panel.visible = false
 	_cutscene_overlay.play_cutscene(cutscene_id, on_complete)
 
 func set_location_name(loc: String) -> void:
@@ -731,6 +742,7 @@ func _refresh_top_bar() -> void:
 		_xp_tracker_panel.position.y = xp_y
 	_refresh_tool_belt()
 	_refresh_skills_dock()
+	_refresh_backpack_dock()
 	# Live-sync Fishing Rod & Bait stats if the player swaps rods/baits in Bag while idle-fishing!
 	if _fish_active:
 		var eq_rod := GameState.get_equipped_fishing_rod()
@@ -799,6 +811,26 @@ var _belt_suppress_click_until_msec: int = 0
 var _skills_dock_panel: PanelContainer = null
 var _skills_dock_grid: GridContainer = null
 var _skills_dock_total_lbl: Label = null
+# Draggable Corner Backpack Dock + Compact Grid Explorer's Pack State
+var _backpack_dock_panel: PanelContainer = null
+var _backpack_dock_grid: GridContainer = null
+var _backpack_dock_search_edit: LineEdit = null
+var _backpack_dock_search_text: String = ""
+var _backpack_dock_filter: String = "all"
+var _backpack_dock_filter_btns: Dictionary = {}
+var _backpack_dock_selected_id: String = ""
+var _backpack_dock_action_bar: PanelContainer = null
+var _backpack_dock_action_row: HBoxContainer = null
+var _backpack_dock_slots_lbl: Label = null
+var _backpack_dock_gold_lbl: Label = null
+var _pack_search_text: String = ""
+var _pack_selected_key: String = ""
+var _pack_inspector_box: VBoxContainer = null
+var _pack_tile_styles: Dictionary = {}
+var _dock_drag_panel: Control = null
+var _dock_drag_key: String = ""
+var _dock_drag_offset: Vector2 = Vector2.ZERO
+var _dock_drag_active: bool = false
 
 func _build_food_buff_pill() -> void:
 	_food_buff_panel = PanelContainer.new()
@@ -1774,6 +1806,8 @@ func close_all_modals(keep_fishing: bool = true) -> void:
 		if _local_player != null and is_instance_valid(_local_player) and _local_player.has_method("start_encounter_grace"):
 			_local_player.start_encounter_grace(3.2)
 		_refresh_tool_belt()
+		_refresh_skills_dock()
+		_refresh_backpack_dock()
 		_refresh_food_buff_pill()
 	_set_modal_open(false)
 	if _dlg_on_close.is_valid():
@@ -3789,19 +3823,155 @@ func _pack_category_meta(cat: String) -> Dictionary:
 		_:
 			return {"label": "ITEM", "order": 9, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
 
-func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subtab_override: String = "") -> void:
-	var prev_scroll := _window_scroll.scroll_vertical if (_window_scroll != null and silent) else 0
-	if not tab_override.is_empty():
-		_pack_active_tab = tab_override
-	elif not _window_panel.visible or _active_window_kind != "bag":
-		_pack_active_tab = "all"
-	if not tool_subtab_override.is_empty():
-		_pack_tool_subtab = tool_subtab_override
-	_open_window("Explorer's Pack  —  %d Gold" % GameState.gold, "bag", silent)
-	if silent and _window_scroll != null:
-		_window_scroll.set_deferred("scroll_vertical", prev_scroll)
+func _fit_hud_to_viewport() -> void:
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var vp_sz := vp.get_visible_rect().size
+	if vp_sz.x < 320.0 or vp_sz.y < 240.0:
+		return
+	if _window_panel != null and is_instance_valid(_window_panel):
+		var win_w := clampf(vp_sz.x - 44.0, 560.0, 920.0)
+		var win_h := clampf(vp_sz.y - 112.0, 420.0, 564.0)
+		_window_panel.set_anchors_preset(Control.PRESET_CENTER)
+		_window_panel.offset_left = -win_w * 0.5
+		_window_panel.offset_right = win_w * 0.5
+		_window_panel.offset_top = -win_h * 0.5 + 16.0
+		_window_panel.offset_bottom = win_h * 0.5 + 16.0
+	if _dialogue_box != null and is_instance_valid(_dialogue_box):
+		var dlg_w := clampf(vp_sz.x - 48.0, 420.0, 760.0)
+		_dialogue_box.offset_left = -dlg_w * 0.5
+		_dialogue_box.offset_right = dlg_w * 0.5
+	_reposition_floating_docks()
 
-	# Collect & sort valid inventory entries (All tab puts newest obtained items right at the top!)
+func _reposition_floating_docks() -> void:
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var vp_sz := vp.get_visible_rect().size
+	if vp_sz.x < 320.0 or vp_sz.y < 240.0:
+		return
+	var belt_up := (_tool_belt_panel != null and _tool_belt_panel.visible)
+	var bottom_pad := 116.0 if belt_up else 16.0
+	var skills_w := 0.0
+	if _skills_dock_panel != null and is_instance_valid(_skills_dock_panel) and _skills_dock_panel.visible:
+		_skills_dock_panel.reset_size()
+		var s_sz := _skills_dock_panel.get_combined_minimum_size()
+		s_sz.x = maxf(s_sz.x, 236.0)
+		_skills_dock_panel.size = s_sz
+		skills_w = s_sz.x
+		var def_s := Vector2(vp_sz.x - s_sz.x - 14.0, vp_sz.y - s_sz.y - bottom_pad)
+		_place_dock_panel(_skills_dock_panel, GameState.skills_dock_norm_pos, def_s, vp_sz)
+	if _backpack_dock_panel != null and is_instance_valid(_backpack_dock_panel) and _backpack_dock_panel.visible:
+		_backpack_dock_panel.reset_size()
+		var b_sz := _backpack_dock_panel.get_combined_minimum_size()
+		b_sz.x = maxf(b_sz.x, 248.0)
+		_backpack_dock_panel.size = b_sz
+		var right_x := vp_sz.x - b_sz.x - 14.0
+		if skills_w > 0.0 and GameState.skills_dock_norm_pos.x < 0.0:
+			right_x = vp_sz.x - skills_w - b_sz.x - 24.0
+		var def_b := Vector2(maxf(14.0, right_x), vp_sz.y - b_sz.y - bottom_pad)
+		_place_dock_panel(_backpack_dock_panel, GameState.backpack_dock_norm_pos, def_b, vp_sz)
+
+func _place_dock_panel(panel: Control, norm_pos: Vector2, default_pos: Vector2, vp_sz: Vector2) -> void:
+	var p_sz := panel.size
+	var avail_x := maxf(1.0, vp_sz.x - p_sz.x - 16.0)
+	var avail_y := maxf(1.0, vp_sz.y - p_sz.y - 98.0)
+	var target := default_pos
+	if norm_pos.x >= 0.0 and norm_pos.y >= 0.0:
+		target = Vector2(8.0 + clampf(norm_pos.x, 0.0, 1.0) * avail_x, 86.0 + clampf(norm_pos.y, 0.0, 1.0) * avail_y)
+	panel.position = _clamp_dock_pos(target, p_sz, vp_sz)
+
+func _clamp_dock_pos(pos: Vector2, p_sz: Vector2, vp_sz: Vector2) -> Vector2:
+	var max_x := maxf(8.0, vp_sz.x - p_sz.x - 8.0)
+	var max_y := maxf(86.0, vp_sz.y - p_sz.y - 12.0)
+	return Vector2(clampf(pos.x, 8.0, max_x), clampf(pos.y, 86.0, max_y))
+
+func _save_dock_norm_pos(panel: Control, dock_key: String) -> void:
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var vp_sz := vp.get_visible_rect().size
+	var p_sz := panel.size
+	var avail_x := maxf(1.0, vp_sz.x - p_sz.x - 16.0)
+	var avail_y := maxf(1.0, vp_sz.y - p_sz.y - 98.0)
+	var norm := Vector2(
+		clampf((panel.position.x - 8.0) / avail_x, 0.0, 1.0),
+		clampf((panel.position.y - 86.0) / avail_y, 0.0, 1.0)
+	)
+	if dock_key == "skills":
+		GameState.skills_dock_norm_pos = norm
+	elif dock_key == "backpack":
+		GameState.backpack_dock_norm_pos = norm
+	GameState.save_game()
+
+func _raise_dock_safely(panel: Control) -> void:
+	if panel == null or panel.get_parent() != self:
+		return
+	var cap_idx := _modal_dim.get_index() - 1 if (_modal_dim != null and _modal_dim.get_parent() == self) else get_child_count() - 1
+	move_child(panel, maxi(0, cap_idx))
+
+func _wire_dock_drag(handle: Control, panel: Control, dock_key: String) -> void:
+	handle.mouse_filter = Control.MOUSE_FILTER_STOP
+	handle.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	handle.tooltip_text = "Drag to move anywhere on screen • Double-click to reset corner"
+	handle.gui_input.connect(func(ev: InputEvent):
+		var vp := get_viewport()
+		if vp == null:
+			return
+		var vp_sz := vp.get_visible_rect().size
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					if mb.double_click:
+						if dock_key == "skills":
+							GameState.skills_dock_norm_pos = Vector2(-1.0, -1.0)
+						else:
+							GameState.backpack_dock_norm_pos = Vector2(-1.0, -1.0)
+						GameState.save_game()
+						_reposition_floating_docks()
+						AudioManager.blip()
+						handle.accept_event()
+						return
+					_dock_drag_active = true
+					_dock_drag_panel = panel
+					_dock_drag_key = dock_key
+					_dock_drag_offset = mb.global_position - panel.position
+					_raise_dock_safely(panel)
+					handle.accept_event()
+				elif _dock_drag_active and _dock_drag_panel == panel:
+					_dock_drag_active = false
+					_dock_drag_panel = null
+					_save_dock_norm_pos(panel, dock_key)
+					handle.accept_event()
+		elif ev is InputEventMouseMotion:
+			if _dock_drag_active and _dock_drag_panel == panel:
+				var mm := ev as InputEventMouseMotion
+				panel.position = _clamp_dock_pos(mm.global_position - _dock_drag_offset, panel.size, vp_sz)
+				handle.accept_event()
+		elif ev is InputEventScreenTouch:
+			var st := ev as InputEventScreenTouch
+			if st.pressed:
+				_dock_drag_active = true
+				_dock_drag_panel = panel
+				_dock_drag_key = dock_key
+				_dock_drag_offset = st.position - panel.position
+				_raise_dock_safely(panel)
+				handle.accept_event()
+			elif _dock_drag_active and _dock_drag_panel == panel:
+				_dock_drag_active = false
+				_dock_drag_panel = null
+				_save_dock_norm_pos(panel, dock_key)
+				handle.accept_event()
+		elif ev is InputEventScreenDrag:
+			if _dock_drag_active and _dock_drag_panel == panel:
+				var sd := ev as InputEventScreenDrag
+				panel.position = _clamp_dock_pos(sd.position - _dock_drag_offset, panel.size, vp_sz)
+				handle.accept_event()
+	)
+
+func _collect_sorted_pack_entries(sort_by_recent: bool) -> Dictionary:
 	var all_entries: Array[Dictionary] = []
 	var cat_counts := {"all": 0, "tools": 0, "ores": 0, "harvest": 0, "timber": 0, "cooked": 0, "supplies": 0, "bait": 0, "loot": 0, "key": 0}
 	for item_id in GameState.inventory.keys():
@@ -3821,7 +3991,6 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		cat_counts["all"] = int(cat_counts["all"]) + 1
 		cat_counts[cat] = int(cat_counts.get(cat, 0)) + 1
 
-	var sort_by_recent := (_pack_active_tab == "all")
 	all_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if sort_by_recent:
 			var ra := int(a["recent"])
@@ -3840,8 +4009,505 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 			return la < lb
 		return str(a["meta"]["name"]) < str(b["meta"]["name"])
 	)
+	return {"entries": all_entries, "counts": cat_counts}
 
-	# Bag Capacity & Tool Belt Status Strip right above the Category Tab Bar
+func _get_pack_item_badge(item_id: String, meta: Dictionary, is_trophy: bool = false) -> Dictionary:
+	if is_trophy:
+		return {"text": "★", "bg": Color(0.56, 0.40, 0.06, 0.96), "fg": Color(1.0, 0.95, 0.65), "border": Color(1.0, 0.84, 0.28)}
+	var kind := str(meta.get("kind", ""))
+	if kind == "tool":
+		if GameState.active_tool_id == item_id:
+			return {"text": "EQ", "bg": Color(0.16, 0.50, 0.24, 0.96), "fg": Color(0.92, 1.0, 0.88), "border": Color(0.55, 0.96, 0.58)}
+		if GameState.is_tool_on_belt(item_id):
+			return {"text": "★", "bg": Color(0.20, 0.36, 0.48, 0.94), "fg": Color(0.96, 0.90, 0.54), "border": Color(0.86, 0.76, 0.38)}
+	elif kind == "bait" and GameState.active_bait_id == item_id:
+		return {"text": "EQ", "bg": Color(0.16, 0.46, 0.34, 0.96), "fg": Color(0.90, 1.0, 0.94), "border": Color(0.50, 0.94, 0.78)}
+	elif kind == "ammo" and GameState.active_arrow_id == item_id:
+		return {"text": "EQ", "bg": Color(0.20, 0.46, 0.22, 0.96), "fg": Color(0.94, 1.0, 0.88), "border": Color(0.64, 0.94, 0.54)}
+	elif kind == "firestriker" and GameState.get_active_firestriker_id() == item_id:
+		return {"text": "EQ", "bg": Color(0.58, 0.28, 0.08, 0.96), "fg": Color(1.0, 0.92, 0.68), "border": Color(1.0, 0.76, 0.30)}
+	return {}
+
+func _refresh_pack_views_after_action(from_modal: bool) -> void:
+	_refresh_backpack_dock()
+	if from_modal and _window_panel != null and _window_panel.visible and _active_window_kind == "bag":
+		open_pack_modal(_pack_active_tab, true)
+
+func _trigger_pack_item_primary_action(item_id: String, meta: Dictionary, from_modal: bool) -> void:
+	var kind := str(meta.get("kind", ""))
+	if kind == "tool":
+		var chk := GameState.can_use_tool(item_id)
+		if not bool(chk.get("ok", true)):
+			AudioManager.blip()
+			show_toast("Requires %s Lv.%d to equip." % [str(chk.get("skill", "")), int(chk.get("req_lvl", 1))])
+			return
+		GameState.toggle_active_tool(item_id)
+		AudioManager.confirm()
+		_refresh_pack_views_after_action(from_modal)
+	elif kind == "log":
+		var fuel_meta: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(item_id, {})
+		var req_k := int(fuel_meta.get("min_level", 1))
+		var klvl := int(GameState.skills.get("kindling", {}).get("level", 1))
+		if fuel_meta.is_empty() or klvl < req_k:
+			AudioManager.blip()
+			show_toast("Requires Kindling Lv.%d to light this log." % req_k)
+			return
+		AudioManager.confirm()
+		close_all_modals(true)
+		light_fire_requested.emit(item_id)
+	elif kind == "ammo":
+		if GameState.set_active_arrow(item_id):
+			AudioManager.confirm()
+			show_toast("Loaded %s into your quiver!" % str(meta.get("name", item_id)))
+			_refresh_pack_views_after_action(from_modal)
+		else:
+			AudioManager.blip()
+	elif kind == "trap":
+		var tr_chk := GameState.can_use_tool(item_id)
+		if not bool(tr_chk.get("ok", true)):
+			AudioManager.blip()
+			show_toast("Requires Hunting Lv.%d." % int(tr_chk.get("req_lvl", 8)))
+			return
+		AudioManager.confirm()
+		open_trap_bait_modal(item_id)
+	elif kind == "firestriker":
+		var fres := GameState.set_active_firestriker(item_id)
+		AudioManager.confirm()
+		show_toast(str(fres.get("msg", "")))
+		_refresh_pack_views_after_action(from_modal)
+	elif kind == "xp_crystal":
+		var xp_cap := item_id
+		var do_xp := func(target_idx: int):
+			var xres := GameState.use_xp_crystal_on_wildkin(xp_cap, target_idx)
+			if bool(xres.get("ok", false)):
+				if bool((xres.get("xp_res", {}) as Dictionary).get("leveled", false)):
+					AudioManager.level_up()
+				else:
+					AudioManager.pickup()
+				show_toast(str(xres["msg"]))
+				_refresh_pack_views_after_action(from_modal)
+			else:
+				AudioManager.blip()
+				show_toast(str(xres["msg"]))
+		if GameState.party.size() > 1:
+			_open_wildkin_target_picker("Channel %s into which Wildkin?" % str(meta["name"]), "Channel", do_xp, false, true)
+		else:
+			do_xp.call(0)
+	elif kind == "alembic_kit":
+		AudioManager.confirm()
+		open_alchemy_modal(false)
+	elif kind == "potion" and bool(meta.get("alchemy_potion", false)):
+		var pot_cap := item_id
+		var is_ov_buff := not str(meta.get("alchemy_buff", "")).is_empty()
+		var is_combat_p := meta.has("battle_stat_boost") or float(meta.get("battle_bond_bonus", 0.0)) > 0.0
+		var do_pot := func(target_idx: int):
+			var pres := GameState.use_alchemy_potion_overworld(pot_cap, target_idx)
+			if bool(pres.get("ok", false)):
+				AudioManager.heal()
+				show_toast(str(pres["msg"]))
+				_refresh_food_buff_pill()
+				_refresh_pack_views_after_action(from_modal)
+			else:
+				AudioManager.blip()
+				show_toast(str(pres["msg"]))
+		if is_ov_buff or is_combat_p or GameState.party.size() <= 1:
+			do_pot.call(0)
+		else:
+			_open_wildkin_target_picker("Use %s on which Wildkin?" % str(meta["name"]), "Use", do_pot, false, true)
+	elif kind == "food" and item_id != "burnt_dish":
+		var food_cap := item_id
+		var has_buff := not str(meta.get("buff_type", "")).is_empty()
+		var is_full_p := bool(meta.get("full_party_heal", false))
+		var do_eat := func(target_idx: int):
+			var eres := GameState.eat_cooked_food(food_cap, target_idx)
+			if bool(eres.get("ok", false)):
+				AudioManager.heal()
+				show_toast(str(eres["msg"]))
+				_refresh_food_buff_pill()
+				_refresh_pack_views_after_action(from_modal)
+			else:
+				AudioManager.blip()
+				show_toast(str(eres["msg"]))
+		if not is_full_p and GameState.party.size() > 1:
+			_open_wildkin_target_picker("Use %s on which Wildkin?" % str(meta["name"]), "Use", do_eat, not has_buff, true)
+		else:
+			do_eat.call(0)
+	elif kind == "bait":
+		GameState.active_bait_id = "none" if GameState.active_bait_id == item_id else item_id
+		GameState.save_game()
+		GameState.state_changed.emit()
+		AudioManager.confirm()
+		_refresh_pack_views_after_action(from_modal)
+	elif (kind == "quest" or kind == "key") and GameState.BOOKS_DB.has(item_id):
+		AudioManager.confirm()
+		open_book_reader(item_id)
+	elif (kind == "heal" or kind == "berry") and not GameState.party.is_empty():
+		var id_cap := item_id
+		var do_heal := func(target_idx: int):
+			var hres := GameState.heal_wildkin_with_item(id_cap, target_idx)
+			if bool(hres.get("ok", false)):
+				AudioManager.heal()
+				show_toast(str(hres["msg"]))
+				_refresh_pack_views_after_action(from_modal)
+			else:
+				AudioManager.blip()
+				show_toast(str(hres["msg"]))
+		if GameState.party.size() > 1:
+			_open_wildkin_target_picker("Use %s on which Wildkin?" % str(meta["name"]), "Heal", do_heal, true, true)
+		else:
+			do_heal.call(0)
+
+func _populate_pack_item_actions(container: Control, item_id: String, meta: Dictionary, from_modal: bool, compact: bool = false) -> void:
+	var kind := str(meta.get("kind", ""))
+	var btn_h := 24 if compact else 32
+	var btn_fs := 11 if compact else 12
+	var add_act := func(lbl: String, bg: Color, brd: Color, dis: bool, cb: Callable, tip: String = "") -> Button:
+		var b := _make_btn(lbl, bg, brd)
+		b.custom_minimum_size = Vector2(0, btn_h)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if not compact else Control.SIZE_SHRINK_END
+		b.add_theme_font_size_override("font_size", btn_fs)
+		b.disabled = dis
+		if not tip.is_empty():
+			b.tooltip_text = tip
+		b.pressed.connect(cb)
+		container.add_child(b)
+		return b
+
+	if kind == "tool":
+		var is_eq := (GameState.active_tool_id == item_id)
+		var is_on_belt := GameState.is_tool_on_belt(item_id)
+		var chk := GameState.can_use_tool(item_id)
+		var locked := not bool(chk.get("ok", true))
+		var eq_lbl := ("Stow" if compact else "Equipped (Stow)") if is_eq else (("%s Lv.%d" % [str(chk["skill"]), int(chk["req_lvl"])]) if locked else ("Equip" if compact else "Equip Tool"))
+		add_act.call(eq_lbl, Color(0.20, 0.44, 0.24) if is_eq else (Color(0.32, 0.22, 0.20) if locked else Color(0.46, 0.34, 0.14)), Color(0.96, 0.80, 0.38), locked, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+		if not compact and GameState.tool_belt_capacity > 0:
+			var belt_lbl := "★ Remove from Tool Belt" if is_on_belt else "+ Pin to Tool Belt"
+			var belt_bg := Color(0.18, 0.38, 0.30) if is_on_belt else (Color(0.26, 0.20, 0.18) if locked else Color(0.22, 0.26, 0.36))
+			var belt_brd := Color(0.98, 0.84, 0.38) if is_on_belt else Color(0.56, 0.68, 0.84)
+			var t_cap := item_id
+			add_act.call(belt_lbl, belt_bg, belt_brd, locked, func():
+				AudioManager.confirm()
+				if GameState.is_tool_on_belt(t_cap):
+					GameState.unassign_tool_from_belt(t_cap)
+				else:
+					GameState.assign_tool_to_belt(t_cap)
+				_refresh_pack_views_after_action(from_modal)
+			)
+	elif kind == "log":
+		var fuel_meta: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(item_id, {})
+		var req_k := int(fuel_meta.get("min_level", 1))
+		var klvl := int(GameState.skills.get("kindling", {}).get("level", 1))
+		var can_light := (not fuel_meta.is_empty()) and klvl >= req_k
+		var lbl := ("Light" if compact else "Light Campfire") if can_light else ("Kindling Lv.%d" % req_k)
+		add_act.call(lbl, Color(0.62, 0.28, 0.10) if can_light else Color(0.28, 0.22, 0.18), Color(1.0, 0.72, 0.32) if can_light else Color(0.55, 0.45, 0.35), not can_light, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+	elif kind == "ammo":
+		var is_ld := (GameState.active_arrow_id == item_id)
+		var ar_chk := GameState.can_use_tool(item_id)
+		var ar_ok := bool(ar_chk.get("ok", true))
+		var lbl := "★ In Quiver" if is_ld else (("Hunting Lv.%d" % int(ar_chk.get("req_lvl", 1))) if not ar_ok else ("Load" if compact else "Load into Quiver"))
+		add_act.call(lbl, Color(0.22, 0.44, 0.24) if is_ld else (Color(0.30, 0.22, 0.18) if not ar_ok else Color(0.48, 0.32, 0.14)), Color(0.96, 0.80, 0.38), (not ar_ok) or is_ld, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+	elif kind == "trap":
+		var tr_chk := GameState.can_use_tool(item_id)
+		var tr_ok := bool(tr_chk.get("ok", true))
+		add_act.call(("Set Trap" if compact else "Set & Bait Trap") if tr_ok else ("Hunting Lv.%d" % int(tr_chk.get("req_lvl", 8))), Color(0.36, 0.44, 0.18) if tr_ok else Color(0.30, 0.22, 0.18), Color(0.96, 0.80, 0.38), not tr_ok, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+	elif kind == "firestriker":
+		var is_act := (GameState.get_active_firestriker_id() == item_id)
+		add_act.call("Active Igniter" if is_act else ("Use" if compact else "Set Active Igniter"), Color(0.22, 0.48, 0.24) if is_act else Color(0.56, 0.30, 0.10), Color(1.0, 0.82, 0.36), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+	elif kind == "xp_crystal":
+		add_act.call("Channel XP", Color(0.18, 0.42, 0.58), Color(0.56, 0.94, 1.0), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+	elif kind == "alembic_kit":
+		add_act.call("Brew" if compact else "Brew Potions", Color(0.38, 0.20, 0.54), Color(0.86, 0.64, 1.0), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+	elif kind == "potion" and bool(meta.get("alchemy_potion", false)):
+		var is_ov_buff := not str(meta.get("alchemy_buff", "")).is_empty()
+		var is_combat_p := meta.has("battle_stat_boost") or float(meta.get("battle_bond_bonus", 0.0)) > 0.0
+		var lbl := "Battle Only" if is_combat_p else ("Drink" if is_ov_buff else ("Revive" if float(meta.get("revive_pct", 0.0)) > 0.0 else "Use Remedy"))
+		add_act.call(lbl, Color(0.24, 0.20, 0.30) if is_combat_p else Color(0.38, 0.20, 0.54), Color(0.84, 0.64, 1.0), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+	elif kind == "food" and item_id != "burnt_dish":
+		var has_buff := not str(meta.get("buff_type", "")).is_empty()
+		var is_full_p := bool(meta.get("full_party_heal", false))
+		var is_drk := bool(meta.get("is_drink", false))
+		var lbl := "Heal Party" if is_full_p else (("Drink" if is_drk else "Eat") if compact else ("Drink (+Buff)" if (is_drk and has_buff) else ("Eat (+Buff)" if has_buff else "Use / Heal")))
+		add_act.call(lbl, Color(0.24, 0.48, 0.26) if not has_buff else Color(0.52, 0.32, 0.12), Color(1.0, 0.80, 0.36), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+		if not compact and GameState.is_item_holdable(item_id) and not GameState.party.is_empty():
+			var f_cap := item_id
+			add_act.call("Give to Wildkin to Hold", Color(0.24, 0.36, 0.54), Color(0.60, 0.88, 1.0), false, func():
+				var do_h := func(target_idx: int):
+					var hres := GameState.equip_held_item_on_wildkin(f_cap, target_idx)
+					if bool(hres.get("ok", false)):
+						AudioManager.confirm()
+						show_toast(str(hres["msg"]))
+						_refresh_pack_views_after_action(from_modal)
+					else:
+						AudioManager.blip()
+						show_toast(str(hres["msg"]))
+				if GameState.party.size() > 1:
+					_open_wildkin_target_picker("Give %s to hold:" % str(meta["name"]), "Hold", do_h, false, true)
+				else:
+					do_h.call(0)
+			, "Auto-heals at ≤50% HP in battle without using your turn!")
+	elif kind == "bait":
+		var is_b := (GameState.active_bait_id == item_id)
+		add_act.call(("Unset" if compact else "Active Bait (Remove)") if is_b else ("Equip" if compact else "Equip Bait"), Color(0.18, 0.44, 0.24) if is_b else Color(0.18, 0.36, 0.54), Color(0.56, 0.90, 0.98), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+	elif (kind == "quest" or kind == "key") and GameState.BOOKS_DB.has(item_id):
+		add_act.call("Read", Color(0.28, 0.34, 0.50), Color(0.96, 0.84, 0.44), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+	elif (kind == "heal" or kind == "berry") and not GameState.party.is_empty():
+		add_act.call("Heal" if compact else "Use / Heal Wildkin", Color(0.20, 0.42, 0.24), Color(0.68, 0.96, 0.64), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+		if not compact and GameState.is_item_holdable(item_id):
+			var h_cap := item_id
+			add_act.call("Give to Wildkin to Hold", Color(0.24, 0.36, 0.54), Color(0.60, 0.88, 1.0), false, func():
+				var do_eq := func(target_idx: int):
+					var eres := GameState.equip_held_item_on_wildkin(h_cap, target_idx)
+					if bool(eres.get("ok", false)):
+						AudioManager.confirm()
+						show_toast(str(eres["msg"]))
+						_refresh_pack_views_after_action(from_modal)
+					else:
+						AudioManager.blip()
+						show_toast(str(eres["msg"]))
+				if GameState.party.size() > 1:
+					_open_wildkin_target_picker("Give %s to hold:" % str(meta["name"]), "Hold", do_eq, false, true)
+				else:
+					do_eq.call(0)
+			, "Auto-heals at ≤50% HP in battle without using your turn!")
+
+func _make_pack_slot_tile(slot: Dictionary, tile_sz: int, is_selected: bool, on_select: Callable, on_dblclick: Callable) -> PanelContainer:
+	var item_id: String = str(slot["id"])
+	var meta: Dictionary = slot["meta"]
+	var qty: int = int(slot["qty"])
+	var is_trophy: bool = bool(slot.get("is_trophy", false))
+	var cmeta: Dictionary = _pack_category_meta(str(slot["cat"]))
+	var badge := _get_pack_item_badge(item_id, meta, is_trophy)
+
+	var base_brd: Color = badge["border"] if not badge.is_empty() else (cmeta["border"] as Color).lerp(Color(0.58, 0.48, 0.32), 0.38)
+	var bg_col := Color(0.28, 0.22, 0.12, 0.98) if is_selected else (Color(0.22, 0.18, 0.10, 0.96) if is_trophy else Color(0.15, 0.12, 0.09, 0.96))
+	var brd_col := Color(1.0, 0.88, 0.36) if is_selected else base_brd
+	var sb := _make_panel_style(bg_col, brd_col, 8, 2 if (is_selected or is_trophy or not badge.is_empty()) else 1)
+	sb.content_margin_left = 2; sb.content_margin_right = 2; sb.content_margin_top = 2; sb.content_margin_bottom = 2
+
+	var tile := PanelContainer.new()
+	tile.custom_minimum_size = Vector2(tile_sz, tile_sz)
+	tile.add_theme_stylebox_override("panel", sb)
+	tile.mouse_filter = Control.MOUSE_FILTER_STOP
+	tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	var sell_val: int = int(slot.get("trophy_gold", int(meta.get("sell", 0))))
+	var t_name := ("★ Trophy " + str(meta["name"])) if is_trophy else str(meta["name"])
+	var tip := "%s%s" % [t_name, ("  ×%d" % qty) if qty > 1 else ""]
+	if sell_val > 0:
+		tip += "  (%d G)" % sell_val
+	tip += "\nClick to inspect • Double-click for quick action"
+	tile.tooltip_text = tip
+
+	var box := Control.new()
+	box.custom_minimum_size = Vector2(tile_sz - 6, tile_sz - 6)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(box)
+
+	var ic_pad := 6 if tile_sz >= 60 else 4
+	var icon := TextureRect.new()
+	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	icon.offset_left = ic_pad; icon.offset_right = -ic_pad
+	icon.offset_top = ic_pad; icon.offset_bottom = -ic_pad
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture = GameState.get_item_icon(item_id)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(icon)
+
+	if not badge.is_empty():
+		var bp := PanelContainer.new()
+		var bsb := _make_panel_style(badge["bg"], badge["border"], 4, 1)
+		bsb.content_margin_left = 3; bsb.content_margin_right = 3; bsb.content_margin_top = 0; bsb.content_margin_bottom = 0
+		bp.add_theme_stylebox_override("panel", bsb)
+		bp.position = Vector2(1, 1)
+		bp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bl := Label.new()
+		bl.text = str(badge["text"])
+		bl.add_theme_font_size_override("font_size", 9 if tile_sz >= 60 else 8)
+		bl.add_theme_color_override("font_color", badge["fg"])
+		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bp.add_child(bl)
+		box.add_child(bp)
+
+	if qty > 1 and not bool(meta.get("unique_tool", false)):
+		var qp := PanelContainer.new()
+		var qsb := _make_panel_style(Color(0.08, 0.06, 0.04, 0.88), Color(0.56, 0.46, 0.26, 0.70), 4, 1)
+		qsb.content_margin_left = 3; qsb.content_margin_right = 3; qsb.content_margin_top = 0; qsb.content_margin_bottom = 0
+		qp.add_theme_stylebox_override("panel", qsb)
+		qp.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		qp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		qp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		qp.offset_right = -1; qp.offset_bottom = -1
+		qp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ql := Label.new()
+		ql.text = str(qty)
+		ql.add_theme_font_size_override("font_size", 11 if tile_sz >= 60 else 10)
+		ql.add_theme_color_override("font_color", Color(1.0, 0.96, 0.80))
+		ql.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		qp.add_child(ql)
+		box.add_child(qp)
+
+	tile.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+				tile.accept_event()
+				if mb.double_click:
+					on_dblclick.call()
+				else:
+					on_select.call()
+	)
+	return tile
+
+func _populate_pack_inspector(slot: Dictionary) -> void:
+	if _pack_inspector_box == null or not is_instance_valid(_pack_inspector_box):
+		return
+	for c in _pack_inspector_box.get_children():
+		c.queue_free()
+	if slot.is_empty():
+		var el := Label.new()
+		el.text = "Select any item slot on the left to inspect stats, sell value, and quick actions."
+		el.autowrap_mode = TextServer.AUTOWRAP_WORD
+		el.add_theme_font_size_override("font_size", 12)
+		el.add_theme_color_override("font_color", Color(0.76, 0.70, 0.58))
+		_pack_inspector_box.add_child(el)
+		return
+
+	var item_id: String = str(slot["id"])
+	var meta: Dictionary = slot["meta"]
+	var qty: int = int(slot["qty"])
+	var cat: String = str(slot["cat"])
+	var cmeta: Dictionary = _pack_category_meta(cat)
+	var is_trophy: bool = bool(slot.get("is_trophy", false))
+	var kind: String = str(meta.get("kind", ""))
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 10)
+	_pack_inspector_box.add_child(hdr)
+
+	var icf := PanelContainer.new()
+	icf.custom_minimum_size = Vector2(54, 54)
+	icf.add_theme_stylebox_override("panel", _make_panel_style(Color(0.12, 0.09, 0.06), Color(1.0, 0.84, 0.28) if is_trophy else cmeta["border"], 9, 2 if is_trophy else 1))
+	hdr.add_child(icf)
+	var ic := TextureRect.new()
+	ic.custom_minimum_size = Vector2(40, 40)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.texture = GameState.get_item_icon(item_id)
+	icf.add_child(ic)
+
+	var hv := VBoxContainer.new()
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.add_theme_constant_override("separation", 3)
+	hdr.add_child(hv)
+
+	var nl := Label.new()
+	nl.text = ("★ Trophy " + str(meta["name"])) if is_trophy else str(meta["name"])
+	nl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	nl.add_theme_font_size_override("font_size", 15)
+	nl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.62) if is_trophy else Color(1.0, 0.92, 0.66))
+	hv.add_child(nl)
+
+	var tag_row := HBoxContainer.new()
+	tag_row.add_theme_constant_override("separation", 6)
+	hv.add_child(tag_row)
+
+	var bp := PanelContainer.new()
+	bp.add_theme_stylebox_override("panel", _make_panel_style(cmeta["bg"], cmeta["border"], 5, 1))
+	var bl := Label.new()
+	bl.text = " %s " % ("TROPHY" if is_trophy else str(cmeta["label"]))
+	bl.add_theme_font_size_override("font_size", 9)
+	bl.add_theme_color_override("font_color", cmeta["text"])
+	bp.add_child(bl)
+	tag_row.add_child(bp)
+
+	var meta_lbl := Label.new()
+	var sell_v := int(slot.get("trophy_gold", int(meta.get("sell", 0))))
+	if is_trophy:
+		meta_lbl.text = "Value: %d G" % sell_v
+	elif kind == "fish":
+		meta_lbl.text = "×%d • Total: %d G" % [qty, int(slot.get("fish_total_gold", sell_v * qty))]
+	elif bool(meta.get("unique_tool", false)):
+		meta_lbl.text = "Unique Tool"
+	elif sell_v > 0:
+		meta_lbl.text = "×%d • %d G ea" % [qty, sell_v]
+	else:
+		meta_lbl.text = "×%d" % qty
+	meta_lbl.add_theme_font_size_override("font_size", 11)
+	meta_lbl.add_theme_color_override("font_color", Color(0.92, 0.86, 0.68))
+	tag_row.add_child(meta_lbl)
+
+	var sep := HSeparator.new()
+	_pack_inspector_box.add_child(sep)
+
+	var desc_l := Label.new()
+	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	desc_l.add_theme_font_size_override("font_size", 12)
+	desc_l.add_theme_color_override("font_color", Color(0.88, 0.84, 0.76))
+	if is_trophy:
+		var tw := float(slot.get("trophy_lb", 0.0))
+		var tw_s := ("%.2f lb" % tw) if tw < 1.0 else ("%.1f lb" % tw)
+		desc_l.text = "Prized lunker catch: %s • %.1f\". Protected from 'Sell All Regular Fish' — sell individually at any merchant if desired." % [tw_s, float(slot.get("trophy_in", 0.0))]
+	elif kind == "fish":
+		var regs: Array = slot.get("fish_regs", [])
+		var rec: Dictionary = GameState.fish_records.get(item_id, {})
+		var max_w := float(regs[0]["weight_lb"]) if not regs.is_empty() else 0.0
+		var min_w := float(regs[regs.size() - 1]["weight_lb"]) if not regs.is_empty() else 0.0
+		var pb_lb := float(rec.get("max_lb", max_w))
+		var pb_in := float(rec.get("max_in", float(regs[0]["length_in"]) if not regs.is_empty() else 0.0))
+		var pb_s := ("%.2f lb" % pb_lb) if pb_lb < 1.0 else ("%.1f lb" % pb_lb)
+		var rng_s := ("%.2f lb" % max_w if max_w < 1.0 else "%.1f lb" % max_w) if regs.size() <= 1 else ("%s – %s" % ["%.2f" % min_w if min_w < 1.0 else "%.1f" % min_w, "%.2f lb" % max_w if max_w < 1.0 else "%.1f lb" % max_w])
+		desc_l.text = "Sizes: %s\nPersonal Best: %s (%.1f\")\n%s" % [rng_s, pb_s, pb_in, str(meta.get("desc", ""))]
+	else:
+		desc_l.text = str(meta.get("desc", ""))
+	_pack_inspector_box.add_child(desc_l)
+
+	if kind == "fish" and not is_trophy:
+		var regs2: Array = slot.get("fish_regs", [])
+		if regs2.size() > 0:
+			var fsc := ScrollContainer.new()
+			fsc.custom_minimum_size = Vector2(0, mini(92, 22 * regs2.size() + 8))
+			var fv := VBoxContainer.new()
+			fv.add_theme_constant_override("separation", 2)
+			fsc.add_child(fv)
+			var idx_f := 0
+			for rf in regs2:
+				idx_f += 1
+				var rw := float(rf["weight_lb"])
+				var rwl := Label.new()
+				rwl.text = "#%d • %s • %.1f\" (%d G)" % [idx_f, ("%.2f lb" % rw) if rw < 1.0 else ("%.1f lb" % rw), float(rf["length_in"]), int(rf["sell_gold"])]
+				rwl.add_theme_font_size_override("font_size", 11)
+				rwl.add_theme_color_override("font_color", Color(0.76, 0.92, 0.92))
+				fv.add_child(rwl)
+			_pack_inspector_box.add_child(fsc)
+
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pack_inspector_box.add_child(spacer)
+
+	var act_v := VBoxContainer.new()
+	act_v.add_theme_constant_override("separation", 6)
+	_pack_inspector_box.add_child(act_v)
+	if not is_trophy:
+		_populate_pack_item_actions(act_v, item_id, meta, true, false)
+
+func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subtab_override: String = "") -> void:
+	if not tab_override.is_empty():
+		_pack_active_tab = tab_override
+	elif not _window_panel.visible or _active_window_kind != "bag":
+		_pack_active_tab = "all"
+		_pack_search_text = ""
+	if not tool_subtab_override.is_empty():
+		_pack_tool_subtab = tool_subtab_override
+	_open_window("Explorer's Pack  —  %d Gold" % GameState.gold, "bag", silent)
+	if _window_scroll != null:
+		_window_scroll.scroll_vertical = 0
+
+	var collected := _collect_sorted_pack_entries(_pack_active_tab == "all")
+	var all_entries: Array = collected["entries"]
+	var cat_counts: Dictionary = collected["counts"]
+
+	# Top Strip: Bag Capacity + Live Search Bar + Pin Draggable Backpack Dock Button!
 	var bag_used := GameState.get_bag_used_slots()
 	var bag_max := GameState.bag_capacity
 	var bag_ratio := float(bag_used) / maxf(1.0, float(bag_max))
@@ -3849,21 +4515,56 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 	var cap_brd := Color(0.96, 0.38, 0.32) if bag_used >= bag_max else (Color(0.98, 0.78, 0.32) if bag_ratio >= 0.82 else Color(0.56, 0.46, 0.28))
 	var cap_bg := Color(0.26, 0.12, 0.10, 0.94) if bag_used >= bag_max else Color(0.16, 0.13, 0.10, 0.94)
 	var cap_sb := _make_panel_style(cap_bg, cap_brd, 8, 1)
-	cap_sb.content_margin_left = 10; cap_sb.content_margin_right = 10; cap_sb.content_margin_top = 6; cap_sb.content_margin_bottom = 6
+	cap_sb.content_margin_left = 10; cap_sb.content_margin_right = 8; cap_sb.content_margin_top = 5; cap_sb.content_margin_bottom = 5
 	cap_panel.add_theme_stylebox_override("panel", cap_sb)
 	_window_body.add_child(cap_panel)
+
 	var cap_h := HBoxContainer.new()
-	cap_h.add_theme_constant_override("separation", 10)
+	cap_h.add_theme_constant_override("separation", 8)
 	cap_panel.add_child(cap_h)
+
 	var cap_l := Label.new()
-	if GameState.tool_belt_capacity > 0:
-		cap_l.text = "%s: %d / %d Slots  •  Tool Belt: %d Slots" % [GameState.get_bag_tier_name(), bag_used, bag_max, GameState.tool_belt_capacity]
-	else:
-		cap_l.text = "%s: %d / %d Slots" % [GameState.get_bag_tier_name(), bag_used, bag_max]
+	cap_l.text = ("%s: %d / %d Slots  •  Belt: %d" % [GameState.get_bag_tier_name(), bag_used, bag_max, GameState.tool_belt_capacity]) if GameState.tool_belt_capacity > 0 else ("%s: %d / %d Slots" % [GameState.get_bag_tier_name(), bag_used, bag_max])
 	cap_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cap_l.add_theme_font_size_override("font_size", 12)
 	cap_l.add_theme_color_override("font_color", Color(1.0, 0.62, 0.56) if bag_used >= bag_max else (Color(1.0, 0.88, 0.44) if bag_ratio >= 0.82 else Color(0.94, 0.88, 0.74)))
 	cap_h.add_child(cap_l)
+
+	var search_ed := LineEdit.new()
+	search_ed.placeholder_text = "Search pack..."
+	search_ed.text = _pack_search_text
+	search_ed.custom_minimum_size = Vector2(170, 28)
+	search_ed.clear_button_enabled = true
+	search_ed.add_theme_font_size_override("font_size", 12)
+	var s_sb := _make_panel_style(Color(0.10, 0.08, 0.06, 0.96), Color(0.56, 0.46, 0.28), 6, 1)
+	s_sb.content_margin_left = 8; s_sb.content_margin_right = 6; s_sb.content_margin_top = 2; s_sb.content_margin_bottom = 2
+	search_ed.add_theme_stylebox_override("normal", s_sb)
+	search_ed.add_theme_stylebox_override("focus", _make_panel_style(Color(0.12, 0.09, 0.06, 0.98), Color(0.96, 0.80, 0.36), 6, 2))
+	var rebuild_grid_cb := [Callable()]
+	search_ed.text_changed.connect(func(nt: String):
+		_pack_search_text = nt
+		if (rebuild_grid_cb[0] as Callable).is_valid():
+			(rebuild_grid_cb[0] as Callable).call()
+	)
+	cap_h.add_child(search_ed)
+
+	var bp_on := GameState.backpack_dock_visible
+	var bp_btn := _make_btn(
+		"✓ Backpack Dock: ON" if bp_on else "Pin Backpack Dock",
+		Color(0.18, 0.42, 0.22) if bp_on else Color(0.24, 0.30, 0.44),
+		Color(0.68, 0.96, 0.64) if bp_on else Color(0.76, 0.84, 0.98)
+	)
+	bp_btn.custom_minimum_size = Vector2(158, 28)
+	bp_btn.add_theme_font_size_override("font_size", 11)
+	bp_btn.tooltip_text = "Show a compact draggable Backpack grid right on your main screen!"
+	bp_btn.pressed.connect(func():
+		AudioManager.confirm()
+		GameState.backpack_dock_visible = not GameState.backpack_dock_visible
+		GameState.save_game()
+		_refresh_backpack_dock()
+		open_pack_modal(_pack_active_tab, true)
+	)
+	cap_h.add_child(bp_btn)
 
 	# MMORPG Category Tab Bar
 	var tab_bar := HBoxContainer.new()
@@ -3891,39 +4592,25 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		var tbtn := Button.new()
 		tbtn.text = "%s (%d)" % [str(tdef["label"]), cnt]
 		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tbtn.custom_minimum_size = Vector2(0, 32)
+		tbtn.custom_minimum_size = Vector2(0, 30)
 		tbtn.add_theme_font_size_override("font_size", 11)
 		var bg := Color(0.50, 0.36, 0.14) if is_sel else Color(0.19, 0.15, 0.11)
 		var brd := Color(0.98, 0.82, 0.38) if is_sel else Color(0.46, 0.38, 0.26)
-		var txt := Color(1.0, 0.96, 0.80) if is_sel else Color(0.84, 0.78, 0.68)
-		tbtn.add_theme_color_override("font_color", txt)
+		tbtn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.80) if is_sel else Color(0.84, 0.78, 0.68))
 		tbtn.add_theme_color_override("font_hover_color", Color(1.0, 0.97, 0.86))
 		var sb_n := _make_panel_style(bg, brd, 7, 2 if is_sel else 1)
-		sb_n.content_margin_left = 4; sb_n.content_margin_right = 4; sb_n.content_margin_top = 4; sb_n.content_margin_bottom = 4
-		var sb_h := _make_panel_style(bg.lightened(0.10), Color(0.98, 0.84, 0.44), 7, 2)
-		sb_h.content_margin_left = 4; sb_h.content_margin_right = 4; sb_h.content_margin_top = 4; sb_h.content_margin_bottom = 4
-		var sb_p := _make_panel_style(bg.darkened(0.08), brd, 7, 2)
-		sb_p.content_margin_left = 4; sb_p.content_margin_right = 4; sb_p.content_margin_top = 4; sb_p.content_margin_bottom = 4
+		sb_n.content_margin_left = 3; sb_n.content_margin_right = 3; sb_n.content_margin_top = 3; sb_n.content_margin_bottom = 3
 		tbtn.add_theme_stylebox_override("normal", sb_n)
-		tbtn.add_theme_stylebox_override("hover", sb_h)
-		tbtn.add_theme_stylebox_override("pressed", sb_p)
+		tbtn.add_theme_stylebox_override("hover", _make_panel_style(bg.lightened(0.10), Color(0.98, 0.84, 0.44), 7, 2))
+		tbtn.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.08), brd, 7, 2))
 		tbtn.pressed.connect(func():
 			_pack_active_tab = tid
+			_pack_selected_key = ""
 			open_pack_modal(tid)
 		)
 		tab_bar.add_child(tbtn)
 
-	# Per-Skill Tool Sub-Tabs right inside Tools (All Tools + Rods + Axes + Sickles + Pickaxes + Hunting!)
-	var tool_sub_counts := {"all_tools": 0, "fishing_rod": 0, "woodcutting_axe": 0, "harvesting_sickle": 0, "mining_pickaxe": 0, "hunting_bow": 0}
-	for e in all_entries:
-		if str(e["cat"]) == "tools":
-			tool_sub_counts["all_tools"] = int(tool_sub_counts["all_tools"]) + 1
-			var tk := GameState.get_tool_kind_for_item(str(e["id"]))
-			if tk.is_empty() and str(e["meta"].get("kind", "")) in ["ammo", "trap"]:
-				tk = "hunting_bow"
-			if tool_sub_counts.has(tk):
-				tool_sub_counts[tk] = int(tool_sub_counts[tk]) + 1
-
+	# Books Tab keeps clean wide readable book cards!
 	if _pack_active_tab == "books":
 		if GameState.obtained_books.is_empty():
 			var eb := Label.new()
@@ -3937,10 +4624,12 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				var bdef: Dictionary = GameState.BOOKS_DB.get(bid, {})
 				if bdef.is_empty():
 					continue
+				if not _pack_search_text.strip_edges().is_empty() and not (_pack_search_text.strip_edges().to_lower() in str(bdef["title"]).to_lower()):
+					continue
 				var bcard := PanelContainer.new()
 				var bcol: Color = bdef.get("cover_col", Color(0.32, 0.24, 0.16))
 				var bsb := _make_panel_style(Color(0.20, 0.16, 0.12, 0.96), bcol.lightened(0.32), 10, 2)
-				bsb.content_margin_left = 12; bsb.content_margin_right = 12; bsb.content_margin_top = 10; bsb.content_margin_bottom = 10
+				bsb.content_margin_left = 12; bsb.content_margin_right = 12; bsb.content_margin_top = 8; bsb.content_margin_bottom = 8
 				bcard.add_theme_stylebox_override("panel", bsb)
 				_window_body.add_child(bcard)
 				var bh := HBoxContainer.new()
@@ -3951,7 +4640,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				bh.add_child(bv)
 				var bt := Label.new()
 				bt.text = "📖  %s" % str(bdef["title"])
-				bt.add_theme_font_size_override("font_size", 16)
+				bt.add_theme_font_size_override("font_size", 15)
 				bt.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
 				bv.add_child(bt)
 				var bs := Label.new()
@@ -3960,7 +4649,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				bs.add_theme_color_override("font_color", Color(0.82, 0.78, 0.68))
 				bv.add_child(bs)
 				var rbtn := _make_btn("Read Book", Color(0.34, 0.24, 0.12), Color(0.96, 0.80, 0.38))
-				rbtn.custom_minimum_size = Vector2(108, 36)
+				rbtn.custom_minimum_size = Vector2(104, 34)
 				var bid_cap: String = bid
 				rbtn.pressed.connect(func():
 					AudioManager.confirm()
@@ -3969,647 +4658,210 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				bh.add_child(rbtn)
 		return
 
+	# Tool Sub-Tabs right inside Tools
 	if _pack_active_tab == "tools":
+		var tool_sub_counts := {"all_tools": 0, "fishing_rod": 0, "woodcutting_axe": 0, "harvesting_sickle": 0, "mining_pickaxe": 0, "hunting_bow": 0}
+		for e in all_entries:
+			if str(e["cat"]) == "tools":
+				tool_sub_counts["all_tools"] = int(tool_sub_counts["all_tools"]) + 1
+				var tk := GameState.get_tool_kind_for_item(str(e["id"]))
+				if tk.is_empty() and str(e["meta"].get("kind", "")) in ["ammo", "trap"]:
+					tk = "hunting_bow"
+				if tool_sub_counts.has(tk):
+					tool_sub_counts[tk] = int(tool_sub_counts[tk]) + 1
 		var sub_bar := HBoxContainer.new()
 		sub_bar.add_theme_constant_override("separation", 4)
 		_window_body.add_child(sub_bar)
-
-		var sub_tabs: Array[Dictionary] = [
-			{"id": "all_tools",         "label": "All Tools",     "bg": Color(0.42, 0.32, 0.14), "brd": Color(0.96, 0.80, 0.38)},
-			{"id": "fishing_rod",       "label": "Rods",          "bg": Color(0.14, 0.34, 0.50), "brd": Color(0.46, 0.84, 0.98)},
-			{"id": "woodcutting_axe",   "label": "Axes",          "bg": Color(0.38, 0.24, 0.12), "brd": Color(0.92, 0.66, 0.34)},
-			{"id": "harvesting_sickle", "label": "Sickles",       "bg": Color(0.14, 0.36, 0.24), "brd": Color(0.46, 0.90, 0.56)},
-			{"id": "mining_pickaxe",    "label": "Pickaxes",      "bg": Color(0.24, 0.28, 0.38), "brd": Color(0.76, 0.84, 0.96)},
-			{"id": "hunting_bow",       "label": "Hunting",       "bg": Color(0.40, 0.28, 0.14), "brd": Color(0.96, 0.74, 0.38)},
-		]
-		for stdef in sub_tabs:
+		for stdef in [
+			{"id": "all_tools",         "label": "All Tools", "bg": Color(0.42, 0.32, 0.14), "brd": Color(0.96, 0.80, 0.38)},
+			{"id": "fishing_rod",       "label": "Rods",      "bg": Color(0.14, 0.34, 0.50), "brd": Color(0.46, 0.84, 0.98)},
+			{"id": "woodcutting_axe",   "label": "Axes",      "bg": Color(0.38, 0.24, 0.12), "brd": Color(0.92, 0.66, 0.34)},
+			{"id": "harvesting_sickle", "label": "Sickles",   "bg": Color(0.14, 0.36, 0.24), "brd": Color(0.46, 0.90, 0.56)},
+			{"id": "mining_pickaxe",    "label": "Pickaxes",  "bg": Color(0.24, 0.28, 0.38), "brd": Color(0.76, 0.84, 0.96)},
+			{"id": "hunting_bow",       "label": "Hunting",   "bg": Color(0.40, 0.28, 0.14), "brd": Color(0.96, 0.74, 0.38)},
+		]:
 			var stid: String = str(stdef["id"])
-			var scnt: int = int(tool_sub_counts.get(stid, 0))
 			var s_sel := (_pack_tool_subtab == stid)
 			var sbtn := Button.new()
-			sbtn.text = "%s (%d)" % [str(stdef["label"]), scnt]
+			sbtn.text = "%s (%d)" % [str(stdef["label"]), int(tool_sub_counts.get(stid, 0))]
 			sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			sbtn.custom_minimum_size = Vector2(0, 30)
-			sbtn.add_theme_font_size_override("font_size", 12)
+			sbtn.custom_minimum_size = Vector2(0, 26)
+			sbtn.add_theme_font_size_override("font_size", 11)
 			var sbg: Color = stdef["bg"] if s_sel else Color(0.16, 0.13, 0.10)
 			var sbrd: Color = stdef["brd"] if s_sel else Color(0.40, 0.34, 0.25)
-			var stxt: Color = Color(1.0, 0.97, 0.86) if s_sel else Color(0.80, 0.76, 0.68)
-			sbtn.add_theme_color_override("font_color", stxt)
-			sbtn.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.88))
-			sbtn.add_theme_stylebox_override("normal", _make_panel_style(sbg, sbrd, 7, 2 if s_sel else 1))
-			sbtn.add_theme_stylebox_override("hover", _make_panel_style(sbg.lightened(0.12), sbrd, 7, 2))
-			sbtn.add_theme_stylebox_override("pressed", _make_panel_style(sbg.darkened(0.08), sbrd, 7, 2))
+			sbtn.add_theme_color_override("font_color", Color(1.0, 0.97, 0.86) if s_sel else Color(0.80, 0.76, 0.68))
+			sbtn.add_theme_stylebox_override("normal", _make_panel_style(sbg, sbrd, 6, 2 if s_sel else 1))
+			sbtn.add_theme_stylebox_override("hover", _make_panel_style(sbg.lightened(0.12), sbrd, 6, 2))
 			var stid_cap := stid
 			sbtn.pressed.connect(func():
 				_pack_tool_subtab = stid_cap
+				_pack_selected_key = ""
 				open_pack_modal("tools", false, stid_cap)
 			)
 			sub_bar.add_child(sbtn)
 
-	# Filter entries for active tab (and active Tool skill sub-tab!)
-	var filtered: Array[Dictionary] = []
-	for e in all_entries:
-		if _pack_active_tab == "all":
-			filtered.append(e)
-		elif str(e["cat"]) == _pack_active_tab:
-			if _pack_active_tab == "tools" and _pack_tool_subtab != "all_tools":
-				var ftk := GameState.get_tool_kind_for_item(str(e["id"]))
-				if ftk.is_empty() and str(e["meta"].get("kind", "")) in ["ammo", "trap"]:
-					ftk = "hunting_bow"
-				if ftk == _pack_tool_subtab:
-					filtered.append(e)
-			else:
-				filtered.append(e)
+	# 2-Pane Split Layout: Compact Adaptive Icon Tile Grid (Left) + Pinned Live Inspector Card (Right)!
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 10)
+	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_window_body.add_child(split)
 
-	if filtered.is_empty():
-		var empty_card := PanelContainer.new()
-		empty_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.18, 0.14, 0.11), Color(0.48, 0.38, 0.24), 10, 1))
-		_window_body.add_child(empty_card)
-		var l := Label.new()
-		match _pack_active_tab:
-			"tools":
-				l.text = "No tools in your pack yet. Speak with Angler Barnaby, Carpenter Rowan, or Herbalist Bram!"
-			"ores":
-				l.text = "No mined ores or uncut gems yet. Equip a Mining Pickaxe from Tools or Tool Belt [4] and click an ore vein rock!"
-			"harvest":
-				l.text = "No harvested produce in your pack yet. Equip a Forager's Sickle from Tools and click any fruit tree, berry bush, mushroom patch, or herb cluster!"
-			"timber":
-				l.text = "No cut timber in your pack yet. Equip a Woodcutting Axe from Tools and click any tree to chop!"
-			"supplies":
-				l.text = "No supplies right now. Visit the Sunmeadow Outfitter or Bakery to stock up on Tonics and Prisms."
-			"bait":
-				l.text = "No fishing bait or lures in your pack. Buy River Worms, Honeyed Grubs, or Shimmer Lures at the Tackle Shop!"
-			"loot":
-				l.text = "No fish or gathered materials yet. Cast your rod along Sunmeadow River to reel in your first catch!"
-			"key":
-				l.text = "No quest items right now."
-			_:
-				l.text = "Your explorer's pack is empty."
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 14)
-		l.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68))
-		empty_card.add_child(l)
-		return
+	var grid_frame := PanelContainer.new()
+	grid_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid_frame.size_flags_stretch_ratio = 1.75
+	var gfsb := _make_panel_style(Color(0.10, 0.08, 0.06, 0.94), Color(0.52, 0.42, 0.24), 10, 1)
+	gfsb.content_margin_left = 8; gfsb.content_margin_right = 8; gfsb.content_margin_top = 8; gfsb.content_margin_bottom = 8
+	grid_frame.add_theme_stylebox_override("panel", gfsb)
+	split.add_child(grid_frame)
 
-	var best_rod: Dictionary = GameState.get_best_fishing_rod()
-	var best_rod_id: String = str(best_rod.get("id", ""))
+	var grid_scroll := ScrollContainer.new()
+	grid_scroll.custom_minimum_size = Vector2(0, 326 if _pack_active_tab == "tools" else 356)
+	grid_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	grid_frame.add_child(grid_scroll)
 
-	# 1. Protected ★ Trophy Fish Showcase (in Fish & Loot tab — keeps All tab strictly newest-first!)
-	if _pack_active_tab == "loot":
-		var trophies := GameState.get_all_trophy_fish()
-		if not trophies.is_empty():
-			var t_hdr := Label.new()
-			t_hdr.text = "★ PROTECTED TROPHY CATCHES (%d) — Kept separate from regular fish!" % trophies.size()
-			t_hdr.add_theme_font_size_override("font_size", 13)
-			t_hdr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36))
-			_window_body.add_child(t_hdr)
-			for tf in trophies:
-				var tsp_id: String = str(tf["species_id"])
-				var twt := float(tf["weight_lb"])
-				var tlen := float(tf["length_in"])
-				var tgold := int(tf["sell_gold"])
-				var twt_str := ("%.2f lb" % twt) if twt < 1.0 else ("%.1f lb" % twt)
-				var tcard := PanelContainer.new()
-				tcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.24, 0.19, 0.09, 0.96), Color(1.0, 0.84, 0.28), 9, 2))
-				_window_body.add_child(tcard)
-				var trow := HBoxContainer.new()
-				trow.add_theme_constant_override("separation", 12)
-				tcard.add_child(trow)
+	var win_w_now := _window_panel.offset_right - _window_panel.offset_left
+	var grid := GridContainer.new()
+	grid.columns = 7 if win_w_now >= 860.0 else (6 if win_w_now >= 740.0 else (5 if win_w_now >= 640.0 else 4))
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	grid_scroll.add_child(grid)
 
-				var t_icf := PanelContainer.new()
-				t_icf.custom_minimum_size = Vector2(48, 48)
-				t_icf.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.11, 0.06), Color(1.0, 0.84, 0.30), 8, 1))
-				trow.add_child(t_icf)
-				var t_ic := TextureRect.new()
-				t_ic.custom_minimum_size = Vector2(38, 38)
-				t_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				t_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				t_ic.texture = GameState.get_item_icon(tsp_id)
-				t_icf.add_child(t_ic)
+	var insp_frame := PanelContainer.new()
+	insp_frame.custom_minimum_size = Vector2(268, 326 if _pack_active_tab == "tools" else 356)
+	var isb := _make_panel_style(Color(0.16, 0.12, 0.09, 0.98), Color(0.78, 0.62, 0.30), 10, 2)
+	isb.content_margin_left = 10; isb.content_margin_right = 10; isb.content_margin_top = 10; isb.content_margin_bottom = 10
+	insp_frame.add_theme_stylebox_override("panel", isb)
+	split.add_child(insp_frame)
 
-				var tinfo := VBoxContainer.new()
-				tinfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				tinfo.add_theme_constant_override("separation", 3)
-				trow.add_child(tinfo)
+	_pack_inspector_box = VBoxContainer.new()
+	_pack_inspector_box.add_theme_constant_override("separation", 6)
+	insp_frame.add_child(_pack_inspector_box)
 
-				var ttitle := Label.new()
-				ttitle.text = "★ TROPHY %s   •   %s  •  %.1f\"   (Value: %d G)" % [str(tf["name"]), twt_str, tlen, tgold]
-				ttitle.add_theme_font_size_override("font_size", 14)
-				ttitle.add_theme_color_override("font_color", Color(1.0, 0.94, 0.62))
-				tinfo.add_child(ttitle)
-
-				var tsub := Label.new()
-				tsub.text = "Prized lunker catch — protected from 'Sell All Regular Fish'. Sell individually at any merchant if desired."
-				tsub.autowrap_mode = TextServer.AUTOWRAP_WORD
-				tsub.add_theme_font_size_override("font_size", 11)
-				tsub.add_theme_color_override("font_color", Color(0.92, 0.84, 0.62))
-				tinfo.add_child(tsub)
-
-				var prot_pill := PanelContainer.new()
-				prot_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				prot_pill.add_theme_stylebox_override("panel", _make_panel_style(Color(0.36, 0.28, 0.08), Color(1.0, 0.86, 0.36), 6, 1))
-				var plbl := Label.new()
-				plbl.text = " ★ KEPT "
-				plbl.add_theme_font_size_override("font_size", 11)
-				plbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.72))
-				prot_pill.add_child(plbl)
-				trow.add_child(prot_pill)
-
-	for e in filtered:
-		var item_id: String = str(e["id"])
-		var qty: int = int(e["qty"])
-		var meta: Dictionary = e["meta"]
-		var cat: String = str(e["cat"])
-		var cmeta: Dictionary = _pack_category_meta(cat)
-		var kind: String = str(meta["kind"])
-
-		# Smart Species Stack for Fish (in All tab also show Trophy fish so nothing counted in All is hidden!)
-		if kind == "fish":
-			if _pack_active_tab == "all":
-				var sp_trophies := GameState.get_fish_by_species(item_id, true, false)
-				for tf in sp_trophies:
-					var twt := float(tf["weight_lb"])
-					var tlen := float(tf["length_in"])
-					var tgold := int(tf["sell_gold"])
-					var twt_str := ("%.2f lb" % twt) if twt < 1.0 else ("%.1f lb" % twt)
-					var tcard := PanelContainer.new()
-					tcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.24, 0.19, 0.09, 0.96), Color(1.0, 0.84, 0.28), 9, 2))
-					_window_body.add_child(tcard)
-					var trow := HBoxContainer.new()
-					trow.add_theme_constant_override("separation", 12)
-					tcard.add_child(trow)
-					var t_icf := PanelContainer.new()
-					t_icf.custom_minimum_size = Vector2(48, 48)
-					t_icf.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.11, 0.06), Color(1.0, 0.84, 0.30), 8, 1))
-					trow.add_child(t_icf)
-					var t_ic := TextureRect.new()
-					t_ic.custom_minimum_size = Vector2(38, 38)
-					t_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-					t_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-					t_ic.texture = GameState.get_item_icon(item_id)
-					t_icf.add_child(t_ic)
-					var tinfo := VBoxContainer.new()
-					tinfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-					tinfo.add_theme_constant_override("separation", 3)
-					trow.add_child(tinfo)
-					var ttitle := Label.new()
-					ttitle.text = "★ TROPHY %s   •   %s  •  %.1f\"   (Value: %d G)" % [str(tf["name"]), twt_str, tlen, tgold]
-					ttitle.add_theme_font_size_override("font_size", 14)
-					ttitle.add_theme_color_override("font_color", Color(1.0, 0.94, 0.62))
-					tinfo.add_child(ttitle)
-					var tsub := Label.new()
-					tsub.text = "Protected Trophy catch — kept safe from 'Sell All Regular Fish'."
-					tsub.add_theme_font_size_override("font_size", 11)
-					tsub.add_theme_color_override("font_color", Color(0.92, 0.84, 0.62))
-					tinfo.add_child(tsub)
-			var regs := GameState.get_fish_by_species(item_id, false, true)
-			if regs.is_empty():
+	var do_populate_grid := func() -> void:
+		for ch in grid.get_children():
+			ch.queue_free()
+		var q_filter := _pack_search_text.strip_edges().to_lower()
+		var slots: Array[Dictionary] = []
+		for e in all_entries:
+			var item_id: String = str(e["id"])
+			var meta: Dictionary = e["meta"]
+			var cat: String = str(e["cat"])
+			if _pack_active_tab != "all" and cat != _pack_active_tab:
 				continue
-			var min_w := float(regs[regs.size() - 1]["weight_lb"])
-			var max_w := float(regs[0]["weight_lb"])
-			var total_g := 0
-			for rf in regs:
-				total_g += int(rf["sell_gold"])
-			var rec: Dictionary = GameState.fish_records.get(item_id, {})
-			var pb_lb := float(rec.get("max_lb", max_w))
-			var pb_in := float(rec.get("max_in", float(regs[0]["length_in"])))
-			var pb_str := ("%.2f lb" % pb_lb) if pb_lb < 1.0 else ("%.1f lb" % pb_lb)
-			var range_str := ""
-			if regs.size() == 1:
-				var w1 := ("%.2f lb" % max_w) if max_w < 1.0 else ("%.1f lb" % max_w)
-				range_str = "Size: %s (%.1f\")" % [w1, float(regs[0]["length_in"])]
+			if _pack_active_tab == "tools" and _pack_tool_subtab != "all_tools":
+				var ftk := GameState.get_tool_kind_for_item(item_id)
+				if ftk.is_empty() and str(meta.get("kind", "")) in ["ammo", "trap"]:
+					ftk = "hunting_bow"
+				if ftk != _pack_tool_subtab:
+					continue
+			if not q_filter.is_empty() and not (q_filter in str(meta["name"]).to_lower() or q_filter in str(meta.get("desc", "")).to_lower()):
+				continue
+			if str(meta.get("kind", "")) == "fish":
+				var sp_trophies := GameState.get_fish_by_species(item_id, true, false)
+				var ti := 0
+				for tf in sp_trophies:
+					ti += 1
+					slots.append({
+						"key": "trophy_%s_%d" % [item_id, ti],
+						"id": item_id, "qty": 1, "meta": meta, "cat": cat,
+						"is_trophy": true,
+						"trophy_lb": float(tf["weight_lb"]),
+						"trophy_in": float(tf["length_in"]),
+						"trophy_gold": int(tf["sell_gold"]),
+					})
+				var regs := GameState.get_fish_by_species(item_id, false, true)
+				if not regs.is_empty():
+					var tot_g := 0
+					for rf in regs:
+						tot_g += int(rf["sell_gold"])
+					slots.append({
+						"key": "fish_" + item_id,
+						"id": item_id, "qty": regs.size(), "meta": meta, "cat": cat,
+						"is_trophy": false, "fish_regs": regs, "fish_total_gold": tot_g,
+					})
 			else:
-				var w_lo := ("%.2f" % min_w) if min_w < 1.0 else ("%.1f" % min_w)
-				var w_hi := ("%.2f lb" % max_w) if max_w < 1.0 else ("%.1f lb" % max_w)
-				range_str = "Sizes: %s – %s" % [w_lo, w_hi]
-
-			var fcard := PanelContainer.new()
-			fcard.add_theme_stylebox_override("panel", _make_panel_style(Color(0.18, 0.22, 0.24), Color(0.46, 0.78, 0.84), 8, 1))
-			_window_body.add_child(fcard)
-			var fvbox := VBoxContainer.new()
-			fvbox.add_theme_constant_override("separation", 6)
-			fcard.add_child(fvbox)
-
-			var frow := HBoxContainer.new()
-			frow.add_theme_constant_override("separation", 12)
-			fvbox.add_child(frow)
-
-			var fic_frame := PanelContainer.new()
-			fic_frame.custom_minimum_size = Vector2(48, 48)
-			fic_frame.add_theme_stylebox_override("panel", _make_panel_style(Color(0.10, 0.14, 0.17), Color(0.48, 0.84, 0.84), 8, 1))
-			frow.add_child(fic_frame)
-			var fic := TextureRect.new()
-			fic.custom_minimum_size = Vector2(38, 38)
-			fic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			fic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			fic.texture = GameState.get_item_icon(item_id)
-			fic_frame.add_child(fic)
-
-			var finfo := VBoxContainer.new()
-			finfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			finfo.add_theme_constant_override("separation", 3)
-			frow.add_child(finfo)
-
-			var ft_row := HBoxContainer.new()
-			ft_row.add_theme_constant_override("separation", 8)
-			finfo.add_child(ft_row)
-			var fbadge := PanelContainer.new()
-			fbadge.add_theme_stylebox_override("panel", _make_panel_style(cmeta["bg"], cmeta["border"], 5, 1))
-			var fblbl := Label.new()
-			fblbl.text = " FISH "
-			fblbl.add_theme_font_size_override("font_size", 10)
-			fblbl.add_theme_color_override("font_color", cmeta["text"])
-			fbadge.add_child(fblbl)
-			ft_row.add_child(fbadge)
-
-			var fl1 := Label.new()
-			fl1.text = "%s  x%d   (Exact Value: %d G)" % [meta["name"], regs.size(), total_g]
-			fl1.add_theme_font_size_override("font_size", 15)
-			fl1.add_theme_color_override("font_color", Color(0.92, 0.98, 1.0))
-			ft_row.add_child(fl1)
-
-			var fl2 := Label.new()
-			fl2.text = "%s   •   Personal Best: %s (%.1f\")" % [range_str, pb_str, pb_in]
-			fl2.add_theme_font_size_override("font_size", 12)
-			fl2.add_theme_color_override("font_color", Color(0.76, 0.90, 0.88))
-			finfo.add_child(fl2)
-
-			var is_exp := bool(_expanded_fish_species.get(item_id, false))
-			var fish_cap: String = item_id
-			var exp_btn := _make_btn("Hide Sizes" if is_exp else "Sizes (%d)" % regs.size(), Color(0.18, 0.34, 0.44))
-			exp_btn.custom_minimum_size = Vector2(96, 30)
-			exp_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			exp_btn.pressed.connect(func():
-				_expanded_fish_species[fish_cap] = not bool(_expanded_fish_species.get(fish_cap, false))
-				open_pack_modal(_pack_active_tab)
-			)
-			frow.add_child(exp_btn)
-
-			if is_exp:
-				var list_box := PanelContainer.new()
-				list_box.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.15, 0.18, 0.95), Color(0.34, 0.56, 0.64), 6, 1))
-				fvbox.add_child(list_box)
-				var lv := VBoxContainer.new()
-				lv.add_theme_constant_override("separation", 3)
-				list_box.add_child(lv)
-				var idx_n := 0
-				for rf in regs:
-					idx_n += 1
-					var rw := float(rf["weight_lb"])
-					var rw_s := ("%.2f lb" % rw) if rw < 1.0 else ("%.1f lb" % rw)
-					var rl := Label.new()
-					rl.text = "  #%d   •   %s   •   %.1f\"   —   %d Gold" % [idx_n, rw_s, float(rf["length_in"]), int(rf["sell_gold"])]
-					rl.add_theme_font_size_override("font_size", 12)
-					rl.add_theme_color_override("font_color", Color(0.86, 0.94, 0.96))
-					lv.add_child(rl)
-			continue
-
-		var card := PanelContainer.new()
-		var card_brd: Color = Color(0.92, 0.76, 0.36) if kind == "tool" else Color(0.65, 0.52, 0.30)
-		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.18, 0.14), card_brd, 8, 2 if kind == "tool" else 1))
-		_window_body.add_child(card)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		card.add_child(row)
-
-		var icon_frame := PanelContainer.new()
-		icon_frame.custom_minimum_size = Vector2(48, 48)
-		icon_frame.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.11, 0.08), cmeta["border"], 8, 1))
-		row.add_child(icon_frame)
-
-		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(36, 36)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture = GameState.get_item_icon(item_id)
-		icon_frame.add_child(icon)
-
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_theme_constant_override("separation", 3)
-		row.add_child(info)
-
-		var title_row := HBoxContainer.new()
-		title_row.add_theme_constant_override("separation", 8)
-		info.add_child(title_row)
-
-		var badge_panel := PanelContainer.new()
-		badge_panel.add_theme_stylebox_override("panel", _make_panel_style(cmeta["bg"], cmeta["border"], 5, 1))
-		var badge_lbl := Label.new()
-		badge_lbl.text = " %s " % str(cmeta["label"])
-		badge_lbl.add_theme_font_size_override("font_size", 10)
-		badge_lbl.add_theme_color_override("font_color", cmeta["text"])
-		badge_panel.add_child(badge_lbl)
-		title_row.add_child(badge_panel)
-
-		var l1 := Label.new()
-		var sell_val: int = int(meta.get("sell", 0))
-		if bool(meta.get("unique_tool", false)):
-			l1.text = "%s" % meta["name"]
-		elif sell_val > 0:
-			l1.text = "%s  x%d   (Sell: %d G)" % [meta["name"], qty, sell_val]
-		else:
-			l1.text = "%s  x%d" % [meta["name"], qty]
-		l1.add_theme_font_size_override("font_size", 15)
-		l1.add_theme_color_override("font_color", Color(1.0, 0.92, 0.64))
-		title_row.add_child(l1)
-
-		var l2 := Label.new()
-		l2.text = str(meta["desc"])
-		l2.autowrap_mode = TextServer.AUTOWRAP_WORD
-		l2.add_theme_font_size_override("font_size", 12)
-		l2.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
-		info.add_child(l2)
-
-		if kind == "tool":
-			var tool_cap: String = item_id
-			var tool_name: String = str(meta["name"])
-			var tool_kind_s := GameState.get_tool_kind_for_item(item_id)
-			var tool_is_axe := (tool_kind_s == "woodcutting_axe")
-			var tool_is_sickle := (tool_kind_s == "harvesting_sickle")
-			var tool_is_pick := (tool_kind_s == "mining_pickaxe")
-			var is_equipped_tool := (GameState.active_tool_id == item_id)
-			var is_on_belt := GameState.is_tool_on_belt(item_id)
-			var tool_chk := GameState.can_use_tool(item_id)
-			var tool_locked := not bool(tool_chk.get("ok", true))
-			var btn_col := VBoxContainer.new()
-			btn_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			btn_col.add_theme_constant_override("separation", 4)
-			row.add_child(btn_col)
-
-			var btn_label := "Equipped (Stow)" if is_equipped_tool else (("%s Lv.%d" % [str(tool_chk["skill"]), int(tool_chk["req_lvl"])]) if tool_locked else "Equip Tool")
-			var btn_bg := Color(0.20, 0.44, 0.24) if is_equipped_tool else (Color(0.32, 0.22, 0.20) if tool_locked else Color(0.46, 0.34, 0.14))
-			var tool_btn := _make_btn(btn_label, btn_bg)
-			tool_btn.custom_minimum_size = Vector2(126, 28)
-			tool_btn.add_theme_font_size_override("font_size", 12)
-			tool_btn.disabled = tool_locked
-			tool_btn.pressed.connect(func():
-				GameState.toggle_active_tool(tool_cap)
-				AudioManager.confirm()
-				open_pack_modal(_pack_active_tab, true)
-			)
-			btn_col.add_child(tool_btn)
-
-			if GameState.tool_belt_capacity > 0:
-				var belt_lbl := "★ On Belt" if is_on_belt else "+ Tool Belt"
-				var belt_bg := Color(0.18, 0.38, 0.30) if is_on_belt else (Color(0.26, 0.20, 0.18) if tool_locked else Color(0.22, 0.26, 0.36))
-				var belt_brd := Color(0.98, 0.84, 0.38) if is_on_belt else Color(0.56, 0.68, 0.84)
-				var belt_btn := _make_btn(belt_lbl, belt_bg, belt_brd)
-				belt_btn.custom_minimum_size = Vector2(126, 26)
-				belt_btn.add_theme_font_size_override("font_size", 11)
-				belt_btn.disabled = tool_locked
-				belt_btn.pressed.connect(func():
-					AudioManager.confirm()
-					if GameState.is_tool_on_belt(tool_cap):
-						GameState.unassign_tool_from_belt(tool_cap)
-					else:
-						GameState.assign_tool_to_belt(tool_cap)
-					open_pack_modal(_pack_active_tab, true)
-				)
-				btn_col.add_child(belt_btn)
-		elif kind == "log":
-			var log_cap: String = item_id
-			var fuel_meta: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(log_cap, {})
-			var req_kindling := int(fuel_meta.get("min_level", 1))
-			var kindling_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
-			var can_light := (not fuel_meta.is_empty()) and kindling_lvl >= req_kindling
-			var fire_lbl := "Light Fire" if can_light else ("Kindling Lv.%d" % req_kindling)
-			var fire_bg := Color(0.62, 0.28, 0.10) if can_light else Color(0.28, 0.22, 0.18)
-			var fire_btn := _make_btn(fire_lbl, fire_bg, Color(1.0, 0.72, 0.32) if can_light else Color(0.55, 0.45, 0.35))
-			fire_btn.custom_minimum_size = Vector2(118, 32)
-			fire_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			fire_btn.disabled = not can_light
-			fire_btn.tooltip_text = "Light a campfire on dry ground (+%d Kindling XP, %ds burn) to cook meals or stoke logs!" % [int(fuel_meta.get("light_xp", 22)), int(round(float(fuel_meta.get("burn_s", 90.0)) * GameState.get_kindling_burn_mult()))]
-			fire_btn.pressed.connect(func():
-				AudioManager.confirm()
-				close_all_modals(true)
-				light_fire_requested.emit(log_cap)
-			)
-			row.add_child(fire_btn)
-		elif kind == "ammo":
-			var ar_cap: String = item_id
-			var is_loaded := (GameState.active_arrow_id == ar_cap)
-			var ar_chk := GameState.can_use_tool(ar_cap)
-			var ar_ok := bool(ar_chk.get("ok", true))
-			var ar_btn := _make_btn("★ In Quiver" if is_loaded else ("Hunting Lv.%d" % int(ar_chk.get("req_lvl", 1)) if not ar_ok else "Load Quiver"), Color(0.22, 0.44, 0.24) if is_loaded else (Color(0.30, 0.22, 0.18) if not ar_ok else Color(0.48, 0.32, 0.14)))
-			ar_btn.custom_minimum_size = Vector2(118, 30)
-			ar_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			ar_btn.disabled = (not ar_ok) or is_loaded
-			ar_btn.pressed.connect(func():
-				if GameState.set_active_arrow(ar_cap):
-					AudioManager.confirm()
-					show_toast("Loaded %s into your quiver!" % str(GameState.ITEMS_DB.get(ar_cap, {}).get("name", ar_cap)))
-					open_pack_modal(_pack_active_tab, true)
-			)
-			row.add_child(ar_btn)
-		elif kind == "trap":
-			var tr_cap: String = item_id
-			var tr_chk := GameState.can_use_tool(tr_cap)
-			var tr_ok := bool(tr_chk.get("ok", true))
-			var tr_btn := _make_btn("Set & Bait Trap" if tr_ok else ("Hunting Lv.%d" % int(tr_chk.get("req_lvl", 8))), Color(0.36, 0.44, 0.18) if tr_ok else Color(0.30, 0.22, 0.18), Color(0.96, 0.80, 0.38))
-			tr_btn.custom_minimum_size = Vector2(126, 30)
-			tr_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			tr_btn.disabled = not tr_ok
-			tr_btn.pressed.connect(func():
-				AudioManager.confirm()
-				open_trap_bait_modal(tr_cap)
-			)
-			row.add_child(tr_btn)
-		elif kind == "firestriker":
-			var fs_cap: String = item_id
-			var is_act_fs := (GameState.get_active_firestriker_id() == item_id)
-			var fs_btn := _make_btn("Active Igniter" if is_act_fs else "Use Igniter", Color(0.22, 0.48, 0.24) if is_act_fs else Color(0.56, 0.30, 0.10), Color(1.0, 0.82, 0.36))
-			fs_btn.custom_minimum_size = Vector2(110, 32)
-			fs_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			fs_btn.pressed.connect(func():
-				var fres := GameState.set_active_firestriker(fs_cap)
-				AudioManager.confirm()
-				show_toast(str(fres.get("msg", "")))
-				open_pack_modal(_pack_active_tab, true)
-			)
-			row.add_child(fs_btn)
-		elif kind == "xp_crystal":
-			var xp_cap: String = item_id
-			var xp_btn := _make_btn("Channel XP", Color(0.18, 0.42, 0.58), Color(0.56, 0.94, 1.0))
-			xp_btn.custom_minimum_size = Vector2(104, 32)
-			xp_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			var do_xp := func(target_idx: int):
-				var xres := GameState.use_xp_crystal_on_wildkin(xp_cap, target_idx)
-				if bool(xres.get("ok", false)):
-					if bool((xres.get("xp_res", {}) as Dictionary).get("leveled", false)):
-						AudioManager.level_up()
-					else:
-						AudioManager.pickup()
-					show_toast(str(xres["msg"]))
-					open_pack_modal(_pack_active_tab, true)
-				else:
+				slots.append({
+					"key": item_id, "id": item_id, "qty": int(e["qty"]), "meta": meta, "cat": cat, "is_trophy": false,
+				})
+		if slots.is_empty():
+			_populate_pack_inspector({})
+			var nl := Label.new()
+			nl.text = ("No items match \"%s\"." % _pack_search_text.strip_edges()) if not q_filter.is_empty() else "No items in this category yet."
+			nl.add_theme_font_size_override("font_size", 13)
+			nl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68))
+			grid.add_child(nl)
+			return
+		var sel_slot: Dictionary = slots[0]
+		var found_sel := false
+		for s in slots:
+			if str(s["key"]) == _pack_selected_key:
+				sel_slot = s
+				found_sel = true
+				break
+		if not found_sel:
+			_pack_selected_key = str(sel_slot["key"])
+		var tile_nodes: Dictionary = {}
+		for s in slots:
+			var skey: String = str(s["key"])
+			var s_cap: Dictionary = s
+			var tile := _make_pack_slot_tile(
+				s, 64, skey == _pack_selected_key,
+				func():
+					_pack_selected_key = skey
 					AudioManager.blip()
-					show_toast(str(xres["msg"]))
-			xp_btn.pressed.connect(func():
-				if GameState.party.size() > 1:
-					_open_wildkin_target_picker("Channel %s into which Wildkin?" % str(meta["name"]), "Channel", do_xp, false, true)
-				else:
-					do_xp.call(0)
+					for tk in tile_nodes.keys():
+						var tn: PanelContainer = tile_nodes[tk]["node"]
+						var td: Dictionary = tile_nodes[tk]["slot"]
+						var is_sel_now := (str(tk) == _pack_selected_key)
+						var cm_t := _pack_category_meta(str(td["cat"]))
+						var bd_t := _get_pack_item_badge(str(td["id"]), td["meta"], bool(td.get("is_trophy", false)))
+						var b_brd: Color = bd_t["border"] if not bd_t.is_empty() else (cm_t["border"] as Color).lerp(Color(0.58, 0.48, 0.32), 0.38)
+						var nsb := _make_panel_style(
+							Color(0.28, 0.22, 0.12, 0.98) if is_sel_now else (Color(0.22, 0.18, 0.10, 0.96) if bool(td.get("is_trophy", false)) else Color(0.15, 0.12, 0.09, 0.96)),
+							Color(1.0, 0.88, 0.36) if is_sel_now else b_brd,
+							8, 2 if (is_sel_now or bool(td.get("is_trophy", false)) or not bd_t.is_empty()) else 1
+						)
+						nsb.content_margin_left = 2; nsb.content_margin_right = 2; nsb.content_margin_top = 2; nsb.content_margin_bottom = 2
+						tn.add_theme_stylebox_override("panel", nsb)
+					_populate_pack_inspector(s_cap),
+				func():
+					_pack_selected_key = skey
+					if not bool(s_cap.get("is_trophy", false)):
+						_trigger_pack_item_primary_action(str(s_cap["id"]), s_cap["meta"], true)
 			)
-			row.add_child(xp_btn)
-		elif kind == "alembic_kit":
-			var ab_btn := _make_btn("Brew Potions", Color(0.38, 0.20, 0.54), Color(0.86, 0.64, 1.0))
-			ab_btn.custom_minimum_size = Vector2(112, 32)
-			ab_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			ab_btn.pressed.connect(func():
-				AudioManager.confirm()
-				open_alchemy_modal(false)
-			)
-			row.add_child(ab_btn)
-		elif kind == "potion" and bool(meta.get("alchemy_potion", false)):
-			var pot_cap: String = item_id
-			var is_ov_buff := not str(meta.get("alchemy_buff", "")).is_empty()
-			var is_combat_p := meta.has("battle_stat_boost") or float(meta.get("battle_bond_bonus", 0.0)) > 0.0
-			var pot_lbl := "Battle Only" if is_combat_p else ("Drink Buff" if is_ov_buff else ("Revive" if float(meta.get("revive_pct", 0.0)) > 0.0 else "Use Remedy"))
-			var pot_btn := _make_btn(pot_lbl, Color(0.24, 0.20, 0.30) if is_combat_p else Color(0.38, 0.20, 0.54), Color(0.84, 0.64, 1.0))
-			pot_btn.custom_minimum_size = Vector2(104, 32)
-			pot_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			var do_pot := func(target_idx: int):
-				var pres := GameState.use_alchemy_potion_overworld(pot_cap, target_idx)
-				if bool(pres.get("ok", false)):
-					AudioManager.heal()
-					show_toast(str(pres["msg"]))
-					_refresh_food_buff_pill()
-					open_pack_modal(_pack_active_tab, true)
-				else:
-					AudioManager.blip()
-					show_toast(str(pres["msg"]))
-			pot_btn.pressed.connect(func():
-				if is_ov_buff or is_combat_p or GameState.party.size() <= 1:
-					do_pot.call(0)
-				else:
-					_open_wildkin_target_picker("Use %s on which Wildkin?" % str(meta["name"]), "Use", do_pot, false, true)
-			)
-			row.add_child(pot_btn)
-		elif kind == "food" and item_id != "burnt_dish":
-			var food_cap: String = item_id
-			var has_buff := not str(meta.get("buff_type", "")).is_empty()
-			var is_full_p := bool(meta.get("full_party_heal", false))
-			var is_hold := GameState.is_item_holdable(item_id)
-			var is_drk := bool(meta.get("is_drink", false))
-			var eat_lbl := "Full Party" if is_full_p else ("Drink (+Buff)" if is_drk else ("Eat (+Buff)" if has_buff else "Use / Heal"))
-			var eat_btn := _make_btn(eat_lbl, Color(0.24, 0.48, 0.26) if not has_buff else Color(0.52, 0.32, 0.12), Color(1.0, 0.80, 0.36))
-			eat_btn.custom_minimum_size = Vector2(102, 32)
-			eat_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			var do_eat := func(target_idx: int):
-				var eres := GameState.eat_cooked_food(food_cap, target_idx)
-				if bool(eres.get("ok", false)):
-					AudioManager.heal()
-					show_toast(str(eres["msg"]))
-					_refresh_food_buff_pill()
-					open_pack_modal(_pack_active_tab, true)
-				else:
-					AudioManager.blip()
-					show_toast(str(eres["msg"]))
-			eat_btn.pressed.connect(func():
-				if not is_full_p and GameState.party.size() > 1:
-					_open_wildkin_target_picker("Use %s on which Wildkin?" % str(meta["name"]), "Use", do_eat, not has_buff, true)
-				else:
-					do_eat.call(0)
-			)
-			row.add_child(eat_btn)
-			if is_hold and not GameState.party.is_empty():
-				var hold_btn := _make_btn("Give to Hold", Color(0.24, 0.36, 0.54), Color(0.60, 0.88, 1.0))
-				hold_btn.custom_minimum_size = Vector2(100, 32)
-				hold_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				hold_btn.tooltip_text = "Equip onto a Wildkin — auto-heals at ≤50% HP in battle without using your turn!"
-				var do_hold := func(target_idx: int):
-					var hres := GameState.equip_held_item_on_wildkin(food_cap, target_idx)
-					if bool(hres.get("ok", false)):
-						AudioManager.confirm()
-						show_toast(str(hres["msg"]))
-						open_pack_modal(_pack_active_tab, true)
-					else:
-						AudioManager.blip()
-						show_toast(str(hres["msg"]))
-				hold_btn.pressed.connect(func():
-					if GameState.party.size() > 1:
-						_open_wildkin_target_picker("Give %s to hold:" % str(meta["name"]), "Hold", do_hold, false, true)
-					else:
-						do_hold.call(0)
-				)
-				row.add_child(hold_btn)
-		elif kind == "bait":
-			var bait_cap: String = item_id
-			var is_active_bait := (GameState.active_bait_id == item_id)
-			var bait_btn := _make_btn("Active Bait" if is_active_bait else "Equip Bait", Color(0.18, 0.44, 0.24) if is_active_bait else Color(0.18, 0.36, 0.54))
-			bait_btn.pressed.connect(func():
-				if GameState.active_bait_id == bait_cap:
-					GameState.active_bait_id = "none"
-				else:
-					GameState.active_bait_id = bait_cap
-				GameState.save_game()
-				GameState.state_changed.emit()
-				open_pack_modal(_pack_active_tab)
-			)
-			row.add_child(bait_btn)
-		elif (kind == "quest" or kind == "key") and GameState.BOOKS_DB.has(item_id):
-			var bk_cap: String = item_id
-			var read_btn := _make_btn("Read", Color(0.28, 0.34, 0.50), Color(0.96, 0.84, 0.44))
-			read_btn.custom_minimum_size = Vector2(96, 30)
-			read_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			read_btn.pressed.connect(func():
-				AudioManager.confirm()
-				open_book_reader(bk_cap)
-			)
-			row.add_child(read_btn)
-		if (kind == "heal" or kind == "berry") and not GameState.party.is_empty():
-			var id_cap: String = item_id
-			var use_b := _make_btn("Use / Heal", Color(0.20, 0.42, 0.24))
-			use_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			var do_heal := func(target_idx: int):
-				var hres := GameState.heal_wildkin_with_item(id_cap, target_idx)
-				if bool(hres.get("ok", false)):
-					AudioManager.heal()
-					show_toast(str(hres["msg"]))
-					open_pack_modal(_pack_active_tab, true)
-				else:
-					AudioManager.blip()
-					show_toast(str(hres["msg"]))
-			use_b.pressed.connect(func():
-				if GameState.party.size() > 1:
-					_open_wildkin_target_picker("Use %s on which Wildkin?" % str(meta["name"]), "Heal", do_heal, true, true)
-				else:
-					do_heal.call(0)
-			)
-			row.add_child(use_b)
-		if (kind == "heal" or kind == "berry") and GameState.is_item_holdable(item_id) and not GameState.party.is_empty():
-			var id_cap2: String = item_id
-			var eq_b := _make_btn("Give to Hold", Color(0.24, 0.36, 0.54), Color(0.60, 0.88, 1.0))
-			eq_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			eq_b.tooltip_text = "Equip onto a Wildkin — auto-heals at ≤50% HP in battle without using your turn!"
-			var do_eq := func(target_idx: int):
-				var eres := GameState.equip_held_item_on_wildkin(id_cap2, target_idx)
-				if bool(eres.get("ok", false)):
-					AudioManager.confirm()
-					show_toast(str(eres["msg"]))
-					open_pack_modal(_pack_active_tab, true)
-				else:
-					AudioManager.blip()
-					show_toast(str(eres["msg"]))
-			eq_b.pressed.connect(func():
-				if GameState.party.size() > 1:
-					_open_wildkin_target_picker("Give %s to hold:" % str(meta["name"]), "Hold", do_eq, false, true)
-				else:
-					do_eq.call(0)
-			)
-			row.add_child(eq_b)
+			tile_nodes[skey] = {"node": tile, "slot": s}
+			grid.add_child(tile)
+		var min_slots := grid.columns * 5
+		var pad_grid := maxi(0, min_slots - slots.size())
+		for _pg in range(pad_grid):
+			var es := PanelContainer.new()
+			es.custom_minimum_size = Vector2(64, 64)
+			es.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.06, 0.05, 0.70), Color(0.30, 0.24, 0.16, 0.48), 8, 1))
+			es.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			grid.add_child(es)
+		_populate_pack_inspector(sel_slot)
 
+	rebuild_grid_cb[0] = do_populate_grid
+	do_populate_grid.call()
+
+	var foot := Label.new()
+	foot.text = "Click any slot to inspect  •  Double-click a slot for instant Equip / Eat / Heal / Light / Read  •  Gold: %d G" % GameState.gold
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	foot.add_theme_font_size_override("font_size", 11)
+	foot.add_theme_color_override("font_color", Color(0.84, 0.76, 0.56))
+	_window_body.add_child(foot)
+
+# ==============================================================================
+# DRAGGABLE CORNER SKILLS DOCK (ZERO CLIPPING ON ANY SCREEN + MOUSE & TOUCH DRAG)
+# ==============================================================================
 func _build_skills_dock() -> void:
 	_skills_dock_panel = PanelContainer.new()
 	_skills_dock_panel.name = "RuneScapeSkillsDock"
-	_skills_dock_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_skills_dock_panel.offset_left = -246
-	_skills_dock_panel.offset_right = -14
-	_skills_dock_panel.offset_top = -342
-	_skills_dock_panel.offset_bottom = -114
-	var st := _make_panel_style(Color(0.11, 0.09, 0.06, 0.94), Color(0.86, 0.68, 0.34), 11, 2)
+	_skills_dock_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_skills_dock_panel.custom_minimum_size = Vector2(236, 0)
+	_skills_dock_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var st := _make_panel_style(Color(0.11, 0.09, 0.06, 0.95), Color(0.86, 0.68, 0.34), 11, 2)
 	st.content_margin_left = 8; st.content_margin_right = 8; st.content_margin_top = 6; st.content_margin_bottom = 6
 	_skills_dock_panel.add_theme_stylebox_override("panel", st)
 	_skills_dock_panel.visible = false
@@ -4624,11 +4876,19 @@ func _build_skills_dock() -> void:
 	v.add_child(hdr)
 
 	var title_l := Label.new()
-	title_l.text = "SKILLS"
+	title_l.text = "⋮⋮ SKILLS"
 	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_l.add_theme_font_size_override("font_size", 11)
 	title_l.add_theme_color_override("font_color", Color(0.98, 0.84, 0.42))
+	_wire_dock_drag(title_l, _skills_dock_panel, "skills")
 	hdr.add_child(title_l)
+
+	var exp_b := _make_btn("⤢", Color(0.20, 0.24, 0.34), Color(0.74, 0.84, 0.98))
+	exp_b.custom_minimum_size = Vector2(22, 18)
+	exp_b.add_theme_font_size_override("font_size", 11)
+	exp_b.tooltip_text = "Open Full Skills Window"
+	exp_b.pressed.connect(func(): open_skills_modal())
+	hdr.add_child(exp_b)
 
 	var hide_b := _make_btn("×", Color(0.32, 0.14, 0.12), Color(0.86, 0.50, 0.42))
 	hide_b.custom_minimum_size = Vector2(22, 18)
@@ -4637,6 +4897,7 @@ func _build_skills_dock() -> void:
 		GameState.skills_dock_visible = false
 		GameState.save_game()
 		_refresh_skills_dock()
+		_reposition_floating_docks()
 	)
 	hdr.add_child(hide_b)
 
@@ -4658,11 +4919,10 @@ func _refresh_skills_dock() -> void:
 	var show_dock := GameState.skills_dock_visible and not _battle_active and not AudioManager.cutscene_active
 	_skills_dock_panel.visible = show_dock
 	if not show_dock:
+		_reposition_floating_docks()
 		return
-	var belt_up := (_tool_belt_panel != null and _tool_belt_panel.visible)
-	_skills_dock_panel.offset_bottom = -114 if belt_up else -14
-	_skills_dock_panel.offset_top = (-294 if belt_up else -194)
 	for c in _skills_dock_grid.get_children():
+		_skills_dock_grid.remove_child(c)
 		c.queue_free()
 	var skill_order: Array[String] = ["woodcutting", "fishing", "harvesting", "mining", "hunting", "cooking", "kindling", "alchemy"]
 	var total_lvl := 0
@@ -4688,6 +4948,7 @@ func _refresh_skills_dock() -> void:
 			var sk_cap := sk_id
 			cell.gui_input.connect(func(ev: InputEvent):
 				if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+					cell.accept_event()
 					AudioManager.confirm()
 					open_skill_guide_modal(sk_cap)
 			)
@@ -4716,6 +4977,224 @@ func _refresh_skills_dock() -> void:
 		hb.add_child(lv_l)
 	if _skills_dock_total_lbl != null:
 		_skills_dock_total_lbl.text = "Total Level: %d" % total_lvl
+	call_deferred("_reposition_floating_docks")
+
+# ==============================================================================
+# DRAGGABLE CORNER BACKPACK DOCK (COMPACT 4-COL GRID, SEARCH & QUICK-USE!)
+# ==============================================================================
+func _build_backpack_dock() -> void:
+	_backpack_dock_panel = PanelContainer.new()
+	_backpack_dock_panel.name = "DraggableBackpackDock"
+	_backpack_dock_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_backpack_dock_panel.custom_minimum_size = Vector2(248, 0)
+	_backpack_dock_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var st := _make_panel_style(Color(0.11, 0.09, 0.06, 0.95), Color(0.86, 0.68, 0.34), 11, 2)
+	st.content_margin_left = 8; st.content_margin_right = 8; st.content_margin_top = 6; st.content_margin_bottom = 6
+	_backpack_dock_panel.add_theme_stylebox_override("panel", st)
+	_backpack_dock_panel.visible = false
+	add_child(_backpack_dock_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	_backpack_dock_panel.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 4)
+	v.add_child(hdr)
+
+	var title_l := Label.new()
+	title_l.text = "⋮⋮ BACKPACK"
+	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_l.add_theme_font_size_override("font_size", 11)
+	title_l.add_theme_color_override("font_color", Color(0.98, 0.84, 0.42))
+	_wire_dock_drag(title_l, _backpack_dock_panel, "backpack")
+	hdr.add_child(title_l)
+
+	var exp_b := _make_btn("⤢", Color(0.20, 0.24, 0.34), Color(0.74, 0.84, 0.98))
+	exp_b.custom_minimum_size = Vector2(22, 18)
+	exp_b.add_theme_font_size_override("font_size", 11)
+	exp_b.tooltip_text = "Open Full Explorer's Pack"
+	exp_b.pressed.connect(func(): open_pack_modal())
+	hdr.add_child(exp_b)
+
+	var hide_b := _make_btn("×", Color(0.32, 0.14, 0.12), Color(0.86, 0.50, 0.42))
+	hide_b.custom_minimum_size = Vector2(22, 18)
+	hide_b.add_theme_font_size_override("font_size", 11)
+	hide_b.pressed.connect(func():
+		GameState.backpack_dock_visible = false
+		GameState.save_game()
+		_refresh_backpack_dock()
+	)
+	hdr.add_child(hide_b)
+
+	_backpack_dock_search_edit = LineEdit.new()
+	_backpack_dock_search_edit.placeholder_text = "Search backpack..."
+	_backpack_dock_search_edit.custom_minimum_size = Vector2(0, 24)
+	_backpack_dock_search_edit.clear_button_enabled = true
+	_backpack_dock_search_edit.add_theme_font_size_override("font_size", 11)
+	var bssb := _make_panel_style(Color(0.08, 0.06, 0.05, 0.96), Color(0.50, 0.40, 0.24), 6, 1)
+	bssb.content_margin_left = 7; bssb.content_margin_right = 5; bssb.content_margin_top = 1; bssb.content_margin_bottom = 1
+	_backpack_dock_search_edit.add_theme_stylebox_override("normal", bssb)
+	_backpack_dock_search_edit.add_theme_stylebox_override("focus", _make_panel_style(Color(0.11, 0.08, 0.05, 0.98), Color(0.96, 0.80, 0.36), 6, 1))
+	_backpack_dock_search_edit.text_changed.connect(func(nt: String):
+		_backpack_dock_search_text = nt
+		_refresh_backpack_dock_grid_only()
+	)
+	v.add_child(_backpack_dock_search_edit)
+
+	var fbar := HBoxContainer.new()
+	fbar.add_theme_constant_override("separation", 3)
+	v.add_child(fbar)
+	_backpack_dock_filter_btns.clear()
+	for fd in [
+		{"id": "all", "label": "All"},
+		{"id": "tools", "label": "Tools"},
+		{"id": "food", "label": "Food"},
+		{"id": "loot", "label": "Loot"},
+	]:
+		var fid: String = str(fd["id"])
+		var fb := Button.new()
+		fb.text = str(fd["label"])
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fb.custom_minimum_size = Vector2(0, 22)
+		fb.add_theme_font_size_override("font_size", 10)
+		var fid_cap := fid
+		fb.pressed.connect(func():
+			_backpack_dock_filter = fid_cap
+			_refresh_backpack_dock()
+		)
+		fbar.add_child(fb)
+		_backpack_dock_filter_btns[fid] = fb
+
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(228, 222)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+
+	_backpack_dock_grid = GridContainer.new()
+	_backpack_dock_grid.columns = 4
+	_backpack_dock_grid.add_theme_constant_override("h_separation", 4)
+	_backpack_dock_grid.add_theme_constant_override("v_separation", 4)
+	sc.add_child(_backpack_dock_grid)
+
+	_backpack_dock_action_bar = PanelContainer.new()
+	var asb := _make_panel_style(Color(0.16, 0.13, 0.09, 0.96), Color(0.74, 0.58, 0.28), 6, 1)
+	asb.content_margin_left = 6; asb.content_margin_right = 5; asb.content_margin_top = 3; asb.content_margin_bottom = 3
+	_backpack_dock_action_bar.add_theme_stylebox_override("panel", asb)
+	_backpack_dock_action_bar.visible = false
+	v.add_child(_backpack_dock_action_bar)
+
+	_backpack_dock_action_row = HBoxContainer.new()
+	_backpack_dock_action_row.add_theme_constant_override("separation", 5)
+	_backpack_dock_action_bar.add_child(_backpack_dock_action_row)
+
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 6)
+	v.add_child(foot)
+
+	_backpack_dock_slots_lbl = Label.new()
+	_backpack_dock_slots_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_backpack_dock_slots_lbl.add_theme_font_size_override("font_size", 11)
+	_backpack_dock_slots_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.64))
+	foot.add_child(_backpack_dock_slots_lbl)
+
+	_backpack_dock_gold_lbl = Label.new()
+	_backpack_dock_gold_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_backpack_dock_gold_lbl.add_theme_font_size_override("font_size", 11)
+	_backpack_dock_gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.40))
+	foot.add_child(_backpack_dock_gold_lbl)
+
+func _refresh_backpack_dock() -> void:
+	if _backpack_dock_panel == null or _backpack_dock_grid == null:
+		return
+	var show_dock := GameState.backpack_dock_visible and not _battle_active and not AudioManager.cutscene_active
+	_backpack_dock_panel.visible = show_dock
+	if not show_dock:
+		return
+	for fid in _backpack_dock_filter_btns.keys():
+		var fb: Button = _backpack_dock_filter_btns[fid]
+		var sel := (str(fid) == _backpack_dock_filter)
+		fb.add_theme_color_override("font_color", Color(1.0, 0.96, 0.80) if sel else Color(0.78, 0.72, 0.62))
+		var sb := _make_panel_style(Color(0.46, 0.34, 0.14) if sel else Color(0.18, 0.14, 0.10), Color(0.96, 0.80, 0.36) if sel else Color(0.42, 0.34, 0.24), 5, 1)
+		sb.content_margin_left = 2; sb.content_margin_right = 2; sb.content_margin_top = 1; sb.content_margin_bottom = 1
+		fb.add_theme_stylebox_override("normal", sb)
+		fb.add_theme_stylebox_override("hover", _make_panel_style(Color(0.54, 0.40, 0.18) if sel else Color(0.24, 0.19, 0.14), Color(0.98, 0.84, 0.42), 5, 1))
+	_refresh_backpack_dock_grid_only()
+	if _backpack_dock_slots_lbl != null:
+		_backpack_dock_slots_lbl.text = "Slots: %d / %d" % [GameState.get_bag_used_slots(), GameState.bag_capacity]
+	if _backpack_dock_gold_lbl != null:
+		_backpack_dock_gold_lbl.text = "%d Gold" % GameState.gold
+	call_deferred("_reposition_floating_docks")
+
+func _refresh_backpack_dock_grid_only() -> void:
+	if _backpack_dock_grid == null:
+		return
+	for c in _backpack_dock_grid.get_children():
+		_backpack_dock_grid.remove_child(c)
+		c.queue_free()
+	var collected := _collect_sorted_pack_entries(true)
+	var entries: Array = collected["entries"]
+	var q_f := _backpack_dock_search_text.strip_edges().to_lower()
+	var shown: Array[Dictionary] = []
+	for e in entries:
+		var cat: String = str(e["cat"])
+		var meta: Dictionary = e["meta"]
+		if _backpack_dock_filter == "tools" and cat != "tools":
+			continue
+		elif _backpack_dock_filter == "food" and not (cat in ["cooked", "harvest", "supplies"]):
+			continue
+		elif _backpack_dock_filter == "loot" and not (cat in ["loot", "ores", "timber", "key", "bait"]):
+			continue
+		if not q_f.is_empty() and not (q_f in str(meta["name"]).to_lower()):
+			continue
+		shown.append({"key": str(e["id"]), "id": str(e["id"]), "qty": int(e["qty"]), "meta": meta, "cat": cat, "is_trophy": false})
+
+	var sel_found: Dictionary = {}
+	for s in shown:
+		var sid: String = str(s["id"])
+		var s_cap: Dictionary = s
+		var is_s := (sid == _backpack_dock_selected_id)
+		if is_s:
+			sel_found = s
+		var tile := _make_pack_slot_tile(
+			s, 51, is_s,
+			func():
+				_backpack_dock_selected_id = sid
+				AudioManager.blip()
+				_refresh_backpack_dock_grid_only(),
+			func():
+				_backpack_dock_selected_id = sid
+				_trigger_pack_item_primary_action(sid, s_cap["meta"], false)
+		)
+		_backpack_dock_grid.add_child(tile)
+
+	# Pad with subtle empty leather slots up to 16 (4x4) so the backpack always feels crisp & grounded!
+	var pad_n := maxi(0, 16 - shown.size())
+	for _p in range(pad_n):
+		var emp := PanelContainer.new()
+		emp.custom_minimum_size = Vector2(51, 51)
+		emp.add_theme_stylebox_override("panel", _make_panel_style(Color(0.09, 0.07, 0.05, 0.72), Color(0.30, 0.24, 0.16, 0.55), 7, 1))
+		emp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_backpack_dock_grid.add_child(emp)
+
+	if _backpack_dock_action_bar != null and _backpack_dock_action_row != null:
+		for c in _backpack_dock_action_row.get_children():
+			_backpack_dock_action_row.remove_child(c)
+			c.queue_free()
+		if sel_found.is_empty():
+			_backpack_dock_action_bar.visible = false
+		else:
+			_backpack_dock_action_bar.visible = true
+			var sl := Label.new()
+			sl.text = str(sel_found["meta"]["name"])
+			sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			sl.add_theme_font_size_override("font_size", 11)
+			sl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.64))
+			_backpack_dock_action_row.add_child(sl)
+			_populate_pack_item_actions(_backpack_dock_action_row, str(sel_found["id"]), sel_found["meta"], false, true)
+	call_deferred("_reposition_floating_docks")
+
 
 func open_skills_modal(silent: bool = false) -> void:
 	_open_window("Wildbound Skills (Lv. 1–99 Mastery)", "skills", silent)
@@ -9017,6 +9496,8 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_active = true
 	_battle_panel.visible = true
 	_refresh_tool_belt()
+	_refresh_skills_dock()
+	_refresh_backpack_dock()
 	_refresh_food_buff_pill()
 	_set_modal_open(true)
 	if _battle_vfx_overlay != null:

@@ -273,8 +273,11 @@ var interior_npc_states: Dictionary = {}
 const GROUND_BOOK_EXPIRE_S: int = 1800
 var ground_book_drops: Array[Dictionary] = []
 var _book_drop_seq: int = 1
-# RuneScape-Style Bottom-Right Compact Skills Dock Toggle
+# RuneScape-Style Compact Skills Dock & Backpack Dock Toggle + Normalized Custom Positions
 var skills_dock_visible: bool = false
+var backpack_dock_visible: bool = false
+var skills_dock_norm_pos: Vector2 = Vector2(-1.0, -1.0)
+var backpack_dock_norm_pos: Vector2 = Vector2(-1.0, -1.0)
 
 # Story & Quests
 var flags: Dictionary = {
@@ -9148,6 +9151,9 @@ func save_game() -> void:
 		"obtained_books": obtained_books,
 		"ground_book_drops": ground_book_drops,
 		"skills_dock_visible": skills_dock_visible,
+		"backpack_dock_visible": backpack_dock_visible,
+		"skills_dock_norm_pos": [skills_dock_norm_pos.x, skills_dock_norm_pos.y],
+		"backpack_dock_norm_pos": [backpack_dock_norm_pos.x, backpack_dock_norm_pos.y],
 		"flags": flags,
 	}
 	var json_str := JSON.stringify(data, "\t")
@@ -9295,6 +9301,17 @@ func load_game() -> bool:
 			if typeof(gd) == TYPE_DICTIONARY and int((gd as Dictionary).get("expires_at_unix", 0)) > now_u_ld:
 				ground_book_drops.append(gd)
 	skills_dock_visible = bool(d.get("skills_dock_visible", false))
+	backpack_dock_visible = bool(d.get("backpack_dock_visible", false))
+	var sdp = d.get("skills_dock_norm_pos", null)
+	if typeof(sdp) == TYPE_ARRAY and (sdp as Array).size() >= 2:
+		skills_dock_norm_pos = Vector2(float((sdp as Array)[0]), float((sdp as Array)[1]))
+	else:
+		skills_dock_norm_pos = Vector2(-1.0, -1.0)
+	var bdp = d.get("backpack_dock_norm_pos", null)
+	if typeof(bdp) == TYPE_ARRAY and (bdp as Array).size() >= 2:
+		backpack_dock_norm_pos = Vector2(float((bdp as Array)[0]), float((bdp as Array)[1]))
+	else:
+		backpack_dock_norm_pos = Vector2(-1.0, -1.0)
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))
