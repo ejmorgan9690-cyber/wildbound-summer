@@ -5404,7 +5404,7 @@ func _on_player_interact(target: Dictionary) -> void:
 						"available":
 							lines_arr = [
 								"Good to see you back at camp, %s! Our drying racks could use a fresh hunting haul if your bowstring's taut." % GameState.player_name,
-								"Bring me %d %s and I'll pay you %d Gold (plus +%d Hunting XP) for the haul! Perfected pelts count toward the order too." % [d_qty, d_inm, d_gold, d_xp],
+								"Bring me %d %s and I'll pay you %d Gold (plus +%d Hunting XP) for the haul — and I'll pay extra Gold and Hunting XP for every Perfected pelt you include!" % [d_qty, d_inm, d_gold, d_xp],
 							]
 							if hu_lvl_now < d_req_lvl:
 								lines_arr.append("Heads up — that game takes Hunting Lv.%d to hunt cleanly. Keep practicing on smaller game and bring the pelts by whenever you're ready!" % d_req_lvl)
@@ -5423,20 +5423,46 @@ func _on_player_interact(target: Dictionary) -> void:
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
 						"ready_turn_in":
+							var d_perf_id := GameState.get_perfected_pelt_id(d_iid)
+							var d_std_have := int(GameState.inventory.get(d_iid, 0))
+							var d_perf_have := int(GameState.inventory.get(d_perf_id, 0)) if d_perf_id != d_iid else 0
+							var has_perf_choice := (d_perf_have > 0 and d_std_have >= d_qty)
+							var forced_perf_cnt := maxi(0, d_qty - d_std_have)
 							lines_arr = [
 								"Fine work out on the trails, %s! Looks like you've got all %d %s ready in your pack." % [GameState.player_name, d_qty, d_inm],
-								"Hand 'em over for the drying racks and I'll pay you fair for the haul!",
+								"Hand 'em over for the drying racks and I'll pay you fair — plus extra Gold and Hunting XP for any Perfected pelts in the haul!" if d_perf_have > 0 else "Hand 'em over for the drying racks and I'll pay you fair for the haul!",
 							]
-							var deliver_dain_cb := func():
-								var cres := GameState.complete_dain_daily()
-								if bool(cres.get("ok", false)):
-									AudioManager.item_received()
-									hud.show_toast("Hunting Order Complete! Delivered %d %s (+%d Hunting XP, +%d Gold)!" % [d_qty, d_inm, d_xp, d_gold])
-							btns.append({
-								"label": "Deliver %d %s (+%d XP, +%dg)" % [d_qty, d_inm, d_xp, d_gold],
-								"color": Color(0.58, 0.36, 0.10),
-								"callback": deliver_dain_cb,
-							})
+							var make_deliver_cb := func(pref_perf: bool) -> Callable:
+								return func():
+									var cres := GameState.complete_dain_daily(pref_perf)
+									if bool(cres.get("ok", false)):
+										AudioManager.item_received()
+										var p_used := int(cres.get("perf_used", 0))
+										var tot_xp := int(cres.get("xp", d_xp))
+										var tot_g := int(cres.get("gold", d_gold))
+										var p_note := (" (incl. %d Perfected bonus!)" % p_used) if p_used > 0 else ""
+										hud.show_toast("Hunting Order Complete! Delivered %d %s%s (+%d Hunting XP, +%d Gold)!" % [d_qty, d_inm, p_note, tot_xp, tot_g])
+							if has_perf_choice:
+								var max_p_use := mini(d_perf_have, d_qty)
+								var p_bon := GameState.calc_dain_perfected_bonus(d_iid, d_qty, d_xp, max_p_use)
+								btns.append({
+									"label": "Deliver w/ %d Perfected (+%d XP, +%dg)" % [max_p_use, d_xp + int(p_bon["bonus_xp"]), d_gold + int(p_bon["bonus_gold"])],
+									"color": Color(0.64, 0.40, 0.08),
+									"callback": make_deliver_cb.call(true),
+								})
+								btns.append({
+									"label": "Deliver %d Standard (+%d XP, +%dg)" % [d_qty, d_xp, d_gold],
+									"color": Color(0.32, 0.44, 0.24),
+									"callback": make_deliver_cb.call(false),
+								})
+							else:
+								var p_bon := GameState.calc_dain_perfected_bonus(d_iid, d_qty, d_xp, forced_perf_cnt)
+								var lbl_p := (" (%d Perfected)" % forced_perf_cnt) if forced_perf_cnt > 0 else ""
+								btns.append({
+									"label": "Deliver %d %s%s (+%d XP, +%dg)" % [d_qty, d_inm, lbl_p, d_xp + int(p_bon["bonus_xp"]), d_gold + int(p_bon["bonus_gold"])],
+									"color": Color(0.58, 0.36, 0.10),
+									"callback": make_deliver_cb.call(false),
+								})
 							btns.append(dain_shop_btn)
 							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)

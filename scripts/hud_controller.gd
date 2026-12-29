@@ -165,6 +165,7 @@ var _cook_mode_tab: String = "cook" # "cook" | "stoke"
 var _alchemy_filter_tab: String = "all"
 var _battle_trainer_team: Array = []
 var _battle_trainer_team_idx: int = 0
+var _battle_mid_trainer_resume: bool = false
 var _battle_bond_potion_bonus: float = 0.0
 var _battle_used_stat_potions: Dictionary = {}
 var _quest_journal_tab: String = "active" # "active" | "dailies" | "completed"
@@ -9584,11 +9585,13 @@ func open_alchemy_modal(at_cabin_table: bool = false, filter_override: String = 
 func start_wild_battle(species_id: String, level: int = 2, bonus_gold: int = 0, encounter_source: String = "grass") -> void:
 	_battle_trainer_team.clear()
 	_battle_trainer_team_idx = 0
+	_battle_mid_trainer_resume = false
 	_start_battle_core(species_id, level, false, "", bonus_gold, Callable(), encounter_source)
 
 func start_trainer_battle(trainer_name: String, species_id: String, level: int = 4, reward_gold: int = 150, on_complete: Callable = Callable()) -> void:
 	_battle_trainer_team = [{"species_id": species_id, "level": level}]
 	_battle_trainer_team_idx = 0
+	_battle_mid_trainer_resume = false
 	_start_battle_core(species_id, level, true, trainer_name, reward_gold, on_complete, "trainer")
 
 func start_trainer_team_battle(trainer_name: String, team: Array, reward_gold: int = 60, on_complete: Callable = Callable()) -> void:
@@ -9596,6 +9599,7 @@ func start_trainer_team_battle(trainer_name: String, team: Array, reward_gold: i
 		return
 	_battle_trainer_team = team.duplicate(true)
 	_battle_trainer_team_idx = 0
+	_battle_mid_trainer_resume = false
 	var first_m: Dictionary = _battle_trainer_team[0]
 	_start_battle_core(str(first_m.get("species_id", "pipmouse")), int(first_m.get("level", 2)), true, trainer_name, reward_gold, on_complete, "trainer")
 
@@ -10527,22 +10531,19 @@ func _battle_handle_victory() -> void:
 	if not _battle_active: return
 
 	var xp_gain := GameState.calc_wildkin_battle_xp(str(_battle_enemy["species_id"]), int(_battle_enemy["level"]), _battle_is_trainer)
-	# Multi-Wildkin Trainer Team: If trainer has another Wildkin waiting, grant XP for this knockout & send out their next partner!
+	# Multi-Wildkin Trainer Team: If trainer has another Wildkin waiting, grant XP for this knockout.
+	# If the player's Wildkin leveled up mid-battle, show the full center Level-Up celebration (+ move learns!) BEFORE sending out the next partner!
 	if _battle_is_trainer and _battle_trainer_team.size() > 1 and (_battle_trainer_team_idx + 1) < _battle_trainer_team.size():
 		var mid_xp_res: Dictionary = GameState.gain_wildkin_xp(pwk, xp_gain)
-		_battle_trainer_team_idx += 1
-		var next_spec: Dictionary = _battle_trainer_team[_battle_trainer_team_idx]
-		_battle_enemy = GameState.create_wildkin(str(next_spec.get("species_id", "pipmouse")), int(next_spec.get("level", 3)), 0)
-		_battle_e_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
-		_battle_e_status_turns = 0
-		_battle_e_thorns_turns = 0
-		_battle_enemy_sprite.modulate = Color(1, 1, 1, 1)
-		_battle_enemy_sprite.scale = Vector2.ONE
-		var lv_note := (" %s reached Lv.%d!" % [pwk["name"], int(pwk["level"])]) if bool(mid_xp_res.get("leveled", false)) else ""
-		_battle_log.text = "%s gained +%d XP!%s %s sent out %s (Lv.%d)!" % [pwk["name"], xp_gain, lv_note, _battle_trainer_name, _battle_enemy["name"], int(_battle_enemy["level"])]
 		GameState.save_game()
-		_battle_busy = false
 		_refresh_battle_ui()
+		if bool(mid_xp_res.get("leveled", false)):
+			AudioManager.level_up()
+			_battle_log.text = "%s gained +%d XP and reached Lv.%d!" % [pwk["name"], xp_gain, int(pwk["level"])]
+			_battle_mid_trainer_resume = true
+			_show_battle_levelup_card(pwk, mid_xp_res, xp_gain, 0)
+			return
+		_battle_send_next_trainer_wildkin(pwk, xp_gain)
 		return
 	var gold_gain := GameState.calc_battle_gold_reward(int(_battle_enemy["level"]), _battle_is_trainer, _battle_reward_gold) + _battle_bonus_gold
 	_battle_bonus_gold = 0
@@ -10573,7 +10574,14 @@ func _battle_handle_victory() -> void:
 
 	if bool(xp_res["leveled"]):
 		AudioManager.level_up()
+		_battle_mid_trainer_resume = false
 		_show_battle_levelup_card(pwk, xp_res, xp_gain, gold_gain)
+		if not battle_book_msg.is_empty():
+			show_toast(battle_book_msg.strip_edges())
+	elif not GameState.get_pending_evolution(pwk).is_empty():
+		# If the Wildkin crossed its evolution threshold earlier mid-battle, trigger the Evolution Ceremony right on victory!
+		_battle_mid_trainer_resume = false
+		_show_battle_evolution_ceremony(pwk, GameState.get_pending_evolution(pwk), xp_gain, gold_gain)
 		if not battle_book_msg.is_empty():
 			show_toast(battle_book_msg.strip_edges())
 	else:
@@ -10588,7 +10596,26 @@ func _battle_handle_victory() -> void:
 		else:
 			show_toast(("Victory! +%d XP, +%d Gold!" % [xp_gain, gold_gain]) + battle_book_msg)
 
+func _battle_send_next_trainer_wildkin(pwk: Dictionary, xp_gain: int) -> void:
+	_battle_trainer_team_idx += 1
+	var next_spec: Dictionary = _battle_trainer_team[_battle_trainer_team_idx]
+	_battle_enemy = GameState.create_wildkin(str(next_spec.get("species_id", "pipmouse")), int(next_spec.get("level", 3)), 0)
+	_battle_e_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+	_battle_e_status_turns = 0
+	_battle_e_thorns_turns = 0
+	_battle_enemy_sprite.modulate = Color(1, 1, 1, 1)
+	_battle_enemy_sprite.scale = Vector2.ONE
+	_battle_log.text = "%s gained +%d XP! %s sent out %s (Lv.%d)!" % [pwk["name"], xp_gain, _battle_trainer_name, _battle_enemy["name"], int(_battle_enemy["level"])]
+	GameState.save_game()
+	_battle_busy = false
+	_refresh_battle_ui()
+
 func _finish_battle_victory_popup(pwk: Dictionary, xp_g: int, gold_g: int) -> void:
+	if _battle_mid_trainer_resume:
+		_battle_mid_trainer_resume = false
+		_battle_lvl_popup.visible = false
+		_battle_send_next_trainer_wildkin(pwk, xp_g)
+		return
 	# Before closing battle, check if this Wildkin reached its evolution level!
 	var pending_evo := GameState.get_pending_evolution(pwk)
 	if not pending_evo.is_empty():
@@ -10773,7 +10800,8 @@ func _show_battle_levelup_card(pwk: Dictionary, xp_res: Dictionary, xp_g: int, g
 		_battle_lvl_body.add_child(lrn)
 
 	var has_new_moves := (not learned_ids.is_empty() or not learned.is_empty())
-	var ok_lbl := "★ New Move Learned! →" if has_new_moves else ("★ Choose New Move! →" if not pending.is_empty() else ("✦ Continue — Evolving! →" if bool(xp_res.get("can_evolve", false)) else ("Continue (+%d XP, +%d Gold)" % [xp_g, gold_g])))
+	var cont_lbl := ("Continue Battle (+%d XP) →" % xp_g) if _battle_mid_trainer_resume else ("Continue (+%d XP, +%d Gold)" % [xp_g, gold_g])
+	var ok_lbl := "★ New Move Learned! →" if has_new_moves else ("★ Choose New Move! →" if not pending.is_empty() else ("✦ Continue — Evolving! →" if (not _battle_mid_trainer_resume and bool(xp_res.get("can_evolve", false))) else cont_lbl))
 	var ok_b := _make_btn(ok_lbl, Color(0.56, 0.34, 0.10) if (has_new_moves or not pending.is_empty()) else Color(0.16, 0.44, 0.26), Color(1.0, 0.86, 0.36) if (has_new_moves or not pending.is_empty()) else Color(0.46, 0.88, 0.56))
 	ok_b.pressed.connect(func():
 		var pq: Array[String] = []

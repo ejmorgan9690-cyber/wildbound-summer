@@ -4101,19 +4101,39 @@ func _get_dain_daily_have_qty(item_id: String) -> int:
 		return base_q + int(inventory.get(perf_id, 0))
 	return base_q
 
-func _consume_dain_daily_items(item_id: String, qty: int) -> bool:
+func _consume_dain_daily_items(item_id: String, qty: int, prefer_perfected: bool = false) -> Dictionary:
 	if _get_dain_daily_have_qty(item_id) < qty:
-		return false
+		return {"ok": false, "std_used": 0, "perf_used": 0}
 	var base_q := int(inventory.get(item_id, 0))
-	var take_base := mini(base_q, qty)
+	var perf_id := get_perfected_pelt_id(item_id)
+	var perf_q := int(inventory.get(perf_id, 0)) if perf_id != item_id else 0
+	var take_base := 0
+	var take_perf := 0
+	if prefer_perfected and perf_id != item_id:
+		take_perf = mini(perf_q, qty)
+		take_base = qty - take_perf
+	else:
+		take_base = mini(base_q, qty)
+		take_perf = qty - take_base
 	if take_base > 0:
 		consume_item(item_id, take_base)
-	var rem := qty - take_base
-	if rem > 0:
-		var perf_id := get_perfected_pelt_id(item_id)
-		if perf_id != item_id:
-			consume_item(perf_id, rem)
-	return true
+	if take_perf > 0 and perf_id != item_id:
+		consume_item(perf_id, take_perf)
+	return {"ok": true, "std_used": take_base, "perf_used": take_perf}
+
+func calc_dain_perfected_bonus(item_id: String, qty: int, base_xp: int, perf_used: int) -> Dictionary:
+	if perf_used <= 0:
+		return {"bonus_gold": 0, "bonus_xp": 0}
+	var perf_id := get_perfected_pelt_id(item_id)
+	var std_sell := int(ITEMS_DB.get(item_id, {}).get("sell", 10))
+	var perf_sell := int(ITEMS_DB.get(perf_id, {}).get("sell", std_sell + 12))
+	# Pay slightly above the raw Perfected-vs-Standard sell gap per perfected pelt + 25% bonus Hunting XP per perfected pelt!
+	var gold_per_perf := maxi(15, int(round(float(perf_sell - std_sell) * 1.10)))
+	var xp_per_perf := maxi(15, int(round((float(base_xp) / float(maxi(1, qty))) * 0.25)))
+	return {
+		"bonus_gold": gold_per_perf * perf_used,
+		"bonus_xp": xp_per_perf * perf_used,
+	}
 
 func get_dain_daily_spec(next_num: int) -> Dictionary:
 	var n := maxi(1, next_num)
@@ -4197,17 +4217,24 @@ func accept_dain_daily() -> Dictionary:
 	state_changed.emit()
 	return {"ok": true, "spec": spec}
 
-func complete_dain_daily() -> Dictionary:
+func complete_dain_daily(prefer_perfected: bool = false) -> Dictionary:
 	var ds := get_dain_daily_status()
 	if str(ds.get("state", "")) != "ready_turn_in":
 		return {"ok": false, "reason": "You don't have enough pelts or trophies for Huntsman Dain's order yet."}
 	var act: Dictionary = ds["active"]
 	var iid := str(act["item_id"])
 	var qty := int(act.get("qty", 4))
-	if not _consume_dain_daily_items(iid, qty):
+	var cons := _consume_dain_daily_items(iid, qty, prefer_perfected)
+	if not bool(cons.get("ok", false)):
 		return {"ok": false, "reason": "Missing hunting pelts in your bag."}
-	var xp_reward := int(act.get("xp", 125))
-	var gold_reward := int(act.get("gold", 85))
+	var perf_used := int(cons.get("perf_used", 0))
+	var base_xp := int(act.get("xp", 125))
+	var base_gold := int(act.get("gold", 85))
+	var p_bon := calc_dain_perfected_bonus(iid, qty, base_xp, perf_used)
+	var bonus_xp := int(p_bon["bonus_xp"])
+	var bonus_gold := int(p_bon["bonus_gold"])
+	var xp_reward := base_xp + bonus_xp
+	var gold_reward := base_gold + bonus_gold
 	gold += gold_reward
 	flags["dain_daily_count"] = int(flags.get("dain_daily_count", 0)) + 1
 	flags["dain_daily_active"] = {}
@@ -4219,8 +4246,11 @@ func complete_dain_daily() -> Dictionary:
 		"ok": true,
 		"item_id": iid,
 		"qty": qty,
+		"perf_used": perf_used,
 		"xp": xp_reward,
 		"gold": gold_reward,
+		"bonus_xp": bonus_xp,
+		"bonus_gold": bonus_gold,
 		"completed_count": int(flags.get("dain_daily_count", 0)),
 	}
 
