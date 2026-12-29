@@ -6344,6 +6344,12 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-keeper-orin.png", "sub": "Collector of rare antique books, Solara chronicles & lost journals"}
 	if "guild" in low or "bond crystal" in low or "aldric" in low:
 		return {"portrait": "res://assets/sprites/portrait-aldric.png", "sub": "Works on any Wildkin — higher tiers boost bond odds on stronger & rarer Wildkin"}
+	if "dain" in low or "hunt" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-camp-dain.png", "sub": "Progressive Hunting Bows, Quiver Arrows, Woodland Traps & Fair Coin for Pelts"}
+	if "torin" in low or "emberkeeper" in low or "firestriker" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-emberkeeper-torin-sit.png", "sub": "Progressive Kindling Firestrikers (Lv.1–85) & Campfire Mastery"}
+	if "vespera" in low or "apothecary" in low or "alchemy" in low:
+		return {"portrait": "res://assets/sprites/npc_hd2d/npc-alchemist-vespera.png", "sub": "Herbal Elixirs, Status Remedies & Alchemical Supplies"}
 	if "barnaby" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png", "sub": "Riverbank baits, progressive rods & fair coin for your fresh catch"}
 	if "hook & line" in low or "tackle" in low or "outfitter" in low or "corin" in low:
@@ -6433,8 +6439,8 @@ func _get_tool_preview_info(item_id: String) -> Dictionary:
 				"accent": bw.get("accent", Color(0.90, 0.72, 0.34)),
 				"tex": tex if tex != null else GameState.get_item_icon(item_id),
 				"stats": [
-					{"k": "Bow Power", "v": "%d" % int(bw["power"])},
-					{"k": "Safe Range", "v": "%.1fm" % float(bw["range_m"])},
+					{"k": "Shot Damage", "v": "%d" % int(bw["power"])},
+					{"k": "Shot Range", "v": "%.1fm" % float(bw["range_m"])},
 					{"k": "Aim / Clean Crit", "v": "+%d%% / %d%%" % [int(round(float(bw["aim_bonus"]) * 100.0)), int(round(float(bw["crit"]) * 100.0))]},
 				],
 			}
@@ -6724,9 +6730,13 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	var is_firestriker_shop := ("torin" in low_title or "emberkeeper" in low_title or "firestriker" in low_title)
 	var is_book_shop := ("orin" in low_title or "book" in low_title or "archive" in low_title)
 	var is_gear_shop := ("galen" in low_title or "tool belt" in low_title or "bags" in low_title)
+	var is_hunt_shop := ("dain" in low_title or "hunt" in low_title)
 	if is_corin_tackle:
 		if not (_shop_active_tab in ["fresh_fish", "rods", "baits", "sell"]):
 			_shop_active_tab = "rods"
+	elif is_hunt_shop:
+		if not (_shop_active_tab in ["bows", "arrows", "traps", "sell"]):
+			_shop_active_tab = "bows"
 	elif is_gear_shop:
 		if not (_shop_active_tab in ["tool_belts", "bags", "sell"]):
 			_shop_active_tab = "tool_belts"
@@ -6752,6 +6762,21 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var tk_cap := tk
 			tbtn.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, tk_cap))
 			tab_row.add_child(tbtn)
+	elif is_hunt_shop:
+		for h_spec in [
+			["bows", "Bows", Color(0.20, 0.46, 0.24), 92],
+			["arrows", "Arrows", Color(0.24, 0.36, 0.54), 98],
+			["traps", "Traps", Color(0.46, 0.30, 0.16), 92],
+			["sell", "Sell Pelts & Loot", Color(0.52, 0.36, 0.14), 138],
+		]:
+			var hk: String = str(h_spec[0])
+			var is_act_h := (_shop_active_tab == hk)
+			var hbtn := _make_btn(str(h_spec[1]), h_spec[2] if is_act_h else Color(0.22, 0.18, 0.14))
+			hbtn.custom_minimum_size = Vector2(int(h_spec[3]), 32)
+			hbtn.add_theme_font_size_override("font_size", 12)
+			var hk_cap := hk
+			hbtn.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, hk_cap))
+			tab_row.add_child(hbtn)
 	elif is_gear_shop:
 		for g_spec in [
 			["tool_belts", "Tool Belts", Color(0.20, 0.46, 0.24), 118],
@@ -6920,6 +6945,14 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				if _shop_active_tab == "rods" and k_f != "tool":
 					continue
 				if _shop_active_tab == "baits" and k_f != "bait":
+					continue
+			elif is_hunt_shop:
+				var hk_f := str(meta.get("kind", ""))
+				if _shop_active_tab == "bows" and hk_f != "tool":
+					continue
+				if _shop_active_tab == "arrows" and hk_f != "ammo":
+					continue
+				if _shop_active_tab == "traps" and hk_f != "trap":
 					continue
 			elif is_gear_shop:
 				var ug_k := str(meta.get("upgrade_kind", ""))
