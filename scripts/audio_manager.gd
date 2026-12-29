@@ -19,6 +19,22 @@ var _bgm_cache: Dictionary = {}
 var _sfx_voices: Array[AudioStreamPlayer] = []
 var _sfx_voice_idx: int = 0
 var _bgm_player: AudioStreamPlayer = null
+var _bgm_player_b: AudioStreamPlayer = null
+var _bgm_active_idx: int = 0
+var _bgm_tween: Tween = null
+var _bgm_loop_fading: bool = false
+const BGM_LOOP_FADE_S := 1.8
+const BGM_MP3_PATHS: Dictionary = {
+	"village": "res://assets/audio/music/bgm-village.mp3",
+	"route": "res://assets/audio/music/bgm-route.mp3",
+	"mystic": "res://assets/audio/music/bgm-mystic.mp3",
+	"hearth_cabin": "res://assets/audio/music/bgm-hearth-cabin.mp3",
+	"rift_omen": "res://assets/audio/music/bgm-rift-omen.mp3",
+	"heroic_stand": "res://assets/audio/music/bgm-heroic-stand.mp3",
+	"wonder_aftermath": "res://assets/audio/music/bgm-wonder-aftermath.mp3",
+	"battle_wild": "res://assets/audio/music/bgm-battle-wild.mp3",
+	"battle_trainer": "res://assets/audio/music/bgm-battle-trainer.mp3",
+}
 var _rain_player: AudioStreamPlayer = null
 var _rain_stream_light: AudioStreamWAV = null
 var _rain_stream_heavy: AudioStreamWAV = null
@@ -57,6 +73,11 @@ func _ready() -> void:
 	_bgm_player.volume_db = music_volume_db
 	add_child(_bgm_player)
 
+	_bgm_player_b = AudioStreamPlayer.new()
+	_bgm_player_b.name = "BGMPlayerB"
+	_bgm_player_b.volume_db = -48.0
+	add_child(_bgm_player_b)
+
 	_rain_player = AudioStreamPlayer.new()
 	_rain_player.name = "AmbientRainPlayer"
 	_rain_player.volume_db = -18.0
@@ -91,8 +112,13 @@ func toggle_music() -> bool:
 	music_enabled = not music_enabled
 	_save_audio_settings()
 	if not music_enabled:
+		if _bgm_tween != null and _bgm_tween.is_valid():
+			_bgm_tween.kill()
+		_bgm_loop_fading = false
 		if _bgm_player:
 			_bgm_player.stop()
+		if _bgm_player_b:
+			_bgm_player_b.stop()
 	elif not _current_track.is_empty():
 		var t := _current_track
 		_current_track = ""
@@ -375,33 +401,101 @@ func night_owl() -> void:
 		])
 	)
 
+func _get_active_bgm_player() -> AudioStreamPlayer:
+	return _bgm_player if _bgm_active_idx == 0 else _bgm_player_b
+
+func _get_inactive_bgm_player() -> AudioStreamPlayer:
+	return _bgm_player_b if _bgm_active_idx == 0 else _bgm_player
+
+func _get_bgm_stream(track_name: String) -> AudioStream:
+	if _bgm_cache.has(track_name):
+		return _bgm_cache[track_name]
+	var mp3_path: String = str(BGM_MP3_PATHS.get(track_name, ""))
+	if not mp3_path.is_empty():
+		var loaded: AudioStream = null
+		if ResourceLoader.exists(mp3_path):
+			loaded = load(mp3_path) as AudioStream
+		if loaded == null:
+			var abs_p := ProjectSettings.globalize_path(mp3_path)
+			if FileAccess.file_exists(abs_p):
+				var bytes := FileAccess.get_file_as_bytes(abs_p)
+				if bytes.size() > 1024:
+					var mp3_s := AudioStreamMP3.new()
+					mp3_s.data = bytes
+					loaded = mp3_s
+		if loaded != null:
+			if loaded is AudioStreamMP3:
+				(loaded as AudioStreamMP3).loop = false
+			_bgm_cache[track_name] = loaded
+			return loaded
+	return _get_or_build_bgm(track_name)
+
+func _process(_delta: float) -> void:
+	if not music_enabled or _bgm_loop_fading or _current_track.is_empty():
+		return
+	var cur := _get_active_bgm_player()
+	if cur == null or not cur.playing or cur.stream == null:
+		return
+	if not (cur.stream is AudioStreamMP3):
+		return
+	var total_len := cur.stream.get_length()
+	if total_len <= BGM_LOOP_FADE_S + 1.0:
+		return
+	if cur.get_playback_position() >= total_len - BGM_LOOP_FADE_S:
+		_bgm_loop_fading = true
+		var nxt := _get_inactive_bgm_player()
+		nxt.stream = cur.stream
+		nxt.volume_db = -42.0
+		nxt.play(0.0)
+		_bgm_active_idx = 1 - _bgm_active_idx
+		if _bgm_tween != null and _bgm_tween.is_valid():
+			_bgm_tween.kill()
+		_bgm_tween = create_tween().set_parallel(true)
+		_bgm_tween.tween_property(cur, "volume_db", -42.0, BGM_LOOP_FADE_S)
+		_bgm_tween.tween_property(nxt, "volume_db", music_volume_db, BGM_LOOP_FADE_S)
+		_bgm_tween.chain().tween_callback(func():
+			cur.stop()
+			_bgm_loop_fading = false
+		)
+
 func play_music(track_name: String, fade_s: float = 0.0) -> void:
 	if track_name.is_empty():
 		stop_music()
 		return
 	if track_name in ["village", "route", "mystic"]:
 		_overworld_track_memory = track_name
-	if _current_track == track_name and _bgm_player != null and _bgm_player.playing:
+	var cur := _get_active_bgm_player()
+	if _current_track == track_name and cur != null and cur.playing:
 		return
 	_current_track = track_name
-	if not music_enabled or _bgm_player == null:
+	if not music_enabled or cur == null:
 		return
-	var stream := _get_or_build_bgm(track_name)
+	var stream := _get_bgm_stream(track_name)
 	if stream == null:
 		return
-	if fade_s > 0.05 and _bgm_player.playing:
-		var tw := create_tween()
-		tw.tween_property(_bgm_player, "volume_db", -34.0, fade_s * 0.45)
-		tw.tween_callback(func():
-			if _current_track == track_name and music_enabled and _bgm_player != null:
-				_bgm_player.stream = stream
-				_bgm_player.play()
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	_bgm_loop_fading = false
+	var use_fade := fade_s if fade_s > 0.05 else (0.55 if cur.playing else 0.0)
+	if use_fade > 0.05 and cur.playing:
+		var nxt := _get_inactive_bgm_player()
+		nxt.stream = stream
+		nxt.volume_db = -42.0
+		nxt.play(0.0)
+		_bgm_active_idx = 1 - _bgm_active_idx
+		_bgm_tween = create_tween().set_parallel(true)
+		_bgm_tween.tween_property(cur, "volume_db", -42.0, use_fade)
+		_bgm_tween.tween_property(nxt, "volume_db", music_volume_db, use_fade)
+		_bgm_tween.chain().tween_callback(func():
+			cur.stop()
 		)
-		tw.tween_property(_bgm_player, "volume_db", music_volume_db, fade_s * 0.55)
 	else:
-		_bgm_player.stream = stream
-		_bgm_player.volume_db = music_volume_db
-		_bgm_player.play()
+		var other := _get_inactive_bgm_player()
+		if other != null:
+			other.stop()
+		cur.stream = stream
+		cur.volume_db = music_volume_db
+		cur.play(0.0)
 
 func rift_tear() -> void:
 	_play_cached_sfx("rift_tear", func():
@@ -442,8 +536,13 @@ func set_overworld_music_memory(track_name: String) -> void:
 
 func stop_music() -> void:
 	_current_track = ""
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	_bgm_loop_fading = false
 	if _bgm_player != null:
 		_bgm_player.stop()
+	if _bgm_player_b != null:
+		_bgm_player_b.stop()
 
 # ==============================================================================
 # PUBLIC SFX API (ALL 22 SOUND CUES FROM Wildbound 2D sound.ts!)

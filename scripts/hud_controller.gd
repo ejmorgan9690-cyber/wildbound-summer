@@ -4867,6 +4867,10 @@ func _build_skills_dock() -> void:
 	st.content_margin_left = 8; st.content_margin_right = 8; st.content_margin_top = 6; st.content_margin_bottom = 6
 	_skills_dock_panel.add_theme_stylebox_override("panel", st)
 	_skills_dock_panel.visible = false
+	_skills_dock_panel.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ((ev as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP or (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			_skills_dock_panel.accept_event()
+	)
 	add_child(_skills_dock_panel)
 
 	var v := VBoxContainer.new()
@@ -4994,6 +4998,10 @@ func _build_backpack_dock() -> void:
 	st.content_margin_left = 8; st.content_margin_right = 8; st.content_margin_top = 6; st.content_margin_bottom = 6
 	_backpack_dock_panel.add_theme_stylebox_override("panel", st)
 	_backpack_dock_panel.visible = false
+	_backpack_dock_panel.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ((ev as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP or (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			_backpack_dock_panel.accept_event()
+	)
 	add_child(_backpack_dock_panel)
 
 	var v := VBoxContainer.new()
@@ -7796,7 +7804,7 @@ func set_cooking_dock(active: bool, dish_name: String = "", station_name: String
 	var c_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
 	_cook_title_lbl.text = "%s • COOKING LV. %d" % [dish_name.to_upper(), c_lvl]
 	var dbl_pct := int(round(GameState.get_cooking_double_chance() * 100.0))
-	_cook_sub_lbl.text = "%s  •  Chef's Double: %d%%" % [station_name, dbl_pct]
+	_cook_sub_lbl.text = "%s  •  Double Batch: %.1f%%" % [station_name, snappedf(GameState.get_cooking_double_chance(1, "Maren" in station_name) * 100.0, 0.1)]
 	_cook_progress_bar.value = clampf(progress, 0.0, 1.0)
 	var burn_str := ("  •  Scorched: %d" % session_burnt) if session_burnt > 0 else ""
 	_cook_status_lbl.text = "Remaining: %d  •  Cooked: %d%s" % [maxi(0, remaining), session_ok, burn_str]
@@ -9278,7 +9286,7 @@ func open_alchemy_modal(at_cabin_table: bool = false, filter_override: String = 
 	hdr.add_theme_stylebox_override("panel", _make_panel_style(Color(0.18, 0.11, 0.24, 0.96), Color(0.76, 0.50, 1.0), 11, 2))
 	_window_body.add_child(hdr)
 	var hl := Label.new()
-	hl.text = ("Apothecary Table Bonus: +10% Alchemy XP & +5% Double-Brew Chance! Potions work separately from Food & Drinks — cure ailments, boost battle stats, or revive fainted Wildkin." if at_cabin_table else "Portable Field Alembic: Brew Remedies, Battle Stat Tonics, Utility Mists & Revivals anywhere! Visit Apothecary Vespera's Cabin on East Route for +10% XP.")
+	hl.text = ("Apothecary Table Bonus: +10% Alchemy XP & +1.5% Double-Brew Chance! Potions work separately from Food & Drinks — cure ailments, boost battle stats, or revive fainted Wildkin." if at_cabin_table else "Portable Field Alembic: Brew Remedies, Battle Stat Tonics, Utility Mists & Revivals anywhere! Visit Apothecary Vespera's Cabin on East Route for +10% XP & +1.5% Double-Brew.")
 	hl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	hl.add_theme_font_size_override("font_size", 12)
 	hl.add_theme_color_override("font_color", Color(0.94, 0.88, 1.0))

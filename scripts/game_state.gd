@@ -6346,9 +6346,14 @@ func get_woodcutting_success_chance(wc_lvl: int, axe: Dictionary, tree_def: Dict
 	var tool_mult := 1.0 + float(tier - 1) / 19.0 * 0.65
 	return clampf(base * tool_mult, 0.08, 0.96)
 
-func get_woodcutting_double_chance(wc_lvl: int, axe: Dictionary) -> float:
-	var lvl_t := clampf(float(clampi(wc_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
-	return clampf(float(axe.get("double_log", 0.0)) + lvl_t * 0.08, 0.0, 0.55)
+func get_woodcutting_double_chance(wc_lvl: int, axe: Dictionary, tree_req_lvl: int = 1) -> float:
+	if wc_lvl < 25:
+		return 0.0
+	var lvl_t := clampf(float(clampi(wc_lvl, 25, 99) - 25) / 74.0, 0.0, 1.0)
+	var tool_t := clampf(float(clampi(int(axe.get("tier", 1)), 1, 20) - 1) / 19.0, 0.0, 1.0)
+	var base_common := lerpf(0.01, 0.075, lvl_t) + tool_t * 0.025
+	var rarity_mult := lerpf(1.0, 0.40, clampf(float(maxi(1, tree_req_lvl) - 1) / 75.0, 0.0, 1.0))
+	return clampf(base_common * rarity_mult, 0.0, 0.10)
 
 func get_woodcutting_cache_chance(wc_lvl: int, axe: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(wc_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
@@ -6367,9 +6372,14 @@ func get_harvesting_success_chance(h_lvl: int, sickle: Dictionary, node_def: Dic
 	var tool_mult := 1.0 + float(tier - 1) / 19.0 * 0.65
 	return clampf(base * tool_mult, 0.08, 0.96)
 
-func get_harvesting_double_chance(h_lvl: int, sickle: Dictionary) -> float:
-	var lvl_t := clampf(float(clampi(h_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
-	return clampf(float(sickle.get("double_yield", 0.0)) + lvl_t * 0.08, 0.0, 0.55)
+func get_harvesting_double_chance(h_lvl: int, sickle: Dictionary, node_req_lvl: int = 1) -> float:
+	if h_lvl < 25:
+		return 0.0
+	var lvl_t := clampf(float(clampi(h_lvl, 25, 99) - 25) / 74.0, 0.0, 1.0)
+	var tool_t := clampf(float(clampi(int(sickle.get("tier", 1)), 1, 20) - 1) / 19.0, 0.0, 1.0)
+	var base_common := lerpf(0.01, 0.075, lvl_t) + tool_t * 0.025
+	var rarity_mult := lerpf(1.0, 0.40, clampf(float(maxi(1, node_req_lvl) - 1) / 75.0, 0.0, 1.0))
+	return clampf(base_common * rarity_mult, 0.0, 0.10)
 
 func get_harvesting_rare_chance(h_lvl: int, sickle: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(h_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
@@ -6403,9 +6413,14 @@ func get_mining_success_chance(m_lvl: int, pickaxe: Dictionary, ore_def: Diction
 	var tool_mult := 1.0 + float(tier - 1) / 19.0 * 0.65
 	return clampf(base * tool_mult, 0.08, 0.96)
 
-func get_mining_double_chance(m_lvl: int, pickaxe: Dictionary) -> float:
-	var lvl_t := clampf(float(clampi(m_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
-	return clampf(float(pickaxe.get("double_ore", 0.0)) + lvl_t * 0.08, 0.0, 0.55)
+func get_mining_double_chance(m_lvl: int, pickaxe: Dictionary, ore_req_lvl: int = 1) -> float:
+	if m_lvl < 25:
+		return 0.0
+	var lvl_t := clampf(float(clampi(m_lvl, 25, 99) - 25) / 74.0, 0.0, 1.0)
+	var tool_t := clampf(float(clampi(int(pickaxe.get("tier", 1)), 1, 20) - 1) / 19.0, 0.0, 1.0)
+	var base_common := lerpf(0.01, 0.075, lvl_t) + tool_t * 0.025
+	var rarity_mult := lerpf(1.0, 0.40, clampf(float(maxi(1, ore_req_lvl) - 1) / 75.0, 0.0, 1.0))
+	return clampf(base_common * rarity_mult, 0.0, 0.10)
 
 func get_mining_gem_chance(m_lvl: int, pickaxe: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(m_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
@@ -6829,10 +6844,15 @@ func get_cooking_success_chance(recipe_id: String, station_bonus: float = 0.0, f
 	var base_odds := lerpf(0.62, 1.00, t)
 	return clampf(base_odds + station_bonus + fuel_bonus, 0.55, 1.00)
 
-func get_cooking_double_chance() -> float:
+func get_cooking_double_chance(recipe_req_lvl: int = 1, at_maren_stove: bool = false) -> float:
 	var cook_lvl := int(skills.get("cooking", {}).get("level", 1))
-	var norm := clampf(float(maxi(1, cook_lvl) - 1) / 98.0, 0.0, 1.0)
-	return clampf(0.25 * norm, 0.0, 0.25)
+	var stove_bonus := 0.015 if at_maren_stove else 0.0
+	if cook_lvl < 25:
+		return stove_bonus
+	var norm := clampf(float(clampi(cook_lvl, 25, 99) - 25) / 74.0, 0.0, 1.0)
+	var base_c := lerpf(0.01, 0.08, norm)
+	var rarity_mult := lerpf(1.0, 0.625, clampf(float(maxi(1, recipe_req_lvl) - 1) / 75.0, 0.0, 1.0))
+	return clampf(base_c * rarity_mult + stove_bonus, 0.0, 0.095)
 
 func get_kindling_burn_mult() -> float:
 	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
@@ -6885,7 +6905,8 @@ func execute_cook_attempt(recipe_id: String, station_bonus: float = 0.0, fuel_bo
 	var is_maren_trial := (int(flags.get("maren_cook_stage", 0)) == 1 and recipe_id == "cooked_minnow_skewer")
 	var odds := 1.0 if is_maren_trial else get_cooking_success_chance(recipe_id, station_bonus, fuel_bonus)
 	if randf() <= odds:
-		var qty := 2 if (randf() < get_cooking_double_chance()) else 1
+		var is_maren_stove := (station_bonus >= 0.08)
+		var qty := 2 if (not is_maren_trial and randf() < get_cooking_double_chance(min_lvl, is_maren_stove)) else 1
 		add_item(recipe_id, qty)
 		if is_maren_trial:
 			flags["maren_cook_stage"] = 2
@@ -7261,11 +7282,15 @@ func get_hunting_skill_perfected_bonus() -> float:
 	var norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
 	return norm * 0.20
 
-func get_hunting_bonus_yield_chance() -> float:
-	# Pillar 1 (Hunting Level): 0% at Lv.1 -> 20% at Lv.99 chance for +1 bonus meat or pelt!
+func get_hunting_bonus_yield_chance(prey_req_lvl: int = 1) -> float:
+	# MMO-balanced Hunting Mastery: 0% below Lv.25 -> 1%..8% on common prey (4% max on rare endgame prey at Lv.99); trophies NEVER double-drop!
 	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
-	var norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
-	return norm * 0.20
+	if hu_lvl < 25:
+		return 0.0
+	var norm := clampf(float(clampi(hu_lvl, 25, 99) - 25) / 74.0, 0.0, 1.0)
+	var base_h := lerpf(0.01, 0.08, norm)
+	var rarity_mult := lerpf(1.0, 0.50, clampf(float(maxi(1, prey_req_lvl) - 1) / 75.0, 0.0, 1.0))
+	return clampf(base_h * rarity_mult, 0.0, 0.08)
 
 func get_hunting_arrow_recovery_chance() -> float:
 	# Pillar 1 (Hunting Level): 15% at Lv.1 -> 50% at Lv.99 chance to salvage your arrow intact inside the loot bag!
@@ -7858,6 +7883,18 @@ func use_xp_crystal_on_wildkin(item_id: String, party_idx: int) -> Dictionary:
 # ==============================================================================
 # ALCHEMY BREWING & POTION USAGE (Distinct Combat, Remedy, Utility & Revive!)
 # ==============================================================================
+func get_alchemy_double_chance(recipe_req_lvl: int = 1, at_apothecaries_table: bool = false) -> float:
+	# MMO-balanced Alchemy Double-Brew: 0% portable below Lv.25 (+1.5% at Vespera's Brass Alembic),
+	# scaling gently from 0.5% at Lv.25 -> 5.0% portable / 6.5% at Vespera's table at Lv.99 (3.5%/5.0% max on endgame elixirs).
+	var alc_lvl := int(skills.get("alchemy", {}).get("level", 1))
+	var table_bonus := 0.015 if at_apothecaries_table else 0.0
+	if alc_lvl < 25:
+		return table_bonus
+	var norm := clampf(float(clampi(alc_lvl, 25, 99) - 25) / 74.0, 0.0, 1.0)
+	var base_a := lerpf(0.005, 0.05, norm)
+	var rarity_mult := lerpf(1.0, 0.70, clampf(float(maxi(1, recipe_req_lvl) - 1) / 75.0, 0.0, 1.0))
+	return clampf(base_a * rarity_mult + table_bonus, 0.0, 0.065)
+
 func execute_alchemy_brew(recipe_id: String, at_apothecaries_table: bool = false) -> Dictionary:
 	var rec: Dictionary = {}
 	for r in ALCHEMY_RECIPES:
@@ -7887,8 +7924,8 @@ func execute_alchemy_brew(recipe_id: String, at_apothecaries_table: bool = false
 			empty_buckets_back += need_q
 	if empty_buckets_back > 0:
 		add_item("wooden_bucket", empty_buckets_back)
-	# Bonus double-brew chance rises gently with Alchemy level (up to 20%) + 5% at Vespera's Alembic table!
-	var dbl_chance := clampf(float(maxi(0, alc_lvl - req_lvl)) * 0.004 + (0.05 if at_apothecaries_table else 0.0), 0.0, 0.25)
+	# MMO-balanced double-brew chance (0% portable below Lv.25, +1.5% at Vespera's Brass Alembic, 6.5% hard cap at Lv.99!)
+	var dbl_chance := get_alchemy_double_chance(req_lvl, at_apothecaries_table)
 	var qty := 2 if (not is_vespera_trial and randf() < dbl_chance) else 1
 	add_item(recipe_id, qty)
 	if is_vespera_trial:

@@ -1375,93 +1375,22 @@ func _update_cook_prop_transform() -> void:
 	_cook_prop_sprite.flip_h = face_left_c
 	_cook_prop_sprite.visible = true
 	if _cook_mode.begins_with("ignite:"):
-		var fs_id := _cook_mode.substr(7)
-		var fs_tex := GameState.get_item_icon(fs_id)
-		if fs_tex != null:
-			_cook_prop_sprite.texture = fs_tex
-			_cook_prop_sprite.pixel_size = 0.44 / maxf(32.0, float(fs_tex.get_height()))
-		var p := _cook_phase
-		var tool_pos := Vector3(sx * 0.56, 0.74, 0.08)
-		var tool_rot := 0.0
-		var fx_col := Color(1.0, 0.74, 0.28, 0.82)
-		var fx_scale := 0.75
-		var show_beam := false
-		var beam_rot := sx * -28.0
-		match fs_id:
-			"flint_dry_moss":
-				# Rhythmic downward flint-on-moss striking chop + warm amber spark flare on strike impact!
-				var strike := pow(maxf(0.0, sin(p * 7.2)), 3.0)
-				tool_pos = Vector3(sx * lerpf(0.46, 0.64, strike), lerpf(0.84, 0.58, strike), 0.08)
-				tool_rot = sx * lerpf(16.0, -34.0, strike)
-				fx_col = Color(1.0, 0.68, 0.22, 0.35 + strike * 0.65)
-				fx_scale = 0.45 + strike * 0.85
-			"iron_strike_steel":
-				# Crisp, fast diagonal glancing steel strikes with bright white-gold spark flashes!
-				var snap := pow(absf(sin(p * 10.5)), 4.0)
-				tool_pos = Vector3(sx * lerpf(0.48, 0.68, snap), lerpf(0.82, 0.60, snap), 0.08)
-				tool_rot = sx * lerpf(24.0, -42.0, snap)
-				fx_col = Color(1.0, 0.90, 0.52, 0.30 + snap * 0.70)
-				fx_scale = 0.40 + snap * 1.05
-			"brass_tinderbox":
-				# Held close to the logs with gentle blowing-embers pulse from the glowing charcloth!
-				var glow := 0.5 + 0.5 * sin(p * 5.2)
-				tool_pos = Vector3(sx * 0.58, 0.64 + sin(p * 3.4) * 0.035, 0.08)
-				tool_rot = sx * (-10.0 + sin(p * 3.4) * 6.0)
-				fx_col = Color(1.0, 0.48, 0.14, 0.45 + glow * 0.50)
-				fx_scale = 0.68 + glow * 0.48
-			"spark_wheel_striker":
-				# Rapid mechanical thumb-wheel spin with bright continuous grinding spark fountain!
-				var whir := sin(p * 28.0)
-				tool_pos = Vector3(sx * (0.60 + whir * 0.02), 0.70 + cos(p * 22.0) * 0.025, 0.08)
-				tool_rot = sx * (-22.0 + whir * 9.0)
-				fx_col = Color(1.0, 0.92, 0.36, 0.72 + absf(whir) * 0.28)
-				fx_scale = 0.80 + absf(whir) * 0.55
-			"stormflint_igniter":
-				# Electric thunderstone jolts snapping cyan-white lightning arcs into the timber!
-				var bolt := pow(maxf(0.0, sin(p * 14.0)), 3.0)
-				tool_pos = Vector3(sx * lerpf(0.54, 0.66, bolt), lerpf(0.78, 0.66, bolt), 0.08)
-				tool_rot = sx * lerpf(8.0, -24.0, bolt)
-				fx_col = Color(0.46, 0.88, 1.0, 0.45 + bolt * 0.55)
-				fx_scale = 0.65 + bolt * 1.15
-			"emberglass_sun_lens":
-				# Held steady & elevated, projecting a focused golden sunlight beam straight down onto the logs!
-				var focus_p := 0.6 + 0.4 * sin(p * 6.0)
-				tool_pos = Vector3(sx * 0.56, 0.96 + sin(p * 2.4) * 0.02, 0.08)
-				tool_rot = sx * -22.0
-				fx_col = Color(1.0, 0.94, 0.52, 0.65 + focus_p * 0.35)
-				fx_scale = 0.70 + focus_p * 0.45
-				show_beam = true
-				beam_rot = sx * 24.0
-			"solara_hearthstone":
-				# Majestic floating radiant golden lantern bathing the logs in sacred Solara firelight!
-				var rad := 0.5 + 0.5 * sin(p * 8.0)
-				tool_pos = Vector3(sx * 0.62, 0.86 + sin(p * 4.5) * 0.05, 0.08)
-				tool_rot = sx * sin(p * 4.5) * 8.0
-				fx_col = Color(1.0, 0.82, 0.26, 0.78 + rad * 0.22)
-				fx_scale = 1.05 + rad * 0.60
-				show_beam = true
-				beam_rot = sx * 16.0
-		_cook_prop_sprite.position = tool_pos
-		_cook_prop_sprite.rotation_degrees = Vector3(0.0, 0.0, tool_rot)
+		# Clean kneeling kindling animation — NO hovering tool icon or floating yellow orb!
+		_cook_prop_sprite.visible = false
 		if _ignite_fx_node != null:
 			_ignite_fx_node.visible = true
-			_ignite_fx_node.position = tool_pos + Vector3(sx * 0.16, -0.10, 0.04)
+			_ignite_fx_node.position = Vector3(sx * 0.62, 0.42, 0.06)
 			if _ignite_glow_mesh != null:
-				_ignite_glow_mesh.scale = Vector3.ONE * fx_scale
-				var gm := _ignite_glow_mesh.material_override as StandardMaterial3D
-				if gm != null:
-					gm.albedo_color = fx_col
+				_ignite_glow_mesh.visible = false
 			if _ignite_beam_mesh != null:
-				_ignite_beam_mesh.visible = show_beam
-				if show_beam:
-					_ignite_beam_mesh.position = Vector3(sx * 0.14, -0.34, 0.0)
-					_ignite_beam_mesh.rotation_degrees = Vector3(0.0, 0.0, beam_rot)
-					var bm := _ignite_beam_mesh.material_override as StandardMaterial3D
-					if bm != null:
-						bm.albedo_color = Color(fx_col.r, fx_col.g, fx_col.b, 0.58)
+				_ignite_beam_mesh.visible = false
 			if _ignite_light != null:
-				_ignite_light.light_color = Color(fx_col.r, fx_col.g, fx_col.b)
-				_ignite_light.light_energy = 1.4 + fx_scale * 1.4
+				var flick := 0.5 + 0.5 * sin(_cook_phase * 11.0)
+				_ignite_light.light_color = Color(1.0, 0.62, 0.22)
+				_ignite_light.light_energy = 0.75 + flick * 0.65
+		if _sprite != null:
+			var work_t := 0.5 - 0.5 * cos(_cook_phase * 7.5)
+			_sprite.position.y = (0.0 if _preview_flat else -0.04) - work_t * 0.022
 		return
 	if _ignite_fx_node != null:
 		_ignite_fx_node.visible = false

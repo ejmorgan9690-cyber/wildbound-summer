@@ -8592,7 +8592,9 @@ func _process_woodcutting(delta: float) -> void:
 				return
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
-			if randf() < clampf(GameState.get_woodcutting_double_chance(wc_lvl, axe) + wc_food_b * 0.6, 0.0, 0.65):
+			var wc_req_l: int = int(def.get("min_level", 1))
+			var wc_dbl_cap := lerpf(0.12, 0.05, clampf(float(maxi(1, wc_req_l) - 1) / 75.0, 0.0, 1.0))
+			if randf() < clampf(GameState.get_woodcutting_double_chance(wc_lvl, axe, wc_req_l) + wc_food_b * 0.15, 0.0, wc_dbl_cap):
 				qty = 2
 			GameState.add_item(log_id, qty)
 			GameState.add_skill_xp("woodcutting", xp_gain * qty, log_id, qty)
@@ -9428,7 +9430,9 @@ func _process_harvesting(delta: float) -> void:
 				return
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
-			if randf() < clampf(GameState.get_harvesting_double_chance(h_lvl, sickle) + harv_food_b * 0.6, 0.0, 0.65):
+			var harv_req_l: int = int(def.get("min_level", 1))
+			var harv_dbl_cap := lerpf(0.12, 0.05, clampf(float(maxi(1, harv_req_l) - 1) / 75.0, 0.0, 1.0))
+			if randf() < clampf(GameState.get_harvesting_double_chance(h_lvl, sickle, harv_req_l) + harv_food_b * 0.15, 0.0, harv_dbl_cap):
 				qty = 2
 			GameState.add_item(item_id, qty)
 			GameState.flags["harvested_first_fruit"] = true
@@ -9868,7 +9872,9 @@ func _process_mining(delta: float) -> void:
 				return
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
-			if randf() < clampf(GameState.get_mining_double_chance(m_lvl, pick) + mine_food_b * 0.6, 0.0, 0.65):
+			var mine_req_l: int = int(def.get("min_level", 1))
+			var mine_dbl_cap := lerpf(0.12, 0.05, clampf(float(maxi(1, mine_req_l) - 1) / 75.0, 0.0, 1.0))
+			if randf() < clampf(GameState.get_mining_double_chance(m_lvl, pick, mine_req_l) + mine_food_b * 0.15, 0.0, mine_dbl_cap):
 				qty = 2
 			GameState.add_item(item_id, qty)
 			GameState.add_skill_xp("mining", xp_gain * qty, item_id, qty)
@@ -11303,18 +11309,80 @@ func _spawn_unlit_log_pile(pos_xz: Vector2) -> void:
 	_ignite_pile_root.name = "UnlitTimberPile"
 	_ignite_pile_root.position = Vector3(pos_xz.x, _sample_ground_y(pos_xz.x, pos_xz.y), pos_xz.y)
 	add_child(_ignite_pile_root)
+	# Small dark charred soil ring + natural firewood logs + growing starter flame tongue!
+	var ash_m := MeshInstance3D.new()
+	var ash_c := CylinderMesh.new()
+	ash_c.top_radius = 0.52; ash_c.bottom_radius = 0.56; ash_c.height = 0.03
+	ash_m.mesh = ash_c
+	var ash_mat := StandardMaterial3D.new()
+	ash_mat.albedo_color = Color(0.16, 0.13, 0.10, 0.86)
+	ash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ash_mat.roughness = 1.0
+	ash_m.material_override = ash_mat
+	ash_m.position = Vector3(0.0, 0.02, 0.0)
+	_ignite_pile_root.add_child(ash_m)
 	var log_mat := StandardMaterial3D.new()
-	log_mat.albedo_color = Color(0.42, 0.27, 0.15)
-	log_mat.roughness = 0.92
+	log_mat.albedo_color = Color(0.36, 0.23, 0.13)
+	log_mat.roughness = 0.94
 	for i in range(4):
 		var lm := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.085; cyl.bottom_radius = 0.095; cyl.height = 0.78
+		cyl.top_radius = 0.075; cyl.bottom_radius = 0.088; cyl.height = 0.74
 		lm.mesh = cyl
 		lm.material_override = log_mat
-		lm.position = Vector3(0.0, 0.12 + float(i / 2) * 0.09, 0.0)
+		lm.position = Vector3(0.0, 0.10 + float(i / 2) * 0.08, 0.0)
 		lm.rotation_degrees = Vector3(84.0, float(i) * 45.0 + 18.0, 0.0)
 		_ignite_pile_root.add_child(lm)
+	# Starter flame catching inside the logs as ignition progresses!
+	var sf := StorybookFire.create("campfire", 0.55, 0.85)
+	sf.name = "CatchingFlame"
+	sf.position = Vector3(0.0, 0.12, 0.0)
+	sf.scale = Vector3(0.001, 0.001, 0.001)
+	sf.visible = false
+	_ignite_pile_root.add_child(sf)
+
+func _spawn_ignition_ember_fx(pos_xz: Vector2, spark_col: Color, frac: float) -> void:
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y) + 0.16
+	# Crisp tiny bright flint sparks + subtle wisp of gray-warm smoke (NO chunky yellow balls!)
+	var n_sparks := 3 if frac < 0.6 else 5
+	for _i in range(n_sparks):
+		var m := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		var r := randf_range(0.018, 0.036)
+		sm.radius = r; sm.height = r * 2.0
+		m.mesh = sm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = spark_col.lerp(Color(1.0, 0.94, 0.65), randf() * 0.55)
+		mat.emission_enabled = true
+		mat.emission = mat.albedo_color
+		mat.emission_energy_multiplier = 2.4
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.material_override = mat
+		m.position = Vector3(pos_xz.x + randf_range(-0.18, 0.18), gy + randf_range(0.0, 0.08), pos_xz.y + randf_range(-0.14, 0.14))
+		add_child(m)
+		var vel := Vector3(randf_range(-0.42, 0.42), randf_range(0.65, 1.35), randf_range(-0.32, 0.32))
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(m, "position", m.position + vel * 0.42, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.42)
+		tw.chain().tween_callback(m.queue_free)
+	if randf() < 0.55:
+		var smk := MeshInstance3D.new()
+		var qm := SphereMesh.new()
+		qm.radius = randf_range(0.06, 0.10); qm.height = qm.radius * 2.0
+		smk.mesh = qm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(0.68, 0.66, 0.64, 0.28)
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smk.material_override = smat
+		smk.position = Vector3(pos_xz.x + randf_range(-0.12, 0.12), gy + 0.10, pos_xz.y + randf_range(-0.10, 0.10))
+		add_child(smk)
+		var tw2 := create_tween().set_parallel(true)
+		tw2.tween_property(smk, "position", smk.position + Vector3(randf_range(-0.18, 0.24), randf_range(0.75, 1.15), randf_range(-0.12, 0.12)), 0.90)
+		tw2.tween_property(smk, "scale", Vector3.ONE * 2.1, 0.90)
+		tw2.tween_property(smat, "albedo_color:a", 0.0, 0.90)
+		tw2.chain().tween_callback(smk.queue_free)
 
 func _stop_fire_ignition(toast_msg: String = "") -> void:
 	_ignite_active = false
@@ -11344,13 +11412,22 @@ func _process_fire_ignition(delta: float, _t: float) -> void:
 	_ignite_spark_cd -= delta
 	if player.has_method("update_cooking_anim"):
 		player.update_cooking_anim(_ignite_elapsed, "ignite:" + _ignite_fs_id)
+	var frac := clampf(_ignite_elapsed / maxf(0.5, _ignite_dur), 0.0, 1.0)
+	if _ignite_pile_root != null and is_instance_valid(_ignite_pile_root):
+		var cf_node := _ignite_pile_root.get_node_or_null("CatchingFlame") as Node3D
+		if cf_node != null:
+			if frac >= 0.45:
+				var g_t := clampf((frac - 0.45) / 0.55, 0.0, 1.0)
+				cf_node.visible = true
+				cf_node.scale = Vector3.ONE * lerpf(0.18, 0.78, g_t)
+			else:
+				cf_node.visible = false
 	var fs_meta: Dictionary = GameState.FIRESTRIKER_DB.get(_ignite_fs_id, GameState.FIRESTRIKER_DB["flint_dry_moss"])
 	var spark_col: Color = fs_meta.get("spark_col", Color(1.0, 0.74, 0.25))
 	var spark_interval := 0.34 if _ignite_fs_id in ["flint_dry_moss", "brass_tinderbox"] else (0.16 if _ignite_fs_id in ["spark_wheel_striker", "stormflint_igniter", "solara_hearthstone"] else 0.24)
 	if _ignite_spark_cd <= 0.0:
 		_ignite_spark_cd = spark_interval
-		_spawn_cooking_burst_fx(_ignite_pos_xz, spark_col, false)
-	var frac := clampf(_ignite_elapsed / maxf(0.5, _ignite_dur), 0.0, 1.0)
+		_spawn_ignition_ember_fx(_ignite_pos_xz, spark_col, frac)
 	var rem_s := maxf(0.0, _ignite_dur - _ignite_elapsed)
 	if hud != null and hud.has_method("set_cooking_dock"):
 		var log_nm := str(GameState.ITEMS_DB.get(_ignite_log_id, {}).get("name", "Logs"))

@@ -992,9 +992,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-				adjust_zoom(-0.16)
+				if get_viewport().gui_get_hovered_control() == null:
+					adjust_zoom(-0.16)
 			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				adjust_zoom(0.16)
+				if get_viewport().gui_get_hovered_control() == null:
+					adjust_zoom(0.16)
 			elif mb.button_index == MOUSE_BUTTON_LEFT:
 				get_viewport().set_input_as_handled()
 				if _click_ignore_timer > 0.0:
