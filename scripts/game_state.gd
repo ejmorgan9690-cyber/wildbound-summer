@@ -280,6 +280,132 @@ var skills_dock_norm_pos: Vector2 = Vector2(-1.0, -1.0)
 var backpack_dock_norm_pos: Vector2 = Vector2(-1.0, -1.0)
 # Client-Side Local Quest Tracker (visible only to local player — never synced over multiplayer!)
 var tracked_quest_id: String = ""
+# Equipped Lv.99 Skill Mastery Cape (cosmetic draped back cape + active skill mastery perk!)
+var equipped_cape_id: String = ""
+
+const SKILL_CAPE_PRICE := 50000
+const SKILL_CAPES_DB: Dictionary = {
+	"woodcutting": {
+		"cape_id": "cape_woodcutting",
+		"skill_id": "woodcutting",
+		"name": "Timberwright's Mastery Cape",
+		"master": "Old Garrick",
+		"price": SKILL_CAPE_PRICE,
+		"primary": Color(0.14, 0.36, 0.19),
+		"secondary": Color(0.56, 0.38, 0.18),
+		"trim": Color(0.98, 0.84, 0.32),
+		"emblem": Color(0.96, 0.86, 0.44),
+		"perk": "While worn: +10% Woodcutting chop speed & +5% bonus Double-Log chance on any Solara tree!",
+		"shock_line": "By the great roots of Solara, %s... Level 99 Woodcutting?! I've swung an axe for fifty winters and never seen hands work timber like yours!",
+		"offer_line": "You've surpassed your old teacher. For 50,000 Gold, I'd be honored to stitch the Timberwright's Mastery Cape for your shoulders — wear it and your axe swings 10%% faster with +5%% bonus double-log odds!",
+		"owned_line": "Still wearing Solara's finest timber mastery with pride, %s! Even the ancient Elderwoods bow when you step into the grove.",
+	},
+	"fishing": {
+		"cape_id": "cape_fishing",
+		"skill_id": "fishing",
+		"name": "Riverlord's Mastery Cape",
+		"master": "Angler Barnaby",
+		"price": SKILL_CAPE_PRICE,
+		"primary": Color(0.12, 0.34, 0.58),
+		"secondary": Color(0.24, 0.62, 0.72),
+		"trim": Color(0.98, 0.84, 0.32),
+		"emblem": Color(0.82, 0.96, 1.0),
+		"perk": "While worn: +12% Trophy-weight catch odds & 35% chance to preserve bait on every catch!",
+		"shock_line": "Well dip my bobber and call me a minnow! Level 99 Fishing, %s?! Even the oldest river kings whisper your name beneath the bridge!",
+		"offer_line": "You've earned the Riverlord's Mastery Cape, friend. It's 50,000 Gold for the woven tide-cloth — wear it for +12%% Trophy lunker odds and a 35%% chance to save your bait on every catch!",
+		"owned_line": "Ah, the Riverlord returns! Every trout and river pike in Solara knows better than to test your line, %s.",
+	},
+	"harvesting": {
+		"cape_id": "cape_harvesting",
+		"skill_id": "harvesting",
+		"name": "Verdant Forager's Cape",
+		"master": "Herbalist Fern",
+		"price": SKILL_CAPE_PRICE,
+		"primary": Color(0.22, 0.48, 0.24),
+		"secondary": Color(0.46, 0.74, 0.34),
+		"trim": Color(0.98, 0.84, 0.32),
+		"emblem": Color(0.98, 0.88, 0.46),
+		"perk": "While worn: +10% Harvesting pace & +6% bonus Double-Harvest chance on all flora!",
+		"shock_line": "Oh my goodness, %s — Level 99 Harvesting?! I can hardly believe my eyes! Every meadow bloom in Solara practically leans toward your sickle!",
+		"offer_line": "I saved my finest moss-spun cloak for a true master. For 50,000 Gold, the Verdant Forager's Cape is yours — wear it for +10%% faster gathering and +6%% bonus double-harvest odds!",
+		"owned_line": "Welcome back, Grand Forager %s! The whole valley smells sweeter whenever you pass through with that cape.",
+	},
+	"cooking": {
+		"cape_id": "cape_cooking",
+		"skill_id": "cooking",
+		"name": "Grand Hearthmaster's Cape",
+		"master": "Grandma Maren",
+		"price": SKILL_CAPE_PRICE,
+		"primary": Color(0.56, 0.14, 0.22),
+		"secondary": Color(0.84, 0.44, 0.18),
+		"trim": Color(0.98, 0.84, 0.32),
+		"emblem": Color(1.0, 0.90, 0.50),
+		"perk": "While worn: NEVER burn any dish (0% burn rate) on any campfire or hearth stove!",
+		"shock_line": "Mercy me, %s — Level 99 Cooking?! My little hearth apprentice has become the finest chef in all of Solara! I'm positively beaming!",
+		"offer_line": "Every Grand Hearthmaster deserves their ceremonial cloak. For 50,000 Gold, the Grand Hearthmaster's Cape is yours — wear it and you will NEVER burn a single dish on any fire or stove again!",
+		"owned_line": "Look at you in that Grand Hearthmaster's Cape, %s! Not a single scorched skillet anywhere in Solara while you're at the fire!",
+	},
+	"hunting": {
+		"cape_id": "cape_hunting",
+		"skill_id": "hunting",
+		"name": "Wildwood Ranger's Cape",
+		"master": "Huntsman Dain",
+		"price": SKILL_CAPE_PRICE,
+		"primary": Color(0.24, 0.32, 0.18),
+		"secondary": Color(0.52, 0.34, 0.16),
+		"trim": Color(0.98, 0.84, 0.32),
+		"emblem": Color(0.96, 0.82, 0.44),
+		"perk": "While worn: +12% Perfected Pelt odds & +6% Rare Wildlife Trophy drop chance!",
+		"shock_line": "Steady my bowstring... Level 99 Hunting, %s?! You walk quieter than the wind and never miss a mark — I've never trained a ranger like you!",
+		"offer_line": "Only true apex trackers wear the Wildwood Ranger's Cape. Put down 50,000 Gold and it's yours — wear it for +12%% Perfected pelt odds and +6%% rare trophy drops on every hunt!",
+		"owned_line": "Good to see another Grand Ranger at camp, %s! Even the Royal Crowned Stag keeps a respectful eye out for that cloak.",
+	},
+	"kindling": {
+		"cape_id": "cape_kindling",
+		"skill_id": "kindling",
+		"name": "Eternal Ember Cape",
+		"master": "Emberkeeper Torin",
+		"price": SKILL_CAPE_PRICE,
+		"primary": Color(0.22, 0.14, 0.12),
+		"secondary": Color(0.86, 0.36, 0.08),
+		"trim": Color(0.98, 0.84, 0.32),
+		"emblem": Color(1.0, 0.78, 0.24),
+		"perk": "While worn: Acts as an eternal Firestriker, +25% faster ignition & +25% longer campfire burn time!",
+		"shock_line": "Well I'll be coals and cinders, %s... Level 99 Kindling?! You don't just light fires anymore — the flames practically leap to answer your hand!",
+		"offer_line": "You've earned the Eternal Ember Cape. For 50,000 Gold, I'll weave ember-silk into your cloak — wear it to light logs even without a firestriker, 25%% faster, and keep campfires roaring 25%% longer!",
+		"owned_line": "The trail's always warmer when an Eternal Ember Master walks by, %s. Keep that hearth spirit burning bright!",
+	},
+	"alchemy": {
+		"cape_id": "cape_alchemy",
+		"skill_id": "alchemy",
+		"name": "Sovereign Alchemist's Cape",
+		"master": "Apothecary Vespera",
+		"price": SKILL_CAPE_PRICE,
+		"primary": Color(0.32, 0.16, 0.48),
+		"secondary": Color(0.20, 0.64, 0.56),
+		"trim": Color(0.98, 0.84, 0.32),
+		"emblem": Color(0.98, 0.86, 0.42),
+		"perk": "While worn: +5% bonus Double-Brew chance anywhere & brewed elixirs last +20% longer!",
+		"shock_line": "Extraordinary! Truly extraordinary, %s — Level 99 Alchemy?! Not in three decades has an apprentice balanced distillates with such flawless precision!",
+		"offer_line": "A Grand Alchemist must wear the Sovereign Alchemist's Cape. For 50,000 Gold, it is yours — granting +5%% bonus double-brew odds anywhere and +20%% longer duration on overworld elixirs!",
+		"owned_line": "Ah, my Sovereign Alchemist returns! My Brass Alembic practically hums whenever you step inside, %s.",
+	},
+	"mining": {
+		"cape_id": "cape_mining",
+		"skill_id": "mining",
+		"name": "Deepvein Forgemaster's Cape",
+		"master": "Mining Master",
+		"price": SKILL_CAPE_PRICE,
+		"primary": Color(0.24, 0.27, 0.34),
+		"secondary": Color(0.46, 0.68, 0.84),
+		"trim": Color(0.98, 0.84, 0.32),
+		"emblem": Color(0.84, 0.94, 1.0),
+		"perk": "While worn: +10% Mining pace & +5% bonus Uncut Gem discovery chance!",
+		"shock_line": "By the bedrock of Solara, %s — Level 99 Mining?! You've cracked every vein in the realm!",
+		"offer_line": "For 50,000 Gold, claim the Deepvein Forgemaster's Cape — +10%% faster mining and +5%% bonus Uncut Gem discovery!",
+		"owned_line": "True master of Solara's stone, %s!",
+	},
+}
 
 # Story & Quests
 var flags: Dictionary = {
@@ -3225,6 +3351,15 @@ const ITEMS_DB: Dictionary = {
 	"steel_barbed_arrows":     {"name": "Steel Barbed Arrows",         "desc": "Tier 5 Arrows (Lv. 45) — Damage +46 • Pierce 5. Pierces thick Brown Bear & Crowned Stag hide!", "price": 32, "sell": 15, "kind": "ammo", "min_hunting_level": 45},
 	"mythril_piercer_arrows":  {"name": "Mythril Piercer Arrows",      "desc": "Tier 6 Arrows (Lv. 60) — Damage +64 • Pierce 6. Feather-light master ranger arrows.", "price": 56, "sell": 26, "kind": "ammo", "min_hunting_level": 60},
 	"solara_sunfire_arrows":   {"name": "Solara Sunfire Arrows",       "desc": "Tier 7 Arrows (Lv. 75) — Damage +84 • Pierce 7. Legendary apex hunting ammunition!", "price": 95, "sell": 44, "kind": "ammo", "min_hunting_level": 75},
+	# Lv.99 Skill Mastery Capes (Purchased for 50,000 G from each Skill Master at Lv.99 — auto-Trims in Gold at 2+ Lv.99s!)
+	"cape_woodcutting":        {"name": "Timberwright's Mastery Cape", "desc": "Lv.99 Woodcutting Mastery Cape (Old Garrick). While worn: +10% chop speed & +5% bonus Double-Log chance on any tree!", "price": 50000, "sell": 0, "kind": "cape", "skill_id": "woodcutting", "unique_tool": true},
+	"cape_fishing":            {"name": "Riverlord's Mastery Cape",    "desc": "Lv.99 Fishing Mastery Cape (Angler Barnaby). While worn: +12% Trophy catch odds & 35% chance to preserve bait on every catch!", "price": 50000, "sell": 0, "kind": "cape", "skill_id": "fishing", "unique_tool": true},
+	"cape_harvesting":         {"name": "Verdant Forager's Cape",      "desc": "Lv.99 Harvesting Mastery Cape (Herbalist Fern). While worn: +10% gathering pace & +6% bonus Double-Harvest chance!", "price": 50000, "sell": 0, "kind": "cape", "skill_id": "harvesting", "unique_tool": true},
+	"cape_cooking":            {"name": "Grand Hearthmaster's Cape",   "desc": "Lv.99 Cooking Mastery Cape (Grandma Maren). While worn: NEVER burn any dish (0% burn rate) on any fire or stove!", "price": 50000, "sell": 0, "kind": "cape", "skill_id": "cooking", "unique_tool": true},
+	"cape_hunting":            {"name": "Wildwood Ranger's Cape",      "desc": "Lv.99 Hunting Mastery Cape (Huntsman Dain). While worn: +12% Perfected Pelt odds & +6% Rare Trophy drop chance!", "price": 50000, "sell": 0, "kind": "cape", "skill_id": "hunting", "unique_tool": true},
+	"cape_kindling":           {"name": "Eternal Ember Cape",          "desc": "Lv.99 Kindling Mastery Cape (Emberkeeper Torin). While worn: Eternal Firestriker, +25% faster lighting & +25% longer campfires!", "price": 50000, "sell": 0, "kind": "cape", "skill_id": "kindling", "unique_tool": true},
+	"cape_alchemy":            {"name": "Sovereign Alchemist's Cape",  "desc": "Lv.99 Alchemy Mastery Cape (Apothecary Vespera). While worn: +5% bonus Double-Brew chance & +20% longer elixir duration!", "price": 50000, "sell": 0, "kind": "cape", "skill_id": "alchemy", "unique_tool": true},
+	"cape_mining":             {"name": "Deepvein Forgemaster's Cape", "desc": "Lv.99 Mining Mastery Cape. While worn: +10% mining pace & +5% bonus Uncut Gem discovery chance!", "price": 50000, "sell": 0, "kind": "cape", "skill_id": "mining", "unique_tool": true},
 	# Deployable Hunting Traps & Cages (6 Tiers)
 	"twig_snare":              {"name": "Twig Snare",                  "desc": "Trap (Hunting Lv. 8) — Set & bait on route grass to catch Meadow Rabbits.", "price": 35,   "sell": 15,  "kind": "trap", "min_hunting_level": 8},
 	"woven_box_trap":          {"name": "Woven Box Trap",              "desc": "Cage Trap (Hunting Lv. 18) — High-success rabbit cage that preserves pristine pelts!", "price": 110,  "sell": 48,  "kind": "trap", "min_hunting_level": 18},
@@ -5579,6 +5714,14 @@ func get_item_qty(item_id: String) -> int:
 	return int(inventory.get(item_id, 0))
 
 func get_item_icon(item_id: String) -> Texture2D:
+	var meta_cap: Dictionary = ITEMS_DB.get(item_id, {})
+	if str(meta_cap.get("kind", "")) == "cape":
+		var trim_key := item_id + ("_t" if are_skill_capes_trimmed() else "_u")
+		if _item_icon_cache.has(trim_key):
+			return _item_icon_cache[trim_key]
+		var ctex := _make_skill_cape_icon_tex(str(meta_cap.get("skill_id", "cooking")), are_skill_capes_trimmed())
+		_item_icon_cache[trim_key] = ctex
+		return ctex
 	if _item_icon_cache.has(item_id):
 		return _item_icon_cache[item_id]
 	var ov_id := str((ITEMS_DB.get(item_id, {}) as Dictionary).get("icon_override", ""))
@@ -6441,8 +6584,8 @@ func auto_equip_belt_tool_for_kind(kind: String) -> String:
 # RUNESCAPE-STYLE GATHERING ROLL FORMULAS (Level 1-99 x Node Tier x Tool Tier)
 # ==============================================================================
 func get_woodcutting_swing_duration(axe: Dictionary) -> float:
-	var spd := maxf(1.0, float(axe.get("chop_speed", 1.0)))
-	return clampf(1.56 / sqrt(spd), 1.04, 1.56)
+	var spd := maxf(1.0, float(axe.get("chop_speed", 1.0))) * (1.10 if is_wearing_skill_cape("woodcutting") else 1.0)
+	return clampf(1.56 / sqrt(spd), 0.94, 1.56)
 
 func get_woodcutting_success_chance(wc_lvl: int, axe: Dictionary, tree_def: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(wc_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
@@ -6460,15 +6603,16 @@ func get_woodcutting_double_chance(wc_lvl: int, axe: Dictionary, tree_req_lvl: i
 	var tool_t := clampf(float(clampi(int(axe.get("tier", 1)), 1, 20) - 1) / 19.0, 0.0, 1.0)
 	var base_common := lerpf(0.01, 0.075, lvl_t) + tool_t * 0.025
 	var rarity_mult := lerpf(1.0, 0.40, clampf(float(maxi(1, tree_req_lvl) - 1) / 75.0, 0.0, 1.0))
-	return clampf(base_common * rarity_mult, 0.0, 0.10)
+	var cape_b := 0.05 if is_wearing_skill_cape("woodcutting") else 0.0
+	return clampf(base_common * rarity_mult + cape_b, 0.0, 0.15)
 
 func get_woodcutting_cache_chance(wc_lvl: int, axe: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(wc_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
 	return clampf(0.035 + float(axe.get("cache_bonus", 0.0)) + lvl_t * 0.030, 0.035, 0.22)
 
 func get_harvesting_swing_duration(sickle: Dictionary) -> float:
-	var spd := maxf(1.0, float(sickle.get("harvest_speed", 1.0)))
-	return clampf(1.52 / sqrt(spd), 1.00, 1.52)
+	var spd := maxf(1.0, float(sickle.get("harvest_speed", 1.0))) * (1.10 if is_wearing_skill_cape("harvesting") else 1.0)
+	return clampf(1.52 / sqrt(spd), 0.90, 1.52)
 
 func get_harvesting_success_chance(h_lvl: int, sickle: Dictionary, node_def: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(h_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
@@ -6486,7 +6630,8 @@ func get_harvesting_double_chance(h_lvl: int, sickle: Dictionary, node_req_lvl: 
 	var tool_t := clampf(float(clampi(int(sickle.get("tier", 1)), 1, 20) - 1) / 19.0, 0.0, 1.0)
 	var base_common := lerpf(0.01, 0.075, lvl_t) + tool_t * 0.025
 	var rarity_mult := lerpf(1.0, 0.40, clampf(float(maxi(1, node_req_lvl) - 1) / 75.0, 0.0, 1.0))
-	return clampf(base_common * rarity_mult, 0.0, 0.10)
+	var cape_b := 0.06 if is_wearing_skill_cape("harvesting") else 0.0
+	return clampf(base_common * rarity_mult + cape_b, 0.0, 0.16)
 
 func get_harvesting_rare_chance(h_lvl: int, sickle: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(h_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
@@ -6508,8 +6653,8 @@ func roll_hollow_log_bug_drop(h_lvl: int, sickle: Dictionary) -> String:
 	return "river_worm"
 
 func get_mining_swing_duration(pickaxe: Dictionary) -> float:
-	var spd := maxf(1.0, float(pickaxe.get("mine_speed", 1.0)))
-	return clampf(1.56 / sqrt(spd), 1.04, 1.56)
+	var spd := maxf(1.0, float(pickaxe.get("mine_speed", 1.0))) * (1.10 if is_wearing_skill_cape("mining") else 1.0)
+	return clampf(1.56 / sqrt(spd), 0.94, 1.56)
 
 func get_mining_success_chance(m_lvl: int, pickaxe: Dictionary, ore_def: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(m_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
@@ -6531,7 +6676,8 @@ func get_mining_double_chance(m_lvl: int, pickaxe: Dictionary, ore_req_lvl: int 
 
 func get_mining_gem_chance(m_lvl: int, pickaxe: Dictionary) -> float:
 	var lvl_t := clampf(float(clampi(m_lvl, 1, 99) - 1) / 98.0, 0.0, 1.0)
-	return clampf(0.035 + float(pickaxe.get("gem_bonus", 0.0)) + lvl_t * 0.030, 0.035, 0.22)
+	var cape_b := 0.05 if is_wearing_skill_cape("mining") else 0.0
+	return clampf(0.035 + float(pickaxe.get("gem_bonus", 0.0)) + lvl_t * 0.030 + cape_b, 0.035, 0.27)
 
 func get_active_tool_kind() -> String:
 	if active_tool_id.is_empty() or int(inventory.get(active_tool_id, 0)) <= 0:
@@ -6591,7 +6737,8 @@ func get_trophy_fish_chance(fishing_lvl: int, rod_data: Dictionary = {}, bait_id
 	var b_def: Dictionary = FISHING_BAIT_DEFS.get(bait_id, FISHING_BAIT_DEFS["none"])
 	var bait_bonus := float(b_def.get("trophy_bonus", 0.0))
 	var food_bonus := get_food_buff_bonus("fishing") * 0.50
-	return clampf(0.014 + lvl_bonus + rod_bonus + bait_bonus + food_bonus, 0.014, 0.44)
+	var cape_bonus := 0.12 if is_wearing_skill_cape("fishing") else 0.0
+	return clampf(0.014 + lvl_bonus + rod_bonus + bait_bonus + food_bonus + cape_bonus, 0.014, 0.56)
 
 func get_high_tier_fish_boost(habitat: String, fishing_lvl: int, rod_data: Dictionary = {}, bait_id: String = "none") -> float:
 	if bait_id == "none":
@@ -6948,6 +7095,9 @@ func get_cooking_success_chance(recipe_id: String, station_bonus: float = 0.0, f
 	var span := maxf(1.0, float(no_burn - min_lvl))
 	var t := clampf(float(cook_lvl - min_lvl) / span, 0.0, 1.0)
 	# Authentic OSRS feel: ~62% success right at unlock level -> 100% Zero-Burn mastery at no_burn_level!
+	# Wearing Grandma Maren's Lv.99 Grand Hearthmaster's Cape guarantees 0% burn rate on EVERY dish!
+	if is_wearing_skill_cape("cooking"):
+		return 1.00
 	var base_odds := lerpf(0.62, 1.00, t)
 	return clampf(base_odds + station_bonus + fuel_bonus, 0.55, 1.00)
 
@@ -6964,7 +7114,8 @@ func get_cooking_double_chance(recipe_req_lvl: int = 1, at_maren_stove: bool = f
 func get_kindling_burn_mult() -> float:
 	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
 	var norm := clampf(float(maxi(1, k_lvl) - 1) / 98.0, 0.0, 1.0)
-	return 1.0 + norm * 0.50 + get_firestriker_burn_bonus()
+	var cape_m := 0.25 if is_wearing_skill_cape("kindling") else 0.0
+	return 1.0 + norm * 0.50 + get_firestriker_burn_bonus() + cape_m
 
 func get_kindling_cook_bonus() -> float:
 	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
@@ -7384,10 +7535,10 @@ func get_arrow_visual_style(arrow_id: String = "") -> Dictionary:
 var hunting_miss_streak: int = 0
 
 func get_hunting_skill_perfected_bonus() -> float:
-	# Pillar 1 (Hunting Level): +0% at Lv.1 -> +20% at Lv.99 Field-Dressing Mastery!
+	# Pillar 1 (Hunting Level): +0% at Lv.1 -> +20% at Lv.99 Field-Dressing Mastery (+12% with Wildwood Ranger's Cape)!
 	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
 	var norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
-	return norm * 0.20
+	return norm * 0.20 + (0.12 if is_wearing_skill_cape("hunting") else 0.0)
 
 func get_hunting_bonus_yield_chance(prey_req_lvl: int = 1) -> float:
 	# MMO-balanced Hunting Mastery: 0% below Lv.25 -> 1%..8% on common prey (4% max on rare endgame prey at Lv.99); trophies NEVER double-drop!
@@ -7412,10 +7563,11 @@ func get_hunting_trophy_chance() -> float:
 	return lerpf(0.55, 0.80, norm)
 
 func get_hunting_rare_drop_chance() -> float:
-	# Pillar 1 (Hunting Level): 2% at Lv.1 -> 7% at Lv.99 (+ Kindling Yew/Solara rare buff)!
+	# Pillar 1 (Hunting Level): 2% at Lv.1 -> 7% at Lv.99 (+ Kindling Yew/Solara rare buff + Wildwood Ranger's Cape)!
 	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
 	var norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
-	return clampf(lerpf(0.02, 0.07, norm) + get_hearth_buff_bonus("rare_odds") + get_alchemy_buff_bonus("tracker_odds"), 0.02, 0.22)
+	var cape_b := 0.06 if is_wearing_skill_cape("hunting") else 0.0
+	return clampf(lerpf(0.02, 0.07, norm) + get_hearth_buff_bonus("rare_odds") + get_alchemy_buff_bonus("tracker_odds") + cape_b, 0.02, 0.28)
 
 func get_hunting_stats_summary() -> Dictionary:
 	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
@@ -7914,7 +8066,12 @@ func get_active_firestriker_id() -> String:
 				best_usable = fid
 	if not best_usable.is_empty():
 		return best_usable
-	return best_any
+	if not best_any.is_empty():
+		return best_any
+	# Lv.99 Eternal Ember Cape acts as a built-in master Firestriker even if your pack has none!
+	if is_wearing_skill_cape("kindling"):
+		return "solara_hearthstone"
+	return ""
 
 func set_active_firestriker(fid: String) -> Dictionary:
 	if not FIRESTRIKER_DB.has(fid) or int(inventory.get(fid, 0)) <= 0:
@@ -7931,7 +8088,8 @@ func get_kindling_ignite_time_s(fid: String = "") -> float:
 	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
 	# Higher Kindling level smoothly shaves up to 30% off your current tool's base ignition time!
 	var lvl_mult := clampf(1.0 - float(maxi(0, k_lvl - 1)) / 98.0 * 0.30, 0.70, 1.0)
-	return maxf(1.2, base_s * lvl_mult)
+	var cape_mult := 0.75 if is_wearing_skill_cape("kindling") else 1.0
+	return maxf(0.95, base_s * lvl_mult * cape_mult)
 
 func get_firestriker_burn_bonus() -> float:
 	var fid := get_active_firestriker_id()
@@ -8000,7 +8158,8 @@ func get_alchemy_double_chance(recipe_req_lvl: int = 1, at_apothecaries_table: b
 	var norm := clampf(float(clampi(alc_lvl, 25, 99) - 25) / 74.0, 0.0, 1.0)
 	var base_a := lerpf(0.005, 0.05, norm)
 	var rarity_mult := lerpf(1.0, 0.70, clampf(float(maxi(1, recipe_req_lvl) - 1) / 75.0, 0.0, 1.0))
-	return clampf(base_a * rarity_mult + table_bonus, 0.0, 0.065)
+	var cape_b := 0.05 if is_wearing_skill_cape("alchemy") else 0.0
+	return clampf(base_a * rarity_mult + table_bonus + cape_b, 0.0, 0.115)
 
 func execute_alchemy_brew(recipe_id: String, at_apothecaries_table: bool = false) -> Dictionary:
 	var rec: Dictionary = {}
@@ -8056,7 +8215,7 @@ func use_alchemy_potion_overworld(item_id: String, target_party_idx: int = 0) ->
 	# Overworld utility potions (Wayfarer Mist, Tracker Brew, Aether Lure Elixir)
 	var abuff := str(meta.get("alchemy_buff", ""))
 	if not abuff.is_empty():
-		var dur_s := float(meta.get("buff_dur_s", 360.0))
+		var dur_s := float(meta.get("buff_dur_s", 360.0)) * (1.20 if is_wearing_skill_cape("alchemy") else 1.0)
 		consume_item(item_id, 1)
 		active_alchemy_buff = {
 			"id": item_id,
@@ -9299,6 +9458,7 @@ func save_game() -> void:
 		"skills_dock_norm_pos": [skills_dock_norm_pos.x, skills_dock_norm_pos.y],
 		"backpack_dock_norm_pos": [backpack_dock_norm_pos.x, backpack_dock_norm_pos.y],
 		"tracked_quest_id": tracked_quest_id,
+		"equipped_cape_id": equipped_cape_id,
 		"flags": flags,
 	}
 	var json_str := JSON.stringify(data, "\t")
@@ -9458,6 +9618,9 @@ func load_game() -> bool:
 	else:
 		backpack_dock_norm_pos = Vector2(-1.0, -1.0)
 	tracked_quest_id = str(d.get("tracked_quest_id", ""))
+	equipped_cape_id = str(d.get("equipped_cape_id", ""))
+	if not equipped_cape_id.is_empty() and int(inventory.get(equipped_cape_id, 0)) <= 0:
+		equipped_cape_id = ""
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))
@@ -9512,3 +9675,139 @@ func load_game() -> bool:
 			lf.close()
 	state_changed.emit()
 	return true
+
+# ==============================================================================
+# LV.99 SKILL MASTERY CAPES (RuneScape-Style 50,000 G Capes + Trimmed @ 2+ 99s!)
+# ==============================================================================
+func get_lv99_skill_count() -> int:
+	var n := 0
+	for sk in skills.values():
+		if typeof(sk) == TYPE_DICTIONARY and int(sk.get("level", 1)) >= 99:
+			n += 1
+	return n
+
+func are_skill_capes_trimmed() -> bool:
+	return get_lv99_skill_count() >= 2
+
+func get_skill_cape_def(skill_id: String) -> Dictionary:
+	return SKILL_CAPES_DB.get(skill_id, {})
+
+func get_cape_def_by_item(cape_id: String) -> Dictionary:
+	for k in SKILL_CAPES_DB.keys():
+		if str(SKILL_CAPES_DB[k].get("cape_id", "")) == cape_id:
+			return SKILL_CAPES_DB[k]
+	return {}
+
+func owns_skill_cape(skill_id: String) -> bool:
+	var def := get_skill_cape_def(skill_id)
+	if def.is_empty():
+		return false
+	return int(inventory.get(str(def["cape_id"]), 0)) > 0
+
+func is_wearing_skill_cape(skill_id: String) -> bool:
+	if equipped_cape_id.is_empty():
+		return false
+	var def := get_skill_cape_def(skill_id)
+	if def.is_empty():
+		return false
+	return equipped_cape_id == str(def["cape_id"]) and int(inventory.get(equipped_cape_id, 0)) > 0
+
+func buy_skill_cape(skill_id: String) -> Dictionary:
+	var def := get_skill_cape_def(skill_id)
+	if def.is_empty():
+		return {"ok": false, "msg": "Unknown mastery cape."}
+	var lv := int(skills.get(skill_id, {}).get("level", 1))
+	if lv < 99:
+		return {"ok": false, "msg": "Reach Level 99 %s first (currently Lv.%d)!" % [str(skills.get(skill_id, {}).get("name", skill_id)), lv]}
+	var cid := str(def["cape_id"])
+	if int(inventory.get(cid, 0)) > 0:
+		return {"ok": false, "msg": "You already own the %s!" % str(def["name"])}
+	var price := int(def.get("price", SKILL_CAPE_PRICE))
+	if gold < price:
+		return {"ok": false, "msg": "You need %d Gold to claim the %s (you have %d G)." % [price, str(def["name"]), gold]}
+	gold -= price
+	add_item(cid, 1)
+	equipped_cape_id = cid
+	save_game()
+	state_changed.emit()
+	var tr_tag := " (Gold-Trimmed!)" if are_skill_capes_trimmed() else ""
+	return {"ok": true, "cape_id": cid, "msg": "★ Claimed & Equipped %s%s!" % [str(def["name"]), tr_tag]}
+
+func equip_skill_cape(cape_id: String) -> Dictionary:
+	if cape_id.is_empty():
+		equipped_cape_id = ""
+		save_game()
+		state_changed.emit()
+		return {"ok": true, "equipped": false, "msg": "Unequipped Mastery Cape."}
+	var def := get_cape_def_by_item(cape_id)
+	if def.is_empty() or int(inventory.get(cape_id, 0)) <= 0:
+		return {"ok": false, "equipped": false, "msg": "You don't own that Mastery Cape."}
+	if equipped_cape_id == cape_id:
+		equipped_cape_id = ""
+		save_game()
+		state_changed.emit()
+		return {"ok": true, "equipped": false, "msg": "Unequipped %s." % str(def["name"])}
+	equipped_cape_id = cape_id
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "equipped": true, "msg": "Equipped %s! %s" % [str(def["name"]), str(def["perk"])]}
+
+func _make_skill_cape_icon_tex(skill_id: String, trimmed: bool) -> ImageTexture:
+	var def := get_skill_cape_def(skill_id)
+	var c_pri: Color = def.get("primary", Color(0.28, 0.20, 0.42))
+	var c_sec: Color = def.get("secondary", Color(0.62, 0.42, 0.20))
+	var c_trim: Color = def.get("trim", Color(1.0, 0.86, 0.32))
+	var c_emb: Color = def.get("emblem", Color(1.0, 0.92, 0.56))
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(6, 59):
+		var ty := float(y - 6) / 52.0
+		var half_w := lerpf(12.0, 22.0, pow(ty, 0.72))
+		var hem_wave := sin(ty * PI) * 1.4
+		for x in range(sz):
+			var dx := absf(float(x) - 31.5)
+			if dx > half_w + hem_wave:
+				continue
+			# Shoulder collar arch cut at very top center
+			if y < 13 and dx < (6.5 - float(y - 6) * 0.8):
+				continue
+			var edge_d := (half_w + hem_wave) - dx
+			var bot_d := 58.0 - float(y)
+			var is_outline := (edge_d < 1.8 or bot_d < 1.8 or y <= 7)
+			if is_outline:
+				img.set_pixel(x, y, Color(0.14, 0.09, 0.05, 1.0))
+				continue
+			# Side trim bands (Secondary color untrimmed -> Shimmering Gold when Trimmed at 2+ Lv.99s!)
+			var trim_w := 5.2 if trimmed else 3.6
+			var is_side_trim := (edge_d < trim_w or bot_d < (4.2 if trimmed else 3.0))
+			var col := c_pri
+			if is_side_trim:
+				col = c_trim if trimmed else c_sec
+				if trimmed and (int(x + y) % 5 == 0):
+					col = col.lightened(0.18)
+			else:
+				# Gentle vertical drapery fold shading
+				var fold := sin((float(x) - 31.5) * 0.32) * 0.09
+				col = Color(clampf(c_pri.r + fold, 0.0, 1.0), clampf(c_pri.g + fold, 0.0, 1.0), clampf(c_pri.b + fold, 0.0, 1.0), 1.0)
+				if ty < 0.16:
+					col = c_sec.lerp(c_trim, 0.35)
+			img.set_pixel(x, y, col)
+	# Twin golden shoulder clasps
+	for cx in [21, 42]:
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				if dx * dx + dy * dy <= 9:
+					img.set_pixel(cx + dx, 12 + dy, c_trim if (dx * dx + dy * dy <= 4) else Color(0.32, 0.20, 0.06, 1.0))
+	# Heraldic diamond crest emblem in the center of the cape
+	for y in range(24, 46):
+		for x in range(21, 43):
+			var manh := absf(float(x) - 31.5) + absf(float(y) - 35.0)
+			if manh <= 9.2:
+				if manh > 7.6:
+					img.set_pixel(x, y, Color(0.16, 0.10, 0.05, 1.0))
+				elif manh > 5.8:
+					img.set_pixel(x, y, c_trim)
+				else:
+					img.set_pixel(x, y, c_emb)
+	return ImageTexture.create_from_image(img)

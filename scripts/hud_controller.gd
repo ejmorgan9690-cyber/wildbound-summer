@@ -4041,6 +4041,11 @@ func _get_pack_item_badge(item_id: String, meta: Dictionary, is_trophy: bool = f
 		return {"text": "EQ", "bg": Color(0.20, 0.46, 0.22, 0.96), "fg": Color(0.94, 1.0, 0.88), "border": Color(0.64, 0.94, 0.54)}
 	elif kind == "firestriker" and GameState.get_active_firestriker_id() == item_id:
 		return {"text": "EQ", "bg": Color(0.58, 0.28, 0.08, 0.96), "fg": Color(1.0, 0.92, 0.68), "border": Color(1.0, 0.76, 0.30)}
+	elif kind == "cape":
+		if GameState.equipped_cape_id == item_id:
+			return {"text": "EQ", "bg": Color(0.56, 0.38, 0.08, 0.96), "fg": Color(1.0, 0.94, 0.62), "border": Color(1.0, 0.86, 0.30)}
+		elif GameState.are_skill_capes_trimmed():
+			return {"text": "★", "bg": Color(0.46, 0.32, 0.08, 0.94), "fg": Color(1.0, 0.92, 0.50), "border": Color(0.98, 0.82, 0.30)}
 	return {}
 
 func _refresh_pack_views_after_action(from_modal: bool) -> void:
@@ -4154,6 +4159,11 @@ func _trigger_pack_item_primary_action(item_id: String, meta: Dictionary, from_m
 		GameState.state_changed.emit()
 		AudioManager.confirm()
 		_refresh_pack_views_after_action(from_modal)
+	elif kind == "cape":
+		var cres := GameState.equip_skill_cape(item_id)
+		AudioManager.confirm()
+		show_toast(str(cres.get("msg", "")))
+		_refresh_pack_views_after_action(from_modal)
 	elif (kind == "quest" or kind == "key") and GameState.BOOKS_DB.has(item_id):
 		AudioManager.confirm()
 		open_book_reader(item_id)
@@ -4264,6 +4274,10 @@ func _populate_pack_item_actions(container: Control, item_id: String, meta: Dict
 	elif kind == "bait":
 		var is_b := (GameState.active_bait_id == item_id)
 		add_act.call(("Unset" if compact else "Active Bait (Remove)") if is_b else ("Equip" if compact else "Equip Bait"), Color(0.18, 0.44, 0.24) if is_b else Color(0.18, 0.36, 0.54), Color(0.56, 0.90, 0.98), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
+	elif kind == "cape":
+		var is_cp := (GameState.equipped_cape_id == item_id)
+		var trim_s := " (Gold-Trimmed)" if GameState.are_skill_capes_trimmed() else ""
+		add_act.call(("Unequip" if compact else "Wearing Cape%s (Remove)" % trim_s) if is_cp else ("Wear" if compact else "Equip Mastery Cape%s" % trim_s), Color(0.56, 0.38, 0.08) if is_cp else Color(0.24, 0.44, 0.28), Color(1.0, 0.88, 0.36), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
 	elif (kind == "quest" or kind == "key") and GameState.BOOKS_DB.has(item_id):
 		add_act.call("Read", Color(0.28, 0.34, 0.50), Color(0.96, 0.84, 0.44), false, func(): _trigger_pack_item_primary_action(item_id, meta, from_modal))
 	elif (kind == "heal" or kind == "berry") and not GameState.party.is_empty():
@@ -8776,9 +8790,11 @@ func _resolve_fishing_catch() -> void:
 	if catch_real_fish:
 		var ran_out_bait_name := ""
 		if bait_id != "none":
-			GameState.consume_item(bait_id, 1)
-			if int(GameState.inventory.get(bait_id, 0)) <= 0:
-				ran_out_bait_name = str(bait.get("name", bait_id))
+			var saved_bait := (GameState.is_wearing_skill_cape("fishing") and randf() < 0.35)
+			if not saved_bait:
+				GameState.consume_item(bait_id, 1)
+				if int(GameState.inventory.get(bait_id, 0)) <= 0:
+					ran_out_bait_name = str(bait.get("name", bait_id))
 		GameState.flags["caught_first_fish"] = true
 		var catch_res := GameState.roll_caught_fish(_fish_habitat, lvl, _fish_rod_data, bait_id)
 		var sp_id: String = str(catch_res["species_id"])

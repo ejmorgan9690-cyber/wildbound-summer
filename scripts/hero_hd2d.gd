@@ -340,6 +340,10 @@ var _cook_phase: float = 0.0
 var _cook_prop_sprite: Sprite3D = null
 var _cook_skillet_tex: ImageTexture = null
 var _cook_log_tex: ImageTexture = null
+var _cape_sprite: Sprite3D = null
+var _equipped_cape_id: String = ""
+var _cape_is_trimmed: bool = false
+var _cape_billow_t: float = 0.0
 var _ignite_fx_node: Node3D = null
 var _ignite_beam_mesh: MeshInstance3D = null
 var _ignite_glow_mesh: MeshInstance3D = null
@@ -448,6 +452,19 @@ func _ready() -> void:
 	_cook_prop_sprite.texture = _cook_skillet_tex
 	_cook_prop_sprite.visible = false
 	_sprite.add_child(_cook_prop_sprite)
+
+	# Draped Lv.99 Skill Mastery Cape (8-directional layering + walk billow + Gold Trim at 2+ 99s!)
+	_cape_sprite = Sprite3D.new()
+	_cape_sprite.name = "SkillMasteryCape"
+	_cape_sprite.centered = true
+	_cape_sprite.shaded = false
+	_cape_sprite.double_sided = true
+	_cape_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_cape_sprite.alpha_scissor_threshold = 0.35
+	_cape_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	_cape_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cape_sprite.visible = false
+	_sprite.add_child(_cape_sprite)
 
 	# 7-Tool Firestriker Animated VFX Rig (sparks, lightning flash, golden sun-lens beam, Solara halo!)
 	_ignite_fx_node = Node3D.new()
@@ -961,6 +978,69 @@ func set_active_bow_id(bow_id: String) -> void:
 	if eff != _active_bow_id:
 		_active_bow_id = eff
 		_apply_rod_style_uniforms()
+
+func set_equipped_cape(cape_id: String, is_trimmed: bool = false) -> void:
+	if cape_id == _equipped_cape_id and is_trimmed == _cape_is_trimmed and (_cape_sprite == null or _cape_sprite.visible == (not cape_id.is_empty())):
+		return
+	_equipped_cape_id = cape_id
+	_cape_is_trimmed = is_trimmed
+	if _cape_sprite == null:
+		return
+	if cape_id.is_empty():
+		_cape_sprite.visible = false
+		return
+	var tex := GameState.get_item_icon(cape_id)
+	if tex == null:
+		_cape_sprite.visible = false
+		return
+	_cape_sprite.texture = tex
+	_cape_sprite.pixel_size = 0.0162
+	_cape_sprite.visible = true
+	_update_skill_cape_pose(0.0, false)
+
+func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
+	if _cape_sprite == null:
+		return
+	if _equipped_cape_id.is_empty():
+		_cape_sprite.visible = false
+		return
+	if _state == "Sit" or _is_petting or _is_cooking:
+		_cape_sprite.visible = false
+		return
+	_cape_sprite.visible = true
+	_cape_billow_t += delta * (7.5 if is_moving else 2.2)
+	var sway := sin(_cape_billow_t) * (4.5 if is_moving else 1.2)
+	var lift := absf(sin(_cape_billow_t)) * (0.022 if is_moving else 0.004)
+	var base_y := 1.06 + lift
+	var px := 0.0
+	var pz := -0.030
+	var sx := 1.0
+	var rz := sway * 0.45
+	match _dir8:
+		"up":
+			px = 0.0; pz = 0.036; sx = 1.04; rz = sway * 0.35
+		"up_left":
+			px = 0.08; pz = 0.028; sx = 0.92; rz = -5.5 - sway * 0.55
+		"up_right":
+			px = -0.08; pz = 0.028; sx = 0.92; rz = 5.5 + sway * 0.55
+		"left":
+			px = 0.19; pz = -0.022; sx = 0.72; rz = -11.0 - sway * 0.85
+		"right":
+			px = -0.19; pz = -0.022; sx = 0.72; rz = 11.0 + sway * 0.85
+		"down_left":
+			px = 0.10; pz = -0.030; sx = 0.94; rz = -4.0 - sway * 0.45
+		"down_right":
+			px = -0.10; pz = -0.030; sx = 0.94; rz = 4.0 + sway * 0.45
+		_:
+			px = 0.0; pz = -0.032; sx = 1.08; rz = sway * 0.30
+	_cape_sprite.position = Vector3(px, base_y, pz)
+	_cape_sprite.scale = Vector3(sx, 1.02 + (0.04 if is_moving else 0.0), 1.0)
+	_cape_sprite.rotation_degrees = Vector3(0.0, 0.0, rz)
+	if _cape_is_trimmed:
+		var pulse := 1.02 + 0.06 * sin(_cape_billow_t * 0.65)
+		_cape_sprite.modulate = Color(pulse, pulse * 0.99, pulse * 0.95, 1.0)
+	else:
+		_cape_sprite.modulate = Color(1.0, 0.98, 0.94, 1.0)
 		_update_rod_prestige_vfx(0.0)
 
 func set_bow_aim_pose(active: bool, target_pos: Vector3 = Vector3.ZERO) -> void:
@@ -1497,6 +1577,7 @@ func set_locomotion(speed_ratio: float, is_running: bool, is_sitting: bool) -> v
 		_apply_frame()
 
 func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
+	_update_skill_cape_pose(delta, actual_moved > 0.002)
 	if _bow_release_t > 0.0:
 		_bow_release_t = maxf(0.0, _bow_release_t - delta)
 		if _bow_release_t <= 0.0:

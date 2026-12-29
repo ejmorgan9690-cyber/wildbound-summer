@@ -2432,7 +2432,9 @@ func _on_interact(target: Dictionary) -> void:
 					"Welcome back to the apothecary, %s! Your Alchemy craft is at Lv.%d." % [GameState.player_name, alv],
 					"Save your rare herbs, Seasoned Charcoal, Mining Gems, and Hunting Trophies — my highest elixirs turn them into battle-saving tonics and Revival Draughts!",
 				]
-				hud.open_dialogue("Apothecary Vespera", vlines3, v_port, [v_brew_btn, v_shop_btn])
+				var vbtns3: Array[Dictionary] = [v_brew_btn, v_shop_btn]
+				_maybe_inject_lv99_mastery_cape("alchemy", vlines3, vbtns3)
+				hud.open_dialogue("Apothecary Vespera", vlines3, v_port, vbtns3)
 
 		"garrick_host":
 			_face_interior_npc_toward_player(str(target.get("npc_key", "host")))
@@ -2971,23 +2973,28 @@ func _open_herbalist_fern_dialogue() -> void:
 				if bool(res.get("ok", false)):
 					AudioManager.confirm()
 					hud.show_toast("Daily Foraging Order Accepted: Gather %d %s for Herbalist Fern!" % [qty, inm])
-			hud.open_dialogue("Herbalist Fern", lines, portrait, [
+			var f_btns: Array[Dictionary] = [
 				{"label": "Accept Daily Foraging Order (%d %s)" % [qty, inm], "color": Color(0.18, 0.46, 0.24), "callback": accept_cb},
 				{"label": "Maybe Later", "color": Color(0.32, 0.26, 0.20), "callback": func(): pass},
-			])
+			]
+			_maybe_inject_lv99_mastery_cape("harvesting", lines, f_btns)
+			hud.open_dialogue("Herbalist Fern", lines, portrait, f_btns)
 		"ready_turn_in":
 			var turn_in_cb := func():
 				var res := GameState.complete_fern_daily()
 				if bool(res.get("ok", false)):
 					AudioManager.capture_success()
 					hud.show_toast("Daily Foraging Order Complete! Earned +%d Harvesting XP & +%d Gold!" % [int(res["xp"]), int(res["gold"])])
-			hud.open_dialogue("Herbalist Fern", [
+			var f_lines_r: Array[String] = [
 				"Oh, wonderful — you brought all %d %s! Every stem is crisp and fresh." % [qty, inm],
 				"Here's your %d Gold and a hearty boost to your Harvesting skill!" % gold_r,
-			], portrait, [
+			]
+			var f_btns_r: Array[Dictionary] = [
 				{"label": "Deliver %d %s (+%d XP, +%d G)" % [qty, inm, xp_r, gold_r], "color": Color(0.20, 0.48, 0.24), "callback": turn_in_cb},
 				{"label": "Hold Onto Them For Now", "color": Color(0.32, 0.26, 0.20), "callback": func(): pass},
-			])
+			]
+			_maybe_inject_lv99_mastery_cape("harvesting", f_lines_r, f_btns_r)
+			hud.open_dialogue("Herbalist Fern", f_lines_r, portrait, f_btns_r)
 		"in_progress":
 			var lines: Array[String] = [
 				"How's the foraging coming along, %s? You've got %d of the %d %s I asked for." % [GameState.player_name, have_q, qty, inm],
@@ -2996,13 +3003,18 @@ func _open_herbalist_fern_dialogue() -> void:
 				lines.append("Remember, those require Harvesting Lv.%d — gather lower-tier berries and apples to level up first!" % req_lvl)
 			else:
 				lines.append("Bring the rest back whenever your basket's full and I'll settle up with you!")
-			hud.open_dialogue("Herbalist Fern", lines, portrait)
+			var f_btns_p: Array[Dictionary] = []
+			_maybe_inject_lv99_mastery_cape("harvesting", lines, f_btns_p)
+			hud.open_dialogue("Herbalist Fern", lines, portrait, f_btns_p)
 		_:
 			var rem_txt := GameState.format_cooldown_hm(int(ds.get("cooldown_s", 0)))
-			hud.open_dialogue("Herbalist Fern", [
+			var f_lines_c: Array[String] = [
 				"My herb baskets are brimming thanks to you, %s! Click Harvesting in your Skills tab anytime to see every plant and sickle upgrade." % GameState.player_name,
 				"Stop back by in %s and I'll have a fresh Daily Foraging Order ready for you!" % rem_txt,
-			], portrait)
+			]
+			var f_btns_c: Array[Dictionary] = []
+			_maybe_inject_lv99_mastery_cape("harvesting", f_lines_c, f_btns_c)
+			hud.open_dialogue("Herbalist Fern", f_lines_c, portrait, f_btns_c)
 
 func _open_grandma_maren_dialogue() -> void:
 	var portrait := "res://assets/sprites/npc_hd2d/npc-grandma-maren.png"
@@ -3073,23 +3085,28 @@ func _open_grandma_maren_dialogue() -> void:
 				if bool(res.get("ok", false)):
 					AudioManager.confirm()
 					hud.show_toast("Daily Hearth Order Accepted: Cook %d %s for Grandma Maren!" % [qty, inm])
-			hud.open_dialogue("Grandma Maren", lines, portrait, [
+			var m_btns: Array[Dictionary] = [
 				{"label": "Accept Daily Hearth Order (%d %s)" % [qty, inm], "color": Color(0.56, 0.30, 0.12), "callback": accept_cb},
 				{"label": "Maybe Later", "color": Color(0.32, 0.26, 0.20), "callback": func(): pass},
-			])
+			]
+			_maybe_inject_lv99_mastery_cape("cooking", lines, m_btns)
+			hud.open_dialogue("Grandma Maren", lines, portrait, m_btns)
 		"ready_turn_in":
 			var turn_in_cb := func():
 				var res := GameState.complete_maren_daily()
 				if bool(res.get("ok", false)):
 					AudioManager.capture_success()
 					hud.show_toast("Daily Hearth Order Complete! Earned +%d Cooking XP & +%d Gold!" % [int(res["xp"]), int(res["gold"])])
-			hud.open_dialogue("Grandma Maren", [
+			var m_lines_r: Array[String] = [
 				"Oh, heaven bless — %d %s, piping hot and smelling like a feast!" % [qty, inm],
 				"Here's your %d Gold and a fine boost to your Cooking craft, sweetheart!" % gold_r,
-			], portrait, [
+			]
+			var m_btns_r: Array[Dictionary] = [
 				{"label": "Deliver %d %s (+%d XP, +%d G)" % [qty, inm, xp_r, gold_r], "color": Color(0.20, 0.48, 0.24), "callback": turn_in_cb},
 				{"label": "Hold Onto Them For Now", "color": Color(0.32, 0.26, 0.20), "callback": func(): pass},
-			])
+			]
+			_maybe_inject_lv99_mastery_cape("cooking", m_lines_r, m_btns_r)
+			hud.open_dialogue("Grandma Maren", m_lines_r, portrait, m_btns_r)
 		"in_progress":
 			var lines: Array[String] = [
 				"How's that hearth order coming along, %s? You've got %d of the %d %s ready." % [GameState.player_name, have_q, qty, inm],
@@ -3098,13 +3115,18 @@ func _open_grandma_maren_dialogue() -> void:
 				lines.append("Remember, that dish unlocks at Cooking Lv.%d — sear simpler dishes on my stove to level up first!" % req_lvl)
 			else:
 				lines.append("Feel free to use my Hearth Cookstove right behind me anytime — it's got +12% burn protection!")
-			hud.open_dialogue("Grandma Maren", lines, portrait)
+			var m_btns_p: Array[Dictionary] = []
+			_maybe_inject_lv99_mastery_cape("cooking", lines, m_btns_p)
+			hud.open_dialogue("Grandma Maren", lines, portrait, m_btns_p)
 		_:
 			var rem_txt := GameState.format_cooldown_hm(int(ds.get("cooldown_s", 0)))
-			hud.open_dialogue("Grandma Maren", [
+			var m_lines_c: Array[String] = [
 				"My pantry's stacked warm and fragrant thanks to you, %s! You're always welcome to cook on my cast-iron stove anytime." % GameState.player_name,
 				"Stop back by in %s and I'll have a fresh Daily Hearth Order waiting for you!" % rem_txt,
-			], portrait)
+			]
+			var m_btns_c: Array[Dictionary] = []
+			_maybe_inject_lv99_mastery_cape("cooking", m_lines_c, m_btns_c)
+			hud.open_dialogue("Grandma Maren", m_lines_c, portrait, m_btns_c)
 
 func _start_indoor_cooking(station_info: Dictionary, recipe_id: String, batch_count: int) -> void:
 	var rec := GameState.get_cooking_recipe(recipe_id)
@@ -3290,6 +3312,7 @@ func _open_garrick_daily_dialogue() -> void:
 					"callback": accept_cb,
 				},
 			]
+			_maybe_inject_lv99_mastery_cape("woodcutting", lines, btns)
 			hud.open_dialogue("Old Garrick", lines, portrait, btns)
 		"ready_turn_in":
 			var lines: Array[String] = [
@@ -3309,6 +3332,7 @@ func _open_garrick_daily_dialogue() -> void:
 					"callback": deliver_cb,
 				},
 			]
+			_maybe_inject_lv99_mastery_cape("woodcutting", lines, btns)
 			hud.open_dialogue("Old Garrick", lines, portrait, btns)
 		"in_progress":
 			var lines: Array[String] = [
@@ -3318,13 +3342,45 @@ func _open_garrick_daily_dialogue() -> void:
 				lines.append("Take your time building your strength on easier trees first — those trunks won't go down easy until your swing is ready!")
 			else:
 				lines.append("Bring the rest on back whenever your pack's full and I'll settle up with you!")
-			hud.open_dialogue("Old Garrick", lines, portrait)
+			var g_btns_p: Array[Dictionary] = []
+			_maybe_inject_lv99_mastery_cape("woodcutting", lines, g_btns_p)
+			hud.open_dialogue("Old Garrick", lines, portrait, g_btns_p)
 		_:
 			var rem_txt := GameState.format_cooldown_hm(int(ds.get("cooldown_s", 0)))
-			hud.open_dialogue("Old Garrick", [
+			var g_lines_c: Array[String] = [
 				"Good to see you back by the fire, %s! That hearth's been roaring warm ever since you brought in that birch." % GameState.player_name,
 				"My woodshed's stacked full for today. Swing back by in %s and I'll have another job waiting for you!" % rem_txt,
-			], portrait)
+			]
+			var g_btns_c: Array[Dictionary] = []
+			_maybe_inject_lv99_mastery_cape("woodcutting", g_lines_c, g_btns_c)
+			hud.open_dialogue("Old Garrick", g_lines_c, portrait, g_btns_c)
+
+func _maybe_inject_lv99_mastery_cape(skill_id: String, lines_arr: Array[String], btns: Array[Dictionary]) -> void:
+	if int(GameState.skills.get(skill_id, {}).get("level", 1)) < 99:
+		return
+	var def := GameState.get_skill_cape_def(skill_id)
+	if def.is_empty():
+		return
+	if GameState.owns_skill_cape(skill_id):
+		lines_arr.insert(0, str(def["owned_line"]) % GameState.player_name)
+		return
+	lines_arr.insert(0, str(def["offer_line"]))
+	lines_arr.insert(0, str(def["shock_line"]) % GameState.player_name)
+	var sid_cap := skill_id
+	var cname := str(def["name"])
+	var cprice := int(def.get("price", 50000))
+	btns.insert(0, {
+		"label": "★ Claim %s (%d G)" % [cname, cprice],
+		"color": Color(0.62, 0.42, 0.08),
+		"callback": func():
+			var bres := GameState.buy_skill_cape(sid_cap)
+			if bool(bres.get("ok", false)):
+				AudioManager.level_up()
+				hud.show_toast(str(bres["msg"]))
+			else:
+				AudioManager.blip()
+				hud.show_toast(str(bres["msg"]))
+	})
 
 func _face_interior_npc_toward_player(npc_id: String) -> void:
 	if player == null or npc_id.is_empty():

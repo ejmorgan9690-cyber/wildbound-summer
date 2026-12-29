@@ -5274,6 +5274,7 @@ func _on_player_interact(target: Dictionary) -> void:
 						"Good to see you back at the bend, %s! You're fishing at Lv.%d with your %s." % [GameState.player_name, f_lvl, str(best_rod.get("name", "Reed Fishing Rod"))],
 						"Whenever you're ready for a stronger Fishing Rod, fresh Bait, or want to sell your catch or old rods, step right inside Merchant Corin's Hook & Line Tackle cottage behind me!",
 					]
+					_maybe_inject_lv99_mastery_cape("fishing", lines_arr, btns)
 				_prepend_rain_dialogue("angler_barnaby", lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 				return
@@ -5419,6 +5420,7 @@ func _on_player_interact(target: Dictionary) -> void:
 								"callback": accept_dain_cb,
 							})
 							btns.append(dain_shop_btn)
+							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
 							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
@@ -5464,6 +5466,7 @@ func _on_player_interact(target: Dictionary) -> void:
 									"callback": make_deliver_cb.call(false),
 								})
 							btns.append(dain_shop_btn)
+							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
 							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
@@ -5474,6 +5477,7 @@ func _on_player_interact(target: Dictionary) -> void:
 								"Crouch with Ctrl or C to slip closer to shy game, and bring the pelts right back here once you've bagged the rest!",
 							]
 							btns.append(dain_shop_btn)
+							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
 							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
@@ -5484,6 +5488,7 @@ func _on_player_interact(target: Dictionary) -> void:
 								"Need fresh arrows, a stronger bow, or baited snares? Browse our camp outfitter gear anytime!",
 							]
 							btns.append(dain_shop_btn)
+							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
 							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
@@ -5548,6 +5553,7 @@ func _on_player_interact(target: Dictionary) -> void:
 						"Remember: stoking a lit fire with matching timber is much quicker than striking a brand-new blaze — and higher Firestrikers cut ignition time way down!",
 					]
 					btns.append(torin_shop_btn)
+					_maybe_inject_lv99_mastery_cape("kindling", lines_arr, btns)
 				_prepend_rain_dialogue("emberkeeper_torin", lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 				return
@@ -11939,6 +11945,33 @@ func _get_soft_cooking_wisp_tex() -> ImageTexture:
 			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
 	_cook_wisp_tex_cache = ImageTexture.create_from_image(img)
 	return _cook_wisp_tex_cache
+
+func _maybe_inject_lv99_mastery_cape(skill_id: String, lines_arr: Array[String], btns: Array[Dictionary]) -> void:
+	if int(GameState.skills.get(skill_id, {}).get("level", 1)) < 99:
+		return
+	var def := GameState.get_skill_cape_def(skill_id)
+	if def.is_empty():
+		return
+	if GameState.owns_skill_cape(skill_id):
+		lines_arr.insert(0, str(def["owned_line"]) % GameState.player_name)
+		return
+	lines_arr.insert(0, str(def["offer_line"]))
+	lines_arr.insert(0, str(def["shock_line"]) % GameState.player_name)
+	var sid_cap := skill_id
+	var cname := str(def["name"])
+	var cprice := int(def.get("price", 50000))
+	btns.insert(0, {
+		"label": "★ Claim %s (%d G)" % [cname, cprice],
+		"color": Color(0.62, 0.42, 0.08),
+		"callback": func():
+			var bres := GameState.buy_skill_cape(sid_cap)
+			if bool(bres.get("ok", false)):
+				AudioManager.level_up()
+				hud.show_toast(str(bres["msg"]))
+			else:
+				AudioManager.blip()
+				hud.show_toast(str(bres["msg"]))
+	})
 
 func _spawn_cooking_burst_fx(pos_xz: Vector2, tint_col: Color, is_smoke: bool) -> void:
 	# Soft feathered steam/aroma wisps (never chunky unshaded yellow spheres!)
