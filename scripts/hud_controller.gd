@@ -4660,7 +4660,7 @@ func _refresh_skills_dock() -> void:
 		return
 	var belt_up := (_tool_belt_panel != null and _tool_belt_panel.visible)
 	_skills_dock_panel.offset_bottom = -114 if belt_up else -14
-	_skills_dock_panel.offset_top = (-344 if belt_up else -244)
+	_skills_dock_panel.offset_top = (-294 if belt_up else -194)
 	for c in _skills_dock_grid.get_children():
 		c.queue_free()
 	var skill_order: Array[String] = ["woodcutting", "fishing", "harvesting", "mining", "hunting", "cooking", "kindling", "alchemy"]

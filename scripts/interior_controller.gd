@@ -1350,7 +1350,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			}
 			player.interactables.append(orin_inter)
 			_register_living_interior_npc("host", "res://assets/sprites/npc_hd2d/walk-keeper-orin.png", [
-				{"uv": Vector2(0.205, 0.618), "face": "left", "wait_min": 4.5, "wait_max": 7.5}, # Standing right in front of tall library bookcase reading shelves!
+				{"uv": Vector2(0.232, 0.585), "face": "left", "wait_min": 4.5, "wait_max": 7.5}, # Standing cleanly on open floorboards in front of tall library bookcase!
 				{"uv": Vector2(0.485, 0.535), "face": "up",   "wait_min": 3.5, "wait_max": 5.8}, # Warming by hearth
 				{"uv": Vector2(0.618, 0.555), "face": "up",   "wait_min": 4.0, "wait_max": 6.6}, # Celestial globe study desk
 				{"uv": Vector2(0.445, 0.615), "face": "down", "wait_min": 2.8, "wait_max": 4.8}, # Center study rug
@@ -1564,9 +1564,9 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			}
 			player.interactables.append(garrick_inter)
 			_register_living_interior_npc("host", "res://assets/sprites/npc_hd2d/walk-old-garrick.png", [
-				{"uv": Vector2(0.436, 0.588), "face": "down", "wait_min": 11.0, "wait_max": 16.0, "action_tex": "res://assets/sprites/npc_hd2d/npc-old-garrick-sit.png", "action_uv": Vector2(0.404, 0.542), "action_h_mult": 0.90, "action_anim": "sit"}, # Seated peacefully in wooden rocking chair!
+				{"uv": Vector2(0.436, 0.588), "face": "down", "wait_min": 11.0, "wait_max": 16.0, "action_tex": "res://assets/sprites/npc_hd2d/npc-old-garrick-sit.png", "action_uv": Vector2(0.398, 0.532), "action_h_mult": 0.86, "action_anim": "sit"}, # Seated snugly inside wooden rocking chair!
 				{"uv": Vector2(0.515, 0.552), "face": "up",   "wait_min": 5.2, "wait_max": 8.4}, # Warming by crackling cobblestone hearth
-				{"uv": Vector2(0.668, 0.582), "face": "right", "wait_min": 9.5, "wait_max": 14.5, "action_tex": "res://assets/sprites/npc_hd2d/npc-old-garrick-work.png", "action_h_mult": 1.0, "action_anim": "work"}, # Hands out tinkering at carpenter's workbench!
+				{"uv": Vector2(0.688, 0.582), "face": "right", "wait_min": 9.5, "wait_max": 14.5, "action_tex": "res://assets/sprites/npc_hd2d/npc-old-garrick-work.png", "action_uv": Vector2(0.716, 0.580), "action_h_mult": 1.0, "action_anim": "work"}, # Hands reaching right over the blueprints on his workbench!
 				{"uv": Vector2(0.555, 0.628), "face": "down", "wait_min": 3.2, "wait_max": 5.4}, # Center cabin floorboards
 			], garrick_inter, 1.24, false, 2.2)
 			return Vector2(0.50, 0.72)
@@ -3311,6 +3311,15 @@ func _face_interior_npc_toward_player(npc_id: String) -> void:
 	# Pause any active living indoor stroll for this NPC so they stay put & listen attentively!
 	for ag in _living_interior_npcs:
 		if ag.get("node", null) == n_node:
+			# If seated in a chair or tucked against a workbench, step cleanly onto the standing floor spot first!
+			var st_list: Array = ag.get("stops", [])
+			var s_idx := clampi(int(ag.get("stop_idx", 0)), 0, maxi(0, st_list.size() - 1))
+			if not st_list.is_empty() and bool(st_list[s_idx].get("has_action_pos", false)):
+				var sw: Vector3 = st_list[s_idx]["world"]
+				n_node.position = Vector3(sw.x, 0.0, sw.z)
+				dx = player.global_position.x - n_node.position.x
+				dz = player.global_position.z - n_node.position.z
+			sp.rotation_degrees.z = 0.0
 			ag["pause_timer"] = maxf(float(ag.get("pause_timer", 0.0)), 4.5)
 			ag["state"] = "idle"
 			ag["path"] = [] as Array[Vector3]
