@@ -139,6 +139,8 @@ var _hunting_aim_origin_xz: Vector2 = Vector2.ZERO
 var _hunting_auto_draw_t: float = 0.0
 var _hunting_auto_draw_uid: String = ""
 var _hunting_loot_bags: Array[Dictionary] = [] # Clickable 3D leather loot pouches dropped on the ground!
+var _ground_book_nodes: Dictionary = {} # drop_id -> {"root": Node3D, "interactable": Dictionary}
+var _ground_book_prune_accum: float = 0.0
 var _hunting_loot_seq: int = 1
 var _loot_ring_tex: ImageTexture = null
 var _loot_beam_tex: ImageTexture = null
@@ -3123,6 +3125,7 @@ func _ready() -> void:
 	_populate_zone_content()
 	_register_existing_hollow_logs()
 	_spawn_rare_world_book()
+	_sync_ground_book_drops()
 	_sync_zone_hunting_traps()
 	_init_world_life_atmosphere()
 	hud.init_minimap(self, pathfinder, _get_minimap_config())
@@ -4342,6 +4345,7 @@ func _on_world_state_changed() -> void:
 	_sync_challenger_and_master_markers()
 	_sync_building_door_quest_markers()
 	_sync_windmill_quest_beacon()
+	_sync_ground_book_drops()
 
 func _get_building_door_quest_marker_kind(door_id: String) -> String:
 	match door_id:
@@ -4349,6 +4353,8 @@ func _get_building_door_quest_marker_kind(door_id: String) -> String:
 			return "gold_exclaim" if not GameState.starter_chosen else ""
 		"sunmeadow_home":
 			return "gold_exclaim" if not bool(GameState.flags.get("home_desk_claimed", false)) else ""
+		"orin_cottage":
+			return GameState.get_orin_quest_marker()
 		"fern_cottage":
 			return GameState.get_fern_quest_marker()
 		"kael_home":
@@ -5468,24 +5474,18 @@ func _on_player_interact(target: Dictionary) -> void:
 					]),
 				}
 				if ts == 0:
-					lines_arr = [
-						"Pull up a patch of grass by the coals, %s! Name's Torin — I've tended foothill fires from Sunmeadow to the high peaks." % GameState.player_name,
-						"A true wayfarer never waits on someone else's hearth. Take this Flint & Dry Moss and a couple of Birch Logs — open your Bag, click the Birch Logs to light a fresh campfire right out here, and let me see your spark!",
-					]
-					btns.append({
-						"label": "Take Flint & Dry Moss (Start Kindling Trial)",
-						"color": Color(0.60, 0.30, 0.10),
-						"callback": func():
-							GameState.flags["torin_kindling_stage"] = 1
-							if GameState.get_item_qty("flint_dry_moss") <= 0:
-								GameState.add_item("flint_dry_moss", 1)
-							if GameState.get_item_qty("birch_logs") < 2:
-								GameState.add_item("birch_logs", 2)
-							GameState.save_game()
-							GameState.state_changed.emit()
-							AudioManager.item_received()
-							hud.show_toast("Kindling Trial Started! Open your Bag and click 'Light Fire' on your Birch Logs!")
-					})
+					hud.play_cutscene("torin_kindling_intro", func():
+						GameState.flags["torin_kindling_stage"] = 1
+						if GameState.get_item_qty("flint_dry_moss") <= 0:
+							GameState.add_item("flint_dry_moss", 1)
+						if GameState.get_item_qty("birch_logs") < 2:
+							GameState.add_item("birch_logs", 2)
+						GameState.save_game()
+						GameState.state_changed.emit()
+						AudioManager.item_received()
+						hud.show_toast("Kindling Trial Started! Open your Bag and click 'Light Fire' on your Birch Logs!")
+					)
+					return
 				elif ts == 1:
 					var gave_spare := false
 					if GameState.get_item_qty("flint_dry_moss") <= 0:
@@ -5498,25 +5498,23 @@ func _on_player_interact(target: Dictionary) -> void:
 						GameState.save_game()
 						GameState.state_changed.emit()
 					lines_arr = [
-						"Go on and test that Flint & Dry Moss, %s! Open your Bag, click your Birch Logs, and strike a fresh campfire right on the grass." % GameState.player_name,
+						"Go on and test that Flint & Dry Moss, %s! Open your Bag, click your Birch Logs, and strike a fresh campfire right out here in the clearing." % GameState.player_name,
 						"Once it catches flame, come right back over and tell me how it felt!" + (" (Tossed a couple spare logs in your pack just in case!)" if gave_spare else ""),
 					]
 				elif ts == 2:
-					GameState.flags["torin_kindling_stage"] = 3
-					GameState.flags["kindling_unlocked"] = true
-					if GameState.skills.has("kindling"):
-						GameState.skills["kindling"]["unlocked"] = true
-						GameState.skills["kindling"]["level"] = maxi(1, int(GameState.skills["kindling"].get("level", 1)))
-					GameState.skill_unlocked.emit("kindling")
-					GameState.save_game()
-					GameState.state_changed.emit()
-					AudioManager.level_up()
-					lines_arr = [
-						"Hah! Clean sparks, steady hands, and a textbook catch — that fire lit right up, %s!" % GameState.player_name,
-						"Keep that Flint & Dry Moss for good. As your Kindling grows, stoke fires with higher timber for longer flames, Hearth Warmth buffs, and faster cooking — and stop by my chair anytime for stronger Firestrikers!",
-					]
-					btns.append(torin_shop_btn)
-					hud.show_toast("KINDLING UNLOCKED! Starts at Lv. 1 — Upgrade Firestrikers with Emberkeeper Torin!")
+					hud.play_cutscene("torin_kindling_complete", func():
+						GameState.flags["torin_kindling_stage"] = 3
+						GameState.flags["kindling_unlocked"] = true
+						if GameState.skills.has("kindling"):
+							GameState.skills["kindling"]["unlocked"] = true
+							GameState.skills["kindling"]["level"] = maxi(1, int(GameState.skills["kindling"].get("level", 1)))
+						GameState.skill_unlocked.emit("kindling")
+						GameState.save_game()
+						GameState.state_changed.emit()
+						AudioManager.level_up()
+						hud.show_toast("KINDLING UNLOCKED! Starts at Lv. 1 — Upgrade Firestrikers with Emberkeeper Torin!")
+					)
+					return
 				else:
 					var k_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
 					lines_arr = [
@@ -5650,6 +5648,29 @@ func _on_player_interact(target: Dictionary) -> void:
 
 		"hunting_loot_bag":
 			_on_open_hunting_loot_bag(str(target.get("id", "")))
+
+		"ground_book_drop":
+			var drop_id := str(target.get("drop_id", ""))
+			var gres := GameState.collect_ground_book_drop(drop_id)
+			if bool(gres.get("ok", false)):
+				AudioManager.capture_success()
+				_sync_ground_book_drops()
+				var b_title := str(gres.get("title", "Rare Tome"))
+				var b_id := str(gres.get("book_id", ""))
+				hud.open_dialogue(
+					"Picked Up Rare Book!",
+					[
+						"You brushed off the leaves and tucked \"%s\" safely into your Bag!" % b_title,
+						"Read it from Bag → Books to learn any hidden skill lore, or check if Keeper Orin is offering a Collector's Bounty for it!",
+					],
+					"",
+					[
+						{"label": "Read \"%s\" Now" % b_title, "color": Color(0.24, 0.38, 0.56), "callback": func(): hud.open_book_reader(b_id)},
+					]
+				)
+			else:
+				AudioManager.blip()
+				hud.show_toast(str(gres.get("msg", "Your Bag is full!")))
 
 		"wild_prey":
 			_try_hunt_woodland_fauna(str(target.get("id", "")))
@@ -6917,6 +6938,11 @@ func _process(delta: float) -> void:
 	_update_hunter_vitality(delta)
 	_update_hunting_aim_watch(delta)
 	_update_hunting_loot_bags(delta, t)
+	_ground_book_prune_accum += delta
+	if _ground_book_prune_accum >= 5.0:
+		_ground_book_prune_accum = 0.0
+		if GameState.prune_expired_ground_book_drops():
+			_sync_ground_book_drops()
 	_update_zone_hunting_trap_visuals(t)
 	_update_magical_tree_fx(t)
 	_update_micro_particles(delta)
@@ -7829,15 +7855,22 @@ func _update_living_npcs(delta: float, t: float) -> void:
 
 		node.scale.y = 1.0 + sin(t * 2.2 + phase) * 0.008
 
-		if str(ag["id"]) == _talking_npc_id and player != null:
-			# Keep both speaker and hero strictly locked face-to-face for the entire conversation!
+		var pend_npc_id := ""
+		if player != null and is_instance_valid(player):
+			var pi_v: Variant = player.get("_pending_interact")
+			if pi_v is Dictionary and str((pi_v as Dictionary).get("kind", "")) == "npc":
+				pend_npc_id = str((pi_v as Dictionary).get("id", ""))
+
+		if (str(ag["id"]) == _talking_npc_id or (not pend_npc_id.is_empty() and str(ag["id"]) == pend_npc_id)) and player != null:
+			# Pause the NPC immediately when clicked or talking so they NEVER walk away behind obstacles while you approach!
 			var rig_t: Dictionary = ag.get("angler_rig", {})
 			if str(ag.get("routine", "")) == "pond_angler" and not rig_t.is_empty():
 				rig_t["active"] = false
 			var dx_t := player.global_position.x - node.position.x
 			var dz_t := player.global_position.z - node.position.z
 			_set_npc_idle_facing(ag, dx_t, dz_t)
-			player.face_toward_xz(Vector2(node.position.x, node.position.z))
+			if str(ag["id"]) == _talking_npc_id:
+				player.face_toward_xz(Vector2(node.position.x, node.position.z))
 			sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
 			sp.rotation_degrees.z = 0.0
 			continue
@@ -8579,6 +8612,40 @@ func _process_woodcutting(delta: float) -> void:
 					cache_item_name = str(GameState.ITEMS_DB[bonus_id]["name"])
 					if hud != null and hud.has_method("show_overhead_loot"):
 						hud.show_overhead_loot(bonus_id, 1, "Bonus: ")
+
+			# Ultra-rare Tree Canopy Book Find (1 in 300 per log chopped!)
+			var wc_book := GameState.roll_world_book_drop("woodcutting")
+			if not wc_book.is_empty():
+				var wb_title := str(GameState.BOOKS_DB.get(wc_book, {}).get("title", "Ancient Tome"))
+				var p_xz_wb := Vector2(player.global_position.x, player.global_position.z)
+				if GameState.can_add_item(wc_book, 1):
+					GameState.add_item(wc_book, 1)
+					GameState.unlock_book(wc_book)
+					AudioManager.capture_success()
+					_stop_woodcutting()
+					hud.open_dialogue(
+						"Something Fell From the Canopy!",
+						[
+							"Wait — what in the world?! A weathered leather-bound book just tumbled straight out of the branches and landed at your boots!",
+							"How on earth did \"%s\" get stuck all the way up in a tree?! You brush off the twigs and tuck it safely into your Bag." % wb_title,
+						],
+						"",
+						[
+							{"label": "Read \"%s\"" % wb_title, "color": Color(0.24, 0.38, 0.56), "callback": func(): hud.open_book_reader(wc_book)},
+						]
+					)
+				else:
+					GameState.add_ground_book_drop(wc_book, _get_zone_id(), p_xz_wb + Vector2(0.7, 0.5))
+					_sync_ground_book_drops()
+					AudioManager.capture_success()
+					_stop_woodcutting()
+					hud.open_dialogue(
+						"Something Fell From the Canopy!",
+						[
+							"Wait — what in the world?! A weathered copy of \"%s\" just tumbled straight out of the tree branches!" % wb_title,
+							"Your Bag is full right now, so the book is resting safely on the ground beside the trunk — clear 1 Bag slot and come pick it up within 30 minutes before it's gone!",
+						]
+					)
 
 			var rem_logs := int(tr["logs_left"]) - 1
 			tr["logs_left"] = rem_logs
@@ -14261,6 +14328,12 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 			_update_fauna_hp_bar(f)
 			var drop_xz := _find_safe_loot_drop_xz(live_xz)
 			var rolled_loot := GameState.roll_hunting_prey_loot(prey_id, is_crit, str(res.get("arrow_id", "")))
+			# Rare World Book Drop inside Hunting Loot Bags (1 in 150 for Orin's quest tome / 1 in 100 rare book!)
+			var hunt_book := GameState.roll_world_book_drop("hunting")
+			if not hunt_book.is_empty():
+				var h_items: Array = rolled_loot.get("items", [])
+				h_items.append({"id": hunt_book, "qty": 1, "label": str(GameState.BOOKS_DB.get(hunt_book, {}).get("title", "Rare Tome"))})
+				rolled_loot["items"] = h_items
 			var crit_tag := "★ BULLSEYE! " if is_crit else ""
 			hud.show_toast("%s%s went down! Walk over and click the Loot Bag on the ground to harvest!" % [crit_tag, str(rolled_loot["prey_name"])])
 			if holder != null and is_instance_valid(holder):
@@ -15164,3 +15237,90 @@ func _update_zone_hunting_trap_visuals(_t: float) -> void:
 			var rs := maxi(0, int(ceil(float(tr.get("remaining_s", 0.0)))))
 			lbl.text = "%s\nArmed • %d:%02d" % [tr_nm, rs / 60, rs % 60]
 			lbl.modulate = Color(0.92, 0.96, 0.88)
+
+func _sync_ground_book_drops() -> void:
+	GameState.prune_expired_ground_book_drops()
+	var z_id := _get_zone_id()
+	var want_ids: Dictionary = {}
+	for gd in GameState.ground_book_drops:
+		if str(gd.get("zone", "")) == z_id:
+			want_ids[str(gd.get("id", ""))] = gd
+	# Remove any collected or expired ground books from scene & interactables
+	for old_id in _ground_book_nodes.keys().duplicate():
+		if not want_ids.has(old_id):
+			var ent: Dictionary = _ground_book_nodes[old_id]
+			var rn: Node3D = ent.get("root", null)
+			if rn != null and is_instance_valid(rn):
+				rn.queue_free()
+			var it: Dictionary = ent.get("interactable", {})
+			if player != null and is_instance_valid(player) and not it.is_empty():
+				player.interactables.erase(it)
+			_ground_book_nodes.erase(old_id)
+	# Spawn any newly dropped books in this zone
+	var now_u := int(Time.get_unix_time_from_system())
+	for uid in want_ids.keys():
+		if _ground_book_nodes.has(uid):
+			continue
+		var gd: Dictionary = want_ids[uid]
+		var bid := str(gd.get("book_id", ""))
+		var btitle := str(gd.get("title", "Rare Tome"))
+		var px := float(gd.get("x", 0.0))
+		var pz := float(gd.get("z", 0.0))
+		var gy := _sample_ground_y(px, pz)
+		var root_n := Node3D.new()
+		root_n.name = "GroundBookDrop_%s" % uid
+		root_n.position = Vector3(px, gy, pz)
+		add_child(root_n)
+
+		var sp := Sprite3D.new()
+		var btex := GameState.get_item_icon(bid)
+		if btex != null:
+			sp.texture = btex
+			sp.pixel_size = 0.62 / maxf(1.0, float(btex.get_height()))
+		sp.centered = true
+		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sp.shaded = false
+		sp.position = Vector3(0.0, 0.36, 0.0)
+		sp.render_priority = 4
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root_n.add_child(sp)
+
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.34; tm.outer_radius = 0.44
+		ring.mesh = tm
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(1.0, 0.86, 0.32, 0.82)
+		rmat.emission_enabled = true
+		rmat.emission = Color(1.0, 0.78, 0.20)
+		rmat.emission_energy_multiplier = 1.6
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ring.material_override = rmat
+		ring.position = Vector3(0.0, 0.05, 0.0)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root_n.add_child(ring)
+
+		var rem_m := maxi(1, int(ceil(float(int(gd.get("expires_at_unix", now_u)) - now_u) / 60.0)))
+		var lbl := Label3D.new()
+		lbl.text = "★ %s\nClick to Pick Up (%dm left)" % [btitle, rem_m]
+		lbl.font_size = 24
+		lbl.outline_size = 6
+		lbl.pixel_size = 0.0055
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.modulate = Color(1.0, 0.92, 0.48)
+		lbl.position = Vector3(0.0, 0.92, 0.0)
+		root_n.add_child(lbl)
+
+		var inter_b := {
+			"kind": "ground_book_drop",
+			"drop_id": uid,
+			"label": "Pick Up \"%s\"" % btitle,
+			"pos_xz": Vector2(px, pz),
+			"walk_xz": Vector2(px, pz + 0.75),
+			"ring_xz": Vector2(px, pz),
+			"click_radius": 1.45,
+		}
+		if player != null and is_instance_valid(player):
+			player.interactables.append(inter_b)
+		_ground_book_nodes[uid] = {"root": root_n, "interactable": inter_b}

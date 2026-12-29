@@ -1350,7 +1350,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			}
 			player.interactables.append(orin_inter)
 			_register_living_interior_npc("host", "res://assets/sprites/npc_hd2d/walk-keeper-orin.png", [
-				{"uv": Vector2(0.245, 0.565), "face": "left", "wait_min": 4.2, "wait_max": 6.8}, # Inspecting tall library bookcase
+				{"uv": Vector2(0.205, 0.618), "face": "left", "wait_min": 4.5, "wait_max": 7.5}, # Standing right in front of tall library bookcase reading shelves!
 				{"uv": Vector2(0.485, 0.535), "face": "up",   "wait_min": 3.5, "wait_max": 5.8}, # Warming by hearth
 				{"uv": Vector2(0.618, 0.555), "face": "up",   "wait_min": 4.0, "wait_max": 6.6}, # Celestial globe study desk
 				{"uv": Vector2(0.445, 0.615), "face": "down", "wait_min": 2.8, "wait_max": 4.8}, # Center study rug
@@ -1563,11 +1563,12 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				"click_radius": 1.65,
 			}
 			player.interactables.append(garrick_inter)
-			_register_living_interior_npc("host", "", [
-				{"uv": Vector2(0.535, 0.560), "face": "up",    "wait_min": 4.2, "wait_max": 7.0}, # Warming by hearth
-				{"uv": Vector2(0.665, 0.595), "face": "right", "wait_min": 3.8, "wait_max": 6.4}, # Carpenter's workbench
-				{"uv": Vector2(0.555, 0.635), "face": "down",  "wait_min": 3.2, "wait_max": 5.4}, # Center cabin rug
-			], garrick_inter, 1.18, false, 2.4)
+			_register_living_interior_npc("host", "res://assets/sprites/npc_hd2d/walk-old-garrick.png", [
+				{"uv": Vector2(0.436, 0.588), "face": "down", "wait_min": 11.0, "wait_max": 16.0, "action_tex": "res://assets/sprites/npc_hd2d/npc-old-garrick-sit.png", "action_uv": Vector2(0.404, 0.542), "action_h_mult": 0.90, "action_anim": "sit"}, # Seated peacefully in wooden rocking chair!
+				{"uv": Vector2(0.515, 0.552), "face": "up",   "wait_min": 5.2, "wait_max": 8.4}, # Warming by crackling cobblestone hearth
+				{"uv": Vector2(0.668, 0.582), "face": "right", "wait_min": 9.5, "wait_max": 14.5, "action_tex": "res://assets/sprites/npc_hd2d/npc-old-garrick-work.png", "action_h_mult": 1.0, "action_anim": "work"}, # Hands out tinkering at carpenter's workbench!
+				{"uv": Vector2(0.555, 0.628), "face": "down", "wait_min": 3.2, "wait_max": 5.4}, # Center cabin floorboards
+			], garrick_inter, 1.24, false, 2.2)
 			return Vector2(0.50, 0.72)
 
 		_:
@@ -1741,8 +1742,58 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			})
 			return Vector2(0.645, 0.535)
 
+		"orin_cottage":
+			# Keeper Orin's Upstairs Grand Skill Library (8 Rare Skill Tomes across 4 Tall Oak Bookcase Sections!)
+			var _lib_img := _set_backdrop_image("res://assets/interiors/int-orin-library-2f.jpg")
+			_add_room_perimeter_uv(0.18, 0.44, 0.74, 0.71)
+			_add_wall_uv(0.14, 0.36, 0.255, 0.71) # Left tall oak bookcases & stacked-book stool
+			_add_wall_uv(0.24, 0.35, 0.435, 0.465) # Back-left twin bookcases
+			_add_wall_uv(0.565, 0.35, 0.680, 0.465) # Back-right tall oak bookcase
+			_add_wall_uv(0.260, 0.618, 0.392, 0.720) # Antique manuscript reading table
+			_add_wall_uv(0.70, 0.47, 0.85, 0.78) # Recessed far-right descending stairwell
+			_add_hearth_fire_uv(0.289, 0.616, 0.58, 0.34, "lantern")
+			_add_hearth_fire_uv(0.350, 0.350, 0.46, 0.24, "lantern")
+			_add_hearth_fire_uv(0.646, 0.386, 0.46, 0.24, "lantern")
+			_register_stairs_uv(0.785, 0.56, 0.725, 0.635, false)
+			var shelf_defs: Array[Dictionary] = [
+				{
+					"title": "Woodland & Foraging Shelf",
+					"pos_uv": Vector2(0.195, 0.535), "walk_uv": Vector2(0.268, 0.545),
+					"books": ["tome_skill_woodcutting", "tome_skill_harvesting"],
+				},
+				{
+					"title": "Waters & Tracking Shelf",
+					"pos_uv": Vector2(0.280, 0.415), "walk_uv": Vector2(0.295, 0.495),
+					"books": ["tome_skill_fishing", "tome_skill_hunting"],
+				},
+				{
+					"title": "Hearth & Embers Shelf",
+					"pos_uv": Vector2(0.382, 0.415), "walk_uv": Vector2(0.382, 0.495),
+					"books": ["tome_skill_cooking", "tome_skill_kindling"],
+				},
+				{
+					"title": "Stone & Alchemy Shelf",
+					"pos_uv": Vector2(0.620, 0.415), "walk_uv": Vector2(0.618, 0.495),
+					"books": ["tome_skill_mining", "tome_skill_alchemy"],
+				},
+			]
+			for sdef in shelf_defs:
+				var suv: Vector2 = sdef["pos_uv"]
+				var wuv: Vector2 = sdef["walk_uv"]
+				player.interactables.append({
+					"kind": "orin_library_shelf",
+					"label": "Browse %s (2 Skill Tomes)" % str(sdef["title"]),
+					"shelf_title": str(sdef["title"]),
+					"books": sdef["books"],
+					"pos_xz": _uv_to_xz(suv.x, suv.y),
+					"walk_xz": _uv_to_xz(wuv.x, wuv.y),
+					"ring_xz": _uv_to_xz(suv.x, suv.y),
+					"click_radius": 2.0,
+				})
+			return Vector2(0.675, 0.625)
+
 		_:
-			# Cozy Upstairs Loft (Orin's Cottage, Rowan's Workshop!)
+			# Cozy Upstairs Loft (Rowan's Workshop & guest lofts!)
 			var img := _set_backdrop_image("res://assets/interiors/int-bedroom-2f.jpg")
 			_add_room_perimeter_uv(0.17, 0.43, 0.74, 0.72)
 			_add_wall_uv(0.262, 0.38, 0.372, 0.538) # Patchwork bed (leaves WIDE OPEN walkable corridor to green loft armchair!)
@@ -1867,6 +1918,7 @@ func _on_interact(target: Dictionary) -> void:
 
 	match kind:
 		"exit_door":
+			_save_living_interior_npc_states()
 			var vp := get_viewport()
 			if vp != null:
 				vp.set_input_as_handled()
@@ -1887,11 +1939,13 @@ func _on_interact(target: Dictionary) -> void:
 				get_tree().change_scene_to_file(GameState.get_zone_scene_path(GameState.current_zone_id))
 
 		"stairs_up":
+			_save_living_interior_npc_states()
 			AudioManager.blip()
 			_load_floor(2, Vector2(-1.0, -1.0))
-			hud.show_toast("Climbed up to the 2nd floor!")
+			hud.show_toast("Climbed up to Keeper Orin's Grand Library!" if _int_id == "orin_cottage" else "Climbed up to the 2nd floor!")
 
 		"stairs_down":
+			_save_living_interior_npc_states()
 			AudioManager.blip()
 			var down_uv := Vector2(0.33, 0.71)
 			if _int_id == "sunmeadow_home":
@@ -2036,6 +2090,23 @@ func _on_interact(target: Dictionary) -> void:
 				player.face_toward_xz(_uv_to_xz(0.060, 0.592))
 			AudioManager.confirm()
 			hud.open_bookcase_modal("Keeper Orin's Lore Bookcase", ["chronicles_of_solara", "wildkin_field_compendium"])
+
+		"orin_library_shelf":
+			if not bool(GameState.flags.get("orin_library_unlocked", false)):
+				AudioManager.blip()
+				hud.open_dialogue(
+					str(target.get("shelf_title", "Orin's Grand Library")),
+					[
+						"These antique volumes belong to Keeper Orin's private upstairs skill archive.",
+						"Complete a Rare Book Bounty for Keeper Orin downstairs first — once he trusts you as a fellow collector, he'll grant you full access to read every skill tome up here (+1,000 XP each)!",
+					]
+				)
+			else:
+				AudioManager.confirm()
+				var s_books: Array[String] = []
+				for b_raw in target.get("books", []):
+					s_books.append(str(b_raw))
+				hud.open_bookcase_modal(str(target.get("shelf_title", "Orin's Grand Library")), s_books)
 
 		"storage_chest":
 			AudioManager.confirm()
@@ -2261,26 +2332,18 @@ func _on_interact(target: Dictionary) -> void:
 				"callback": func(): hud.open_alchemy_modal(true),
 			}
 			if vst == 0:
-				var vlines: Array[String] = [
-					"Well now — a curious wayfarer found my quiet foothill cabin! Welcome, %s. I'm Vespera." % GameState.player_name,
-					"Campfire cooking fills bellies and keeps your tools swift, while Drinks recharge tired moves — but Alchemy is something else entirely: status remedies, battle stat tonics, wild wards, and even reviving fainted Wildkin.",
-					"Step over to my gleaming Brass Alembic on the right workbench and distill a single Antidote Vial! I'll spare you a sprig of Silvermint and fresh spring water to get started.",
-				]
-				hud.open_dialogue("Apothecary Vespera", vlines, v_port, [{
-					"label": "Begin Alchemy Trial (Take Starter Herbs)",
-					"color": Color(0.46, 0.24, 0.68),
-					"callback": func():
-						GameState.flags["vespera_alchemy_stage"] = 1
-						if GameState.get_item_qty("silvermint_leaf") < 1:
-							GameState.add_item("silvermint_leaf", 2)
-						if GameState.get_item_qty("water_bucket") < 1:
-							GameState.add_item("water_bucket", 1)
-						GameState.save_game()
-						GameState.state_changed.emit()
-						_sync_vespera_head_marker()
-						AudioManager.item_received()
-						hud.show_toast("Alchemy Trial Started! Click the Brass Alembic Workbench on the right to brew 1 Antidote Vial!")
-				}])
+				hud.play_cutscene("vespera_alchemy_intro", func():
+					GameState.flags["vespera_alchemy_stage"] = 1
+					if GameState.get_item_qty("silvermint_leaf") < 1:
+						GameState.add_item("silvermint_leaf", 2)
+					if GameState.get_item_qty("water_bucket") < 1:
+						GameState.add_item("water_bucket", 1)
+					GameState.save_game()
+					GameState.state_changed.emit()
+					_sync_vespera_head_marker()
+					AudioManager.item_received()
+					hud.show_toast("Alchemy Trial Started! Click the Brass Alembic Workbench on the right to brew 1 Antidote Vial!")
+				)
 			elif vst == 1:
 				var topped := false
 				if GameState.get_item_qty("silvermint_leaf") < 1:
@@ -2298,24 +2361,21 @@ func _on_interact(target: Dictionary) -> void:
 				]
 				hud.open_dialogue("Apothecary Vespera", vlines1, v_port, [v_brew_btn])
 			elif vst == 2:
-				GameState.flags["vespera_alchemy_stage"] = 3
-				GameState.flags["alchemy_unlocked"] = true
-				if GameState.skills.has("alchemy"):
-					GameState.skills["alchemy"]["unlocked"] = true
-					GameState.skills["alchemy"]["level"] = maxi(1, int(GameState.skills["alchemy"].get("level", 1)))
-				if GameState.get_item_qty("field_alembic_kit") <= 0:
-					GameState.add_item("field_alembic_kit", 1)
-				GameState.skill_unlocked.emit("alchemy")
-				GameState.save_game()
-				GameState.state_changed.emit()
-				_sync_vespera_head_marker()
-				AudioManager.level_up()
-				var vlines2: Array[String] = [
-					"Crystal clear, crisp herbal aroma, not a speck of sediment — splendid first distillation, %s!" % GameState.player_name,
-					"Take this Field Alembic Kit so you can brew potions anywhere on the trail — and whenever you're passing through Amberleaf Foothills, my cabin Alembic grants +10% bonus Alchemy XP and extra double-brew odds!",
-				]
-				hud.open_dialogue("Apothecary Vespera", vlines2, v_port, [v_brew_btn, v_shop_btn])
-				hud.show_toast("ALCHEMY UNLOCKED! Starts at Lv. 1 • Received portable Field Alembic Kit!")
+				hud.play_cutscene("vespera_alchemy_complete", func():
+					GameState.flags["vespera_alchemy_stage"] = 3
+					GameState.flags["alchemy_unlocked"] = true
+					if GameState.skills.has("alchemy"):
+						GameState.skills["alchemy"]["unlocked"] = true
+						GameState.skills["alchemy"]["level"] = maxi(1, int(GameState.skills["alchemy"].get("level", 1)))
+					if GameState.get_item_qty("field_alembic_kit") <= 0:
+						GameState.add_item("field_alembic_kit", 1)
+					GameState.skill_unlocked.emit("alchemy")
+					GameState.save_game()
+					GameState.state_changed.emit()
+					_sync_vespera_head_marker()
+					AudioManager.level_up()
+					hud.show_toast("ALCHEMY UNLOCKED! Starts at Lv. 1 • Received portable Field Alembic Kit!")
+				)
 			else:
 				var alv := int(GameState.skills.get("alchemy", {}).get("level", 1))
 				var vlines3: Array[String] = [
@@ -2576,9 +2636,10 @@ func _open_keeper_orin_dialogue() -> void:
 		"available":
 			var req_title := str(ds["title"])
 			var bounty := int(ds["bounty"])
+			var lib_open := bool(GameState.flags.get("orin_library_unlocked", false))
 			lines = [
-				"Welcome to my library, %s! Feel free to browse the antique volumes on my tall bookcase to the left anytime." % GameState.player_name,
-				"I'm also collecting rare old books scattered across Solara's trails and woodland dens. Today I'm hunting for a copy of \"%s\" — bring it to me and I'll pay a Collector's Bounty of %d Gold!" % [req_title, bounty],
+				"Welcome to my library, %s! I keep a couple of introductory volumes on my downstairs shelf here — though the true heart of my rare collection fills the Grand Library upstairs." % GameState.player_name,
+				("Today I'm searching for a rare copy of \"%s\"! They're not easy to come by — travelers sometimes uncover one after beating a wild Wildkin, hunting in the woods, or even shaking one loose while felling a tree. Bring it to me for a %d Gold Bounty" % [req_title, bounty]) + (" — and I'll also open my upstairs Skill Library to you (+1,000 XP per skill tome)!" if not lib_open else "!"),
 			]
 			btns.append({
 				"label": "Accept Book Bounty: %s (+%d G)" % [req_title, bounty],
@@ -2592,31 +2653,35 @@ func _open_keeper_orin_dialogue() -> void:
 		"ready_turn_in":
 			var req_title := str(ds["title"])
 			var bounty := int(ds["bounty"])
+			var will_unlock_lib := not bool(GameState.flags.get("orin_library_unlocked", false))
 			lines = [
-				"By the Waystones — you actually found a genuine copy of \"%s\", %s!" % [req_title, GameState.player_name],
-				"You're always welcome to keep any rare book for your own collection, of course — or deliver this volume for today's %d Gold Collector's Bounty!" % bounty,
+				"By the Waystones — you actually tracked down a genuine copy of \"%s\", %s!" % [req_title, GameState.player_name],
+				("Deliver this volume for %d Gold, and you'll have my full blessing to climb the stairs and read every Skill Tome in my upstairs Grand Library (+1,000 XP in every skill)!" % bounty) if will_unlock_lib else ("Deliver this volume for today's %d Gold Collector's Bounty — and remember my upstairs Skill Library is always open to you!" % bounty),
 			]
 			btns.append({
-				"label": "Deliver \"%s\" (+%d G Bounty)" % [req_title, bounty],
+				"label": "Deliver \"%s\" (+%d G%s)" % [req_title, bounty, " & Unlock Upstairs Library!" if will_unlock_lib else " Bounty"],
 				"color": Color(0.20, 0.48, 0.24),
 				"callback": func():
 					var res := GameState.complete_orin_daily_book()
 					if bool(res.get("ok", false)):
 						AudioManager.capture_success()
-						hud.show_toast("Collector's Bounty Complete! Delivered \"%s\" for +%d Gold!" % [str(res["title"]), int(res["gold"])])
+						if bool(res.get("first_library_unlock", false)):
+							hud.show_toast("Collector's Bounty Complete! +%d Gold & Keeper Orin's Upstairs Skill Library UNLOCKED!" % int(res["gold"]))
+						else:
+							hud.show_toast("Collector's Bounty Complete! Delivered \"%s\" for +%d Gold!" % [str(res["title"]), int(res["gold"])])
 			})
 		"in_progress":
 			var req_title := str(ds["title"])
 			var bounty := int(ds["bounty"])
 			lines = [
-				"Still keeping an eye out for \"%s\" (%d Gold Bounty), %s? Rare old books occasionally turn up tucked along woodland trails or dropped near wild animal dens." % [req_title, bounty, GameState.player_name],
-				"You can also sell me any other rare books you find along your travels — or read and store them in your own chest at home!",
+				"Still searching for \"%s\" (%d Gold Bounty), %s? Rare old books occasionally drop after defeating wild Wildkin, inside hunting loot bags, or even tumble right out of a tree while woodcutting!" % [req_title, bounty, GameState.player_name],
+				"Once you bring me that volume, I'll gladly pay your bounty and open my upstairs Grand Library shelves for you to study!" if not bool(GameState.flags.get("orin_library_unlocked", false)) else "Remember, my upstairs Grand Library is always open whenever you'd like to study any unread skill tomes!",
 			]
 		_:
 			var rem_txt := GameState.format_cooldown_hm(int(ds.get("cooldown_s", 0)))
 			lines = [
 				"My shelves are richer thanks to you, %s! Check back in %s and I'll have a new Rare Book Bounty ready." % [GameState.player_name, rem_txt],
-				"In the meantime, feel free to browse my bookcase or sell any spare rare volumes you uncover across Solara.",
+				"In the meantime, feel free to climb upstairs and read any of the Skill Tomes in my Grand Library, or sell me any spare rare volumes you uncover!",
 			]
 
 	if not owned_books.is_empty():
@@ -2774,6 +2839,7 @@ func _sync_all_interior_markers() -> void:
 	_sync_vespera_head_marker()
 
 func _exit_tree() -> void:
+	_save_living_interior_npc_states()
 	if GameState.state_changed.is_connected(_sync_all_interior_markers):
 		GameState.state_changed.disconnect(_sync_all_interior_markers)
 
@@ -3495,33 +3561,127 @@ func _register_living_interior_npc(npc_key: String, walk_sheet_path: String, sto
 	var stop_world: Array[Dictionary] = []
 	for st in stops:
 		var uv: Vector2 = st["uv"]
+		var act_tex_p := str(st.get("action_tex", ""))
+		var act_tex: Texture2D = GameState.load_crisp_tex(act_tex_p) if not act_tex_p.is_empty() else null
+		var act_w: Vector3 = _uv_to_world(st["action_uv"].x, st["action_uv"].y) if st.has("action_uv") else _uv_to_world(uv.x, uv.y)
 		stop_world.append({
 			"world": _uv_to_world(uv.x, uv.y),
+			"action_world": act_w,
+			"has_action_pos": st.has("action_uv"),
+			"action_tex": act_tex,
+			"action_h_mult": float(st.get("action_h_mult", 1.0)),
+			"action_anim": str(st.get("action_anim", "")),
 			"face": str(st.get("face", "down")),
 			"alt_face": str(st.get("alt_face", "")),
 			"wait_min": float(st.get("wait_min", 3.4)),
 			"wait_max": float(st.get("wait_max", 5.8)),
 		})
-	_living_interior_npcs.append({
+	var state_key := "%s:F%d:%s" % [_int_id, _floor_idx, npc_key]
+	var saved_st: Dictionary = GameState.interior_npc_states.get(state_key, {})
+	var start_idx := 0
+	var start_timer := initial_wait
+	var start_dir := str(stop_world[0]["face"]) if not stop_world.is_empty() else "down"
+	var start_pos := holder.position
+	if not saved_st.is_empty() and not stop_world.is_empty():
+		var elapsed_s := clampf((Time.get_ticks_msec() - int(saved_st.get("saved_at_msec", Time.get_ticks_msec()))) * 0.001, 0.0, 180.0)
+		start_idx = clampi(int(saved_st.get("stop_idx", 0)), 0, stop_world.size() - 1)
+		start_timer = float(saved_st.get("timer", initial_wait)) - elapsed_s
+		start_dir = str(saved_st.get("dir4", stop_world[start_idx]["face"]))
+		var sp_v: Variant = saved_st.get("pos", holder.position)
+		if sp_v is Vector3:
+			start_pos = sp_v
+		# Advance naturally along routine stops while the player was outside so the village feels genuinely lived-in!
+		var safety := 0
+		while start_timer <= 0.0 and safety < 8 and stop_world.size() > 1:
+			safety += 1
+			start_idx = (start_idx + 1) % stop_world.size()
+			var nxt_st: Dictionary = stop_world[start_idx]
+			start_pos = nxt_st["world"]
+			start_dir = str(nxt_st["face"])
+			start_timer += randf_range(float(nxt_st["wait_min"]), float(nxt_st["wait_max"])) + 2.5
+		holder.position = start_pos
+		if not interactable_ref.is_empty():
+			var live_xz := Vector2(start_pos.x, start_pos.z)
+			interactable_ref["pos_xz"] = live_xz
+			interactable_ref["ring_xz"] = live_xz
+			interactable_ref["walk_xz"] = _pick_interior_npc_walk_xz(live_xz)
+	var ag_entry := {
 		"key": npc_key,
+		"state_key": state_key,
 		"node": holder,
 		"sprite": sp,
 		"walk_tex": wtex,
 		"scaled_h": float(holder.get_meta("scaled_h")) if holder.has_meta("scaled_h") else 2.05 * _room_char_scale,
 		"stops": stop_world,
-		"stop_idx": 0,
+		"stop_idx": start_idx,
 		"state": "idle",
-		"timer": initial_wait,
+		"timer": maxf(0.6, start_timer),
 		"glance_timer": randf_range(1.8, 3.2),
 		"pause_timer": 0.0,
 		"path": [] as Array[Vector3],
 		"walk_phase": 0.0,
-		"dir4": "down",
+		"dir4": start_dir,
 		"speed": speed,
 		"direct_move": direct_move,
 		"interactable": interactable_ref,
 		"phase": randf() * TAU,
-	})
+	}
+	_living_interior_npcs.append(ag_entry)
+	if not stop_world.is_empty():
+		var cur_stop: Dictionary = stop_world[start_idx]
+		if saved_st.is_empty() and cur_stop.get("action_tex", null) != null:
+			holder.position = cur_stop["world"]
+		if holder.position.distance_to(cur_stop["world"]) < 0.45 or not saved_st.is_empty():
+			_apply_interior_npc_stop_pose(ag_entry, cur_stop)
+
+func _save_living_interior_npc_states() -> void:
+	var now_ms := Time.get_ticks_msec()
+	for ag in _living_interior_npcs:
+		var sk := str(ag.get("state_key", ""))
+		var holder: Node3D = ag.get("node", null)
+		if sk.is_empty() or holder == null or not is_instance_valid(holder):
+			continue
+		var stops: Array = ag.get("stops", [])
+		var sidx := clampi(int(ag.get("stop_idx", 0)), 0, maxi(0, stops.size() - 1))
+		var save_pos := holder.position
+		if not stops.is_empty() and bool(stops[sidx].get("has_action_pos", false)) and str(ag.get("state", "")) == "idle":
+			save_pos = stops[sidx]["world"]
+		GameState.interior_npc_states[sk] = {
+			"stop_idx": sidx,
+			"pos": save_pos,
+			"dir4": str(ag.get("dir4", "down")),
+			"timer": float(ag.get("timer", 2.0)),
+			"saved_at_msec": now_ms,
+		}
+
+func _apply_interior_npc_stop_pose(ag: Dictionary, stop_d: Dictionary) -> void:
+	var holder: Node3D = ag.get("node", null)
+	var sp: Sprite3D = ag.get("sprite", null)
+	if holder == null or sp == null:
+		return
+	var act_tex: Texture2D = stop_d.get("action_tex", null)
+	if act_tex != null:
+		if bool(stop_d.get("has_action_pos", false)):
+			var aw: Vector3 = stop_d["action_world"]
+			holder.position = Vector3(aw.x, 0.0, aw.z)
+		var scaled_h: float = float(ag.get("scaled_h", 2.05 * _room_char_scale)) * float(stop_d.get("action_h_mult", 1.0))
+		sp.region_enabled = false
+		sp.texture = act_tex
+		sp.pixel_size = scaled_h / maxf(1.0, float(act_tex.get_height()))
+		sp.offset = Vector2(-float(act_tex.get_width()) * 0.5, 0.0)
+		sp.flip_h = false
+		sp.position.y = -0.02
+		var cm := sp.material_override as ShaderMaterial
+		if cm != null:
+			cm.set_shader_parameter("sprite_tex", act_tex)
+		var inter: Dictionary = ag.get("interactable", {})
+		if not inter.is_empty():
+			var wpos: Vector3 = stop_d["world"]
+			inter["pos_xz"] = Vector2(holder.position.x, holder.position.z)
+			inter["ring_xz"] = Vector2(holder.position.x, holder.position.z)
+			inter["walk_xz"] = _pick_interior_npc_walk_xz(Vector2(wpos.x, wpos.z))
+	else:
+		_apply_interior_npc_idle_dir(holder, sp, str(stop_d.get("face", "down")))
 
 func _is_interior_path_clear_of_objects(start_pos: Vector3, pts: Array[Vector3], pad: float = 0.08) -> bool:
 	if pts.is_empty():
@@ -3684,25 +3844,41 @@ func _update_living_interior_npcs(delta: float, t: float) -> void:
 
 		if str(ag["state"]) == "idle":
 			ag["timer"] = float(ag["timer"]) - delta
-			# Gentle natural glance/look-around while standing relaxed at a spot!
-			var gt := float(ag.get("glance_timer", 2.5)) - delta
-			if gt <= 0.0:
-				ag["glance_timer"] = randf_range(2.2, 3.8)
-				var st_now: Dictionary = ag["stops"][int(ag["stop_idx"])]
-				var primary_f := str(st_now.get("face", "down"))
-				var alt_f := str(st_now.get("alt_face", ""))
-				if not alt_f.is_empty():
-					var next_f := alt_f if str(ag["dir4"]) == primary_f else primary_f
-					ag["dir4"] = next_f
-					_apply_interior_npc_idle_dir(holder, sp, next_f)
+			var st_now: Dictionary = ag["stops"][int(ag["stop_idx"])]
+			var act_anim := str(st_now.get("action_anim", ""))
+			if act_anim == "sit":
+				# Subtle cozy rocking-chair sway!
+				sp.rotation_degrees.z = sin(t * 1.45 + ph) * 1.35
+				sp.position.y = -0.02 + sin(t * 1.45 + ph) * 0.012
+			elif act_anim == "work":
+				# Subtle tinkering rhythm with hands out at the workbench!
+				sp.position.y = -0.02 + sin(t * 4.2 + ph) * 0.016
+				sp.rotation_degrees.z = sin(t * 2.1 + ph) * 0.85
 			else:
-				ag["glance_timer"] = gt
+				# Gentle natural glance/look-around while standing relaxed at a spot!
+				var gt := float(ag.get("glance_timer", 2.5)) - delta
+				if gt <= 0.0:
+					ag["glance_timer"] = randf_range(2.2, 3.8)
+					var primary_f := str(st_now.get("face", "down"))
+					var alt_f := str(st_now.get("alt_face", ""))
+					if not alt_f.is_empty():
+						var next_f := alt_f if str(ag["dir4"]) == primary_f else primary_f
+						ag["dir4"] = next_f
+						_apply_interior_npc_idle_dir(holder, sp, next_f)
+				else:
+					ag["glance_timer"] = gt
 			if float(ag["timer"]) <= 0.0:
 				var stops: Array = ag["stops"]
 				var cur_i := int(ag["stop_idx"])
-				var nxt_i := (cur_i + 1 + (randi() % maxi(1, stops.size() - 1))) % stops.size()
-				if nxt_i == cur_i:
-					nxt_i = (cur_i + 1) % stops.size()
+				# Step cleanly out of a seated chair onto the floor threshold before walking away!
+				if bool(stops[cur_i].get("has_action_pos", false)):
+					var stand_w: Vector3 = stops[cur_i]["world"]
+					holder.position = Vector3(stand_w.x, 0.0, stand_w.z)
+				var nxt_i := (cur_i + 1) % stops.size()
+				if stops.size() > 2 and str(stops[cur_i].get("action_anim", "")).is_empty():
+					nxt_i = (cur_i + 1 + (randi() % maxi(1, stops.size() - 1))) % stops.size()
+					if nxt_i == cur_i:
+						nxt_i = (cur_i + 1) % stops.size()
 				var dst_w: Vector3 = stops[nxt_i]["world"]
 				var path_pts: Array[Vector3] = []
 				if bool(ag["direct_move"]) or _int_pathfinder == null:
@@ -3719,6 +3895,7 @@ func _update_living_interior_npcs(delta: float, t: float) -> void:
 					ag["path"] = path_pts
 					ag["state"] = "walk"
 					ag["walk_phase"] = 0.0
+					sp.rotation_degrees.z = 0.0
 		else:
 			var path_pts: Array = ag["path"]
 			if path_pts.is_empty():
@@ -3726,7 +3903,7 @@ func _update_living_interior_npcs(delta: float, t: float) -> void:
 				ag["state"] = "idle"
 				ag["dir4"] = str(st_done.get("face", "down"))
 				ag["timer"] = randf_range(float(st_done["wait_min"]), float(st_done["wait_max"]))
-				_apply_interior_npc_idle_dir(holder, sp, str(ag["dir4"]))
+				_apply_interior_npc_stop_pose(ag, st_done)
 				continue
 
 			var wp: Vector3 = path_pts[0]
@@ -3762,7 +3939,7 @@ func _update_living_interior_npcs(delta: float, t: float) -> void:
 					ag["state"] = "idle"
 					ag["dir4"] = str(st_arr.get("face", "down"))
 					ag["timer"] = randf_range(float(st_arr["wait_min"]), float(st_arr["wait_max"]))
-					_apply_interior_npc_idle_dir(holder, sp, str(ag["dir4"]))
+					_apply_interior_npc_stop_pose(ag, st_arr)
 			else:
 				var mv := (to_wp / dist) * step
 				holder.position = Vector3(holder.position.x + mv.x, 0.0, holder.position.z + mv.y)

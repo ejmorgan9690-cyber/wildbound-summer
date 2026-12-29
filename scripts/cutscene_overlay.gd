@@ -53,6 +53,12 @@ const BACKDROPS := {
 	"cg_fish_02_barnaby_quest": "res://assets/cutscenes/cg-fish-02-barnaby-quest.jpg",
 	"cg_fish_03_barnaby_reel": "res://assets/cutscenes/cg-fish-03-barnaby-reel.jpg",
 	"cg_fish_04_barnaby_mastery": "res://assets/cutscenes/cg-fish-04-barnaby-mastery.jpg",
+	"cg_kind_01_torin_meet": "res://assets/cutscenes/cg-kind-01-torin-meet.jpg",
+	"cg_kind_02_torin_flint": "res://assets/cutscenes/cg-kind-02-torin-flint.jpg",
+	"cg_kind_03_torin_complete": "res://assets/cutscenes/cg-kind-03-torin-complete.jpg",
+	"cg_alc_01_vespera_meet": "res://assets/cutscenes/cg-alc-01-vespera-meet.jpg",
+	"cg_alc_02_vespera_herbs": "res://assets/cutscenes/cg-alc-02-vespera-herbs.jpg",
+	"cg_alc_03_vespera_complete": "res://assets/cutscenes/cg-alc-03-vespera-complete.jpg",
 }
 
 var _root: Control
@@ -853,6 +859,98 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"full_cg": has_f4, "left": "barnaby", "right": "hero", "active": "left", "sfx": "skill_level_up",
 						"kb_z0": 1.03, "kb_z1": 1.10, "kb_p0": Vector2(0.004, 0.006), "kb_p1": Vector2(0.018, 0.010),
 						"text": "As promised, this hand-bound Reed Fishing Rod and 5 fresh River Worms are officially yours! Click any rippling river or pond spot where fish are splashing to cast your line — and step inside Merchant Corin's Hook & Line Tackle shop behind me anytime for upgraded Fishing Rods, Baits, or to sell your catch!",
+					},
+				],
+			}
+		"torin_kindling_intro":
+			return {
+				"chapter": "KINDLING QUEST",
+				"title": "EMBERKEEPER TORIN'S FIRST FLAME",
+				"default_bg": "cg_kind_01_torin_meet",
+				"beats": [
+					{
+						"speaker": "Emberkeeper Torin", "sub": "Foothill Firekeeper", "accent": Color(1.0, 0.62, 0.24),
+						"bg": "cg_kind_01_torin_meet", "full_cg": true, "active": "left", "music": "hearth_cabin",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.018, 0.008),
+						"text": "Welcome to my camp, %s — warm your hands by the fire if you've walked far. Name's Torin. I've kept trail fires burning from Sunmeadow all the way up to the high ridges." % pname,
+					},
+					{
+						"speaker": "Emberkeeper Torin", "sub": "Foothill Firekeeper", "accent": Color(1.0, 0.62, 0.24),
+						"bg": "cg_kind_01_torin_meet", "full_cg": true, "active": "left",
+						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.014, 0.006), "kb_p1": Vector2(-0.024, 0.010),
+						"text": "A seasoned Wayfarer never relies on someone else's hearth. Out in the wilds, a good campfire cooks your rations, drives off damp chill, and wraps you and your Wildkin in Hearth Warmth.",
+					},
+					{
+						"speaker": "Emberkeeper Torin", "sub": "Foothill Firekeeper", "accent": Color(1.0, 0.62, 0.24),
+						"bg": "cg_kind_02_torin_flint", "full_cg": true, "active": "left", "sfx": "confirm",
+						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(0.004, 0.004), "kb_p1": Vector2(0.016, 0.008),
+						"text": "Take this Flint & Dry Moss and a pair of split Birch Logs. Angle the steel briskly across the flint edge — open your Bag, light a fresh campfire right out here in the clearing, and let me see your spark!",
+					},
+				],
+			}
+		"torin_kindling_complete":
+			return {
+				"chapter": "KINDLING UNLOCKED",
+				"title": "KEEPER OF THE TRAIL FIRE",
+				"default_bg": "cg_kind_03_torin_complete",
+				"beats": [
+					{
+						"speaker": "Emberkeeper Torin", "sub": "Foothill Firekeeper", "accent": Color(1.0, 0.62, 0.24),
+						"bg": "cg_kind_03_torin_complete", "full_cg": true, "active": "left", "music": "hearth_cabin",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(0.008, 0.008),
+						"text": "Hah! Clean sparks, steady wrist, and a textbook catch — that blaze took right hold, %s! Not a wasted strike!" % pname,
+					},
+					{
+						"speaker": "Emberkeeper Torin", "sub": "Foothill Firekeeper", "accent": Color(1.0, 0.62, 0.24),
+						"bg": "cg_kind_03_torin_complete", "full_cg": true, "active": "left", "sfx": "skill_level_up",
+						"kb_z0": 1.06, "kb_z1": 1.12, "kb_p0": Vector2(0.004, 0.006), "kb_p1": Vector2(0.018, 0.010),
+						"text": "That Flint & Dry Moss is yours for good. As your Kindling skill grows, stoke fires with finer timber for stronger Hearth Warmth buffs and seasoned charcoal — and swing back by my camp anytime for upgraded Firestrikers!",
+					},
+				],
+			}
+		"vespera_alchemy_intro":
+			return {
+				"chapter": "ALCHEMY QUEST",
+				"title": "APOTHECARY VESPERA'S FIRST DRAUGHT",
+				"default_bg": "cg_alc_01_vespera_meet",
+				"beats": [
+					{
+						"speaker": "Apothecary Vespera", "sub": "Foothill Master Alchemist", "accent": Color(0.76, 0.56, 1.0),
+						"bg": "cg_alc_01_vespera_meet", "full_cg": true, "active": "left", "music": "hearth_cabin",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.018, 0.008),
+						"text": "Well now — a curious Wayfarer found my quiet foothill cabin! Welcome inside, %s. I'm Vespera." % pname,
+					},
+					{
+						"speaker": "Apothecary Vespera", "sub": "Foothill Master Alchemist", "accent": Color(0.76, 0.56, 1.0),
+						"bg": "cg_alc_01_vespera_meet", "full_cg": true, "active": "left",
+						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.014, 0.006), "kb_p1": Vector2(-0.024, 0.010),
+						"text": "Campfire cooking restores health and steadies your hands, while brewed drinks refresh tired moves — but Alchemy unlocks an older craft: status remedies, battle tonics, wild wards, and even reviving fainted Wildkin.",
+					},
+					{
+						"speaker": "Apothecary Vespera", "sub": "Foothill Master Alchemist", "accent": Color(0.76, 0.56, 1.0),
+						"bg": "cg_alc_02_vespera_herbs", "full_cg": true, "active": "left", "sfx": "confirm",
+						"kb_z0": 1.02, "kb_z1": 1.08, "kb_p0": Vector2(0.004, 0.004), "kb_p1": Vector2(0.016, 0.008),
+						"text": "Take these sprigs of fresh Silvermint and a bucket of clear spring water. Step over to my gleaming Brass Alembic right here, distill a single Antidote Vial, and let me inspect your handiwork!",
+					},
+				],
+			}
+		"vespera_alchemy_complete":
+			return {
+				"chapter": "ALCHEMY UNLOCKED",
+				"title": "THE ALCHEMIST'S CRAFT",
+				"default_bg": "cg_alc_03_vespera_complete",
+				"beats": [
+					{
+						"speaker": "Apothecary Vespera", "sub": "Foothill Master Alchemist", "accent": Color(0.76, 0.56, 1.0),
+						"bg": "cg_alc_03_vespera_complete", "full_cg": true, "active": "left", "music": "hearth_cabin",
+						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(0.006, 0.008),
+						"text": "Crystal clear, crisp herbal aroma, and not a speck of sediment — a splendid first distillation, %s!" % pname,
+					},
+					{
+						"speaker": "Apothecary Vespera", "sub": "Foothill Master Alchemist", "accent": Color(0.76, 0.56, 1.0),
+						"bg": "cg_alc_03_vespera_complete", "full_cg": true, "active": "left", "sfx": "skill_level_up",
+						"kb_z0": 1.06, "kb_z1": 1.12, "kb_p0": Vector2(0.004, 0.006), "kb_p1": Vector2(0.018, 0.010),
+						"text": "This portable Field Alembic Kit is yours — brew remedies and elixirs anywhere on the trail! And whenever you're passing through Amberleaf Foothills, my cabin Alembic grants +10% bonus Alchemy XP and extra double-brew odds!",
 					},
 				],
 			}

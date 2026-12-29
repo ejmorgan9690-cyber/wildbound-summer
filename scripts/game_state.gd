@@ -267,6 +267,14 @@ var active_arrow_id: String = ""
 var active_traps: Array[Dictionary] = []
 var hunting_records: Dictionary = {}
 var _trap_uid_seq: int = 1
+# Persistent Living Interior NPC Routines (keeps Fern, Orin, Garrick, Pip, etc. moving continuously even across leaving/re-entering!)
+var interior_npc_states: Dictionary = {}
+# Persistent 30-Minute Ground Book Drops (when a rare book drops while your Bag is full!)
+const GROUND_BOOK_EXPIRE_S: int = 1800
+var ground_book_drops: Array[Dictionary] = []
+var _book_drop_seq: int = 1
+# RuneScape-Style Bottom-Right Compact Skills Dock Toggle
+var skills_dock_visible: bool = false
 
 # Story & Quests
 var flags: Dictionary = {
@@ -3192,7 +3200,7 @@ const ITEMS_DB: Dictionary = {
 	"cooked_starberry_tart":   {"name": "Starberry Blossom Tart",      "desc": "Turn Meal: Full Heal on any chosen Wildkin + Grants +12% Gathering XP across all skills (6m)!", "price": 380, "sell": 190, "kind": "food", "cooked_food": true, "heal": 999, "buff_type": "all_xp", "buff_val": 0.12, "buff_dur_s": 360.0, "buff_label": "+12% All Gathering XP"},
 	"cooked_cedar_salmon":     {"name": "Cedar-Planked Salmon",        "desc": "Turn Meal: Smoky cedar-roasted crimson salmon restoring 240 HP to any chosen Wildkin.", "price": 260, "sell": 130, "kind": "food", "cooked_food": true, "heal": 240},
 	"cooked_sturgeon_feast":   {"name": "Royal Solara Sturgeon Feast", "desc": "Turn Feast: Full Party Heal + Grants +15% ALL Gathering Skills & XP for 8 minutes!", "price": 620, "sell": 310, "kind": "food", "cooked_food": true, "heal": 999, "full_party_heal": true, "buff_type": "all_gather", "buff_val": 0.15, "buff_dur_s": 480.0, "buff_label": "+15% ALL Gathering & XP"},
-	"burnt_dish":              {"name": "Charred Skillet Scrap",       "desc": "Left over the coals a little too long! Still worth 1 G to scrap.", "price": 2, "sell": 1, "kind": "food", "cooked_food": true},
+	"burnt_dish":              {"name": "Charred Skillet Scrap",       "desc": "Left over the coals a little too long!", "price": 2, "sell": 1, "kind": "food", "cooked_food": true},
 	# Kindling Charcoal Byproduct
 	"seasoned_charcoal":       {"name": "Seasoned Charcoal",           "desc": "Dense hearth charcoal left behind by stoking Oak or higher timber. Used in future forging & crafting!", "price": 28, "sell": 14, "kind": "material"},
 	# Hunting Bows (8 Progressive Hunting Tools — Slot 5 on Tool Belt!)
@@ -8549,6 +8557,8 @@ const BOOKS_DB: Dictionary = {
 		"category": "Solara Legend",
 		"cover_style": "red",
 		"cover_col": Color(0.52, 0.20, 0.16),
+		"skill_xp_skill": "kindling",
+		"skill_xp_amount": 450,
 		"pages": [
 			"In the old foothills east of Sunmeadow once lived a blacksmith named Halden who refused to burn living timber in his forge. Instead, he shared his hearth with a tiny wounded Blazeling he had sheltered through a winter blizzard.",
 			"Each dawn, the Blazeling breathed a single steady ribbon of golden fire into Halden's crucible. In return, the smith baked sweet sunapples in the cooling ashes and forged bells whose chime could calm startled mountain deer.",
@@ -8562,6 +8572,8 @@ const BOOKS_DB: Dictionary = {
 		"category": "Folk Tale",
 		"cover_style": "emerald",
 		"cover_col": Color(0.18, 0.38, 0.24),
+		"skill_xp_skill": "woodcutting",
+		"skill_xp_amount": 450,
 		"pages": [
 			"Every autumn when mist settles thick over Willowmist Riverway, old ferrymen hang paper lanterns dipped in golden beeswax from the lowest willow boughs. Young travelers assume the lanterns are merely for guiding boats to shore.",
 			"Yet the eldest woodcutters tell a gentler story: centuries ago, a lost child followed glowing blue fireflies down the fogbound bank, only to discover they were the luminous tail-sparks of a school of Puddletads leading her safely back to the wooden bridge.",
@@ -8575,6 +8587,8 @@ const BOOKS_DB: Dictionary = {
 		"category": "Arcane Treatise",
 		"cover_style": "sapphire",
 		"cover_col": Color(0.16, 0.24, 0.44),
+		"skill_xp_skill": "alchemy",
+		"skill_xp_amount": 450,
 		"pages": [
 			"Every valley map of Solara charts six great Waystones forming a tranquil ring around the central lowlands. Yet survey records from the Second Age repeatedly mention a seventh resonant pulse — heard only during eclipses and heavy summer storms.",
 			"When three Guild surveyors triangulated the faint harmonic chime from Amberleaf Peak and Whispering Ridge, their compasses pointed neither to a village nor a ruin, but directly beneath the deep northern pass.",
@@ -8588,6 +8602,8 @@ const BOOKS_DB: Dictionary = {
 		"category": "Travel Journal",
 		"cover_style": "vellum",
 		"cover_col": Color(0.56, 0.44, 0.30),
+		"skill_xp_skill": "fishing",
+		"skill_xp_amount": 450,
 		"pages": [
 			"Day 14 — Sunmeadow Bend:\nNever trust an angler who claims fish bite best at noon. The wisest silver trout rise just as morning mist lifts off the reeds, and the biggest sturgeon lurk in deep eddies where willow roots overhang the bank.",
 			"Day 29 — The Crimson Salmon:\nFor three seasons I chased a scarred Crimson Salmon along the eastern rapids. Ordinary bread crumbs earned nothing but a mocking flick of its tail — until an old trapper taught me to set a reed frog trap by the reeds at dusk.",
@@ -8666,10 +8682,141 @@ const BOOKS_DB: Dictionary = {
 		"category": "Short Stories",
 		"cover_style": "vellum",
 		"cover_col": Color(0.54, 0.42, 0.28),
+		"skill_xp_skill": "cooking",
+		"skill_xp_amount": 450,
 		"pages": [
 			"Story I — The Baker's Missing Pie:\nOne summer morning Baker Talia set three warm Sunapple Pies on her windowsill to cool, only to return five minutes later to find three neat pawprints of cinnamon leading straight toward the fountain.",
 			"Everyone suspected a cheeky Ringkit from the eastern woods — until the town spotted Barley the Barn Dog fast asleep beneath the willow tree with bright red sunapple jam smeared squarely across his nose.",
 			"Story II — The Whispering Millstone:\nWhenever Miller Pip grinds the first harvest of autumn wheat, children press their ears to the millhouse wall and swear the turning wheel hums an old lullaby. Pip just laughs, hands them warm buttered hearth bread, and says good grain always sings when it's happy."
+		],
+	},
+	# Keeper Orin's 2nd-Floor Grand Library — 8 Rare Skill Tomes (+1,000 Skill XP each upon reading to the final page!)
+	"tome_skill_woodcutting": {
+		"id": "tome_skill_woodcutting",
+		"title": "Grain & Timber: The Woodsman's Codex",
+		"author": "Master Forester Halvard",
+		"category": "Skill Tome • Woodcutting",
+		"cover_style": "emerald",
+		"cover_col": Color(0.24, 0.36, 0.18),
+		"skill_xp_skill": "woodcutting",
+		"skill_xp_amount": 1000,
+		"orin_library_tome": true,
+		"pages": [
+			"Chapter I — Reading the Bark:\nEvery veteran woodcutter knows an axe does half the work and patience does the rest. Before taking your first swing at a Meadow Birch or Valley Oak, trace the natural lean of the crown and notch the falling side clean at waist height.",
+			"Chapter II — Rhythm Over Force:\nA rushed chop bites too shallow and jars the wrists. Plant your boots shoulder-width apart, let the weight of the steel fall through the grain, and listen for the hollow crack that tells you the heartwood is ready to yield.",
+			"Chapter III — Rare Timber & Nests:\nHigher-grade steel cuts cleanly through Silver Willow, Highland Pine, and Ironbark alike — and keep an eye on the upper boughs as a trunk comes down. Birds aren't the only travelers who leave strange keepsakes tangled in the canopy."
+		],
+	},
+	"tome_skill_fishing": {
+		"id": "tome_skill_fishing",
+		"title": "Currents & Corks: Solara Angling Lore",
+		"author": "Captain Corvus Brightwater",
+		"category": "Skill Tome • Fishing",
+		"cover_style": "sapphire",
+		"cover_col": Color(0.14, 0.30, 0.48),
+		"skill_xp_skill": "fishing",
+		"skill_xp_amount": 1000,
+		"orin_library_tome": true,
+		"pages": [
+			"Chapter I — Watching the Ripples:\nCalm mirror water rarely hides big fish. Look instead for dimpled rings beside mossy stones, overhanging willow shade, and the tail-end of bridge eddies where insects drift downcurrent.",
+			"Chapter II — Matching Bait to Water:\nRiver worms and crickets tempt quick perch and trout, while live river frogs and honeyed grubs draw trophy bass and stubborn river salmon up from the deep pools.",
+			"Chapter III — Patience on the Line:\nWhen a lunker strikes, never yank blind against its first run. Let a sturdy rod bend and tire the fish along the bank — the heaviest trophies belong to anglers with calm hands."
+		],
+	},
+	"tome_skill_harvesting": {
+		"id": "tome_skill_harvesting",
+		"title": "The Green-Thumb Herbal of Sunmeadow",
+		"author": "Botanist Lyra Dewleaf",
+		"category": "Skill Tome • Harvesting",
+		"cover_style": "emerald",
+		"cover_col": Color(0.18, 0.44, 0.24),
+		"skill_xp_skill": "harvesting",
+		"skill_xp_amount": 1000,
+		"orin_library_tome": true,
+		"pages": [
+			"Chapter I — Cutting Without Bruising:\nA sharp crescent sickle slices cleanly above the leaf node, keeping berry brambles and wild mint healthy so they regrow thick and fragrant for the next season.",
+			"Chapter II — Shade Fungi & High Blooms:\nChanterelles and twilight glowcaps hide along damp roots and shaded boulder edges, while golden lavender and rare aetherbloom open brightest along sunlit foothill ridges.",
+			"Chapter III — From Basket to Kettle:\nFreshly harvested herbs power both campfire cooking and apothecary distillation alike. Always inspect hollow fallen logs too — fishermen pay well for meadow crickets and river worms."
+		],
+	},
+	"tome_skill_mining": {
+		"id": "tome_skill_mining",
+		"title": "Veins Beneath the Foothills",
+		"author": "Master Delver Brokk Stonebrow",
+		"category": "Skill Tome • Mining",
+		"cover_style": "vellum",
+		"cover_col": Color(0.42, 0.36, 0.30),
+		"skill_xp_skill": "mining",
+		"skill_xp_amount": 1000,
+		"orin_library_tome": true,
+		"pages": [
+			"Chapter I — Sounding the Stone:\nTap a cliff face gently with the flat of your pickaxe before swinging hard. Copper and tin ring dull and warm, iron strikes crisp, and hollow crystal pockets hum like a quiet bell.",
+			"Chapter II — Reading Fracture Lines:\nNever hammer straight into solid granite. Wedge the pick tip into natural seam cracks so whole chunks of ore break free in half the strokes.",
+			"Chapter III — Uncut Gems:\nDeep inside silver, gold, and high-ridge veins lie uncut sunquartz, sapphires, and amethysts — prized equally by jewelers and master alchemists brewing apex elixirs."
+		],
+	},
+	"tome_skill_hunting": {
+		"id": "tome_skill_hunting",
+		"title": "Silent Steps: The Valley Tracker's Guide",
+		"author": "Ranger Aldwin Swiftarrow",
+		"category": "Skill Tome • Hunting",
+		"cover_style": "red",
+		"cover_col": Color(0.44, 0.24, 0.14),
+		"skill_xp_skill": "hunting",
+		"skill_xp_amount": 1000,
+		"orin_library_tome": true,
+		"pages": [
+			"Chapter I — Moving With the Wind:\nRabbits bolt at a heavy bootstep and deer listen to every snapping twig. Crouch low (Ctrl or C) as you crest a glade, stay behind timber cover, and wait for the quarry to lower its head to graze.",
+			"Chapter II — Clean Shots & Pelts:\nA well-timed bow release from steady range preserves pristine pelts, thick hides, and unbroken antlers, fangs, and claws — worth far more at market and in apothecary brews.",
+			"Chapter III — Snares & Rare Legends:\nBaited traps work while you explore nearby trails. Keep your eyes sharp for pale Ghost Stags and rare white woodland quarry — sightings happen only once in a blue moon."
+		],
+	},
+	"tome_skill_cooking": {
+		"id": "tome_skill_cooking",
+		"title": "Golden Crusts & Campfire Kettles",
+		"author": "Chef Marigold of Sunmeadow",
+		"category": "Skill Tome • Cooking",
+		"cover_style": "vellum",
+		"cover_col": Color(0.56, 0.34, 0.14),
+		"skill_xp_skill": "cooking",
+		"skill_xp_amount": 1000,
+		"orin_library_tome": true,
+		"pages": [
+			"Chapter I — Knowing Your Coals:\nRoaring yellow flames char the outside of a trout before the center warms. Cook over glowing orange coals or a steady cast-iron hearth stove to turn fresh ingredients into golden-brown dishes.",
+			"Chapter II — Food & Drink Together:\nA hearty roasted meal sharpens your gathering hands while a warm spiced cider or herbal tea restores energy and battle XP — experienced Wayfarers always pair both before a long trek.",
+			"Chapter III — Mastering the Pantry:\nFreshly milled wheat flour from the Windmill, farmhouse eggs, butter, and wild honey unlock pies, custards, and trail rations that Baker Talia gladly buys right off the hearth."
+		],
+	},
+	"tome_skill_kindling": {
+		"id": "tome_skill_kindling",
+		"title": "Spark, Tinder & Hearth Warmth",
+		"author": "Emberkeeper Torin",
+		"category": "Skill Tome • Kindling",
+		"cover_style": "red",
+		"cover_col": Color(0.60, 0.24, 0.10),
+		"skill_xp_skill": "kindling",
+		"skill_xp_amount": 1000,
+		"orin_library_tome": true,
+		"pages": [
+			"Chapter I — Catching the First Spark:\nStrike downward at a sharp forty-five degree angle so sparks shower straight into dry tinder moss. In pouring rain, shield the nest with your body and strike briskly until the ember glows red.",
+			"Chapter II — Timber & Hearth Warmth:\nBirch catches fast for quick camp cooking, while Oak, Willow, Pine, Ironbark, and Solara Heartwood burn far longer — wrapping nearby travelers in lasting Hearth Warmth buffs and leaving Seasoned Charcoal behind.",
+			"Chapter III — Tools of the Firekeeper:\nUpgrading from raw flint to forged steel, brass tinderboxes, spark wheels, and stormflint igniters shaves precious seconds off every fire you strike in the frontier."
+		],
+	},
+	"tome_skill_alchemy": {
+		"id": "tome_skill_alchemy",
+		"title": "Principles of the Brass Alembic",
+		"author": "Apothecary Vespera",
+		"category": "Skill Tome • Alchemy",
+		"cover_style": "sapphire",
+		"cover_col": Color(0.36, 0.18, 0.52),
+		"skill_xp_skill": "alchemy",
+		"skill_xp_amount": 1000,
+		"orin_library_tome": true,
+		"pages": [
+			"Chapter I — Pure Water & Clean Glass:\nEvery lasting elixir begins with clear spring water drawn fresh from the river or well. Steep silvermint, chanterelles, or golden lavender slowly — boiling too fiercely burns away the delicate essence.",
+			"Chapter II — Remedies & Battle Tonics:\nAntidotes, cooling ember salves, and clarity drops cleanse status ailments in a single turn, while battle tonics sharpen attack, defense, spirit, and speed right when a rival Wildkin presses hardest.",
+			"Chapter III — The Apex Arts:\nPair rare twilight glowcaps, seasoned charcoal, hunting trophies, and uncut gems at a true brass Alembic to distill Wild Wards, Aether Lures, and even Solara Revival Draughts."
 		],
 	},
 }
@@ -8756,10 +8903,127 @@ func complete_orin_daily_book() -> Dictionary:
 	flags["orin_daily_book_id"] = ""
 	flags["orin_daily_last_done"] = int(Time.get_unix_time_from_system())
 	flags["orin_daily_count"] = int(flags.get("orin_daily_count", 0)) + 1
+	var first_unlock := not bool(flags.get("orin_library_unlocked", false))
+	flags["orin_library_unlocked"] = true
 	unlock_book(bid)
 	save_game()
 	state_changed.emit()
-	return {"ok": true, "title": str(st["title"]), "gold": bounty}
+	return {"ok": true, "title": str(st["title"]), "gold": bounty, "first_library_unlock": first_unlock}
+
+func has_claimed_book_read_xp(book_id: String) -> bool:
+	var claimed_raw: Variant = flags.get("read_xp_books", [])
+	if typeof(claimed_raw) == TYPE_ARRAY:
+		return book_id in (claimed_raw as Array)
+	return false
+
+func claim_book_read_xp(book_id: String) -> Dictionary:
+	var bdef: Dictionary = BOOKS_DB.get(book_id, {})
+	if bdef.is_empty():
+		return {"ok": false}
+	var sk_id := str(bdef.get("skill_xp_skill", ""))
+	var xp_amt := int(bdef.get("skill_xp_amount", 0))
+	if sk_id.is_empty() or xp_amt <= 0:
+		return {"ok": false}
+	if has_claimed_book_read_xp(book_id):
+		return {"ok": false, "already_claimed": true}
+	if not is_skill_unlocked(sk_id):
+		var sk_nm := str(skills.get(sk_id, {}).get("name", sk_id.capitalize()))
+		return {"ok": false, "locked": true, "skill_name": sk_nm, "xp": xp_amt}
+	var claimed_arr: Array = []
+	var raw_c: Variant = flags.get("read_xp_books", [])
+	if typeof(raw_c) == TYPE_ARRAY:
+		claimed_arr = (raw_c as Array).duplicate()
+	claimed_arr.append(book_id)
+	flags["read_xp_books"] = claimed_arr
+	var before_lvl := int(skills.get(sk_id, {}).get("level", 1))
+	add_skill_xp(sk_id, xp_amt, "")
+	var after_lvl := int(skills.get(sk_id, {}).get("level", 1))
+	var sk_name := str(skills.get(sk_id, {}).get("name", sk_id.capitalize()))
+	save_game()
+	state_changed.emit()
+	return {
+		"ok": true,
+		"skill_id": sk_id,
+		"skill_name": sk_name,
+		"xp": xp_amt,
+		"leveled_up": after_lvl > before_lvl,
+		"new_level": after_lvl,
+		"title": str(bdef.get("title", "Rare Tome")),
+	}
+
+func roll_world_book_drop(source: String) -> String:
+	var active_orin := str(flags.get("orin_daily_book_id", ""))
+	var pick_book := func() -> String:
+		if not active_orin.is_empty() and BOOKS_DB.has(active_orin) and randf() < 0.60:
+			return active_orin
+		return roll_random_rare_book_id()
+	match source:
+		"woodcutting":
+			# 1 in 300 chance per log chopped!
+			if randi() % 300 == 0:
+				return pick_book.call()
+		"battle":
+			# 1 in 200 chance for Orin's quest tome (when active) OR 1 in 100 rare world book from Wildkin victory!
+			if not active_orin.is_empty() and BOOKS_DB.has(active_orin) and randi() % 200 == 0:
+				return active_orin
+			if randi() % 100 == 0:
+				return pick_book.call()
+		"hunting":
+			# 1 in 150 chance for Orin's quest tome (when active) OR 1 in 100 rare world book in hunting loot!
+			if not active_orin.is_empty() and BOOKS_DB.has(active_orin) and randi() % 150 == 0:
+				return active_orin
+			if randi() % 100 == 0:
+				return pick_book.call()
+	return ""
+
+func prune_expired_ground_book_drops() -> bool:
+	var now_u := int(Time.get_unix_time_from_system())
+	var kept: Array[Dictionary] = []
+	var changed := false
+	for gd in ground_book_drops:
+		if int(gd.get("expires_at_unix", 0)) > now_u:
+			kept.append(gd)
+		else:
+			changed = true
+	if changed:
+		ground_book_drops = kept
+		save_game()
+	return changed
+
+func add_ground_book_drop(book_id: String, zone_id: String, pos_xz: Vector2) -> Dictionary:
+	prune_expired_ground_book_drops()
+	var now_u := int(Time.get_unix_time_from_system())
+	var uid := "gbook_%d_%d" % [now_u, _book_drop_seq]
+	_book_drop_seq += 1
+	var entry := {
+		"id": uid,
+		"book_id": book_id,
+		"title": str(BOOKS_DB.get(book_id, {}).get("title", "Rare Tome")),
+		"zone": zone_id,
+		"x": pos_xz.x,
+		"z": pos_xz.y,
+		"expires_at_unix": now_u + GROUND_BOOK_EXPIRE_S,
+	}
+	ground_book_drops.append(entry)
+	save_game()
+	state_changed.emit()
+	return entry
+
+func collect_ground_book_drop(drop_id: String) -> Dictionary:
+	prune_expired_ground_book_drops()
+	for i in range(ground_book_drops.size()):
+		var gd: Dictionary = ground_book_drops[i]
+		if str(gd.get("id", "")) == drop_id:
+			var bid := str(gd.get("book_id", ""))
+			if not can_add_item(bid, 1):
+				return {"ok": false, "msg": "Your Bag is still full! Free up 1 slot and come back within 30 minutes to pick up \"%s\"." % str(gd.get("title", "Rare Book"))}
+			add_item(bid, 1)
+			unlock_book(bid)
+			ground_book_drops.remove_at(i)
+			save_game()
+			state_changed.emit()
+			return {"ok": true, "book_id": bid, "title": str(gd.get("title", "Rare Book"))}
+	return {"ok": false, "msg": "That book weathered away into the grass."}
 
 func get_orin_quest_marker() -> String:
 	var st := get_orin_daily_book_status()
@@ -8882,6 +9146,8 @@ func save_game() -> void:
 		"trap_uid_seq": _trap_uid_seq,
 		"storage_chest": storage_chest,
 		"obtained_books": obtained_books,
+		"ground_book_drops": ground_book_drops,
+		"skills_dock_visible": skills_dock_visible,
 		"flags": flags,
 	}
 	var json_str := JSON.stringify(data, "\t")
@@ -9022,6 +9288,13 @@ func load_game() -> bool:
 			var bks := str(bk)
 			if BOOKS_DB.has(bks) and not (bks in obtained_books):
 				obtained_books.append(bks)
+	ground_book_drops.clear()
+	if typeof(d.get("ground_book_drops", null)) == TYPE_ARRAY:
+		var now_u_ld := int(Time.get_unix_time_from_system())
+		for gd in d["ground_book_drops"]:
+			if typeof(gd) == TYPE_DICTIONARY and int((gd as Dictionary).get("expires_at_unix", 0)) > now_u_ld:
+				ground_book_drops.append(gd)
+	skills_dock_visible = bool(d.get("skills_dock_visible", false))
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))

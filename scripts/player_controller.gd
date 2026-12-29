@@ -2225,15 +2225,28 @@ func _physics_process(delta: float) -> void:
 					move_dir = to_wp.normalized()
 					break
 			if _path_waypoints.is_empty():
-				_has_click_target = false
-				_has_visual_click_xz = false
-				_reroute_attempts = 0
-				_wall_slide_timer = 0.0
-				_target_ring.visible = false
+				var did_reroute_npc := false
 				if not _pending_interact.is_empty():
-					var p := _pending_interact
-					_pending_interact = {}
-					_execute_interaction(p)
+					var p_chk_kind := str(_pending_interact.get("kind", ""))
+					var is_npc_chk := (p_chk_kind == "npc" or bool(_pending_interact.get("is_npc", false)))
+					if is_npc_chk and not bool(_pending_interact.get("fixed_walk", false)):
+						var live_npc_xz: Vector2 = _pending_interact.get("pos_xz", Vector2.ZERO)
+						var dist_npc := Vector2(global_position.x, global_position.z).distance_to(live_npc_xz)
+						if dist_npc > 2.35 and _reroute_attempts < 3:
+							_reroute_attempts += 1
+							var fresh_spot := _compute_npc_face_to_face_spot(_pending_interact, live_npc_xz)
+							_set_click_destination(Vector3(fresh_spot.x, global_position.y, fresh_spot.y))
+							did_reroute_npc = true
+				if not did_reroute_npc:
+					_has_click_target = false
+					_has_visual_click_xz = false
+					_reroute_attempts = 0
+					_wall_slide_timer = 0.0
+					_target_ring.visible = false
+					if not _pending_interact.is_empty():
+						var p := _pending_interact
+						_pending_interact = {}
+						_execute_interaction(p)
 			elif _wall_slide_timer > 0.0 and _wall_slide_dir.length_squared() > 0.01:
 				_wall_slide_timer = maxf(0.0, _wall_slide_timer - delta)
 				move_dir = (move_dir * 0.25 + _wall_slide_dir * 0.75).normalized()

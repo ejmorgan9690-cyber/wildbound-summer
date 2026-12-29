@@ -307,6 +307,7 @@ func _ready() -> void:
 	_build_top_bar()
 	_build_food_buff_pill()
 	_build_tool_belt()
+	_build_skills_dock()
 	_build_xp_tracker()
 	_build_prompt_and_toast()
 	_build_fishing_overlay()
@@ -728,6 +729,7 @@ func _refresh_top_bar() -> void:
 			xp_y += 40.0
 		_xp_tracker_panel.position.y = xp_y
 	_refresh_tool_belt()
+	_refresh_skills_dock()
 	# Live-sync Fishing Rod & Bait stats if the player swaps rods/baits in Bag while idle-fishing!
 	if _fish_active:
 		var eq_rod := GameState.get_equipped_fishing_rod()
@@ -793,6 +795,9 @@ var _belt_drag_start_pos: Vector2 = Vector2.ZERO
 var _belt_drag_moved: bool = false
 var _belt_drag_ghost: PanelContainer = null
 var _belt_suppress_click_until_msec: int = 0
+var _skills_dock_panel: PanelContainer = null
+var _skills_dock_grid: GridContainer = null
+var _skills_dock_total_lbl: Label = null
 
 func _build_food_buff_pill() -> void:
 	_food_buff_panel = PanelContainer.new()
@@ -2542,6 +2547,17 @@ func _render_book_spread() -> void:
 	_book_left_pg.text = ("◀ Page %d / %d" % [li + 1, total_pgs]) if _book_spread_idx > 0 else ("◀ Cover  •  Page %d / %d" % [li + 1, total_pgs])
 	var has_next := ((_book_spread_idx + 1) * 2 < total_pgs)
 	_book_right_pg.text = ("Page %d / %d ▶" % [ri + 1, total_pgs]) if (ri < total_pgs and has_next) else (("Page %d / %d  —  Fin" % [ri + 1, total_pgs]) if ri < total_pgs else "— Fin —")
+	if not has_next and not _book_id.is_empty():
+		var xres: Dictionary = GameState.claim_book_read_xp(_book_id)
+		if bool(xres.get("ok", false)):
+			if bool(xres.get("leveled_up", false)):
+				AudioManager.level_up()
+				show_toast("★ Knowledge Absorbed! +%d %s XP (Reached Lv.%d!) from \"%s\"!" % [int(xres["xp"]), str(xres["skill_name"]), int(xres["new_level"]), str(xres["title"])])
+			else:
+				AudioManager.capture_success()
+				show_toast("★ Knowledge Absorbed! +%d %s XP from \"%s\"!" % [int(xres["xp"]), str(xres["skill_name"]), str(xres["title"])])
+		elif bool(xres.get("locked", false)):
+			show_toast("Unlock %s first, then re-read this tome to claim +%d %s XP!" % [str(xres["skill_name"]), int(xres["xp"]), str(xres["skill_name"])])
 
 func _turn_book_page(dir_step: int) -> void:
 	if _book_flipping or _book_overlay == null or not _book_overlay.visible or not _book_is_open:
@@ -4584,37 +4600,179 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 			)
 			row.add_child(eq_b)
 
+func _build_skills_dock() -> void:
+	_skills_dock_panel = PanelContainer.new()
+	_skills_dock_panel.name = "RuneScapeSkillsDock"
+	_skills_dock_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_skills_dock_panel.offset_left = -246
+	_skills_dock_panel.offset_right = -14
+	_skills_dock_panel.offset_top = -342
+	_skills_dock_panel.offset_bottom = -114
+	var st := _make_panel_style(Color(0.11, 0.09, 0.06, 0.94), Color(0.86, 0.68, 0.34), 11, 2)
+	st.content_margin_left = 8; st.content_margin_right = 8; st.content_margin_top = 6; st.content_margin_bottom = 6
+	_skills_dock_panel.add_theme_stylebox_override("panel", st)
+	_skills_dock_panel.visible = false
+	add_child(_skills_dock_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	_skills_dock_panel.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 4)
+	v.add_child(hdr)
+
+	var title_l := Label.new()
+	title_l.text = "SKILLS"
+	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_l.add_theme_font_size_override("font_size", 11)
+	title_l.add_theme_color_override("font_color", Color(0.98, 0.84, 0.42))
+	hdr.add_child(title_l)
+
+	var hide_b := _make_btn("×", Color(0.32, 0.14, 0.12), Color(0.86, 0.50, 0.42))
+	hide_b.custom_minimum_size = Vector2(22, 18)
+	hide_b.add_theme_font_size_override("font_size", 11)
+	hide_b.pressed.connect(func():
+		GameState.skills_dock_visible = false
+		GameState.save_game()
+		_refresh_skills_dock()
+	)
+	hdr.add_child(hide_b)
+
+	_skills_dock_grid = GridContainer.new()
+	_skills_dock_grid.columns = 2
+	_skills_dock_grid.add_theme_constant_override("h_separation", 4)
+	_skills_dock_grid.add_theme_constant_override("v_separation", 4)
+	v.add_child(_skills_dock_grid)
+
+	_skills_dock_total_lbl = Label.new()
+	_skills_dock_total_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_skills_dock_total_lbl.add_theme_font_size_override("font_size", 11)
+	_skills_dock_total_lbl.add_theme_color_override("font_color", Color(0.92, 0.84, 0.62))
+	v.add_child(_skills_dock_total_lbl)
+
+func _refresh_skills_dock() -> void:
+	if _skills_dock_panel == null or _skills_dock_grid == null:
+		return
+	var show_dock := GameState.skills_dock_visible and not _battle_active and not AudioManager.cutscene_active
+	_skills_dock_panel.visible = show_dock
+	if not show_dock:
+		return
+	var belt_up := (_tool_belt_panel != null and _tool_belt_panel.visible)
+	_skills_dock_panel.offset_bottom = -114 if belt_up else -14
+	_skills_dock_panel.offset_top = (-344 if belt_up else -244)
+	for c in _skills_dock_grid.get_children():
+		c.queue_free()
+	var skill_order: Array[String] = ["woodcutting", "fishing", "harvesting", "mining", "hunting", "cooking", "kindling", "alchemy"]
+	var total_lvl := 0
+	for sk_id in skill_order:
+		if not GameState.skills.has(sk_id):
+			continue
+		var sk: Dictionary = GameState.skills[sk_id]
+		var unl := bool(sk.get("unlocked", false))
+		var lvl := int(sk.get("level", 1))
+		var xp := int(sk.get("xp", 0))
+		var nxt := GameState.xp_for_level(mini(99, lvl + 1))
+		if unl:
+			total_lvl += lvl
+		var cell := PanelContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var csb := _make_panel_style(Color(0.20, 0.16, 0.11, 0.96) if unl else Color(0.14, 0.12, 0.09, 0.78), Color(0.68, 0.54, 0.28) if unl else Color(0.36, 0.30, 0.22), 6, 1)
+		csb.content_margin_left = 5; csb.content_margin_right = 6; csb.content_margin_top = 3; csb.content_margin_bottom = 3
+		cell.add_theme_stylebox_override("panel", csb)
+		cell.tooltip_text = ("%s — Lv.%d/99\nXP: %d (Next: %d XP)\nClick to open Skill Guide" % [str(sk["name"]), lvl, xp, maxi(0, nxt - xp)]) if unl else ("%s (Locked)" % str(sk["name"]))
+		if unl:
+			cell.mouse_filter = Control.MOUSE_FILTER_STOP
+			cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			var sk_cap := sk_id
+			cell.gui_input.connect(func(ev: InputEvent):
+				if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+					AudioManager.confirm()
+					open_skill_guide_modal(sk_cap)
+			)
+		_skills_dock_grid.add_child(cell)
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 5)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(hb)
+		var ict := _get_skill_icon(sk_id)
+		if ict != null:
+			var tr := TextureRect.new()
+			tr.texture = ict
+			tr.custom_minimum_size = Vector2(20, 20)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.modulate = Color.WHITE if unl else Color(0.55, 0.50, 0.45, 0.65)
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hb.add_child(tr)
+		var lv_l := Label.new()
+		lv_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lv_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		lv_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lv_l.text = ("%d/99" % lvl) if unl else "Locked"
+		lv_l.add_theme_font_size_override("font_size", 12)
+		lv_l.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42) if unl else Color(0.56, 0.52, 0.46))
+		hb.add_child(lv_l)
+	if _skills_dock_total_lbl != null:
+		_skills_dock_total_lbl.text = "Total Level: %d" % total_lvl
+
 func open_skills_modal(silent: bool = false) -> void:
-	var prev_scroll := _window_scroll.scroll_vertical if (_window_scroll != null and silent) else 0
 	_open_window("Wildbound Skills (Lv. 1–99 Mastery)", "skills", silent)
-	if silent and _window_scroll != null:
-		_window_scroll.set_deferred("scroll_vertical", prev_scroll)
+	if _window_scroll != null:
+		_window_scroll.scroll_vertical = 0
+
+	var skill_order: Array[String] = ["woodcutting", "fishing", "harvesting", "mining", "hunting", "cooking", "kindling", "alchemy"]
+	var total_lvl := 0
+	for sid_t in skill_order:
+		if GameState.skills.has(sid_t) and bool(GameState.skills[sid_t].get("unlocked", false)):
+			total_lvl += int(GameState.skills[sid_t].get("level", 1))
+
+	var top_bar := HBoxContainer.new()
+	top_bar.add_theme_constant_override("separation", 10)
+	_window_body.add_child(top_bar)
 
 	var hint_lbl := Label.new()
-	hint_lbl.text = "Click any unlocked skill card to open its Level Unlocks & Mastery Guide (just like OSRS!)."
-	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	hint_lbl.add_theme_font_size_override("font_size", 13)
-	hint_lbl.add_theme_color_override("font_color", Color(0.86, 0.80, 0.66))
-	_window_body.add_child(hint_lbl)
+	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint_lbl.text = "Total Level: %d  •  Click any unlocked skill for its Level & Mastery Guide." % total_lvl
+	hint_lbl.add_theme_font_size_override("font_size", 12)
+	hint_lbl.add_theme_color_override("font_color", Color(0.92, 0.85, 0.66))
+	top_bar.add_child(hint_lbl)
 
+	var dock_on := GameState.skills_dock_visible
+	var dock_btn := _make_btn(
+		"✓ Skills Dock: ON (Bottom-Right)" if dock_on else "Pin Skills Dock (Bottom-Right)",
+		Color(0.18, 0.42, 0.22) if dock_on else Color(0.24, 0.30, 0.44),
+		Color(0.68, 0.96, 0.64) if dock_on else Color(0.76, 0.84, 0.98)
+	)
+	dock_btn.custom_minimum_size = Vector2(215, 30)
+	dock_btn.add_theme_font_size_override("font_size", 12)
+	dock_btn.pressed.connect(func():
+		AudioManager.confirm()
+		GameState.skills_dock_visible = not GameState.skills_dock_visible
+		GameState.save_game()
+		_refresh_skills_dock()
+		open_skills_modal(true)
+	)
+	top_bar.add_child(dock_btn)
+
+	# Sleek Compact 3-Column Grid — ALL skills fit cleanly with ZERO vertical scrolling!
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 10)
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	_window_body.add_child(grid)
 
 	var lock_hints: Dictionary = {
-		"woodcutting": "Visit Old Garrick in his timber cabin on Willowmist Riverway to unlock.",
-		"hunting": "Visit Huntsman Dain at the NE Hunters' Camp in Whispering Timberland.",
-		"fishing": "Speak with Angler Barnaby along Sunmeadow's West Riverbank to unlock.",
-		"harvesting": "Visit Herbalist Fern in Herbalist Fern's Cottage in Sunmeadow Village to unlock.",
-		"mining": "Complete the starter quarry mentor quest in the foothills to unlock.",
-		"cooking": "Visit Grandma Maren in Sunmeadow Village to learn Cooking.",
-		"kindling": "Visit Emberkeeper Torin by his campfire in Amberleaf Foothills (East Route) to unlock.",
-		"alchemy": "Visit Apothecary Vespera inside the NE Cabin in Amberleaf Foothills (East Route) to unlock.",
+		"woodcutting": "Old Garrick (Willowmist Cabin)",
+		"hunting": "Huntsman Dain (Timberland Camp)",
+		"fishing": "Angler Barnaby (West Riverbank)",
+		"harvesting": "Herbalist Fern (East Cottage)",
+		"mining": "Foothills Quarry Mentor",
+		"cooking": "Grandma Maren (Hearth Kitchen)",
+		"kindling": "Emberkeeper Torin (East Route)",
+		"alchemy": "Apothecary Vespera (East Cabin)",
 	}
 
-	var skill_order: Array[String] = ["harvesting", "fishing", "woodcutting", "mining", "cooking", "kindling", "hunting", "alchemy"]
 	for sk_id: String in skill_order:
 		if not GameState.skills.has(sk_id):
 			continue
@@ -4627,10 +4785,10 @@ func open_skills_modal(silent: bool = false) -> void:
 
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var normal_sb := _make_panel_style(Color(0.22, 0.18, 0.13), Color(0.84, 0.68, 0.34), 10, 2)
-		var hover_sb := _make_panel_style(Color(0.29, 0.23, 0.15), Color(1.0, 0.88, 0.46), 10, 2)
-		normal_sb.content_margin_left = 12; normal_sb.content_margin_right = 12; normal_sb.content_margin_top = 10; normal_sb.content_margin_bottom = 10
-		hover_sb.content_margin_left = 12; hover_sb.content_margin_right = 12; hover_sb.content_margin_top = 10; hover_sb.content_margin_bottom = 10
+		var normal_sb := _make_panel_style(Color(0.22, 0.18, 0.13), Color(0.84, 0.68, 0.34), 8, 2)
+		var hover_sb := _make_panel_style(Color(0.29, 0.23, 0.15), Color(1.0, 0.88, 0.46), 8, 2)
+		normal_sb.content_margin_left = 9; normal_sb.content_margin_right = 9; normal_sb.content_margin_top = 7; normal_sb.content_margin_bottom = 7
+		hover_sb.content_margin_left = 9; hover_sb.content_margin_right = 9; hover_sb.content_margin_top = 7; hover_sb.content_margin_bottom = 7
 		if is_unlocked:
 			card.add_theme_stylebox_override("panel", normal_sb)
 			card.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -4646,17 +4804,17 @@ func open_skills_modal(silent: bool = false) -> void:
 						open_skill_guide_modal(target_sk)
 			)
 		else:
-			var lock_sb := _make_panel_style(Color(0.15, 0.13, 0.11, 0.86), Color(0.42, 0.36, 0.26), 10, 1)
-			lock_sb.content_margin_left = 12; lock_sb.content_margin_right = 12; lock_sb.content_margin_top = 10; lock_sb.content_margin_bottom = 10
+			var lock_sb := _make_panel_style(Color(0.15, 0.13, 0.11, 0.86), Color(0.42, 0.36, 0.26), 8, 1)
+			lock_sb.content_margin_left = 9; lock_sb.content_margin_right = 9; lock_sb.content_margin_top = 7; lock_sb.content_margin_bottom = 7
 			card.add_theme_stylebox_override("panel", lock_sb)
 		grid.add_child(card)
 		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 5)
+		v.add_theme_constant_override("separation", 4)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(v)
 
 		var hdr := HBoxContainer.new()
-		hdr.add_theme_constant_override("separation", 8)
+		hdr.add_theme_constant_override("separation", 6)
 		hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(hdr)
 
@@ -4664,7 +4822,7 @@ func open_skills_modal(silent: bool = false) -> void:
 		if ic_tex != null:
 			var ic := TextureRect.new()
 			ic.texture = ic_tex
-			ic.custom_minimum_size = Vector2(24, 24)
+			ic.custom_minimum_size = Vector2(22, 22)
 			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			ic.modulate = Color.WHITE if is_unlocked else Color(0.55, 0.52, 0.48, 0.72)
@@ -4675,17 +4833,17 @@ func open_skills_modal(silent: bool = false) -> void:
 		l1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if is_unlocked:
-			l1.text = "%s   Lv. %d / 99" % [str(sk["name"]), lvl]
+			l1.text = "%s  Lv.%d" % [str(sk["name"]), lvl]
 			l1.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45))
 		else:
-			l1.text = "%s   (Locked)" % str(sk["name"])
+			l1.text = "%s" % str(sk["name"])
 			l1.add_theme_color_override("font_color", Color(0.66, 0.60, 0.50))
-		l1.add_theme_font_size_override("font_size", 16)
+		l1.add_theme_font_size_override("font_size", 14)
 		hdr.add_child(l1)
 
 		if is_unlocked:
 			var guide_cue := Label.new()
-			guide_cue.text = "Guide ▸"
+			guide_cue.text = "▸"
 			guide_cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			guide_cue.add_theme_font_size_override("font_size", 12)
 			guide_cue.add_theme_color_override("font_color", Color(0.66, 0.94, 0.62))
@@ -4700,38 +4858,38 @@ func open_skills_modal(silent: bool = false) -> void:
 			else:
 				bar.max_value = maxf(1.0, float(next_xp - cur_base))
 				bar.value = float(xp - cur_base)
-			bar.custom_minimum_size = Vector2(0, 14)
+			bar.custom_minimum_size = Vector2(0, 10)
 			_style_bar(bar, Color(0.96, 0.78, 0.22) if lvl >= 99 else Color(0.90, 0.68, 0.18))
 			v.add_child(bar)
 
 			var l2 := Label.new()
 			l2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			l2.text = ("XP: %d  •  ★ MAX LEVEL (99)" % xp) if lvl >= 99 else ("XP: %d  •  Next Lv: %d XP" % [xp, maxi(0, next_xp - xp)])
-			l2.add_theme_font_size_override("font_size", 12)
-			l2.add_theme_color_override("font_color", Color(0.90, 0.86, 0.76))
+			l2.text = ("★ MAX (99) • %d XP" % xp) if lvl >= 99 else ("%d XP • Next: %d" % [xp, maxi(0, next_xp - xp)])
+			l2.add_theme_font_size_override("font_size", 11)
+			l2.add_theme_color_override("font_color", Color(0.88, 0.84, 0.74))
 			v.add_child(l2)
 		else:
 			var lock_l := Label.new()
 			lock_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			lock_l.text = str(lock_hints.get(sk_id, "Complete a starter mentor quest in the Sunmeadow region to unlock."))
+			lock_l.text = "Locked • %s" % str(lock_hints.get(sk_id, "Unlock via mentor quest"))
 			lock_l.autowrap_mode = TextServer.AUTOWRAP_WORD
-			lock_l.add_theme_font_size_override("font_size", 12)
-			lock_l.add_theme_color_override("font_color", Color(0.64, 0.58, 0.48))
+			lock_l.add_theme_font_size_override("font_size", 11)
+			lock_l.add_theme_color_override("font_color", Color(0.62, 0.56, 0.46))
 			v.add_child(lock_l)
 
-	# Show upcoming locked skills (3 remaining out of the 10-skill launch roadmap)
-	var upcoming: Array[String] = ["Crafting", "Alchemy", "Taming"]
+	# Show upcoming locked skills (2 remaining — Alchemy is already live above!)
+	var upcoming: Array[String] = ["Crafting", "Taming"]
 	for uname: String in upcoming:
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var up_sb := _make_panel_style(Color(0.14, 0.12, 0.10, 0.72), Color(0.38, 0.32, 0.24), 10, 1)
-		up_sb.content_margin_left = 12; up_sb.content_margin_right = 12; up_sb.content_margin_top = 10; up_sb.content_margin_bottom = 10
+		var up_sb := _make_panel_style(Color(0.14, 0.12, 0.10, 0.72), Color(0.38, 0.32, 0.24), 8, 1)
+		up_sb.content_margin_left = 9; up_sb.content_margin_right = 9; up_sb.content_margin_top = 7; up_sb.content_margin_bottom = 7
 		card.add_theme_stylebox_override("panel", up_sb)
 		grid.add_child(card)
 		var l := Label.new()
-		l.text = "%s   (Coming Soon)" % uname
-		l.add_theme_font_size_override("font_size", 14)
-		l.add_theme_color_override("font_color", Color(0.60, 0.56, 0.48))
+		l.text = "%s\n(Coming Soon)" % uname
+		l.add_theme_font_size_override("font_size", 12)
+		l.add_theme_color_override("font_color", Color(0.58, 0.54, 0.46))
 		card.add_child(l)
 
 func _add_skill_guide_row(parent: VBoxContainer, req_lvl: int, cur_lvl: int, icon_tex: Texture2D, title: String, subtitle: String, badge_text: String = "", badge_col: Color = Color(0.56, 0.94, 0.56)) -> void:
@@ -9729,15 +9887,31 @@ func _battle_handle_victory() -> void:
 			if int(hwk.get("hp", 0)) > 0 and int(hwk.get("hp", 0)) < int(hwk.get("max_hp", 20)):
 				hwk["hp"] = mini(int(hwk["max_hp"]), int(hwk["hp"]) + maxi(2, int(round(float(hwk["max_hp"]) * pb_heal))))
 	var xp_res: Dictionary = GameState.gain_wildkin_xp(pwk, xp_gain)
+	# Rare Wildkin Victory Book Drop (1 in 200 Orin's quest tome / 1 in 100 rare world book — drops on ground for 30m if Bag is full!)
+	var battle_book_msg := ""
+	if not _battle_is_trainer:
+		var b_book := GameState.roll_world_book_drop("battle")
+		if not b_book.is_empty():
+			var bb_title := str(GameState.BOOKS_DB.get(b_book, {}).get("title", "Rare Tome"))
+			if GameState.can_add_item(b_book, 1):
+				GameState.add_item(b_book, 1)
+				GameState.unlock_book(b_book)
+				battle_book_msg = " ★ Rare Book Found: \"%s\" tucked into your Bag!" % bb_title
+			else:
+				var p_drop := Vector2(_local_player.global_position.x, _local_player.global_position.z) if (_local_player != null and is_instance_valid(_local_player)) else Vector2.ZERO
+				GameState.add_ground_book_drop(b_book, GameState.current_zone_id, p_drop + Vector2(0.8, 0.6))
+				battle_book_msg = " ★ Rare Book Dropped: \"%s\" is waiting on the ground (30m — Bag full)!" % bb_title
 	GameState.save_game()
 	_refresh_battle_ui()
 
 	if bool(xp_res["leveled"]):
 		AudioManager.level_up()
 		_show_battle_levelup_card(pwk, xp_res, xp_gain, gold_gain)
+		if not battle_book_msg.is_empty():
+			show_toast(battle_book_msg.strip_edges())
 	else:
-		_battle_log.text = ("Victory over %s! %s gained +%d XP and +%d Gold!" % [_battle_trainer_name, pwk["name"], xp_gain, gold_gain]) if _battle_is_trainer else ("Victory! %s gained +%d XP and +%d Gold!" % [pwk["name"], xp_gain, gold_gain])
-		await get_tree().create_timer(0.95).timeout
+		_battle_log.text = (("Victory over %s! %s gained +%d XP and +%d Gold!" % [_battle_trainer_name, pwk["name"], xp_gain, gold_gain]) if _battle_is_trainer else ("Victory! %s gained +%d XP and +%d Gold!" % [pwk["name"], xp_gain, gold_gain])) + battle_book_msg
+		await get_tree().create_timer(1.25 if not battle_book_msg.is_empty() else 0.95).timeout
 		if not _battle_active: return
 		var finish_cb := _battle_on_complete
 		_battle_on_complete = Callable()
@@ -9745,7 +9919,7 @@ func _battle_handle_victory() -> void:
 		if finish_cb.is_valid():
 			finish_cb.call(true)
 		else:
-			show_toast("Victory! +%d XP, +%d Gold!" % [xp_gain, gold_gain])
+			show_toast(("Victory! +%d XP, +%d Gold!" % [xp_gain, gold_gain]) + battle_book_msg)
 
 func _finish_battle_victory_popup(pwk: Dictionary, xp_g: int, gold_g: int) -> void:
 	# Before closing battle, check if this Wildkin reached its evolution level!
