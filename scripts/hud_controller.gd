@@ -3853,25 +3853,27 @@ func _reposition_floating_docks() -> void:
 		return
 	var belt_up := (_tool_belt_panel != null and _tool_belt_panel.visible)
 	var bottom_pad := 116.0 if belt_up else 16.0
-	var skills_w := 0.0
+	var skills_at_top_left := false
 	if _skills_dock_panel != null and is_instance_valid(_skills_dock_panel) and _skills_dock_panel.visible:
 		_skills_dock_panel.reset_size()
 		var s_sz := _skills_dock_panel.get_combined_minimum_size()
 		s_sz.x = maxf(s_sz.x, 236.0)
 		_skills_dock_panel.size = s_sz
-		skills_w = s_sz.x
-		var def_s := Vector2(vp_sz.x - s_sz.x - 14.0, vp_sz.y - s_sz.y - bottom_pad)
+		var def_s := Vector2(14.0, 86.0)
 		_place_dock_panel(_skills_dock_panel, GameState.skills_dock_norm_pos, def_s, vp_sz)
+		skills_at_top_left = (_skills_dock_panel.position.x < 240.0 and _skills_dock_panel.position.y < 180.0)
 	if _backpack_dock_panel != null and is_instance_valid(_backpack_dock_panel) and _backpack_dock_panel.visible:
 		_backpack_dock_panel.reset_size()
 		var b_sz := _backpack_dock_panel.get_combined_minimum_size()
 		b_sz.x = maxf(b_sz.x, 248.0)
 		_backpack_dock_panel.size = b_sz
-		var right_x := vp_sz.x - b_sz.x - 14.0
-		if skills_w > 0.0 and GameState.skills_dock_norm_pos.x < 0.0:
-			right_x = vp_sz.x - skills_w - b_sz.x - 24.0
-		var def_b := Vector2(maxf(14.0, right_x), vp_sz.y - b_sz.y - bottom_pad)
+		var def_b := Vector2(vp_sz.x - b_sz.x - 14.0, vp_sz.y - b_sz.y - bottom_pad)
 		_place_dock_panel(_backpack_dock_panel, GameState.backpack_dock_norm_pos, def_b, vp_sz)
+	var left_pill_x := 262.0 if skills_at_top_left else 16.0
+	if _food_buff_panel != null and is_instance_valid(_food_buff_panel):
+		_food_buff_panel.position.x = left_pill_x
+	if _xp_tracker_panel != null and is_instance_valid(_xp_tracker_panel):
+		_xp_tracker_panel.position.x = left_pill_x
 
 func _place_dock_panel(panel: Control, norm_pos: Vector2, default_pos: Vector2, vp_sz: Vector2) -> void:
 	var p_sz := panel.size
@@ -5220,7 +5222,7 @@ func open_skills_modal(silent: bool = false) -> void:
 
 	var dock_on := GameState.skills_dock_visible
 	var dock_btn := _make_btn(
-		"✓ Skills Dock: ON (Bottom-Right)" if dock_on else "Pin Skills Dock (Bottom-Right)",
+		"✓ Skills Dock: ON (Top-Left)" if dock_on else "Pin Skills Dock (Top-Left)",
 		Color(0.18, 0.42, 0.22) if dock_on else Color(0.24, 0.30, 0.44),
 		Color(0.68, 0.96, 0.64) if dock_on else Color(0.76, 0.84, 0.98)
 	)
