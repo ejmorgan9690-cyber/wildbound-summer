@@ -66,6 +66,31 @@ var _mill_quest_marker_base_y: float = 0.0
 var _mill_click_pulse: float = 0.0
 var _mill_flour_particles: Array[Dictionary] = []
 var _mill_dust_cd: float = 0.0
+# Apothecary Vespera's Brass Alembic Animated Brewing & Quest Objective Highlight!
+var _indoor_brew_active: bool = false
+var _indoor_brew_recipe_id: String = ""
+var _indoor_brew_recipe_name: String = ""
+var _indoor_brew_remaining: int = 0
+var _indoor_brew_done: int = 0
+var _indoor_brew_xp_total: int = 0
+var _indoor_brew_progress: float = 0.0
+var _indoor_brew_dur: float = 2.0
+var _indoor_brew_anim_t: float = 0.0
+var _indoor_alembic_pos_xz: Vector2 = Vector2.ZERO
+var _indoor_alembic_walk_xz: Vector2 = Vector2.ZERO
+var _alembic_quest_fx_node: Node3D = null
+var _alembic_quest_ring: MeshInstance3D = null
+var _alembic_quest_marker: Sprite3D = null
+var _alembic_quest_marker_base_y: float = 0.0
+var _alembic_click_pulse: float = 0.0
+var _alembic_vapor_particles: Array[Dictionary] = []
+var _alembic_vapor_cd: float = 0.0
+# Grandma Maren's Hearth Stove Quest Objective Highlight!
+var _maren_stove_quest_fx_node: Node3D = null
+var _maren_stove_quest_ring: MeshInstance3D = null
+var _maren_stove_quest_marker: Sprite3D = null
+var _maren_stove_quest_marker_base_y: float = 0.0
+var _maren_stove_click_pulse: float = 0.0
 var _indoor_cook_recipe_id: String = ""
 var _indoor_cook_station: Dictionary = {}
 var _indoor_cook_remaining: int = 0
@@ -125,6 +150,12 @@ func _ready() -> void:
 		hud.show_toast("Step outside to light a campfire on the ground with your wood!")
 	)
 	hud.cook_batch_requested.connect(_start_indoor_cooking)
+	hud.alchemy_brew_requested.connect(_start_indoor_brewing)
+	hud.cooking_dock_stop_requested.connect(func():
+		if _indoor_cook_active: _stop_indoor_cooking()
+		if _indoor_mill_active: _stop_indoor_milling()
+		if _indoor_brew_active: _stop_indoor_brewing()
+	)
 	GameState.state_changed.connect(_sync_all_interior_markers)
 
 	var init_floor := GameState.saved_interior_floor if GameState.has_saved_interior_pos else 1
@@ -1413,14 +1444,17 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 				{"uv": Vector2(0.545, 0.618), "face": "right", "wait_min": 3.0, "wait_max": 5.0}, # Setting dining table
 			], maren_inter, 1.24, false, 2.0)
 			# Grandma Maren's Glowing Hearth Cookstove (interactable indoor cooking station with +12% burn protection!)
+			var is_maren_trial_obj := (int(GameState.flags.get("maren_cook_stage", 0)) == 2)
 			player.interactables.append({
 				"kind": "maren_stove",
-				"label": "Cook at Grandma Maren's Hearth Stove (+12% Safe)",
+				"label": "Cook Minnow Skewer at Maren's Hearth Stove" if is_maren_trial_obj else "Cook at Grandma Maren's Hearth Stove (+12% Safe)",
 				"pos_xz": _uv_to_xz(0.642, 0.462),
 				"walk_xz": _uv_to_xz(0.640, 0.514),
 				"ring_xz": _uv_to_xz(0.642, 0.474),
 				"click_radius": 1.85,
+				"is_quest_objective": is_maren_trial_obj,
 			})
+			_sync_indoor_maren_stove_quest_highlight()
 			return Vector2(0.50, 0.67)
 
 		"pip_cottage":
@@ -1496,23 +1530,29 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			# Apothecary Vespera's Cozy Woodland Alchemy Cabin (Amberleaf Foothills NE Clearing!)
 			var img := _set_backdrop_image("res://assets/interiors/int-alchemist-cabin-1f.jpg")
 			_add_room_perimeter_uv(0.165, 0.505, 0.845, 0.705, 0.445, 0.555, 0.085)
-			_add_wall_uv(0.14, 0.45, 0.255, 0.685) # Left apothecary potion & herb shelves
+			_add_wall_uv(0.14, 0.45, 0.255, 0.685)  # Left apothecary potion & herb shelves
 			_add_wall_uv(0.435, 0.44, 0.565, 0.525) # Central stone fireplace & cauldron hearth
-			_add_wall_uv(0.595, 0.44, 0.860, 0.675) # Right brass Alembic distiller & alchemist workbench
+			_add_wall_uv(0.588, 0.44, 0.735, 0.532) # Back-right brass Alembic distillation table
+			_add_wall_uv(0.708, 0.525, 0.860, 0.675) # Right-wall apothecary parchment workbench
 			_add_hearth_fire_uv(0.50, 0.460, 0.95, 1.45, "fireplace")
 			_add_hearth_fire_uv(0.435, 0.275, 0.60, 0.40, "lantern")
 			_register_exit_uv(0.50, 0.84, 0.50, 0.76)
 
-			# Clickable Brass Alembic Distillation Station (right-hand workbench!)
-			var alembic_uv := Vector2(0.67, 0.535)
+			# Clickable Brass Alembic Distillation Station (back-right workbench!)
+			var alembic_uv := Vector2(0.652, 0.502)
+			_indoor_alembic_pos_xz = _uv_to_xz(alembic_uv.x, alembic_uv.y)
+			_indoor_alembic_walk_xz = _uv_to_xz(0.648, 0.562)
+			var is_alembic_obj := (int(GameState.flags.get("vespera_alchemy_stage", 0)) == 1)
 			player.interactables.append({
 				"kind": "alembic_station",
-				"label": "Brew Potions at Vespera's Brass Alembic (+10% Alchemy XP)",
-				"pos_xz": _uv_to_xz(alembic_uv.x, alembic_uv.y),
-				"walk_xz": _uv_to_xz(0.62, 0.60),
-				"ring_xz": _uv_to_xz(alembic_uv.x, alembic_uv.y),
-				"click_radius": 2.10,
+				"label": "Brew Antidote Vial at Vespera's Brass Alembic" if is_alembic_obj else "Brew Potions at Vespera's Brass Alembic (+10% Alchemy XP)",
+				"pos_xz": _indoor_alembic_pos_xz,
+				"walk_xz": _indoor_alembic_walk_xz,
+				"ring_xz": _indoor_alembic_pos_xz,
+				"click_radius": 2.25,
+				"is_quest_objective": is_alembic_obj,
 			})
+			_sync_indoor_alembic_quest_highlight()
 
 			var vesp_uv := Vector2(0.42, 0.57)
 			var vesp_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-alchemist-vespera.png", vesp_uv.x, vesp_uv.y, 2.14)
@@ -1893,8 +1933,15 @@ func _build_starter_pedestals_uv() -> void:
 		})
 
 func _on_interactable_clicked(target: Dictionary) -> void:
-	if str(target.get("kind", "")) == "windmill_gristmill" and bool(target.get("is_quest_objective", false)):
+	var tk := str(target.get("kind", ""))
+	if tk == "windmill_gristmill" and bool(target.get("is_quest_objective", false)):
 		_mill_click_pulse = 1.0
+		AudioManager.quest_objective_click()
+	elif tk == "alembic_station" and bool(target.get("is_quest_objective", false)):
+		_alembic_click_pulse = 1.0
+		AudioManager.quest_objective_click()
+	elif tk == "maren_stove" and bool(target.get("is_quest_objective", false)):
+		_maren_stove_click_pulse = 1.0
 		AudioManager.quest_objective_click()
 	var nkey := str(target.get("npc_key", ""))
 	if not nkey.is_empty() and _interior_npcs.has(nkey):
@@ -2311,6 +2358,8 @@ func _on_interact(target: Dictionary) -> void:
 				hud.open_dialogue("Stone Gristmill", w_lines, "", w_btns)
 
 		"alembic_station":
+			if player != null and is_instance_valid(player):
+				player.face_toward_xz(_indoor_alembic_pos_xz)
 			AudioManager.confirm()
 			hud.open_alchemy_modal(true)
 
@@ -2327,9 +2376,9 @@ func _on_interact(target: Dictionary) -> void:
 				]),
 			}
 			var v_brew_btn := {
-				"label": "Brew at Brass Alembic (+10% XP)",
+				"label": "Walk to Brass Alembic (+10% XP)",
 				"color": Color(0.24, 0.46, 0.38),
-				"callback": func(): hud.open_alchemy_modal(true),
+				"callback": func(): _walk_to_alembic_station(),
 			}
 			if vst == 0:
 				hud.play_cutscene("vespera_alchemy_intro", func():
@@ -2341,8 +2390,9 @@ func _on_interact(target: Dictionary) -> void:
 					GameState.save_game()
 					GameState.state_changed.emit()
 					_sync_vespera_head_marker()
+					_sync_indoor_alembic_quest_highlight()
 					AudioManager.item_received()
-					hud.show_toast("Alchemy Trial Started! Click the Brass Alembic Workbench on the right to brew 1 Antidote Vial!")
+					hud.show_toast("Alchemy Trial Started! Click the glowing Brass Alembic Workbench on the right to brew 1 Antidote Vial!")
 				)
 			elif vst == 1:
 				var topped := false
@@ -2837,6 +2887,8 @@ func _sync_all_interior_markers() -> void:
 	_sync_orin_head_marker()
 	_sync_pip_head_marker()
 	_sync_vespera_head_marker()
+	_sync_indoor_alembic_quest_highlight()
+	_sync_indoor_maren_stove_quest_highlight()
 
 func _exit_tree() -> void:
 	_save_living_interior_npc_states()
@@ -3996,7 +4048,11 @@ func _process(delta: float) -> void:
 		_update_indoor_cooking(delta)
 	if _indoor_mill_active:
 		_update_indoor_milling(delta)
+	if _indoor_brew_active:
+		_update_indoor_brewing(delta)
 	_update_indoor_windmill_fx(delta, t)
+	_update_indoor_alembic_fx(delta, t)
+	_update_indoor_maren_stove_fx(delta, t)
 
 	# Organic warm fireplace hearth flicker (soft glow pulse + warm room light!)
 	for hf in _hearth_effects:
@@ -4290,3 +4346,305 @@ func _update_indoor_windmill_fx(delta: float, t: float) -> void:
 		var u := float(fp["age"]) / maxf(0.01, float(fp["life"]))
 		(fp["mat"] as StandardMaterial3D).albedo_color.a = (1.0 - u) * 0.78
 		nd.scale = Vector3.ONE * (1.0 + u * 0.75)
+
+# ==============================================================================
+# APOTHECARY VESPERA'S BRASS ALEMBIC — QUEST OBJECTIVE BEACON & ANIMATED BREWING
+# ==============================================================================
+func _walk_to_alembic_station() -> void:
+	if player == null or not is_instance_valid(player):
+		hud.open_alchemy_modal(true)
+		return
+	var target_it: Dictionary = {}
+	for it in player.interactables:
+		if str(it.get("kind", "")) == "alembic_station":
+			target_it = it
+			break
+	if target_it.is_empty():
+		hud.open_alchemy_modal(true)
+		return
+	var p_xz := Vector2(player.global_position.x, player.global_position.z)
+	if p_xz.distance_to(_indoor_alembic_walk_xz) <= 1.15:
+		player.face_toward_xz(_indoor_alembic_pos_xz)
+		hud.open_alchemy_modal(true)
+		return
+	if bool(target_it.get("is_quest_objective", false)):
+		_alembic_click_pulse = 1.0
+		AudioManager.quest_objective_click()
+	player._set_click_destination(Vector3(_indoor_alembic_walk_xz.x, 0.0, _indoor_alembic_walk_xz.y))
+	player._pending_interact = target_it
+
+func _sync_indoor_alembic_quest_highlight() -> void:
+	if _int_id != "alchemist_cabin":
+		return
+	var show_q := (int(GameState.flags.get("vespera_alchemy_stage", 0)) == 1) and not _indoor_brew_active
+	if player != null and is_instance_valid(player):
+		for it in player.interactables:
+			if str(it.get("kind", "")) == "alembic_station":
+				it["is_quest_objective"] = show_q
+				it["label"] = "Brew Antidote Vial at Vespera's Brass Alembic" if show_q else "Brew Potions at Vespera's Brass Alembic (+10% Alchemy XP)"
+				break
+	if not show_q:
+		if _alembic_quest_fx_node != null and is_instance_valid(_alembic_quest_fx_node):
+			_alembic_quest_fx_node.visible = false
+		return
+	if _alembic_quest_fx_node == null or not is_instance_valid(_alembic_quest_fx_node):
+		_alembic_quest_fx_node = Node3D.new()
+		_alembic_quest_fx_node.name = "IndoorAlembicQuestHighlight"
+		_alembic_quest_fx_node.position = Vector3(_indoor_alembic_pos_xz.x, 0.0, _indoor_alembic_pos_xz.y + 0.28)
+		add_child(_alembic_quest_fx_node)
+
+		_alembic_quest_ring = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.56; torus.outer_radius = 0.72
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(1.0, 0.90, 0.28, 0.95)
+		rmat.emission_enabled = true
+		rmat.emission = Color(1.0, 0.84, 0.22)
+		rmat.emission_energy_multiplier = 2.4
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		torus.material = rmat
+		_alembic_quest_ring.mesh = torus
+		_alembic_quest_ring.rotation_degrees = Vector3(68.0, 0.0, 0.0)
+		_alembic_quest_ring.position = Vector3(0.0, 2.05, 0.16)
+		_alembic_quest_fx_node.add_child(_alembic_quest_ring)
+
+		_alembic_quest_marker = Sprite3D.new()
+		_alembic_quest_marker.texture = GameState.get_quest_marker_texture("gold_exclaim")
+		_alembic_quest_marker.centered = true
+		_alembic_quest_marker.pixel_size = 0.0110
+		_alembic_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_alembic_quest_marker.shaded = false
+		_alembic_quest_marker.render_priority = 8
+		_alembic_quest_marker_base_y = 3.10
+		_alembic_quest_marker.position = Vector3(0.0, _alembic_quest_marker_base_y, 0.22)
+		_alembic_quest_fx_node.add_child(_alembic_quest_marker)
+	_alembic_quest_fx_node.visible = true
+
+func _start_indoor_brewing(recipe_id: String, qty: int, _at_cabin_table: bool = true) -> void:
+	if _int_id != "alchemist_cabin":
+		return
+	var rec: Dictionary = {}
+	for r_item: Dictionary in GameState.ALCHEMY_RECIPES:
+		if str(r_item.get("id", "")) == recipe_id:
+			rec = r_item
+			break
+	if rec.is_empty():
+		return
+	_indoor_brew_active = true
+	_indoor_brew_recipe_id = recipe_id
+	_indoor_brew_recipe_name = str(rec.get("name", recipe_id))
+	_indoor_brew_remaining = maxi(1, qty)
+	_indoor_brew_done = 0
+	_indoor_brew_xp_total = 0
+	_indoor_brew_progress = 0.0
+	_indoor_brew_anim_t = 0.0
+	_alembic_vapor_cd = 0.18
+	_sync_indoor_alembic_quest_highlight()
+	if player != null and is_instance_valid(player):
+		player.reset_navigation()
+		if player.has_method("face_toward_xz"):
+			player.face_toward_xz(_indoor_alembic_pos_xz)
+		if player.has_method("set_cooking_stance"):
+			player.set_cooking_stance(true, Vector3(_indoor_alembic_pos_xz.x, 1.05, _indoor_alembic_pos_xz.y), "mill")
+	AudioManager.confirm()
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(true, _indoor_brew_recipe_name, "Vespera's Brass Alembic", 0.0, _indoor_brew_remaining, _indoor_brew_done, 0, false)
+
+func _stop_indoor_brewing(toast_msg: String = "") -> void:
+	var was_act := _indoor_brew_active
+	var done_cnt := _indoor_brew_done
+	var rname := _indoor_brew_recipe_name
+	_indoor_brew_active = false
+	_indoor_brew_remaining = 0
+	_indoor_brew_done = 0
+	_indoor_brew_xp_total = 0
+	_indoor_brew_progress = 0.0
+	_sync_indoor_alembic_quest_highlight()
+	if player != null and is_instance_valid(player):
+		if player.has_method("set_cooking_stance") and player.is_cooking and not _indoor_cook_active and not _indoor_mill_active:
+			player.set_cooking_stance(false)
+	if hud != null and hud.has_method("set_cooking_dock") and not _indoor_cook_active and not _indoor_mill_active:
+		hud.set_cooking_dock(false)
+	if not toast_msg.is_empty() and hud != null:
+		hud.show_toast(toast_msg)
+	elif was_act and done_cnt > 0 and hud != null:
+		hud.show_toast("Finished brewing %d× %s at Vespera's Brass Alembic." % [done_cnt, rname])
+
+func _spawn_indoor_alembic_vapor(burst: bool = false) -> void:
+	var base := Vector3(_indoor_alembic_pos_xz.x, 2.08, _indoor_alembic_pos_xz.y + 0.18)
+	var cnt := 7 if burst else 3
+	for _i in range(cnt):
+		var m := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = randf_range(0.06, 0.12); sm.height = sm.radius * 2.0
+		m.mesh = sm
+		var mat := StandardMaterial3D.new()
+		var tint_roll := randf()
+		if tint_roll < 0.45:
+			mat.albedo_color = Color(0.45, 0.96, 0.84, 0.82)
+			mat.emission = Color(0.35, 0.95, 0.78)
+		elif tint_roll < 0.80:
+			mat.albedo_color = Color(0.58, 0.98, 0.56, 0.82)
+			mat.emission = Color(0.45, 0.95, 0.48)
+		else:
+			mat.albedo_color = Color(1.0, 0.92, 0.48, 0.86)
+			mat.emission = Color(1.0, 0.86, 0.35)
+		mat.emission_enabled = true
+		mat.emission_energy_multiplier = 1.8 if burst else 1.2
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.material_override = mat
+		m.position = base + Vector3(randf_range(-0.34, 0.34), randf_range(-0.08, 0.24), randf_range(-0.14, 0.18))
+		add_child(m)
+		_alembic_vapor_particles.append({
+			"node": m, "mat": mat,
+			"vel": Vector3(randf_range(-0.22, 0.22), randf_range(0.55, 1.05), randf_range(0.08, 0.24)),
+			"age": 0.0, "life": randf_range(0.55, 0.95),
+		})
+
+func _update_indoor_brewing(delta: float) -> void:
+	if player == null or not is_instance_valid(player):
+		_stop_indoor_brewing()
+		return
+	if player.has_method("set_cooking_stance") and not player.is_cooking:
+		_stop_indoor_brewing()
+		return
+	var p_xz := Vector2(player.global_position.x, player.global_position.z)
+	if p_xz.distance_to(_indoor_alembic_pos_xz) > 4.2 or player.velocity.length() > 0.25:
+		_stop_indoor_brewing()
+		return
+	_indoor_brew_anim_t += delta
+	_indoor_brew_progress += delta
+	_alembic_vapor_cd -= delta
+	if _alembic_vapor_cd <= 0.0:
+		_alembic_vapor_cd = 0.34
+		_spawn_indoor_alembic_vapor(false)
+	if player.has_method("update_cooking_anim"):
+		player.update_cooking_anim(_indoor_brew_anim_t * 0.72, "mill")
+	var frac := clampf(_indoor_brew_progress / maxf(0.1, _indoor_brew_dur), 0.0, 1.0)
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(true, _indoor_brew_recipe_name, "Vespera's Brass Alembic", frac, _indoor_brew_remaining, _indoor_brew_done, 0, false)
+	if _indoor_brew_progress >= _indoor_brew_dur:
+		_brew_progress_finish_indoor_potion()
+
+func _brew_progress_finish_indoor_potion() -> void:
+	_indoor_brew_progress -= _indoor_brew_dur
+	var was_trial := (int(GameState.flags.get("vespera_alchemy_stage", 0)) == 1)
+	var bres := GameState.execute_alchemy_brew(_indoor_brew_recipe_id, true)
+	if not bool(bres.get("ok", false)):
+		_stop_indoor_brewing(str(bres.get("msg", "Stopped brewing.")))
+		return
+	var qn := int(bres.get("qty", 1))
+	var xp_g := int(bres.get("xp", 0))
+	var nm_s := str(bres.get("name", _indoor_brew_recipe_name))
+	_indoor_brew_done += qn
+	_indoor_brew_xp_total += xp_g
+	_indoor_brew_remaining -= 1
+	_spawn_indoor_alembic_vapor(true)
+	AudioManager.heal()
+	if hud != null and hud.has_method("show_overhead_note"):
+		var note := "+%d %s%s" % [qn, nm_s, (" (+%d XP)" % xp_g) if xp_g > 0 else ""]
+		hud.show_overhead_note(note, Color(0.68, 1.0, 0.78))
+	_sync_all_interior_markers()
+	if _indoor_brew_remaining <= 0:
+		if was_trial and int(GameState.flags.get("vespera_alchemy_stage", 0)) == 2:
+			_stop_indoor_brewing("Brewed %d× %s! Bring it back to Apothecary Vespera to complete your Alchemy trial!" % [_indoor_brew_done, nm_s])
+		else:
+			var xp_note := " (+%d Alchemy XP)" % _indoor_brew_xp_total if _indoor_brew_xp_total > 0 else ""
+			_stop_indoor_brewing("Brewed %d× %s at Vespera's Brass Alembic!%s" % [_indoor_brew_done, nm_s, xp_note])
+
+func _update_indoor_alembic_fx(delta: float, t: float) -> void:
+	if _alembic_quest_fx_node != null and is_instance_valid(_alembic_quest_fx_node) and _alembic_quest_fx_node.visible:
+		if _alembic_click_pulse > 0.0:
+			_alembic_click_pulse = maxf(0.0, _alembic_click_pulse - delta * 2.4)
+		var locked_on := (player != null and is_instance_valid(player) and str(player._pending_interact.get("kind", "")) == "alembic_station")
+		if _alembic_quest_ring != null and is_instance_valid(_alembic_quest_ring):
+			var pop_b := sin(_alembic_click_pulse * PI) * 0.42
+			var sc := (1.06 if locked_on else 0.96) + 0.08 * sin(t * (7.0 if locked_on else 3.8)) + pop_b
+			_alembic_quest_ring.scale = Vector3(sc, 1.0, sc)
+			var tm := _alembic_quest_ring.mesh as TorusMesh
+			if tm != null and tm.material is StandardMaterial3D:
+				var rm := tm.material as StandardMaterial3D
+				rm.emission_energy_multiplier = 5.2 if _alembic_click_pulse > 0.05 else (3.6 if locked_on else 2.4)
+				rm.albedo_color = Color(1.0, 0.98, 0.72, 1.0) if (_alembic_click_pulse > 0.05 or locked_on) else Color(1.0, 0.90, 0.28, 0.95)
+		if _alembic_quest_marker != null and is_instance_valid(_alembic_quest_marker):
+			_alembic_quest_marker.position.y = _alembic_quest_marker_base_y + (sin(t * 3.6) * 0.5 + 0.5) * 0.20
+	for i in range(_alembic_vapor_particles.size() - 1, -1, -1):
+		var vp: Dictionary = _alembic_vapor_particles[i]
+		vp["age"] = float(vp["age"]) + delta
+		var nd: MeshInstance3D = vp["node"]
+		if float(vp["age"]) >= float(vp["life"]) or nd == null or not is_instance_valid(nd):
+			if nd != null and is_instance_valid(nd): nd.queue_free()
+			_alembic_vapor_particles.remove_at(i)
+			continue
+		nd.position += (vp["vel"] as Vector3) * delta
+		var u := float(vp["age"]) / maxf(0.01, float(vp["life"]))
+		(vp["mat"] as StandardMaterial3D).albedo_color.a = (1.0 - u) * 0.82
+		nd.scale = Vector3.ONE * (1.0 + u * 0.85)
+
+func _sync_indoor_maren_stove_quest_highlight() -> void:
+	if _int_id != "kael_home":
+		return
+	var show_q := (_floor_idx == 1 and int(GameState.flags.get("maren_cook_stage", 0)) == 2)
+	if player != null and is_instance_valid(player):
+		for it in player.interactables:
+			if str(it.get("kind", "")) == "maren_stove":
+				it["is_quest_objective"] = show_q
+				it["label"] = "Cook Minnow Skewer at Maren's Hearth Stove" if show_q else "Cook at Grandma Maren's Hearth Stove (+12% Safe)"
+				break
+	if not show_q:
+		if _maren_stove_quest_fx_node != null and is_instance_valid(_maren_stove_quest_fx_node):
+			_maren_stove_quest_fx_node.visible = false
+		return
+	if _maren_stove_quest_fx_node == null or not is_instance_valid(_maren_stove_quest_fx_node):
+		var sxz := _maren_stove_door_xz()
+		_maren_stove_quest_fx_node = Node3D.new()
+		_maren_stove_quest_fx_node.name = "IndoorMarenStoveQuestHighlight"
+		_maren_stove_quest_fx_node.position = Vector3(sxz.x, 0.0, sxz.y + 0.20)
+		add_child(_maren_stove_quest_fx_node)
+
+		_maren_stove_quest_ring = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.52; torus.outer_radius = 0.68
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(1.0, 0.90, 0.28, 0.95)
+		rmat.emission_enabled = true
+		rmat.emission = Color(1.0, 0.84, 0.22)
+		rmat.emission_energy_multiplier = 2.4
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		torus.material = rmat
+		_maren_stove_quest_ring.mesh = torus
+		_maren_stove_quest_ring.rotation_degrees = Vector3(68.0, 0.0, 0.0)
+		_maren_stove_quest_ring.position = Vector3(0.0, 1.05, 0.16)
+		_maren_stove_quest_fx_node.add_child(_maren_stove_quest_ring)
+
+		_maren_stove_quest_marker = Sprite3D.new()
+		_maren_stove_quest_marker.texture = GameState.get_quest_marker_texture("gold_exclaim")
+		_maren_stove_quest_marker.centered = true
+		_maren_stove_quest_marker.pixel_size = 0.0110
+		_maren_stove_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_maren_stove_quest_marker.shaded = false
+		_maren_stove_quest_marker.render_priority = 8
+		_maren_stove_quest_marker_base_y = 2.25
+		_maren_stove_quest_marker.position = Vector3(0.0, _maren_stove_quest_marker_base_y, 0.22)
+		_maren_stove_quest_fx_node.add_child(_maren_stove_quest_marker)
+	_maren_stove_quest_fx_node.visible = true
+
+func _update_indoor_maren_stove_fx(delta: float, t: float) -> void:
+	if _maren_stove_quest_fx_node != null and is_instance_valid(_maren_stove_quest_fx_node) and _maren_stove_quest_fx_node.visible:
+		if _maren_stove_click_pulse > 0.0:
+			_maren_stove_click_pulse = maxf(0.0, _maren_stove_click_pulse - delta * 2.4)
+		var locked_on := (player != null and is_instance_valid(player) and str(player._pending_interact.get("kind", "")) == "maren_stove")
+		if _maren_stove_quest_ring != null and is_instance_valid(_maren_stove_quest_ring):
+			var pop_b := sin(_maren_stove_click_pulse * PI) * 0.42
+			var sc := (1.06 if locked_on else 0.96) + 0.08 * sin(t * (7.0 if locked_on else 3.8)) + pop_b
+			_maren_stove_quest_ring.scale = Vector3(sc, 1.0, sc)
+			var tm := _maren_stove_quest_ring.mesh as TorusMesh
+			if tm != null and tm.material is StandardMaterial3D:
+				var rm := tm.material as StandardMaterial3D
+				rm.emission_energy_multiplier = 5.2 if _maren_stove_click_pulse > 0.05 else (3.6 if locked_on else 2.4)
+				rm.albedo_color = Color(1.0, 0.98, 0.72, 1.0) if (_maren_stove_click_pulse > 0.05 or locked_on) else Color(1.0, 0.90, 0.28, 0.95)
+		if _maren_stove_quest_marker != null and is_instance_valid(_maren_stove_quest_marker):
+			_maren_stove_quest_marker.position.y = _maren_stove_quest_marker_base_y + (sin(t * 3.6) * 0.5 + 0.5) * 0.20

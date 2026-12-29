@@ -18,6 +18,7 @@ signal light_fire_requested(log_id: String)
 signal stoke_fire_requested(fire_id: String, log_id: String)
 signal stoke_batch_requested(fire_id: String, log_id: String, count: int)
 signal cook_batch_requested(station_info: Dictionary, recipe_id: String, count: int)
+signal alchemy_brew_requested(recipe_id: String, count: int, at_cabin_table: bool)
 signal place_trap_requested(trap_id: String, bait_id: String)
 signal hunting_shot_released(prey_uid: String, aim_quality: float)
 signal hunting_aim_cancelled
@@ -7296,6 +7297,13 @@ func set_cooking_dock(active: bool, dish_name: String = "", station_name: String
 		_cook_progress_bar.value = clampf(progress, 0.0, 1.0)
 		_cook_status_lbl.text = "Remaining: %d  •  Flour Milled: %d" % [maxi(0, remaining), session_ok]
 		return
+	if station_name == "Vespera's Brass Alembic":
+		var alc_lvl := int(GameState.skills.get("alchemy", {}).get("level", 1))
+		_cook_title_lbl.text = "BREWING %s • ALCHEMY LV. %d" % [dish_name.to_upper(), alc_lvl]
+		_cook_sub_lbl.text = "Apothecary Vespera's Brass Alembic (+10% XP • ~2.0s per brew)"
+		_cook_progress_bar.value = clampf(progress, 0.0, 1.0)
+		_cook_status_lbl.text = "Remaining: %d  •  Brewed: %d" % [maxi(0, remaining), session_ok]
+		return
 	if is_stoking:
 		var k_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
 		var is_ign := dish_name.begins_with("Igniting") or dish_name.begins_with("Lighting")
@@ -8890,6 +8898,10 @@ func open_alchemy_modal(at_cabin_table: bool = false, filter_override: String = 
 		b1.custom_minimum_size = Vector2(78, 28)
 		b1.disabled = not can_brew
 		b1.pressed.connect(func():
+			if at_cabin_table and alchemy_brew_requested.get_connections().size() > 0:
+				close_all_modals()
+				alchemy_brew_requested.emit(rid_cap, 1, true)
+				return
 			var bres := GameState.execute_alchemy_brew(rid_cap, at_cabin_table)
 			if bool(bres.get("ok", false)):
 				AudioManager.heal()
@@ -8902,11 +8914,16 @@ func open_alchemy_modal(at_cabin_table: bool = false, filter_override: String = 
 		)
 		brow.add_child(b1)
 		if max_b >= 2 and not is_trial:
-			var b5 := _make_btn("Brew ×%d" % mini(5, max_b), Color(0.32, 0.44, 0.26), Color(0.78, 0.98, 0.70))
+			var b5_cnt := mini(5, max_b)
+			var b5 := _make_btn("Brew ×%d" % b5_cnt, Color(0.32, 0.44, 0.26), Color(0.78, 0.98, 0.70))
 			b5.custom_minimum_size = Vector2(82, 28)
 			b5.pressed.connect(func():
+				if at_cabin_table and alchemy_brew_requested.get_connections().size() > 0:
+					close_all_modals()
+					alchemy_brew_requested.emit(rid_cap, b5_cnt, true)
+					return
 				var tot_q := 0; var tot_xp := 0; var nm_s := ""
-				for _k in range(mini(5, max_b)):
+				for _k in range(b5_cnt):
 					var bres := GameState.execute_alchemy_brew(rid_cap, at_cabin_table)
 					if not bool(bres.get("ok", false)): break
 					tot_q += int(bres.get("qty", 1)); tot_xp += int(bres.get("xp", 0)); nm_s = str(bres["name"])
