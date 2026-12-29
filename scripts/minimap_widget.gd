@@ -830,6 +830,44 @@ func _draw_overlay() -> void:
 				c.draw_circle(fmp, 4.0, Color(0.94, 0.24, 0.18, 1.0))
 				c.draw_circle(fmp, 2.0, Color(1.0, 0.90, 0.44, 1.0))
 
+		# 3B. Client-Only Tracked Quest Gold Diamond / Rim Pointer!
+		if _player.get("tracked_quest_has_target") == true:
+			var tq_xz: Vector2 = _player.get("tracked_quest_world_xz")
+			var qmp := _world_to_minimap(tq_xz, p_xz)
+			var qoff := qmp - MAP_CENTER
+			var q_clamped := false
+			if qoff.length() > clip_r - 5.0:
+				qmp = MAP_CENTER + qoff.normalized() * (clip_r - 5.0)
+				q_clamped = true
+			var qp_r := 5.2 + sin(_pulse_time * 6.0) * 1.4
+			c.draw_arc(qmp, qp_r + 2.2, 0.0, TAU, 20, Color(1.0, 0.88, 0.28, 0.82), 1.6, true)
+			var q_dir := qoff.normalized() if qoff.length() > 0.01 else Vector2(0.0, -1.0)
+			var q_perp := Vector2(-q_dir.y, q_dir.x)
+			if q_clamped:
+				var tri_o := PackedVector2Array([
+					qmp + q_dir * 7.5,
+					qmp - q_dir * 4.5 + q_perp * 5.5,
+					qmp - q_dir * 4.5 - q_perp * 5.5,
+				])
+				var tri_i := PackedVector2Array([
+					qmp + q_dir * 5.5,
+					qmp - q_dir * 3.2 + q_perp * 3.8,
+					qmp - q_dir * 3.2 - q_perp * 3.8,
+				])
+				c.draw_colored_polygon(tri_o, Color(0.18, 0.10, 0.02, 0.96))
+				c.draw_colored_polygon(tri_i, Color(1.0, 0.90, 0.28, 1.0))
+			else:
+				var dm_o := PackedVector2Array([
+					qmp + Vector2(0.0, -6.8), qmp + Vector2(5.8, 0.0),
+					qmp + Vector2(0.0, 6.8),  qmp + Vector2(-5.8, 0.0),
+				])
+				var dm_i := PackedVector2Array([
+					qmp + Vector2(0.0, -4.8), qmp + Vector2(4.0, 0.0),
+					qmp + Vector2(0.0, 4.8),  qmp + Vector2(-4.0, 0.0),
+				])
+				c.draw_colored_polygon(dm_o, Color(0.18, 0.10, 0.02, 0.96))
+				c.draw_colored_polygon(dm_i, Color(1.0, 0.90, 0.28, 1.0))
+
 		# 4. Player Position Marker (Dead Center — crisp Solara ivory-gold directional chevron!)
 		var yaw := 0.0
 		if _player.has_method("get_facing_yaw"):

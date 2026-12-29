@@ -278,6 +278,8 @@ var skills_dock_visible: bool = false
 var backpack_dock_visible: bool = false
 var skills_dock_norm_pos: Vector2 = Vector2(-1.0, -1.0)
 var backpack_dock_norm_pos: Vector2 = Vector2(-1.0, -1.0)
+# Client-Side Local Quest Tracker (visible only to local player — never synced over multiplayer!)
+var tracked_quest_id: String = ""
 
 # Story & Quests
 var flags: Dictionary = {
@@ -4631,11 +4633,13 @@ func get_quest_journal_data() -> Dictionary:
 		})
 	if not starter_chosen:
 		active_list.append({
+			"id": "main_ambush_sunmeadow",
 			"title": "The Ambush at Sunmeadow",
 			"region": "Sunmeadow Village",
 			"category": "Main Story",
 			"objective": "Reach out to Bramblet, Blazeling, or Finspark inside the Wildbound Guildhall to form your bond." if bool(flags.get("seen_guildhall_cutscene", false)) else "Hurry inside the NW Wildbound Guildhall to check on Guildmaster Aldric!",
 			"giver": "Guildmaster Aldric",
+			"track_target": {"zone": "sunmeadow_village", "interior": "wayfarer_lab", "interact_kind": "starter_pedestal", "interact_id": "", "hint": "Wildbound Guildhall"},
 		})
 	else:
 		completed_list.append({
@@ -4646,11 +4650,13 @@ func get_quest_journal_data() -> Dictionary:
 		})
 		if not bool(flags.get("warned_bram_r1", false)):
 			active_list.append({
+				"id": "main_warn_bram",
 				"title": "Warn Trailwarden Bram",
 				"region": "Whispering Timberland (North)",
 				"category": "Main Story",
 				"objective": "Head north out of Sunmeadow into Whispering Timberland and warn Trailwarden Bram about Vex's scouts.",
 				"giver": "Guildmaster Aldric",
+				"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "trailwarden_bram", "hint": "Trailwarden Bram"},
 			})
 		else:
 			completed_list.append({
@@ -4661,11 +4667,13 @@ func get_quest_journal_data() -> Dictionary:
 			})
 			if not bool(flags.get("checked_hunters_camp_r1", false)):
 				active_list.append({
+					"id": "main_hunters_camp",
 					"title": "Tracks at the Hunters' Camp",
 					"region": "Whispering Timberland (NE)",
 					"category": "Main Story",
 					"objective": "Visit Huntsman Dain and Scout Kestrel at the NE Hunters' Camp to inspect the scout tracks.",
 					"giver": "Trailwarden Bram",
+					"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "huntsman_dain", "hint": "Huntsman Dain (NE Camp)"},
 				})
 			else:
 				completed_list.append({
@@ -4691,12 +4699,19 @@ func get_quest_journal_data() -> Dictionary:
 			2: wc_obj = "Bring the Seasoned Birch Bundle back inside Old Garrick's cabin to rekindle his hearth."
 			3: wc_obj = "Use Old Garrick's loaned Flintstone Hatchet outside and fell 1 Meadow Birch tree to prove your swing."
 			4: wc_obj = "Return inside Old Garrick's cabin in Willowmist Riverway to keep the hatchet and unlock Woodcutting!"
+		var wc_tt := {"zone": "route2_willowmist", "interior": "garrick_cabin", "interact_kind": "garrick_host", "interact_id": "garrick_host", "hint": "Old Garrick's Cabin"}
+		if wc_stg == 1:
+			wc_tt = {"zone": "route2_willowmist", "interior": "", "interact_kind": "garrick_woodpile", "interact_id": "", "hint": "Garrick's Firewood Stack"}
+		elif wc_stg == 3:
+			wc_tt = {"zone": "route2_willowmist", "interior": "", "interact_kind": "tree", "interact_id": "", "hint": "Meadow Birch Tree"}
 		active_list.append({
+			"id": "skill_old_garrick",
 			"title": "Old Garrick's Hearth",
 			"region": "Willowmist Riverway (North Trail)",
 			"category": "Skill Unlock",
 			"objective": wc_obj,
 			"giver": "Old Garrick",
+			"track_target": wc_tt,
 		})
 
 	# 2a-bis. Village Side Quest — Miller Pip's "The Jammed Millstone" (Unlocks Free Timed Windmill Milling!)
@@ -4714,12 +4729,19 @@ func get_quest_journal_data() -> Dictionary:
 			1: pip_obj = "Ask Carpenter Rowan outside his Timber Shed (SE Sunmeadow, west of the Windmill) for a replacement Seasoned Oak Mill Pin."
 			2: pip_obj = "Enter the Sunmeadow Windmill on the southeast bluff and fit the Seasoned Oak Mill Pin into the jammed Stone Gristmill."
 			3: pip_obj = "Return to Miller Pip inside Miller Pip's Cottage across the river to report the repaired Windmill and claim your reward!"
+		var pip_tt := {"zone": "sunmeadow_village", "interior": "pip_cottage", "interact_kind": "miller_pip", "interact_id": "miller_pip", "hint": "Miller Pip's Cottage"}
+		if pip_stg == 1:
+			pip_tt = {"zone": "sunmeadow_village", "interior": "", "interact_kind": "npc", "interact_id": "carpenter_rowan", "hint": "Carpenter Rowan"}
+		elif pip_stg == 2:
+			pip_tt = {"zone": "sunmeadow_village", "interior": "sunmeadow_windmill", "interact_kind": "windmill_gristmill", "interact_id": "indoor_gristmill", "hint": "Sunmeadow Windmill"}
 		active_list.append({
+			"id": "side_jammed_millstone",
 			"title": "The Jammed Millstone",
 			"region": "Sunmeadow Village",
 			"category": "Side Quest",
 			"objective": pip_obj,
 			"giver": "Miller Pip",
+			"track_target": pip_tt,
 		})
 
 	# 2b. Skill Unlock Quest — Huntsman Dain's Trial (Hunting, Whispering Timberland NE Hunters' Camp)
@@ -4737,11 +4759,13 @@ func get_quest_journal_data() -> Dictionary:
 			1: hu_obj = "Use Huntsman Dain's loaned Ashwood Shortbow & Flint Arrows to hunt 1 Meadow Rabbit and loot its Rabbit Pelt. (Hold Ctrl or C to sneak closer!)"
 			2: hu_obj = "Bring the Rabbit Pelt back to Huntsman Dain at the NE Hunters' Camp in Whispering Timberland to unlock Hunting!"
 		active_list.append({
+			"id": "skill_huntsman_dain",
 			"title": "Huntsman Dain's Trial",
 			"region": "Whispering Timberland (NE Hunters' Camp)",
 			"category": "Skill Unlock",
 			"objective": hu_obj,
 			"giver": "Huntsman Dain",
+			"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "huntsman_dain", "hint": "Huntsman Dain (NE Camp)"},
 		})
 
 	# 2c. Skill Unlock Quest — Herbalist Fern's Forager Trial (Harvesting, Sunmeadow Village)
@@ -4756,12 +4780,15 @@ func get_quest_journal_data() -> Dictionary:
 	elif fv_stg > 0:
 		var fv_have := get_item_qty("sunberries")
 		var fv_obj := "Bring 3 Sunberries back to Herbalist Fern inside Herbalist Fern's Cottage in Sunmeadow Village to unlock Harvesting!" if (fv_stg >= 2 or fv_have >= 3) else ("Use Herbalist Fern's loaned Flint Sickle outside to harvest 3 Sunberries from Wild Berry Bushes (%d / 3)." % mini(3, fv_have))
+		var fv_ready := (fv_stg >= 2 or fv_have >= 3)
 		active_list.append({
+			"id": "skill_herbalist_fern",
 			"title": "Herbalist Fern's Forager Trial",
 			"region": "Sunmeadow Village (East Cottage)",
 			"category": "Skill Unlock",
 			"objective": fv_obj,
 			"giver": "Herbalist Fern",
+			"track_target": {"zone": "sunmeadow_village", "interior": "fern_cottage", "interact_kind": "herbalist_fern", "interact_id": "herbalist_fern", "hint": "Herbalist Fern's Cottage"} if fv_ready else {"zone": "sunmeadow_village", "interior": "", "interact_kind": "harvest", "interact_id": "", "hint": "Wild Berry Bushes"},
 		})
 
 	# 2d. Skill Unlock Quest — Grandma Maren's Hearth Trial (Cooking, Sunmeadow Village)
@@ -4776,12 +4803,15 @@ func get_quest_journal_data() -> Dictionary:
 	elif mc_stg > 0:
 		var mc_have := get_item_qty("cooked_minnow_skewer")
 		var mc_obj := "Bring the Pan-Seared Minnow Skewer to Grandma Maren inside her Hearth Kitchen to unlock Cooking!" if (mc_stg >= 2 or mc_have >= 1) else "Use Grandma Maren's Hearth Cookstove (or any lit campfire) to cook 1 Pan-Seared Minnow Skewer from the fresh minnows she gave you."
+		var mc_ready := (mc_stg >= 2 or mc_have >= 1)
 		active_list.append({
+			"id": "skill_grandma_maren",
 			"title": "Grandma Maren's Hearth Trial",
 			"region": "Sunmeadow Village (West Hearth Kitchen)",
 			"category": "Skill Unlock",
 			"objective": mc_obj,
 			"giver": "Grandma Maren",
+			"track_target": {"zone": "sunmeadow_village", "interior": "kael_home", "interact_kind": "grandma_maren" if mc_ready else "maren_stove", "interact_id": "", "hint": "Grandma Maren" if mc_ready else "Maren's Hearth Stove"},
 		})
 
 	# 3. Skill Unlock Quest — Angler Barnaby's Lost Brass Reel (Fishing, Sunmeadow)
@@ -4794,12 +4824,15 @@ func get_quest_journal_data() -> Dictionary:
 			"summary": "Recovered Angler Barnaby's lost Brass Reel along the riverbank and earned your first Fishing Rod.",
 		})
 	elif bool(flags.get("barnaby_rod_quest_started", false)):
+		var found_reel := bool(flags.get("found_brass_reel", false))
 		active_list.append({
+			"id": "skill_barnaby_reel",
 			"title": "Barnaby's Heirloom Brass Reel",
 			"region": "Sunmeadow Village (West Riverbank)",
 			"category": "Skill Unlock",
-			"objective": "Return the Heirloom Brass Reel to Angler Barnaby at the West Riverbank!" if bool(flags.get("found_brass_reel", false)) else "Search the southern riverbank meadow in Sunmeadow for Angler Barnaby's lost Brass Reel.",
+			"objective": "Return the Heirloom Brass Reel to Angler Barnaby at the West Riverbank!" if found_reel else "Search the southern riverbank meadow in Sunmeadow for Angler Barnaby's lost Brass Reel.",
 			"giver": "Angler Barnaby",
+			"track_target": {"zone": "sunmeadow_village", "interior": "", "interact_kind": "npc", "interact_id": "angler_barnaby", "hint": "Angler Barnaby"} if found_reel else {"zone": "sunmeadow_village", "interior": "", "interact_kind": "brass_reel", "interact_id": "", "hint": "Lost Brass Reel"},
 		})
 
 	# 4. Daily Commissions Tab (Old Garrick's Daily Timber Commission + extensible for future skills!)
@@ -4830,6 +4863,7 @@ func get_quest_journal_data() -> Dictionary:
 		"xp": int(gspec.get("xp", 120)),
 		"gold": int(gspec.get("gold", 85)),
 		"cooldown_s": int(gds["cooldown_s"]),
+		"track_target": {"zone": "route2_willowmist", "interior": "garrick_cabin", "interact_kind": "garrick_host", "interact_id": "garrick_host", "hint": "Old Garrick's Cabin"},
 	})
 
 	var dds := get_dain_daily_status()
@@ -4859,6 +4893,7 @@ func get_quest_journal_data() -> Dictionary:
 		"xp": int(dspec.get("xp", 125)),
 		"gold": int(dspec.get("gold", 85)),
 		"cooldown_s": int(dds["cooldown_s"]),
+		"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "huntsman_dain", "hint": "Huntsman Dain (NE Camp)"},
 	})
 
 	var fds := get_fern_daily_status()
@@ -4885,6 +4920,7 @@ func get_quest_journal_data() -> Dictionary:
 		"xp": int(fspec.get("xp", 115)),
 		"gold": int(fspec.get("gold", 80)),
 		"cooldown_s": int(fds["cooldown_s"]),
+		"track_target": {"zone": "sunmeadow_village", "interior": "fern_cottage", "interact_kind": "herbalist_fern", "interact_id": "herbalist_fern", "hint": "Herbalist Fern's Cottage"},
 	})
 
 	var mds := get_maren_daily_status()
@@ -4911,6 +4947,7 @@ func get_quest_journal_data() -> Dictionary:
 		"xp": int(mspec.get("xp", 120)),
 		"gold": int(mspec.get("gold", 85)),
 		"cooldown_s": int(mds["cooldown_s"]),
+		"track_target": {"zone": "sunmeadow_village", "interior": "kael_home", "interact_kind": "grandma_maren", "interact_id": "grandma_maren", "hint": "Grandma Maren's Kitchen"},
 	})
 
 	# Skill Unlock Quest — Emberkeeper Torin's First Flame (Kindling, Amberleaf Foothills)
@@ -4924,11 +4961,13 @@ func get_quest_journal_data() -> Dictionary:
 		})
 	elif torin_stg > 0:
 		active_list.append({
+			"id": "skill_emberkeeper_torin",
 			"title": "Emberkeeper Torin's First Flame",
 			"region": "Amberleaf Foothills (East)",
 			"category": "Skill Unlock",
 			"objective": "Return to Emberkeeper Torin at his Amberleaf Foothills campfire to claim your Kindling mastery!" if torin_stg >= 2 else "Use Birch Logs from your Bag to light a fresh campfire beside Emberkeeper Torin in Amberleaf Foothills.",
 			"giver": "Emberkeeper Torin",
+			"track_target": {"zone": "route3_amberleaf", "interior": "", "interact_kind": "npc", "interact_id": "emberkeeper_torin", "hint": "Emberkeeper Torin"},
 		})
 
 	# Skill Unlock Quest — Apothecary Vespera's First Draught (Alchemy, Amberleaf Foothills Cabin)
@@ -4942,11 +4981,13 @@ func get_quest_journal_data() -> Dictionary:
 		})
 	elif vesp_stg > 0:
 		active_list.append({
+			"id": "skill_apothecary_vespera",
 			"title": "Apothecary Vespera's First Draught",
 			"region": "Amberleaf Foothills (NE Cabin)",
 			"category": "Skill Unlock",
 			"objective": "Return to Apothecary Vespera with your freshly brewed Antidote Vial!" if vesp_stg >= 2 else "Use the gleaming brass Alembic Workbench inside Apothecary Vespera's Cabin to brew 1 Antidote Vial.",
 			"giver": "Apothecary Vespera",
+			"track_target": {"zone": "route3_amberleaf", "interior": "alchemist_cabin", "interact_kind": "vespera_host" if vesp_stg >= 2 else "alembic_station", "interact_id": "", "hint": "Apothecary Vespera" if vesp_stg >= 2 else "Brass Alembic Workbench"},
 		})
 
 	# Active Townsfolk & Route NPC Trainer Favor Quests!
@@ -4973,11 +5014,13 @@ func get_quest_journal_data() -> Dictionary:
 				"route3_amberleaf": "Amberleaf Foothills (East)",
 			}
 			active_list.append({
+				"id": "favor_" + str(cid),
 				"title": str(fav.get("title", "%s's Favor" % str(cfg["name"]))),
 				"region": str(zlabels.get(str(cfg.get("zone", "sunmeadow_village")), "Solara")),
 				"category": "Trainer Favor",
 				"objective": fobj,
 				"giver": str(cfg["name"]),
+				"track_target": {"zone": str(cfg.get("zone", "sunmeadow_village")), "interior": "", "interact_kind": "npc", "interact_id": str(cid), "hint": str(cfg["name"])},
 			})
 
 	return {
@@ -4985,6 +5028,40 @@ func get_quest_journal_data() -> Dictionary:
 		"dailies": daily_list,
 		"completed": completed_list,
 	}
+
+func set_tracked_quest(qid: String) -> void:
+	tracked_quest_id = "" if (tracked_quest_id == qid or qid.is_empty()) else qid
+	save_game()
+	state_changed.emit()
+
+func get_tracked_quest_entry() -> Dictionary:
+	if tracked_quest_id.is_empty():
+		return {}
+	var qd := get_quest_journal_data()
+	for q in qd.get("active", []):
+		if str(q.get("id", "")) == tracked_quest_id:
+			return q
+	for d in qd.get("dailies", []):
+		if str(d.get("id", "")) == tracked_quest_id:
+			var st := str(d.get("state", "locked"))
+			if st in ["available", "in_progress", "ready_turn_in"]:
+				var obj_s := "Speak with %s to accept today's order." % str(d.get("giver", ""))
+				if st == "ready_turn_in":
+					obj_s = "Return to %s with %d× %s to claim your reward!" % [str(d.get("giver", "")), int(d.get("qty", 1)), str(d.get("log_name", ""))]
+				elif st == "in_progress":
+					obj_s = "Gather %d / %d %s for %s." % [mini(int(d.get("have_qty", 0)), int(d.get("qty", 1))), int(d.get("qty", 1)), str(d.get("log_name", "")), str(d.get("giver", ""))]
+				return {
+					"id": tracked_quest_id,
+					"title": str(d.get("title", "Daily Commission")),
+					"region": str(d.get("region", "")),
+					"category": "Daily",
+					"objective": obj_s,
+					"giver": str(d.get("giver", "")),
+					"track_target": d.get("track_target", {}),
+				}
+	# Auto-clear once completed/unavailable
+	tracked_quest_id = ""
+	return {}
 
 var _quest_marker_tex_cache: Dictionary = {}
 
@@ -9191,6 +9268,7 @@ func save_game() -> void:
 		"backpack_dock_visible": backpack_dock_visible,
 		"skills_dock_norm_pos": [skills_dock_norm_pos.x, skills_dock_norm_pos.y],
 		"backpack_dock_norm_pos": [backpack_dock_norm_pos.x, backpack_dock_norm_pos.y],
+		"tracked_quest_id": tracked_quest_id,
 		"flags": flags,
 	}
 	var json_str := JSON.stringify(data, "\t")
@@ -9349,6 +9427,7 @@ func load_game() -> bool:
 		backpack_dock_norm_pos = Vector2(float((bdp as Array)[0]), float((bdp as Array)[1]))
 	else:
 		backpack_dock_norm_pos = Vector2(-1.0, -1.0)
+	tracked_quest_id = str(d.get("tracked_quest_id", ""))
 	if typeof(d.get("flags", null)) == TYPE_DICTIONARY:
 		flags = d["flags"]
 	active_bait_id = str(d.get("active_bait_id", "none"))

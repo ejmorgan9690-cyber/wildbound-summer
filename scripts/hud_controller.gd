@@ -310,6 +310,7 @@ func _ready() -> void:
 	_build_tool_belt()
 	_build_skills_dock()
 	_build_backpack_dock()
+	_build_quest_tracker_hud()
 	_build_xp_tracker()
 	_build_prompt_and_toast()
 	_build_fishing_overlay()
@@ -332,6 +333,7 @@ func _ready() -> void:
 		_set_modal_open(false)
 		_refresh_skills_dock()
 		_refresh_backpack_dock()
+		_refresh_quest_tracker_hud()
 	)
 
 	GameState.state_changed.connect(_refresh_top_bar)
@@ -367,6 +369,8 @@ func play_cutscene(cutscene_id: String, on_complete: Callable = Callable()) -> v
 		_skills_dock_panel.visible = false
 	if _backpack_dock_panel != null:
 		_backpack_dock_panel.visible = false
+	if _quest_tracker_panel != null:
+		_quest_tracker_panel.visible = false
 	_cutscene_overlay.play_cutscene(cutscene_id, on_complete)
 
 func set_location_name(loc: String) -> void:
@@ -743,6 +747,7 @@ func _refresh_top_bar() -> void:
 	_refresh_tool_belt()
 	_refresh_skills_dock()
 	_refresh_backpack_dock()
+	_refresh_quest_tracker_hud()
 	# Live-sync Fishing Rod & Bait stats if the player swaps rods/baits in Bag while idle-fishing!
 	if _fish_active:
 		var eq_rod := GameState.get_equipped_fishing_rod()
@@ -831,6 +836,12 @@ var _dock_drag_panel: Control = null
 var _dock_drag_key: String = ""
 var _dock_drag_offset: Vector2 = Vector2.ZERO
 var _dock_drag_active: bool = false
+# Compact Client-Only Tracked Quest HUD Card (tucked cleanly beneath the Minimap!)
+var _quest_tracker_panel: PanelContainer = null
+var _quest_tracker_title_lbl: Label = null
+var _quest_tracker_obj_lbl: Label = null
+var _quest_tracker_dir_lbl: Label = null
+var _quest_tracker_tick: float = 0.0
 
 func _build_food_buff_pill() -> void:
 	_food_buff_panel = PanelContainer.new()
@@ -1808,6 +1819,7 @@ func close_all_modals(keep_fishing: bool = true) -> void:
 		_refresh_tool_belt()
 		_refresh_skills_dock()
 		_refresh_backpack_dock()
+		_refresh_quest_tracker_hud()
 		_refresh_food_buff_pill()
 	_set_modal_open(false)
 	if _dlg_on_close.is_valid():
@@ -4032,6 +4044,7 @@ func _get_pack_item_badge(item_id: String, meta: Dictionary, is_trophy: bool = f
 
 func _refresh_pack_views_after_action(from_modal: bool) -> void:
 	_refresh_backpack_dock()
+	_refresh_quest_tracker_hud()
 	if from_modal and _window_panel != null and _window_panel.visible and _active_window_kind == "bag":
 		open_pack_modal(_pack_active_tab, true)
 
@@ -4564,6 +4577,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		GameState.backpack_dock_visible = not GameState.backpack_dock_visible
 		GameState.save_game()
 		_refresh_backpack_dock()
+		_refresh_quest_tracker_hud()
 		open_pack_modal(_pack_active_tab, true)
 	)
 	cap_h.add_child(bp_btn)
@@ -5034,6 +5048,7 @@ func _build_backpack_dock() -> void:
 		GameState.backpack_dock_visible = false
 		GameState.save_game()
 		_refresh_backpack_dock()
+		_refresh_quest_tracker_hud()
 	)
 	hdr.add_child(hide_b)
 
@@ -5072,6 +5087,7 @@ func _build_backpack_dock() -> void:
 		fb.pressed.connect(func():
 			_backpack_dock_filter = fid_cap
 			_refresh_backpack_dock()
+			_refresh_quest_tracker_hud()
 		)
 		fbar.add_child(fb)
 		_backpack_dock_filter_btns[fid] = fb
@@ -5205,6 +5221,110 @@ func _refresh_backpack_dock_grid_only() -> void:
 			_populate_pack_item_actions(_backpack_dock_action_row, str(sel_found["id"]), sel_found["meta"], false, true)
 	call_deferred("_reposition_floating_docks")
 
+
+# ==============================================================================
+# CLIENT-ONLY TRACKED QUEST HUD CARD (BENEATH MINIMAP — LIVE DISTANCE & DIRECTION)
+# ==============================================================================
+func _build_quest_tracker_hud() -> void:
+	_quest_tracker_panel = PanelContainer.new()
+	_quest_tracker_panel.name = "TrackedQuestHUD"
+	_quest_tracker_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_quest_tracker_panel.offset_left = -230
+	_quest_tracker_panel.offset_right = -12
+	_quest_tracker_panel.offset_top = 252
+	_quest_tracker_panel.offset_bottom = 252
+	_quest_tracker_panel.grow_vertical = Control.GROW_DIRECTION_END
+	_quest_tracker_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var st := _make_panel_style(Color(0.11, 0.09, 0.06, 0.92), Color(0.92, 0.74, 0.30), 10, 2)
+	st.content_margin_left = 9; st.content_margin_right = 8; st.content_margin_top = 6; st.content_margin_bottom = 6
+	_quest_tracker_panel.add_theme_stylebox_override("panel", st)
+	_quest_tracker_panel.visible = false
+	_quest_tracker_panel.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				_quest_tracker_panel.accept_event()
+			elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+				_quest_tracker_panel.accept_event()
+				open_quests_modal("active")
+	)
+	add_child(_quest_tracker_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	_quest_tracker_panel.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 4)
+	v.add_child(hdr)
+
+	var tag := Label.new()
+	tag.text = "★ TRACKED QUEST"
+	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tag.add_theme_font_size_override("font_size", 10)
+	tag.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34))
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr.add_child(tag)
+
+	var xb := _make_btn("×", Color(0.32, 0.14, 0.12), Color(0.86, 0.50, 0.42))
+	xb.custom_minimum_size = Vector2(20, 17)
+	xb.add_theme_font_size_override("font_size", 10)
+	xb.tooltip_text = "Stop tracking this quest"
+	xb.pressed.connect(func():
+		AudioManager.blip()
+		GameState.set_tracked_quest("")
+		_refresh_quest_tracker_hud()
+	)
+	hdr.add_child(xb)
+
+	_quest_tracker_title_lbl = Label.new()
+	_quest_tracker_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_quest_tracker_title_lbl.add_theme_font_size_override("font_size", 12)
+	_quest_tracker_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.78))
+	_quest_tracker_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_quest_tracker_title_lbl)
+
+	_quest_tracker_obj_lbl = Label.new()
+	_quest_tracker_obj_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_quest_tracker_obj_lbl.add_theme_font_size_override("font_size", 10)
+	_quest_tracker_obj_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.72))
+	_quest_tracker_obj_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_quest_tracker_obj_lbl)
+
+	_quest_tracker_dir_lbl = Label.new()
+	_quest_tracker_dir_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_quest_tracker_dir_lbl.add_theme_font_size_override("font_size", 11)
+	_quest_tracker_dir_lbl.add_theme_color_override("font_color", Color(0.68, 0.96, 0.64))
+	_quest_tracker_dir_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_quest_tracker_dir_lbl)
+
+func _refresh_quest_tracker_hud() -> void:
+	if _quest_tracker_panel == null:
+		return
+	var tq := GameState.get_tracked_quest_entry()
+	var show_q := (not tq.is_empty()) and (not _battle_active) and (not AudioManager.cutscene_active)
+	_quest_tracker_panel.visible = show_q
+	if not show_q:
+		return
+	if _quest_tracker_title_lbl != null:
+		_quest_tracker_title_lbl.text = str(tq.get("title", "Quest"))
+	if _quest_tracker_obj_lbl != null:
+		_quest_tracker_obj_lbl.text = str(tq.get("objective", ""))
+	_update_quest_tracker_live_dir()
+
+func _update_quest_tracker_live_dir() -> void:
+	if _quest_tracker_dir_lbl == null:
+		return
+	if _local_player != null and is_instance_valid(_local_player) and _local_player.get("tracked_quest_has_target") == true:
+		var dist := int(round(float(_local_player.get("tracked_quest_dist_m"))))
+		var hint := str(_local_player.get("tracked_quest_nav_hint"))
+		if dist <= 3:
+			_quest_tracker_dir_lbl.text = "➤ Arrived: %s" % hint
+		else:
+			_quest_tracker_dir_lbl.text = "➤ %s (%dm)" % [hint, dist]
+	else:
+		var tq := GameState.get_tracked_quest_entry()
+		_quest_tracker_dir_lbl.text = "➤ %s" % str(tq.get("region", "Solara"))
 
 func open_skills_modal(silent: bool = false) -> void:
 	_open_window("Wildbound Skills (Lv. 1–99 Mastery)", "skills", silent)
@@ -5983,6 +6103,25 @@ func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 			reg.add_theme_color_override("font_color", Color(0.86, 0.78, 0.62))
 			hdr.add_child(reg)
 
+			var qid_s: String = str(q.get("id", ""))
+			if not qid_s.is_empty():
+				var is_tr := (GameState.tracked_quest_id == qid_s)
+				var tr_btn := _make_btn(
+					"★ Tracking" if is_tr else "Track Quest",
+					Color(0.56, 0.38, 0.08) if is_tr else Color(0.20, 0.28, 0.40),
+					Color(1.0, 0.88, 0.34) if is_tr else Color(0.72, 0.86, 1.0)
+				)
+				tr_btn.custom_minimum_size = Vector2(106, 26)
+				tr_btn.add_theme_font_size_override("font_size", 11)
+				var qid_cap := qid_s
+				tr_btn.pressed.connect(func():
+					AudioManager.confirm()
+					GameState.set_tracked_quest(qid_cap)
+					_refresh_quest_tracker_hud()
+					open_quests_modal("active", true)
+				)
+				hdr.add_child(tr_btn)
+
 			var obj := Label.new()
 			obj.text = "Objective: %s" % str(q.get("objective", ""))
 			obj.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -6048,6 +6187,25 @@ func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 					badge.add_theme_color_override("font_color", Color(0.60, 0.54, 0.46))
 			badge.add_theme_font_size_override("font_size", 13)
 			hdr.add_child(badge)
+
+			var did_s: String = str(d.get("id", ""))
+			if not did_s.is_empty() and dst in ["available", "in_progress", "ready_turn_in"]:
+				var is_dtr := (GameState.tracked_quest_id == did_s)
+				var dtr_btn := _make_btn(
+					"★ Tracking" if is_dtr else "Track Quest",
+					Color(0.56, 0.38, 0.08) if is_dtr else Color(0.20, 0.28, 0.40),
+					Color(1.0, 0.88, 0.34) if is_dtr else Color(0.72, 0.86, 1.0)
+				)
+				dtr_btn.custom_minimum_size = Vector2(102, 24)
+				dtr_btn.add_theme_font_size_override("font_size", 11)
+				var did_cap := did_s
+				dtr_btn.pressed.connect(func():
+					AudioManager.confirm()
+					GameState.set_tracked_quest(did_cap)
+					_refresh_quest_tracker_hud()
+					open_quests_modal("dailies", true)
+				)
+				hdr.add_child(dtr_btn)
 
 			if dst == "locked":
 				var ll := Label.new()
@@ -9508,6 +9666,7 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_refresh_tool_belt()
 	_refresh_skills_dock()
 	_refresh_backpack_dock()
+	_refresh_quest_tracker_hud()
 	_refresh_food_buff_pill()
 	_set_modal_open(true)
 	if _battle_vfx_overlay != null:
@@ -11226,6 +11385,11 @@ func _toggle_touch_pad() -> void:
 # FRAME UPDATE (TOAST TIMER + FISHING BOBBER MOTION)
 # ==============================================================================
 func _process(delta: float) -> void:
+	if _quest_tracker_panel != null and _quest_tracker_panel.visible:
+		_quest_tracker_tick += delta
+		if _quest_tracker_tick >= 0.20:
+			_quest_tracker_tick = 0.0
+			_update_quest_tracker_live_dir()
 	if _hunt_aim_active and _hunt_aim_panel != null and _hunt_aim_panel.visible and _hunt_aim_cursor != null and _hunt_aim_track != null:
 		_hunt_aim_pos += _hunt_aim_dir * _hunt_aim_speed * delta
 		if _hunt_aim_pos >= 1.0:

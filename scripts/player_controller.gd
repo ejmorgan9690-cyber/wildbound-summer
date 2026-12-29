@@ -68,6 +68,14 @@ var _has_click_target: bool = false
 var _pending_interact: Dictionary = {}
 var _click_dest_world: Vector3 = Vector3.ZERO
 var _reroute_attempts: int = 0
+# Client-Side Local Quest Tracker 3D Compass Arrow (local player only — never visible to other players in multiplayer!)
+var _quest_arrow_root: Node3D = null
+var _quest_arrow_body: Node3D = null
+var tracked_quest_has_target: bool = false
+var tracked_quest_world_xz: Vector2 = Vector2.ZERO
+var tracked_quest_dist_m: float = 0.0
+var tracked_quest_nav_hint: String = ""
+var _tracked_quest_refresh_cd: float = 0.0
 var _wall_slide_timer: float = 0.0
 var _wall_slide_dir: Vector2 = Vector2.ZERO
 var _lmb_held: bool = false
@@ -238,6 +246,7 @@ func _ready() -> void:
 	_follower_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_follower_root.add_child(_follower_sprite)
 	_build_follower_ember_fx()
+	_build_quest_tracking_arrow()
 	_follower_root.global_position = global_position + Vector3(-1.3, 0.0, 0.9)
 
 	if not is_interior_mode:
@@ -2864,6 +2873,7 @@ func _update_follower_standing_idle(delta: float) -> void:
 			_wk_idle_timer = 0.90
 
 func _update_camera(delta: float) -> void:
+	_update_quest_tracking_arrow(delta)
 	if _camera == null:
 		return
 	_cam_focus = _cam_focus.lerp(global_position, clampf(delta * 7.5, 0.0, 1.0))
@@ -2880,3 +2890,184 @@ func _emit_prompt(txt: String) -> void:
 	if txt != _last_prompt:
 		_last_prompt = txt
 		nearest_prompt_changed.emit(txt)
+
+# ==============================================================================
+# CLIENT-ONLY 3D QUEST TRACKING COMPASS ARROW & CROSS-ZONE ROUTE RESOLVER
+# ==============================================================================
+func _build_quest_tracking_arrow() -> void:
+	_quest_arrow_root = Node3D.new()
+	_quest_arrow_root.name = "LocalQuestCompassArrow"
+	_quest_arrow_root.visible = false
+	add_child(_quest_arrow_root)
+
+	_quest_arrow_body = Node3D.new()
+	_quest_arrow_root.add_child(_quest_arrow_body)
+
+	var gold_mat := StandardMaterial3D.new()
+	gold_mat.albedo_color = Color(1.0, 0.90, 0.26, 1.0)
+	gold_mat.emission_enabled = true
+	gold_mat.emission = Color(1.0, 0.82, 0.16)
+	gold_mat.emission_energy_multiplier = 2.4
+	gold_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gold_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	gold_mat.render_priority = 3
+
+	var rim_mat := StandardMaterial3D.new()
+	rim_mat.albedo_color = Color(0.24, 0.13, 0.03, 1.0)
+	rim_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rim_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	rim_mat.render_priority = 2
+
+	var mk_chev := func(scale_v: float, mat_v: Material, y_off: float) -> MeshInstance3D:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var tip := Vector3(0.0, 0.0, 0.48) * scale_v
+		var l_out := Vector3(-0.34, 0.0, -0.22) * scale_v
+		var r_out := Vector3(0.34, 0.0, -0.22) * scale_v
+		var notch := Vector3(0.0, 0.0, -0.02) * scale_v
+		st.add_vertex(tip); st.add_vertex(r_out); st.add_vertex(notch)
+		st.add_vertex(tip); st.add_vertex(notch); st.add_vertex(l_out)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = mat_v
+		mi.position = Vector3(0.0, y_off, 0.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return mi
+
+	_quest_arrow_body.add_child(mk_chev.call(1.22, rim_mat, 0.0))
+	_quest_arrow_body.add_child(mk_chev.call(0.98, gold_mat, 0.05))
+
+	var pip := MeshInstance3D.new()
+	var pm := SphereMesh.new()
+	pm.radius = 0.075; pm.height = 0.055
+	pip.mesh = pm
+	pip.material_override = gold_mat
+	pip.position = Vector3(0.0, 0.05, -0.36)
+	pip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_quest_arrow_body.add_child(pip)
+
+func _norm_quest_zone_id(z: String) -> String:
+	match z:
+		"sunmeadow", "sunmeadow_village":
+			return "sunmeadow_village"
+		"route1", "route1_timberland", "route1_whispering_timberland":
+			return "route1_timberland"
+		"route2", "route2_willowmist", "route2_willowmist_riverway":
+			return "route2_willowmist_riverway"
+		"route3", "route3_amberleaf", "route3_amberleaf_foothills":
+			return "route3_amberleaf_foothills"
+	return z
+
+func _resolve_tracked_quest_target() -> Dictionary:
+	var tq := GameState.get_tracked_quest_entry()
+	if tq.is_empty():
+		return {}
+	var tt: Dictionary = tq.get("track_target", {})
+	if tt.is_empty():
+		return {}
+	var t_zone: String = _norm_quest_zone_id(str(tt.get("zone", "sunmeadow_village")))
+	var t_int: String = str(tt.get("interior", ""))
+	var t_kind: String = str(tt.get("interact_kind", ""))
+	var t_id: String = str(tt.get("interact_id", ""))
+	var t_hint: String = str(tt.get("hint", str(tq.get("title", ""))))
+	var p_xz := Vector2(global_position.x, global_position.z)
+
+	if is_interior_mode:
+		if not t_int.is_empty() and t_int == GameState.current_interior_id:
+			for it in interactables:
+				var k := str(it.get("kind", ""))
+				var iid := str(it.get("id", ""))
+				if (not t_id.is_empty() and (iid == t_id or k == t_id)) or (not t_kind.is_empty() and k == t_kind):
+					return {"xz": it.get("pos_xz", Vector2.ZERO), "hint": t_hint, "in_scene": true}
+		for it in interactables:
+			if str(it.get("kind", "")) == "exit_door":
+				return {"xz": it.get("pos_xz", Vector2.ZERO), "hint": "Step Outside → " + t_hint, "in_scene": false}
+		return {}
+
+	var cur_zone := _norm_quest_zone_id(GameState.current_zone_id)
+	if t_zone == cur_zone:
+		if not t_int.is_empty():
+			for it in interactables:
+				if str(it.get("kind", "")) == "door":
+					var dd: Dictionary = it.get("door_data", {})
+					if str(it.get("id", "")) == t_int or str(dd.get("id", "")) == t_int:
+						return {"xz": it.get("pos_xz", Vector2.ZERO), "hint": t_hint, "in_scene": true}
+		var best_xz := Vector2.ZERO
+		var best_d := 999999.0
+		var found := false
+		for it in interactables:
+			var k := str(it.get("kind", ""))
+			var iid := str(it.get("id", ""))
+			var npc_id := str((it.get("npc_data", {}) as Dictionary).get("id", ""))
+			var matched := false
+			if not t_id.is_empty() and (iid == t_id or npc_id == t_id):
+				matched = true
+			elif t_id.is_empty() and not t_kind.is_empty() and k == t_kind:
+				matched = true
+			if matched:
+				var xz: Vector2 = it.get("pos_xz", Vector2.ZERO)
+				var d := p_xz.distance_to(xz)
+				if d < best_d:
+					best_d = d
+					best_xz = xz
+					found = true
+		if found:
+			return {"xz": best_xz, "hint": t_hint, "in_scene": true}
+		return {}
+
+	if cur_zone == "sunmeadow_village":
+		match t_zone:
+			"route1_timberland":
+				return {"xz": Vector2(-0.2, -38.4), "hint": "Head North → Whispering Timberland", "in_scene": false}
+			"route2_willowmist_riverway":
+				return {"xz": Vector2(-46.0, -0.75), "hint": "Head West → Willowmist Riverway", "in_scene": false}
+			"route3_amberleaf_foothills":
+				return {"xz": Vector2(46.2, -0.90), "hint": "Head East → Amberleaf Foothills", "in_scene": false}
+	elif cur_zone == "route1_timberland":
+		return {"xz": Vector2(0.0, 42.5), "hint": "Head South → Sunmeadow Village", "in_scene": false}
+	elif cur_zone == "route2_willowmist_riverway":
+		return {"xz": Vector2(41.2, 1.8), "hint": "Head East → Sunmeadow Village", "in_scene": false}
+	elif cur_zone == "route3_amberleaf_foothills":
+		return {"xz": Vector2(-41.2, 1.8), "hint": "Head West → Sunmeadow Village", "in_scene": false}
+	return {}
+
+func _update_quest_tracking_arrow(delta: float) -> void:
+	if _quest_arrow_root == null:
+		return
+	if GameState.tracked_quest_id.is_empty() or AudioManager.cutscene_active:
+		tracked_quest_has_target = false
+		tracked_quest_nav_hint = ""
+		_quest_arrow_root.visible = false
+		return
+	_tracked_quest_refresh_cd -= delta
+	if _tracked_quest_refresh_cd <= 0.0:
+		_tracked_quest_refresh_cd = 0.12
+		var res := _resolve_tracked_quest_target()
+		if res.is_empty():
+			tracked_quest_has_target = false
+			tracked_quest_nav_hint = ""
+			_quest_arrow_root.visible = false
+			return
+		tracked_quest_has_target = true
+		tracked_quest_world_xz = res["xz"]
+		tracked_quest_nav_hint = str(res["hint"])
+	if not tracked_quest_has_target:
+		_quest_arrow_root.visible = false
+		return
+	var p_xz := Vector2(global_position.x, global_position.z)
+	var diff := tracked_quest_world_xz - p_xz
+	var dist := diff.length()
+	tracked_quest_dist_m = dist
+	if dist < 2.25:
+		_quest_arrow_root.visible = false
+		return
+	_quest_arrow_root.visible = true
+	var dir_xz := diff / maxf(0.001, dist)
+	var t := Time.get_ticks_msec() * 0.001
+	var orbit_r := (1.15 if is_interior_mode else 1.52) + sin(t * 4.8) * 0.10
+	var bob_y := 0.34 + sin(t * 4.2) * 0.04
+	_quest_arrow_root.position = Vector3(dir_xz.x * orbit_r, bob_y, dir_xz.y * orbit_r)
+	var yaw := atan2(dir_xz.x, dir_xz.y)
+	_quest_arrow_body.rotation = Vector3(0.0, yaw, 0.0)
+	var sc := (0.90 if is_interior_mode else 1.12) * (0.96 + 0.07 * sin(t * 5.2))
+	_quest_arrow_body.scale = Vector3.ONE * sc

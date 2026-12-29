@@ -757,10 +757,30 @@ func _spawn_r3_forester_npc() -> void:
 	}
 	player.interactables.append(inter_entry)
 
-	# Emberkeeper Torin — Kindling Master seated comfortably in his camp chair beside a crackling woodland campfire (cleanly off the dirt road in the lush grassy clearing!)
+	# Emberkeeper Torin — Kindling Master seated comfortably in his camp chair beside a crackling woodland campfire,
+	# backed by his cozy weathered canvas tent & tidy firewood rick!
 	var torin_xz := Vector2(10.2, 6.8)
 	var torin_fire_xz := Vector2(12.0, 7.5)
 	_spawn_campfire_instance("r3_torin_campfire", torin_fire_xz, "oak_logs", true)
+	var torin_tent_xz := Vector2(7.8, 3.6)
+	var torin_tent_h := _spawn_r3_prop_sprite(npc_root, "R3_TorinCampTent", "res://assets/sprites/prop-camp-tent-a.png", torin_tent_xz, 3.35, false, 1.38, -0.08)
+	if torin_tent_h != null:
+		var t_ao := MeshInstance3D.new()
+		var t_pm := PlaneMesh.new()
+		t_pm.size = Vector2(3.82, 2.35)
+		t_ao.mesh = t_pm
+		var t_smat := StandardMaterial3D.new()
+		t_smat.albedo_color = Color(0.05, 0.04, 0.02, 0.42)
+		t_smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+		t_smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		t_smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		t_smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		t_smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		t_ao.material_override = t_smat
+		t_ao.position = Vector3(0.0, 0.025, 0.12)
+		t_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		torin_tent_h.add_child(t_ao)
+	_spawn_r3_prop_sprite(npc_root, "R3_TorinFirewoodRick", "res://assets/sprites/prop-woodpile.png", Vector2(10.5, 4.0), 1.38, true, 0.65, -0.08)
 	var torin_nd := {
 		"id": "emberkeeper_torin",
 		"name": "Emberkeeper Torin",
