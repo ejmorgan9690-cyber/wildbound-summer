@@ -247,12 +247,19 @@ var skills: Dictionary = {
 	"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": false},
 	"kindling": {"name": "Kindling", "level": 1, "xp": 0, "unlocked": false},
 	"hunting": {"name": "Hunting", "level": 1, "xp": 0, "unlocked": false},
+	"alchemy": {"name": "Alchemy", "level": 1, "xp": 0, "unlocked": false},
 }
-# Active Timed Culinary Buff from eating a cooked buff meal/tea/stew (e.g., Silvermint Tea, Glowcap Broth)
+# Active Timed Buffs — Separate Food & Drink slots work together simultaneously! Alchemy Utility & Hearth/Smoke buffs also stack cleanly!
 var active_food_buff: Dictionary = {}
+var active_drink_buff: Dictionary = {}
+var active_alchemy_buff: Dictionary = {}
 # Active Timed Kindling Hearth Warmth Buff (10-12m) & Herb Smoke Infusion (5m)
 var active_hearth_buff: Dictionary = {}
 var active_smoke_buff: Dictionary = {}
+# Kindling: Currently selected Firestriker tool id (empty = auto-pick highest usable owned)
+var active_firestriker_id: String = ""
+# Townsfolk & Route NPC Trainer Battles -> Favor Quests -> 24h Scaling Rematches (up to Lv.100!)
+var trainer_challengers: Dictionary = {}
 # Hunting Skill State: Equipped Quiver Arrow, Persistent Deployed Field Traps, Hunter Vitality & Personal Hunting Records
 const HUNTER_MAX_VITALITY: int = 3
 var hunter_vitality: int = HUNTER_MAX_VITALITY
@@ -2749,40 +2756,202 @@ const HUNTING_PREY_DB: Dictionary = {
 }
 
 const COOKING_RECIPES: Array[Dictionary] = [
-	{"id": "cooked_minnow_skewer",    "name": "Pan-Seared Minnow Skewer",   "category": "fish", "min_level": 1,  "no_burn_level": 18, "xp": 28,  "cook_s": 1.65, "ingredients": {"sunmeadow_minnow": 1}, "summary": "Holdable Auto-Heal (+25 HP at ≤50% HP) or Use on any Wildkin • 7 G"},
-	{"id": "cooked_sunberry_jam",     "name": "Sunberry Campfire Jam",      "category": "buff", "min_level": 5,  "no_burn_level": 22, "xp": 36,  "cook_s": 1.75, "ingredients": {"sunberries": 2}, "summary": "Holdable Auto-Heal (+35 HP at ≤50% HP) or Use on any Wildkin • 16 G"},
-	{"id": "cooked_herb_perch",       "name": "Herb-Crusted Perch",         "category": "fish", "min_level": 8,  "no_burn_level": 26, "xp": 44,  "cook_s": 1.80, "ingredients": {"brook_perch": 1}, "summary": "Holdable Auto-Heal (+45 HP at ≤50% HP) or Use on any Wildkin • 13 G"},
-	{"id": "cooked_sunapple_pie",     "name": "Warm Sunapple Pie",          "category": "buff", "min_level": 14, "no_burn_level": 32, "xp": 58,  "cook_s": 1.90, "ingredients": {"crisp_sunapple": 1, "sunberries": 1}, "summary": "Holdable Auto-Heal (+62 HP at ≤50% HP) or Use on any Wildkin • 28 G"},
-	{"id": "cooked_roast_trout",      "name": "Hearth-Roasted Trout",       "category": "fish", "min_level": 18, "no_burn_level": 36, "xp": 68,  "cook_s": 1.95, "ingredients": {"silver_trout": 1}, "summary": "Holdable Auto-Heal (+68 HP at ≤50% HP) or Use on any Wildkin • 22 G"},
-	{"id": "cooked_chanterelle_stew", "name": "Woodland Chanterelle Stew",  "category": "buff", "min_level": 24, "no_burn_level": 44, "xp": 86,  "cook_s": 2.05, "ingredients": {"woodland_chanterelle": 2, "water_bucket": 1}, "summary": "Turn Meal: +55 HP to any Wildkin + BUFF (5m): +12% Fishing • 42 G"},
-	{"id": "cooked_honey_bass",       "name": "Honey-Glazed Bass",          "category": "fish", "min_level": 28, "no_burn_level": 48, "xp": 95,  "cook_s": 2.05, "ingredients": {"largemouth_bass": 1}, "summary": "Holdable Auto-Heal (+95 HP at ≤50% HP) or Use on any Wildkin • 34 G"},
-	{"id": "cooked_silvermint_tea",   "name": "Silvermint Focus Tea",       "category": "buff", "min_level": 34, "no_burn_level": 54, "xp": 118, "cook_s": 2.10, "ingredients": {"silvermint_leaf": 2, "water_bucket": 1}, "summary": "Turn Drink: +45 HP to any Wildkin + BUFF (5m): +12% WC & Harvest • 60 G"},
-	{"id": "cooked_golden_carp",      "name": "Golden Carp Fillet",         "category": "fish", "min_level": 40, "no_burn_level": 60, "xp": 132, "cook_s": 2.15, "ingredients": {"golden_carp": 1}, "summary": "Turn Meal: Restores 125 HP to any chosen Wildkin • 50 G"},
-	{"id": "cooked_lavender_elixir",  "name": "Golden Lavender Elixir",     "category": "buff", "min_level": 46, "no_burn_level": 66, "xp": 158, "cook_s": 2.20, "ingredients": {"golden_lavender": 1, "blossom_peach": 1}, "summary": "Turn Drink: +60 HP to any Wildkin + BUFF (5m): +15% Harvest • 92 G"},
-	{"id": "cooked_smoked_pike",      "name": "Smoked River Pike",          "category": "fish", "min_level": 52, "no_burn_level": 72, "xp": 175, "cook_s": 2.25, "ingredients": {"river_pike": 1}, "summary": "Turn Meal: Restores 155 HP to any chosen Wildkin • 68 G"},
-	{"id": "cooked_glowcap_broth",    "name": "Glowcap Miner's Broth",      "category": "buff", "min_level": 58, "no_burn_level": 78, "xp": 208, "cook_s": 2.30, "ingredients": {"twilight_glowcap": 2, "water_bucket": 1}, "summary": "Turn Drink: +75 HP to any Wildkin + BUFF (5m): +15% Mining • 145 G"},
-	{"id": "cooked_catfish_platter",  "name": "Blackened Catfish Platter",  "category": "fish", "min_level": 64, "no_burn_level": 84, "xp": 225, "cook_s": 2.35, "ingredients": {"channel_catfish": 1}, "summary": "Turn Meal: Restores 195 HP to any chosen Wildkin • 96 G"},
-	{"id": "cooked_starberry_tart",   "name": "Starberry Blossom Tart",     "category": "buff", "min_level": 72, "no_burn_level": 90, "xp": 275, "cook_s": 2.40, "ingredients": {"starberry": 1, "blossom_peach": 1, "farm_eggs": 1, "farmstead_cream": 1}, "summary": "Turn Meal: Full Heal on any Wildkin + BUFF (6m): +12% Gathering XP • 190 G"},
-	{"id": "cooked_cedar_salmon",     "name": "Cedar-Planked Salmon",       "category": "fish", "min_level": 76, "no_burn_level": 93, "xp": 285, "cook_s": 2.45, "ingredients": {"crimson_salmon": 1}, "summary": "Turn Meal: Restores 240 HP to any chosen Wildkin • 130 G"},
-	{"id": "cooked_sturgeon_feast",   "name": "Royal Solara Sturgeon Feast","category": "fish", "min_level": 90, "no_burn_level": 99, "xp": 440, "cook_s": 2.60, "ingredients": {"solara_sturgeon": 1, "aetherbloom_petal": 1}, "summary": "Turn Feast: Full Party Heal + BUFF (8m): +15% ALL Gathering Skills • 310 G"},
+	{"id": "cooked_minnow_skewer",    "name": "Pan-Seared Minnow Skewer",   "category": "snack", "min_level": 1,  "no_burn_level": 18, "xp": 28,  "cook_s": 1.65, "ingredients": {"sunmeadow_minnow": 1}, "summary": "Holdable Auto-Heal (+25 HP at ≤50% HP) or Use on any Wildkin • 7 G"},
+	{"id": "cooked_sunberry_jam",     "name": "Sunberry Campfire Jam",      "category": "snack", "min_level": 5,  "no_burn_level": 22, "xp": 36,  "cook_s": 1.75, "ingredients": {"sunberries": 2}, "summary": "Holdable Auto-Heal (+35 HP at ≤50% HP) or Use on any Wildkin • 16 G"},
+	{"id": "cooked_herb_perch",       "name": "Herb-Crusted Perch",         "category": "snack", "min_level": 8,  "no_burn_level": 26, "xp": 44,  "cook_s": 1.80, "ingredients": {"brook_perch": 1}, "summary": "Holdable Auto-Heal (+45 HP at ≤50% HP) or Use on any Wildkin • 13 G"},
+	{"id": "cooked_sunapple_pie",     "name": "Warm Sunapple Pie",          "category": "snack", "min_level": 14, "no_burn_level": 32, "xp": 58,  "cook_s": 1.90, "ingredients": {"crisp_sunapple": 1, "sunberries": 1}, "summary": "Holdable Auto-Heal (+62 HP at ≤50% HP) or Use on any Wildkin • 28 G"},
+	{"id": "cooked_sunberry_cider",   "name": "Warm Sunberry Cider",        "category": "drink", "min_level": 15, "no_burn_level": 34, "xp": 62,  "cook_s": 1.90, "ingredients": {"sunberries": 2, "water_bucket": 1}, "summary": "Drink Slot: +30 HP & +4 Move Uses + DRINK BUFF (5m): +8% Wildkin Battle XP • 34 G"},
+	{"id": "cooked_roast_trout",      "name": "Hearth-Roasted Trout",       "category": "snack", "min_level": 18, "no_burn_level": 36, "xp": 68,  "cook_s": 1.95, "ingredients": {"silver_trout": 1}, "summary": "Holdable Auto-Heal (+68 HP at ≤50% HP) or Use on any Wildkin • 22 G"},
+	{"id": "cooked_chanterelle_stew", "name": "Woodland Chanterelle Stew",  "category": "buff",  "min_level": 24, "no_burn_level": 44, "xp": 86,  "cook_s": 2.05, "ingredients": {"woodland_chanterelle": 2, "water_bucket": 1}, "summary": "Food Buff Meal: +55 HP + FOOD BUFF (5m): +12% Fishing Bite & Trophy • 42 G"},
+	{"id": "cooked_honey_bass",       "name": "Honey-Glazed Bass",          "category": "snack", "min_level": 28, "no_burn_level": 48, "xp": 95,  "cook_s": 2.05, "ingredients": {"largemouth_bass": 1}, "summary": "Holdable Auto-Heal (+95 HP at ≤50% HP) or Use on any Wildkin • 34 G"},
+	{"id": "cooked_silvermint_tea",   "name": "Silvermint Focus Tea",       "category": "drink", "min_level": 34, "no_burn_level": 54, "xp": 118, "cook_s": 2.10, "ingredients": {"silvermint_leaf": 2, "water_bucket": 1}, "summary": "Drink Slot: +45 HP & +5 Move Uses + DRINK BUFF (5m): +12% WC & Harvest • 60 G"},
+	{"id": "cooked_golden_carp",      "name": "Golden Carp Fillet",         "category": "fish",  "min_level": 40, "no_burn_level": 60, "xp": 132, "cook_s": 2.15, "ingredients": {"golden_carp": 1}, "summary": "Holdable Auto-Heal (+125 HP at ≤50% HP) or Turn Heal on any Wildkin • 50 G"},
+	{"id": "cooked_lavender_elixir",  "name": "Golden Lavender Cider",      "category": "drink", "min_level": 46, "no_burn_level": 66, "xp": 158, "cook_s": 2.20, "ingredients": {"golden_lavender": 1, "blossom_peach": 1, "water_bucket": 1}, "summary": "Drink Slot: +60 HP & +8 Move Uses + DRINK BUFF (5m): +15% Harvest & +10% Battle XP • 92 G"},
+	{"id": "cooked_smoked_pike",      "name": "Smoked River Pike",          "category": "fish",  "min_level": 52, "no_burn_level": 72, "xp": 175, "cook_s": 2.25, "ingredients": {"river_pike": 1}, "summary": "Turn Meal: Restores 155 HP to any chosen Wildkin • 68 G"},
+	{"id": "cooked_salmon_jerky",     "name": "Spiced Salmon Travel Jerky", "category": "snack", "min_level": 56, "no_burn_level": 76, "xp": 198, "cook_s": 2.25, "ingredients": {"river_pike": 1, "hearth_spices": 1}, "summary": "Holdable Auto-Heal (+155 HP at ≤50% HP) or Use on any Wildkin • 88 G"},
+	{"id": "cooked_glowcap_broth",    "name": "Glowcap Miner's Broth",      "category": "drink", "min_level": 58, "no_burn_level": 78, "xp": 208, "cook_s": 2.30, "ingredients": {"twilight_glowcap": 2, "water_bucket": 1}, "summary": "Drink Slot: +75 HP & +10 Move Uses + DRINK BUFF (5m): +15% Mining & Gems • 145 G"},
+	{"id": "cooked_catfish_platter",  "name": "Blackened Catfish Platter",  "category": "fish",  "min_level": 64, "no_burn_level": 84, "xp": 225, "cook_s": 2.35, "ingredients": {"channel_catfish": 1}, "summary": "Turn Meal: Restores 195 HP to any chosen Wildkin • 96 G"},
+	{"id": "cooked_starberry_tart",   "name": "Starberry Blossom Tart",     "category": "buff",  "min_level": 72, "no_burn_level": 90, "xp": 275, "cook_s": 2.40, "ingredients": {"starberry": 1, "blossom_peach": 1, "farm_eggs": 1, "farmstead_cream": 1}, "summary": "Food Buff Meal: Full Heal + FOOD BUFF (6m): +12% Gathering XP • 190 G"},
+	{"id": "cooked_cedar_salmon",     "name": "Cedar-Planked Salmon",       "category": "fish",  "min_level": 76, "no_burn_level": 93, "xp": 285, "cook_s": 2.45, "ingredients": {"crimson_salmon": 1}, "summary": "Turn Meal: Restores 240 HP to any chosen Wildkin • 130 G"},
+	{"id": "cooked_starberry_crisp",  "name": "Golden Starberry Trail Crisp","category": "snack","min_level": 78, "no_burn_level": 94, "xp": 310, "cook_s": 2.45, "ingredients": {"starberry": 1, "wheat_flour": 1, "wildflower_honey": 1}, "summary": "Holdable Auto-Heal (+215 HP at ≤50% HP) or Use on any Wildkin • 165 G"},
+	{"id": "cooked_sturgeon_feast",   "name": "Royal Solara Sturgeon Feast","category": "fish",  "min_level": 90, "no_burn_level": 99, "xp": 440, "cook_s": 2.60, "ingredients": {"solara_sturgeon": 1, "aetherbloom_petal": 1}, "summary": "Turn Feast: Full Party Heal + FOOD BUFF (8m): +15% ALL Gathering Skills • 310 G"},
 	# Hunting Game Meat Campfire Recipes!
-	{"id": "cooked_roast_rabbit",     "name": "Campfire Roast Rabbit",     "category": "buff", "min_level": 6,  "no_burn_level": 24, "xp": 42,  "cook_s": 1.80, "ingredients": {"raw_rabbit": 1}, "summary": "Holdable Auto-Heal (+42 HP at ≤50% HP) or Use on any Wildkin • 16 G"},
-	{"id": "cooked_venison_roast",    "name": "Herb-Crusted Venison",      "category": "buff", "min_level": 20, "no_burn_level": 40, "xp": 82,  "cook_s": 2.00, "ingredients": {"raw_venison": 1}, "summary": "Turn Meal: +82 HP to any Wildkin + BUFF (5m): +10% Hunting Aim & Traps • 38 G"},
-	{"id": "cooked_boar_roast",       "name": "Glazed Boar Hearth Shank",  "category": "buff", "min_level": 30, "no_burn_level": 50, "xp": 106, "cook_s": 2.10, "ingredients": {"raw_boar_shank": 1}, "summary": "Holdable Auto-Heal (+102 HP at ≤50% HP) or Use on any Wildkin • 48 G"},
-	{"id": "cooked_wolf_jerky",       "name": "Smoked Trail Jerky",        "category": "buff", "min_level": 38, "no_burn_level": 58, "xp": 128, "cook_s": 2.15, "ingredients": {"raw_wolf_haunch": 1}, "summary": "Holdable Auto-Heal (+115 HP at ≤50% HP) or Use on any Wildkin • 56 G"},
-	{"id": "cooked_bear_steak",       "name": "Hearty Bear Hearth Steak",  "category": "buff", "min_level": 54, "no_burn_level": 76, "xp": 195, "cook_s": 2.30, "ingredients": {"raw_bear_steak": 1}, "summary": "Turn Meal: +185 HP to any Wildkin + BUFF (6m): +10% All Gathering XP • 94 G"},
+	{"id": "cooked_roast_rabbit",     "name": "Campfire Roast Rabbit",      "category": "snack", "min_level": 6,  "no_burn_level": 24, "xp": 42,  "cook_s": 1.80, "ingredients": {"raw_rabbit": 1}, "summary": "Holdable Auto-Heal (+42 HP at ≤50% HP) or Use on any Wildkin • 16 G"},
+	{"id": "cooked_venison_roast",    "name": "Herb-Crusted Venison",       "category": "buff",  "min_level": 20, "no_burn_level": 40, "xp": 82,  "cook_s": 2.00, "ingredients": {"raw_venison": 1}, "summary": "Food Buff Meal: +82 HP + FOOD BUFF (5m): +10% Hunting Aim & Traps • 38 G"},
+	{"id": "cooked_boar_roast",       "name": "Glazed Boar Hearth Shank",   "category": "snack", "min_level": 30, "no_burn_level": 50, "xp": 106, "cook_s": 2.10, "ingredients": {"raw_boar_shank": 1}, "summary": "Holdable Auto-Heal (+102 HP at ≤50% HP) or Use on any Wildkin • 48 G"},
+	{"id": "cooked_wolf_jerky",       "name": "Smoked Trail Jerky",         "category": "snack", "min_level": 38, "no_burn_level": 58, "xp": 128, "cook_s": 2.15, "ingredients": {"raw_wolf_haunch": 1}, "summary": "Holdable Auto-Heal (+115 HP at ≤50% HP) or Use on any Wildkin • 56 G"},
+	{"id": "cooked_bear_steak",       "name": "Hearty Bear Hearth Steak",   "category": "buff",  "min_level": 54, "no_burn_level": 76, "xp": 195, "cook_s": 2.30, "ingredients": {"raw_bear_steak": 1}, "summary": "Food Buff Meal: +185 HP + FOOD BUFF (6m): +10% All Gathering XP • 94 G"},
 	# Miller Pip's Pantry Hearth Baking & Seasoning Recipes!
-	{"id": "cooked_hearth_bread",     "name": "Golden Hearth Bread",       "category": "buff", "min_level": 3,  "no_burn_level": 20, "xp": 32,  "cook_s": 1.70, "ingredients": {"wheat_flour": 1, "fresh_butter": 1}, "summary": "Holdable Auto-Heal (+38 HP at ≤50% HP) or Use on any Wildkin • 24 G"},
-	{"id": "cooked_oat_porridge",     "name": "Honeyed Oat Porridge",      "category": "buff", "min_level": 10, "no_burn_level": 28, "xp": 48,  "cook_s": 1.85, "ingredients": {"wild_oats": 1, "wildflower_honey": 1, "water_bucket": 1}, "summary": "Turn Meal: +54 HP to any Wildkin + BUFF (5m): +10% Mining Speed & Gems • 34 G"},
-	{"id": "cooked_honey_pie",        "name": "Honey-Glazed Sunapple Pie", "category": "buff", "min_level": 22, "no_burn_level": 42, "xp": 84,  "cook_s": 2.00, "ingredients": {"wheat_flour": 1, "crisp_sunapple": 1, "wildflower_honey": 1, "farm_eggs": 1}, "summary": "Holdable Auto-Heal (+90 HP at ≤50% HP) or Use on any Wildkin • 58 G"},
-	{"id": "cooked_spiced_venison",   "name": "Spiced Butter Venison",     "category": "buff", "min_level": 32, "no_burn_level": 52, "xp": 115, "cook_s": 2.10, "ingredients": {"raw_venison": 1, "fresh_butter": 1, "hearth_spices": 1}, "summary": "Turn Meal: +120 HP to any Wildkin + BUFF (6m): +12% Hunting Aim & Traps • 68 G"},
+	{"id": "cooked_hearth_bread",     "name": "Golden Hearth Bread",        "category": "snack", "min_level": 3,  "no_burn_level": 20, "xp": 32,  "cook_s": 1.70, "ingredients": {"wheat_flour": 1, "fresh_butter": 1}, "summary": "Holdable Auto-Heal (+38 HP at ≤50% HP) or Use on any Wildkin • 24 G"},
+	{"id": "cooked_oat_porridge",     "name": "Honeyed Oat Porridge",       "category": "buff",  "min_level": 10, "no_burn_level": 28, "xp": 48,  "cook_s": 1.85, "ingredients": {"wild_oats": 1, "wildflower_honey": 1, "water_bucket": 1}, "summary": "Food Buff Meal: +54 HP + FOOD BUFF (5m): +10% Mining Speed & Gems • 34 G"},
+	{"id": "cooked_honey_pie",        "name": "Honey-Glazed Sunapple Pie",  "category": "snack", "min_level": 22, "no_burn_level": 42, "xp": 84,  "cook_s": 2.00, "ingredients": {"wheat_flour": 1, "crisp_sunapple": 1, "wildflower_honey": 1, "farm_eggs": 1}, "summary": "Holdable Auto-Heal (+90 HP at ≤50% HP) or Use on any Wildkin • 58 G"},
+	{"id": "cooked_spiced_venison",   "name": "Spiced Butter Venison",      "category": "buff",  "min_level": 32, "no_burn_level": 52, "xp": 115, "cook_s": 2.10, "ingredients": {"raw_venison": 1, "fresh_butter": 1, "hearth_spices": 1}, "summary": "Food Buff Meal: +120 HP + FOOD BUFF (6m): +12% Hunting Aim & Traps • 68 G"},
 	# Barn Keeper Martha's Dairy & Egg Hearth Recipes!
-	{"id": "cooked_farmhouse_omelet", "name": "Farmhouse Herb Omelet",      "category": "buff", "min_level": 4,  "no_burn_level": 21, "xp": 34,  "cook_s": 1.72, "ingredients": {"farm_eggs": 2, "fresh_milk": 1}, "summary": "Holdable Auto-Heal (+40 HP at ≤50% HP) or Use on any Wildkin • 26 G"},
-	{"id": "cooked_sunberry_pancakes","name": "Sunberry Honey Pancakes",    "category": "buff", "min_level": 12, "no_burn_level": 30, "xp": 54,  "cook_s": 1.85, "ingredients": {"wheat_flour": 1, "farm_eggs": 1, "fresh_milk": 1, "sunberries": 1}, "summary": "Turn Meal: +60 HP to any Wildkin + BUFF (5m): +10% WC & Harvest Speed • 42 G"},
-	{"id": "cooked_cheddar_chowder",  "name": "Creamy River Perch Chowder", "category": "buff", "min_level": 16, "no_burn_level": 35, "xp": 64,  "cook_s": 1.92, "ingredients": {"brook_perch": 1, "fresh_milk": 1, "aged_cheddar": 1}, "summary": "Turn Meal: +72 HP to any Wildkin + BUFF (5m): +10% Fishing Bite & Trophy • 50 G"},
-	{"id": "cooked_cream_custard",    "name": "Peach Blossom Cream Custard","category": "buff", "min_level": 26, "no_burn_level": 46, "xp": 92,  "cook_s": 2.02, "ingredients": {"blossom_peach": 1, "farm_eggs": 2, "farmstead_cream": 1}, "summary": "Holdable Auto-Heal (+105 HP at ≤50% HP) or Use on any Wildkin • 76 G"},
-	{"id": "cooked_cheddar_venison_pie","name": "Savory Venison & Cheddar Pie","category": "buff", "min_level": 44, "no_burn_level": 64, "xp": 152, "cook_s": 2.18, "ingredients": {"raw_venison": 1, "wheat_flour": 1, "farm_eggs": 1, "aged_cheddar": 1}, "summary": "Turn Meal: +150 HP to any Wildkin + BUFF (6m): +12% Hunting Aim & Traps • 115 G"},
+	{"id": "cooked_farmhouse_omelet", "name": "Farmhouse Herb Omelet",      "category": "snack", "min_level": 4,  "no_burn_level": 21, "xp": 34,  "cook_s": 1.72, "ingredients": {"farm_eggs": 2, "fresh_milk": 1}, "summary": "Holdable Auto-Heal (+40 HP at ≤50% HP) or Use on any Wildkin • 28 G"},
+	{"id": "cooked_sunberry_pancakes","name": "Sunberry Honey Pancakes",    "category": "buff",  "min_level": 12, "no_burn_level": 30, "xp": 54,  "cook_s": 1.85, "ingredients": {"wheat_flour": 1, "farm_eggs": 1, "fresh_milk": 1, "sunberries": 1}, "summary": "Food Buff Meal: +60 HP + FOOD BUFF (5m): +10% WC & Harvest Speed • 42 G"},
+	{"id": "cooked_cheddar_chowder",  "name": "Creamy River Perch Chowder", "category": "buff",  "min_level": 16, "no_burn_level": 35, "xp": 64,  "cook_s": 1.92, "ingredients": {"brook_perch": 1, "fresh_milk": 1, "aged_cheddar": 1}, "summary": "Food Buff Meal: +72 HP + FOOD BUFF (5m): +10% Fishing Bite & Trophy • 50 G"},
+	{"id": "cooked_cream_custard",    "name": "Peach Blossom Cream Custard","category": "snack", "min_level": 26, "no_burn_level": 46, "xp": 92,  "cook_s": 2.02, "ingredients": {"blossom_peach": 1, "farm_eggs": 2, "farmstead_cream": 1}, "summary": "Holdable Auto-Heal (+105 HP at ≤50% HP) or Use on any Wildkin • 76 G"},
+	{"id": "cooked_cheddar_venison_pie","name": "Savory Venison & Cheddar Pie","category": "buff","min_level": 44, "no_burn_level": 64, "xp": 152, "cook_s": 2.18, "ingredients": {"raw_venison": 1, "wheat_flour": 1, "farm_eggs": 1, "aged_cheddar": 1}, "summary": "Food Buff Meal: +150 HP + FOOD BUFF (6m): +12% Hunting Aim & Traps • 115 G"},
 ]
+
+# ==============================================================================
+# KINDLING FIRESTRIKER TOOLS (7 Progressive Animated Fire-Starting Tools, Lv.1->88!)
+# ==============================================================================
+const FIRESTRIKER_ORDER: Array[String] = [
+	"flint_dry_moss", "iron_strike_steel", "brass_tinderbox",
+	"spark_wheel_striker", "stormflint_igniter", "emberglass_sun_lens", "solara_hearthstone"
+]
+const FIRESTRIKER_DB: Dictionary = {
+	"flint_dry_moss":      {"id": "flint_dry_moss",      "tier": 1, "name": "Flint & Dry Moss",    "min_level": 1,  "ignite_s": 11.5, "burn_bonus": 0.00, "charcoal_bonus": 0.00, "cook_bonus": 0.00, "hearth_extra_s": 0.0,   "rain_tier": 0, "fx": "flint_moss",   "spark_col": Color(1.0, 0.72, 0.25), "desc": "Tier 1 Firestriker (Lv.1) — Knapped flint & dry moss bundle. ~11.5s base ignite."},
+	"iron_strike_steel":   {"id": "iron_strike_steel",   "tier": 2, "name": "Iron Strike-Steel",   "min_level": 12, "ignite_s": 9.2,  "burn_bonus": 0.08, "charcoal_bonus": 0.00, "cook_bonus": 0.00, "hearth_extra_s": 0.0,   "rain_tier": 0, "fx": "iron_steel",   "spark_col": Color(1.0, 0.84, 0.42), "desc": "Tier 2 Firestriker (Lv.12) — Hand-forged C-striker. ~9.2s ignite • +8% Burn Duration."},
+	"brass_tinderbox":     {"id": "brass_tinderbox",     "tier": 3, "name": "Brass Tinderbox",     "min_level": 25, "ignite_s": 7.4,  "burn_bonus": 0.14, "charcoal_bonus": 0.05, "cook_bonus": 0.00, "hearth_extra_s": 0.0,   "rain_tier": 1, "fx": "brass_box",    "spark_col": Color(1.0, 0.60, 0.18), "desc": "Tier 3 Firestriker (Lv.25) — Charcloth brass box. ~7.4s ignite • +14% Burn • Rain-resistant!"},
+	"spark_wheel_striker": {"id": "spark_wheel_striker", "tier": 4, "name": "Spark-Wheel Striker", "min_level": 40, "ignite_s": 5.6,  "burn_bonus": 0.20, "charcoal_bonus": 0.10, "cook_bonus": 0.01, "hearth_extra_s": 0.0,   "rain_tier": 1, "fx": "spark_wheel",  "spark_col": Color(1.0, 0.90, 0.35), "desc": "Tier 4 Firestriker (Lv.40) — Mechanical flint wheel. ~5.6s ignite • +20% Burn • +10% Charcoal!"},
+	"stormflint_igniter":  {"id": "stormflint_igniter",  "tier": 5, "name": "Stormflint Igniter",  "min_level": 56, "ignite_s": 4.0,  "burn_bonus": 0.26, "charcoal_bonus": 0.15, "cook_bonus": 0.02, "hearth_extra_s": 30.0,  "rain_tier": 2, "fx": "stormflint",   "spark_col": Color(0.45, 0.86, 1.0), "desc": "Tier 5 Firestriker (Lv.56) — Thunderstone striker. ~4.0s ignite • Lights in Heavy Storms • +26% Burn!"},
+	"emberglass_sun_lens": {"id": "emberglass_sun_lens", "tier": 6, "name": "Emberglass Sun-Lens", "min_level": 72, "ignite_s": 2.7,  "burn_bonus": 0.34, "charcoal_bonus": 0.20, "cook_bonus": 0.03, "hearth_extra_s": 60.0,  "rain_tier": 2, "fx": "sun_lens",     "spark_col": Color(1.0, 0.94, 0.56), "desc": "Tier 6 Firestriker (Lv.72) — Focusing sun-crystal lens. ~2.7s ignite • +34% Burn • +3% Cook Protect!"},
+	"solara_hearthstone":  {"id": "solara_hearthstone",  "tier": 7, "name": "Solara Hearthstone",  "min_level": 88, "ignite_s": 1.6,  "burn_bonus": 0.42, "charcoal_bonus": 0.25, "cook_bonus": 0.04, "hearth_extra_s": 120.0, "rain_tier": 2, "fx": "solara_stone", "spark_col": Color(1.0, 0.82, 0.24), "desc": "Tier 7 Master Igniter (Lv.88) — Eternal sun-ember lantern. ~1.6s ignite • +42% Burn • +2m Hearth Buff!"},
+}
+
+# ==============================================================================
+# ALCHEMY SKILL RECIPES (16 Distinct Potions, Remedies, Battle Tonics & Revives!)
+# ==============================================================================
+const ALCHEMY_RECIPES: Array[Dictionary] = [
+	{"id": "alchemy_antidote_vial",   "name": "Antidote Vial",          "category": "remedy", "min_level": 1,  "xp": 32,  "ingredients": {"silvermint_leaf": 1, "water_bucket": 1}, "summary": "Status Remedy: Cures Poison / Toxic in or out of battle • 18 G"},
+	{"id": "alchemy_cooling_salve",   "name": "Cooling Ember Salve",    "category": "remedy", "min_level": 8,  "xp": 46,  "ingredients": {"sunberries": 1, "silvermint_leaf": 1, "water_bucket": 1}, "summary": "Status Remedy: Soothes Scorched / Burn + restores 15 HP • 26 G"},
+	{"id": "alchemy_brawler_tonic",   "name": "Brawler's Tonic",        "category": "combat", "min_level": 12, "xp": 58,  "ingredients": {"crisp_sunapple": 1, "hearth_spices": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 ATK stage to your active Wildkin (non-stacking) • 34 G"},
+	{"id": "alchemy_focus_drops",     "name": "Clarity Focus Drops",    "category": "remedy", "min_level": 16, "xp": 66,  "ingredients": {"woodland_chanterelle": 1, "water_bucket": 1}, "summary": "Status Remedy: Clears Drowsy / Stunned / Confused immediately • 38 G"},
+	{"id": "alchemy_aegis_draught",   "name": "Ironbark Aegis Draught", "category": "combat", "min_level": 18, "xp": 74,  "ingredients": {"seasoned_charcoal": 1, "silvermint_leaf": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 DEF stage to your active Wildkin (non-stacking) • 44 G"},
+	{"id": "alchemy_calm_scent",      "name": "Calm Resonance Scent",   "category": "utility","min_level": 20, "xp": 82,  "ingredients": {"blossom_peach": 1, "silvermint_leaf": 1, "water_bucket": 1}, "summary": "Capture Utility: Boosts Bond Crystal resonance by +10% for this battle! • 52 G"},
+	{"id": "alchemy_aether_focus",    "name": "Aether Focus Draught",   "category": "combat", "min_level": 24, "xp": 94,  "ingredients": {"woodland_chanterelle": 1, "wildflower_honey": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 SPI stage to your active Wildkin (non-stacking) • 58 G"},
+	{"id": "alchemy_wayfarer_mist",   "name": "Wayfarer's Ward Mist",   "category": "utility","min_level": 28, "xp": 108, "ingredients": {"silvermint_leaf": 2, "seasoned_charcoal": 1, "water_bucket": 1}, "summary": "Overworld Potion (6m): Calms weaker wild encounters while exploring! • 64 G"},
+	{"id": "alchemy_ward_vial",       "name": "Spirit Ward Vial",       "category": "combat", "min_level": 30, "xp": 116, "ingredients": {"golden_lavender": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 RES stage to your active Wildkin (non-stacking) • 68 G"},
+	{"id": "alchemy_fleetfoot_vial",  "name": "Fleetfoot Gale Vial",    "category": "combat", "min_level": 36, "xp": 134, "ingredients": {"golden_lavender": 1, "wildflower_honey": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 SPD stage to your active Wildkin (non-stacking) • 78 G"},
+	{"id": "alchemy_tracker_draught", "name": "Hunter's Tracker Brew",  "category": "utility","min_level": 38, "xp": 146, "ingredients": {"rabbit_pelt": 1, "golden_lavender": 1, "water_bucket": 1}, "summary": "Overworld Potion (10m): +10% Rare Wildlife & Trophy Drop Odds! • 92 G"},
+	{"id": "alchemy_panacea_draught", "name": "Solara Panacea Draught", "category": "remedy", "min_level": 42, "xp": 168, "ingredients": {"golden_lavender": 1, "blossom_peach": 1, "seasoned_charcoal": 1, "water_bucket": 1}, "summary": "Master Remedy: Cures ANY status ailment & restores +40 HP • 110 G"},
+	{"id": "alchemy_lure_elixir",     "name": "Aether Lure Elixir",     "category": "utility","min_level": 48, "xp": 195, "ingredients": {"uncut_sunquartz": 1, "golden_lavender": 1, "seasoned_charcoal": 1, "water_bucket": 1}, "summary": "Overworld Potion (8m): Draws rarer & higher-tier Wildkin encounters! • 145 G"},
+	{"id": "alchemy_titan_draught",   "name": "Titan's Guard Draught",  "category": "combat", "min_level": 54, "xp": 228, "ingredients": {"twilight_glowcap": 1, "stag_antlers": 1, "water_bucket": 1}, "summary": "Elite Battle Tonic: Grants +1 ATK & +1 DEF stage simultaneously! • 175 G"},
+	{"id": "alchemy_revival_draught", "name": "Solara Revival Draught", "category": "revive", "min_level": 60, "xp": 265, "ingredients": {"twilight_glowcap": 1, "pristine_wolf_fang": 1, "water_bucket": 1}, "summary": "Revival Potion: Revives a fainted Wildkin to 50% HP in or out of battle! • 220 G"},
+	{"id": "alchemy_arcane_elixir",   "name": "Arcane Resonance Elixir","category": "combat", "min_level": 68, "xp": 310, "ingredients": {"uncut_sapphire": 1, "twilight_glowcap": 1, "water_bucket": 1}, "summary": "Elite Battle Tonic: Grants +1 SPI & +1 RES stage simultaneously! • 260 G"},
+	{"id": "alchemy_phoenix_elixir",  "name": "Phoenix Solara Elixir",  "category": "revive", "min_level": 85, "xp": 460, "ingredients": {"aetherbloom_petal": 1, "uncut_amethyst": 1, "grizzly_claw": 1, "water_bucket": 1}, "summary": "Apex Revival Potion: Revives a fainted Wildkin to 100% HP & clears all status! • 480 G"},
+]
+
+# ==============================================================================
+# TOWNSFOLK & ROUTE NPC TRAINER CHALLENGERS -> FAVOR QUESTS -> 24H REMATCHES!
+# ==============================================================================
+const TRAINER_REMATCH_COOLDOWN_S: float = 86400.0 # 24 real-world hours
+const TRAINER_CHALLENGER_DB: Dictionary = {
+	"farmhand_milo": {
+		"id": "farmhand_milo", "name": "Farmhand Milo", "zone": "sunmeadow_village",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-farmhand-milo.png",
+		"base_level": 2, "base_gold": 38,
+		"team": ["pipmouse", "peepchick"],
+		"challenge_lines": [
+			"Hey %s! I've been training my barn-yard Wildkin between chores — want a friendly battle?",
+		],
+		"favors": [
+			{"type": "item", "item_id": "cooked_hearth_bread", "qty": 1, "title": "Milo's Warm Loaf", "prompt": "Whoa, your Wildkin packs a real punch! Say, hauling hay has me starving — if you bake me a warm Golden Hearth Bread, I've got Gold and a Bond Shard with your name on it!", "turnin": "Still piping warm! You're a lifesaver, %s — take this Gold and Bond Shard, and let's rematch tomorrow once my team catches up!"},
+			{"type": "item", "item_id": "cooked_farmhouse_omelet", "qty": 1, "title": "Milo's Barn Breakfast", "prompt": "You beat us again! Tell you what — cook me up a Farmhouse Herb Omelet and I'll trade you a fresh Bond Shard and Gold!", "turnin": "Best omelet in Sunmeadow! Here's your reward, %s — my team will be even stronger tomorrow!"},
+			{"type": "wildkin", "species_id": "peepchick", "title": "Milo's Barn Helper", "prompt": "My cousin wants a cheerful Peepchick to help around his coop, and I haven't had luck bonding one. Bring me a bonded Peepchick and I'll reward you well!", "turnin": "Look at that lively little Peepchick! Take this Gold and Bond Shard, %s — I'll be ready for our next duel in a day!"},
+		],
+	},
+	"forager_tobias": {
+		"id": "forager_tobias", "name": "Forager Tobias", "zone": "sunmeadow_village",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-forager-tobias.png",
+		"base_level": 3, "base_gold": 44,
+		"team": ["twigsprout", "fluffseed"],
+		"challenge_lines": [
+			"Fancy testing your Wildkin against a seasoned woodland forager, %s? Let's have a quick battle!",
+		],
+		"favors": [
+			{"type": "wildkin", "species_id": "cottontuft", "title": "Tobias's Elusive Cottontuft", "prompt": "Well fought, %s! I've been trying all week to bond with a Cottontuft in the tall grass, but they keep bolting on me. If you bond with one and bring it to me, I'll gladly part with Gold and a Bond Shard!", "turnin": "You actually bonded with a Cottontuft! I'll take great care of it — here's your Gold and Bond Shard, %s. Give me a day to train and let's go again!"},
+			{"type": "item", "item_id": "cooked_sunberry_jam", "qty": 1, "title": "Tobias's Trail Jam", "prompt": "Your team keeps getting sharper! Whip me up a jar of Sunberry Campfire Jam for my foraging pack and I'll pay you in Gold and a Bond Shard.", "turnin": "Sweet as summer sun! Take this Gold and Bond Shard, %s — see you tomorrow for a rematch!"},
+			{"type": "item", "item_id": "cooked_sunapple_pie", "qty": 1, "title": "Tobias's Orchard Pie", "prompt": "Another clean victory! Bring me a Warm Sunapple Pie for the trail and I'll hand over a Bond Shard and Gold.", "turnin": "Nothing beats warm sunapple pie! Here's your reward, %s!"},
+		],
+	},
+	"scout_lena": {
+		"id": "scout_lena", "name": "Scout Lena", "zone": "sunmeadow_village",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-scout-lena.png",
+		"base_level": 3, "base_gold": 48,
+		"team": ["ringkit", "peepchick"],
+		"challenge_lines": [
+			"Keeping sharp between patrols, %s! Care for a quick Wildkin battle right here in Sunmeadow?",
+		],
+		"favors": [
+			{"type": "item", "item_id": "cooked_minnow_skewer", "qty": 1, "title": "Lena's Patrol Rations", "prompt": "Sharp instincts, %s! I'm heading back on watch soon — cook me a Pan-Seared Minnow Skewer and I'll reward you with Gold and a Bond Shard.", "turnin": "Crisp and hot — just what a scout needs! Here's your Gold and Bond Shard, %s. I'll train hard for our rematch tomorrow!"},
+			{"type": "wildkin", "species_id": "ringkit", "title": "Lena's Scout Partner", "prompt": "You outmaneuvered us again! I'm training a second patrol scout who needs a keen-eyed Ringkit. Bond with one and bring it to me for Gold and a Bond Shard!", "turnin": "Sharp ears and bright eyes — a born scout! Thanks, %s, here's your reward!"},
+			{"type": "item", "item_id": "cooked_roast_rabbit", "qty": 1, "title": "Lena's Campfire Supper", "prompt": "Impressive form! Bring me a Campfire Roast Rabbit before my night watch and I'll trade you a Bond Shard and Gold.", "turnin": "Hearty and well-seasoned! Take this Gold and Bond Shard, %s!"},
+		],
+	},
+	"pond_angler_silas": {
+		"id": "pond_angler_silas", "name": "Pond Angler Silas", "zone": "route1_timberland",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-angler-barnaby.png",
+		"base_level": 4, "base_gold": 56,
+		"team": ["puddletad", "dewsnail"],
+		"challenge_lines": [
+			"Quiet morning by the pond, %s — care to stretch our Wildkin's legs with a friendly lakeside battle?",
+		],
+		"favors": [
+			{"type": "fish_size", "species_id": "brook_perch", "min_weight_lb": 0.75, "title": "Silas's Big Pond Perch", "prompt": "Fine battling! Listen, I've been casting since sunrise and only landing tiny nibblers. Catch me a Brook Perch weighing at least 0.75 lb and I'll pay you in Gold and a Bond Shard!", "turnin": "Now THAT is a proper Brook Perch! Take this Gold and Bond Shard, %s — give my water team a day to train and come back for a rematch!"},
+			{"type": "item", "item_id": "cooked_herb_perch", "qty": 1, "title": "Silas's Lakeside Lunch", "prompt": "You bested my pond crew again! Cook me an Herb-Crusted Perch and I'll trade you Gold and a Bond Shard.", "turnin": "Smells incredible! Here's your Gold and Bond Shard, %s!"},
+			{"type": "fish_size", "species_id": "largemouth_bass", "min_weight_lb": 2.8, "title": "Silas's Trophy Pond Bass", "prompt": "Your team's growing tough! Land me a Largemouth Bass of at least 2.8 lb and I'll hand over a rich pouch of Gold and a Bond Shard!", "turnin": "What a lunker! You've earned every coin and this Bond Shard, %s!"},
+		],
+	},
+	"camp_scout_kestrel": {
+		"id": "camp_scout_kestrel", "name": "Scout Kestrel", "zone": "route1_timberland",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-camp-kestrel.png",
+		"base_level": 4, "base_gold": 58,
+		"team": ["sootpip", "buzznib"],
+		"challenge_lines": [
+			"Timberland keeps your reflexes sharp, %s! How about a proper trail battle right here by camp?",
+		],
+		"favors": [
+			{"type": "wildkin", "species_id": "pipmouse", "title": "Kestrel's Camp Forager", "prompt": "Solid battle, %s! We've been wanting a nimble Pipmouse to help sniff out hidden trail mushrooms, but they're quick. Bond with a Pipmouse and bring it here for Gold and a Bond Shard!", "turnin": "A lively Pipmouse — it'll fit right in at camp! Take this Gold and Bond Shard, %s, and come back tomorrow to test my stronger squad!"},
+			{"type": "item", "item_id": "cooked_roast_rabbit", "qty": 1, "title": "Kestrel's Camp Roast", "prompt": "You took us down again! Bring me a Campfire Roast Rabbit for the camp crew and I'll reward you with Gold and a Bond Shard.", "turnin": "Roasted to perfection! Here's your Gold and Bond Shard, %s!"},
+			{"type": "wildkin", "species_id": "buzznib", "title": "Kestrel's Timber Scout", "prompt": "You're getting seriously strong! Bond with a Buzznib from the woodland grass and bring it to camp for Gold and a Bond Shard.", "turnin": "Feisty little Buzznib! Take your reward, %s — see you in a day!"},
+		],
+	},
+	"river_angler_hal": {
+		"id": "river_angler_hal", "name": "River Angler Hal", "zone": "route2_willowmist",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-angler-hal.png",
+		"base_level": 4, "base_gold": 62,
+		"team": ["puddletad", "dewsnail"],
+		"challenge_lines": [
+			"Waiting on the river current to turn, %s — got time for a quick Wildkin battle along Willowmist bank?",
+		],
+		"favors": [
+			{"type": "fish_size", "species_id": "silver_trout", "min_weight_lb": 2.0, "title": "Hal's Heavy River Trout", "prompt": "Ha! Clean win, %s! Say, I've been fishing this bend all day and haven't pulled a decent trout. Catch me a Silver Trout weighing at least 2.0 lb and I'll give you Gold and a Bond Shard!", "turnin": "Well I'll be — look at the heft on that Silver Trout! You've got real angler's luck, %s. Take this Gold and Bond Shard, and rematch me tomorrow!"},
+			{"type": "fish_size", "species_id": "brook_perch", "min_weight_lb": 0.90, "title": "Hal's Plump Willow Perch", "prompt": "Beat my river crew again! Reel in a Brook Perch at least 0.90 lb from these waters and I'll pay you Gold and a Bond Shard.", "turnin": "That's a prime Willowmist Perch! Here's your Gold and Bond Shard, %s!"},
+			{"type": "item", "item_id": "cooked_roast_trout", "qty": 1, "title": "Hal's Riverbank Supper", "prompt": "Your team's tough as driftwood! Cook me a Hearth-Roasted Trout and I'll trade you Gold and a Bond Shard.", "turnin": "Warm and flaky — hits the spot! Take your reward, %s!"},
+		],
+	},
+	"river_scout_lena": {
+		"id": "river_scout_lena", "name": "River Scout Lena", "zone": "route2_willowmist",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-scout-lena.png",
+		"base_level": 5, "base_gold": 64,
+		"team": ["twigsprout", "puddletad"],
+		"challenge_lines": [
+			"The Willowmist air is great for training, %s! Ready for a Wildkin battle?",
+		],
+		"favors": [
+			{"type": "wildkin", "species_id": "puddletad", "title": "River Scout's Water Ally", "prompt": "Well played, %s! I've been trying to bond with a second Puddletad near the reeds to help check the bridge footings, with no luck. Bring me a bonded Puddletad and I'll reward you with Gold and a Bond Shard!", "turnin": "What a bright little Puddletad! Here's your Gold and Bond Shard, %s — I'll be training hard for our rematch tomorrow!"},
+			{"type": "item", "item_id": "cooked_sunberry_cider", "qty": 1, "title": "Warm Cider by the River", "prompt": "Strong win! This river mist gets chilly — brew me a Warm Sunberry Cider and I'll reward you with Gold and a Bond Shard.", "turnin": "Warms you right to your boots! Take this Gold and Bond Shard, %s!"},
+			{"type": "wildkin", "species_id": "dewsnail", "title": "Riverbank Dewsnail", "prompt": "You're unstoppable! Bond with a Dewsnail along the damp grass and bring it to me for Gold and a Bond Shard.", "turnin": "Gentle little Dewsnail — thank you, %s! Here's your reward!"},
+		],
+	},
+	"forester_leo": {
+		"id": "forester_leo", "name": "Forester Leo", "zone": "route3_amberleaf",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-apprentice-leo.png",
+		"base_level": 5, "base_gold": 68,
+		"team": ["sootpip", "twigsprout"],
+		"challenge_lines": [
+			"Taking a breather at Woodcutter's Rest, %s! Care for a lively foothills battle?",
+		],
+		"favors": [
+			{"type": "item", "item_id": "cooked_herb_perch", "qty": 1, "title": "Leo's Foothills Meal", "prompt": "Whoa, your Wildkin didn't hold back! Hauling birch up these foothills works up an appetite — cook me an Herb-Crusted Perch and I'll trade you Gold and a Bond Shard!", "turnin": "Best trail meal I've had all week! Take this Gold and Bond Shard, %s — my team will be stronger when we duel tomorrow!"},
+			{"type": "wildkin", "species_id": "sootpip", "title": "Leo's Foothill Emberkin", "prompt": "Beat us fair and square! I've been trying to bond with a Sootpip to help warm our timber camp, but they're too quick. Bring me a bonded Sootpip for Gold and a Bond Shard!", "turnin": "Look at those bright little sparks! Thanks, %s — here's your Gold and Bond Shard!"},
+			{"type": "item", "item_id": "cooked_venison_roast", "qty": 1, "title": "Leo's Venison Feast", "prompt": "Your squad is seriously formidable! Cook me an Herb-Crusted Venison for camp and I'll hand over Gold and a Bond Shard.", "turnin": "Now that's a true woodsman's supper! Take your reward, %s!"},
+		],
+	},
+}
 
 const ITEMS_DB: Dictionary = {
 	# 5 Progressive Pure Bond Crystal Tiers (Basic -> Fine -> Radiant -> Sovereign -> Solara Apex!)
@@ -2810,7 +2979,7 @@ const ITEMS_DB: Dictionary = {
 	"farm_eggs": {"name": "Sunmeadow Farm Eggs", "desc": "Speckled free-range eggs gathered fresh from the barn yard hens. Used in omelets, pancakes, tarts, custards & pies!", "price": 8, "sell": 3, "kind": "ingredient"},
 	"farmstead_cream": {"name": "Thick Barn Cream", "desc": "Velvety cream skimmed fresh off Martha's morning milk churn. Used in silky custards and luxury Starberry Blossom Tarts!", "price": 16, "sell": 6, "kind": "ingredient"},
 	"aged_cheddar": {"name": "Sunmeadow Cheddar Wheel", "desc": "Tangy golden farmhouse cheese aged in the barn loft. Elevates creamy fish chowders and hearty venison pies!", "price": 22, "sell": 9, "kind": "ingredient"},
-	"cooked_farmhouse_omelet": {"name": "Farmhouse Herb Omelet", "desc": "Holdable Snack or Turn Use: Fluffy herb omelet restoring 40 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 34, "sell": 26, "kind": "food", "cooked_food": true, "holdable": true, "heal": 40},
+	"cooked_farmhouse_omelet": {"name": "Farmhouse Herb Omelet", "desc": "Holdable Snack or Turn Use: Fluffy herb omelet restoring 40 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 36, "sell": 28, "kind": "food", "cooked_food": true, "holdable": true, "heal": 40},
 	"cooked_sunberry_pancakes": {"name": "Sunberry Honey Pancakes", "desc": "Turn Meal: Restores 60 HP to any Wildkin + Grants +10% Woodcutting & Harvest Speed (5m).", "price": 56, "sell": 42, "kind": "food", "cooked_food": true, "heal": 60, "buff_type": "wc_harvest", "buff_val": 0.10, "buff_dur_s": 300.0, "buff_label": "+10% WC & Harvest Speed"},
 	"cooked_cheddar_chowder": {"name": "Creamy River Perch Chowder", "desc": "Turn Meal: Restores 72 HP to any Wildkin + Grants +10% Fishing Bite & Trophy (5m).", "price": 66, "sell": 50, "kind": "food", "cooked_food": true, "heal": 72, "buff_type": "fishing", "buff_val": 0.10, "buff_dur_s": 300.0, "buff_label": "+10% Fishing Bite & Trophy"},
 	"cooked_cream_custard": {"name": "Peach Blossom Cream Custard", "desc": "Holdable Snack or Turn Use: Silky peach cream custard restoring 105 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 100, "sell": 76, "kind": "food", "cooked_food": true, "holdable": true, "heal": 105},
@@ -2836,8 +3005,8 @@ const ITEMS_DB: Dictionary = {
 	# Quest & 20 Progressive Fishing Rods (Lv. 1 -> Lv. 95, major driver of higher-level fish & Trophy odds!)
 	"brass_reel": {"name": "Heirloom Brass Reel", "desc": "Angler Barnaby's lost brass fishing reel. Return it to him by the West Riverbank!", "price": 0, "sell": 0, "kind": "quest"},
 	"garrick_birch_bundle": {"name": "Seasoned Birch Bundle", "desc": "Dry, split birch firewood gathered from Old Garrick's woodshed. Bring it inside to stoke his hearth!", "price": 0, "sell": 0, "kind": "quest"},
-	"parents_letter": {"name": "Mom & Dad's Sealed Letter", "desc": "A folded handwritten wax-sealed letter left in your study desk drawer by your parents. Click Read to open.", "price": 0, "sell": 0, "kind": "quest", "book_id": "parents_letter"},
-	"heirloom_bond_crystal": {"name": "Heirloom Wayfarer Crystal", "desc": "Your parents' luminous rite-of-passage Bond Crystal, entrusted to you for your 18th year. Resonates with wild Wildkin to forge a bond!", "price": 0, "sell": 0, "kind": "quest"},
+	"parents_letter": {"name": "Mom & Dad's Sealed Letter", "desc": "A folded handwritten wax-sealed letter your parents asked Clara and Harlan to keep safe until the day you earned your Bonding Rite. Click Read to open.", "price": 0, "sell": 0, "kind": "quest", "book_id": "parents_letter"},
+	"heirloom_bond_crystal": {"name": "Heirloom Wayfarer Crystal", "desc": "Your parents' luminous rite-of-passage Bond Crystal, entrusted to you for your Wayfarer Bonding Rite. Resonates with wild Wildkin to forge a bond!", "price": 0, "sell": 0, "kind": "quest"},
 	"reed_rod": {"name": "Reed Fishing Rod", "desc": "Tier 1 Rod (Lv. 1) — Starter river rod. Unlocks fishing across Solara's waters.", "price": 0, "sell": 0, "kind": "tool", "min_fishing_level": 1, "unique_tool": true},
 	"bamboo_rod": {"name": "Bamboo River Rod", "desc": "Tier 2 Rod (Lv. 5) — 1.05x cast pace, +22% higher-tier fish odds, +0.8% Trophy.", "price": 130, "sell": 58, "kind": "tool", "min_fishing_level": 5, "unique_tool": true},
 	"ashwood_rod": {"name": "Ashwood Creek Rod", "desc": "Tier 3 Rod (Lv. 10) — 1.10x cast pace, +45% higher-tier fish odds, +1.6% Trophy.", "price": 280, "sell": 126, "kind": "tool", "min_fishing_level": 10, "unique_tool": true},
@@ -2980,11 +3149,45 @@ const ITEMS_DB: Dictionary = {
 	"cooked_roast_trout":      {"name": "Hearth-Roasted Trout",        "desc": "Holdable Snack or Turn Use: Restores 68 HP to any Wildkin (auto-eats in battle at ≤50% HP).", "price": 44, "sell": 22, "kind": "food", "cooked_food": true, "holdable": true, "heal": 68},
 	"cooked_chanterelle_stew": {"name": "Woodland Chanterelle Stew",   "desc": "Turn Meal: Restores 55 HP to any chosen Wildkin + Grants +12% Fishing Bite & Trophy (5m).", "price": 84, "sell": 42, "kind": "food", "cooked_food": true, "heal": 55, "buff_type": "fishing", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% Fishing Bite & Trophy"},
 	"cooked_honey_bass":       {"name": "Honey-Glazed Bass",           "desc": "Holdable Snack or Turn Use: Restores 95 HP to any Wildkin (auto-eats in battle at ≤50% HP).", "price": 68, "sell": 34, "kind": "food", "cooked_food": true, "holdable": true, "heal": 95},
-	"cooked_silvermint_tea":   {"name": "Silvermint Focus Tea",        "desc": "Turn Drink: Restores 45 HP & +5 Move Uses to any Wildkin + Grants +12% WC & Harvest (5m).", "price": 120, "sell": 60, "kind": "food", "cooked_food": true, "heal": 45, "pp_restore": 5, "buff_type": "wc_harvest", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% WC & Harvest Speed"},
-	"cooked_golden_carp":      {"name": "Golden Carp Fillet",          "desc": "Turn Meal: Rich butter-seared carp steak restoring 125 HP to any chosen Wildkin.", "price": 100, "sell": 50, "kind": "food", "cooked_food": true, "heal": 125},
-	"cooked_lavender_elixir":  {"name": "Golden Lavender Elixir",      "desc": "Turn Drink: Restores 60 HP & +8 Move Uses to any Wildkin + Grants +15% Harvest Yield (5m).", "price": 184, "sell": 92, "kind": "food", "cooked_food": true, "heal": 60, "pp_restore": 8, "buff_type": "harvesting", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Harvest Yield & Rare"},
+	"cooked_silvermint_tea":   {"name": "Silvermint Focus Tea",        "desc": "Drink Slot: Restores 45 HP & +5 Move Uses + DRINK BUFF (5m): +12% WC & Harvest (stacks with Food!).", "price": 120, "sell": 60, "kind": "food", "cooked_food": true, "is_drink": true, "heal": 45, "pp_restore": 5, "buff_type": "wc_harvest", "buff_val": 0.12, "buff_dur_s": 300.0, "buff_label": "+12% WC & Harvest"},
+	"cooked_golden_carp":      {"name": "Golden Carp Fillet",          "desc": "Holdable Snack or Turn Use: Rich butter-seared carp fillet restoring 125 HP (auto-eats at ≤50% HP).", "price": 100, "sell": 50, "kind": "food", "cooked_food": true, "holdable": true, "heal": 125},
+	"cooked_lavender_elixir":  {"name": "Golden Lavender Cider",       "desc": "Drink Slot: Restores 60 HP & +8 Move Uses + DRINK BUFF (5m): +15% Harvest & +10% Wildkin Battle XP!", "price": 184, "sell": 92, "kind": "food", "cooked_food": true, "is_drink": true, "heal": 60, "pp_restore": 8, "buff_type": "harvest_battle", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Harvest & +10% Battle XP"},
 	"cooked_smoked_pike":      {"name": "Smoked River Pike",           "desc": "Turn Meal: Hearty wood-smoked pike fillet restoring 155 HP to any chosen Wildkin.", "price": 136, "sell": 68, "kind": "food", "cooked_food": true, "heal": 155},
-	"cooked_glowcap_broth":    {"name": "Glowcap Miner's Broth",       "desc": "Turn Drink: Restores 75 HP & +10 Move Uses to any Wildkin + Grants +15% Mining & Gems (5m).", "price": 290, "sell": 145, "kind": "food", "cooked_food": true, "heal": 75, "pp_restore": 10, "buff_type": "mining", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Mining Speed & Gems"},
+	"cooked_glowcap_broth":    {"name": "Glowcap Miner's Broth",       "desc": "Drink Slot: Restores 75 HP & +10 Move Uses + DRINK BUFF (5m): +15% Mining & Gems (stacks with Food!).", "price": 290, "sell": 145, "kind": "food", "cooked_food": true, "is_drink": true, "heal": 75, "pp_restore": 10, "buff_type": "mining", "buff_val": 0.15, "buff_dur_s": 300.0, "buff_label": "+15% Mining & Gems"},
+	"cooked_sunberry_cider":   {"name": "Warm Sunberry Cider",         "desc": "Drink Slot: Restores 30 HP & +4 Move Uses + DRINK BUFF (5m): +8% Wildkin Battle XP (stacks with Food!).", "price": 68, "sell": 34, "kind": "food", "cooked_food": true, "is_drink": true, "heal": 30, "pp_restore": 4, "buff_type": "battle_xp", "buff_val": 0.08, "buff_dur_s": 300.0, "buff_label": "+8% Wildkin Battle XP", "icon_override": "cooked_silvermint_tea"},
+	"cooked_salmon_jerky":     {"name": "Spiced Salmon Travel Jerky",  "desc": "Holdable Snack or Turn Use: Spiced trail jerky restoring 155 HP to any Wildkin (auto-eats at ≤50% HP).", "price": 176, "sell": 88, "kind": "food", "cooked_food": true, "holdable": true, "heal": 155, "icon_override": "cooked_wolf_jerky"},
+	"cooked_starberry_crisp":  {"name": "Golden Starberry Trail Crisp","desc": "Holdable Snack or Turn Use: Crisp honeyed starberry pastry restoring 215 HP (auto-eats at ≤50% HP).", "price": 330, "sell": 165, "kind": "food", "cooked_food": true, "holdable": true, "heal": 215, "icon_override": "cooked_starberry_tart"},
+	# Wildkin XP Bond Shards (Earned from Townsfolk & Route NPC Trainer Favors!)
+	"lesser_bond_shard":       {"name": "Lesser Bond Shard",           "desc": "Use on any party Wildkin to channel +150 Wildkin XP directly into their bond!", "price": 0, "sell": 40, "kind": "xp_crystal", "xp_amount": 150},
+	"radiant_bond_shard":      {"name": "Radiant Bond Shard",          "desc": "Use on any party Wildkin to channel +450 Wildkin XP directly into their bond!", "price": 0, "sell": 115, "kind": "xp_crystal", "xp_amount": 450, "icon_override": "lesser_bond_shard"},
+	"solara_bond_crystal":     {"name": "Solara Bond Crystal",         "desc": "Use on any party Wildkin to channel +1,200 Wildkin XP directly into their bond!", "price": 0, "sell": 280, "kind": "xp_crystal", "xp_amount": 1200, "icon_override": "lesser_bond_shard"},
+	# 7 Progressive Kindling Firestrikers (Lv.1 -> Lv.88, each with its own animated fire-starting style!)
+	"flint_dry_moss":          {"name": "Flint & Dry Moss",            "desc": "Tier 1 Firestriker (Kindling Lv.1) — Knapped flint & dry moss bundle. ~11.5s base ignite. Click in Bag to set active!", "price": 0,     "sell": 0, "kind": "firestriker", "min_kindling_level": 1,  "unique_tool": true},
+	"iron_strike_steel":       {"name": "Iron Strike-Steel",           "desc": "Tier 2 Firestriker (Kindling Lv.12) — Forged C-striker. ~9.2s ignite • +8% Burn Duration. Click in Bag to set active!", "price": 180,   "sell": 0, "kind": "firestriker", "min_kindling_level": 12, "unique_tool": true},
+	"brass_tinderbox":         {"name": "Brass Tinderbox",             "desc": "Tier 3 Firestriker (Kindling Lv.25) — Charcloth brass box. ~7.4s ignite • +14% Burn • Rain-resistant! Click in Bag to set active!", "price": 620,   "sell": 0, "kind": "firestriker", "min_kindling_level": 25, "unique_tool": true},
+	"spark_wheel_striker":     {"name": "Spark-Wheel Striker",         "desc": "Tier 4 Firestriker (Kindling Lv.40) — Mechanical flint wheel. ~5.6s ignite • +20% Burn • +10% Charcoal! Click in Bag to set active!", "price": 1850,  "sell": 0, "kind": "firestriker", "min_kindling_level": 40, "unique_tool": true},
+	"stormflint_igniter":      {"name": "Stormflint Igniter",          "desc": "Tier 5 Firestriker (Kindling Lv.56) — Thunderstone striker. ~4.0s ignite • Lights in Heavy Storms • +26% Burn! Click in Bag to set active!", "price": 4600,  "sell": 0, "kind": "firestriker", "min_kindling_level": 56, "unique_tool": true},
+	"emberglass_sun_lens":     {"name": "Emberglass Sun-Lens",         "desc": "Tier 6 Firestriker (Kindling Lv.72) — Focusing amber sun-lens. ~2.7s ignite • +34% Burn • +3% Cook Protect! Click in Bag to set active!", "price": 11500, "sell": 0, "kind": "firestriker", "min_kindling_level": 72, "unique_tool": true},
+	"solara_hearthstone":      {"name": "Solara Hearthstone",          "desc": "Tier 7 Master Igniter (Kindling Lv.88) — Eternal sun-ember lantern. ~1.6s ignite • +42% Burn • +2m Hearth Buff! Click in Bag to set active!", "price": 28000, "sell": 0, "kind": "firestriker", "min_kindling_level": 88, "unique_tool": true},
+	# Alchemy Field Alembic + 17 Distinct Alchemy Potions (Status Remedies, Combat Stat Tonics, Overworld Utility & Faint Revivals!)
+	"field_alembic_kit":       {"name": "Field Alembic Kit",           "desc": "Portable brass alchemy distiller gifted by Apothecary Vespera. Click in Bag to brew Alchemy potions anywhere!", "price": 0, "sell": 0, "kind": "alembic_kit", "unique_tool": true, "icon_override": "aether_ether"},
+	"alchemy_antidote_vial":   {"name": "Antidote Vial",               "desc": "Alchemy Remedy: Cures Poison / Toxic on any chosen Wildkin.", "price": 36,  "sell": 18,  "kind": "potion", "alchemy_potion": true, "cure_status": ["Poisoned", "Toxic"], "icon_override": "herb_tonic"},
+	"alchemy_cooling_salve":   {"name": "Cooling Ember Salve",         "desc": "Alchemy Remedy: Cures Scorched / Burned & restores 15 HP.", "price": 52,  "sell": 26,  "kind": "potion", "alchemy_potion": true, "cure_status": ["Scorched", "Burned"], "heal": 15, "icon_override": "super_tonic"},
+	"alchemy_brawler_tonic":   {"name": "Brawler's Tonic",             "desc": "Battle Potion: Grants +1 ATK stage to your active Wildkin for this battle.", "price": 68,  "sell": 34,  "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"atk": 1}, "icon_override": "herb_tonic"},
+	"alchemy_focus_drops":     {"name": "Clarity Focus Drops",         "desc": "Alchemy Remedy: Clears Drowsy, Stunned, or Confused immediately.", "price": 76,  "sell": 38,  "kind": "potion", "alchemy_potion": true, "cure_status": ["Drowsy", "Stunned", "Confused"], "icon_override": "aether_ether"},
+	"alchemy_aegis_draught":   {"name": "Ironbark Aegis Draught",      "desc": "Battle Potion: Grants +1 DEF stage to your active Wildkin for this battle.", "price": 88,  "sell": 44,  "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"def": 1}, "icon_override": "super_tonic"},
+	"alchemy_calm_scent":      {"name": "Calm Resonance Scent",        "desc": "Battle Utility Potion: Adds +10% Bond Crystal resonance for this battle!", "price": 104, "sell": 52,  "kind": "potion", "alchemy_potion": true, "battle_bond_bonus": 0.10, "icon_override": "aether_ether"},
+	"alchemy_aether_focus":    {"name": "Aether Focus Draught",        "desc": "Battle Potion: Grants +1 SPI stage to your active Wildkin for this battle.", "price": 116, "sell": 58,  "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"spi": 1}, "icon_override": "aether_ether"},
+	"alchemy_wayfarer_mist":   {"name": "Wayfarer's Ward Mist",        "desc": "Overworld Potion (6m): Calms weaker wild encounters so you can explore peacefully.", "price": 128, "sell": 64,  "kind": "potion", "alchemy_potion": true, "alchemy_buff": "ward_mist", "buff_val": 0.70, "buff_dur_s": 360.0, "buff_label": "Ward Mist (Calm Wilds)", "icon_override": "super_tonic"},
+	"alchemy_ward_vial":       {"name": "Spirit Ward Vial",            "desc": "Battle Potion: Grants +1 RES stage to your active Wildkin for this battle.", "price": 136, "sell": 68,  "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"res": 1}, "icon_override": "super_tonic"},
+	"alchemy_fleetfoot_vial":  {"name": "Fleetfoot Gale Vial",         "desc": "Battle Potion: Grants +1 SPD stage to your active Wildkin for this battle.", "price": 156, "sell": 78,  "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"spd": 1}, "icon_override": "herb_tonic"},
+	"alchemy_tracker_draught": {"name": "Hunter's Tracker Brew",       "desc": "Overworld Potion (10m): +10% Rare Wildlife & Trophy Drop Odds!", "price": 184, "sell": 92,  "kind": "potion", "alchemy_potion": true, "alchemy_buff": "tracker_odds", "buff_val": 0.10, "buff_dur_s": 600.0, "buff_label": "+10% Rare Wildlife & Trophies", "icon_override": "solara_elixir"},
+	"alchemy_panacea_draught": {"name": "Solara Panacea Draught",      "desc": "Master Remedy: Cures ANY status ailment & restores +40 HP to any Wildkin.", "price": 220, "sell": 110, "kind": "potion", "alchemy_potion": true, "cure_all_status": true, "heal": 40, "icon_override": "solara_elixir"},
+	"alchemy_lure_elixir":     {"name": "Aether Lure Elixir",          "desc": "Overworld Potion (8m): Draws rarer & higher-tier Wildkin encounters!", "price": 290, "sell": 145, "kind": "potion", "alchemy_potion": true, "alchemy_buff": "lure_rare", "buff_val": 0.35, "buff_dur_s": 480.0, "buff_label": "Aether Lure (Rare Wildkin)", "icon_override": "aether_ether"},
+	"alchemy_titan_draught":   {"name": "Titan's Guard Draught",       "desc": "Elite Battle Potion: Grants +1 ATK & +1 DEF stage simultaneously!", "price": 350, "sell": 175, "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"atk": 1, "def": 1}, "icon_override": "solara_elixir"},
+	"alchemy_revival_draught": {"name": "Solara Revival Draught",      "desc": "Revival Potion: Revives a fainted Wildkin to 50% HP in or out of battle!", "price": 440, "sell": 220, "kind": "potion", "alchemy_potion": true, "revive_pct": 0.50, "icon_override": "solara_elixir"},
+	"alchemy_arcane_elixir":   {"name": "Arcane Resonance Elixir",     "desc": "Elite Battle Potion: Grants +1 SPI & +1 RES stage simultaneously!", "price": 520, "sell": 260, "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"spi": 1, "res": 1}, "icon_override": "aether_ether"},
+	"alchemy_phoenix_elixir":  {"name": "Phoenix Solara Elixir",       "desc": "Apex Revival Potion: Revives a fainted Wildkin to 100% HP & clears all status!", "price": 960, "sell": 480, "kind": "potion", "alchemy_potion": true, "revive_pct": 1.00, "cure_all_status": true, "icon_override": "solara_elixir"},
 	"cooked_catfish_platter":  {"name": "Blackened Catfish Platter",   "desc": "Turn Meal: Cast-iron spiced river catfish restoring 195 HP to any chosen Wildkin.", "price": 192, "sell": 96, "kind": "food", "cooked_food": true, "heal": 195},
 	"cooked_starberry_tart":   {"name": "Starberry Blossom Tart",      "desc": "Turn Meal: Full Heal on any chosen Wildkin + Grants +12% Gathering XP across all skills (6m)!", "price": 380, "sell": 190, "kind": "food", "cooked_food": true, "heal": 999, "buff_type": "all_xp", "buff_val": 0.12, "buff_dur_s": 360.0, "buff_label": "+12% All Gathering XP"},
 	"cooked_cedar_salmon":     {"name": "Cedar-Planked Salmon",        "desc": "Turn Meal: Smoky cedar-roasted crimson salmon restoring 240 HP to any chosen Wildkin.", "price": 260, "sell": 130, "kind": "food", "cooked_food": true, "heal": 240},
@@ -3115,10 +3318,15 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"cooking": {"name": "Cooking", "level": 1, "xp": 0, "unlocked": false},
 		"kindling": {"name": "Kindling", "level": 1, "xp": 0, "unlocked": false},
 		"hunting": {"name": "Hunting", "level": 1, "xp": 0, "unlocked": false},
+		"alchemy": {"name": "Alchemy", "level": 1, "xp": 0, "unlocked": false},
 	}
 	active_food_buff.clear()
+	active_drink_buff.clear()
+	active_alchemy_buff.clear()
 	active_hearth_buff.clear()
 	active_smoke_buff.clear()
+	active_firestriker_id = ""
+	trainer_challengers.clear()
 	active_arrow_id = ""
 	active_traps.clear()
 	hunting_records.clear()
@@ -3179,7 +3387,9 @@ func calc_wildkin_battle_xp(enemy_species_id: String, enemy_level: int, is_train
 	var sp: Dictionary = SPECIES_DB.get(enemy_species_id, SPECIES_DB["pipmouse"])
 	var base_exp := float(sp.get("base_exp", 40))
 	var mult := 1.55 if is_trainer else 1.0
-	return maxi(6, int(round(((base_exp * float(maxi(1, enemy_level))) / 4.0) * mult)))
+	# Apply Kindling Hearth Warmth (+6% Pine / +8% Aetherwood) & Drink Buff (+8% Sunberry Cider / +10% Lavender Cider)!
+	var bonus_mult := 1.0 + get_hearth_buff_bonus("battle_xp") + get_drink_buff_bonus("battle_xp")
+	return maxi(6, int(round(((base_exp * float(maxi(1, enemy_level))) / 4.0) * mult * bonus_mult)))
 
 func calc_battle_gold_reward(enemy_level: int, is_trainer: bool = false, explicit_trainer_gold: int = 0) -> int:
 	if is_trainer and explicit_trainer_gold > 0:
@@ -3730,7 +3940,7 @@ func add_skill_xp(skill_id: String, amount: int, item_id: String = "", item_qty:
 	# Strict progression rule: NEVER award XP or auto-unlock a skill until its mentor quest unlocks it!
 	if not bool(sk.get("unlocked", false)):
 		return
-	var xp_mult := 1.0 + get_food_buff_bonus("all_xp")
+	var xp_mult := 1.0 + get_food_buff_bonus("all_xp") + get_hearth_buff_bonus("skill_xp")
 	var eff_amount := maxi(1, int(round(float(amount) * xp_mult)))
 	sk["xp"] = int(sk["xp"]) + eff_amount
 	var cur_lvl: int = int(sk["level"])
@@ -4477,16 +4687,7 @@ func get_quest_journal_data() -> Dictionary:
 			"objective": wc_obj,
 			"giver": "Old Garrick",
 		})
-	else:
-		active_list.append({
-			"title": "Old Garrick's Hearth (Available)",
-			"region": "Willowmist Riverway (North Trail)",
-			"category": "Skill Unlock",
-			"objective": "Visit Old Garrick in his timber cabin up the north trail of Willowmist Riverway to learn Woodcutting.",
-			"giver": "Old Garrick",
-		})
 
-	# 2b. Skill Unlock Quest — Huntsman Dain's Trial (Hunting, Whispering Timberland NE Hunters' Camp)
 	# 2a-bis. Village Side Quest — Miller Pip's "The Jammed Millstone" (Unlocks Free Timed Windmill Milling!)
 	var pip_stg := int(flags.get("pip_mill_stage", 0))
 	if pip_stg >= 4:
@@ -4500,7 +4701,7 @@ func get_quest_journal_data() -> Dictionary:
 		var pip_obj := ""
 		match pip_stg:
 			1: pip_obj = "Ask Carpenter Rowan outside his Timber Shed (SE Sunmeadow, west of the Windmill) for a replacement Seasoned Oak Mill Pin."
-			2: pip_obj = "Walk to the Sunmeadow Windmill on the southeast bluff and fit the Seasoned Oak Mill Pin into the jammed hopper door."
+			2: pip_obj = "Enter the Sunmeadow Windmill on the southeast bluff and fit the Seasoned Oak Mill Pin into the jammed Stone Gristmill."
 			3: pip_obj = "Return to Miller Pip inside Miller Pip's Cottage across the river to report the repaired Windmill and claim your reward!"
 		active_list.append({
 			"title": "The Jammed Millstone",
@@ -4509,15 +4710,8 @@ func get_quest_journal_data() -> Dictionary:
 			"objective": pip_obj,
 			"giver": "Miller Pip",
 		})
-	else:
-		active_list.append({
-			"title": "The Jammed Millstone (Available)",
-			"region": "Sunmeadow Village",
-			"category": "Side Quest",
-			"objective": "Visit Miller Pip inside Miller Pip's Cottage to help repair the jammed Sunmeadow Windmill.",
-			"giver": "Miller Pip",
-		})
 
+	# 2b. Skill Unlock Quest — Huntsman Dain's Trial (Hunting, Whispering Timberland NE Hunters' Camp)
 	var hu_stg := int(flags.get("dain_hunt_stage", 0))
 	if hu_stg >= 3:
 		completed_list.append({
@@ -4536,14 +4730,6 @@ func get_quest_journal_data() -> Dictionary:
 			"region": "Whispering Timberland (NE Hunters' Camp)",
 			"category": "Skill Unlock",
 			"objective": hu_obj,
-			"giver": "Huntsman Dain",
-		})
-	else:
-		active_list.append({
-			"title": "Huntsman Dain's Trial (Available)",
-			"region": "Whispering Timberland (NE Hunters' Camp)",
-			"category": "Skill Unlock",
-			"objective": "Visit Huntsman Dain at the NE Hunters' Camp in Whispering Timberland to learn Hunting.",
 			"giver": "Huntsman Dain",
 		})
 
@@ -4566,14 +4752,6 @@ func get_quest_journal_data() -> Dictionary:
 			"objective": fv_obj,
 			"giver": "Herbalist Fern",
 		})
-	else:
-		active_list.append({
-			"title": "Herbalist Fern's Forager Trial (Available)",
-			"region": "Sunmeadow Village (East Cottage)",
-			"category": "Skill Unlock",
-			"objective": "Visit Herbalist Fern inside Herbalist Fern's Cottage in Sunmeadow Village to learn Harvesting.",
-			"giver": "Herbalist Fern",
-		})
 
 	# 2d. Skill Unlock Quest — Grandma Maren's Hearth Trial (Cooking, Sunmeadow Village)
 	var mc_stg := int(flags.get("maren_cook_stage", 0))
@@ -4592,14 +4770,6 @@ func get_quest_journal_data() -> Dictionary:
 			"region": "Sunmeadow Village (West Hearth Kitchen)",
 			"category": "Skill Unlock",
 			"objective": mc_obj,
-			"giver": "Grandma Maren",
-		})
-	else:
-		active_list.append({
-			"title": "Grandma Maren's Hearth Trial (Available)",
-			"region": "Sunmeadow Village (West Hearth Kitchen)",
-			"category": "Skill Unlock",
-			"objective": "Visit Grandma Maren inside Grandma Maren's Hearth Kitchen in Sunmeadow Village to learn Cooking.",
 			"giver": "Grandma Maren",
 		})
 
@@ -4732,6 +4902,73 @@ func get_quest_journal_data() -> Dictionary:
 		"cooldown_s": int(mds["cooldown_s"]),
 	})
 
+	# Skill Unlock Quest — Emberkeeper Torin's First Flame (Kindling, Amberleaf Foothills)
+	var torin_stg := int(flags.get("torin_kindling_stage", 0))
+	if torin_stg >= 3:
+		completed_list.append({
+			"title": "Emberkeeper Torin's First Flame",
+			"region": "Amberleaf Foothills (East)",
+			"category": "Skill Unlock",
+			"summary": "Struck your first campfire with Flint & Dry Moss beside Emberkeeper Torin and unlocked the Kindling skill.",
+		})
+	elif torin_stg > 0:
+		active_list.append({
+			"title": "Emberkeeper Torin's First Flame",
+			"region": "Amberleaf Foothills (East)",
+			"category": "Skill Unlock",
+			"objective": "Return to Emberkeeper Torin at his Amberleaf Foothills campfire to claim your Kindling mastery!" if torin_stg >= 2 else "Use Birch Logs from your Bag to light a fresh campfire beside Emberkeeper Torin in Amberleaf Foothills.",
+			"giver": "Emberkeeper Torin",
+		})
+
+	# Skill Unlock Quest — Apothecary Vespera's First Draught (Alchemy, Amberleaf Foothills Cabin)
+	var vesp_stg := int(flags.get("vespera_alchemy_stage", 0))
+	if vesp_stg >= 3:
+		completed_list.append({
+			"title": "Apothecary Vespera's First Draught",
+			"region": "Amberleaf Foothills (NE Cabin)",
+			"category": "Skill Unlock",
+			"summary": "Brewed your first Antidote Vial at Apothecary Vespera's brass Alembic, earned the Field Alembic Kit, and unlocked Alchemy.",
+		})
+	elif vesp_stg > 0:
+		active_list.append({
+			"title": "Apothecary Vespera's First Draught",
+			"region": "Amberleaf Foothills (NE Cabin)",
+			"category": "Skill Unlock",
+			"objective": "Return to Apothecary Vespera with your freshly brewed Antidote Vial!" if vesp_stg >= 2 else "Use the gleaming brass Alembic Workbench inside Apothecary Vespera's Cabin to brew 1 Antidote Vial.",
+			"giver": "Apothecary Vespera",
+		})
+
+	# Active Townsfolk & Route NPC Trainer Favor Quests!
+	for cid in TRAINER_CHALLENGER_DB.keys():
+		var crec: Dictionary = trainer_challengers.get(cid, {})
+		if str(crec.get("favor_state", "none")) == "active":
+			var cfg: Dictionary = TRAINER_CHALLENGER_DB[cid]
+			var fav := get_challenger_active_favor(cid)
+			var fobj := ""
+			var ft := str(fav.get("type", ""))
+			if ft == "item":
+				var inm := str(ITEMS_DB.get(str(fav.get("item_id", "")), {}).get("name", "Dish"))
+				fobj = "Bring %dx %s to %s for Gold & a Wildkin XP Bond Shard." % [int(fav.get("qty", 1)), inm, str(cfg["name"])]
+			elif ft == "wildkin":
+				var spnm := str(SPECIES_DB.get(str(fav.get("species_id", "")), {}).get("name", "Wildkin"))
+				fobj = "Bond with a spare %s and bring it to %s for Gold & a Wildkin XP Bond Shard." % [spnm, str(cfg["name"])]
+			elif ft == "fish_size":
+				var fnm := str(FISH_SPECIES_DB.get(str(fav.get("species_id", "")), {}).get("name", "Fish"))
+				fobj = "Catch a %s weighing at least %.2f lb and bring it to %s for Gold & a Wildkin XP Bond Shard." % [fnm, float(fav.get("min_weight_lb", 1.0)), str(cfg["name"])]
+			var zlabels := {
+				"sunmeadow_village": "Sunmeadow Village",
+				"route1_timberland": "Whispering Timberland (North)",
+				"route2_willowmist": "Willowmist Riverway (West)",
+				"route3_amberleaf": "Amberleaf Foothills (East)",
+			}
+			active_list.append({
+				"title": str(fav.get("title", "%s's Favor" % str(cfg["name"]))),
+				"region": str(zlabels.get(str(cfg.get("zone", "sunmeadow_village")), "Solara")),
+				"category": "Trainer Favor",
+				"objective": fobj,
+				"giver": str(cfg["name"]),
+			})
+
 	return {
 		"active": active_list,
 		"dailies": daily_list,
@@ -4740,11 +4977,20 @@ func get_quest_journal_data() -> Dictionary:
 
 var _quest_marker_tex_cache: Dictionary = {}
 
-func get_quest_marker_texture(marker_kind: String) -> ImageTexture:
+func get_quest_marker_texture(marker_kind: String) -> Texture2D:
 	if marker_kind.is_empty():
 		return null
+	if marker_kind == "!":
+		marker_kind = "gold_exclaim"
+	elif marker_kind == "?":
+		marker_kind = "gold_question"
 	if _quest_marker_tex_cache.has(marker_kind):
 		return _quest_marker_tex_cache[marker_kind]
+	if marker_kind == "battle":
+		var btex := load_crisp_tex("res://assets/sprites/ui-trainer-battle-crest.png")
+		if btex != null:
+			_quest_marker_tex_cache[marker_kind] = btex
+			return btex
 	var sz := 64
 	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
@@ -5010,6 +5256,24 @@ func _process(delta: float) -> void:
 			active_food_buff["remaining_s"] = rem_s
 	# Tick Kindling Hearth Warmth Buff, Herb Smoke Buff & Active Hunting Traps during live gameplay!
 	if not _zone_load_active and _active_player_node != null and is_instance_valid(_active_player_node):
+		if not active_drink_buff.is_empty():
+			var d_rem := float(active_drink_buff.get("remaining_s", 0.0)) - delta
+			if d_rem <= 0.0:
+				var d_nm := str(active_drink_buff.get("name", "Drink"))
+				active_drink_buff.clear()
+				toast_requested.emit("%s drink buff has worn off." % d_nm)
+				state_changed.emit()
+			else:
+				active_drink_buff["remaining_s"] = d_rem
+		if not active_alchemy_buff.is_empty():
+			var a_rem := float(active_alchemy_buff.get("remaining_s", 0.0)) - delta
+			if a_rem <= 0.0:
+				var a_nm := str(active_alchemy_buff.get("name", "Potion"))
+				active_alchemy_buff.clear()
+				toast_requested.emit("%s potion effect has faded." % a_nm)
+				state_changed.emit()
+			else:
+				active_alchemy_buff["remaining_s"] = a_rem
 		if not active_hearth_buff.is_empty():
 			var h_rem := float(active_hearth_buff.get("remaining_s", 0.0)) - delta
 			if h_rem <= 0.0:
@@ -6562,12 +6826,12 @@ func get_cooking_double_chance() -> float:
 func get_kindling_burn_mult() -> float:
 	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
 	var norm := clampf(float(maxi(1, k_lvl) - 1) / 98.0, 0.0, 1.0)
-	return 1.0 + norm * 0.50
+	return 1.0 + norm * 0.50 + get_firestriker_burn_bonus()
 
 func get_kindling_cook_bonus() -> float:
 	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
 	var norm := clampf(float(maxi(1, k_lvl) - 1) / 98.0, 0.0, 1.0)
-	return norm * 0.05
+	return norm * 0.05 + get_firestriker_cook_bonus()
 
 func _consume_regular_fish_for_cooking(species_id: String, qty: int) -> bool:
 	var regs := get_fish_by_species(species_id, false, true)
@@ -6638,39 +6902,88 @@ func get_active_food_buff_remaining_s() -> float:
 		return 0.0
 	return rem
 
-func get_food_buff_bonus(buff_key: String) -> float:
-	if get_active_food_buff_remaining_s() <= 0.0:
+func get_active_drink_buff_remaining_s() -> float:
+	if active_drink_buff.is_empty():
 		return 0.0
-	var btype := str(active_food_buff.get("buff_type", ""))
-	var bval := float(active_food_buff.get("buff_val", 0.0))
-	if btype == "all_gather":
-		return bval
-	if buff_key == "all_xp" and btype == "all_xp":
-		return bval
-	if buff_key == "fishing" and btype == "fishing":
-		return bval
+	var rem := float(active_drink_buff.get("remaining_s", 0.0))
+	if rem <= 0.0:
+		active_drink_buff.clear()
+		return 0.0
+	return rem
+
+func get_active_alchemy_buff_remaining_s() -> float:
+	if active_alchemy_buff.is_empty():
+		return 0.0
+	var rem := float(active_alchemy_buff.get("remaining_s", 0.0))
+	if rem <= 0.0:
+		active_alchemy_buff.clear()
+		return 0.0
+	return rem
+
+func get_drink_buff_bonus(buff_key: String) -> float:
+	if get_active_drink_buff_remaining_s() <= 0.0:
+		return 0.0
+	var btype := str(active_drink_buff.get("buff_type", ""))
+	var bval := float(active_drink_buff.get("buff_val", 0.0))
+	if btype == "harvest_battle":
+		if buff_key == "harvesting": return bval
+		if buff_key == "battle_xp": return 0.10
+		return 0.0
 	if (buff_key == "woodcutting" or buff_key == "harvesting") and btype == "wc_harvest":
 		return bval
-	if buff_key == "harvesting" and btype == "harvesting":
-		return bval
-	if buff_key == "mining" and btype == "mining":
-		return bval
-	if buff_key == "hunting" and btype == "hunting":
+	if buff_key == btype:
 		return bval
 	return 0.0
+
+func get_alchemy_buff_bonus(buff_key: String) -> float:
+	if get_active_alchemy_buff_remaining_s() <= 0.0:
+		return 0.0
+	if str(active_alchemy_buff.get("buff_type", "")) == buff_key:
+		return float(active_alchemy_buff.get("buff_val", 0.0))
+	return 0.0
+
+func has_ward_mist_active() -> bool:
+	return get_alchemy_buff_bonus("ward_mist") > 0.0
+
+func has_lure_elixir_active() -> bool:
+	return get_alchemy_buff_bonus("lure_rare") > 0.0
+
+func get_food_buff_bonus(buff_key: String) -> float:
+	var total := 0.0
+	if get_active_food_buff_remaining_s() > 0.0:
+		var btype := str(active_food_buff.get("buff_type", ""))
+		var bval := float(active_food_buff.get("buff_val", 0.0))
+		if btype == "all_gather":
+			total += bval
+		elif buff_key == "all_xp" and btype == "all_xp":
+			total += bval
+		elif buff_key == "fishing" and btype == "fishing":
+			total += bval
+		elif (buff_key == "woodcutting" or buff_key == "harvesting") and btype == "wc_harvest":
+			total += bval
+		elif buff_key == "harvesting" and btype == "harvesting":
+			total += bval
+		elif buff_key == "mining" and btype == "mining":
+			total += bval
+		elif buff_key == "hunting" and btype == "hunting":
+			total += bval
+	# Food & Drink buffs work together! Add matching Drink bonus cleanly!
+	total += get_drink_buff_bonus(buff_key)
+	return total
 
 # ==============================================================================
 # KINDLING PILLARS 2 & 3: HEARTH WARMTH BONFIRE BUFFS & HERB SMOKE INFUSIONS
 # ==============================================================================
 func activate_hearth_warmth(fuel_id: String, heal_party: bool = true) -> Dictionary:
 	var hmeta: Dictionary = HEARTH_WARMTH_DB.get(fuel_id, HEARTH_WARMTH_DB["birch_logs"])
+	var fs_extra := float(FIRESTRIKER_DB.get(get_active_firestriker_id(), {}).get("hearth_extra_s", 0.0))
 	active_hearth_buff = {
 		"id": str(hmeta["id"]),
 		"name": str(hmeta["name"]),
 		"buff_type": str(hmeta["buff_type"]),
 		"buff_val": float(hmeta["buff_val"]),
 		"desc": str(hmeta["desc"]),
-		"remaining_s": float(hmeta["dur_s"]),
+		"remaining_s": float(hmeta["dur_s"]) + fs_extra,
 	}
 	var healed_any := false
 	if heal_party:
@@ -6842,7 +7155,7 @@ func collect_hunting_trap(trap_uid: String) -> Dictionary:
 		if randf() < clampf(float(maxi(0, hu_lvl - 25)) / 74.0 * 0.40, 0.0, 0.40):
 			frog_qty += 1
 		add_item("live_river_frog", frog_qty)
-		var gold_odds := clampf(0.08 + float(maxi(0, hu_lvl - 25)) / 74.0 * 0.10 + get_hearth_buff_bonus("rare_odds"), 0.08, 0.22)
+		var gold_odds := clampf(0.08 + float(maxi(0, hu_lvl - 25)) / 74.0 * 0.10 + get_hearth_buff_bonus("rare_odds") + get_alchemy_buff_bonus("tracker_odds"), 0.08, 0.30)
 		var got_gold := (randf() < gold_odds)
 		if got_gold:
 			add_item("golden_bullfrog", 1)
@@ -6862,7 +7175,7 @@ func collect_hunting_trap(trap_uid: String) -> Dictionary:
 	var base_pelt_id := str(pmeta.get("pelt", "rabbit_pelt"))
 	var trophy_id := str(pmeta.get("trophy", ""))
 	# Humane traps catch prey intact without arrow holes -> clean Perfected Pelt odds (pristine_bonus + Hunting level scaling, capped 75%)!
-	var trap_perf_odds := clampf(float(tr.get("pristine_bonus", 0.0)) + 0.10 + lvl_norm * 0.25 + get_hearth_buff_bonus("rare_odds"), 0.10, 0.75)
+	var trap_perf_odds := clampf(float(tr.get("pristine_bonus", 0.0)) + 0.10 + lvl_norm * 0.25 + get_hearth_buff_bonus("rare_odds") + get_alchemy_buff_bonus("tracker_odds"), 0.10, 0.80)
 	var got_perf := (randf() < trap_perf_odds)
 	var pelt_id := get_perfected_pelt_id(base_pelt_id) if got_perf else base_pelt_id
 	var bonus_yield := (randf() < lvl_norm * 0.20)
@@ -6959,7 +7272,7 @@ func get_hunting_rare_drop_chance() -> float:
 	# Pillar 1 (Hunting Level): 2% at Lv.1 -> 7% at Lv.99 (+ Kindling Yew/Solara rare buff)!
 	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
 	var norm := clampf(float(maxi(0, hu_lvl - 1)) / 98.0, 0.0, 1.0)
-	return clampf(lerpf(0.02, 0.07, norm) + get_hearth_buff_bonus("rare_odds"), 0.02, 0.14)
+	return clampf(lerpf(0.02, 0.07, norm) + get_hearth_buff_bonus("rare_odds") + get_alchemy_buff_bonus("tracker_odds"), 0.02, 0.22)
 
 func get_hunting_stats_summary() -> Dictionary:
 	var hu_lvl := int(skills.get("hunting", {}).get("level", 1))
@@ -7424,7 +7737,7 @@ func eat_cooked_food(item_id: String, target_party_idx: int = 0) -> Dictionary:
 			parts.append("Hunter Vitality Restored!")
 	if has_buff:
 		var dur_s := float(meta.get("buff_dur_s", 300.0))
-		active_food_buff = {
+		var b_obj := {
 			"id": item_id,
 			"name": str(meta["name"]),
 			"buff_type": str(meta["buff_type"]),
@@ -7432,10 +7745,396 @@ func eat_cooked_food(item_id: String, target_party_idx: int = 0) -> Dictionary:
 			"buff_label": str(meta.get("buff_label", "Culinary Buff")),
 			"remaining_s": dur_s,
 		}
-		parts.append("%s (%dm)" % [str(meta.get("buff_label", "Buff active")), int(round(dur_s / 60.0))])
+		if bool(meta.get("is_drink", false)):
+			active_drink_buff = b_obj
+			parts.append("Drink Slot: %s (%dm)" % [str(meta.get("buff_label", "Drink active")), int(round(dur_s / 60.0))])
+		else:
+			active_food_buff = b_obj
+			parts.append("Food Slot: %s (%dm)" % [str(meta.get("buff_label", "Buff active")), int(round(dur_s / 60.0))])
 	save_game()
 	state_changed.emit()
 	return {"ok": true, "msg": "Enjoyed %s — %s" % [str(meta["name"]), " • ".join(parts)]}
+
+# ==============================================================================
+# KINDLING FIRESTRIKER HELPERS (7 Animated Progressive Fire-Starting Tools!)
+# ==============================================================================
+func get_active_firestriker_id() -> String:
+	if not active_firestriker_id.is_empty() and FIRESTRIKER_DB.has(active_firestriker_id) and int(inventory.get(active_firestriker_id, 0)) > 0:
+		return active_firestriker_id
+	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
+	var best_usable := ""
+	var best_any := ""
+	for fid in FIRESTRIKER_ORDER:
+		if int(inventory.get(fid, 0)) > 0:
+			best_any = fid
+			if k_lvl >= int(FIRESTRIKER_DB[fid].get("min_level", 1)):
+				best_usable = fid
+	if not best_usable.is_empty():
+		return best_usable
+	return best_any
+
+func set_active_firestriker(fid: String) -> Dictionary:
+	if not FIRESTRIKER_DB.has(fid) or int(inventory.get(fid, 0)) <= 0:
+		return {"ok": false, "msg": "You don't own that Firestriker."}
+	active_firestriker_id = fid
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "msg": "Equipped %s as your active Firestriker!" % str(FIRESTRIKER_DB[fid]["name"])}
+
+func get_kindling_ignite_time_s(fid: String = "") -> float:
+	var use_id := fid if not fid.is_empty() else get_active_firestriker_id()
+	var fs: Dictionary = FIRESTRIKER_DB.get(use_id, FIRESTRIKER_DB["flint_dry_moss"])
+	var base_s := float(fs.get("ignite_s", 11.5))
+	var k_lvl := int(skills.get("kindling", {}).get("level", 1))
+	# Higher Kindling level smoothly shaves up to 30% off your current tool's base ignition time!
+	var lvl_mult := clampf(1.0 - float(maxi(0, k_lvl - 1)) / 98.0 * 0.30, 0.70, 1.0)
+	return maxf(1.2, base_s * lvl_mult)
+
+func get_firestriker_burn_bonus() -> float:
+	var fid := get_active_firestriker_id()
+	return float(FIRESTRIKER_DB.get(fid, {}).get("burn_bonus", 0.0))
+
+func get_firestriker_cook_bonus() -> float:
+	var fid := get_active_firestriker_id()
+	return float(FIRESTRIKER_DB.get(fid, {}).get("cook_bonus", 0.0))
+
+func get_firestriker_charcoal_bonus() -> float:
+	var fid := get_active_firestriker_id()
+	return float(FIRESTRIKER_DB.get(fid, {}).get("charcoal_bonus", 0.0))
+
+func can_firestriker_light_in_weather(w_str: String) -> bool:
+	var fid := get_active_firestriker_id()
+	var rt := int(FIRESTRIKER_DB.get(fid, {}).get("rain_tier", 0))
+	if w_str == "heavy_rain" and rt < 2:
+		return true # Still lightable, just +25% slower unless Stormflint+!
+	return true
+
+func get_weather_ignite_mult() -> float:
+	var fid := get_active_firestriker_id()
+	var rt := int(FIRESTRIKER_DB.get(fid, {}).get("rain_tier", 0))
+	if weather == "heavy_rain":
+		return 1.0 if rt >= 2 else 1.30
+	if weather == "light_rain":
+		return 1.0 if rt >= 1 else 1.15
+	return 1.0
+
+# ==============================================================================
+# WILDKIN XP BOND SHARDS (Balanced Fair XP Boosts from Trainer Favors!)
+# ==============================================================================
+func use_xp_crystal_on_wildkin(item_id: String, party_idx: int) -> Dictionary:
+	if int(inventory.get(item_id, 0)) <= 0:
+		return {"ok": false, "msg": "No Bond Shards left in your bag."}
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	if str(meta.get("kind", "")) != "xp_crystal":
+		return {"ok": false, "msg": "Not a Wildkin XP Crystal."}
+	if party.is_empty():
+		return {"ok": false, "msg": "Bond with a Wildkin first!"}
+	var idx := clampi(party_idx, 0, party.size() - 1)
+	var wk: Dictionary = party[idx]
+	normalize_wildkin(wk)
+	if int(wk.get("level", 1)) >= 100:
+		return {"ok": false, "msg": "%s is already at max Level 100!" % str(wk["name"])}
+	var xp_amt := int(meta.get("xp_amount", 150))
+	consume_item(item_id, 1)
+	var res := gain_wildkin_xp(wk, xp_amt)
+	save_game()
+	state_changed.emit()
+	var msg := "%s absorbed %s (+%d XP)!" % [str(wk["name"]), str(meta["name"]), xp_amt]
+	if bool(res.get("leveled", false)):
+		msg = "★ %s reached Lv.%d! (+%d XP from %s)" % [str(wk["name"]), int(res["new_level"]), xp_amt, str(meta["name"])]
+	return {"ok": true, "msg": msg, "xp_res": res, "wk": wk, "xp_amount": xp_amt}
+
+# ==============================================================================
+# ALCHEMY BREWING & POTION USAGE (Distinct Combat, Remedy, Utility & Revive!)
+# ==============================================================================
+func execute_alchemy_brew(recipe_id: String, at_apothecaries_table: bool = false) -> Dictionary:
+	var rec: Dictionary = {}
+	for r in ALCHEMY_RECIPES:
+		if str(r["id"]) == recipe_id:
+			rec = r
+			break
+	if rec.is_empty():
+		return {"ok": false, "msg": "Unknown alchemy recipe."}
+	var is_vespera_trial := (int(flags.get("vespera_alchemy_stage", 0)) == 1 and recipe_id == "alchemy_antidote_vial")
+	if not is_skill_unlocked("alchemy") and not is_vespera_trial:
+		return {"ok": false, "msg": "Visit Apothecary Vespera in the East Route cabin to unlock Alchemy first!"}
+	var alc_lvl := int(skills.get("alchemy", {}).get("level", 1))
+	var req_lvl := int(rec.get("min_level", 1))
+	if alc_lvl < req_lvl and not is_vespera_trial:
+		return {"ok": false, "msg": "Requires Alchemy Lv.%d (currently Lv.%d)." % [req_lvl, alc_lvl]}
+	var ings: Dictionary = rec.get("ingredients", {})
+	for ik in ings.keys():
+		if int(inventory.get(ik, 0)) < int(ings[ik]):
+			return {"ok": false, "msg": "Missing %s!" % str(ITEMS_DB.get(ik, {}).get("name", ik))}
+	var empty_buckets_back := 0
+	for ik in ings.keys():
+		var need_q := int(ings[ik])
+		consume_item(ik, need_q)
+		if ik == "water_bucket":
+			empty_buckets_back += need_q
+	if empty_buckets_back > 0:
+		add_item("wooden_bucket", empty_buckets_back)
+	# Bonus double-brew chance rises gently with Alchemy level (up to 20%) + 5% at Vespera's Alembic table!
+	var dbl_chance := clampf(float(maxi(0, alc_lvl - req_lvl)) * 0.004 + (0.05 if at_apothecaries_table else 0.0), 0.0, 0.25)
+	var qty := 2 if (not is_vespera_trial and randf() < dbl_chance) else 1
+	add_item(recipe_id, qty)
+	if is_vespera_trial:
+		flags["vespera_alchemy_stage"] = 2
+		save_game()
+		state_changed.emit()
+		return {"ok": true, "item_id": recipe_id, "name": str(rec["name"]), "qty": qty, "xp": 0, "trial": true}
+	var base_xp := int(rec.get("xp", 32))
+	var xp_gain := int(round(float(base_xp * qty) * (1.10 if at_apothecaries_table else 1.0)))
+	add_skill_xp("alchemy", xp_gain, recipe_id, qty)
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "item_id": recipe_id, "name": str(rec["name"]), "qty": qty, "xp": xp_gain, "trial": false}
+
+func use_alchemy_potion_overworld(item_id: String, target_party_idx: int = 0) -> Dictionary:
+	if int(inventory.get(item_id, 0)) <= 0:
+		return {"ok": false, "msg": "None left in your pack."}
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	if not bool(meta.get("alchemy_potion", false)):
+		return {"ok": false, "msg": "Not an Alchemy potion."}
+	# Overworld utility potions (Wayfarer Mist, Tracker Brew, Aether Lure Elixir)
+	var abuff := str(meta.get("alchemy_buff", ""))
+	if not abuff.is_empty():
+		var dur_s := float(meta.get("buff_dur_s", 360.0))
+		consume_item(item_id, 1)
+		active_alchemy_buff = {
+			"id": item_id,
+			"name": str(meta["name"]),
+			"buff_type": abuff,
+			"buff_val": float(meta.get("buff_val", 0.10)),
+			"buff_label": str(meta.get("buff_label", "Alchemy Effect")),
+			"remaining_s": dur_s,
+		}
+		save_game()
+		state_changed.emit()
+		return {"ok": true, "msg": "Activated %s — %s (%dm)!" % [str(meta["name"]), str(active_alchemy_buff["buff_label"]), int(round(dur_s / 60.0))]}
+	if meta.has("battle_stat_boost") or float(meta.get("battle_bond_bonus", 0.0)) > 0.0:
+		return {"ok": false, "msg": "%s is a Combat Potion — use it from your Bag during a Wildkin Battle!" % str(meta["name"])}
+	if party.is_empty():
+		return {"ok": false, "msg": "Bond with a Wildkin first!"}
+	var idx := clampi(target_party_idx, 0, party.size() - 1)
+	var wk: Dictionary = party[idx]
+	normalize_wildkin(wk)
+	var rev_pct := float(meta.get("revive_pct", 0.0))
+	if rev_pct > 0.0:
+		if int(wk.get("hp", 0)) > 0:
+			return {"ok": false, "msg": "%s is still standing — Revival potions are for fainted Wildkin!" % str(wk["name"])}
+		consume_item(item_id, 1)
+		wk["hp"] = maxi(1, int(round(float(wk["max_hp"]) * rev_pct)))
+		if bool(meta.get("cure_all_status", false)):
+			wk["status"] = "None"
+		save_game()
+		state_changed.emit()
+		return {"ok": true, "msg": "Revived %s with %s (%d/%d HP)!" % [str(wk["name"]), str(meta["name"]), int(wk["hp"]), int(wk["max_hp"])]}
+	# Status remedies (Antidote, Cooling Salve, Focus Drops, Panacea)
+	var cur_st := str(wk.get("status", "None"))
+	var cure_all := bool(meta.get("cure_all_status", false))
+	var cure_list: Array = meta.get("cure_status", [])
+	var heal_amt := int(meta.get("heal", 0))
+	var did_cure := (cur_st != "None" and (cure_all or cur_st in cure_list))
+	var did_heal := (heal_amt > 0 and int(wk["hp"]) > 0 and int(wk["hp"]) < int(wk["max_hp"]))
+	if not did_cure and not did_heal:
+		return {"ok": false, "msg": "%s doesn't need %s right now." % [str(wk["name"]), str(meta["name"])]}
+	consume_item(item_id, 1)
+	var notes: Array[String] = []
+	if did_cure:
+		wk["status"] = "None"
+		notes.append("cured %s" % cur_st)
+	if did_heal:
+		var before := int(wk["hp"])
+		wk["hp"] = mini(int(wk["max_hp"]), before + heal_amt)
+		notes.append("+%d HP" % (int(wk["hp"]) - before))
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "msg": "Used %s on %s (%s)!" % [str(meta["name"]), str(wk["name"]), ", ".join(notes)]}
+
+# ==============================================================================
+# TOWNSFOLK & ROUTE NPC TRAINER CHALLENGERS -> FAVORS -> 24H +1 LVL REMATCHES!
+# ==============================================================================
+func get_challenger_record(npc_id: String) -> Dictionary:
+	if not trainer_challengers.has(npc_id) or typeof(trainer_challengers[npc_id]) != TYPE_DICTIONARY:
+		trainer_challengers[npc_id] = {
+			"wins": 0,
+			"favor_state": "none", # "none" | "offer" | "active"
+			"favor_idx": 0,
+			"next_battle_unix": 0.0,
+		}
+	return trainer_challengers[npc_id]
+
+func get_challenger_team_level(npc_id: String) -> int:
+	var cfg: Dictionary = TRAINER_CHALLENGER_DB.get(npc_id, {})
+	if cfg.is_empty():
+		return 2
+	var rec := get_challenger_record(npc_id)
+	return clampi(int(cfg.get("base_level", 2)) + int(rec.get("wins", 0)), 1, 100)
+
+func get_challenger_battle_gold(npc_id: String) -> int:
+	var cfg: Dictionary = TRAINER_CHALLENGER_DB.get(npc_id, {})
+	var rec := get_challenger_record(npc_id)
+	var wins := int(rec.get("wins", 0))
+	return int(cfg.get("base_gold", 40)) + wins * 16
+
+func get_challenger_team(npc_id: String) -> Array[Dictionary]:
+	var cfg: Dictionary = TRAINER_CHALLENGER_DB.get(npc_id, {})
+	var out: Array[Dictionary] = []
+	if cfg.is_empty():
+		return out
+	var lv := get_challenger_team_level(npc_id)
+	var species_arr: Array = cfg.get("team", ["pipmouse"])
+	for i in range(species_arr.size()):
+		# Second partner starts 1 level lower on early wins, both climb +1 every win up to Lv.100!
+		var sp_lv := clampi(lv - (1 if i > 0 and lv > 2 else 0), 1, 100)
+		out.append({"species_id": str(species_arr[i]), "level": sp_lv})
+	return out
+
+func get_challenger_active_favor(npc_id: String) -> Dictionary:
+	var cfg: Dictionary = TRAINER_CHALLENGER_DB.get(npc_id, {})
+	if cfg.is_empty():
+		return {}
+	var favors: Array = cfg.get("favors", [])
+	if favors.is_empty():
+		return {}
+	var rec := get_challenger_record(npc_id)
+	var fidx := int(rec.get("favor_idx", 0)) % favors.size()
+	return favors[fidx]
+
+func get_challenger_cooldown_remaining_s(npc_id: String) -> float:
+	var rec := get_challenger_record(npc_id)
+	var nxt := float(rec.get("next_battle_unix", 0.0))
+	if nxt <= 0.0:
+		return 0.0
+	return maxf(0.0, nxt - Time.get_unix_time_from_system())
+
+func is_challenger_favor_ready_to_turn_in(npc_id: String) -> bool:
+	var rec := get_challenger_record(npc_id)
+	if str(rec.get("favor_state", "none")) != "active":
+		return false
+	var fav := get_challenger_active_favor(npc_id)
+	if fav.is_empty():
+		return false
+	var ftype := str(fav.get("type", ""))
+	if ftype == "item":
+		return int(inventory.get(str(fav.get("item_id", "")), 0)) >= int(fav.get("qty", 1))
+	elif ftype == "wildkin":
+		return not find_deliverable_wildkin_indices(str(fav.get("species_id", ""))).is_empty()
+	elif ftype == "fish_size":
+		return not find_qualifying_fish_for_favor(str(fav.get("species_id", "")), float(fav.get("min_weight_lb", 1.0))).is_empty()
+	return false
+
+func find_deliverable_wildkin_indices(species_id: String) -> Array[int]:
+	var out: Array[int] = []
+	# Safety guard: NEVER allow handing over your last remaining Wildkin or your chosen starter!
+	if party.size() <= 1:
+		return out
+	for i in range(party.size()):
+		var wk: Dictionary = party[i]
+		if str(wk.get("species_id", "")) != species_id:
+			continue
+		if i == 0 and str(wk.get("species_id", "")) == starter_species:
+			continue
+		if bool(wk.get("is_starter", false)) or bool(wk.get("favorite", false)):
+			continue
+		out.append(i)
+	return out
+
+func find_qualifying_fish_for_favor(species_id: String, min_weight_lb: float) -> Dictionary:
+	var best: Dictionary = {}
+	for f in caught_fish:
+		if str(f.get("species_id", "")) != species_id:
+			continue
+		var w := float(f.get("weight_lb", 0.0))
+		if w >= min_weight_lb:
+			# Pick the smallest qualifying fish so we don't accidentally consume a massive personal-best trophy!
+			if best.is_empty() or w < float(best.get("weight_lb", 9999.0)):
+				best = f
+	return best
+
+func get_challenger_marker(npc_id: String) -> String:
+	if not TRAINER_CHALLENGER_DB.has(npc_id):
+		return ""
+	if not starter_chosen or party.is_empty():
+		return ""
+	var rec := get_challenger_record(npc_id)
+	var fst := str(rec.get("favor_state", "none"))
+	if fst == "offer":
+		return "!"
+	if fst == "active":
+		return "?" if is_challenger_favor_ready_to_turn_in(npc_id) else "!"
+	if get_challenger_cooldown_remaining_s(npc_id) <= 0.0:
+		return "battle"
+	return ""
+
+func record_challenger_battle_win(npc_id: String) -> Dictionary:
+	if not TRAINER_CHALLENGER_DB.has(npc_id):
+		return {"offer_favor": false}
+	var rec := get_challenger_record(npc_id)
+	var new_wins := int(rec.get("wins", 0)) + 1
+	rec["wins"] = new_wins
+	# Win #1 unlocks their immediate Favor Quest! Then every 4th win (#5, #9, #13...) offers a fresh milestone favor!
+	var offer_favor := (new_wins == 1) or ((new_wins - 1) % 4 == 0)
+	if offer_favor:
+		rec["favor_state"] = "offer"
+		rec["favor_idx"] = int((new_wins - 1) / 4)
+		rec["next_battle_unix"] = 0.0
+	else:
+		rec["favor_state"] = "none"
+		rec["next_battle_unix"] = Time.get_unix_time_from_system() + TRAINER_REMATCH_COOLDOWN_S
+	save_game()
+	state_changed.emit()
+	return {"offer_favor": offer_favor, "wins": new_wins, "next_level": get_challenger_team_level(npc_id)}
+
+func accept_challenger_favor(npc_id: String) -> void:
+	var rec := get_challenger_record(npc_id)
+	rec["favor_state"] = "active"
+	save_game()
+	state_changed.emit()
+
+func complete_challenger_favor(npc_id: String) -> Dictionary:
+	var rec := get_challenger_record(npc_id)
+	if str(rec.get("favor_state", "")) != "active":
+		return {"ok": false, "msg": "No active favor."}
+	var fav := get_challenger_active_favor(npc_id)
+	var ftype := str(fav.get("type", ""))
+	if ftype == "item":
+		var iid := str(fav.get("item_id", ""))
+		var q := int(fav.get("qty", 1))
+		if int(inventory.get(iid, 0)) < q:
+			return {"ok": false, "msg": "You don't have the requested item yet!"}
+		consume_item(iid, q)
+	elif ftype == "wildkin":
+		var idxs := find_deliverable_wildkin_indices(str(fav.get("species_id", "")))
+		if idxs.is_empty():
+			return {"ok": false, "msg": "Bond with a spare %s first (your starter/last Wildkin is always protected)!" % str(SPECIES_DB.get(str(fav.get("species_id", "")), {}).get("name", "Wildkin"))}
+		# Hand over the lowest-level spare match!
+		var pick_i: int = idxs[0]
+		for ci in idxs:
+			if int(party[ci].get("level", 1)) < int(party[pick_i].get("level", 1)):
+				pick_i = ci
+		party.remove_at(pick_i)
+	elif ftype == "fish_size":
+		var qf := find_qualifying_fish_for_favor(str(fav.get("species_id", "")), float(fav.get("min_weight_lb", 1.0)))
+		if qf.is_empty():
+			return {"ok": false, "msg": "You haven't caught a big enough fish for this favor yet!"}
+		var uid := str(qf.get("uid", ""))
+		for i in range(caught_fish.size()):
+			if str(caught_fish[i].get("uid", "")) == uid:
+				caught_fish.remove_at(i)
+				break
+		consume_item(str(fav.get("species_id", "")), 1)
+	var wins := int(rec.get("wins", 1))
+	var reward_gold := 65 + wins * 22
+	var shard_id := "lesser_bond_shard" if wins <= 4 else ("radiant_bond_shard" if wins <= 12 else "solara_bond_crystal")
+	gold += reward_gold
+	add_item(shard_id, 1)
+	rec["favor_state"] = "none"
+	rec["next_battle_unix"] = Time.get_unix_time_from_system() + TRAINER_REMATCH_COOLDOWN_S
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "gold": reward_gold, "shard_id": shard_id, "shard_name": str(ITEMS_DB[shard_id]["name"]), "turnin": str(fav.get("turnin", "Thank you!"))}
 
 func sell_fish_by_uid(uid: String) -> Dictionary:
 	for i in range(caught_fish.size()):
@@ -7835,7 +8534,7 @@ const BOOKS_DB: Dictionary = {
 		"cover_style": "letter",
 		"cover_col": Color(0.50, 0.30, 0.16),
 		"pages": [
-			"To our dearest child,\n\nIf Clara has finally told you to check your desk drawer, then you and Kael have reached your eighteenth year — and we wish more than anything in Solara that we could be standing beside you today.\n\nWe tucked a small pouch of 100 Gold and a few road supplies in with this letter to help get you started. Clara and Harlan promised to love and raise you alongside Kael like brothers, and we know you'll have grown up in the warmest home we could ever ask for.",
+			"To our dearest child,\n\nIf Clara and Harlan have finally handed you this letter, then you've reached the day you're old enough to earn your Bonding Rite and set out into Solara on your own — just as we asked them to wait for — and we wish more than anything in Solara that we could be standing beside you today.\n\nWe asked them to keep a small pouch of 100 Gold and a few road supplies safe with this letter until the day you left home as a Wayfarer. Clara and Harlan promised to love and raise you alongside Kael like brothers, and we know you'll have grown up in the warmest home we could ever ask for.",
 			"The morning we left, we placed our family's strange glowing crystal into your keeping. If you still have it safe after all these years, then it is finally time you knew where it truly came from.\n\nLong before you were born, your mother's parents were relic archaeologists who traveled the farthest corners of Solara searching ancient ruins for rare crystals. Most scholars insisted a crystal like this one was only a myth — until your grandparents unearthed it deep beneath an overgrown sanctuary and passed it down through our family.",
 			"Your mother grew up enchanted by their stories and took up the very same calling her mother held before her — exploring ancient mysteries, forgotten ruins, and rare crystals across the realm. Your father fell in love with those expeditions almost from the day we met, and joined her down every trail.\n\nWhen we uncovered signs of an old disturbance stirring north of the Waystones, we knew we had to follow the trail before it could ever reach Sunmeadow. Leaving the crystal with you was the only way we knew to keep it out of the wrong hands — and keep you safe.",
 			"Keep that crystal close, trust your instincts, and grow strong in Sunmeadow first. Learn the ways of the woods, the rivers, and the hearth, and look out for Kael just as he'll look out for you.\n\nIf we haven't made it home by the time you read these words, know that we never stopped loving you — and that wherever our trail took us, we were always proud of the person you'd become.\n\nWith all our love,\nMom & Dad"
@@ -8169,8 +8868,12 @@ func save_game() -> void:
 		"tool_belt": tool_belt,
 		"skills": skills,
 		"active_food_buff": active_food_buff,
+		"active_drink_buff": active_drink_buff,
+		"active_alchemy_buff": active_alchemy_buff,
 		"active_hearth_buff": active_hearth_buff,
 		"active_smoke_buff": active_smoke_buff,
+		"active_firestriker_id": active_firestriker_id,
+		"trainer_challengers": trainer_challengers,
 		"active_arrow_id": active_arrow_id,
 		"active_traps": active_traps,
 		"hunting_records": hunting_records,
@@ -8271,6 +8974,7 @@ func load_game() -> bool:
 		"cooking": "Cooking",
 		"kindling": "Kindling",
 		"hunting": "Hunting",
+		"alchemy": "Alchemy",
 	}
 	for req_sk in default_skill_names.keys():
 		if not skills.has(req_sk) or typeof(skills[req_sk]) != TYPE_DICTIONARY:
@@ -8287,12 +8991,20 @@ func load_game() -> bool:
 				active_food_buff.clear()
 	else:
 		active_food_buff = {}
+	active_drink_buff = d["active_drink_buff"] if typeof(d.get("active_drink_buff", null)) == TYPE_DICTIONARY else {}
+	if float(active_drink_buff.get("remaining_s", 0.0)) <= 0.0:
+		active_drink_buff.clear()
+	active_alchemy_buff = d["active_alchemy_buff"] if typeof(d.get("active_alchemy_buff", null)) == TYPE_DICTIONARY else {}
+	if float(active_alchemy_buff.get("remaining_s", 0.0)) <= 0.0:
+		active_alchemy_buff.clear()
 	active_hearth_buff = d["active_hearth_buff"] if typeof(d.get("active_hearth_buff", null)) == TYPE_DICTIONARY else {}
 	if float(active_hearth_buff.get("remaining_s", 0.0)) <= 0.0:
 		active_hearth_buff.clear()
 	active_smoke_buff = d["active_smoke_buff"] if typeof(d.get("active_smoke_buff", null)) == TYPE_DICTIONARY else {}
 	if float(active_smoke_buff.get("remaining_s", 0.0)) <= 0.0:
 		active_smoke_buff.clear()
+	active_firestriker_id = str(d.get("active_firestriker_id", ""))
+	trainer_challengers = d["trainer_challengers"] if typeof(d.get("trainer_challengers", null)) == TYPE_DICTIONARY else {}
 	active_arrow_id = str(d.get("active_arrow_id", ""))
 	active_traps.clear()
 	if typeof(d.get("active_traps", null)) == TYPE_ARRAY:

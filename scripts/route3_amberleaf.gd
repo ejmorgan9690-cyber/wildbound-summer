@@ -616,7 +616,7 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		]
 	)
 
-	# 5. Old Run-Down Woodland Cabin at the end of Route 3's NE Foothill Spur (future story-character home!)
+	# 5. Apothecary Vespera's Woodland Alchemy Cabin at the end of Route 3's NE Foothill Spur (Enterable Interior!)
 	_spawn_woodland_shack(
 		props_root,
 		"R3NorthWoodlandCabin",
@@ -624,15 +624,46 @@ func _spawn_r3_landmarks_and_gates() -> void:
 		Vector2(24.5, -24.2),
 		6.35,
 		false,
-		"r3_north_cabin_door",
-		"Weathered Foothill Cabin",
-		[
-			"An old, mossy timber cabin built decades ago at the quiet end of the northeastern foothill trail, ivy creeping along its weathered shutters.",
-			"The plank door is bolted from inside, though a faint ember glow still warms the cracked glass.",
-		],
+		"",
+		"",
+		[],
 		Vector2(0.28, 0.10),
 		Vector2(0.60, 0.68)
 	)
+	# Exact front porch doorway center on prop-woodland-shack-c.png (door sits left at u=0.285!)
+	var v_door_xz := Vector2(23.14, -24.05)
+	var v_door_gy := _sample_ground_y(v_door_xz.x, v_door_xz.y)
+	player.interactables.append({
+		"kind": "door",
+		"label": "Enter Apothecary Vespera's Cabin",
+		"pos_xz": v_door_xz,
+		"pos_y": v_door_gy,
+		"walk_xz": Vector2(23.14, -21.75),
+		"ring_xz": v_door_xz,
+		"click_radius": 2.15,
+		"door_data": {
+			"id": "alchemist_cabin",
+			"name": "Apothecary Vespera's Cabin",
+			"door_y": 1.45,
+			"door_w": 1.35,
+			"door_h": 2.10,
+			"exit_xz": Vector2(23.14, -21.35),
+		},
+	})
+	# Subtle warm lantern glow & overhead quest badge cleanly above Vespera's left porch door!
+	if not GameState.is_skill_unlocked("alchemy"):
+		var vmk_tex := GameState.get_quest_marker_texture("!" if int(GameState.flags.get("vespera_alchemy_stage", 0)) < 2 else "?")
+		if vmk_tex != null:
+			var vmk := Sprite3D.new()
+			vmk.name = "VesperaCabinDoorMarker"
+			vmk.texture = vmk_tex
+			vmk.centered = true
+			vmk.pixel_size = 0.0115
+			vmk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			vmk.shaded = false
+			vmk.render_priority = 6
+			vmk.position = Vector3(v_door_xz.x, v_door_gy + 3.45, v_door_xz.y + 0.25)
+			props_root.add_child(vmk)
 
 	# 6. Abandoned Broken Wooden Cart cleanly visible in the OPEN grass off the southern meadow trail (zero trees blocking it!)
 	var r3_cart_xz := _snap_to_road_edge(Vector2(-8.8, 19.2), Vector2(0.0, 1.0), 1.35, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE)
@@ -721,6 +752,62 @@ func _spawn_r3_forester_npc() -> void:
 		"is_npc": true,
 	}
 	player.interactables.append(inter_entry)
+
+	# Emberkeeper Torin — Kindling Master seated comfortably in his camp chair beside a crackling woodland campfire (cleanly off the dirt road in the lush grassy clearing!)
+	var torin_xz := Vector2(10.2, 6.8)
+	var torin_fire_xz := Vector2(12.0, 7.5)
+	_spawn_campfire_instance("r3_torin_campfire", torin_fire_xz, "oak_logs", true)
+	var torin_nd := {
+		"id": "emberkeeper_torin",
+		"name": "Emberkeeper Torin",
+		"sprite": "res://assets/sprites/npc_hd2d/npc-emberkeeper-torin-sit.png",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-emberkeeper-torin-sit.png",
+		"pos_xz": torin_xz,
+		"height": 2.02,
+		"lines": [
+			"Pull up a patch of grass by the coals, %s! A good fire turns any lonely trail into a home." % GameState.player_name,
+		],
+	}
+	var tholder := Node3D.new()
+	tholder.name = "emberkeeper_torin"
+	tholder.position = Vector3(torin_xz.x, _sample_ground_y(torin_xz.x, torin_xz.y), torin_xz.y)
+	npc_root.add_child(tholder)
+	var tsp := Sprite3D.new()
+	var ttex := GameState.load_crisp_tex(str(torin_nd["sprite"]))
+	if ttex != null:
+		tsp.texture = ttex
+		tsp.pixel_size = float(torin_nd["height"]) / maxf(1.0, float(ttex.get_height()))
+		tsp.centered = false
+		tsp.offset = Vector2(-float(ttex.get_width()) * 0.5, 0.0)
+	tsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	tsp.position = Vector3(0.0, -0.04, 0.0)
+	tsp.shaded = true
+	tsp.double_sided = true
+	tsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	tsp.alpha_scissor_threshold = 0.45
+	tsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	tsp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	tsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var tcmat := ShaderMaterial.new()
+	tcmat.shader = CrispCharShader
+	tcmat.set_shader_parameter("sprite_tex", ttex)
+	tcmat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+	tsp.material_override = tcmat
+	tholder.add_child(tsp)
+	player.interactables.append({
+		"kind": "npc",
+		"id": "emberkeeper_torin",
+		"label": "Talk to Emberkeeper Torin (Kindling Master)",
+		"pos_xz": torin_xz,
+		"pos_y": tholder.position.y,
+		"walk_xz": torin_xz + Vector2(-1.45, 1.25),
+		"ring_xz": torin_xz,
+		"click_radius": 1.85,
+		"has_4dir": false,
+		"npc_data": torin_nd,
+		"is_npc": true,
+	})
+	_sync_challenger_and_master_markers()
 
 	var leo_raw_wps: Array[Vector2] = [
 		Vector2(-30.0, 1.5),
@@ -842,6 +929,7 @@ func _spawn_r3_timber_forest() -> void:
 	var r3_keep_open: Array[Vector3] = [
 		Vector3(24.5, -24.2, 7.6), # R3NorthWoodlandCabin + front porch sightline
 		Vector3(24.5, -18.5, 5.2), # Clear south view to cabin front door
+		Vector3(11.1, 7.1, 7.4),   # Emberkeeper Torin's Grassy Campfire Clearing (off-road & unobstructed!)
 		Vector3(-21.2, 3.8, 6.4),  # R3RoadsideWagon + south sightline
 		Vector3(-8.8, 20.6, 6.4),  # R3BrokenCart + south sightline
 	]

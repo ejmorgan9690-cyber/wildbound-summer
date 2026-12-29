@@ -89,6 +89,7 @@ var _facing_yaw: float = 0.0
 var _target_ring: MeshInstance3D = null
 var _door_ring: MeshInstance3D = null
 var _door_walk_cooldown: float = 0.0
+var _click_ignore_timer: float = 0.0
 var _step_dust: CPUParticles3D = null
 
 # Wildkin Follower
@@ -806,6 +807,13 @@ func start_encounter_grace(seconds: float = 3.2) -> void:
 	_encounter_grace_timer = maxf(_encounter_grace_timer, seconds)
 	_grass_step_accum = 0.0
 
+func suppress_world_clicks(duration: float = 0.25) -> void:
+	_click_ignore_timer = maxf(_click_ignore_timer, duration)
+	_lmb_held = false
+	_lmb_hold_time = 0.0
+	_lmb_drag_steering = false
+	_lmb_sprint_drag = false
+
 func reset_navigation() -> void:
 	_has_click_target = false
 	_path_waypoints.clear()
@@ -988,6 +996,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				adjust_zoom(0.16)
 			elif mb.button_index == MOUSE_BUTTON_LEFT:
+				get_viewport().set_input_as_handled()
+				if _click_ignore_timer > 0.0:
+					return
 				_lmb_held = true
 				_lmb_hold_time = 0.0
 				_lmb_drag_steering = false
@@ -2050,6 +2061,8 @@ func _physics_process(delta: float) -> void:
 	var manual_move := false
 	if _door_walk_cooldown > 0.0:
 		_door_walk_cooldown = maxf(0.0, _door_walk_cooldown - delta)
+	if _click_ignore_timer > 0.0:
+		_click_ignore_timer = maxf(0.0, _click_ignore_timer - delta)
 	if _encounter_grace_timer > 0.0:
 		_encounter_grace_timer = maxf(0.0, _encounter_grace_timer - delta)
 

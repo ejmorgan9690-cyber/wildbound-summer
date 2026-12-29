@@ -161,6 +161,11 @@ var _cook_progress_bar: ProgressBar
 var _cook_status_lbl: Label
 var _cook_filter_tab: String = "all"
 var _cook_mode_tab: String = "cook" # "cook" | "stoke"
+var _alchemy_filter_tab: String = "all"
+var _battle_trainer_team: Array = []
+var _battle_trainer_team_idx: int = 0
+var _battle_bond_potion_bonus: float = 0.0
+var _battle_used_stat_potions: Dictionary = {}
 var _quest_journal_tab: String = "active" # "active" | "dailies" | "completed"
 var _skill_guide_skill: String = ""
 var _skill_guide_tab: String = ""
@@ -821,20 +826,35 @@ func _build_food_buff_pill() -> void:
 func _refresh_food_buff_pill() -> void:
 	if _food_buff_panel == null:
 		return
-	var rem := GameState.get_active_food_buff_remaining_s()
-	if rem <= 0.0 or GameState.active_food_buff.is_empty() or _battle_active:
+	if _battle_active:
+		_food_buff_panel.visible = false
+		return
+	var segs: Array[String] = []
+	var first_icon_id := ""
+	var f_rem := GameState.get_active_food_buff_remaining_s()
+	if f_rem > 0.0 and not GameState.active_food_buff.is_empty():
+		first_icon_id = str(GameState.active_food_buff.get("id", ""))
+		segs.append("Meal: %s (%d:%02d)" % [str(GameState.active_food_buff.get("buff_label", "Buff")), int(f_rem) / 60, int(f_rem) % 60])
+	var d_rem := GameState.get_active_drink_buff_remaining_s()
+	if d_rem > 0.0 and not GameState.active_drink_buff.is_empty():
+		if first_icon_id.is_empty(): first_icon_id = str(GameState.active_drink_buff.get("id", ""))
+		segs.append("Drink: %s (%d:%02d)" % [str(GameState.active_drink_buff.get("buff_label", "Drink")), int(d_rem) / 60, int(d_rem) % 60])
+	var a_rem := GameState.get_active_alchemy_buff_remaining_s()
+	if a_rem > 0.0 and not GameState.active_alchemy_buff.is_empty():
+		if first_icon_id.is_empty(): first_icon_id = str(GameState.active_alchemy_buff.get("id", ""))
+		segs.append("Potion: %s (%d:%02d)" % [str(GameState.active_alchemy_buff.get("buff_label", "Potion")), int(a_rem) / 60, int(a_rem) % 60])
+	var h_rem := float(GameState.active_hearth_buff.get("remaining_s", 0.0))
+	if h_rem > 0.0 and not GameState.active_hearth_buff.is_empty():
+		if first_icon_id.is_empty(): first_icon_id = str(GameState.active_hearth_buff.get("id", ""))
+		segs.append("Hearth: %s (%d:%02d)" % [str(GameState.active_hearth_buff.get("name", "Warmth")), int(h_rem) / 60, int(h_rem) % 60])
+	if segs.is_empty():
 		_food_buff_panel.visible = false
 		return
 	_food_buff_panel.visible = true
 	_food_buff_panel.position.y = 86.0
-	var fid := str(GameState.active_food_buff.get("id", ""))
-	if not fid.is_empty():
-		_food_buff_icon.texture = GameState.get_item_icon(fid)
-	var mins := int(rem) / 60
-	var secs := int(rem) % 60
-	var bname := str(GameState.active_food_buff.get("name", "Meal"))
-	var blbl := str(GameState.active_food_buff.get("buff_label", "Buff Active"))
-	_food_buff_lbl.text = "%s • %s • %d:%02d" % [bname, blbl, mins, secs]
+	if not first_icon_id.is_empty():
+		_food_buff_icon.texture = GameState.get_item_icon(first_icon_id)
+	_food_buff_lbl.text = "  |  ".join(segs)
 
 func _build_tool_belt() -> void:
 	_tool_belt_panel = PanelContainer.new()
@@ -1340,6 +1360,22 @@ func _get_skill_icon(skill_id: String) -> ImageTexture:
 					if d <= 1.0:
 						var fcol := Color(1.0, 0.94, 0.46) if (d < 0.35 and y > 13) else (Color(1.0, 0.62, 0.16) if d < 0.72 else Color(0.92, 0.28, 0.10))
 						img.set_pixel(x, y, fcol)
+		"alchemy":
+			# Bubbling emerald-violet round alchemy flask!
+			var glass := Color(0.84, 0.94, 1.0)
+			var cork := Color(0.68, 0.46, 0.24)
+			var liq := Color(0.56, 0.28, 0.96)
+			var bub := Color(0.42, 0.96, 0.78)
+			for y in range(4, 8):
+				for x in range(12, 16): img.set_pixel(x, y, cork)
+			for y in range(8, 13):
+				for x in range(11, 17): img.set_pixel(x, y, glass)
+			for y in range(13, 25):
+				for x in range(6, 22):
+					var dx := (float(x) - 13.5) / 7.5
+					var dy := (float(y) - 19.0) / 5.8
+					if dx * dx + dy * dy <= 1.0:
+						img.set_pixel(x, y, bub if (y == 16 and (x == 11 or x == 16)) else (liq if y >= 15 else glass))
 		"hunting":
 			# Curved wooden hunter's bow + notched steel-tipped arrow!
 			var bow_w := Color(0.76, 0.54, 0.28)
@@ -1491,7 +1527,7 @@ func _on_local_skill_xp_gained(skill_id: String, amount: int, item_id: String, i
 	_xp_stagger_count += 1
 
 	# 1. Floating Overhead "[Skill Icon] +28 XP" badge right over the local player's head!
-	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else (Color(0.72, 0.98, 0.44) if skill_id == "woodcutting" else (Color(1.0, 0.56, 0.20) if skill_id == "kindling" else (Color(0.86, 0.66, 0.34) if skill_id == "hunting" else (Color(1.0, 0.68, 0.28) if skill_id == "cooking" else Color(1.0, 0.86, 0.40))))))
+	var xp_color := Color(0.54, 1.0, 0.46) if skill_id == "harvesting" else (Color(0.52, 0.90, 1.0) if skill_id == "fishing" else (Color(0.72, 0.98, 0.44) if skill_id == "woodcutting" else (Color(1.0, 0.56, 0.20) if skill_id == "kindling" else (Color(0.74, 0.46, 1.0) if skill_id == "alchemy" else (Color(0.86, 0.66, 0.34) if skill_id == "hunting" else (Color(1.0, 0.68, 0.28) if skill_id == "cooking" else Color(1.0, 0.86, 0.40)))))))
 	_spawn_local_overhead_pop(
 		head_s + Vector2(0.0, -14.0 - stagger_y),
 		_get_skill_icon(skill_id),
@@ -1641,7 +1677,7 @@ func _show_mini_xp_tracker(skill_id: String) -> void:
 	var pct := 100.0 if lvl >= 99 else clampf(float(xp - cur_base) / span * 100.0, 0.0, 100.0)
 	var rem := 0 if lvl >= 99 else maxi(0, next_req - xp)
 
-	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else (Color(0.98, 0.42, 0.14) if skill_id == "kindling" else (Color(0.78, 0.54, 0.24) if skill_id == "hunting" else (Color(0.96, 0.58, 0.18) if skill_id == "cooking" else Color(0.94, 0.72, 0.28))))))
+	var bar_col := Color(0.32, 0.84, 0.36) if skill_id == "harvesting" else (Color(0.32, 0.76, 0.96) if skill_id == "fishing" else (Color(0.42, 0.84, 0.38) if skill_id == "woodcutting" else (Color(0.98, 0.42, 0.14) if skill_id == "kindling" else (Color(0.68, 0.34, 0.94) if skill_id == "alchemy" else (Color(0.78, 0.54, 0.24) if skill_id == "hunting" else (Color(0.96, 0.58, 0.18) if skill_id == "cooking" else Color(0.94, 0.72, 0.28)))))))
 	var base_y := 86.0
 	if _food_buff_panel != null and _food_buff_panel.visible:
 		base_y += 40.0
@@ -3732,7 +3768,7 @@ func _pack_category_meta(cat: String) -> Dictionary:
 		"loot":
 			return {"label": "FISH & LOOT", "order": 7, "bg": Color(0.18, 0.34, 0.38), "border": Color(0.48, 0.84, 0.84), "text": Color(0.88, 1.0, 0.98)}
 		"key":
-			return {"label": "KEY ITEM", "order": 8, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
+			return {"label": "QUEST ITEM", "order": 8, "bg": Color(0.36, 0.20, 0.46), "border": Color(0.82, 0.56, 0.98), "text": Color(0.96, 0.90, 1.0)}
 		_:
 			return {"label": "ITEM", "order": 9, "bg": Color(0.26, 0.22, 0.18), "border": Color(0.68, 0.56, 0.36), "text": Color(0.95, 0.90, 0.80)}
 
@@ -3803,17 +3839,14 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 	cap_h.add_theme_constant_override("separation", 10)
 	cap_panel.add_child(cap_h)
 	var cap_l := Label.new()
-	var belt_status := ("Tool Belt: %d Slots" % GameState.tool_belt_capacity) if GameState.tool_belt_capacity > 0 else "No Tool Belt (Equip tools here)"
-	cap_l.text = "%s: %d / %d Slots  •  %s" % [GameState.get_bag_tier_name(), bag_used, bag_max, belt_status]
+	if GameState.tool_belt_capacity > 0:
+		cap_l.text = "%s: %d / %d Slots  •  Tool Belt: %d Slots" % [GameState.get_bag_tier_name(), bag_used, bag_max, GameState.tool_belt_capacity]
+	else:
+		cap_l.text = "%s: %d / %d Slots" % [GameState.get_bag_tier_name(), bag_used, bag_max]
 	cap_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cap_l.add_theme_font_size_override("font_size", 12)
 	cap_l.add_theme_color_override("font_color", Color(1.0, 0.62, 0.56) if bag_used >= bag_max else (Color(1.0, 0.88, 0.44) if bag_ratio >= 0.82 else Color(0.94, 0.88, 0.74)))
 	cap_h.add_child(cap_l)
-	var cap_tip := Label.new()
-	cap_tip.text = "Key/Quest & belted tools free • Upgrade at Wayfarer Galen"
-	cap_tip.add_theme_font_size_override("font_size", 11)
-	cap_tip.add_theme_color_override("font_color", Color(0.74, 0.68, 0.56))
-	cap_h.add_child(cap_tip)
 
 	# MMORPG Category Tab Bar
 	var tab_bar := HBoxContainer.new()
@@ -3830,7 +3863,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 		{"id": "supplies", "label": "Supplies"},
 		{"id": "bait", "label": "Bait"},
 		{"id": "loot", "label": "Fish"},
-		{"id": "key", "label": "Key"},
+		{"id": "key", "label": "Quest"},
 		{"id": "books", "label": "Books"},
 	]
 	cat_counts["books"] = GameState.obtained_books.size()
@@ -3992,7 +4025,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 			"loot":
 				l.text = "No fish or gathered materials yet. Cast your rod along Sunmeadow River to reel in your first catch!"
 			"key":
-				l.text = "No quest or key items right now."
+				l.text = "No quest items right now."
 			_:
 				l.text = "Your explorer's pack is empty."
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -4366,12 +4399,84 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 				open_trap_bait_modal(tr_cap)
 			)
 			row.add_child(tr_btn)
+		elif kind == "firestriker":
+			var fs_cap: String = item_id
+			var is_act_fs := (GameState.get_active_firestriker_id() == item_id)
+			var fs_btn := _make_btn("Active Igniter" if is_act_fs else "Use Igniter", Color(0.22, 0.48, 0.24) if is_act_fs else Color(0.56, 0.30, 0.10), Color(1.0, 0.82, 0.36))
+			fs_btn.custom_minimum_size = Vector2(110, 32)
+			fs_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			fs_btn.pressed.connect(func():
+				var fres := GameState.set_active_firestriker(fs_cap)
+				AudioManager.confirm()
+				show_toast(str(fres.get("msg", "")))
+				open_pack_modal(_pack_active_tab, true)
+			)
+			row.add_child(fs_btn)
+		elif kind == "xp_crystal":
+			var xp_cap: String = item_id
+			var xp_btn := _make_btn("Channel XP", Color(0.18, 0.42, 0.58), Color(0.56, 0.94, 1.0))
+			xp_btn.custom_minimum_size = Vector2(104, 32)
+			xp_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var do_xp := func(target_idx: int):
+				var xres := GameState.use_xp_crystal_on_wildkin(xp_cap, target_idx)
+				if bool(xres.get("ok", false)):
+					if bool((xres.get("xp_res", {}) as Dictionary).get("leveled", false)):
+						AudioManager.level_up()
+					else:
+						AudioManager.pickup()
+					show_toast(str(xres["msg"]))
+					open_pack_modal(_pack_active_tab, true)
+				else:
+					AudioManager.blip()
+					show_toast(str(xres["msg"]))
+			xp_btn.pressed.connect(func():
+				if GameState.party.size() > 1:
+					_open_wildkin_target_picker("Channel %s into which Wildkin?" % str(meta["name"]), "Channel", do_xp, false, true)
+				else:
+					do_xp.call(0)
+			)
+			row.add_child(xp_btn)
+		elif kind == "alembic_kit":
+			var ab_btn := _make_btn("Brew Potions", Color(0.38, 0.20, 0.54), Color(0.86, 0.64, 1.0))
+			ab_btn.custom_minimum_size = Vector2(112, 32)
+			ab_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			ab_btn.pressed.connect(func():
+				AudioManager.confirm()
+				open_alchemy_modal(false)
+			)
+			row.add_child(ab_btn)
+		elif kind == "potion" and bool(meta.get("alchemy_potion", false)):
+			var pot_cap: String = item_id
+			var is_ov_buff := not str(meta.get("alchemy_buff", "")).is_empty()
+			var is_combat_p := meta.has("battle_stat_boost") or float(meta.get("battle_bond_bonus", 0.0)) > 0.0
+			var pot_lbl := "Battle Only" if is_combat_p else ("Drink Buff" if is_ov_buff else ("Revive" if float(meta.get("revive_pct", 0.0)) > 0.0 else "Use Remedy"))
+			var pot_btn := _make_btn(pot_lbl, Color(0.24, 0.20, 0.30) if is_combat_p else Color(0.38, 0.20, 0.54), Color(0.84, 0.64, 1.0))
+			pot_btn.custom_minimum_size = Vector2(104, 32)
+			pot_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var do_pot := func(target_idx: int):
+				var pres := GameState.use_alchemy_potion_overworld(pot_cap, target_idx)
+				if bool(pres.get("ok", false)):
+					AudioManager.heal()
+					show_toast(str(pres["msg"]))
+					_refresh_food_buff_pill()
+					open_pack_modal(_pack_active_tab, true)
+				else:
+					AudioManager.blip()
+					show_toast(str(pres["msg"]))
+			pot_btn.pressed.connect(func():
+				if is_ov_buff or is_combat_p or GameState.party.size() <= 1:
+					do_pot.call(0)
+				else:
+					_open_wildkin_target_picker("Use %s on which Wildkin?" % str(meta["name"]), "Use", do_pot, false, true)
+			)
+			row.add_child(pot_btn)
 		elif kind == "food" and item_id != "burnt_dish":
 			var food_cap: String = item_id
 			var has_buff := not str(meta.get("buff_type", "")).is_empty()
 			var is_full_p := bool(meta.get("full_party_heal", false))
 			var is_hold := GameState.is_item_holdable(item_id)
-			var eat_lbl := "Full Party" if is_full_p else ("Drink Buff" if ("Tea" in str(meta["name"]) or "Elixir" in str(meta["name"]) or "Broth" in str(meta["name"])) else ("Eat (+Buff)" if has_buff else "Use / Heal"))
+			var is_drk := bool(meta.get("is_drink", false))
+			var eat_lbl := "Full Party" if is_full_p else ("Drink (+Buff)" if is_drk else ("Eat (+Buff)" if has_buff else "Use / Heal"))
 			var eat_btn := _make_btn(eat_lbl, Color(0.24, 0.48, 0.26) if not has_buff else Color(0.52, 0.32, 0.12), Color(1.0, 0.80, 0.36))
 			eat_btn.custom_minimum_size = Vector2(102, 32)
 			eat_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -4505,10 +4610,11 @@ func open_skills_modal(silent: bool = false) -> void:
 		"harvesting": "Visit Herbalist Fern in Herbalist Fern's Cottage in Sunmeadow Village to unlock.",
 		"mining": "Complete the starter quarry mentor quest in the foothills to unlock.",
 		"cooking": "Visit Grandma Maren in Sunmeadow Village to learn Cooking.",
-		"kindling": "Complete the hearth-lighting introduction in Sunmeadow to unlock.",
+		"kindling": "Visit Emberkeeper Torin by his campfire in Amberleaf Foothills (East Route) to unlock.",
+		"alchemy": "Visit Apothecary Vespera inside the NE Cabin in Amberleaf Foothills (East Route) to unlock.",
 	}
 
-	var skill_order: Array[String] = ["harvesting", "fishing", "woodcutting", "mining", "cooking", "kindling", "hunting"]
+	var skill_order: Array[String] = ["harvesting", "fishing", "woodcutting", "mining", "cooking", "kindling", "hunting", "alchemy"]
 	for sk_id: String in skill_order:
 		if not GameState.skills.has(sk_id):
 			continue
@@ -4782,8 +4888,15 @@ func open_skill_guide_modal(skill_id: String, tab_id: String = "", silent: bool 
 		"kindling":
 			tab_defs = [
 				["fuels", "Campfire Fuels"],
+				["strikers", "Firestrikers"],
 				["buffs", "Hearth Buffs"],
 				["smoke", "Herb Smoke"],
+			]
+		"alchemy":
+			tab_defs = [
+				["potions", "All Potions"],
+				["remedies", "Remedies & Revives"],
+				["combat", "Combat & Utility"],
 			]
 		_:
 			tab_defs = [["overview", "Overview"]]
@@ -5112,6 +5225,10 @@ func open_skill_guide_modal(skill_id: String, tab_id: String = "", silent: bool 
 			for fl: Dictionary in fuels:
 				var sub: String = "Light +%d XP • Stoke +%d XP • Burns %ds • Cook +%d%% • Speed %.2f×" % [int(fl["light_xp"]), int(fl["stoke_xp"]), int(round(float(fl["burn_s"]))), int(round(float(fl["cook_bonus"]) * 100.0)), float(fl["speed_mult"])]
 				_add_skill_guide_row(list_box, int(fl["min_level"]), cur_lvl, GameState.get_item_icon(str(fl["id"])), str(fl["name"]), sub)
+		elif chosen_tab == "strikers":
+			for fs_id: String in GameState.FIRESTRIKER_ORDER:
+				var fs: Dictionary = GameState.FIRESTRIKER_DB[fs_id]
+				_add_skill_guide_row(list_box, int(fs["min_level"]), cur_lvl, GameState.get_item_icon(fs_id), str(fs["name"]), str(fs["desc"]))
 		elif chosen_tab == "buffs":
 			var fuels: Array[Dictionary] = []
 			for k: String in GameState.CAMPFIRE_FUEL_DB.keys():
@@ -5136,6 +5253,17 @@ func open_skill_guide_modal(skill_id: String, tab_id: String = "", silent: bool 
 				var smk: Dictionary = GameState.KINDLING_SMOKE_DB[smk_k]
 				var sub: String = "+%d XP • %dm duration • %s" % [int(smk["xp"]), int(round(float(smk["dur_s"]) / 60.0)), str(smk["desc"])]
 				_add_skill_guide_row(list_box, int(smk["min_level"]), cur_lvl, _get_skill_icon("kindling"), str(smk["name"]), sub)
+
+	elif skill_id == "alchemy":
+		for rec: Dictionary in GameState.ALCHEMY_RECIPES:
+			var rcat := str(rec.get("category", "remedy"))
+			if chosen_tab == "remedies" and not (rcat in ["remedy", "revive"]):
+				continue
+			if chosen_tab == "combat" and not (rcat in ["combat", "utility"]):
+				continue
+			var rid := str(rec["id"])
+			var sub := "+%d XP • %s" % [int(rec.get("xp", 32)), str(rec.get("summary", ""))]
+			_add_skill_guide_row(list_box, int(rec["min_level"]), cur_lvl, GameState.get_item_icon(rid), str(rec["name"]), sub)
 
 func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 	if not tab_override.is_empty():
@@ -5785,11 +5913,16 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	var is_timber_shop := (not is_mining_shop) and ("rowan" in low_title or "timber" in low_title or "axe" in low_title)
 	var is_harvest_shop := ("herb" in low_title or "bram" in low_title or "sickle" in low_title or "harvest" in low_title)
 	var is_bakery_shop := ("bakery" in low_title or "talia" in low_title)
+	var is_alchemy_shop := ("vespera" in low_title or "apothecary" in low_title or "alchemy" in low_title)
+	var is_firestriker_shop := ("torin" in low_title or "emberkeeper" in low_title or "firestriker" in low_title)
 	var is_book_shop := ("orin" in low_title or "book" in low_title or "archive" in low_title)
 	var is_gear_shop := ("galen" in low_title or "tool belt" in low_title or "bags" in low_title)
 	if is_corin_tackle:
 		if not (_shop_active_tab in ["fresh_fish", "rods", "baits", "sell"]):
 			_shop_active_tab = "rods"
+	elif is_gear_shop:
+		if not (_shop_active_tab in ["tool_belts", "bags", "sell"]):
+			_shop_active_tab = "tool_belts"
 	elif is_book_shop:
 		_shop_active_tab = "sell"
 	else:
@@ -5812,14 +5945,28 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var tk_cap := tk
 			tbtn.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, tk_cap))
 			tab_row.add_child(tbtn)
+	elif is_gear_shop:
+		for g_spec in [
+			["tool_belts", "Tool Belts", Color(0.20, 0.46, 0.24), 118],
+			["bags", "Bags & Packs", Color(0.24, 0.36, 0.54), 124],
+			["sell", "Sell Goods", Color(0.52, 0.36, 0.14), 118],
+		]:
+			var gk: String = str(g_spec[0])
+			var is_act_g := (_shop_active_tab == gk)
+			var gbtn := _make_btn(str(g_spec[1]), g_spec[2] if is_act_g else Color(0.22, 0.18, 0.14))
+			gbtn.custom_minimum_size = Vector2(int(g_spec[3]), 32)
+			gbtn.add_theme_font_size_override("font_size", 12)
+			var gk_cap := gk
+			gbtn.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, gk_cap))
+			tab_row.add_child(gbtn)
 	else:
-		var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Pickaxes" if is_mining_shop else ("Buy Axes" if is_timber_shop else ("Buy Sickles & Tonics" if is_harvest_shop else ("Bags & Belts" if is_gear_shop else "Buy Supplies"))))
+		var buy_lbl := "Buy Tackle & Fish" if is_tackle_shop else ("Buy Pickaxes" if is_mining_shop else ("Buy Axes" if is_timber_shop else ("Buy Firestrikers" if is_firestriker_shop else ("Buy Potions & Herbs" if is_alchemy_shop else ("Buy Sickles & Tonics" if is_harvest_shop else ("Bags & Belts" if is_gear_shop else "Buy Supplies"))))))
 		var buy_tab := _make_btn(buy_lbl, Color(0.20, 0.46, 0.24) if is_buy else Color(0.22, 0.18, 0.14))
-		buy_tab.custom_minimum_size = Vector2(158 if (is_tackle_shop or is_harvest_shop) else 138, 32)
+		buy_tab.custom_minimum_size = Vector2(158 if (is_tackle_shop or is_harvest_shop or is_alchemy_shop or is_firestriker_shop) else 138, 32)
 		buy_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "buy"))
 		tab_row.add_child(buy_tab)
 
-		var sell_lbl := "Sell Fish & Rods" if is_tackle_shop else ("Sell Rare Books" if is_book_shop else ("Sell Ores & Gems" if is_mining_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else ("Sell Dishes" if is_bakery_shop else "Sell Goods")))))
+		var sell_lbl := "Sell Fish & Rods" if is_tackle_shop else ("Sell Rare Books" if is_book_shop else ("Sell Ores & Gems" if is_mining_shop else ("Sell Timber" if is_timber_shop else ("Sell Harvest" if is_harvest_shop else ("Sell Potions" if is_alchemy_shop else ("Sell Dishes" if is_bakery_shop else "Sell Goods"))))))
 		var sell_tab := _make_btn(sell_lbl, Color(0.52, 0.36, 0.14) if not is_buy else Color(0.22, 0.18, 0.14))
 		sell_tab.custom_minimum_size = Vector2(146 if (is_mining_shop or is_tackle_shop) else 132, 32)
 		sell_tab.pressed.connect(func(): open_shop_modal(shop_title, stock_ids, "sell"))
@@ -5966,6 +6113,12 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 				if _shop_active_tab == "rods" and k_f != "tool":
 					continue
 				if _shop_active_tab == "baits" and k_f != "bait":
+					continue
+			elif is_gear_shop:
+				var ug_k := str(meta.get("upgrade_kind", ""))
+				if _shop_active_tab == "tool_belts" and ug_k != "tool_belt":
+					continue
+				if _shop_active_tab == "bags" and ug_k != "bag":
 					continue
 			var price: int = int(meta["price"])
 			var owned: int = int(GameState.inventory.get(item_id, 0))
@@ -6346,6 +6499,12 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			if is_timber_shop and kind_s != "log":
 				continue
 			if is_harvest_shop and not (kind_s == "harvest" or bool(meta.get("harvest_produce", false))):
+				continue
+			if is_alchemy_shop and not (kind_s == "potion" or bool(meta.get("alchemy_potion", false))):
+				continue
+			if bool(meta.get("cooked_food", false)) and not is_bakery_shop:
+				continue
+			if is_bakery_shop and not bool(meta.get("cooked_food", false)):
 				continue
 			if is_book_shop and kind_s != "book":
 				continue
@@ -6981,10 +7140,11 @@ func set_cooking_dock(active: bool, dish_name: String = "", station_name: String
 		return
 	if is_stoking:
 		var k_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
-		_cook_title_lbl.text = "STOKING %s • KINDLING LV. %d" % [dish_name.to_upper(), k_lvl]
+		var is_ign := dish_name.begins_with("Igniting") or dish_name.begins_with("Lighting")
+		_cook_title_lbl.text = ("%s • KINDLING LV. %d" % [dish_name.to_upper(), k_lvl]) if is_ign else ("STOKING %s • KINDLING LV. %d" % [dish_name.to_upper(), k_lvl])
 		_cook_sub_lbl.text = "%s  •  Burn Bonus: +%d%%" % [station_name, int(round((GameState.get_kindling_burn_mult() - 1.0) * 100.0))]
 		_cook_progress_bar.value = clampf(progress, 0.0, 1.0)
-		_cook_status_lbl.text = "Remaining: %d  •  Stoked: %d" % [maxi(0, remaining), session_ok]
+		_cook_status_lbl.text = "Kindling flames — move to cancel" if is_ign else ("Remaining: %d  •  Stoked: %d" % [maxi(0, remaining), session_ok])
 		return
 	var c_lvl := int(GameState.skills.get("cooking", {}).get("level", 1))
 	_cook_title_lbl.text = "%s • COOKING LV. %d" % [dish_name.to_upper(), c_lvl]
@@ -7286,10 +7446,11 @@ func open_cooking_modal(station_info: Dictionary, filter_override: String = "", 
 	fbar.add_theme_constant_override("separation", 6)
 	_window_body.add_child(fbar)
 	var filters := [
-		{"id": "all", "label": "All Recipes (%d)" % GameState.COOKING_RECIPES.size()},
-		{"id": "ready", "label": "Ready to Cook"},
-		{"id": "fish", "label": "Fish Meals"},
-		{"id": "buff", "label": "Potions & Buffs"},
+		{"id": "all",   "label": "All (%d)" % GameState.COOKING_RECIPES.size()},
+		{"id": "ready", "label": "Ready"},
+		{"id": "snack", "label": "Holdable Snacks"},
+		{"id": "buff",  "label": "Meal Buffs"},
+		{"id": "drink", "label": "Drinks (+Uses)"},
 	]
 	for fd in filters:
 		var fid_s := str(fd["id"])
@@ -7327,11 +7488,15 @@ func open_cooking_modal(station_info: Dictionary, filter_override: String = "", 
 				uses_fish = true
 				break
 
+		var is_drk := bool(imeta.get("is_drink", false))
+		var is_hold_i := GameState.is_item_holdable(rid)
 		if _cook_filter_tab == "ready" and (not unlocked or max_c <= 0):
 			continue
-		if _cook_filter_tab == "fish" and not uses_fish:
+		if _cook_filter_tab == "snack" and not is_hold_i:
 			continue
-		if _cook_filter_tab == "buff" and not has_buff:
+		if _cook_filter_tab == "buff" and (not has_buff or is_drk):
+			continue
+		if _cook_filter_tab == "drink" and not is_drk:
 			continue
 
 		shown_any = true
@@ -8455,11 +8620,162 @@ func _build_battle_overlay() -> void:
 	_battle_lvl_body.add_theme_constant_override("separation", 10)
 	_battle_lvl_popup.add_child(_battle_lvl_body)
 
+func open_alchemy_modal(at_cabin_table: bool = false, filter_override: String = "") -> void:
+	if not filter_override.is_empty():
+		_alchemy_filter_tab = filter_override
+	var alc_lvl := int(GameState.skills.get("alchemy", {}).get("level", 1))
+	var title_s := "Apothecary Vespera's Brass Alembic  —  Alchemy Lv. %d / 99" % alc_lvl if at_cabin_table else "Field Alembic Kit  —  Alchemy Lv. %d / 99" % alc_lvl
+	_open_window(title_s, "alchemy", false, false)
+
+	var hdr := PanelContainer.new()
+	hdr.add_theme_stylebox_override("panel", _make_panel_style(Color(0.18, 0.11, 0.24, 0.96), Color(0.76, 0.50, 1.0), 11, 2))
+	_window_body.add_child(hdr)
+	var hl := Label.new()
+	hl.text = ("Apothecary Table Bonus: +10% Alchemy XP & +5% Double-Brew Chance! Potions work separately from Food & Drinks — cure ailments, boost battle stats, or revive fainted Wildkin." if at_cabin_table else "Portable Field Alembic: Brew Remedies, Battle Stat Tonics, Utility Mists & Revivals anywhere! Visit Apothecary Vespera's Cabin on East Route for +10% XP.")
+	hl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	hl.add_theme_font_size_override("font_size", 12)
+	hl.add_theme_color_override("font_color", Color(0.94, 0.88, 1.0))
+	hdr.add_child(hl)
+
+	var fbar := HBoxContainer.new()
+	fbar.add_theme_constant_override("separation", 6)
+	_window_body.add_child(fbar)
+	for fd in [
+		{"id": "all", "label": "All (%d)" % GameState.ALCHEMY_RECIPES.size()},
+		{"id": "ready", "label": "Ready"},
+		{"id": "remedy", "label": "Remedies & Revives"},
+		{"id": "combat", "label": "Combat Tonics"},
+		{"id": "utility", "label": "Utility Brews"},
+	]:
+		var fid_s := str(fd["id"])
+		var is_sel := (_alchemy_filter_tab == fid_s)
+		var fbtn := _make_btn(str(fd["label"]), Color(0.42, 0.22, 0.62) if is_sel else Color(0.18, 0.14, 0.22), Color(0.86, 0.64, 1.0) if is_sel else Color(0.50, 0.40, 0.60))
+		fbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fbtn.custom_minimum_size = Vector2(0, 30)
+		fbtn.add_theme_font_size_override("font_size", 12)
+		fbtn.pressed.connect(func(): open_alchemy_modal(at_cabin_table, fid_s))
+		fbar.add_child(fbtn)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 10)
+	_window_body.add_child(grid)
+
+	var is_trial := (int(GameState.flags.get("vespera_alchemy_stage", 0)) == 1)
+	for rec: Dictionary in GameState.ALCHEMY_RECIPES:
+		var rid := str(rec["id"])
+		var rcat := str(rec.get("category", "remedy"))
+		var min_l := int(rec.get("min_level", 1))
+		var unlocked := (alc_lvl >= min_l and GameState.is_skill_unlocked("alchemy")) or (is_trial and rid == "alchemy_antidote_vial")
+		var ings: Dictionary = rec.get("ingredients", {})
+		var max_b := 999
+		var ing_parts: Array[String] = []
+		for ik in ings.keys():
+			var need := int(ings[ik])
+			var have := int(GameState.inventory.get(ik, 0))
+			max_b = mini(max_b, int(have / maxi(1, need)))
+			var inm := str(GameState.ITEMS_DB.get(ik, {}).get("name", ik))
+			ing_parts.append("%s (%d/%d)" % [inm, have, need])
+		if max_b == 999: max_b = 0
+		if _alchemy_filter_tab == "ready" and (not unlocked or max_b <= 0): continue
+		if _alchemy_filter_tab == "remedy" and not (rcat in ["remedy", "revive"]): continue
+		if _alchemy_filter_tab == "combat" and rcat != "combat": continue
+		if _alchemy_filter_tab == "utility" and rcat != "utility": continue
+
+		var can_brew := unlocked and max_b > 0
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var csb := _make_panel_style(Color(0.20, 0.14, 0.26, 0.96) if can_brew else Color(0.14, 0.11, 0.17, 0.90), Color(0.78, 0.54, 1.0) if can_brew else Color(0.38, 0.30, 0.46), 10, 2 if can_brew else 1)
+		csb.content_margin_left = 10; csb.content_margin_right = 10; csb.content_margin_top = 8; csb.content_margin_bottom = 8
+		card.add_theme_stylebox_override("panel", csb)
+		grid.add_child(card)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 5)
+		card.add_child(cv)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 8)
+		cv.add_child(top)
+		var ic := TextureRect.new()
+		ic.custom_minimum_size = Vector2(36, 36)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture = GameState.get_item_icon(rid)
+		top.add_child(ic)
+		var tv := VBoxContainer.new()
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(tv)
+		var nl := Label.new()
+		nl.text = "%s  (Lv.%d • +%d XP)" % [str(rec["name"]), min_l, int(rec["xp"])]
+		nl.add_theme_font_size_override("font_size", 13)
+		nl.add_theme_color_override("font_color", Color(0.96, 0.90, 1.0) if unlocked else Color(0.68, 0.62, 0.74))
+		tv.add_child(nl)
+		var sl := Label.new()
+		sl.text = str(rec.get("summary", ""))
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		sl.add_theme_font_size_override("font_size", 11)
+		sl.add_theme_color_override("font_color", Color(0.84, 0.92, 0.96))
+		tv.add_child(sl)
+		var il := Label.new()
+		il.text = "Needs: " + " • ".join(ing_parts)
+		il.autowrap_mode = TextServer.AUTOWRAP_WORD
+		il.add_theme_font_size_override("font_size", 11)
+		il.add_theme_color_override("font_color", Color(0.70, 0.96, 0.72) if can_brew else Color(0.92, 0.66, 0.56))
+		cv.add_child(il)
+		var brow := HBoxContainer.new()
+		brow.alignment = BoxContainer.ALIGNMENT_END
+		brow.add_theme_constant_override("separation", 6)
+		cv.add_child(brow)
+		var rid_cap := rid
+		var b1 := _make_btn("Brew 1", Color(0.46, 0.24, 0.68) if can_brew else Color(0.22, 0.18, 0.26), Color(0.90, 0.72, 1.0))
+		b1.custom_minimum_size = Vector2(78, 28)
+		b1.disabled = not can_brew
+		b1.pressed.connect(func():
+			var bres := GameState.execute_alchemy_brew(rid_cap, at_cabin_table)
+			if bool(bres.get("ok", false)):
+				AudioManager.heal()
+				var qn := int(bres.get("qty", 1))
+				show_toast("Brewed %dx %s!%s" % [qn, str(bres["name"]), (" (+%d Alchemy XP)" % int(bres["xp"])) if int(bres.get("xp", 0)) > 0 else " — Bring it to Apothecary Vespera!"])
+				open_alchemy_modal(at_cabin_table)
+			else:
+				AudioManager.blip()
+				show_toast(str(bres.get("msg", "Cannot brew.")))
+		)
+		brow.add_child(b1)
+		if max_b >= 2 and not is_trial:
+			var b5 := _make_btn("Brew ×%d" % mini(5, max_b), Color(0.32, 0.44, 0.26), Color(0.78, 0.98, 0.70))
+			b5.custom_minimum_size = Vector2(82, 28)
+			b5.pressed.connect(func():
+				var tot_q := 0; var tot_xp := 0; var nm_s := ""
+				for _k in range(mini(5, max_b)):
+					var bres := GameState.execute_alchemy_brew(rid_cap, at_cabin_table)
+					if not bool(bres.get("ok", false)): break
+					tot_q += int(bres.get("qty", 1)); tot_xp += int(bres.get("xp", 0)); nm_s = str(bres["name"])
+				if tot_q > 0:
+					AudioManager.heal()
+					show_toast("Brewed %dx %s (+%d Alchemy XP)!" % [tot_q, nm_s, tot_xp])
+					open_alchemy_modal(at_cabin_table)
+			)
+			brow.add_child(b5)
+
 func start_wild_battle(species_id: String, level: int = 2, bonus_gold: int = 0, encounter_source: String = "grass") -> void:
+	_battle_trainer_team.clear()
+	_battle_trainer_team_idx = 0
 	_start_battle_core(species_id, level, false, "", bonus_gold, Callable(), encounter_source)
 
 func start_trainer_battle(trainer_name: String, species_id: String, level: int = 4, reward_gold: int = 150, on_complete: Callable = Callable()) -> void:
+	_battle_trainer_team = [{"species_id": species_id, "level": level}]
+	_battle_trainer_team_idx = 0
 	_start_battle_core(species_id, level, true, trainer_name, reward_gold, on_complete, "trainer")
+
+func start_trainer_team_battle(trainer_name: String, team: Array, reward_gold: int = 60, on_complete: Callable = Callable()) -> void:
+	if team.is_empty():
+		return
+	_battle_trainer_team = team.duplicate(true)
+	_battle_trainer_team_idx = 0
+	var first_m: Dictionary = _battle_trainer_team[0]
+	_start_battle_core(str(first_m.get("species_id", "pipmouse")), int(first_m.get("level", 2)), true, trainer_name, reward_gold, on_complete, "trainer")
 
 func _start_battle_core(species_id: String, level: int, is_trainer: bool, trainer_name: String, reward_gold: int, on_complete: Callable, encounter_source: String = "grass") -> void:
 	if GameState.party.is_empty():
@@ -8487,6 +8803,8 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_enemy = GameState.create_wildkin(species_id, level, 1 if wild_is_elite else 0)
 	_battle_p_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
 	_battle_e_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+	_battle_bond_potion_bonus = 0.0
+	_battle_used_stat_potions.clear()
 	_battle_turn_num = 0
 	_battle_p_hazard.clear()
 	_battle_e_hazard.clear()
@@ -8713,24 +9031,47 @@ func _refresh_battle_ui() -> void:
 					"col": cst["col"],
 					"cb": func(): _battle_throw_prism(cap_cid),
 				})
-		var heal_candidates: Array[String] = [
-			"solara_elixir", "aether_ether",
-			"cooked_sturgeon_feast", "cooked_starberry_tart", "cooked_cedar_salmon", "cooked_glowcap_broth",
-			"cooked_catfish_platter", "cooked_lavender_elixir", "cooked_smoked_pike", "cooked_golden_carp",
-			"cooked_silvermint_tea", "cooked_honey_bass", "cooked_chanterelle_stew", "cooked_roast_trout",
-			"cooked_sunapple_pie", "cooked_herb_perch", "cooked_sunberry_jam", "cooked_minnow_skewer",
-			"super_tonic", "herb_tonic", "starberry", "blossom_peach", "sunberry_tart", "crisp_sunapple", "sunberries"
-		]
-		var added_heals := 0
+		# Dynamically include ALL cooked dishes (Fish, Hunting, Pantry, Dairy, Drinks), Tonics & Alchemy Battle Potions!
+		var heal_candidates: Array[String] = ["solara_elixir", "aether_ether", "super_tonic", "herb_tonic"]
+		for rec_c: Dictionary in GameState.COOKING_RECIPES:
+			var cid := str(rec_c["id"])
+			if not (cid in heal_candidates):
+				heal_candidates.append(cid)
+		for rec_a: Dictionary in GameState.ALCHEMY_RECIPES:
+			var aid := str(rec_a["id"])
+			var am: Dictionary = GameState.ITEMS_DB.get(aid, {})
+			if str(am.get("alchemy_buff", "")).is_empty() and not (aid in heal_candidates):
+				heal_candidates.append(aid)
+		for raw_f in ["starberry", "blossom_peach", "sunberry_tart", "wild_honeycomb", "crisp_sunapple", "sunberries"]:
+			if not (raw_f in heal_candidates):
+				heal_candidates.append(raw_f)
+		var owned_battle_items: Array[String] = []
 		for hid in heal_candidates:
+			if int(GameState.inventory.get(hid, 0)) > 0:
+				owned_battle_items.append(hid)
+		if owned_battle_items.is_empty():
+			owned_battle_items = ["herb_tonic", "crisp_sunapple"]
+		var added_heals := 0
+		for hid in owned_battle_items:
 			var hq := int(GameState.inventory.get(hid, 0))
 			if hq > 0 or (hid in ["herb_tonic", "crisp_sunapple"] and added_heals < 2):
 				var hmeta: Dictionary = GameState.ITEMS_DB.get(hid, {})
 				var hamt := int(hmeta.get("heal", 0))
 				var pp_amt := int(hmeta.get("pp_restore", 0))
 				var is_full_p := bool(hmeta.get("full_party_heal", false))
+				var is_alc_p := bool(hmeta.get("alchemy_potion", false))
 				var sub_parts: Array[String] = []
-				if is_full_p:
+				if is_alc_p:
+					if hmeta.has("battle_stat_boost"):
+						var sb_d: Dictionary = hmeta["battle_stat_boost"]
+						for sk in sb_d.keys(): sub_parts.append("+%d %s" % [int(sb_d[sk]), str(sk).to_upper()])
+					elif float(hmeta.get("battle_bond_bonus", 0.0)) > 0.0:
+						sub_parts.append("+10% Bond")
+					elif float(hmeta.get("revive_pct", 0.0)) > 0.0:
+						sub_parts.append("Revive %d%%" % int(round(float(hmeta["revive_pct"]) * 100.0)))
+					else:
+						sub_parts.append("Cure Status")
+				elif is_full_p:
 					sub_parts.append("Full Party")
 				else:
 					if hamt > 0: sub_parts.append("+%d HP" % hamt)
@@ -8739,20 +9080,23 @@ func _refresh_battle_ui() -> void:
 				var cap_id := hid
 				var cap_amt := hamt
 				var cap_full := is_full_p
+				var cap_alc := is_alc_p
 				var cap_name := str(hmeta.get("name", hid))
 				bag_items.append({
 					"id": hid,
 					"label": cap_name,
 					"sub": sub_s,
-					"col": Color(0.42, 0.24, 0.10) if bool(hmeta.get("cooked_food", false)) else (Color(0.12, 0.36, 0.22) if str(hmeta.get("kind", "")) == "heal" else Color(0.36, 0.24, 0.12)),
+					"col": Color(0.38, 0.20, 0.54) if is_alc_p else (Color(0.42, 0.24, 0.10) if bool(hmeta.get("cooked_food", false)) else (Color(0.12, 0.36, 0.22) if str(hmeta.get("kind", "")) == "heal" else Color(0.36, 0.24, 0.12))),
 					"cb": func():
-						if not cap_full and GameState.party.size() > 1:
+						if cap_alc:
+							_battle_use_alchemy_potion(cap_id)
+						elif not cap_full and GameState.party.size() > 1:
 							_open_wildkin_target_picker("Use %s on which Wildkin?" % cap_name, "Heal", func(t_idx: int): _battle_use_heal_item(cap_id, cap_amt, t_idx), false, false)
 						else:
 							_battle_use_heal_item(cap_id, cap_amt, _battle_active_party_idx),
 				})
 				added_heals += 1
-				if added_heals >= 4:
+				if added_heals >= 6:
 					break
 		for bi in bag_items:
 			var qty := int(GameState.inventory.get(str(bi["id"]), 0))
@@ -9106,6 +9450,11 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 		return not _battle_active
 
 	var dmg := int(res["damage"])
+	# Kindling Hearth Warmth: Ironbark Forgefire Guard (+6% DEF/RES reduces incoming damage cleanly!)
+	if not is_player and dmg > 1:
+		var def_b := GameState.get_hearth_buff_bonus("battle_def")
+		if def_b > 0.0:
+			dmg = maxi(1, int(round(float(dmg) * (1.0 - def_b))))
 	var eff := float(res["effectiveness"])
 	var is_crit := bool(res["is_crit"])
 
@@ -9328,9 +9677,32 @@ func _battle_handle_victory() -> void:
 	if not _battle_active: return
 
 	var xp_gain := GameState.calc_wildkin_battle_xp(str(_battle_enemy["species_id"]), int(_battle_enemy["level"]), _battle_is_trainer)
+	# Multi-Wildkin Trainer Team: If trainer has another Wildkin waiting, grant XP for this knockout & send out their next partner!
+	if _battle_is_trainer and _battle_trainer_team.size() > 1 and (_battle_trainer_team_idx + 1) < _battle_trainer_team.size():
+		var mid_xp_res: Dictionary = GameState.gain_wildkin_xp(pwk, xp_gain)
+		_battle_trainer_team_idx += 1
+		var next_spec: Dictionary = _battle_trainer_team[_battle_trainer_team_idx]
+		_battle_enemy = GameState.create_wildkin(str(next_spec.get("species_id", "pipmouse")), int(next_spec.get("level", 3)), 0)
+		_battle_e_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+		_battle_e_status_turns = 0
+		_battle_e_thorns_turns = 0
+		_battle_enemy_sprite.modulate = Color(1, 1, 1, 1)
+		_battle_enemy_sprite.scale = Vector2.ONE
+		var lv_note := (" %s reached Lv.%d!" % [pwk["name"], int(pwk["level"])]) if bool(mid_xp_res.get("leveled", false)) else ""
+		_battle_log.text = "%s gained +%d XP!%s %s sent out %s (Lv.%d)!" % [pwk["name"], xp_gain, lv_note, _battle_trainer_name, _battle_enemy["name"], int(_battle_enemy["level"])]
+		GameState.save_game()
+		_battle_busy = false
+		_refresh_battle_ui()
+		return
 	var gold_gain := GameState.calc_battle_gold_reward(int(_battle_enemy["level"]), _battle_is_trainer, _battle_reward_gold) + _battle_bonus_gold
 	_battle_bonus_gold = 0
 	GameState.gold += gold_gain
+	# Kindling Hearth Warmth: Cedar Hearth (+8% post-battle recovery for surviving party Wildkin!)
+	var pb_heal := GameState.get_hearth_buff_bonus("post_battle_heal")
+	if pb_heal > 0.0:
+		for hwk in GameState.party:
+			if int(hwk.get("hp", 0)) > 0 and int(hwk.get("hp", 0)) < int(hwk.get("max_hp", 20)):
+				hwk["hp"] = mini(int(hwk["max_hp"]), int(hwk["hp"]) + maxi(2, int(round(float(hwk["max_hp"]) * pb_heal))))
 	var xp_res: Dictionary = GameState.gain_wildkin_xp(pwk, xp_gain)
 	GameState.save_game()
 	_refresh_battle_ui()
@@ -9782,7 +10154,7 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 	rarity_mult = lerpf(rarity_mult, 1.0, tier_soften)
 	var lvl_pen_per := 0.018 * (1.0 - tier_soften)
 	var lvl_resist := clampf(1.0 - maxf(0.0, float(e_lvl - 5)) * lvl_pen_per, 0.38, 1.0)
-	var heirloom_b := 0.06 if has_heirloom else 0.0
+	var heirloom_b := (0.06 if has_heirloom else 0.0) + _battle_bond_potion_bonus
 	var base_odds := (0.14 + sp_cr * 0.26 + (1.0 - hp_ratio) * 0.44 + heirloom_b) * rarity_mult * lvl_resist * c_mult * st_mult
 	var chance := 1.0 if is_guaranteed else clampf(base_odds, 0.06, 0.96)
 	var roll := randf()
@@ -9893,6 +10265,112 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 	close_all_modals()
 	var pouch_txt := (" (+%dG sunken pouch!)" % pouch_g) if pouch_g > 0 else ""
 	show_toast("Bond forged with %s via your %s!%s" % [_battle_enemy["name"], crystal_lbl, pouch_txt])
+
+func _battle_use_alchemy_potion(item_id: String) -> void:
+	if not _battle_active or _battle_busy:
+		return
+	var meta: Dictionary = GameState.ITEMS_DB.get(item_id, {})
+	if meta.is_empty():
+		return
+	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	GameState.normalize_wildkin(pwk)
+	var p_name := str(meta.get("name", "Potion"))
+	# 1. Calm Resonance Scent (+10% Bond Crystal stability for wild battles)
+	var bond_b := float(meta.get("battle_bond_bonus", 0.0))
+	if bond_b > 0.0:
+		if _battle_is_trainer:
+			_battle_log.text = "Calm Resonance Scent only works on wild Wildkin!"
+			return
+		if _battle_bond_potion_bonus > 0.0:
+			_battle_log.text = "Calm Resonance Scent is already active in this battle!"
+			return
+		if not GameState.consume_item(item_id, 1): return
+		_battle_busy = true; _battle_menu_tab = "skills"
+		_battle_bond_potion_bonus = bond_b
+		AudioManager.heal()
+		_battle_flash_vfx(true, "CALMED (+10% BOND)!", Color(0.56, 0.94, 1.0))
+		_battle_log.text = "Released %s — wild %s calmed down (+10%% Bond Crystal stability)!" % [p_name, str(_battle_enemy["name"])]
+		GameState.save_game(); _refresh_battle_ui()
+		await get_tree().create_timer(0.65).timeout
+		if _battle_active: await _battle_enemy_turn()
+		return
+	# 2. Battle Stat Boost Tonics (+1 stage per stat, non-stackable per battle!)
+	if meta.has("battle_stat_boost") and typeof(meta["battle_stat_boost"]) == TYPE_DICTIONARY:
+		var boosts: Dictionary = meta["battle_stat_boost"]
+		var any_new := false
+		for sk in boosts.keys():
+			if not bool(_battle_used_stat_potions.get(str(sk), false)):
+				any_new = true
+		if not any_new:
+			_battle_log.text = "%s already has that potion stat boost active this battle!" % str(pwk["name"])
+			return
+		if not GameState.consume_item(item_id, 1): return
+		_battle_busy = true; _battle_menu_tab = "skills"
+		var b_tags: Array[String] = []
+		for sk in boosts.keys():
+			var sk_s := str(sk)
+			if not bool(_battle_used_stat_potions.get(sk_s, false)):
+				_battle_used_stat_potions[sk_s] = true
+				_apply_stat_stage(_battle_p_stages, sk_s, int(boosts[sk]))
+				b_tags.append("+%d %s" % [int(boosts[sk]), sk_s.to_upper()])
+		AudioManager.heal()
+		_battle_flash_vfx(false, " ".join(b_tags), Color(0.84, 0.62, 1.0))
+		_battle_log.text = "%s drank %s (%s)!" % [str(pwk["name"]), p_name, ", ".join(b_tags)]
+		GameState.save_game(); _refresh_battle_ui()
+		await get_tree().create_timer(0.65).timeout
+		if _battle_active: await _battle_enemy_turn()
+		return
+	# 3. Revival Draughts (Revives first fainted party member!)
+	var rev_pct := float(meta.get("revive_pct", 0.0))
+	if rev_pct > 0.0:
+		var faint_idx := -1
+		for pi in range(GameState.party.size()):
+			if int(GameState.party[pi].get("hp", 0)) <= 0:
+				faint_idx = pi
+				break
+		if faint_idx < 0:
+			_battle_log.text = "None of your party Wildkin have fainted!"
+			return
+		if not GameState.consume_item(item_id, 1): return
+		_battle_busy = true; _battle_menu_tab = "skills"
+		var rwk: Dictionary = GameState.party[faint_idx]
+		rwk["hp"] = maxi(1, int(round(float(rwk["max_hp"]) * rev_pct)))
+		if bool(meta.get("cure_all_status", false)):
+			rwk["status"] = "None"
+		AudioManager.heal()
+		_battle_flash_vfx(false, "REVIVED!", Color(1.0, 0.88, 0.36))
+		_battle_log.text = "Used %s — %s rose back into the fight (%d/%d HP)!" % [p_name, str(rwk["name"]), int(rwk["hp"]), int(rwk["max_hp"])]
+		GameState.save_game(); _refresh_battle_ui()
+		await get_tree().create_timer(0.68).timeout
+		if _battle_active: await _battle_enemy_turn()
+		return
+	# 4. Status Remedies (Antidote, Cooling Salve, Clarity Drops, Panacea)
+	var cur_st := str(pwk.get("status", "None"))
+	var cure_all := bool(meta.get("cure_all_status", false))
+	var cure_list: Array = meta.get("cure_status", [])
+	var heal_amt := int(meta.get("heal", 0))
+	var did_cure := (cur_st != "None" and (cure_all or cur_st in cure_list))
+	var did_heal := (heal_amt > 0 and int(pwk["hp"]) < int(pwk["max_hp"]))
+	if not did_cure and not did_heal:
+		_battle_log.text = "%s doesn't need %s right now!" % [str(pwk["name"]), p_name]
+		return
+	if not GameState.consume_item(item_id, 1): return
+	_battle_busy = true; _battle_menu_tab = "skills"
+	var notes: Array[String] = []
+	if did_cure:
+		pwk["status"] = "None"
+		_battle_p_status_turns = 0
+		notes.append("cured %s" % cur_st)
+	if did_heal:
+		var before := int(pwk["hp"])
+		pwk["hp"] = mini(int(pwk["max_hp"]), before + heal_amt)
+		notes.append("+%d HP" % (int(pwk["hp"]) - before))
+	AudioManager.heal()
+	_battle_flash_vfx(false, "CURED!" if did_cure else "+%d HP" % heal_amt, Color(0.46, 0.96, 0.72))
+	_battle_log.text = "Used %s on %s (%s)!" % [p_name, str(pwk["name"]), ", ".join(notes)]
+	GameState.save_game(); _refresh_battle_ui()
+	await get_tree().create_timer(0.65).timeout
+	if _battle_active: await _battle_enemy_turn()
 
 func _battle_use_heal_item(item_id: String, amt: int, target_idx: int = -1) -> void:
 	if not _battle_active or _battle_busy:

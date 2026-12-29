@@ -49,6 +49,21 @@ var _orin_marker_base_y: float = 0.0
 var _pip_marker_sprite: Sprite3D = null
 var _pip_marker_base_y: float = 0.0
 var _indoor_cook_active: bool = false
+# Sunmeadow Windmill Indoor Stone Gristmill Milling & Quest Repair Highlight!
+var _indoor_mill_active: bool = false
+var _indoor_mill_remaining: int = 0
+var _indoor_mill_done: int = 0
+var _indoor_mill_progress: float = 0.0
+var _indoor_mill_dur: float = 2.8
+var _indoor_mill_anim_t: float = 0.0
+var _indoor_mill_pos_xz: Vector2 = Vector2.ZERO
+var _mill_quest_fx_node: Node3D = null
+var _mill_quest_ring: MeshInstance3D = null
+var _mill_quest_marker: Sprite3D = null
+var _mill_quest_marker_base_y: float = 0.0
+var _mill_click_pulse: float = 0.0
+var _mill_flour_particles: Array[Dictionary] = []
+var _mill_dust_cd: float = 0.0
 var _indoor_cook_recipe_id: String = ""
 var _indoor_cook_station: Dictionary = {}
 var _indoor_cook_remaining: int = 0
@@ -132,50 +147,6 @@ func _ready() -> void:
 	# Trigger Chapter 1 Guildhall Ambush Cutscene (Commander Vex Rift Ambush + Sheltered Wildkin + Mystery Stone!) on first visit!
 	if _int_id == "wayfarer_lab" and not bool(GameState.flags.get("seen_guildhall_cutscene", false)):
 		call_deferred("_trigger_guildhall_cutscene")
-	elif _int_id == "garrick_cabin":
-		call_deferred("_check_garrick_cabin_cutscene")
-
-func _check_garrick_cabin_cutscene() -> void:
-	var stg := int(GameState.flags.get("garrick_wc_stage", 0))
-	if stg == 0:
-		hud.play_cutscene("garrick_wc_intro", func():
-			GameState.flags["garrick_wc_stage"] = 1
-			GameState.save_game()
-			GameState.state_changed.emit()
-			_load_floor(1, Vector2(0.50, 0.72))
-			hud.show_toast("Quest Started: Gather seasoned birch logs from the glowing woodpile on the east side of Garrick's cabin!")
-		)
-	elif stg == 2:
-		hud.play_cutscene("garrick_wc_loan", func():
-			GameState.consume_item("garrick_birch_bundle", 1)
-			if not GameState.has_any_woodcutting_axe():
-				GameState.add_item("flintstone_axe", 1)
-				GameState.assign_tool_to_belt("flintstone_axe", 1)
-				if GameState.active_tool_id.is_empty():
-					GameState.active_tool_id = "flintstone_axe"
-			GameState.flags["garrick_wc_stage"] = 3
-			GameState.save_game()
-			GameState.state_changed.emit()
-			_load_floor(1, Vector2(0.50, 0.72))
-			hud.show_toast("Borrowed Garrick's Flintstone Hatchet! Step outside and chop 1 Meadow Birch to prove your swing!")
-		)
-	elif stg == 4:
-		hud.play_cutscene("garrick_wc_complete", func():
-			if not GameState.has_any_woodcutting_axe():
-				GameState.add_item("flintstone_axe", 1)
-				GameState.assign_tool_to_belt("flintstone_axe", 1)
-				if GameState.active_tool_id.is_empty():
-					GameState.active_tool_id = "flintstone_axe"
-			GameState.flags["woodcutting_unlocked"] = true
-			GameState.flags["garrick_wc_stage"] = 5
-			if GameState.skills.has("woodcutting"):
-				GameState.skills["woodcutting"]["unlocked"] = true
-			GameState.skill_unlocked.emit("woodcutting")
-			GameState.save_game()
-			GameState.state_changed.emit()
-			_load_floor(1, Vector2(0.50, 0.72))
-			hud.show_toast("WOODCUTTING UNLOCKED! Old Garrick gifted you the Flintstone Hatchet — Woodcutting starts at Lv. 1!")
-		)
 
 func _trigger_guildhall_cutscene() -> void:
 	hud.play_cutscene("chapter1_lab_bonding", func():
@@ -199,6 +170,10 @@ func _uv_to_xz(u: float, v: float) -> Vector2:
 func _get_interior_title(int_id: String) -> String:
 	if int_id == "garrick_cabin":
 		return "Old Garrick's Timber Cabin"
+	if int_id == "alchemist_cabin":
+		return "Apothecary Vespera's Cabin"
+	if int_id == "sunmeadow_windmill":
+		return "Sunmeadow Windmill"
 	for d in GameState.BUILDING_DOORS:
 		if str(d["id"]) == int_id:
 			return str(d["name"])
@@ -889,7 +864,7 @@ func _place_animal_uv(sprite_path: String, u: float, v: float, height: float, fl
 
 func _register_exit_uv(u: float, v: float, walk_u: float, walk_v: float) -> void:
 	var pos_xz := _uv_to_xz(u, v)
-	var exit_lbl := "Step Outside to Willowmist Riverway" if _int_id == "garrick_cabin" else "Step Outside to Sunmeadow Village"
+	var exit_lbl := "Step Outside to Willowmist Riverway" if _int_id == "garrick_cabin" else ("Step Outside to Amberleaf Foothills" if _int_id == "alchemist_cabin" else "Step Outside to Sunmeadow Village")
 	player.interactables.append({
 		"kind": "exit_door",
 		"label": exit_lbl,
@@ -1169,7 +1144,24 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_register_stairs_uv(0.81, 0.77, 0.755, 0.805, true)
 			# Adopted Mom Clara & Adopted Dad Harlan (gentle natural living-room & kitchen strolls strictly on wide-open floorboards!)
 			var clara_uv := Vector2(0.568, 0.428)
-			_place_npc_uv("clara", "res://assets/sprites/npc_hd2d/npc-mom-clara.png", clara_uv.x, clara_uv.y, 2.04)
+			var clara_h := _place_npc_uv("clara", "res://assets/sprites/npc_hd2d/npc-mom-clara.png", clara_uv.x, clara_uv.y, 2.04)
+			if not bool(GameState.flags.get("home_desk_claimed", false)) and clara_h != null:
+				var qtex_c := GameState.get_quest_marker_texture("gold_exclaim")
+				if qtex_c != null:
+					var mk_c := Sprite3D.new()
+					mk_c.name = "ClaraLetterMarker"
+					mk_c.texture = qtex_c
+					mk_c.centered = true
+					mk_c.pixel_size = 0.0096
+					mk_c.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+					mk_c.shaded = false
+					mk_c.no_depth_test = false
+					mk_c.render_priority = 6
+					mk_c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					_home_desk_marker_base_y = 2.04 * _room_char_scale + 0.46
+					mk_c.position = Vector3(0.0, _home_desk_marker_base_y, 0.12)
+					clara_h.add_child(mk_c)
+					_home_desk_ring = mk_c
 			var clara_inter := {
 				"kind": "mom_clara", "is_npc": true, "npc_key": "clara",
 				"label": "Talk with Mom (Clara)",
@@ -1189,17 +1181,12 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var harlan_uv := Vector2(0.412, 0.496)
 			_place_npc_uv("harlan", "res://assets/sprites/npc_hd2d/npc-dad-harlan.png", harlan_uv.x, harlan_uv.y, 2.08)
 			var harlan_inter := {
-				"kind": "resident", "is_npc": true, "npc_key": "harlan",
+				"kind": "dad_harlan", "is_npc": true, "npc_key": "harlan",
 				"label": "Talk with Dad (Harlan)",
 				"pos_xz": _uv_to_xz(harlan_uv.x, harlan_uv.y),
 				"walk_xz": _uv_to_xz(0.412, 0.560),
 				"ring_xz": _uv_to_xz(harlan_uv.x, harlan_uv.y),
 				"click_radius": 1.65,
-				"speaker": "Harlan (Dad)", "portrait": "res://assets/sprites/npc_hd2d/npc-dad-harlan.png",
-				"lines": [
-					"Hard to believe both you and Kael are eighteen already, %s. Feels like only yesterday your parents asked Clara and me to watch over you while they chased that trail past the northern Waystones." % GameState.player_name,
-					"You've been a son to us every single day since — and Kael's got the best brother a guy could ask for. You're always welcome back home anytime: your bed and your storage chest upstairs are always here whenever you need a warm rest or a safe place to stash extra gear!",
-				],
 			}
 			player.interactables.append(harlan_inter)
 			_register_living_interior_npc("harlan", "res://assets/sprites/npc_hd2d/walk-dad-harlan.png", [
@@ -1476,6 +1463,86 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			], pip_inter, 1.38, false, 1.9)
 			return Vector2(0.50, 0.67)
 
+		"sunmeadow_windmill":
+			# Sunmeadow Windmill Interior — Towering Stone Gristmill, Toothed Gears & Wheat Hopper!
+			var img := _set_backdrop_image("res://assets/interiors/int-windmill-1f.jpg")
+			_add_room_perimeter_uv(0.165, 0.505, 0.845, 0.705, 0.445, 0.555, 0.085)
+			_add_wall_uv(0.13, 0.44, 0.345, 0.685) # Left wheat sheaves, flour sacks & grain barrels
+			_add_wall_uv(0.395, 0.42, 0.610, 0.605) # Centerpiece Stone Gristmill & flour chute sack
+			_add_wall_uv(0.695, 0.45, 0.875, 0.685) # Right flour-sifting workbench & wooden loft ladder
+			_add_hearth_fire_uv(0.222, 0.345, 0.72, 0.48, "lantern")
+			_register_exit_uv(0.50, 0.84, 0.50, 0.76)
+
+			var mill_uv := Vector2(0.50, 0.51)
+			var mill_xz := _uv_to_xz(mill_uv.x, mill_uv.y)
+			_indoor_mill_pos_xz = mill_xz
+			var is_repair_obj := (int(GameState.flags.get("pip_mill_stage", 0)) == 2 and GameState.get_item_qty("oak_mill_pin") >= 1)
+			player.interactables.append({
+				"kind": "windmill_gristmill",
+				"id": "indoor_gristmill",
+				"label": "Fit Seasoned Oak Mill Pin into Stone Gristmill" if is_repair_obj else "Use Stone Gristmill (Mill Golden Wheat)",
+				"pos_xz": mill_xz,
+				"walk_xz": _uv_to_xz(0.435, 0.635),
+				"ring_xz": mill_xz,
+				"click_radius": 2.45,
+				"is_quest_objective": is_repair_obj,
+			})
+			_sync_indoor_windmill_quest_highlight()
+			return Vector2(0.50, 0.72)
+
+		"alchemist_cabin":
+			# Apothecary Vespera's Cozy Woodland Alchemy Cabin (Amberleaf Foothills NE Clearing!)
+			var img := _set_backdrop_image("res://assets/interiors/int-alchemist-cabin-1f.jpg")
+			_add_room_perimeter_uv(0.165, 0.505, 0.845, 0.705, 0.445, 0.555, 0.085)
+			_add_wall_uv(0.14, 0.45, 0.255, 0.685) # Left apothecary potion & herb shelves
+			_add_wall_uv(0.435, 0.44, 0.565, 0.525) # Central stone fireplace & cauldron hearth
+			_add_wall_uv(0.595, 0.44, 0.860, 0.675) # Right brass Alembic distiller & alchemist workbench
+			_add_hearth_fire_uv(0.50, 0.460, 0.95, 1.45, "fireplace")
+			_add_hearth_fire_uv(0.435, 0.275, 0.60, 0.40, "lantern")
+			_register_exit_uv(0.50, 0.84, 0.50, 0.76)
+
+			# Clickable Brass Alembic Distillation Station (right-hand workbench!)
+			var alembic_uv := Vector2(0.67, 0.535)
+			player.interactables.append({
+				"kind": "alembic_station",
+				"label": "Brew Potions at Vespera's Brass Alembic (+10% Alchemy XP)",
+				"pos_xz": _uv_to_xz(alembic_uv.x, alembic_uv.y),
+				"walk_xz": _uv_to_xz(0.62, 0.60),
+				"ring_xz": _uv_to_xz(alembic_uv.x, alembic_uv.y),
+				"click_radius": 2.10,
+			})
+
+			var vesp_uv := Vector2(0.42, 0.57)
+			var vesp_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-alchemist-vespera.png", vesp_uv.x, vesp_uv.y, 2.14)
+			var v_stg := int(GameState.flags.get("vespera_alchemy_stage", 0))
+			if v_stg < 3:
+				var vmk_tex := GameState.get_quest_marker_texture("!" if v_stg < 2 else "?")
+				if vmk_tex != null:
+					var vmk := Sprite3D.new()
+					vmk.name = "VesperaHeadMarker"
+					vmk.texture = vmk_tex
+					vmk.centered = true
+					vmk.pixel_size = 0.0096
+					vmk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+					vmk.shaded = false
+					vmk.render_priority = 6
+					vmk.position = Vector3(0.0, 2.14 * _room_char_scale + 1.05, -0.12)
+					vesp_holder.add_child(vmk)
+			var vesp_inter := {
+				"kind": "vespera_host",
+				"is_npc": true, "has_4dir": false, "npc_key": "host",
+				"label": "Talk with Apothecary Vespera (Alchemy Master)",
+				"pos_xz": _uv_to_xz(vesp_uv.x, vesp_uv.y),
+				"walk_xz": _uv_to_xz(0.44, 0.64),
+				"ring_xz": _uv_to_xz(vesp_uv.x, vesp_uv.y),
+				"click_radius": 1.75,
+				"speaker": "Apothecary Vespera",
+				"portrait": "res://assets/sprites/npc_hd2d/npc-alchemist-vespera.png",
+				"lines": [],
+			}
+			player.interactables.append(vesp_inter)
+			return Vector2(0.50, 0.72)
+
 		"garrick_cabin":
 			# Old Garrick's Cozy Rustic Timber Cabin (Willowmist Riverway Woodcutting Master!)
 			var img := _set_backdrop_image("res://assets/interiors/int-lumberjack-1f.jpg")
@@ -1487,7 +1554,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			_add_wall_uv(0.445, 0.45, 0.592, 0.525) # Central cobblestone fireplace hearth & firewood basket
 			_add_wall_uv(0.710, 0.45, 0.875, 0.685) # Right timber carpenter's workbench & planks
 			var wc_stage := int(GameState.flags.get("garrick_wc_stage", 0))
-			if wc_stage >= 2:
+			if wc_stage >= 3:
 				_add_hearth_fire_uv(0.50, 0.448, 1.15, 1.65, "fireplace")
 			else:
 				_add_hearth_fire_uv(0.50, 0.458, 0.62, 0.55, "fireplace")
@@ -1497,32 +1564,14 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var garrick_uv := Vector2(0.565, 0.56)
 			var garrick_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-old-garrick.png", garrick_uv.x, garrick_uv.y, 2.18)
 			_setup_garrick_head_marker(garrick_holder, 2.18 * _room_char_scale)
-			var g_lines: Array[String] = []
-			if wc_stage == 1:
-				g_lines = [
-					"The firewood stack is tucked right under the east eaves outside my cabin, %s — you can't miss it!" % GameState.player_name,
-					"Grab an armload of seasoned birch and bring it on back inside so we can get this hearth roaring.",
-				]
-			elif wc_stage == 3:
-				g_lines = [
-					"Take my Flintstone Hatchet outside and fell a Meadow Birch to prove your swing, %s!" % GameState.player_name,
-					"Come right back inside once it drops, and the axe is yours for good!",
-				]
-			else:
-				g_lines = [
-					"Good to see you back by the fire, %s! That hearth's been roaring warm ever since you brought in that birch." % GameState.player_name,
-					"Keep swinging out in Willowmist and Whispering Timberland — once you've got a steadier hand, those sturdy Oaks and riverbank Silver Willows yield the finest timber around!",
-				]
 			var garrick_inter := {
-				"kind": "garrick_host" if wc_stage >= 5 else "resident",
+				"kind": "garrick_host",
 				"is_npc": true, "has_4dir": true, "npc_key": "host",
 				"label": "Talk with Old Garrick",
 				"pos_xz": _uv_to_xz(garrick_uv.x, garrick_uv.y),
 				"walk_xz": _uv_to_xz(0.56, 0.63),
 				"ring_xz": _uv_to_xz(garrick_uv.x, garrick_uv.y),
 				"click_radius": 1.65,
-				"speaker": "Old Garrick", "portrait": "res://assets/sprites/npc_hd2d/npc-old-garrick.png",
-				"lines": g_lines,
 			}
 			player.interactables.append(garrick_inter)
 			_register_living_interior_npc("host", "", [
@@ -1674,33 +1723,16 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 				"ring_xz": chest_xz,
 				"click_radius": 1.65,
 			})
-			# Your Study Desk (Official floating golden '!' quest marker until you claim your Parents' Sealed Letter & 100G!)
+			# Your Study Desk (neat travel map & quill; once Clara hands you Mom & Dad's letter, you can also re-read it here!)
 			var desk_xz := _uv_to_xz(0.326, 0.658)
 			player.interactables.append({
 				"kind": "home_desk",
-				"label": "Check Your Study Desk" if not bool(GameState.flags.get("home_desk_claimed", false)) else "Your Study Desk",
+				"label": "Your Study Desk",
 				"pos_xz": desk_xz,
 				"walk_xz": _uv_to_xz(0.418, 0.630),
 				"ring_xz": desk_xz,
 				"click_radius": 1.75,
 			})
-			if not bool(GameState.flags.get("home_desk_claimed", false)):
-				var qtex := GameState.get_quest_marker_texture("gold_exclaim")
-				if qtex != null:
-					var mk := Sprite3D.new()
-					mk.name = "DeskQuestMarker"
-					mk.texture = qtex
-					mk.centered = true
-					mk.pixel_size = 0.0096
-					mk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-					mk.shaded = false
-					mk.no_depth_test = false
-					mk.render_priority = 6
-					mk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					_home_desk_marker_base_y = 0.92
-					mk.position = Vector3(desk_xz.x, _home_desk_marker_base_y, desk_xz.y + 0.15)
-					_room_root.add_child(mk)
-					_home_desk_ring = mk
 			# Kael's Bed & Study Desk (right room)
 			player.interactables.append({
 				"kind": "kael_bed",
@@ -1821,6 +1853,9 @@ func _build_starter_pedestals_uv() -> void:
 		})
 
 func _on_interactable_clicked(target: Dictionary) -> void:
+	if str(target.get("kind", "")) == "windmill_gristmill" and bool(target.get("is_quest_objective", false)):
+		_mill_click_pulse = 1.0
+		AudioManager.quest_objective_click()
 	var nkey := str(target.get("npc_key", ""))
 	if not nkey.is_empty() and _interior_npcs.has(nkey):
 		_npc_flash_timers[nkey] = 0.50
@@ -1843,6 +1878,9 @@ func _on_interact(target: Dictionary) -> void:
 
 	match kind:
 		"exit_door":
+			var vp := get_viewport()
+			if vp != null:
+				vp.set_input_as_handled()
 			AudioManager.door_creak()
 			GameState.clear_active_player()
 			GameState.current_interior_id = ""
@@ -2036,29 +2074,6 @@ func _on_interact(target: Dictionary) -> void:
 			var claimed := bool(GameState.flags.get("home_desk_claimed", false))
 			if not claimed:
 				GameState.flags["mom_desk_hint"] = true
-				GameState.save_game()
-				hud.open_dialogue(
-					"Clara (Mom)",
-					[
-						"Oh, %s... look at you and Kael, both eighteen already. It breaks my heart a little seeing my two boys heading off on your own — I'd be lying if I said I wasn't a little scared for you." % GameState.player_name,
-						"When your parents left on that journey all those years ago and trusted Harlan and me to raise you alongside Kael, we promised we'd love you just like our own. And now you're both grown men ready for Solara.",
-						"Don't forget to head upstairs and check your study desk before you head out, sweetheart! Your parents left a sealed letter and a pouch of travel gold tucked inside the drawer for your eighteenth year.",
-						"And remember — you're always welcome home whenever you need! Your bed and your storage chest are right there in your room upstairs anytime your pack starts filling up.",
-					],
-					"res://assets/sprites/npc_hd2d/npc-mom-clara.png"
-				)
-			else:
-				hud.open_dialogue(
-					"Clara (Mom)",
-					[
-						"You've got your parents' sealed letter safe in your pack, %s — and that heirloom crystal you've carried all these years. I know they'd be so proud of the Wayfarer you're becoming." % GameState.player_name,
-						"Your bed and your storage chest are always waiting upstairs whenever you need a warm rest or a safe place to keep your things!",
-					],
-					"res://assets/sprites/npc_hd2d/npc-mom-clara.png"
-				)
-
-		"home_desk":
-			if not bool(GameState.flags.get("home_desk_claimed", false)):
 				GameState.flags["home_desk_claimed"] = true
 				GameState.add_item("parents_letter", 1)
 				GameState.gold += 100
@@ -2072,17 +2087,47 @@ func _on_interact(target: Dictionary) -> void:
 					_home_desk_ring = null
 				AudioManager.capture_success()
 				hud.open_dialogue(
-					"Your Bedroom Study Desk",
+					"Clara (Mom)",
 					[
-						"You open the desk drawer and gather everything your parents tucked away for your 18th year:",
-						"• Mom & Dad's Sealed Letter (handwritten keepsake explaining the origin of the crystal in your pocket!)\n• +100 Gold travel pouch from Mom & Dad\n• 3× Herb Tonic & 2× Crisp Sunapple for the road!",
+						"Oh, %s... look at you and Kael, both eighteen and finally earning your Bonding Rite. I'd be lying if I said I wasn't a little misty-eyed seeing my two boys ready to walk Solara's roads on your own." % GameState.player_name,
+						"When your parents left on that journey all those years ago and trusted Harlan and me to raise you alongside Kael, they made us promise one very special thing: not to give you this until the day you earned your Bonding Rite and were ready to set out.",
+						"We kept it locked away safe for you all these years, just like they asked. Here — it's finally yours:\n• Mom & Dad's Sealed Letter\n• +100 Gold travel pouch from Mom & Dad\n• 3× Herb Tonic & 2× Crisp Sunapple for the road!",
+						"And remember — you're always welcome home whenever you need! Your bed and storage chest are right upstairs anytime you want a rest or a place to stash extra gear.",
 					],
-					"",
+					"res://assets/sprites/npc_hd2d/npc-mom-clara.png",
 					[
 						{"label": "Open Mom & Dad's Sealed Letter", "color": Color(0.46, 0.30, 0.12), "callback": func(): hud.open_book_reader("parents_letter")},
 					]
 				)
 			else:
+				hud.open_dialogue(
+					"Clara (Mom)",
+					[
+						"Your parents made Harlan and me promise not to give you that sealed letter or their keepsake pouch until the day you earned your Bonding Rite, %s — and we kept our word. Seeing you hold it today alongside that heirloom crystal makes my heart so full." % GameState.player_name,
+						"Your bed and your storage chest are always waiting upstairs whenever you need a warm rest or a safe place to keep your things!",
+					],
+					"res://assets/sprites/npc_hd2d/npc-mom-clara.png",
+					[
+						{"label": "Re-Read Mom & Dad's Letter", "color": Color(0.46, 0.30, 0.12), "callback": func(): hud.open_book_reader("parents_letter")},
+					]
+				)
+
+		"dad_harlan":
+			_face_interior_npc_toward_player("harlan")
+			var h_claimed := bool(GameState.flags.get("home_desk_claimed", false))
+			var h_mid := "Your parents made us promise not to hand over their sealed letter and travel pouch until the day you earned your Bonding Rite and set out on your own — so we kept them locked away safe all these years until today." if h_claimed else "Your parents asked Clara and me to keep a sealed letter and a pouch of travel supplies safe until the day you earned your Bonding Rite — go talk to Clara, she's been holding onto it for your send-off today!"
+			hud.open_dialogue(
+				"Harlan (Dad)",
+				[
+					"Hard to believe both you and Kael are eighteen already, %s. Feels like only yesterday your parents asked Clara and me to watch over you while they chased that trail past the northern Waystones." % GameState.player_name,
+					h_mid,
+					"You've been a son to us every single day since — and Kael's got the best brother a guy could ask for. Your bed and storage chest upstairs are always here whenever you need a warm rest or a safe place to stash extra gear!",
+				],
+				"res://assets/sprites/npc_hd2d/npc-dad-harlan.png"
+			)
+
+		"home_desk":
+			if bool(GameState.flags.get("home_desk_claimed", false)):
 				hud.open_dialogue(
 					"Your Bedroom Study Desk",
 					["Your travel map and quill sit neatly on your desk. Would you like to re-read Mom & Dad's Sealed Letter?"],
@@ -2090,6 +2135,11 @@ func _on_interact(target: Dictionary) -> void:
 					[
 						{"label": "Read Mom & Dad's Letter", "color": Color(0.46, 0.30, 0.12), "callback": func(): hud.open_book_reader("parents_letter")},
 					]
+				)
+			else:
+				hud.open_dialogue(
+					"Your Bedroom Study Desk",
+					["Your travel map, inkwell, and Wayfarer sketches sit neatly arranged on your desk. Clara and Harlan are waiting downstairs to see you off for your Bonding Rite!"]
 				)
 
 		"maren_stove":
@@ -2142,6 +2192,135 @@ func _on_interact(target: Dictionary) -> void:
 				GameState.heal_party_full()
 				GameState.save_game()
 				hud.show_toast("Rested warmly in your cozy bed — your Wildkin are fully healed and your adventure is saved!")
+
+		"windmill_gristmill":
+			var pip_stg := int(GameState.flags.get("pip_mill_stage", 0))
+			var mill_ready := pip_stg >= 4
+			var w_lines: Array[String] = []
+			var w_btns: Array[Dictionary] = []
+			if not mill_ready:
+				if pip_stg == 3:
+					w_lines = [
+						"The Stone Gristmill's drive pin sits snug and solid in the oak shaft, ready to grind fresh flour as soon as Miller Pip gives the word.",
+						"Head back to Miller Pip inside Miller Pip's Cottage across the river to finish the quest and unlock free milling!",
+					]
+				elif pip_stg == 2 and GameState.get_item_qty("oak_mill_pin") >= 1:
+					w_lines = [
+						"The heavy stone gristmill sits uncoupled beneath the wooden crown gears — the old drive pin sheared clean out of the main oak shaft.",
+						"Carpenter Rowan's hand-turned Seasoned Oak Mill Pin is an exact match!",
+					]
+					w_btns.append({
+						"label": "Fit Seasoned Oak Mill Pin & Repair Gristmill",
+						"color": Color(0.20, 0.50, 0.24),
+						"callback": func():
+							if not GameState.consume_item("oak_mill_pin", 1):
+								return
+							GameState.flags["pip_mill_stage"] = 3
+							GameState.save_game()
+							GameState.state_changed.emit()
+							AudioManager.capture_success()
+							_sync_indoor_windmill_quest_highlight()
+							_spawn_indoor_flour_puff()
+							hud.show_toast("Stone Gristmill Repaired! Return to Miller Pip across the river to complete the quest and unlock free milling!")
+					})
+				elif pip_stg == 1:
+					w_lines = [
+						"The Stone Gristmill's wooden axle is jammed — its drive pin sheared clean off!",
+						"Speak with Carpenter Rowan right outside his Timber Shed just west of the Windmill to get a Seasoned Oak Mill Pin.",
+					]
+				else:
+					w_lines = [
+						"The towering Stone Gristmill inside Sunmeadow Windmill is jammed and won't grind wheat.",
+						"Talk to Miller Pip inside Miller Pip's Cottage across the river — he owns the mill and needs a hand repairing it!",
+					]
+				hud.open_dialogue("Stone Gristmill", w_lines, "", w_btns)
+			else:
+				var wheat_qty := GameState.get_item_qty("golden_wheat")
+				w_lines = [
+					"The massive twin millstones hum smoothly beneath the spinning crown gears, grinding Golden Wheat into fresh Milled Wheat Flour (~2.8s per sheaf).",
+				]
+				if wheat_qty > 0:
+					w_lines.append("You have %d× Golden Wheat in your pack! Pour it into the wooden grain hopper to mill fresh flour for free." % wheat_qty)
+					w_btns.append({"label": "Mill 1× Golden Wheat", "color": Color(0.24, 0.50, 0.24), "callback": func(): _start_indoor_milling(1)})
+					if wheat_qty > 5:
+						w_btns.append({"label": "Mill 5× Golden Wheat", "color": Color(0.28, 0.44, 0.56), "callback": func(): _start_indoor_milling(5)})
+					if wheat_qty >= 2:
+						w_btns.append({"label": "Mill All (%d×) Wheat" % wheat_qty, "color": Color(0.56, 0.38, 0.14), "callback": func(): _start_indoor_milling(wheat_qty)})
+				else:
+					w_lines.append("Bring Golden Wheat from Miller Pip's Cottage across the river to grind fresh Milled Wheat Flour here anytime!")
+				hud.open_dialogue("Stone Gristmill", w_lines, "", w_btns)
+
+		"alembic_station":
+			AudioManager.confirm()
+			hud.open_alchemy_modal(true)
+
+		"vespera_host":
+			var vst := int(GameState.flags.get("vespera_alchemy_stage", 0))
+			var v_port := "res://assets/sprites/npc_hd2d/npc-alchemist-vespera.png"
+			var v_shop_btn := {
+				"label": "Browse Vespera's Apothecary & Sell Potions",
+				"color": Color(0.42, 0.22, 0.58),
+				"callback": func(): hud.open_shop_modal("Apothecary Vespera's Alchemy Market", [
+					"alchemy_antidote_vial", "alchemy_cooling_salve", "alchemy_brawler_tonic",
+					"alchemy_calm_scent", "wooden_bucket"
+				]),
+			}
+			var v_brew_btn := {
+				"label": "Brew at Brass Alembic (+10% XP)",
+				"color": Color(0.24, 0.46, 0.38),
+				"callback": func(): hud.open_alchemy_modal(true),
+			}
+			if vst == 0:
+				var vlines: Array[String] = [
+					"Well now — a curious wayfarer found my quiet foothill cabin! Welcome, %s. I'm Vespera." % GameState.player_name,
+					"Campfire cooking fills bellies and keeps your tools swift, while Drinks recharge tired moves — but Alchemy is something else entirely: status remedies, battle stat tonics, wild wards, and even reviving fainted Wildkin.",
+					"Step over to my gleaming Brass Alembic on the right workbench and distill a single Antidote Vial! I'll spare you a sprig of Silvermint and fresh spring water to get started.",
+				]
+				hud.open_dialogue("Apothecary Vespera", vlines, v_port, [{
+					"label": "Begin Alchemy Trial (Take Starter Herbs)",
+					"color": Color(0.46, 0.24, 0.68),
+					"callback": func():
+						GameState.flags["vespera_alchemy_stage"] = 1
+						if GameState.get_item_qty("silvermint_leaf") < 1:
+							GameState.add_item("silvermint_leaf", 2)
+						if GameState.get_item_qty("water_bucket") < 1:
+							GameState.add_item("water_bucket", 1)
+						GameState.save_game()
+						GameState.state_changed.emit()
+						AudioManager.item_received()
+						hud.show_toast("Alchemy Trial Started! Click the Brass Alembic Workbench on the right to brew 1 Antidote Vial!")
+				}])
+			elif vst == 1:
+				var vlines1: Array[String] = [
+					"My Brass Alembic is warm and bubbling on the right-hand workbench, %s!" % GameState.player_name,
+					"Combine 1 Silvermint Leaf and 1 Bucket of Fresh Water to distill your first Antidote Vial, then bring it right back to me.",
+				]
+				hud.open_dialogue("Apothecary Vespera", vlines1, v_port, [v_brew_btn])
+			elif vst == 2:
+				GameState.flags["vespera_alchemy_stage"] = 3
+				GameState.flags["alchemy_unlocked"] = true
+				if GameState.skills.has("alchemy"):
+					GameState.skills["alchemy"]["unlocked"] = true
+					GameState.skills["alchemy"]["level"] = maxi(1, int(GameState.skills["alchemy"].get("level", 1)))
+				if GameState.get_item_qty("field_alembic_kit") <= 0:
+					GameState.add_item("field_alembic_kit", 1)
+				GameState.save_game()
+				GameState.state_changed.emit()
+				AudioManager.level_up()
+				var vlines2: Array[String] = [
+					"Crystal clear, crisp herbal aroma, not a speck of sediment — splendid first distillation, %s!" % GameState.player_name,
+					"Take this Field Alembic Kit so you can brew potions anywhere on the trail — and whenever you're passing through Amberleaf Foothills, my cabin Alembic grants +10% bonus Alchemy XP and extra double-brew odds!",
+				]
+				hud.open_dialogue("Apothecary Vespera", vlines2, v_port, [v_brew_btn, v_shop_btn])
+				hud.show_toast("ALCHEMY UNLOCKED! Starts at Lv. 1 • Received portable Field Alembic Kit!")
+				_load_floor(1, Vector2(0.45, 0.64))
+			else:
+				var alv := int(GameState.skills.get("alchemy", {}).get("level", 1))
+				var vlines3: Array[String] = [
+					"Welcome back to the apothecary, %s! Your Alchemy craft is at Lv.%d." % [GameState.player_name, alv],
+					"Save your rare herbs, Seasoned Charcoal, Mining Gems, and Hunting Trophies — my highest elixirs turn them into battle-saving tonics and Revival Draughts!",
+				]
+				hud.open_dialogue("Apothecary Vespera", vlines3, v_port, [v_brew_btn, v_shop_btn])
 
 		"garrick_host":
 			_face_interior_npc_toward_player(str(target.get("npc_key", "host")))
@@ -2861,6 +3040,62 @@ func _update_indoor_cooking(delta: float) -> void:
 
 func _open_garrick_daily_dialogue() -> void:
 	var portrait := "res://assets/sprites/npc_hd2d/npc-old-garrick.png"
+	var stg := int(GameState.flags.get("garrick_wc_stage", 0))
+	if stg == 0:
+		hud.play_cutscene("garrick_wc_intro", func():
+			GameState.flags["garrick_wc_stage"] = 1
+			GameState.save_game()
+			GameState.state_changed.emit()
+			_sync_garrick_head_marker()
+			hud.show_toast("Quest Started: Gather seasoned birch logs from the glowing woodpile on the east side of Garrick's cabin!")
+		)
+		return
+	elif stg == 1:
+		hud.open_dialogue("Old Garrick", [
+			"The firewood stack is tucked right under the east eaves outside my cabin, %s — you can't miss it!" % GameState.player_name,
+			"Grab an armload of seasoned birch and bring it on back inside so we can get this hearth roaring.",
+		], portrait)
+		return
+	elif stg == 2:
+		hud.play_cutscene("garrick_wc_loan", func():
+			GameState.consume_item("garrick_birch_bundle", 1)
+			if not GameState.has_any_woodcutting_axe():
+				GameState.add_item("flintstone_axe", 1)
+				GameState.assign_tool_to_belt("flintstone_axe", 1)
+				if GameState.active_tool_id.is_empty():
+					GameState.active_tool_id = "flintstone_axe"
+			GameState.flags["garrick_wc_stage"] = 3
+			GameState.save_game()
+			GameState.state_changed.emit()
+			_load_floor(1, Vector2(0.56, 0.63))
+			hud.show_toast("Borrowed Garrick's Flintstone Hatchet! Step outside and chop 1 Meadow Birch to prove your swing!")
+		)
+		return
+	elif stg == 3:
+		hud.open_dialogue("Old Garrick", [
+			"Take my Flintstone Hatchet outside and fell a Meadow Birch to prove your swing, %s!" % GameState.player_name,
+			"Come right back inside once it drops, and the axe is yours for good!",
+		], portrait)
+		return
+	elif stg == 4:
+		hud.play_cutscene("garrick_wc_complete", func():
+			if not GameState.has_any_woodcutting_axe():
+				GameState.add_item("flintstone_axe", 1)
+				GameState.assign_tool_to_belt("flintstone_axe", 1)
+				if GameState.active_tool_id.is_empty():
+					GameState.active_tool_id = "flintstone_axe"
+			GameState.flags["woodcutting_unlocked"] = true
+			GameState.flags["garrick_wc_stage"] = 5
+			if GameState.skills.has("woodcutting"):
+				GameState.skills["woodcutting"]["unlocked"] = true
+			GameState.skill_unlocked.emit("woodcutting")
+			GameState.save_game()
+			GameState.state_changed.emit()
+			_sync_garrick_head_marker()
+			hud.show_toast("WOODCUTTING UNLOCKED! Old Garrick gifted you the Flintstone Hatchet — Woodcutting starts at Lv. 1!")
+		)
+		return
+
 	var ds := GameState.get_garrick_daily_status()
 	var st := str(ds.get("state", "cooldown"))
 	var spec: Dictionary = ds["next_spec"]
@@ -3528,6 +3763,9 @@ func _process(delta: float) -> void:
 		_pip_marker_sprite.position.y = _pip_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _indoor_cook_active:
 		_update_indoor_cooking(delta)
+	if _indoor_mill_active:
+		_update_indoor_milling(delta)
+	_update_indoor_windmill_fx(delta, t)
 
 	# Organic warm fireplace hearth flicker (soft glow pulse + warm room light!)
 	for hf in _hearth_effects:
@@ -3629,3 +3867,195 @@ func _process(delta: float) -> void:
 				sp.modulate = tint
 				var cm1 := sp.material_override as ShaderMaterial
 				if cm1 != null: cm1.set_shader_parameter("sprite_tint", tint)
+
+func _sync_indoor_windmill_quest_highlight() -> void:
+	if _int_id != "sunmeadow_windmill":
+		return
+	var show_q := (int(GameState.flags.get("pip_mill_stage", 0)) == 2 and GameState.get_item_qty("oak_mill_pin") >= 1)
+	if player != null and is_instance_valid(player):
+		for it in player.interactables:
+			if str(it.get("kind", "")) == "windmill_gristmill":
+				it["is_quest_objective"] = show_q
+				it["label"] = "Fit Seasoned Oak Mill Pin into Stone Gristmill" if show_q else "Use Stone Gristmill (Mill Golden Wheat)"
+				break
+	if not show_q:
+		if _mill_quest_fx_node != null and is_instance_valid(_mill_quest_fx_node):
+			_mill_quest_fx_node.visible = false
+		return
+	if _mill_quest_fx_node == null or not is_instance_valid(_mill_quest_fx_node):
+		_mill_quest_fx_node = Node3D.new()
+		_mill_quest_fx_node.name = "IndoorGristmillQuestHighlight"
+		_mill_quest_fx_node.position = Vector3(_indoor_mill_pos_xz.x, 0.0, _indoor_mill_pos_xz.y + 0.35)
+		add_child(_mill_quest_fx_node)
+
+		_mill_quest_ring = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.62; torus.outer_radius = 0.78
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(1.0, 0.90, 0.28, 0.95)
+		rmat.emission_enabled = true
+		rmat.emission = Color(1.0, 0.84, 0.22)
+		rmat.emission_energy_multiplier = 2.4
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		torus.material = rmat
+		_mill_quest_ring.mesh = torus
+		_mill_quest_ring.rotation_degrees = Vector3(68.0, 0.0, 0.0)
+		_mill_quest_ring.position = Vector3(0.0, 1.35, 0.25)
+		_mill_quest_fx_node.add_child(_mill_quest_ring)
+
+		_mill_quest_marker = Sprite3D.new()
+		_mill_quest_marker.texture = GameState.get_quest_marker_texture("gold_exclaim")
+		_mill_quest_marker.centered = true
+		_mill_quest_marker.pixel_size = 0.0110
+		_mill_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_mill_quest_marker.shaded = false
+		_mill_quest_marker.render_priority = 8
+		_mill_quest_marker_base_y = 2.55
+		_mill_quest_marker.position = Vector3(0.0, _mill_quest_marker_base_y, 0.32)
+		_mill_quest_fx_node.add_child(_mill_quest_marker)
+	_mill_quest_fx_node.visible = true
+
+func _start_indoor_milling(qty: int) -> void:
+	var avail := GameState.get_item_qty("golden_wheat")
+	var cnt := mini(avail, maxi(1, qty))
+	if cnt <= 0:
+		hud.show_toast("You don't have any Golden Wheat to mill! Pick some up from Miller Pip across the river.")
+		return
+	if not GameState.can_add_item("wheat_flour", 1) and avail > 1:
+		hud.show_toast("Your bag is full (%d/%d slots)! Free 1 slot before milling Golden Wheat." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+		return
+	_indoor_mill_active = true
+	_indoor_mill_remaining = cnt
+	_indoor_mill_done = 0
+	_indoor_mill_progress = 0.0
+	_indoor_mill_anim_t = 0.0
+	_mill_dust_cd = 0.16
+	if player != null and is_instance_valid(player):
+		player.reset_navigation()
+		if player.has_method("face_toward_xz"):
+			player.face_toward_xz(_indoor_mill_pos_xz)
+		if player.has_method("set_cooking_stance"):
+			player.set_cooking_stance(true, Vector3(_indoor_mill_pos_xz.x, 0.90, _indoor_mill_pos_xz.y), "mill")
+	AudioManager.confirm()
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(true, "Milled Wheat Flour", "Sunmeadow Windmill", 0.0, _indoor_mill_remaining, _indoor_mill_done, 0, false)
+
+func _stop_indoor_milling(toast_msg: String = "") -> void:
+	var was_act := _indoor_mill_active
+	var done_cnt := _indoor_mill_done
+	_indoor_mill_active = false
+	_indoor_mill_remaining = 0
+	_indoor_mill_done = 0
+	_indoor_mill_progress = 0.0
+	if player != null and is_instance_valid(player):
+		if player.has_method("set_cooking_stance") and player.is_cooking and not _indoor_cook_active:
+			player.set_cooking_stance(false)
+	if hud != null and hud.has_method("set_cooking_dock") and not _indoor_cook_active:
+		hud.set_cooking_dock(false)
+	if not toast_msg.is_empty() and hud != null:
+		hud.show_toast(toast_msg)
+	elif was_act and done_cnt > 0 and hud != null:
+		hud.show_toast("Finished milling %d× Milled Wheat Flour at the Stone Gristmill." % done_cnt)
+
+func _spawn_indoor_flour_puff() -> void:
+	var base := Vector3(_indoor_mill_pos_xz.x, 0.95, _indoor_mill_pos_xz.y + 0.55)
+	for _i in range(4):
+		var m := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = randf_range(0.08, 0.15); sm.height = sm.radius * 2.0
+		m.mesh = sm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.98, 0.94, 0.82, 0.78)
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.material_override = mat
+		m.position = base + Vector3(randf_range(-0.32, 0.32), randf_range(-0.10, 0.25), randf_range(-0.14, 0.24))
+		add_child(m)
+		_mill_flour_particles.append({
+			"node": m, "mat": mat,
+			"vel": Vector3(randf_range(-0.26, 0.26), randf_range(0.42, 0.86), randf_range(0.14, 0.36)),
+			"age": 0.0, "life": randf_range(0.55, 0.90),
+		})
+
+func _update_indoor_milling(delta: float) -> void:
+	if player == null or not is_instance_valid(player):
+		_stop_indoor_milling()
+		return
+	if player.has_method("set_cooking_stance") and not player.is_cooking:
+		_stop_indoor_milling()
+		return
+	var p_xz := Vector2(player.global_position.x, player.global_position.z)
+	if p_xz.distance_to(_indoor_mill_pos_xz) > 4.2 or player.velocity.length() > 0.25:
+		_stop_indoor_milling()
+		return
+	if GameState.get_item_qty("golden_wheat") <= 0:
+		_stop_indoor_milling("Out of Golden Wheat! Milled %d× Milled Wheat Flour." % _indoor_mill_done)
+		return
+	if not GameState.can_add_item("wheat_flour", 1) and GameState.get_item_qty("golden_wheat") > 1:
+		_stop_indoor_milling("Bag full (%d/%d slots)! Free a slot to mill more flour." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+		return
+	_indoor_mill_anim_t += delta
+	_indoor_mill_progress += delta
+	_mill_dust_cd -= delta
+	if _mill_dust_cd <= 0.0:
+		_mill_dust_cd = 0.42
+		_spawn_indoor_flour_puff()
+	if player.has_method("update_cooking_anim"):
+		player.update_cooking_anim(_indoor_mill_anim_t * 0.65, "mill")
+	var frac := clampf(_indoor_mill_progress / maxf(0.1, _indoor_mill_dur), 0.0, 1.0)
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(true, "Milled Wheat Flour", "Sunmeadow Windmill", frac, _indoor_mill_remaining, _indoor_mill_done, 0, false)
+	if _indoor_mill_progress >= _indoor_mill_dur:
+		_mill_progress_finish_indoor_sheaf()
+
+func _mill_progress_finish_indoor_sheaf() -> void:
+	_indoor_mill_progress -= _indoor_mill_dur
+	if not GameState.consume_item("golden_wheat", 1):
+		_stop_indoor_milling()
+		return
+	GameState.add_item("wheat_flour", 1)
+	_indoor_mill_done += 1
+	_indoor_mill_remaining -= 1
+	if GameState.is_skill_unlocked("cooking"):
+		GameState.add_skill_xp("cooking", 5, "wheat_flour", 1)
+	_spawn_indoor_flour_puff()
+	AudioManager.pickup()
+	if hud != null and hud.has_method("show_overhead_note"):
+		hud.show_overhead_note("1 Golden Wheat → 1 Milled Flour", Color(1.0, 0.94, 0.66))
+	elif hud != null and hud.has_method("show_overhead_loot"):
+		hud.show_overhead_loot("wheat_flour", 1, "1 Wheat → ")
+	GameState.save_game()
+	GameState.state_changed.emit()
+	if _indoor_mill_remaining <= 0 or GameState.get_item_qty("golden_wheat") <= 0:
+		var xp_note := " (+%d Cooking XP)" % (_indoor_mill_done * 5) if GameState.is_skill_unlocked("cooking") else ""
+		_stop_indoor_milling("Milled %d× Golden Wheat into Milled Wheat Flour!%s" % [_indoor_mill_done, xp_note])
+
+func _update_indoor_windmill_fx(delta: float, t: float) -> void:
+	if _mill_quest_fx_node != null and is_instance_valid(_mill_quest_fx_node) and _mill_quest_fx_node.visible:
+		if _mill_click_pulse > 0.0:
+			_mill_click_pulse = maxf(0.0, _mill_click_pulse - delta * 2.4)
+		var locked_on := (player != null and is_instance_valid(player) and str(player._pending_interact.get("kind", "")) == "windmill_gristmill")
+		if _mill_quest_ring != null and is_instance_valid(_mill_quest_ring):
+			var pop_b := sin(_mill_click_pulse * PI) * 0.42
+			var sc := (1.06 if locked_on else 0.96) + 0.08 * sin(t * (7.0 if locked_on else 3.8)) + pop_b
+			_mill_quest_ring.scale = Vector3(sc, 1.0, sc)
+			var tm := _mill_quest_ring.mesh as TorusMesh
+			if tm != null and tm.material is StandardMaterial3D:
+				var rm := tm.material as StandardMaterial3D
+				rm.emission_energy_multiplier = 5.2 if _mill_click_pulse > 0.05 else (3.6 if locked_on else 2.4)
+				rm.albedo_color = Color(1.0, 0.98, 0.72, 1.0) if (_mill_click_pulse > 0.05 or locked_on) else Color(1.0, 0.90, 0.28, 0.95)
+		if _mill_quest_marker != null and is_instance_valid(_mill_quest_marker):
+			_mill_quest_marker.position.y = _mill_quest_marker_base_y + (sin(t * 3.6) * 0.5 + 0.5) * 0.20
+	for i in range(_mill_flour_particles.size() - 1, -1, -1):
+		var fp: Dictionary = _mill_flour_particles[i]
+		fp["age"] = float(fp["age"]) + delta
+		var nd: MeshInstance3D = fp["node"]
+		if float(fp["age"]) >= float(fp["life"]) or nd == null or not is_instance_valid(nd):
+			if nd != null and is_instance_valid(nd): nd.queue_free()
+			_mill_flour_particles.remove_at(i)
+			continue
+		nd.position += (fp["vel"] as Vector3) * delta
+		var u := float(fp["age"]) / maxf(0.01, float(fp["life"]))
+		(fp["mat"] as StandardMaterial3D).albedo_color.a = (1.0 - u) * 0.78
+		nd.scale = Vector3.ONE * (1.0 + u * 0.75)

@@ -32,6 +32,7 @@ const TEX_HARVEST_DOWN := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_do
 const TEX_HARVEST_DOWN_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_down_fg.png"
 const TEX_CAST_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_cast_fg.png"
 const TEX_PET_KNEEL := "res://assets/sprites/hero-male-1-pet.png"
+const TEX_MILL_WORK := "res://assets/sprites/hero-male-1-mill-work.png"
 const PET_CELL_W := 256
 const PET_CELL_H := 320
 const CHOP_CELL_W := 620
@@ -331,11 +332,15 @@ var _bow_arrow_loaded_id: String = ""
 var _bow_str_top: MeshInstance3D = null
 var _bow_str_bot: MeshInstance3D = null
 var _bow_str_mat: StandardMaterial3D = null
-var _cook_mode: String = "cook" # "cook" | "stoke"
+var _cook_mode: String = "cook" # "cook" | "stoke" | "ignite:<firestriker_id>"
 var _cook_phase: float = 0.0
 var _cook_prop_sprite: Sprite3D = null
 var _cook_skillet_tex: ImageTexture = null
 var _cook_log_tex: ImageTexture = null
+var _ignite_fx_node: Node3D = null
+var _ignite_beam_mesh: MeshInstance3D = null
+var _ignite_glow_mesh: MeshInstance3D = null
+var _ignite_light: OmniLight3D = null
 var _chop_tree_target: Vector3 = Vector3.ZERO
 var _chop_swing_t: float = 0.0 # 0.0..1.0 normalized rhythmic swing progress!
 var _chop_frame_idx: int = 0 # 0=Ready, 1=Wind-Up, 2=Impact Strike, 3=Follow-Through
@@ -440,6 +445,43 @@ func _ready() -> void:
 	_cook_prop_sprite.texture = _cook_skillet_tex
 	_cook_prop_sprite.visible = false
 	_sprite.add_child(_cook_prop_sprite)
+
+	# 7-Tool Firestriker Animated VFX Rig (sparks, lightning flash, golden sun-lens beam, Solara halo!)
+	_ignite_fx_node = Node3D.new()
+	_ignite_fx_node.name = "IgniteToolFx"
+	_ignite_fx_node.visible = false
+	_sprite.add_child(_ignite_fx_node)
+
+	_ignite_glow_mesh = MeshInstance3D.new()
+	var ig_sp := SphereMesh.new()
+	ig_sp.radius = 0.14; ig_sp.height = 0.28
+	_ignite_glow_mesh.mesh = ig_sp
+	var ig_mat := StandardMaterial3D.new()
+	ig_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ig_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ig_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ig_mat.albedo_color = Color(1.0, 0.76, 0.28, 0.85)
+	_ignite_glow_mesh.material_override = ig_mat
+	_ignite_fx_node.add_child(_ignite_glow_mesh)
+
+	_ignite_beam_mesh = MeshInstance3D.new()
+	var ib_cyl := CylinderMesh.new()
+	ib_cyl.top_radius = 0.055; ib_cyl.bottom_radius = 0.014; ib_cyl.height = 0.72
+	_ignite_beam_mesh.mesh = ib_cyl
+	var ib_mat := StandardMaterial3D.new()
+	ib_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ib_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ib_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ib_mat.albedo_color = Color(1.0, 0.94, 0.50, 0.65)
+	_ignite_beam_mesh.material_override = ib_mat
+	_ignite_beam_mesh.visible = false
+	_ignite_fx_node.add_child(_ignite_beam_mesh)
+
+	_ignite_light = OmniLight3D.new()
+	_ignite_light.light_color = Color(1.0, 0.74, 0.30)
+	_ignite_light.light_energy = 1.6
+	_ignite_light.omni_range = 2.6
+	_ignite_fx_node.add_child(_ignite_light)
 
 	# Grounded soft Contact AO oval right under his boots so he NEVER looks floating!
 	_shadow_disc = MeshInstance3D.new()
@@ -1289,6 +1331,8 @@ func set_cooking_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, phase: 
 		_cook_phase = 0.0
 		if _cook_prop_sprite != null:
 			_cook_prop_sprite.visible = false
+		if _ignite_fx_node != null:
+			_ignite_fx_node.visible = false
 		if _sprite != null:
 			_sprite.position.y = 0.0 if _preview_flat else -0.04
 			_sprite.rotation_degrees.z = 0.0
@@ -1323,11 +1367,115 @@ func _update_cook_prop_transform() -> void:
 		return
 	if not _is_cooking:
 		_cook_prop_sprite.visible = false
+		if _ignite_fx_node != null:
+			_ignite_fx_node.visible = false
 		return
 	var face_left_c := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
 	var sx := -1.0 if face_left_c else 1.0
 	_cook_prop_sprite.flip_h = face_left_c
 	_cook_prop_sprite.visible = true
+	if _cook_mode.begins_with("ignite:"):
+		var fs_id := _cook_mode.substr(7)
+		var fs_tex := GameState.get_item_icon(fs_id)
+		if fs_tex != null:
+			_cook_prop_sprite.texture = fs_tex
+			_cook_prop_sprite.pixel_size = 0.44 / maxf(32.0, float(fs_tex.get_height()))
+		var p := _cook_phase
+		var tool_pos := Vector3(sx * 0.56, 0.74, 0.08)
+		var tool_rot := 0.0
+		var fx_col := Color(1.0, 0.74, 0.28, 0.82)
+		var fx_scale := 0.75
+		var show_beam := false
+		var beam_rot := sx * -28.0
+		match fs_id:
+			"flint_dry_moss":
+				# Rhythmic downward flint-on-moss striking chop + warm amber spark flare on strike impact!
+				var strike := pow(maxf(0.0, sin(p * 7.2)), 3.0)
+				tool_pos = Vector3(sx * lerpf(0.46, 0.64, strike), lerpf(0.84, 0.58, strike), 0.08)
+				tool_rot = sx * lerpf(16.0, -34.0, strike)
+				fx_col = Color(1.0, 0.68, 0.22, 0.35 + strike * 0.65)
+				fx_scale = 0.45 + strike * 0.85
+			"iron_strike_steel":
+				# Crisp, fast diagonal glancing steel strikes with bright white-gold spark flashes!
+				var snap := pow(absf(sin(p * 10.5)), 4.0)
+				tool_pos = Vector3(sx * lerpf(0.48, 0.68, snap), lerpf(0.82, 0.60, snap), 0.08)
+				tool_rot = sx * lerpf(24.0, -42.0, snap)
+				fx_col = Color(1.0, 0.90, 0.52, 0.30 + snap * 0.70)
+				fx_scale = 0.40 + snap * 1.05
+			"brass_tinderbox":
+				# Held close to the logs with gentle blowing-embers pulse from the glowing charcloth!
+				var glow := 0.5 + 0.5 * sin(p * 5.2)
+				tool_pos = Vector3(sx * 0.58, 0.64 + sin(p * 3.4) * 0.035, 0.08)
+				tool_rot = sx * (-10.0 + sin(p * 3.4) * 6.0)
+				fx_col = Color(1.0, 0.48, 0.14, 0.45 + glow * 0.50)
+				fx_scale = 0.68 + glow * 0.48
+			"spark_wheel_striker":
+				# Rapid mechanical thumb-wheel spin with bright continuous grinding spark fountain!
+				var whir := sin(p * 28.0)
+				tool_pos = Vector3(sx * (0.60 + whir * 0.02), 0.70 + cos(p * 22.0) * 0.025, 0.08)
+				tool_rot = sx * (-22.0 + whir * 9.0)
+				fx_col = Color(1.0, 0.92, 0.36, 0.72 + absf(whir) * 0.28)
+				fx_scale = 0.80 + absf(whir) * 0.55
+			"stormflint_igniter":
+				# Electric thunderstone jolts snapping cyan-white lightning arcs into the timber!
+				var bolt := pow(maxf(0.0, sin(p * 14.0)), 3.0)
+				tool_pos = Vector3(sx * lerpf(0.54, 0.66, bolt), lerpf(0.78, 0.66, bolt), 0.08)
+				tool_rot = sx * lerpf(8.0, -24.0, bolt)
+				fx_col = Color(0.46, 0.88, 1.0, 0.45 + bolt * 0.55)
+				fx_scale = 0.65 + bolt * 1.15
+			"emberglass_sun_lens":
+				# Held steady & elevated, projecting a focused golden sunlight beam straight down onto the logs!
+				var focus_p := 0.6 + 0.4 * sin(p * 6.0)
+				tool_pos = Vector3(sx * 0.56, 0.96 + sin(p * 2.4) * 0.02, 0.08)
+				tool_rot = sx * -22.0
+				fx_col = Color(1.0, 0.94, 0.52, 0.65 + focus_p * 0.35)
+				fx_scale = 0.70 + focus_p * 0.45
+				show_beam = true
+				beam_rot = sx * 24.0
+			"solara_hearthstone":
+				# Majestic floating radiant golden lantern bathing the logs in sacred Solara firelight!
+				var rad := 0.5 + 0.5 * sin(p * 8.0)
+				tool_pos = Vector3(sx * 0.62, 0.86 + sin(p * 4.5) * 0.05, 0.08)
+				tool_rot = sx * sin(p * 4.5) * 8.0
+				fx_col = Color(1.0, 0.82, 0.26, 0.78 + rad * 0.22)
+				fx_scale = 1.05 + rad * 0.60
+				show_beam = true
+				beam_rot = sx * 16.0
+		_cook_prop_sprite.position = tool_pos
+		_cook_prop_sprite.rotation_degrees = Vector3(0.0, 0.0, tool_rot)
+		if _ignite_fx_node != null:
+			_ignite_fx_node.visible = true
+			_ignite_fx_node.position = tool_pos + Vector3(sx * 0.16, -0.10, 0.04)
+			if _ignite_glow_mesh != null:
+				_ignite_glow_mesh.scale = Vector3.ONE * fx_scale
+				var gm := _ignite_glow_mesh.material_override as StandardMaterial3D
+				if gm != null:
+					gm.albedo_color = fx_col
+			if _ignite_beam_mesh != null:
+				_ignite_beam_mesh.visible = show_beam
+				if show_beam:
+					_ignite_beam_mesh.position = Vector3(sx * 0.14, -0.34, 0.0)
+					_ignite_beam_mesh.rotation_degrees = Vector3(0.0, 0.0, beam_rot)
+					var bm := _ignite_beam_mesh.material_override as StandardMaterial3D
+					if bm != null:
+						bm.albedo_color = Color(fx_col.r, fx_col.g, fx_col.b, 0.58)
+			if _ignite_light != null:
+				_ignite_light.light_color = Color(fx_col.r, fx_col.g, fx_col.b)
+				_ignite_light.light_energy = 1.4 + fx_scale * 1.4
+		return
+	if _ignite_fx_node != null:
+		_ignite_fx_node.visible = false
+	if _cook_mode == "mill":
+		# Standing upright facing the Stone Gristmill with empty working hand extended — NO hovering wheat prop!
+		_cook_prop_sprite.visible = false
+		if _ignite_fx_node != null:
+			_ignite_fx_node.visible = false
+		if _sprite != null:
+			var work_t := 0.5 - 0.5 * cos(_cook_phase * TAU)
+			_sprite.position.y = (0.0 if _preview_flat else -0.04) + work_t * 0.025
+			_sprite.rotation_degrees.z = sx * lerpf(-1.0, -4.5, work_t)
+		return
+	_cook_prop_sprite.pixel_size = 0.0085
 	if _cook_mode == "stoke":
 		_cook_prop_sprite.texture = _cook_log_tex
 		var push_t := 0.5 - 0.5 * cos(_cook_phase * TAU)
@@ -2297,6 +2445,27 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 func _apply_frame() -> void:
 	if _sprite == null:
 		return
+
+	# Dedicated Standing Machine-Tending Pose for Stone Gristmill (standing upright facing the machine, empty hand extended!)
+	if _is_cooking and _cook_mode == "mill" and _state != "Sit" and _preset_id == "hero-male-1":
+		var m_tex := _get_tex(TEX_MILL_WORK)
+		if m_tex != null:
+			var face_left_m := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
+			var mw := maxf(1.0, float(m_tex.get_width()))
+			var mh := maxf(1.0, float(m_tex.get_height()))
+			_sprite.region_enabled = false
+			_sprite.texture = m_tex
+			_sprite.pixel_size = WORLD_STAND_H / mh
+			_sprite.offset = Vector2(-mw * 0.5, 0.0)
+			_sprite.flip_h = face_left_m
+			if _outfit_mat != null:
+				_outfit_mat.set_shader_parameter("sprite_tex", m_tex)
+				_outfit_mat.set_shader_parameter("uv_region", Vector4(0.0, 0.0, 1.0, 1.0))
+				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+			if _tool_sprite != null:
+				_tool_sprite.visible = false
+			_update_cook_prop_transform()
+			return
 
 	# Dedicated 2-Frame Kneeling Sheet for Petting & Campfire / Hearth Stove Cooking & Stoking!
 	if (_is_petting or _is_cooking) and _state != "Sit" and _preset_id == "hero-male-1":

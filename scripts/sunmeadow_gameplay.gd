@@ -96,6 +96,25 @@ var _stoke_log_id: String = ""
 var _stoke_remaining: int = 0
 var _stoke_progress: float = 0.0
 var _stoke_session_done: int = 0
+# Timed Animated 7-Tool Kindling Fire-Starting (Unlit Timber Stack + Bespoke Per-Tool Spark/Lightning/Sun-Beam/Solara VFX!)
+var _ignite_active: bool = false
+var _ignite_log_id: String = ""
+var _ignite_fs_id: String = ""
+var _ignite_pos_xz: Vector2 = Vector2.ZERO
+var _ignite_elapsed: float = 0.0
+var _ignite_dur: float = 10.0
+var _ignite_spark_cd: float = 0.0
+var _ignite_pile_root: Node3D = null
+# Overhead Battle Crest / Favor / Torin Quest Markers across Village & Routes
+var _challenger_markers: Dictionary = {} # npc_id -> {sprite, base_y}
+# Outdoor Quest Markers above Sunmeadow Building Doors (for all indoor quest givers!) & Windmill Quest Beacon
+var _building_door_markers: Dictionary = {} # door_id -> {sprite, base_y}
+var _windmill_quest_beacon: Node3D = null
+var _windmill_beacon_ring: MeshInstance3D = null
+var _windmill_beacon_sp: Sprite3D = null
+var _windmill_beacon_base_y: float = 0.0
+var _windmill_beacon_spark_cd: float = 0.0
+var _windmill_click_pulse: float = 0.0
 # Timed Animated Windmill Wheat Milling (2.8s per sheaf — unlocked via Miller Pip's "The Jammed Millstone" quest!)
 var _mill_active: bool = false
 var _mill_remaining: int = 0
@@ -708,7 +727,7 @@ func _can_pass_zone_gate(gate_info: Dictionary) -> bool:
 	if bool(gate_info.get("preview_only", false)):
 		var todo_hints: Array[String] = []
 		if not bool(GameState.flags.get("home_desk_claimed", false)):
-			todo_hints.append("Visit Clara & Harlan at your Family Home in Sunmeadow and check your upstairs study desk for your parents' sealed letter")
+			todo_hints.append("Visit Clara & Harlan at your Family Home in Sunmeadow for the Bonding Rite send-off letter your parents entrusted to them")
 		if not bool(GameState.skills.get("woodcutting", {}).get("unlocked", false)):
 			todo_hints.append("Learn Woodcutting from Old Garrick on Willowmist Riverway")
 		if not bool(GameState.skills.get("hunting", {}).get("unlocked", false)):
@@ -1264,14 +1283,26 @@ func _spawn_sunmeadow_windmill(keep_clear: Array) -> void:
 	keep_clear.append(Vector3(pos_xz.x, pos_xz.y, 4.4))
 
 	if player != null:
+		# Exact door center on prop-windmill-tower.png (arched wooden door sits at u=0.335, v_bot=0.095 on -18 deg tilted tower!)
+		var wm_door_xz := Vector2(pos_xz.x + (0.335 - 0.5) * tower_w, pos_xz.y + 0.08)
+		var wm_gy := _sample_ground_y(wm_door_xz.x, wm_door_xz.y)
 		player.interactables.append({
-			"kind": "sunmeadow_windmill",
-			"id": "sm_windmill",
-			"label": "Sunmeadow Windmill (Mill Wheat & Inspect)",
-			"pos_xz": pos_xz + Vector2(-0.45, 0.65),
-			"walk_xz": pos_xz + Vector2(-0.55, 2.35),
-			"ring_xz": pos_xz + Vector2(-0.45, 0.75),
-			"click_radius": 2.85,
+			"kind": "door",
+			"id": "sunmeadow_windmill",
+			"label": "Enter Sunmeadow Windmill",
+			"pos_xz": wm_door_xz,
+			"pos_y": wm_gy,
+			"walk_xz": Vector2(wm_door_xz.x, pos_xz.y + 2.15),
+			"ring_xz": wm_door_xz,
+			"click_radius": 2.35,
+			"door_data": {
+				"id": "sunmeadow_windmill",
+				"name": "Sunmeadow Windmill",
+				"door_y": 0.25,
+				"door_w": 1.35,
+				"door_h": 2.05,
+				"exit_xz": Vector2(wm_door_xz.x, pos_xz.y + 2.25),
+			},
 		})
 
 func _swap_galen_bags_stall() -> void:
@@ -4308,6 +4339,149 @@ func _on_world_state_changed() -> void:
 		_stop_mining()
 	_sync_barnaby_quest_marker()
 	_sync_hollow_log_interactables()
+	_sync_challenger_and_master_markers()
+	_sync_building_door_quest_markers()
+	_sync_windmill_quest_beacon()
+
+func _get_building_door_quest_marker_kind(door_id: String) -> String:
+	match door_id:
+		"wayfarer_lab":
+			return "gold_exclaim" if not GameState.starter_chosen else ""
+		"sunmeadow_home":
+			return "gold_exclaim" if not bool(GameState.flags.get("home_desk_claimed", false)) else ""
+		"fern_cottage":
+			return GameState.get_fern_quest_marker()
+		"kael_home":
+			return GameState.get_maren_quest_marker()
+		"pip_cottage":
+			return GameState.get_pip_quest_marker()
+	return ""
+
+func _sync_building_door_quest_markers() -> void:
+	if not _is_sunmeadow_village():
+		return
+	for d in GameState.BUILDING_DOORS:
+		var did := str(d.get("id", ""))
+		var mk := _get_building_door_quest_marker_kind(did)
+		var entry: Dictionary = _building_door_markers.get(did, {})
+		var sp: Sprite3D = entry.get("sprite", null)
+		if mk.is_empty():
+			if sp != null and is_instance_valid(sp):
+				sp.visible = false
+			continue
+		var tex := GameState.get_quest_marker_texture(mk)
+		if tex == null:
+			continue
+		if sp == null or not is_instance_valid(sp):
+			sp = Sprite3D.new()
+			sp.name = "DoorQuestMarker_%s" % did
+			sp.centered = true
+			sp.pixel_size = 0.0112
+			sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			sp.shaded = false
+			sp.no_depth_test = false
+			sp.render_priority = 7
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var dxz: Vector2 = d["door_xz"]
+			var by := _sample_ground_y(dxz.x, dxz.y) + float(d.get("door_y", 1.5)) + 1.55
+			sp.position = Vector3(dxz.x, by, dxz.y + 0.35)
+			add_child(sp)
+			_building_door_markers[did] = {"sprite": sp, "base_y": by}
+		sp.texture = tex
+		sp.visible = true
+
+func _update_building_door_quest_markers(t: float) -> void:
+	for did in _building_door_markers.keys():
+		var entry: Dictionary = _building_door_markers[did]
+		var sp: Sprite3D = entry.get("sprite", null)
+		if sp != null and is_instance_valid(sp) and sp.visible:
+			sp.position.y = float(entry.get("base_y", 3.0)) + (sin(t * 3.4 + float(did.hash() % 9)) * 0.5 + 0.5) * 0.18
+
+func _sync_windmill_quest_beacon() -> void:
+	if not _is_sunmeadow_village():
+		return
+	var show_beacon := (int(GameState.flags.get("pip_mill_stage", 0)) == 2)
+	var target_xz := Vector2(28.88, 19.38)
+	var gy := _sample_ground_y(target_xz.x, target_xz.y)
+	if not show_beacon:
+		if _windmill_quest_beacon != null and is_instance_valid(_windmill_quest_beacon):
+			_windmill_quest_beacon.visible = false
+		return
+	if _windmill_quest_beacon == null or not is_instance_valid(_windmill_quest_beacon):
+		_windmill_quest_beacon = Node3D.new()
+		_windmill_quest_beacon.name = "WindmillDoorQuestMarker"
+		_windmill_quest_beacon.position = Vector3(target_xz.x, gy, target_xz.y + 0.18)
+		add_child(_windmill_quest_beacon)
+
+		# Clean golden '!' floating squarely above the arched Windmill doorway!
+		_windmill_beacon_sp = Sprite3D.new()
+		_windmill_beacon_sp.texture = GameState.get_quest_marker_texture("gold_exclaim")
+		_windmill_beacon_sp.centered = true
+		_windmill_beacon_sp.pixel_size = 0.0112
+		_windmill_beacon_sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_windmill_beacon_sp.shaded = false
+		_windmill_beacon_sp.render_priority = 8
+		_windmill_beacon_base_y = 2.05
+		_windmill_beacon_sp.position = Vector3(0.0, _windmill_beacon_base_y, 0.18)
+		_windmill_quest_beacon.add_child(_windmill_beacon_sp)
+	_windmill_quest_beacon.visible = true
+
+func _update_windmill_quest_beacon(_delta: float, t: float) -> void:
+	if _windmill_quest_beacon == null or not is_instance_valid(_windmill_quest_beacon) or not _windmill_quest_beacon.visible:
+		return
+	if _windmill_beacon_sp != null and is_instance_valid(_windmill_beacon_sp):
+		_windmill_beacon_sp.position.y = _windmill_beacon_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.18
+
+func _sync_challenger_and_master_markers() -> void:
+	var npc_root := get_node_or_null("VillageNPCs")
+	if npc_root == null:
+		return
+	for child in npc_root.get_children():
+		var nid := str(child.name)
+		var mk := ""
+		if nid == "emberkeeper_torin":
+			var ts := int(GameState.flags.get("torin_kindling_stage", 0))
+			if ts == 0: mk = "!"
+			elif ts == 2: mk = "?"
+		elif nid == "carpenter_rowan":
+			if int(GameState.flags.get("pip_mill_stage", 0)) == 1:
+				mk = "gold_exclaim"
+		elif GameState.TRAINER_CHALLENGER_DB.has(nid):
+			mk = GameState.get_challenger_marker(nid)
+		else:
+			continue
+		var entry: Dictionary = _challenger_markers.get(nid, {})
+		var sp: Sprite3D = entry.get("sprite", null)
+		if mk.is_empty():
+			if sp != null and is_instance_valid(sp):
+				sp.visible = false
+			continue
+		var tex := GameState.get_quest_marker_texture(mk)
+		if tex == null:
+			continue
+		if sp == null or not is_instance_valid(sp):
+			sp = Sprite3D.new()
+			sp.name = "OverheadQuestBattleMarker"
+			sp.centered = true
+			sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			sp.shaded = false
+			sp.no_depth_test = false
+			sp.render_priority = 6
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var by := 2.48 if nid == "emberkeeper_torin" else 2.66
+			sp.position = Vector3(0.0, by, -0.18)
+			child.add_child(sp)
+			_challenger_markers[nid] = {"sprite": sp, "base_y": by}
+		sp.texture = tex
+		sp.pixel_size = 0.0029 if mk == "battle" else 0.0096
+		sp.visible = true
+
+func _update_challenger_and_master_markers(t: float) -> void:
+	for nid in _challenger_markers.keys():
+		var entry: Dictionary = _challenger_markers[nid]
+		var sp: Sprite3D = entry.get("sprite", null)
+		if sp != null and is_instance_valid(sp) and sp.visible:
+			sp.position.y = float(entry.get("base_y", 2.66)) + (sin(t * 3.4 + float(nid.hash() % 11)) * 0.5 + 0.5) * 0.16
 
 func _sync_barnaby_quest_marker() -> void:
 	if _barnaby_holder == null or not is_instance_valid(_barnaby_holder):
@@ -4768,8 +4942,9 @@ func _register_world_interactables() -> void:
 	# 6. Angler Barnaby's Lost Brass Fishing Reel (appears across the bridge once Barnaby gives his Rod Quest!)
 	_sync_brass_reel_quest_prop()
 
-func _on_quest_objective_clicked_hook(_target: Dictionary) -> void:
-	pass
+func _on_quest_objective_clicked_hook(target: Dictionary) -> void:
+	if str(target.get("kind", "")) == "sunmeadow_windmill":
+		_windmill_click_pulse = 1.0
 
 func _play_quest_objective_click_fx(target: Dictionary) -> void:
 	# Universal tactile lock-on feedback for ANY clickable world quest objective (chime + golden flash + expanding ripple + sparks!)
@@ -5281,16 +5456,90 @@ func _on_player_interact(target: Dictionary) -> void:
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
 
+			# Emberkeeper Torin — Route 3 Kindling Master (Seated by Campfire!) + Firestriker Outfitter Shop!
+			if str(nd["id"]) == "emberkeeper_torin":
+				var ts := int(GameState.flags.get("torin_kindling_stage", 0))
+				var torin_shop_btn := {
+					"label": "Browse Torin's Firestrikers",
+					"color": Color(0.56, 0.28, 0.10),
+					"callback": func(): hud.open_shop_modal("Emberkeeper Torin's Firestrikers", [
+						"iron_strike_steel", "brass_tinderbox", "spark_wheel_striker",
+						"stormflint_igniter", "emberglass_sun_lens", "solara_hearthstone"
+					]),
+				}
+				if ts == 0:
+					lines_arr = [
+						"Pull up a patch of grass by the coals, %s! Name's Torin — I've tended foothill fires from Sunmeadow to the high peaks." % GameState.player_name,
+						"A true wayfarer never waits on someone else's hearth. Take this Flint & Dry Moss and a couple of Birch Logs — open your Bag, click the Birch Logs to light a fresh campfire right out here, and let me see your spark!",
+					]
+					btns.append({
+						"label": "Take Flint & Dry Moss (Start Kindling Trial)",
+						"color": Color(0.60, 0.30, 0.10),
+						"callback": func():
+							GameState.flags["torin_kindling_stage"] = 1
+							if GameState.get_item_qty("flint_dry_moss") <= 0:
+								GameState.add_item("flint_dry_moss", 1)
+							if GameState.get_item_qty("birch_logs") < 2:
+								GameState.add_item("birch_logs", 2)
+							GameState.save_game()
+							GameState.state_changed.emit()
+							AudioManager.item_received()
+							hud.show_toast("Kindling Trial Started! Open your Bag and click 'Light Fire' on your Birch Logs!")
+					})
+				elif ts == 1:
+					lines_arr = [
+						"Go on and test that Flint & Dry Moss, %s! Open your Bag, click your Birch Logs, and strike a fresh campfire right on the grass." % GameState.player_name,
+						"Once it catches flame, come right back over and tell me how it felt!",
+					]
+				elif ts == 2:
+					GameState.flags["torin_kindling_stage"] = 3
+					GameState.flags["kindling_unlocked"] = true
+					if GameState.skills.has("kindling"):
+						GameState.skills["kindling"]["unlocked"] = true
+						GameState.skills["kindling"]["level"] = maxi(1, int(GameState.skills["kindling"].get("level", 1)))
+					GameState.save_game()
+					GameState.state_changed.emit()
+					AudioManager.level_up()
+					lines_arr = [
+						"Hah! Clean sparks, steady hands, and a textbook catch — that fire lit right up, %s!" % GameState.player_name,
+						"Keep that Flint & Dry Moss for good. As your Kindling grows, stoke fires with higher timber for longer flames, Hearth Warmth buffs, and faster cooking — and stop by my chair anytime for stronger Firestrikers!",
+					]
+					btns.append(torin_shop_btn)
+					hud.show_toast("KINDLING UNLOCKED! Starts at Lv. 1 — Upgrade Firestrikers with Emberkeeper Torin!")
+				else:
+					var k_lvl := int(GameState.skills.get("kindling", {}).get("level", 1))
+					lines_arr = [
+						"Good to see the embers treating you well, %s! You're tending fires at Kindling Lv.%d." % [GameState.player_name, k_lvl],
+						"Remember: stoking a lit fire with matching timber is much quicker than striking a brand-new blaze — and higher Firestrikers cut ignition time way down!",
+					]
+					btns.append(torin_shop_btn)
+				_prepend_rain_dialogue("emberkeeper_torin", lines_arr)
+				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+				return
+
+			# Townsfolk & Route NPC Trainer Challengers -> Favor Quests -> 24h +1-Level Rematches!
+			var cid := str(nd["id"])
+			if GameState.TRAINER_CHALLENGER_DB.has(cid) and GameState.starter_chosen and not GameState.party.is_empty():
+				if _open_challenger_npc_dialogue(cid, nd, portrait_path):
+					return
+
 			if str(nd["id"]) == "carpenter_rowan" and int(GameState.flags.get("pip_mill_stage", 0)) == 1:
-				GameState.flags["pip_mill_stage"] = 2
-				GameState.add_item("oak_mill_pin", 1)
-				GameState.save_game()
-				GameState.state_changed.emit()
-				AudioManager.item_received()
 				lines_arr = [
 					"Aha — Miller Pip's drive pin sheared clean off, did it? I warned him that old pine peg wouldn't survive another harvest breeze!",
-					"Here you go, %s — one hand-turned Seasoned Oak Mill Pin, fresh off my lathe. Walk right up to the Sunmeadow Windmill just east of here and slot it into the hopper door!" % GameState.player_name,
+					"Here you go, %s — one hand-turned Seasoned Oak Mill Pin, fresh off my lathe. Step right inside the Sunmeadow Windmill just east of here and slot it into the stone gristmill!" % GameState.player_name,
 				]
+				_prepend_rain_dialogue("carpenter_rowan", lines_arr)
+				# Wait until AFTER the player finishes Rowan's dialogue before giving the pin & showing the Windmill door marker!
+				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, [], func():
+					if int(GameState.flags.get("pip_mill_stage", 0)) == 1:
+						GameState.flags["pip_mill_stage"] = 2
+						GameState.add_item("oak_mill_pin", 1)
+						GameState.save_game()
+						GameState.state_changed.emit()
+						AudioManager.item_received()
+						hud.show_toast("Received Seasoned Oak Mill Pin! Step inside the Sunmeadow Windmill to fit it into the gristmill.")
+				)
+				return
 			else:
 				for ln in nd["lines"]:
 					lines_arr.append(str(ln))
@@ -5474,11 +5723,16 @@ func _on_player_interact(target: Dictionary) -> void:
 
 		"sunmeadow_windmill":
 			var pip_stg := int(GameState.flags.get("pip_mill_stage", 0))
-			var mill_ready := bool(GameState.flags.get("windmill_unlocked", false)) or pip_stg >= 3
+			var mill_ready := pip_stg >= 4
 			var w_lines: Array[String] = []
 			var w_btns: Array[Dictionary] = []
 			if not mill_ready:
-				if pip_stg == 2 and GameState.get_item_qty("oak_mill_pin") >= 1:
+				if pip_stg == 3:
+					w_lines = [
+						"The Stone Gristmill's drive pin sits snug and solid in the oak shaft, ready to grind fresh flour as soon as Miller Pip gives the word.",
+						"Return to Miller Pip inside Miller Pip's Cottage across the river to complete his quest and unlock free milling!",
+					]
+				elif pip_stg == 2 and GameState.get_item_qty("oak_mill_pin") >= 1:
 					w_lines = [
 						"The great wooden sails turn overhead, but the stone hopper gear sits uncoupled — the old drive pin sheared right out of the axle slot.",
 						"Carpenter Rowan's Seasoned Oak Mill Pin looks like an exact fit!",
@@ -5490,12 +5744,11 @@ func _on_player_interact(target: Dictionary) -> void:
 							if not GameState.consume_item("oak_mill_pin", 1):
 								return
 							GameState.flags["pip_mill_stage"] = 3
-							GameState.flags["windmill_unlocked"] = true
 							GameState.save_game()
 							GameState.state_changed.emit()
 							AudioManager.capture_success()
 							_spawn_mill_flour_puff()
-							hud.show_toast("Windmill Repaired! The millstone hums back to life — return to Miller Pip across the river to complete his quest!")
+							hud.show_toast("Windmill Repaired! Return to Miller Pip across the river to complete his quest and unlock free milling!")
 					})
 				elif pip_stg == 1:
 					w_lines = [
@@ -6174,30 +6427,33 @@ func _on_wild_grass_encounter() -> void:
 			hud.show_toast("Wild Wildkin rustle in the tall grass! Visit Guildmaster Aldric in the NW Guildhall to bond with your first Wildkin first.")
 		return
 	var near_water := (player != null and _is_pos_near_water(player.global_position))
-	# Kindling Pillar 3: Ward Smoke calms weak common encounters (~70% peaceful bypass!)
-	if GameState.has_ward_smoke_active() and randf() < 0.70:
+	# Kindling Ward Smoke & Alchemy Wayfarer's Ward Mist calm weak common encounters (~70% peaceful bypass!)
+	if (GameState.has_ward_smoke_active() or GameState.has_ward_mist_active()) and randf() < 0.70:
 		return
 	var table: Array[Dictionary] = _get_wild_encounter_table(near_water)
 	var use_incense := GameState.has_ember_incense_active()
+	var use_lure := GameState.has_lure_elixir_active()
 	var total_w := 0
 	for entry in table:
 		var ew := int(entry["w"])
-		if use_incense:
-			var sp_id := str(entry["id"])
-			var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
-			if str(sp_meta.get("type", "")) in ["Fire", "Ember"] or str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]:
-				ew = int(round(float(ew) * 2.4))
+		var sp_id := str(entry["id"])
+		var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
+		if use_incense and (str(sp_meta.get("type", "")) in ["Fire", "Ember"] or str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]):
+			ew = int(round(float(ew) * 2.4))
+		if use_lure and str(sp_meta.get("rarity_tier", "")) in ["uncommon", "rare", "ultra_rare"]:
+			ew = int(round(float(ew) * 2.2))
 		total_w += ew
 	var roll: int = randi() % maxi(1, total_w)
 	var chosen: Dictionary = table[0]
 	var acc := 0
 	for entry in table:
 		var ew := int(entry["w"])
-		if use_incense:
-			var sp_id := str(entry["id"])
-			var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
-			if str(sp_meta.get("type", "")) in ["Fire", "Ember"] or str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]:
-				ew = int(round(float(ew) * 2.4))
+		var sp_id := str(entry["id"])
+		var sp_meta: Dictionary = GameState.SPECIES_DB.get(sp_id, {})
+		if use_incense and (str(sp_meta.get("type", "")) in ["Fire", "Ember"] or str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]):
+			ew = int(round(float(ew) * 2.4))
+		if use_lure and str(sp_meta.get("rarity_tier", "")) in ["uncommon", "rare", "ultra_rare"]:
+			ew = int(round(float(ew) * 2.2))
 		acc += ew
 		if roll < acc:
 			chosen = entry
@@ -6246,6 +6502,7 @@ func resume_from_interior() -> void:
 	if ret.length() < 0.01:
 		ret = Vector3(-24.6, 0.0, -10.8)
 	player.reset_navigation()
+	player.suppress_world_clicks(0.25)
 	player.input_locked = false
 	player.global_position = Vector3(ret.x, _sample_ground_y(ret.x, ret.z) + 0.15, ret.z)
 	player.face_toward_xz(Vector2(ret.x, ret.z + 2.0))
@@ -6630,6 +6887,15 @@ func _process(delta: float) -> void:
 			_windmill_sails_sp.alpha_cut = _windmill_tower_sp.alpha_cut
 	if _barnaby_quest_marker != null and is_instance_valid(_barnaby_quest_marker) and _barnaby_quest_marker.visible:
 		_barnaby_quest_marker.position.y = _barnaby_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
+	if _challenger_markers.is_empty():
+		_sync_challenger_and_master_markers()
+	if _building_door_markers.is_empty() and _is_sunmeadow_village():
+		_sync_building_door_quest_markers()
+		_sync_windmill_quest_beacon()
+	_update_challenger_and_master_markers(t)
+	_update_building_door_quest_markers(t)
+	_update_windmill_quest_beacon(delta, t)
+	_process_fire_ignition(delta, t)
 	_update_player_fishing_rig(t)
 	_update_dynamic_fishing_spots(delta, t)
 	_update_occlusion_fade(delta)
@@ -10893,6 +11159,15 @@ func _on_light_fire_requested(log_id: String) -> void:
 				hud.show_toast("Don't block the doorway! Step a couple paces away before lighting a fire.")
 				return
 
+	# Require owning a Firestriker (from Emberkeeper Torin on Route 3 or in Bag!)
+	var active_fs := GameState.get_active_firestriker_id()
+	var is_torin_trial := (int(GameState.flags.get("torin_kindling_stage", 0)) == 1)
+	if active_fs.is_empty():
+		hud.show_toast("Visit Emberkeeper Torin by his campfire on East Route (Amberleaf Foothills) for your starter Flint & Dry Moss!")
+		return
+	if not GameState.is_skill_unlocked("kindling") and not is_torin_trial and GameState.get_item_qty("iron_strike_steel") <= 0 and GameState.get_item_qty("brass_tinderbox") <= 0:
+		hud.show_toast("Speak with Emberkeeper Torin in Amberleaf Foothills to learn Kindling first!")
+		return
 	# Cancel any active gathering stances cleanly before lighting!
 	if _player_fish_active:
 		hud.stop_fishing()
@@ -10906,24 +11181,14 @@ func _on_light_fire_requested(log_id: String) -> void:
 		_stop_cooking()
 	if _stoke_active:
 		_stop_stoking()
+	if _ignite_active:
+		_stop_fire_ignition()
 	if _mill_active:
 		_stop_windmill_milling()
 
-	# Consume 1 log & award Kindling XP!
-	GameState.consume_item(log_id, 1)
-	var light_xp := int(fuel.get("light_xp", 22))
-	GameState.add_skill_xp("kindling", light_xp, "")
-	AudioManager.fire_stoke()
-
-	# Spawn crackling player campfire right where you stood, then step neatly aside facing the flames!
-	var fid := "player_fire_%d" % _campfire_seq
-	_campfire_seq += 1
-	var new_cf := _spawn_campfire_instance(fid, pxz, log_id, false)
-	var now_l := Time.get_ticks_msec() / 1000.0
-	new_cf["expires_at"] = now_l + float(fuel.get("burn_s", 90.0)) * GameState.get_kindling_burn_mult()
-
-	var step_offsets: Array[Vector2] = [Vector2(-1.32, 0.14), Vector2(1.32, 0.14), Vector2(0.0, 1.35), Vector2(0.0, -1.35)]
-	var step_xz := pxz + Vector2(-1.32, 0.14)
+	# Place an unlit timber stack on the ground right in front of you & kneel beside it with your active Firestriker!
+	var step_offsets: Array[Vector2] = [Vector2(-1.26, 0.14), Vector2(1.26, 0.14), Vector2(0.0, 1.28), Vector2(0.0, -1.28)]
+	var step_xz := pxz + Vector2(-1.26, 0.14)
 	for off in step_offsets:
 		var cand := pxz + off
 		var ok_cand := true
@@ -10936,7 +11201,192 @@ func _on_light_fire_requested(log_id: String) -> void:
 			break
 	player.global_position = Vector3(step_xz.x, _sample_ground_y(step_xz.x, step_xz.y) + 0.12, step_xz.y)
 	player.face_toward_xz(pxz)
-	_spawn_cooking_burst_fx(pxz, fuel.get("flame_col", Color(1.0, 0.65, 0.22)), false)
+
+	_ignite_active = true
+	_ignite_log_id = log_id
+	_ignite_fs_id = active_fs
+	_ignite_pos_xz = pxz
+	_ignite_elapsed = 0.0
+	_ignite_dur = GameState.get_kindling_ignite_time_s(active_fs) * GameState.get_weather_ignite_mult()
+	_ignite_spark_cd = 0.0
+	_spawn_unlit_log_pile(pxz)
+
+	var fs_name := str(GameState.FIRESTRIKER_DB.get(active_fs, {}).get("name", "Flint & Dry Moss"))
+	var log_name := str(GameState.ITEMS_DB.get(log_id, {}).get("name", "Logs"))
+	player.set_cooking_stance(true, Vector3(pxz.x, _sample_ground_y(pxz.x, pxz.y) + 0.45, pxz.y), "ignite:" + active_fs)
+	if hud != null and hud.has_method("set_cooking_dock"):
+		hud.set_cooking_dock(true, "Lighting %s" % log_name, "%s (%.1fs)" % [fs_name, _ignite_dur], 0.0, 1, 0, 0, true)
+	AudioManager.blip()
+
+func _spawn_unlit_log_pile(pos_xz: Vector2) -> void:
+	if _ignite_pile_root != null and is_instance_valid(_ignite_pile_root):
+		_ignite_pile_root.queue_free()
+	_ignite_pile_root = Node3D.new()
+	_ignite_pile_root.name = "UnlitTimberPile"
+	_ignite_pile_root.position = Vector3(pos_xz.x, _sample_ground_y(pos_xz.x, pos_xz.y), pos_xz.y)
+	add_child(_ignite_pile_root)
+	var log_mat := StandardMaterial3D.new()
+	log_mat.albedo_color = Color(0.42, 0.27, 0.15)
+	log_mat.roughness = 0.92
+	for i in range(4):
+		var lm := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.085; cyl.bottom_radius = 0.095; cyl.height = 0.78
+		lm.mesh = cyl
+		lm.material_override = log_mat
+		lm.position = Vector3(0.0, 0.12 + float(i / 2) * 0.09, 0.0)
+		lm.rotation_degrees = Vector3(84.0, float(i) * 45.0 + 18.0, 0.0)
+		_ignite_pile_root.add_child(lm)
+
+func _stop_fire_ignition(toast_msg: String = "") -> void:
+	_ignite_active = false
+	_ignite_log_id = ""
+	_ignite_fs_id = ""
+	_ignite_elapsed = 0.0
+	if _ignite_pile_root != null and is_instance_valid(_ignite_pile_root):
+		_ignite_pile_root.queue_free()
+		_ignite_pile_root = null
+	if player != null and is_instance_valid(player) and player.is_cooking and not _cook_active and not _stoke_active:
+		player.set_cooking_stance(false)
+	if hud != null and hud.has_method("set_cooking_dock") and not _cook_active and not _stoke_active:
+		hud.set_cooking_dock(false)
+	if not toast_msg.is_empty() and hud != null:
+		hud.show_toast(toast_msg)
+
+func _process_fire_ignition(delta: float, _t: float) -> void:
+	if not _ignite_active:
+		return
+	if player == null or not is_instance_valid(player) or not player.is_cooking:
+		_stop_fire_ignition()
+		return
+	if int(GameState.inventory.get(_ignite_log_id, 0)) <= 0:
+		_stop_fire_ignition("No logs left to ignite!")
+		return
+	_ignite_elapsed += delta
+	_ignite_spark_cd -= delta
+	if player.has_method("update_cooking_anim"):
+		player.update_cooking_anim(_ignite_elapsed, "ignite:" + _ignite_fs_id)
+	var fs_meta: Dictionary = GameState.FIRESTRIKER_DB.get(_ignite_fs_id, GameState.FIRESTRIKER_DB["flint_dry_moss"])
+	var spark_col: Color = fs_meta.get("spark_col", Color(1.0, 0.74, 0.25))
+	var spark_interval := 0.34 if _ignite_fs_id in ["flint_dry_moss", "brass_tinderbox"] else (0.16 if _ignite_fs_id in ["spark_wheel_striker", "stormflint_igniter", "solara_hearthstone"] else 0.24)
+	if _ignite_spark_cd <= 0.0:
+		_ignite_spark_cd = spark_interval
+		_spawn_cooking_burst_fx(_ignite_pos_xz, spark_col, false)
+	var frac := clampf(_ignite_elapsed / maxf(0.5, _ignite_dur), 0.0, 1.0)
+	var rem_s := maxf(0.0, _ignite_dur - _ignite_elapsed)
+	if hud != null and hud.has_method("set_cooking_dock"):
+		var log_nm := str(GameState.ITEMS_DB.get(_ignite_log_id, {}).get("name", "Logs"))
+		hud.set_cooking_dock(true, "Igniting %s" % log_nm, "%s • %.1fs left" % [str(fs_meta["name"]), rem_s], frac, 1, 0, 0, true)
+	if frac < 1.0:
+		return
+	# Fire catches cleanly!
+	var fin_log := _ignite_log_id
+	var fin_pos := _ignite_pos_xz
+	var fin_fs := _ignite_fs_id
+	_stop_fire_ignition()
+	var fuel: Dictionary = GameState.CAMPFIRE_FUEL_DB.get(fin_log, GameState.CAMPFIRE_FUEL_DB["birch_logs"])
+	GameState.consume_item(fin_log, 1)
+	var light_xp := int(fuel.get("light_xp", 22))
+	if GameState.is_skill_unlocked("kindling"):
+		GameState.add_skill_xp("kindling", light_xp, "")
+	if int(GameState.flags.get("torin_kindling_stage", 0)) == 1:
+		GameState.flags["torin_kindling_stage"] = 2
+		GameState.save_game()
+		GameState.state_changed.emit()
+		if hud != null:
+			hud.show_toast("Your campfire caught flame! Speak with Emberkeeper Torin to complete your Kindling Trial!")
+	AudioManager.fire_stoke()
+	var fid := "player_fire_%d" % _campfire_seq
+	_campfire_seq += 1
+	var new_cf := _spawn_campfire_instance(fid, fin_pos, fin_log, false)
+	var now_l := Time.get_ticks_msec() / 1000.0
+	new_cf["expires_at"] = now_l + float(fuel.get("burn_s", 90.0)) * GameState.get_kindling_burn_mult()
+	if fin_log != "birch_logs":
+		var ch_odds := clampf(0.25 + GameState.get_firestriker_charcoal_bonus(), 0.25, 0.70)
+		if randf() < ch_odds:
+			GameState.add_item("seasoned_charcoal", 1)
+	_spawn_cooking_burst_fx(fin_pos, fuel.get("flame_col", Color(1.0, 0.65, 0.22)), false)
+	if hud != null and int(GameState.flags.get("torin_kindling_stage", 0)) != 2:
+		hud.show_toast("Lit a %s using %s!" % [str(fuel["name"]), str(GameState.FIRESTRIKER_DB.get(fin_fs, {}).get("name", "Firestriker"))])
+
+func _open_challenger_npc_dialogue(cid: String, nd: Dictionary, portrait_path: String) -> bool:
+	var cfg: Dictionary = GameState.TRAINER_CHALLENGER_DB.get(cid, {})
+	if cfg.is_empty():
+		return false
+	var rec := GameState.get_challenger_record(cid)
+	var fst := str(rec.get("favor_state", "none"))
+	var fav := GameState.get_challenger_active_favor(cid)
+	var npc_nm := str(nd.get("name", cfg["name"]))
+	var btns: Array[Dictionary] = []
+	var lines_arr: Array[String] = []
+	if fst == "offer" and not fav.is_empty():
+		lines_arr = [str(fav.get("prompt", "Could you lend me a hand?")) % GameState.player_name if "%s" in str(fav.get("prompt", "")) else str(fav.get("prompt", "Could you lend me a hand?"))]
+		btns.append({
+			"label": "Accept Favor: %s" % str(fav.get("title", "Favor")),
+			"color": Color(0.22, 0.48, 0.24),
+			"callback": func():
+				GameState.accept_challenger_favor(cid)
+				AudioManager.confirm()
+				_sync_challenger_and_master_markers()
+				hud.show_toast("Favor Accepted: %s! Check your Quest Journal anytime." % str(fav.get("title", "Favor")))
+		})
+	elif fst == "active" and not fav.is_empty():
+		if GameState.is_challenger_favor_ready_to_turn_in(cid):
+			lines_arr = ["You've got what I was hoping for, %s! Ready to trade it for your Gold and Wildkin Bond Shard?" % GameState.player_name]
+			btns.append({
+				"label": "Complete Favor (+Gold & Bond Shard!)",
+				"color": Color(0.56, 0.34, 0.10),
+				"callback": func():
+					var cres := GameState.complete_challenger_favor(cid)
+					if bool(cres.get("ok", false)):
+						AudioManager.level_up()
+						_sync_challenger_and_master_markers()
+						var t_line := str(cres.get("turnin", "Thank you!"))
+						if "%s" in t_line: t_line = t_line % GameState.player_name
+						hud.open_dialogue(npc_nm, [t_line], portrait_path, [])
+						hud.show_toast("Favor Complete! +%d G & 1x %s!" % [int(cres["gold"]), str(cres["shard_name"])])
+					else:
+						AudioManager.blip()
+						hud.show_toast(str(cres.get("msg", "Not ready yet.")))
+			})
+		else:
+			var p_str := str(fav.get("prompt", "Still working on that favor?"))
+			lines_arr = [p_str % GameState.player_name if "%s" in p_str else p_str]
+	else:
+		var cd := GameState.get_challenger_cooldown_remaining_s(cid)
+		var team := GameState.get_challenger_team(cid)
+		var lv := GameState.get_challenger_team_level(cid)
+		var bgold := GameState.get_challenger_battle_gold(cid)
+		if cd <= 0.0:
+			var clist: Array = cfg.get("challenge_lines", ["Up for a friendly Bond Duel, %s?"])
+			var c0 := str(clist[0])
+			lines_arr = [c0 % GameState.player_name if "%s" in c0 else c0]
+			var wins := int(rec.get("wins", 0))
+			if wins > 0:
+				lines_arr.append("My Wildkin have been training hard since our last match — we're stronger than ever!")
+			btns.append({
+				"label": "Challenge to Battle",
+				"color": Color(0.62, 0.20, 0.18),
+				"callback": func():
+					hud.start_trainer_team_battle(npc_nm, team, bgold, func(won: bool):
+						if won:
+							var wres := GameState.record_challenger_battle_win(cid)
+							_sync_challenger_and_master_markers()
+							if bool(wres.get("offer_favor", false)):
+								_open_challenger_npc_dialogue(cid, nd, portrait_path)
+							else:
+								hud.show_toast("Beat %s! They'll be ready for a stronger rematch in 24 hours." % npc_nm)
+					)
+			})
+		else:
+			var rem_txt := GameState.format_cooldown_hm(int(cd))
+			lines_arr = [
+				"Still catching my breath and training my Wildkin after our last battle, %s!" % GameState.player_name,
+				"Check back in %s — my team will be even stronger and ready for a rematch!" % rem_txt,
+			]
+	_prepend_rain_dialogue(cid, lines_arr)
+	hud.open_dialogue(npc_nm, lines_arr, portrait_path, btns)
+	return true
 
 func _position_player_beside_campfire(fire_xz: Vector2) -> void:
 	if player == null or not is_instance_valid(player):
@@ -11053,7 +11503,7 @@ func _apply_single_stoke_log(fire_id: String, log_id: String) -> bool:
 	GameState.activate_hearth_warmth(log_id, false)
 	if log_id != "birch_logs":
 		var k_lvl_c := int(GameState.skills.get("kindling", {}).get("level", 1))
-		if randf() < clampf(0.35 + float(k_lvl_c) * 0.005, 0.35, 0.75):
+		if randf() < clampf(0.35 + float(k_lvl_c) * 0.005 + GameState.get_firestriker_charcoal_bonus(), 0.35, 0.85):
 			GameState.add_item("seasoned_charcoal", 1)
 	AudioManager.fire_stoke()
 
