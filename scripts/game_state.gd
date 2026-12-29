@@ -5716,10 +5716,18 @@ func get_item_qty(item_id: String) -> int:
 func get_item_icon(item_id: String) -> Texture2D:
 	var meta_cap: Dictionary = ITEMS_DB.get(item_id, {})
 	if str(meta_cap.get("kind", "")) == "cape":
+		var sk_id := str(meta_cap.get("skill_id", "cooking"))
+		var cape_path := "res://assets/sprites/capes/cape-%s.png" % sk_id
+		if _item_icon_cache.has(cape_path):
+			return _item_icon_cache[cape_path]
+		var real_tex := load_crisp_tex(cape_path)
+		if real_tex != null:
+			_item_icon_cache[cape_path] = real_tex
+			return real_tex
 		var trim_key := item_id + ("_t" if are_skill_capes_trimmed() else "_u")
 		if _item_icon_cache.has(trim_key):
 			return _item_icon_cache[trim_key]
-		var ctex := _make_skill_cape_icon_tex(str(meta_cap.get("skill_id", "cooking")), are_skill_capes_trimmed())
+		var ctex := _make_skill_cape_icon_tex(sk_id, are_skill_capes_trimmed())
 		_item_icon_cache[trim_key] = ctex
 		return ctex
 	if _item_icon_cache.has(item_id):

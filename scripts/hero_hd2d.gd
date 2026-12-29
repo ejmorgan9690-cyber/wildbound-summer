@@ -340,10 +340,12 @@ var _cook_phase: float = 0.0
 var _cook_prop_sprite: Sprite3D = null
 var _cook_skillet_tex: ImageTexture = null
 var _cook_log_tex: ImageTexture = null
-var _cape_sprite: Sprite3D = null
+var _cape_mesh: MeshInstance3D = null
+var _cape_mat: ShaderMaterial = null
 var _equipped_cape_id: String = ""
 var _cape_is_trimmed: bool = false
 var _cape_billow_t: float = 0.0
+var _cape_walk_smooth: float = 0.0
 var _ignite_fx_node: Node3D = null
 var _ignite_beam_mesh: MeshInstance3D = null
 var _ignite_glow_mesh: MeshInstance3D = null
@@ -453,18 +455,24 @@ func _ready() -> void:
 	_cook_prop_sprite.visible = false
 	_sprite.add_child(_cook_prop_sprite)
 
-	# Draped Lv.99 Skill Mastery Cape (8-directional layering + walk billow + Gold Trim at 2+ 99s!)
-	_cape_sprite = Sprite3D.new()
-	_cape_sprite.name = "SkillMasteryCape"
-	_cape_sprite.centered = true
-	_cape_sprite.shaded = false
-	_cape_sprite.double_sided = true
-	_cape_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_cape_sprite.alpha_scissor_threshold = 0.35
-	_cape_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	_cape_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_cape_sprite.visible = false
-	_sprite.add_child(_cape_sprite)
+	# Full-Length Hand-Drawn Lv.99 Skill Mastery Cape (Subdivided 12x20 Cloth Mesh + Flowing Sway Shader!)
+	_cape_mesh = MeshInstance3D.new()
+	_cape_mesh.name = "SkillMasteryCape"
+	var cquad := QuadMesh.new()
+	# Exact 512x640 aspect (0.80): 1.46m tall (collar wraps cleanly around shoulders ~1.58m -> hem grazes ~0.12m above ground!)
+	cquad.size = Vector2(1.16, 1.46)
+	cquad.subdivide_width = 12
+	cquad.subdivide_depth = 20
+	_cape_mesh.mesh = cquad
+	var csh := load("res://shaders/skill_cape_3d.gdshader") as Shader
+	if csh != null:
+		_cape_mat = ShaderMaterial.new()
+		_cape_mat.shader = csh
+		_cape_mat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+		_cape_mesh.material_override = _cape_mat
+	_cape_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_cape_mesh.visible = false
+	_sprite.add_child(_cape_mesh)
 
 	# 7-Tool Firestriker Animated VFX Rig (sparks, lightning flash, golden sun-lens beam, Solara halo!)
 	_ignite_fx_node = Node3D.new()
@@ -980,67 +988,79 @@ func set_active_bow_id(bow_id: String) -> void:
 		_apply_rod_style_uniforms()
 
 func set_equipped_cape(cape_id: String, is_trimmed: bool = false) -> void:
-	if cape_id == _equipped_cape_id and is_trimmed == _cape_is_trimmed and (_cape_sprite == null or _cape_sprite.visible == (not cape_id.is_empty())):
+	if cape_id == _equipped_cape_id and is_trimmed == _cape_is_trimmed and (_cape_mesh == null or _cape_mesh.visible == (not cape_id.is_empty())):
 		return
 	_equipped_cape_id = cape_id
 	_cape_is_trimmed = is_trimmed
-	if _cape_sprite == null:
+	if _cape_mesh == null:
 		return
 	if cape_id.is_empty():
-		_cape_sprite.visible = false
+		_cape_mesh.visible = false
 		return
 	var tex := GameState.get_item_icon(cape_id)
 	if tex == null:
-		_cape_sprite.visible = false
+		_cape_mesh.visible = false
 		return
-	_cape_sprite.texture = tex
-	_cape_sprite.pixel_size = 0.0162
-	_cape_sprite.visible = true
+	if _cape_mat != null:
+		_cape_mat.set_shader_parameter("cape_tex", tex)
+		_cape_mat.set_shader_parameter("is_trimmed", 1.0 if is_trimmed else 0.0)
+		_cape_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	_cape_mesh.visible = true
 	_update_skill_cape_pose(0.0, false)
 
 func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
-	if _cape_sprite == null:
+	if _cape_mesh == null:
 		return
 	if _equipped_cape_id.is_empty():
-		_cape_sprite.visible = false
+		_cape_mesh.visible = false
 		return
 	if _state == "Sit" or _is_petting or _is_cooking:
-		_cape_sprite.visible = false
+		_cape_mesh.visible = false
 		return
-	_cape_sprite.visible = true
-	_cape_billow_t += delta * (7.5 if is_moving else 2.2)
-	var sway := sin(_cape_billow_t) * (4.5 if is_moving else 1.2)
-	var lift := absf(sin(_cape_billow_t)) * (0.022 if is_moving else 0.004)
-	var base_y := 1.06 + lift
+	_cape_mesh.visible = true
+	var target_w := 1.0 if is_moving else 0.0
+	_cape_walk_smooth = lerpf(_cape_walk_smooth, target_w, clampf(delta * 8.5, 0.0, 1.0)) if delta > 0.0 else target_w
+	_cape_billow_t += delta * lerpf(2.2, 8.2, _cape_walk_smooth)
+
+	# Full-length cape anchored cleanly around hero's collar/shoulders (~1.58m), draping all the way down to ~0.12m above ground!
+	var center_y := 0.85
 	var px := 0.0
-	var pz := -0.030
-	var sx := 1.0
-	var rz := sway * 0.45
+	var pz := -0.040
+	var sx := 0.88
+	var sy := 1.00
+	var rz := 0.0
+	var tx := 0.0
+	var tz := 0.25
 	match _dir8:
 		"up":
-			px = 0.0; pz = 0.036; sx = 1.04; rz = sway * 0.35
+			# Full iconic back view: draped right over his shoulders/back showing the complete embroidered emblem!
+			px = 0.0; pz = 0.042; sx = 0.90; sy = 1.00; rz = 0.0; tx = 0.0; tz = 0.65
 		"up_left":
-			px = 0.08; pz = 0.028; sx = 0.92; rz = -5.5 - sway * 0.55
+			px = 0.07; pz = 0.032; sx = 0.80; sy = 1.00; rz = -3.0; tx = 0.55; tz = 0.45
 		"up_right":
-			px = -0.08; pz = 0.028; sx = 0.92; rz = 5.5 + sway * 0.55
+			px = -0.07; pz = 0.032; sx = 0.80; sy = 1.00; rz = 3.0; tx = -0.55; tz = 0.45
 		"left":
-			px = 0.19; pz = -0.022; sx = 0.72; rz = -11.0 - sway * 0.85
+			# Side profile facing West: drapes smoothly behind his back & boots, billowing gracefully rightward as he strides!
+			px = 0.21; pz = -0.028; sx = 0.58; sy = 1.00; rz = -7.0; tx = 1.0; tz = 0.15
 		"right":
-			px = -0.19; pz = -0.022; sx = 0.72; rz = 11.0 + sway * 0.85
+			# Side profile facing East: drapes smoothly behind his back & boots, billowing gracefully leftward as he strides!
+			px = -0.21; pz = -0.028; sx = 0.58; sy = 1.00; rz = 7.0; tx = -1.0; tz = 0.15
 		"down_left":
-			px = 0.10; pz = -0.030; sx = 0.94; rz = -4.0 - sway * 0.45
+			px = 0.08; pz = -0.038; sx = 0.84; sy = 1.00; rz = -2.5; tx = 0.40; tz = -0.25
 		"down_right":
-			px = -0.10; pz = -0.030; sx = 0.94; rz = 4.0 + sway * 0.45
+			px = -0.08; pz = -0.038; sx = 0.84; sy = 1.00; rz = 2.5; tx = -0.40; tz = -0.25
 		_:
-			px = 0.0; pz = -0.032; sx = 1.08; rz = sway * 0.30
-	_cape_sprite.position = Vector3(px, base_y, pz)
-	_cape_sprite.scale = Vector3(sx, 1.02 + (0.04 if is_moving else 0.0), 1.0)
-	_cape_sprite.rotation_degrees = Vector3(0.0, 0.0, rz)
-	if _cape_is_trimmed:
-		var pulse := 1.02 + 0.06 * sin(_cape_billow_t * 0.65)
-		_cape_sprite.modulate = Color(pulse, pulse * 0.99, pulse * 0.95, 1.0)
-	else:
-		_cape_sprite.modulate = Color(1.0, 0.98, 0.94, 1.0)
+			# Facing South: rich full-length cloak peeking cleanly behind his shoulders, sides, and boots!
+			px = 0.0; pz = -0.040; sx = 0.94; sy = 1.00; rz = 0.0; tx = 0.0; tz = -0.35
+
+	_cape_mesh.position = Vector3(px, center_y, pz)
+	_cape_mesh.scale = Vector3(sx, sy, 1.0)
+	_cape_mesh.rotation_degrees = Vector3(0.0, 0.0, rz)
+	if _cape_mat != null:
+		_cape_mat.set_shader_parameter("walk_amt", _cape_walk_smooth)
+		_cape_mat.set_shader_parameter("sway_phase", _cape_billow_t)
+		_cape_mat.set_shader_parameter("trail_x", tx)
+		_cape_mat.set_shader_parameter("trail_z", tz)
 		_update_rod_prestige_vfx(0.0)
 
 func set_bow_aim_pose(active: bool, target_pos: Vector3 = Vector3.ZERO) -> void:
