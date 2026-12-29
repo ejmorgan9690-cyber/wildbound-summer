@@ -5487,9 +5487,19 @@ func _on_player_interact(target: Dictionary) -> void:
 							hud.show_toast("Kindling Trial Started! Open your Bag and click 'Light Fire' on your Birch Logs!")
 					})
 				elif ts == 1:
+					var gave_spare := false
+					if GameState.get_item_qty("flint_dry_moss") <= 0:
+						GameState.add_item("flint_dry_moss", 1)
+						gave_spare = true
+					if GameState.get_item_qty("birch_logs") < 1:
+						GameState.add_item("birch_logs", 2)
+						gave_spare = true
+					if gave_spare:
+						GameState.save_game()
+						GameState.state_changed.emit()
 					lines_arr = [
 						"Go on and test that Flint & Dry Moss, %s! Open your Bag, click your Birch Logs, and strike a fresh campfire right on the grass." % GameState.player_name,
-						"Once it catches flame, come right back over and tell me how it felt!",
+						"Once it catches flame, come right back over and tell me how it felt!" + (" (Tossed a couple spare logs in your pack just in case!)" if gave_spare else ""),
 					]
 				elif ts == 2:
 					GameState.flags["torin_kindling_stage"] = 3
@@ -5497,6 +5507,7 @@ func _on_player_interact(target: Dictionary) -> void:
 					if GameState.skills.has("kindling"):
 						GameState.skills["kindling"]["unlocked"] = true
 						GameState.skills["kindling"]["level"] = maxi(1, int(GameState.skills["kindling"].get("level", 1)))
+					GameState.skill_unlocked.emit("kindling")
 					GameState.save_game()
 					GameState.state_changed.emit()
 					AudioManager.level_up()
@@ -11358,7 +11369,7 @@ func _open_challenger_npc_dialogue(cid: String, nd: Dictionary, portrait_path: S
 		var lv := GameState.get_challenger_team_level(cid)
 		var bgold := GameState.get_challenger_battle_gold(cid)
 		if cd <= 0.0:
-			var clist: Array = cfg.get("challenge_lines", ["Up for a friendly Bond Duel, %s?"])
+			var clist: Array = cfg.get("challenge_lines", ["Up for a friendly Wildkin battle, %s?"])
 			var c0 := str(clist[0])
 			lines_arr = [c0 % GameState.player_name if "%s" in c0 else c0]
 			var wins := int(rec.get("wins", 0))

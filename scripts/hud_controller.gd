@@ -9032,25 +9032,37 @@ func _refresh_battle_ui() -> void:
 					"cb": func(): _battle_throw_prism(cap_cid),
 				})
 		# Dynamically include ALL cooked dishes (Fish, Hunting, Pantry, Dairy, Drinks), Tonics & Alchemy Battle Potions!
+		# Keep owned Healing/Cooked dishes & Alchemy Battle Potions in separate reserved lists so carrying cooked food NEVER hides Alchemy remedies, tonics, or revives!
 		var heal_candidates: Array[String] = ["solara_elixir", "aether_ether", "super_tonic", "herb_tonic"]
 		for rec_c: Dictionary in GameState.COOKING_RECIPES:
 			var cid := str(rec_c["id"])
 			if not (cid in heal_candidates):
 				heal_candidates.append(cid)
-		for rec_a: Dictionary in GameState.ALCHEMY_RECIPES:
-			var aid := str(rec_a["id"])
-			var am: Dictionary = GameState.ITEMS_DB.get(aid, {})
-			if str(am.get("alchemy_buff", "")).is_empty() and not (aid in heal_candidates):
-				heal_candidates.append(aid)
 		for raw_f in ["starberry", "blossom_peach", "sunberry_tart", "wild_honeycomb", "crisp_sunapple", "sunberries"]:
 			if not (raw_f in heal_candidates):
 				heal_candidates.append(raw_f)
-		var owned_battle_items: Array[String] = []
+		var alc_candidates: Array[String] = []
+		for rec_a: Dictionary in GameState.ALCHEMY_RECIPES:
+			var aid := str(rec_a["id"])
+			var am: Dictionary = GameState.ITEMS_DB.get(aid, {})
+			if str(am.get("alchemy_buff", "")).is_empty() and not (aid in alc_candidates):
+				alc_candidates.append(aid)
+		var owned_heals: Array[String] = []
 		for hid in heal_candidates:
 			if int(GameState.inventory.get(hid, 0)) > 0:
-				owned_battle_items.append(hid)
-		if owned_battle_items.is_empty():
+				owned_heals.append(hid)
+		var owned_alcs: Array[String] = []
+		for aid in alc_candidates:
+			if int(GameState.inventory.get(aid, 0)) > 0:
+				owned_alcs.append(aid)
+		var owned_battle_items: Array[String] = []
+		if owned_heals.is_empty() and owned_alcs.is_empty():
 			owned_battle_items = ["herb_tonic", "crisp_sunapple"]
+		else:
+			for h_i in range(mini(owned_heals.size(), 6)):
+				owned_battle_items.append(owned_heals[h_i])
+			for a_i in range(mini(owned_alcs.size(), 6)):
+				owned_battle_items.append(owned_alcs[a_i])
 		var added_heals := 0
 		for hid in owned_battle_items:
 			var hq := int(GameState.inventory.get(hid, 0))
@@ -9096,16 +9108,29 @@ func _refresh_battle_ui() -> void:
 							_battle_use_heal_item(cap_id, cap_amt, _battle_active_party_idx),
 				})
 				added_heals += 1
-				if added_heals >= 6:
-					break
+		var bag_row: HBoxContainer = _battle_moves_box
+		if bag_items.size() > 5:
+			var bsc := ScrollContainer.new()
+			bsc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			bsc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			bsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+			_battle_moves_box.add_child(bsc)
+			var bhb := HBoxContainer.new()
+			bhb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			bhb.add_theme_constant_override("separation", 6)
+			bsc.add_child(bhb)
+			bag_row = bhb
 		for bi in bag_items:
 			var qty := int(GameState.inventory.get(str(bi["id"]), 0))
 			var b := _make_btn("%s (×%d)\n%s" % [bi["label"], qty, bi["sub"]], bi["col"])
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			if bag_items.size() > 5:
+				b.custom_minimum_size = Vector2(142, 0)
 			b.disabled = _battle_busy or qty <= 0
 			b.pressed.connect(bi["cb"])
-			_battle_moves_box.add_child(b)
+			bag_row.add_child(b)
 		var back_b := _make_btn("← Skills", Color(0.16, 0.18, 0.26))
 		back_b.custom_minimum_size = Vector2(96, 0)
 		back_b.pressed.connect(func(): _battle_menu_tab = "skills"; _refresh_battle_ui())

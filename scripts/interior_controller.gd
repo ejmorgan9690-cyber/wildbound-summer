@@ -48,6 +48,8 @@ var _orin_marker_sprite: Sprite3D = null
 var _orin_marker_base_y: float = 0.0
 var _pip_marker_sprite: Sprite3D = null
 var _pip_marker_base_y: float = 0.0
+var _vespera_marker_sprite: Sprite3D = null
+var _vespera_marker_base_y: float = 0.0
 var _indoor_cook_active: bool = false
 # Sunmeadow Windmill Indoor Stone Gristmill Milling & Quest Repair Highlight!
 var _indoor_mill_active: bool = false
@@ -1514,20 +1516,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 
 			var vesp_uv := Vector2(0.42, 0.57)
 			var vesp_holder := _place_npc_uv("host", "res://assets/sprites/npc_hd2d/npc-alchemist-vespera.png", vesp_uv.x, vesp_uv.y, 2.14)
-			var v_stg := int(GameState.flags.get("vespera_alchemy_stage", 0))
-			if v_stg < 3:
-				var vmk_tex := GameState.get_quest_marker_texture("!" if v_stg < 2 else "?")
-				if vmk_tex != null:
-					var vmk := Sprite3D.new()
-					vmk.name = "VesperaHeadMarker"
-					vmk.texture = vmk_tex
-					vmk.centered = true
-					vmk.pixel_size = 0.0096
-					vmk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-					vmk.shaded = false
-					vmk.render_priority = 6
-					vmk.position = Vector3(0.0, 2.14 * _room_char_scale + 1.05, -0.12)
-					vesp_holder.add_child(vmk)
+			_setup_vespera_head_marker(vesp_holder, 2.14 * _room_char_scale)
 			var vesp_inter := {
 				"kind": "vespera_host",
 				"is_npc": true, "has_4dir": false, "npc_key": "host",
@@ -2255,6 +2244,7 @@ func _on_interact(target: Dictionary) -> void:
 			hud.open_alchemy_modal(true)
 
 		"vespera_host":
+			_face_interior_npc_toward_player("host")
 			var vst := int(GameState.flags.get("vespera_alchemy_stage", 0))
 			var v_port := "res://assets/sprites/npc_hd2d/npc-alchemist-vespera.png"
 			var v_shop_btn := {
@@ -2287,13 +2277,24 @@ func _on_interact(target: Dictionary) -> void:
 							GameState.add_item("water_bucket", 1)
 						GameState.save_game()
 						GameState.state_changed.emit()
+						_sync_vespera_head_marker()
 						AudioManager.item_received()
 						hud.show_toast("Alchemy Trial Started! Click the Brass Alembic Workbench on the right to brew 1 Antidote Vial!")
 				}])
 			elif vst == 1:
+				var topped := false
+				if GameState.get_item_qty("silvermint_leaf") < 1:
+					GameState.add_item("silvermint_leaf", 1)
+					topped = true
+				if GameState.get_item_qty("water_bucket") < 1:
+					GameState.add_item("water_bucket", 1)
+					topped = true
+				if topped:
+					GameState.save_game()
+					GameState.state_changed.emit()
 				var vlines1: Array[String] = [
 					"My Brass Alembic is warm and bubbling on the right-hand workbench, %s!" % GameState.player_name,
-					"Combine 1 Silvermint Leaf and 1 Bucket of Fresh Water to distill your first Antidote Vial, then bring it right back to me.",
+					"Combine 1 Silvermint Leaf and 1 Bucket of Fresh Water to distill your first Antidote Vial, then bring it right back to me." + (" (I slipped a fresh sample into your pack in case you ran short!)" if topped else ""),
 				]
 				hud.open_dialogue("Apothecary Vespera", vlines1, v_port, [v_brew_btn])
 			elif vst == 2:
@@ -2304,8 +2305,10 @@ func _on_interact(target: Dictionary) -> void:
 					GameState.skills["alchemy"]["level"] = maxi(1, int(GameState.skills["alchemy"].get("level", 1)))
 				if GameState.get_item_qty("field_alembic_kit") <= 0:
 					GameState.add_item("field_alembic_kit", 1)
+				GameState.skill_unlocked.emit("alchemy")
 				GameState.save_game()
 				GameState.state_changed.emit()
+				_sync_vespera_head_marker()
 				AudioManager.level_up()
 				var vlines2: Array[String] = [
 					"Crystal clear, crisp herbal aroma, not a speck of sediment — splendid first distillation, %s!" % GameState.player_name,
@@ -2313,7 +2316,6 @@ func _on_interact(target: Dictionary) -> void:
 				]
 				hud.open_dialogue("Apothecary Vespera", vlines2, v_port, [v_brew_btn, v_shop_btn])
 				hud.show_toast("ALCHEMY UNLOCKED! Starts at Lv. 1 • Received portable Field Alembic Kit!")
-				_load_floor(1, Vector2(0.45, 0.64))
 			else:
 				var alv := int(GameState.skills.get("alchemy", {}).get("level", 1))
 				var vlines3: Array[String] = [
@@ -2723,12 +2725,53 @@ func _open_miller_pip_dialogue() -> void:
 	btns.append(shop_btn)
 	hud.open_dialogue("Miller Pip", lines, portrait, btns)
 
+func _setup_vespera_head_marker(holder: Node3D, npc_h: float) -> void:
+	if holder == null:
+		return
+	var sp := Sprite3D.new()
+	sp.name = "VesperaHeadMarker"
+	sp.centered = true
+	sp.pixel_size = 0.0096
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = false
+	sp.render_priority = 6
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_vespera_marker_base_y = npc_h + 1.05
+	sp.position = Vector3(0.0, _vespera_marker_base_y, -0.12)
+	holder.add_child(sp)
+	_vespera_marker_sprite = sp
+	_sync_vespera_head_marker()
+
+func _sync_vespera_head_marker() -> void:
+	if _vespera_marker_sprite == null or not is_instance_valid(_vespera_marker_sprite):
+		return
+	var vst := int(GameState.flags.get("vespera_alchemy_stage", 0))
+	var mk := ""
+	if not GameState.is_skill_unlocked("alchemy"):
+		if vst == 0:
+			mk = "gold_exclaim"
+		elif vst == 1:
+			mk = "silver_question"
+		elif vst == 2:
+			mk = "gold_question"
+	if mk.is_empty():
+		_vespera_marker_sprite.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		_vespera_marker_sprite.visible = false
+		return
+	_vespera_marker_sprite.texture = tex
+	_vespera_marker_sprite.visible = true
+
 func _sync_all_interior_markers() -> void:
 	_sync_garrick_head_marker()
 	_sync_fern_head_marker()
 	_sync_maren_head_marker()
 	_sync_orin_head_marker()
 	_sync_pip_head_marker()
+	_sync_vespera_head_marker()
 
 func _exit_tree() -> void:
 	if GameState.state_changed.is_connected(_sync_all_interior_markers):
@@ -3761,6 +3804,8 @@ func _process(delta: float) -> void:
 		_orin_marker_sprite.position.y = _orin_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _pip_marker_sprite != null and is_instance_valid(_pip_marker_sprite) and _pip_marker_sprite.visible:
 		_pip_marker_sprite.position.y = _pip_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
+	if _vespera_marker_sprite != null and is_instance_valid(_vespera_marker_sprite) and _vespera_marker_sprite.visible:
+		_vespera_marker_sprite.position.y = _vespera_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _indoor_cook_active:
 		_update_indoor_cooking(delta)
 	if _indoor_mill_active:

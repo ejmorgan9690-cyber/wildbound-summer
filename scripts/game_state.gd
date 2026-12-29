@@ -7866,6 +7866,8 @@ func execute_alchemy_brew(recipe_id: String, at_apothecaries_table: bool = false
 	for ik in ings.keys():
 		if int(inventory.get(ik, 0)) < int(ings[ik]):
 			return {"ok": false, "msg": "Missing %s!" % str(ITEMS_DB.get(ik, {}).get("name", ik))}
+	if not can_add_item(recipe_id, 1):
+		return {"ok": false, "msg": "Your pack is full! Free up 1 bag slot before brewing."}
 	var empty_buckets_back := 0
 	for ik in ings.keys():
 		var need_q := int(ings[ik])

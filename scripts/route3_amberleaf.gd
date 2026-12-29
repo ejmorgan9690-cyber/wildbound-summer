@@ -30,6 +30,8 @@ const R3_RIVER_POINTS: Array[Vector2] = [
 var _r3_splat_img: Image = null
 var _r3_splat_w: int = 1
 var _r3_splat_h: int = 1
+var _vespera_door_marker: Sprite3D = null
+var _vespera_door_marker_base_y: float = 0.0
 
 func _is_sunmeadow_village() -> bool:
 	return false
@@ -650,20 +652,22 @@ func _spawn_r3_landmarks_and_gates() -> void:
 			"exit_xz": Vector2(23.14, -21.35),
 		},
 	})
-	# Subtle warm lantern glow & overhead quest badge cleanly above Vespera's left porch door!
-	if not GameState.is_skill_unlocked("alchemy"):
-		var vmk_tex := GameState.get_quest_marker_texture("!" if int(GameState.flags.get("vespera_alchemy_stage", 0)) < 2 else "?")
-		if vmk_tex != null:
-			var vmk := Sprite3D.new()
-			vmk.name = "VesperaCabinDoorMarker"
-			vmk.texture = vmk_tex
-			vmk.centered = true
-			vmk.pixel_size = 0.0115
-			vmk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			vmk.shaded = false
-			vmk.render_priority = 6
-			vmk.position = Vector3(v_door_xz.x, v_door_gy + 3.45, v_door_xz.y + 0.25)
-			props_root.add_child(vmk)
+	# Subtle overhead quest badge cleanly above Vespera's left porch door (syncs live when Alchemy unlocks!)
+	var vmk := Sprite3D.new()
+	vmk.name = "VesperaCabinDoorMarker"
+	vmk.centered = true
+	vmk.pixel_size = 0.0115
+	vmk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	vmk.shaded = false
+	vmk.render_priority = 6
+	vmk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_vespera_door_marker_base_y = v_door_gy + 3.45
+	vmk.position = Vector3(v_door_xz.x, _vespera_door_marker_base_y, v_door_xz.y + 0.25)
+	props_root.add_child(vmk)
+	_vespera_door_marker = vmk
+	_sync_vespera_cabin_door_marker()
+	if not GameState.state_changed.is_connected(_sync_vespera_cabin_door_marker):
+		GameState.state_changed.connect(_sync_vespera_cabin_door_marker)
 
 	# 6. Abandoned Broken Wooden Cart cleanly visible in the OPEN grass off the southern meadow trail (zero trees blocking it!)
 	var r3_cart_xz := _snap_to_road_edge(Vector2(-8.8, 19.2), Vector2(0.0, 1.0), 1.35, _r3_splat_img, R3_WORLD_MIN, R3_WORLD_SIZE)
@@ -1400,3 +1404,33 @@ func _init_r3_ambient_wildlife() -> void:
 		Vector2(-22.0, 21.5),
 	]
 	_init_route_woodland_fauna(r3_rabbits, r3_deer, [], [], r3_boars)
+
+func _sync_vespera_cabin_door_marker() -> void:
+	if _vespera_door_marker == null or not is_instance_valid(_vespera_door_marker):
+		return
+	var mk := ""
+	if not GameState.is_skill_unlocked("alchemy"):
+		var vst := int(GameState.flags.get("vespera_alchemy_stage", 0))
+		if vst == 0:
+			mk = "gold_exclaim"
+		elif vst == 1:
+			mk = "silver_question"
+		elif vst == 2:
+			mk = "gold_question"
+	if mk.is_empty():
+		_vespera_door_marker.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		_vespera_door_marker.visible = false
+		return
+	_vespera_door_marker.texture = tex
+	_vespera_door_marker.visible = true
+
+func _on_resume_from_interior_hook() -> void:
+	_sync_vespera_cabin_door_marker()
+	_sync_challenger_and_master_markers()
+
+func _exit_tree() -> void:
+	if GameState.state_changed.is_connected(_sync_vespera_cabin_door_marker):
+		GameState.state_changed.disconnect(_sync_vespera_cabin_door_marker)
