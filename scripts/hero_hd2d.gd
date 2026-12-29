@@ -32,6 +32,7 @@ const TEX_HARVEST_DOWN := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_do
 const TEX_HARVEST_DOWN_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_down_fg.png"
 const TEX_CAST_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_cast_fg.png"
 const TEX_PET_KNEEL := "res://assets/sprites/hero-male-1-pet.png"
+const TEX_KINDLE_KNEEL := "res://assets/sprites/hero-male-1-kindle.png"
 const TEX_MILL_WORK := "res://assets/sprites/hero-male-1-mill-work.png"
 const PET_CELL_W := 256
 const PET_CELL_H := 320
@@ -2396,9 +2397,12 @@ func _apply_frame() -> void:
 			_update_cook_prop_transform()
 			return
 
-	# Dedicated 2-Frame Kneeling Sheet for Petting & Campfire / Hearth Stove Cooking & Stoking!
+	# Dedicated 2-Frame Kneeling Sheets for Petting / Cooking AND Dedicated Two-Handed Firemaking!
 	if (_is_petting or _is_cooking) and _state != "Sit" and _preset_id == "hero-male-1":
-		var pet_tex := _get_tex(TEX_PET_KNEEL)
+		var use_kindle := (_is_cooking and _cook_mode.begins_with("ignite:"))
+		var pet_tex := _get_tex(TEX_KINDLE_KNEEL) if use_kindle else _get_tex(TEX_PET_KNEEL)
+		if pet_tex == null:
+			pet_tex = _get_tex(TEX_PET_KNEEL)
 		if pet_tex != null:
 			var pf_idx := clampi(_chop_frame_idx, 0, 1)
 			var face_left_p := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)

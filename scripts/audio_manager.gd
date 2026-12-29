@@ -23,7 +23,25 @@ var _bgm_player_b: AudioStreamPlayer = null
 var _bgm_active_idx: int = 0
 var _bgm_tween: Tween = null
 var _bgm_loop_fading: bool = false
-const BGM_LOOP_FADE_S := 1.8
+var _bgm_xfade_t: float = 0.0
+var _bgm_xfade_dur: float = 4.2
+var _bgm_xfade_out: AudioStreamPlayer = null
+var _bgm_xfade_in: AudioStreamPlayer = null
+const BGM_LOOP_FADE_S := 4.2
+# Beat-aligned loop window per track: [loop_start_s, loop_end_s]
+# First play starts from 0:00 (natural intro), then equal-power crossfades smoothly from
+# loop_end_s -> loop_start_s BEFORE any ending cadence/silence so loops feel continuous!
+const BGM_LOOP_POINTS: Dictionary = {
+	"village":          Vector2(3.8, 40.5),
+	"route":            Vector2(4.2, 45.2),
+	"mystic":           Vector2(4.0, 40.4),
+	"hearth_cabin":     Vector2(3.5, 40.2),
+	"rift_omen":        Vector2(3.6, 40.4),
+	"heroic_stand":     Vector2(4.2, 40.6),
+	"wonder_aftermath": Vector2(3.8, 40.2),
+	"battle_wild":      Vector2(3.4, 41.2),
+	"battle_trainer":   Vector2(3.6, 45.4),
+}
 const BGM_MP3_PATHS: Dictionary = {
 	"village": "res://assets/audio/music/bgm-village.mp3",
 	"route": "res://assets/audio/music/bgm-route.mp3",
@@ -430,8 +448,46 @@ func _get_bgm_stream(track_name: String) -> AudioStream:
 			return loaded
 	return _get_or_build_bgm(track_name)
 
-func _process(_delta: float) -> void:
-	if not music_enabled or _bgm_loop_fading or _current_track.is_empty():
+func _cancel_bgm_xfade() -> void:
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	_bgm_loop_fading = false
+	_bgm_xfade_out = null
+	_bgm_xfade_in = null
+	_bgm_xfade_t = 0.0
+
+func _start_equal_power_xfade(out_p: AudioStreamPlayer, in_p: AudioStreamPlayer, dur: float) -> void:
+	_cancel_bgm_xfade()
+	_bgm_loop_fading = true
+	_bgm_xfade_out = out_p
+	_bgm_xfade_in = in_p
+	_bgm_xfade_dur = maxf(0.15, dur)
+	_bgm_xfade_t = 0.0
+	if in_p != null:
+		in_p.volume_db = -60.0
+
+func _process(delta: float) -> void:
+	if _bgm_loop_fading:
+		_bgm_xfade_t += delta
+		var u := clampf(_bgm_xfade_t / maxf(0.05, _bgm_xfade_dur), 0.0, 1.0)
+		var base_lin := db_to_linear(music_volume_db)
+		# True equal-power sin/cos crossfade: sin²(u*PI/2) + cos²(u*PI/2) == 1.0 -> ZERO volume dip!
+		var gain_out := cos(u * PI * 0.5) * base_lin
+		var gain_in := sin(u * PI * 0.5) * base_lin
+		if _bgm_xfade_out != null and is_instance_valid(_bgm_xfade_out):
+			_bgm_xfade_out.volume_db = linear_to_db(maxf(0.0008, gain_out))
+		if _bgm_xfade_in != null and is_instance_valid(_bgm_xfade_in):
+			_bgm_xfade_in.volume_db = linear_to_db(maxf(0.0008, gain_in))
+		if u >= 1.0:
+			if _bgm_xfade_out != null and is_instance_valid(_bgm_xfade_out):
+				_bgm_xfade_out.stop()
+			if _bgm_xfade_in != null and is_instance_valid(_bgm_xfade_in):
+				_bgm_xfade_in.volume_db = music_volume_db
+			_bgm_loop_fading = false
+			_bgm_xfade_out = null
+			_bgm_xfade_in = null
+		return
+	if not music_enabled or _current_track.is_empty():
 		return
 	var cur := _get_active_bgm_player()
 	if cur == null or not cur.playing or cur.stream == null:
@@ -439,24 +495,17 @@ func _process(_delta: float) -> void:
 	if not (cur.stream is AudioStreamMP3):
 		return
 	var total_len := cur.stream.get_length()
-	if total_len <= BGM_LOOP_FADE_S + 1.0:
+	var lp: Vector2 = BGM_LOOP_POINTS.get(_current_track, Vector2(3.5, maxf(8.0, total_len - BGM_LOOP_FADE_S)))
+	var loop_start := clampf(lp.x, 0.0, maxf(0.0, total_len - 8.0))
+	var loop_end := minf(lp.y, total_len - BGM_LOOP_FADE_S - 0.15)
+	if loop_end <= loop_start + 4.0:
 		return
-	if cur.get_playback_position() >= total_len - BGM_LOOP_FADE_S:
-		_bgm_loop_fading = true
+	if cur.get_playback_position() >= loop_end:
 		var nxt := _get_inactive_bgm_player()
 		nxt.stream = cur.stream
-		nxt.volume_db = -42.0
-		nxt.play(0.0)
+		nxt.play(loop_start)
 		_bgm_active_idx = 1 - _bgm_active_idx
-		if _bgm_tween != null and _bgm_tween.is_valid():
-			_bgm_tween.kill()
-		_bgm_tween = create_tween().set_parallel(true)
-		_bgm_tween.tween_property(cur, "volume_db", -42.0, BGM_LOOP_FADE_S)
-		_bgm_tween.tween_property(nxt, "volume_db", music_volume_db, BGM_LOOP_FADE_S)
-		_bgm_tween.chain().tween_callback(func():
-			cur.stop()
-			_bgm_loop_fading = false
-		)
+		_start_equal_power_xfade(cur, nxt, BGM_LOOP_FADE_S)
 
 func play_music(track_name: String, fade_s: float = 0.0) -> void:
 	if track_name.is_empty():
@@ -473,22 +522,14 @@ func play_music(track_name: String, fade_s: float = 0.0) -> void:
 	var stream := _get_bgm_stream(track_name)
 	if stream == null:
 		return
-	if _bgm_tween != null and _bgm_tween.is_valid():
-		_bgm_tween.kill()
-	_bgm_loop_fading = false
-	var use_fade := fade_s if fade_s > 0.05 else (0.55 if cur.playing else 0.0)
+	_cancel_bgm_xfade()
+	var use_fade := fade_s if fade_s > 0.05 else (0.75 if cur.playing else 0.0)
 	if use_fade > 0.05 and cur.playing:
 		var nxt := _get_inactive_bgm_player()
 		nxt.stream = stream
-		nxt.volume_db = -42.0
 		nxt.play(0.0)
 		_bgm_active_idx = 1 - _bgm_active_idx
-		_bgm_tween = create_tween().set_parallel(true)
-		_bgm_tween.tween_property(cur, "volume_db", -42.0, use_fade)
-		_bgm_tween.tween_property(nxt, "volume_db", music_volume_db, use_fade)
-		_bgm_tween.chain().tween_callback(func():
-			cur.stop()
-		)
+		_start_equal_power_xfade(cur, nxt, use_fade)
 	else:
 		var other := _get_inactive_bgm_player()
 		if other != null:
@@ -536,9 +577,7 @@ func set_overworld_music_memory(track_name: String) -> void:
 
 func stop_music() -> void:
 	_current_track = ""
-	if _bgm_tween != null and _bgm_tween.is_valid():
-		_bgm_tween.kill()
-	_bgm_loop_fading = false
+	_cancel_bgm_xfade()
 	if _bgm_player != null:
 		_bgm_player.stop()
 	if _bgm_player_b != null:

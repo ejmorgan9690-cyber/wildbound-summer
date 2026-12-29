@@ -11270,9 +11270,9 @@ func _on_light_fire_requested(log_id: String) -> void:
 	if _mill_active:
 		_stop_windmill_milling()
 
-	# Place an unlit timber stack on the ground right in front of you & kneel beside it with your active Firestriker!
-	var step_offsets: Array[Vector2] = [Vector2(-1.26, 0.14), Vector2(1.26, 0.14), Vector2(0.0, 1.28), Vector2(0.0, -1.28)]
-	var step_xz := pxz + Vector2(-1.26, 0.14)
+	# Place an unlit timber stack on the ground right in front of you & kneel close beside it!
+	var step_offsets: Array[Vector2] = [Vector2(-0.84, 0.10), Vector2(0.84, 0.10), Vector2(0.0, 0.88), Vector2(0.0, -0.88)]
+	var step_xz := pxz + Vector2(-0.84, 0.10)
 	for off in step_offsets:
 		var cand := pxz + off
 		var ok_cand := true
