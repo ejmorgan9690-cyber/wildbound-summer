@@ -33,8 +33,10 @@ const TEX_HARVEST_DOWN_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest
 const TEX_CAST_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_cast_fg.png"
 const TEX_PET_KNEEL := "res://assets/sprites/hero-male-1-pet.png"
 const TEX_KINDLE_KNEEL := "res://assets/sprites/hero-male-1-kindle.png"
+const TEX_COOK_KNEEL := "res://assets/sprites/hero-male-1-cook.png"
 const TEX_MILL_WORK := "res://assets/sprites/hero-male-1-mill-work.png"
 const PET_CELL_W := 256
+const COOK_CELL_W := 320
 const PET_CELL_H := 320
 const CHOP_CELL_W := 620
 const CHOP_CELL_H := 440
@@ -1348,7 +1350,7 @@ func set_cooking_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, phase: 
 		_chop_tree_target = target_pos
 	_cook_mode = mode
 	_cook_phase = phase
-	var desired_f := int(floor(phase * (2.2 if mode == "cook" else 1.8))) % 2
+	var desired_f := int(floor(phase * (2.6 if mode == "cook" else 1.8))) % 2
 	var changed := (not _is_cooking) or (desired_f != _chop_frame_idx)
 	_is_cooking = true
 	_is_petting = false
@@ -1405,20 +1407,17 @@ func _update_cook_prop_transform() -> void:
 			_sprite.position.y = (0.0 if _preview_flat else -0.04) + work_t * 0.025
 			_sprite.rotation_degrees.z = sx * lerpf(-1.0, -4.5, work_t)
 		return
-	_cook_prop_sprite.pixel_size = 0.0085
+	# NEVER show floating procedural skillet/log sprites — the cast-iron skillet & wooden spoon
+	# are hand-painted directly in the hero's gripped hands inside hero-male-1-cook.png!
+	_cook_prop_sprite.visible = false
 	if _cook_mode == "stoke":
-		_cook_prop_sprite.texture = _cook_log_tex
-		var push_t := 0.5 - 0.5 * cos(_cook_phase * TAU)
-		var reach_x := lerpf(0.42, 0.68, push_t)
-		var lift_y := lerpf(0.76, 0.56, push_t)
-		_cook_prop_sprite.position = Vector3(sx * reach_x, lift_y, 0.05)
-		_cook_prop_sprite.rotation_degrees = Vector3(0.0, 0.0, sx * lerpf(-12.0, -28.0, push_t))
+		if _sprite != null:
+			var push_t := 0.5 - 0.5 * cos(_cook_phase * TAU)
+			_sprite.position.y = (0.0 if _preview_flat else -0.04) - push_t * 0.018
 	else:
-		_cook_prop_sprite.texture = _cook_skillet_tex
-		var bob := sin(_cook_phase * 5.2) * 0.045
-		var tilt := sin(_cook_phase * 5.2 + 0.6) * 7.5
-		_cook_prop_sprite.position = Vector3(sx * 0.66, 0.68 + bob, 0.05)
-		_cook_prop_sprite.rotation_degrees = Vector3(0.0, 0.0, sx * (-6.0 + tilt))
+		if _sprite != null:
+			_sprite.position.y = (0.0 if _preview_flat else -0.04)
+			_sprite.rotation_degrees.z = 0.0
 
 func set_mining_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t: float = 0.0) -> void:
 	if not enabled:
@@ -2397,12 +2396,18 @@ func _apply_frame() -> void:
 			_update_cook_prop_transform()
 			return
 
-	# Dedicated 2-Frame Kneeling Sheets for Petting / Cooking AND Dedicated Two-Handed Firemaking!
+	# Dedicated 2-Frame Kneeling Sheets:
+	# - Cooking ("cook"): hero-male-1-cook.png (320x320 cells — cast-iron skillet & wooden spoon held in his own hands!)
+	# - Kindling / Stoking ("ignite:*" / "stoke"): hero-male-1-kindle.png (256x320 cells — two-handed kneeling flame tending!)
+	# - Petting: hero-male-1-pet.png (256x320 cells — dedicated animal petting!)
 	if (_is_petting or _is_cooking) and _state != "Sit" and _preset_id == "hero-male-1":
-		var use_kindle := (_is_cooking and _cook_mode.begins_with("ignite:"))
-		var pet_tex := _get_tex(TEX_KINDLE_KNEEL) if use_kindle else _get_tex(TEX_PET_KNEEL)
+		var use_cook := (_is_cooking and _cook_mode == "cook")
+		var use_kindle := (_is_cooking and (_cook_mode.begins_with("ignite:") or _cook_mode == "stoke"))
+		var pet_tex := _get_tex(TEX_COOK_KNEEL) if use_cook else (_get_tex(TEX_KINDLE_KNEEL) if use_kindle else _get_tex(TEX_PET_KNEEL))
+		var cell_w := COOK_CELL_W if (use_cook and pet_tex != null) else PET_CELL_W
 		if pet_tex == null:
 			pet_tex = _get_tex(TEX_PET_KNEEL)
+			cell_w = PET_CELL_W
 		if pet_tex != null:
 			var pf_idx := clampi(_chop_frame_idx, 0, 1)
 			var face_left_p := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
@@ -2410,15 +2415,15 @@ func _apply_frame() -> void:
 			var th_p := maxf(1.0, float(pet_tex.get_height()))
 			_sprite.region_enabled = true
 			_sprite.texture = pet_tex
-			_sprite.region_rect = Rect2(float(pf_idx * PET_CELL_W), 0.0, float(PET_CELL_W), float(PET_CELL_H))
+			_sprite.region_rect = Rect2(float(pf_idx * cell_w), 0.0, float(cell_w), float(PET_CELL_H))
 			_sprite.pixel_size = WORLD_STAND_H / float(PET_CELL_H)
-			_sprite.offset = Vector2(-float(PET_CELL_W) * 0.5, 0.0)
+			_sprite.offset = Vector2(-float(cell_w) * 0.5, 0.0)
 			_sprite.flip_h = face_left_p
 			_sprite.position.y = 0.0
 			_sprite.rotation_degrees.z = 0.0
 			if _outfit_mat != null:
 				_outfit_mat.set_shader_parameter("sprite_tex", pet_tex)
-				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(pf_idx * PET_CELL_W) / tw_p, 0.0, float(PET_CELL_W) / tw_p, float(PET_CELL_H) / th_p))
+				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(pf_idx * cell_w) / tw_p, 0.0, float(cell_w) / tw_p, float(PET_CELL_H) / th_p))
 				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 			if _tool_sprite != null:
 				_tool_sprite.visible = false

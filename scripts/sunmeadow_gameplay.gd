@@ -11548,16 +11548,16 @@ func _position_player_beside_campfire(fire_xz: Vector2) -> void:
 		return
 	var p_xz := Vector2(player.global_position.x, player.global_position.z)
 	var dist := p_xz.distance_to(fire_xz)
-	# Prefer a cozy side-profile kneeling flank ~1.28m from the flames so the skillet/log reaches cleanly over the coals!
-	if dist >= 1.05 and dist <= 1.52 and absf(p_xz.x - fire_xz.x) >= 0.72:
+	# Prefer a cozy side-profile kneeling flank ~1.04m from the flames so his cast-iron skillet sits right over the fire!
+	if dist >= 0.88 and dist <= 1.20 and absf(p_xz.x - fire_xz.x) >= 0.72:
 		player.face_toward_xz(fire_xz)
 		return
 	var side_sign := -1.0 if p_xz.x <= fire_xz.x else 1.0
 	var candidates: Array[Vector2] = [
-		fire_xz + Vector2(side_sign * 1.28, 0.14),
-		fire_xz + Vector2(-side_sign * 1.28, 0.14),
-		fire_xz + Vector2(side_sign * 1.18, 0.55),
-		fire_xz + Vector2(0.0, 1.32),
+		fire_xz + Vector2(side_sign * 1.04, 0.12),
+		fire_xz + Vector2(-side_sign * 1.04, 0.12),
+		fire_xz + Vector2(side_sign * 0.98, 0.48),
+		fire_xz + Vector2(0.0, 1.10),
 	]
 	for cand in candidates:
 		var ok := true
@@ -11900,35 +11900,57 @@ func _process_cooking(delta: float, t: float) -> void:
 
 	hud.set_cooking_dock(true, str(rec.get("name", "Dish")), str(cf["title"]), clampf(_cook_progress, 0.0, 1.0), _cook_remaining, _cook_session_ok, _cook_session_burnt)
 
+var _cook_wisp_tex_cache: ImageTexture = null
+
+func _get_soft_cooking_wisp_tex() -> ImageTexture:
+	if _cook_wisp_tex_cache != null:
+		return _cook_wisp_tex_cache
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in range(32):
+		for x in range(32):
+			var d := Vector2((float(x) + 0.5) / 16.0 - 1.0, (float(y) + 0.5) / 16.0 - 1.0).length()
+			var a := pow(clampf(1.0 - d, 0.0, 1.0), 2.1)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	_cook_wisp_tex_cache = ImageTexture.create_from_image(img)
+	return _cook_wisp_tex_cache
+
 func _spawn_cooking_burst_fx(pos_xz: Vector2, tint_col: Color, is_smoke: bool) -> void:
+	# Soft feathered steam/aroma wisps (never chunky unshaded yellow spheres!)
 	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
 	var p := CPUParticles3D.new()
-	p.position = Vector3(pos_xz.x, gy + 0.78, pos_xz.y + 0.14)
-	p.amount = 10 if is_smoke else 8
-	p.lifetime = 0.78
+	p.position = Vector3(pos_xz.x, gy + 0.68, pos_xz.y + 0.10)
+	p.amount = 7 if is_smoke else 6
+	p.lifetime = 0.85
 	p.one_shot = true
-	p.explosiveness = 0.78
+	p.explosiveness = 0.65
 	p.direction = Vector3(0.0, 1.0, 0.0)
-	p.spread = 32.0
-	p.initial_velocity_min = 0.65
-	p.initial_velocity_max = 1.45
-	p.gravity = Vector3(0.0, 0.35, 0.0)
-	var sph := SphereMesh.new()
-	sph.radius = 0.12 if is_smoke else 0.075
-	sph.height = 0.24 if is_smoke else 0.15
+	p.spread = 22.0
+	p.initial_velocity_min = 0.42
+	p.initial_velocity_max = 0.88
+	p.gravity = Vector3(0.0, 0.18, 0.0)
+	p.scale_amount_min = 0.65
+	p.scale_amount_max = 1.25
+	var ramp := Gradient.new()
+	var base_a := 0.52 if is_smoke else 0.42
+	ramp.set_color(0, Color(tint_col.r, tint_col.g, tint_col.b, 0.0))
+	ramp.add_point(0.22, Color(tint_col.r, tint_col.g, tint_col.b, base_a))
+	ramp.set_color(1, Color(tint_col.r, tint_col.g, tint_col.b, 0.0))
+	p.color_ramp = ramp
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.32, 0.32) if is_smoke else Vector2(0.22, 0.22)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(tint_col.r, tint_col.g, tint_col.b, 0.78)
+	mat.albedo_texture = _get_soft_cooking_wisp_tex()
+	mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if not is_smoke:
-		mat.emission_enabled = true
-		mat.emission = tint_col
-		mat.emission_energy_multiplier = 1.25
-	sph.material = mat
-	p.mesh = sph
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	qm.material = mat
+	p.mesh = qm
 	add_child(p)
 	p.emitting = true
-	get_tree().create_timer(1.1).timeout.connect(func():
+	get_tree().create_timer(1.15).timeout.connect(func():
 		if is_instance_valid(p):
 			p.queue_free()
 	)
