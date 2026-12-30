@@ -16,6 +16,8 @@ uniform float sway_phase = 0.0;      // Continuous phase driven by hero stride +
 uniform float trail_x = 0.0;         // Horizontal trailing flare (-1..+1 when moving East/West)
 uniform float trail_z = 0.0;         // Depth trailing billow (+Z flares out away from boots)
 uniform float is_trimmed = 0.0;      // 1.0 at 2+ Lv.99 skills -> subtle gilded border shimmer
+uniform float flip_x = 0.0;          // 1.0 mirrors UVs horizontally (clean Left/Right side profile!)
+uniform float sway_scale = 1.0;      // 0.0 pins front collar mantle rigid; 1.0 full flowing cloak!
 
 varying float v_fold_shade;
 
@@ -25,7 +27,7 @@ vec3 srgb2lin(vec3 c) {
 
 void vertex() {
 	// QuadMesh UV.y = 0 at top collar, 1 at bottom hem
-	float w = pow(smoothstep(0.14, 1.0, UV.y), 1.55);
+	float w = pow(smoothstep(0.14, 1.0, UV.y), 1.55) * sway_scale;
 	float edge_w = abs(UV.x - 0.5) * 2.0; // Outer vertical edges flutter slightly more than center spine
 
 	// Gentle living breeze while idle + natural rhythmic stride sway & trailing flare while walking!
@@ -51,18 +53,19 @@ void vertex() {
 }
 
 void fragment() {
+	vec2 uv_s = vec2(flip_x > 0.5 ? (1.0 - UV.x) : UV.x, UV.y);
 	vec2 texel = 1.0 / vec2(textureSize(cape_tex, 0));
-	vec4 c = texture(cape_tex, UV, mip_bias);
+	vec4 c = texture(cape_tex, uv_s, mip_bias);
 	if (c.a < 0.45) {
 		discard;
 	}
 
 	// Contrast-Adaptive 4-neighbor sharpening strictly inside opaque cape pixels (zero edge halo!)
 	vec2 off = texel * 0.80;
-	vec4 n = texture(cape_tex, UV + vec2(0.0, -off.y), mip_bias);
-	vec4 s = texture(cape_tex, UV + vec2(0.0,  off.y), mip_bias);
-	vec4 e = texture(cape_tex, UV + vec2( off.x, 0.0), mip_bias);
-	vec4 w = texture(cape_tex, UV + vec2(-off.x, 0.0), mip_bias);
+	vec4 n = texture(cape_tex, uv_s + vec2(0.0, -off.y), mip_bias);
+	vec4 s = texture(cape_tex, uv_s + vec2(0.0,  off.y), mip_bias);
+	vec4 e = texture(cape_tex, uv_s + vec2( off.x, 0.0), mip_bias);
+	vec4 w = texture(cape_tex, uv_s + vec2(-off.x, 0.0), mip_bias);
 
 	float interior = step(0.45, n.a) * step(0.45, s.a) * step(0.45, e.a) * step(0.45, w.a);
 	vec3 avg4 = (n.rgb + s.rgb + e.rgb + w.rgb) * 0.25;

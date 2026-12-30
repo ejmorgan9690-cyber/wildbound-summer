@@ -748,6 +748,12 @@ func _spawn_r1_ranger_npc() -> void:
 	ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(ao)
 
+	_bram_holder = holder
+	_bram_marker_base_y = float(nd["height"]) + 1.05
+	_sync_bram_quest_marker()
+	if not GameState.state_changed.is_connected(_sync_bram_quest_marker):
+		GameState.state_changed.connect(_sync_bram_quest_marker)
+
 	var inter_entry := {
 		"kind": "npc",
 		"id": nd["id"],
@@ -2057,13 +2063,44 @@ func _spawn_r1_world_vignettes() -> void:
 				"phase": float(si) * 2.1,
 			})
 
+var _bram_holder: Node3D = null
+var _bram_quest_marker: Sprite3D = null
+var _bram_marker_base_y: float = 3.33
 var _dain_holder: Node3D = null
 var _dain_quest_marker: Sprite3D = null
 var _dain_marker_base_y: float = 4.35
 
 func _exit_tree() -> void:
+	if GameState.state_changed.is_connected(_sync_bram_quest_marker):
+		GameState.state_changed.disconnect(_sync_bram_quest_marker)
 	if GameState.state_changed.is_connected(_sync_dain_quest_marker):
 		GameState.state_changed.disconnect(_sync_dain_quest_marker)
+
+func _sync_bram_quest_marker() -> void:
+	if not is_inside_tree() or _bram_holder == null or not is_instance_valid(_bram_holder):
+		return
+	var mk := GameState.get_bram_quest_marker()
+	if mk.is_empty():
+		if _bram_quest_marker != null and is_instance_valid(_bram_quest_marker):
+			_bram_quest_marker.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		return
+	if _bram_quest_marker == null or not is_instance_valid(_bram_quest_marker):
+		_bram_quest_marker = Sprite3D.new()
+		_bram_quest_marker.name = "BramStoryQuestMarker"
+		_bram_quest_marker.centered = true
+		_bram_quest_marker.pixel_size = 0.0096
+		_bram_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_bram_quest_marker.shaded = false
+		_bram_quest_marker.no_depth_test = false
+		_bram_quest_marker.render_priority = 6
+		_bram_quest_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_bram_quest_marker.position = Vector3(0.0, _bram_marker_base_y, -0.18)
+		_bram_holder.add_child(_bram_quest_marker)
+	_bram_quest_marker.texture = tex
+	_bram_quest_marker.visible = true
 
 func _sync_dain_quest_marker() -> void:
 	if not is_inside_tree() or _dain_holder == null or not is_instance_valid(_dain_holder):
@@ -2093,6 +2130,8 @@ func _sync_dain_quest_marker() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	var t := Time.get_ticks_msec() * 0.001
+	if _bram_quest_marker != null and is_instance_valid(_bram_quest_marker) and _bram_quest_marker.visible:
+		_bram_quest_marker.position.y = _bram_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _dain_quest_marker != null and is_instance_valid(_dain_quest_marker) and _dain_quest_marker.visible:
-		var t := Time.get_ticks_msec() * 0.001
 		_dain_quest_marker.position.y = _dain_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16

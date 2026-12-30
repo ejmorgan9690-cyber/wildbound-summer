@@ -4406,7 +4406,14 @@ func get_barnaby_quest_marker() -> String:
 		return "silver_question"
 	return "gold_exclaim"
 
+func get_bram_quest_marker() -> String:
+	if starter_chosen and not bool(flags.get("warned_bram_r1", false)):
+		return "gold_exclaim"
+	return ""
+
 func get_dain_quest_marker() -> String:
+	if bool(flags.get("warned_bram_r1", false)) and not bool(flags.get("checked_hunters_camp_r1", false)):
+		return "gold_question"
 	var h_stage := int(flags.get("dain_hunt_stage", 0))
 	if h_stage == 0:
 		return "gold_exclaim"
@@ -4844,7 +4851,7 @@ func get_quest_journal_data() -> Dictionary:
 					"category": "Main Story",
 					"objective": "Visit Huntsman Dain and Scout Kestrel at the NE Hunters' Camp to inspect the scout tracks.",
 					"giver": "Trailwarden Bram",
-					"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "huntsman_dain", "hint": "Huntsman Dain (NE Camp)"},
+					"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "camp_prospector_dain", "hint": "Huntsman Dain (NE Camp)"},
 				})
 			else:
 				completed_list.append({
@@ -7826,6 +7833,20 @@ func roll_hunting_prey_loot(prey_id: String, clean_crit: bool = false, arrow_id:
 		"xp": xp_g,
 		"xp_claimed": false,
 	}
+
+func claim_hunting_kill_xp(loot: Dictionary) -> int:
+	if bool(loot.get("xp_claimed", false)):
+		return 0
+	loot["xp_claimed"] = true
+	var prey_id := str(loot.get("prey_id", "rabbit"))
+	hunting_records[prey_id] = int(hunting_records.get(prey_id, 0)) + 1
+	var xp_g := int(loot.get("xp", 0))
+	if xp_g > 0 and bool(skills.get("hunting", {}).get("unlocked", false)):
+		add_skill_xp("hunting", xp_g, "", 1)
+		return xp_g
+	save_game()
+	state_changed.emit()
+	return 0
 
 func take_hunting_loot_item(loot: Dictionary, item_idx: int) -> Dictionary:
 	var items: Array = loot.get("items", [])

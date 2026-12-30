@@ -5291,8 +5291,9 @@ func _on_player_interact(target: Dictionary) -> void:
 					"Take these two Herb Tonics for your Wildkin. Follow the trail northeast to the Hunters' Camp and warn Huntsman Dain and Scout Kestrel — if those scouts left tracks toward the Northern Pass, Dain will already be on them.",
 				]
 				_prepend_rain_dialogue("trailwarden_bram", lines_arr)
-				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
-				hud.show_toast("Quest Updated: Check in with Huntsman Dain or Scout Kestrel at the NE Hunters' Camp! (+2 Herb Tonics)")
+				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns, func():
+					hud.show_item_received("herb_tonic", 2, "Received 2× Herb Tonic! Main Quest Updated: Warn Huntsman Dain at the NE Hunters' Camp!")
+				)
 				return
 
 			if str(nd["id"]) in ["camp_prospector_dain", "camp_scout_kestrel"] and bool(GameState.flags.get("warned_bram_r1", false)) and not bool(GameState.flags.get("checked_hunters_camp_r1", false)):
@@ -5305,17 +5306,18 @@ func _on_player_interact(target: Dictionary) -> void:
 					lines_arr = [
 						"Bram sent you? Good timing, %s — we saw those cloaked Syndicate scouts cutting past the ridge at dawn. They spooked every deer herd halfway up toward the Northern Pass!" % GameState.player_name,
 						"Kestrel found a charred Syndicate prism casing dropped along the northern mud track — looks like they're setting up a watchpost right where the road leaves Whispering Timberland.",
-						"Funny thing too... right before they passed through, a tall, quiet silver-bearded traveler walked past the pond asking strange questions about an old unmarked stone. Here — take 3 spare Aether Prisms and train up your team before anyone challenges that pass!",
+						"Funny thing too... right before they passed through, a tall, quiet silver-bearded traveler walked past the pond asking strange questions about an old unmarked stone. Here — take 3 spare Aether Prisms and train up your team of Wildkin before anyone challenges that pass!",
 					]
 				else:
 					lines_arr = [
 						"Bram sent word about Commander Vex? That explains the dark-cloaked Syndicate scouts we spotted skulking along the north ridge, %s!" % GameState.player_name,
 						"They spooked the deer clear across the hollow and dropped a charred Syndicate prism casing on the trail toward the Northern Pass.",
-						"And strangest of all — just before dawn, a tall silver-bearded wanderer stopped by the pond asking quiet questions about an ancient unmarked stone. Take 3 spare Aether Prisms and train up well — trouble's brewing north of these woods!",
+						"And strangest of all — just before dawn, a tall silver-bearded wanderer stopped by the pond asking quiet questions about an ancient unmarked stone. Take 3 spare Aether Prisms and train up your team of Wildkin — trouble's brewing north of these woods!",
 					]
 				_prepend_rain_dialogue(str(nd["id"]), lines_arr)
-				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
-				hud.show_toast("Chapter 1 Trail Lead Complete! (+3 Aether Prisms) Train your Wildkin & explore Routes 1, 2 & 3!")
+				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns, func():
+					hud.show_item_received("aether_prism", 3, "Received 3× Aether Prism! Main Quest Updated — train up your team of Wildkin!")
+				)
 				return
 
 			# Hunting Skill Unlock Quest — Huntsman Dain's Trial (NE Hunters' Camp in Whispering Timberland!)
@@ -14493,7 +14495,11 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 				h_items.append({"id": hunt_book, "qty": 1, "label": str(GameState.BOOKS_DB.get(hunt_book, {}).get("title", "Rare Tome"))})
 				rolled_loot["items"] = h_items
 			var crit_tag := "★ BULLSEYE! " if is_crit else ""
-			hud.show_toast("%s%s went down! Walk over and click the Loot Bag on the ground to harvest!" % [crit_tag, str(rolled_loot["prey_name"])])
+			var kill_xp := GameState.claim_hunting_kill_xp(rolled_loot)
+			if kill_xp > 0:
+				hud.show_toast("%s%s downed! (+%d Hunting XP) — Click the Loot Bag on the ground to harvest!" % [crit_tag, str(rolled_loot["prey_name"]), kill_xp])
+			else:
+				hud.show_toast("%s%s went down! Walk over and click the Loot Bag on the ground to harvest!" % [crit_tag, str(rolled_loot["prey_name"])])
 			if holder != null and is_instance_valid(holder):
 				var orig_rot := holder.rotation_degrees
 				var ftw := create_tween()

@@ -16,6 +16,7 @@ const CELL_H := 420
 const TILT_X_DEG := -18.0
 
 const TEX_IDLE := "res://assets/sprites/hero_hd2d/wayfarer_m1_idle.png"
+const TEX_IDLE_NOBAG := "res://assets/sprites/hero_hd2d/wayfarer_m1_nobag_idle.png"
 const TEX_SIT := "res://assets/sprites/hero_hd2d/wayfarer_m1_sit.png"
 const TEX_HELD_ROD := "res://assets/sprites/prop-held-fishing-rod.png"
 const TEX_CHOP_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_right.png"
@@ -342,6 +343,11 @@ var _cook_skillet_tex: ImageTexture = null
 var _cook_log_tex: ImageTexture = null
 var _cape_mesh: MeshInstance3D = null
 var _cape_mat: ShaderMaterial = null
+var _cape_front_mesh: MeshInstance3D = null
+var _cape_front_mat: ShaderMaterial = null
+var _cape_tex_back: Texture2D = null
+var _cape_tex_side: Texture2D = null
+var _cape_tex_front_collar: Texture2D = null
 var _equipped_cape_id: String = ""
 var _cape_is_trimmed: bool = false
 var _cape_billow_t: float = 0.0
@@ -455,12 +461,12 @@ func _ready() -> void:
 	_cook_prop_sprite.visible = false
 	_sprite.add_child(_cook_prop_sprite)
 
-	# Full-Length Hand-Drawn Lv.99 Skill Mastery Cape (Subdivided 12x20 Cloth Mesh + Flowing Sway Shader!)
+	# Full-Length Hand-Drawn Lv.99 Skill Mastery Cape (Subdivided 12x20 Cloth Mesh + True Multi-Angle Support!)
 	_cape_mesh = MeshInstance3D.new()
 	_cape_mesh.name = "SkillMasteryCape"
 	var cquad := QuadMesh.new()
-	# Exact 512x640 aspect (0.80): 1.46m tall (collar wraps cleanly around shoulders ~1.58m -> hem grazes ~0.12m above ground!)
-	cquad.size = Vector2(1.16, 1.46)
+	# Exact 512x640 aspect (0.80): 1.58m tall -> wraps cleanly at actual neck/shoulders (~1.71m) down to ~0.13m above ground!
+	cquad.size = Vector2(1.26, 1.58)
 	cquad.subdivide_width = 12
 	cquad.subdivide_depth = 20
 	_cape_mesh.mesh = cquad
@@ -473,6 +479,22 @@ func _ready() -> void:
 	_cape_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_cape_mesh.visible = false
 	_sprite.add_child(_cape_mesh)
+
+	# Dedicated Front-View Shoulder Mantle & Ornate Clasps Overlay (fastens cape visibly around hero's neck when facing South!)
+	_cape_front_mesh = MeshInstance3D.new()
+	_cape_front_mesh.name = "SkillMasteryCapeFrontCollar"
+	var fquad := QuadMesh.new()
+	fquad.size = Vector2(0.76, 0.48) # Exact 512x320 aspect (1.60)
+	_cape_front_mesh.mesh = fquad
+	if csh != null:
+		_cape_front_mat = ShaderMaterial.new()
+		_cape_front_mat.shader = csh
+		_cape_front_mat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+		_cape_front_mat.set_shader_parameter("sway_scale", 0.0)
+		_cape_front_mesh.material_override = _cape_front_mat
+	_cape_front_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cape_front_mesh.visible = false
+	_sprite.add_child(_cape_front_mesh)
 
 	# 7-Tool Firestriker Animated VFX Rig (sparks, lightning flash, golden sun-lens beam, Solara halo!)
 	_ignite_fx_node = Node3D.new()
@@ -990,22 +1012,44 @@ func set_active_bow_id(bow_id: String) -> void:
 func set_equipped_cape(cape_id: String, is_trimmed: bool = false) -> void:
 	if cape_id == _equipped_cape_id and is_trimmed == _cape_is_trimmed and (_cape_mesh == null or _cape_mesh.visible == (not cape_id.is_empty())):
 		return
+	var prev_had := not _equipped_cape_id.is_empty()
 	_equipped_cape_id = cape_id
 	_cape_is_trimmed = is_trimmed
+	var now_has := not _equipped_cape_id.is_empty()
 	if _cape_mesh == null:
 		return
 	if cape_id.is_empty():
 		_cape_mesh.visible = false
+		if _cape_front_mesh != null:
+			_cape_front_mesh.visible = false
+		_cape_tex_back = null
+		_cape_tex_side = null
+		_cape_tex_front_collar = null
+		if prev_had != now_has:
+			_apply_frame()
 		return
-	var tex := GameState.get_item_icon(cape_id)
-	if tex == null:
+	var cdef := GameState.get_cape_def_by_item(cape_id)
+	var sk_id := str(cdef.get("skill_id", "fishing"))
+	_cape_tex_back = GameState.get_item_icon(cape_id)
+	_cape_tex_side = _get_tex("res://assets/sprites/capes/cape-%s-side.png" % sk_id)
+	_cape_tex_front_collar = _get_tex("res://assets/sprites/capes/cape-%s-front-collar.png" % sk_id)
+	if _cape_tex_back == null:
 		_cape_mesh.visible = false
+		if _cape_front_mesh != null:
+			_cape_front_mesh.visible = false
 		return
+	var tint_c := Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89)
 	if _cape_mat != null:
-		_cape_mat.set_shader_parameter("cape_tex", tex)
+		_cape_mat.set_shader_parameter("cape_tex", _cape_tex_back)
 		_cape_mat.set_shader_parameter("is_trimmed", 1.0 if is_trimmed else 0.0)
-		_cape_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+		_cape_mat.set_shader_parameter("sprite_tint", tint_c)
+	if _cape_front_mat != null and _cape_tex_front_collar != null:
+		_cape_front_mat.set_shader_parameter("cape_tex", _cape_tex_front_collar)
+		_cape_front_mat.set_shader_parameter("is_trimmed", 1.0 if is_trimmed else 0.0)
+		_cape_front_mat.set_shader_parameter("sprite_tint", tint_c)
 	_cape_mesh.visible = true
+	if prev_had != now_has:
+		_apply_frame()
 	_update_skill_cape_pose(0.0, false)
 
 func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
@@ -1013,54 +1057,101 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 		return
 	if _equipped_cape_id.is_empty():
 		_cape_mesh.visible = false
+		if _cape_front_mesh != null:
+			_cape_front_mesh.visible = false
 		return
 	if _state == "Sit" or _is_petting or _is_cooking:
 		_cape_mesh.visible = false
+		if _cape_front_mesh != null:
+			_cape_front_mesh.visible = false
 		return
 	_cape_mesh.visible = true
 	var target_w := 1.0 if is_moving else 0.0
 	_cape_walk_smooth = lerpf(_cape_walk_smooth, target_w, clampf(delta * 8.5, 0.0, 1.0)) if delta > 0.0 else target_w
 	_cape_billow_t += delta * lerpf(2.2, 8.2, _cape_walk_smooth)
 
-	# Full-length cape anchored cleanly around hero's collar/shoulders (~1.58m), draping all the way down to ~0.12m above ground!
-	var center_y := 0.85
+	# Full-length cape seated high around hero's actual neck & shoulders (~1.71m), hanging down to ~0.13m above ground!
+	var center_y := 0.92
 	var px := 0.0
-	var pz := -0.040
-	var sx := 0.88
+	var pz := -0.042
+	var sx := 0.86
 	var sy := 1.00
 	var rz := 0.0
 	var tx := 0.0
 	var tz := 0.25
+	var use_tex: Texture2D = _cape_tex_back
+	var flip_u := 0.0
+	var show_front_collar := false
+	var fc_pos := Vector3(0.0, 1.50, 0.036)
+	var fc_sx := 1.0
+	var fc_flip := 0.0
+
 	match _dir8:
 		"up":
-			# Full iconic back view: draped right over his shoulders/back showing the complete embroidered emblem!
-			px = 0.0; pz = 0.042; sx = 0.90; sy = 1.00; rz = 0.0; tx = 0.0; tz = 0.65
-		"up_left":
-			px = 0.07; pz = 0.032; sx = 0.80; sy = 1.00; rz = -3.0; tx = 0.55; tz = 0.45
+			# Full iconic back view: draped right over his shoulders/collar (no backpack!) down to boot heels!
+			px = 0.0; pz = 0.042; sx = 0.84; sy = 1.00; rz = 0.0; tx = 0.0; tz = 0.60
 		"up_right":
-			px = -0.07; pz = 0.032; sx = 0.80; sy = 1.00; rz = 3.0; tx = -0.55; tz = 0.45
-		"left":
-			# Side profile facing West: drapes smoothly behind his back & boots, billowing gracefully rightward as he strides!
-			px = 0.21; pz = -0.028; sx = 0.58; sy = 1.00; rz = -7.0; tx = 1.0; tz = 0.15
+			px = -0.04; pz = 0.034; sx = 0.78; sy = 1.00; rz = 1.5; tx = -0.45; tz = 0.45
+		"up_left":
+			px = 0.04; pz = 0.034; sx = 0.78; sy = 1.00; rz = -1.5; tx = 0.45; tz = 0.45
 		"right":
-			# Side profile facing East: drapes smoothly behind his back & boots, billowing gracefully leftward as he strides!
-			px = -0.21; pz = -0.028; sx = 0.58; sy = 1.00; rz = 7.0; tx = -1.0; tz = 0.15
-		"down_left":
-			px = 0.08; pz = -0.038; sx = 0.84; sy = 1.00; rz = -2.5; tx = 0.40; tz = -0.25
+			# True hand-drawn side profile (facing RIGHT): collar wraps around neck/shoulder, cloak flows behind back & heels!
+			if _cape_tex_side != null:
+				use_tex = _cape_tex_side
+				flip_u = 0.0
+				px = -0.10; center_y = 0.93; pz = 0.022; sx = 0.86; sy = 0.99; rz = 0.0; tx = -0.95; tz = 0.12
+			else:
+				px = -0.18; pz = -0.028; sx = 0.56; sy = 1.00; rz = 6.0; tx = -1.0; tz = 0.15
+		"left":
+			# True hand-drawn side profile (facing LEFT — mirrored cleanly via shader UV flip!)
+			if _cape_tex_side != null:
+				use_tex = _cape_tex_side
+				flip_u = 1.0
+				px = 0.10; center_y = 0.93; pz = 0.022; sx = 0.86; sy = 0.99; rz = 0.0; tx = 0.95; tz = 0.12
+			else:
+				px = 0.18; pz = -0.028; sx = 0.56; sy = 1.00; rz = -6.0; tx = 1.0; tz = 0.15
 		"down_right":
-			px = -0.08; pz = -0.038; sx = 0.84; sy = 1.00; rz = 2.5; tx = -0.40; tz = -0.25
+			# 3/4 front-right: full cloak behind + front shoulder collar clasp over shoulders!
+			px = -0.06; center_y = 0.91; pz = -0.042; sx = 0.82; sy = 1.00; rz = 1.5; tx = -0.35; tz = -0.25
+			if _cape_tex_front_collar != null:
+				show_front_collar = true
+				fc_pos = Vector3(-0.01, 1.49, 0.036)
+				fc_sx = 0.92
+		"down_left":
+			# 3/4 front-left: exact mirror of down_right!
+			px = 0.06; center_y = 0.91; pz = -0.042; sx = 0.82; sy = 1.00; rz = -1.5; tx = 0.35; tz = -0.25
+			if _cape_tex_front_collar != null:
+				show_front_collar = true
+				fc_pos = Vector3(0.01, 1.49, 0.036)
+				fc_sx = 0.92
+				fc_flip = 1.0
 		_:
-			# Facing South: rich full-length cloak peeking cleanly behind his shoulders, sides, and boots!
-			px = 0.0; pz = -0.040; sx = 0.94; sy = 1.00; rz = 0.0; tx = 0.0; tz = -0.35
+			# Facing South (front view): full cloak framing his boots from behind + crisp front collar & shell-anchor clasps!
+			px = 0.0; center_y = 0.90; pz = -0.044; sx = 0.86; sy = 1.00; rz = 0.0; tx = 0.0; tz = -0.32
+			if _cape_tex_front_collar != null:
+				show_front_collar = true
+				fc_pos = Vector3(0.0, 1.50, 0.036)
+				fc_sx = 0.94
 
 	_cape_mesh.position = Vector3(px, center_y, pz)
 	_cape_mesh.scale = Vector3(sx, sy, 1.0)
 	_cape_mesh.rotation_degrees = Vector3(0.0, 0.0, rz)
 	if _cape_mat != null:
+		if use_tex != null:
+			_cape_mat.set_shader_parameter("cape_tex", use_tex)
+		_cape_mat.set_shader_parameter("flip_x", flip_u)
 		_cape_mat.set_shader_parameter("walk_amt", _cape_walk_smooth)
 		_cape_mat.set_shader_parameter("sway_phase", _cape_billow_t)
 		_cape_mat.set_shader_parameter("trail_x", tx)
 		_cape_mat.set_shader_parameter("trail_z", tz)
+
+	if _cape_front_mesh != null:
+		_cape_front_mesh.visible = show_front_collar
+		if show_front_collar:
+			_cape_front_mesh.position = fc_pos
+			_cape_front_mesh.scale = Vector3(fc_sx, 0.96, 1.0)
+			if _cape_front_mat != null:
+				_cape_front_mat.set_shader_parameter("flip_x", fc_flip)
 		_update_rod_prestige_vfx(0.0)
 
 func set_bow_aim_pose(active: bool, target_pos: Vector3 = Vector3.ZERO) -> void:
@@ -2286,6 +2377,12 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					bpos = Vector3(0.240, 1.27, 0.018); brot_y = 66.0; brot_z = -18.0; bis_left = false
 				"up_left":
 					bpos = Vector3(0.06, 1.28, 0.19); brot_y = 36.0; brot_z = -30.0; bis_left = false
+			if not _equipped_cape_id.is_empty():
+				match _dir8:
+					"up": bpos.z = 0.080
+					"right": bpos = Vector3(-0.205, 1.28, 0.056)
+					"left": bpos = Vector3(0.205, 1.28, 0.056)
+					"down": bpos.z = -0.068
 			_tool_sprite.basis = Basis.IDENTITY
 			_tool_sprite.position = bpos
 			_tool_sprite.scale = Vector3.ONE * bow_scale
@@ -2293,6 +2390,12 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			_tool_sprite.offset = Vector2(-tw_b * 0.5, -th_b * 0.5)
 			_tool_sprite.rotation_degrees = Vector3(0.0, brot_y, brot_z + sway_deg * (-asway_mult if bis_left else asway_mult))
 			return
+		if not _equipped_cape_id.is_empty():
+			match _dir8:
+				"up": apos.z = 0.080
+				"right": apos = Vector3(-0.215, 1.32, 0.056)
+				"left": apos = Vector3(0.215, 1.32, 0.056)
+				"down": apos.z = -0.068
 		_tool_sprite.basis = Basis.IDENTITY
 		_tool_sprite.position = apos
 		_tool_sprite.scale = Vector3.ONE * axe_scale
@@ -2463,6 +2566,12 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			"up_left":
 				# 3/4 Back-Left: strapped snugly diagonally across visible backpack!
 				pos = Vector3(0.04, 1.11, 0.024); rot_z = 22.0; is_left = false
+		if not _equipped_cape_id.is_empty():
+			match _dir8:
+				"up", "up_right", "up_left": pos.z = 0.080
+				"right": pos = Vector3(-0.235, 1.09, 0.056)
+				"left": pos = Vector3(0.235, 1.09, 0.056)
+				"down", "down_right", "down_left": pos.z = -0.068
 
 	if _rod_mat != null:
 		_rod_mat.set_shader_parameter("carry_reel_up", 1.0 if reel_up else 0.0)
@@ -2641,12 +2750,22 @@ func _apply_frame() -> void:
 			world_h = WORLD_SIT_H
 		elif _state == "Walk" or _state == "Run":
 			var info: Dictionary = WALK_SHEETS.get(_dir8, WALK_SHEETS["down"])
-			tex = _get_tex(str(info["path"]))
+			var wpath := str(info["path"])
+			if not _equipped_cape_id.is_empty():
+				var nb_path := wpath.replace("wayfarer_m1_", "wayfarer_m1_nobag_")
+				var nb_t := _get_tex(nb_path)
+				tex = nb_t if nb_t != null else _get_tex(wpath)
+			else:
+				tex = _get_tex(wpath)
 			var n_frames: int = int(info["frames"])
 			cell_idx = int(floor(_walk_phase)) % n_frames
 			flip_h = bool(info["flip"])
 		else:
-			tex = _get_tex(TEX_IDLE)
+			if not _equipped_cape_id.is_empty():
+				var nb_i := _get_tex(TEX_IDLE_NOBAG)
+				tex = nb_i if nb_i != null else _get_tex(TEX_IDLE)
+			else:
+				tex = _get_tex(TEX_IDLE)
 			var ic: Array = IDLE_CELL.get(_dir8, [0, false])
 			cell_idx = int(ic[0])
 			flip_h = bool(ic[1])

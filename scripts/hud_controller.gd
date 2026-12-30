@@ -1600,6 +1600,23 @@ func _on_local_skill_xp_gained(skill_id: String, amount: int, item_id: String, i
 	# 3. Update & show Auto-Hiding OSRS-style Mini Skill XP Tracker!
 	_show_mini_xp_tracker(skill_id)
 
+func show_item_received(item_id: String, qty: int = 1, toast_msg: String = "") -> void:
+	if not item_id.is_empty() and GameState.ITEMS_DB.has(item_id):
+		AudioManager.item_received()
+		var item_name: String = str(GameState.ITEMS_DB[item_id]["name"])
+		if _xp_float_layer != null:
+			var head_s := _get_local_head_screen_pos()
+			_spawn_local_overhead_pop(
+				head_s + Vector2(0.0, -16.0),
+				GameState.get_item_icon(item_id),
+				"Received %d× %s" % [maxi(1, qty), item_name],
+				Color(1.0, 0.94, 0.62),
+				17
+			)
+		show_toast(toast_msg if not toast_msg.is_empty() else "Received %d× %s!" % [maxi(1, qty), item_name])
+	elif not toast_msg.is_empty():
+		show_toast(toast_msg)
+
 func _spawn_local_overhead_pop(screen_center: Vector2, icon_tex: Texture2D, text_str: String, text_col: Color, font_sz: int) -> void:
 	var holder := HBoxContainer.new()
 	holder.alignment = BoxContainer.ALIGNMENT_CENTER
