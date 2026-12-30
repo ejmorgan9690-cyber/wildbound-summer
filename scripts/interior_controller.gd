@@ -2033,10 +2033,19 @@ func _on_interact(target: Dictionary) -> void:
 				)
 			else:
 				var aldric_post: Array[String] = []
-				if bool(GameState.flags.get("checked_hunters_camp_r1", false)):
+				if GameState.get_mina_pass_stage() >= 3:
+					aldric_post = [
+						"You backed up Ranger Mina and drove Vex's cloaked scouts clean off the Northern Pass?! Outstanding work, %s!" % GameState.player_name,
+						"If Commander Vex ordered the pass sealed while they sweep for ancient stones, that means the relic you carry is far older than anyone in Sunmeadow realized. Keep training %s and sharpening your skills — the road into the Verdant Highlands won't stay quiet for long!" % GameState.SPECIES_DB[GameState.starter_species]["name"],
+					]
+				elif GameState.get_mina_pass_stage() == 2:
+					aldric_post = [
+						"Huntsman Dain already sent Ranger Mina north to scout the Northern Pass? Hurry back up Whispering Timberland and back her up, %s — Syndicate scouts never travel unarmed!" % GameState.player_name,
+					]
+				elif bool(GameState.flags.get("checked_hunters_camp_r1", false)):
 					aldric_post = [
 						"A charred Syndicate prism casing — and a tall silver-bearded traveler asking about an old stone near Whispering Pond? Hmm...",
-						"Keep training %s and strengthening your craft around the valley, %s. I'll dig deeper into our oldest archives while you stay ready for whatever Vex's scouts are planning at the Northern Pass." % [GameState.SPECIES_DB[GameState.starter_species]["name"], GameState.player_name],
+						"Train up %s and your team of Wildkin, %s, then let Huntsman Dain know when you're ready to send Ranger Mina ahead toward the Northern Pass." % [GameState.SPECIES_DB[GameState.starter_species]["name"], GameState.player_name],
 					]
 				elif bool(GameState.flags.get("warned_bram_r1", false)):
 					aldric_post = [

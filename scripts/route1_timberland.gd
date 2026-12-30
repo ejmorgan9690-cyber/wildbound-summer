@@ -1040,6 +1040,11 @@ func _spawn_r1_ne_encampment() -> void:
 			_sync_dain_quest_marker()
 			if not GameState.state_changed.is_connected(_sync_dain_quest_marker):
 				GameState.state_changed.connect(_sync_dain_quest_marker)
+		elif str(nd["id"]) == "camp_cook_mina":
+			_mina_holder = holder
+			_sync_mina_quest_marker()
+			if not GameState.state_changed.is_connected(_sync_mina_quest_marker):
+				GameState.state_changed.connect(_sync_mina_quest_marker)
 
 		var npc_dialog := {
 			"id": nd["id"],
@@ -1143,6 +1148,10 @@ func _spawn_r1_ne_encampment() -> void:
 			"phase": float(nd["phase"]),
 			"highlight_timer": 0.0,
 		})
+		if str(nd["id"]) == "camp_cook_mina":
+			_mina_agent = _npc_agents[_npc_agents.size() - 1]
+	_spawn_r1_northern_pass_scouts(npc_root)
+	_sync_northern_pass_ambush_state()
 
 func _spawn_r1_timber_forest() -> void:
 	_timber_trees.clear()
@@ -2069,12 +2078,342 @@ var _bram_marker_base_y: float = 3.33
 var _dain_holder: Node3D = null
 var _dain_quest_marker: Sprite3D = null
 var _dain_marker_base_y: float = 4.35
+var _mina_holder: Node3D = null
+var _mina_agent: Dictionary = {}
+var _mina_quest_marker: Sprite3D = null
+var _mina_marker_base_y: float = 3.28
+var _pass_scouts: Array[Dictionary] = []
+var _ambush_running: bool = false
+var _ambush_prox_cd: float = 0.0
+
+const R1_PASS_MINA_XZ := Vector2(0.0, -32.8)
+const R1_PASS_SCOUT_A_XZ := Vector2(-1.20, -35.6)
+const R1_PASS_SCOUT_B_XZ := Vector2(1.40, -35.5)
 
 func _exit_tree() -> void:
 	if GameState.state_changed.is_connected(_sync_bram_quest_marker):
 		GameState.state_changed.disconnect(_sync_bram_quest_marker)
 	if GameState.state_changed.is_connected(_sync_dain_quest_marker):
 		GameState.state_changed.disconnect(_sync_dain_quest_marker)
+	if GameState.state_changed.is_connected(_sync_mina_quest_marker):
+		GameState.state_changed.disconnect(_sync_mina_quest_marker)
+
+func _spawn_r1_northern_pass_scouts(npc_root: Node3D) -> void:
+	_pass_scouts.clear()
+	var scout_specs := [
+		{"id": "syndicate_scout_vane", "name": "Syndicate Scout Vane", "xz": R1_PASS_SCOUT_A_XZ, "flip": false},
+		{"id": "syndicate_scout_nyx",  "name": "Syndicate Scout Nyx",  "xz": R1_PASS_SCOUT_B_XZ, "flip": true},
+	]
+	var tex := GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-syndicate-scout.png")
+	for sc in scout_specs:
+		var holder := Node3D.new()
+		holder.name = str(sc["id"])
+		var xz: Vector2 = sc["xz"]
+		holder.position = Vector3(xz.x, _sample_ground_y(xz.x, xz.y), xz.y)
+		npc_root.add_child(holder)
+
+		var sp := Sprite3D.new()
+		if tex != null:
+			sp.texture = tex
+			sp.pixel_size = 2.34 / maxf(1.0, float(tex.get_height()))
+			sp.centered = false
+			sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+		sp.flip_h = bool(sc["flip"])
+		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		sp.position = Vector3(0.0, -0.04, 0.0)
+		sp.shaded = true
+		sp.double_sided = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.alpha_scissor_threshold = 0.45
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var cmat := ShaderMaterial.new()
+		cmat.shader = CrispCharShader
+		cmat.set_shader_parameter("sprite_tex", tex)
+		cmat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+		sp.material_override = cmat
+		holder.add_child(sp)
+
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(0.95, 0.56)
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = smat
+		ao.position = Vector3(0.0, 0.025, 0.0)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(ao)
+
+		var inter := {
+			"kind": "npc",
+			"id": str(sc["id"]),
+			"label": "Confront %s" % str(sc["name"]),
+			"pos_xz": xz,
+			"pos_y": holder.position.y,
+			"walk_xz": xz + Vector2(0.0, 2.2),
+			"ring_xz": xz,
+			"click_radius": 1.65,
+			"npc_data": {
+				"id": str(sc["id"]),
+				"name": str(sc["name"]),
+				"portrait": "res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
+				"lines": ["Out of our way, rookie!"],
+			},
+			"is_npc": true,
+		}
+		_pass_scouts.append({"id": str(sc["id"]), "node": holder, "sprite": sp, "inter": inter, "home_xz": xz})
+
+func _set_pass_scouts_active(active: bool) -> void:
+	for sc in _pass_scouts:
+		var holder: Node3D = sc["node"]
+		var sp: Sprite3D = sc["sprite"]
+		var inter: Dictionary = sc["inter"]
+		if holder != null and is_instance_valid(holder):
+			var xz: Vector2 = sc["home_xz"]
+			if active:
+				holder.position = Vector3(xz.x, _sample_ground_y(xz.x, xz.y), xz.y)
+				if sp != null and is_instance_valid(sp):
+					sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+			holder.visible = active
+		if player != null:
+			var has_it: bool = player.interactables.has(inter)
+			if active and not has_it:
+				player.interactables.append(inter)
+			elif not active and has_it:
+				player.interactables.erase(inter)
+
+func _place_mina_at_northern_pass() -> void:
+	if _mina_agent.is_empty() or _mina_holder == null or not is_instance_valid(_mina_holder):
+		return
+	_mina_agent["routine"] = ""
+	_mina_agent["stationary"] = true
+	_mina_agent["height"] = float(_mina_agent.get("base_height", 2.22))
+	_mina_holder.position = Vector3(R1_PASS_MINA_XZ.x, _sample_ground_y(R1_PASS_MINA_XZ.x, R1_PASS_MINA_XZ.y), R1_PASS_MINA_XZ.y)
+	_mina_agent["dir4"] = "up"
+	_mina_agent["dir8"] = "up"
+	_set_npc_walk_frame(_mina_agent, "up", 1)
+	var sp: Sprite3D = _mina_agent.get("sprite", null)
+	if sp != null and is_instance_valid(sp):
+		sp.position.y = -0.04
+		sp.rotation_degrees.z = 0.0
+	var inter: Dictionary = _mina_agent.get("interactable", {})
+	inter["pos_xz"] = R1_PASS_MINA_XZ
+	inter["pos_y"] = _mina_holder.position.y
+	inter["ring_xz"] = R1_PASS_MINA_XZ
+	inter["walk_xz"] = R1_PASS_MINA_XZ + Vector2(0.0, 1.55)
+	_set_pass_scouts_active(true)
+	_sync_mina_quest_marker()
+
+func _sync_northern_pass_ambush_state() -> void:
+	if GameState.get_mina_pass_stage() == 2:
+		_place_mina_at_northern_pass()
+	else:
+		_set_pass_scouts_active(false)
+	_sync_mina_quest_marker()
+
+func _sync_mina_quest_marker() -> void:
+	if not is_inside_tree() or _mina_holder == null or not is_instance_valid(_mina_holder):
+		return
+	var mk := GameState.get_mina_quest_marker()
+	if mk.is_empty():
+		if _mina_quest_marker != null and is_instance_valid(_mina_quest_marker):
+			_mina_quest_marker.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		return
+	if _mina_quest_marker == null or not is_instance_valid(_mina_quest_marker):
+		_mina_quest_marker = Sprite3D.new()
+		_mina_quest_marker.name = "MinaPassQuestMarker"
+		_mina_quest_marker.centered = true
+		_mina_quest_marker.pixel_size = 0.0096
+		_mina_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_mina_quest_marker.shaded = false
+		_mina_quest_marker.no_depth_test = false
+		_mina_quest_marker.render_priority = 6
+		_mina_quest_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mina_quest_marker.position = Vector3(0.0, _mina_marker_base_y, -0.18)
+		_mina_holder.add_child(_mina_quest_marker)
+	_mina_quest_marker.texture = tex
+	_mina_quest_marker.visible = true
+
+func _trigger_mina_pass_dispatch() -> void:
+	if GameState.get_mina_pass_stage() != 1:
+		return
+	# Stand Ranger Mina up cleanly so she's ready beside Dain & the player!
+	if not _mina_agent.is_empty() and _mina_holder != null and is_instance_valid(_mina_holder):
+		_mina_agent["routine"] = ""
+		_mina_agent["stationary"] = true
+		_mina_agent["height"] = float(_mina_agent.get("base_height", 2.22))
+		var dx_m := (player.global_position.x - _mina_holder.position.x) if player != null else 1.0
+		var dz_m := (player.global_position.z - _mina_holder.position.z) if player != null else 0.0
+		_set_npc_idle_facing(_mina_agent, dx_m, dz_m)
+	hud.open_dialogue(
+		"Huntsman Dain",
+		[
+			"Glad to hear your team of Wildkin is ready, %s! Ranger Mina — grab your pack and head up the north timber trail ahead of us." % GameState.player_name,
+			"Pin down where those cloaked Syndicate scouts set up their watchpost by the Northern Pass, and hold tight until %s catches up!" % GameState.player_name,
+		],
+		"res://assets/sprites/npc_hd2d/npc-camp-dain.png",
+		[],
+		func():
+			hud.open_dialogue(
+				"Ranger Mina",
+				[
+					"On it, Dain! Don't take too long catching up, %s — I'm heading up toward the Northern Pass right now to keep eyes on them!" % GameState.player_name,
+				],
+				"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
+				[],
+				func():
+					GameState.flags["mina_pass_stage"] = 2
+					GameState.save_game()
+					GameState.state_changed.emit()
+					if player != null and is_instance_valid(player):
+						player.input_locked = true
+						player.face_toward_xz(Vector2(10.0, -24.0))
+					if not _mina_agent.is_empty() and _mina_holder != null and is_instance_valid(_mina_holder):
+						_mina_agent["stationary"] = false
+						_mina_agent["routine"] = "scripted_walk"
+						_mina_agent["scripted_path"] = [
+							Vector2(15.6, -16.4),
+							Vector2(11.6, -21.2),
+							Vector2(6.8, -26.8),
+						]
+						_mina_agent["scripted_wp_idx"] = 0
+						_mina_agent["scripted_speed"] = 3.35
+						_mina_agent["scripted_restore_routine"] = ""
+						_mina_agent["scripted_on_done"] = func():
+							_place_mina_at_northern_pass()
+							if player != null and is_instance_valid(player):
+								player.input_locked = false
+							hud.show_toast("Ranger Mina headed north! Follow the trail to the Northern Pass clearing whenever you're ready!")
+					else:
+						_place_mina_at_northern_pass()
+						if player != null and is_instance_valid(player):
+							player.input_locked = false
+						hud.show_toast("Ranger Mina headed north! Follow the trail to the Northern Pass clearing whenever you're ready!")
+			)
+	)
+
+func _trigger_northern_pass_ambush() -> void:
+	if _ambush_running or GameState.get_mina_pass_stage() != 2:
+		return
+	_ambush_running = true
+	if player != null and is_instance_valid(player):
+		player.input_locked = true
+		player.face_toward_xz(R1_PASS_SCOUT_A_XZ)
+	if not _mina_agent.is_empty() and _mina_holder != null and is_instance_valid(_mina_holder) and player != null:
+		_set_npc_idle_facing(_mina_agent, player.global_position.x - _mina_holder.position.x, player.global_position.z - _mina_holder.position.z)
+
+	hud.open_dialogue(
+		"Ranger Mina",
+		[
+			"%s! Watch out — they spotted me along the ridge before I could fall back!" % GameState.player_name,
+			"My Wildkin gave it everything they had, but two of them boxed us in and knocked my whole team out cold! I'm out of healthy Wildkin — please, don't let them seal the Northern Pass!"
+		],
+		"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
+		[],
+		func():
+			hud.open_dialogue(
+				"Syndicate Scout Vane",
+				[
+					"Heh — another Sunmeadow rookie chasing after the ranger? Commander Vex gave strict orders to seal this pass while we sweep the northern ley-stones.",
+					"Your ranger friend's Wildkin couldn't stop us, and yours won't either. Send out your team — let's finish this!"
+				],
+				"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
+				[],
+				func():
+					if player != null and is_instance_valid(player):
+						player.input_locked = false
+					var scout_team := [
+						{"species": "sootpip", "level": 4},
+						{"species": "ringkit", "level": 5},
+					]
+					hud.start_trainer_team_battle("Syndicate Scout Vane", scout_team, 150, func(won: bool):
+						if won:
+							_finish_northern_pass_victory()
+						else:
+							_ambush_running = false
+							_ambush_prox_cd = 6.0
+							if not _mina_agent.is_empty():
+								_mina_agent["dir4"] = "up"
+								_mina_agent["dir8"] = "up"
+								_set_npc_walk_frame(_mina_agent, "up", 1)
+							hud.show_toast("The Syndicate scouts held the Northern Pass! Heal up your team of Wildkin and head back north when ready.")
+					)
+			)
+	)
+
+func _finish_northern_pass_victory() -> void:
+	if player != null and is_instance_valid(player):
+		player.input_locked = true
+		player.face_toward_xz(R1_PASS_SCOUT_A_XZ)
+	hud.open_dialogue(
+		"Syndicate Scout Vane",
+		[
+			"Tch... this Sunmeadow kid's Wildkin hits way harder than Vex's briefing warned! Pull back through the Northern Pass — alert the Highlands watchpost that the Guild is already onto us!"
+		],
+		"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
+		[],
+		func():
+			# Animate both Cloaked Syndicate Scouts sprinting north through the archway & vanishing!
+			var rtw := create_tween().set_parallel(true)
+			for sc in _pass_scouts:
+				var hn: Node3D = sc["node"]
+				var sp: Sprite3D = sc["sprite"]
+				if hn != null and is_instance_valid(hn):
+					var end_z := -47.5
+					rtw.tween_property(hn, "position:z", end_z, 1.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				if sp != null and is_instance_valid(sp):
+					rtw.tween_property(sp, "modulate:a", 0.0, 1.15).set_delay(0.25)
+			rtw.chain().tween_callback(func():
+				_set_pass_scouts_active(false)
+				GameState.flags["mina_pass_stage"] = 3
+				GameState.add_item("herb_tonic", 2)
+				GameState.add_item("aether_prism", 3)
+				GameState.save_game()
+				GameState.state_changed.emit()
+				if not _mina_agent.is_empty() and _mina_holder != null and is_instance_valid(_mina_holder) and player != null:
+					_set_npc_idle_facing(_mina_agent, player.global_position.x - _mina_holder.position.x, player.global_position.z - _mina_holder.position.z)
+					player.face_toward_xz(Vector2(_mina_holder.position.x, _mina_holder.position.z))
+				hud.open_dialogue(
+					"Ranger Mina",
+					[
+						"You actually sent both of them running back through the Northern Pass, %s! That was incredible — my Wildkin and I owe you big time!" % GameState.player_name,
+						"Here, take these 2 Herb Tonics and 3 Aether Prisms from my scout satchel. I'll head back down to camp to patch up my team and brief Huntsman Dain — swing by camp whenever you want, and be sure Guildmaster Aldric hears what those scouts said about the northern stones!"
+					],
+					"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
+					[],
+					func():
+						_ambush_running = false
+						if player != null and is_instance_valid(player):
+							player.input_locked = false
+						hud.show_item_received("herb_tonic", 2, "Northern Pass Secured! Received 2× Herb Tonic, 3× Aether Prism & +150 Gold!")
+						# Ranger Mina walks smoothly south down the trail back to the Hunters' Camp!
+						if not _mina_agent.is_empty() and _mina_holder != null and is_instance_valid(_mina_holder):
+							_mina_agent["stationary"] = false
+							_mina_agent["routine"] = "scripted_walk"
+							_mina_agent["scripted_path"] = [
+								Vector2(2.8, -28.0),
+								Vector2(10.8, -21.5),
+								Vector2(17.5, -14.2),
+								Vector2(18.22, -13.38),
+							]
+							_mina_agent["scripted_wp_idx"] = 0
+							_mina_agent["scripted_speed"] = 2.85
+							_mina_agent["scripted_restore_routine"] = "stages"
+							_mina_agent["scripted_on_done"] = func():
+								_mina_agent["stage_idx"] = 0
+								_mina_agent["stage_timer"] = 10.0
+				)
+			)
+	)
 
 func _sync_bram_quest_marker() -> void:
 	if not is_inside_tree() or _bram_holder == null or not is_instance_valid(_bram_holder):
@@ -2135,3 +2474,13 @@ func _process(delta: float) -> void:
 		_bram_quest_marker.position.y = _bram_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _dain_quest_marker != null and is_instance_valid(_dain_quest_marker) and _dain_quest_marker.visible:
 		_dain_quest_marker.position.y = _dain_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
+	if _mina_quest_marker != null and is_instance_valid(_mina_quest_marker):
+		_mina_quest_marker.visible = (GameState.get_mina_quest_marker() != "" and not _ambush_running)
+		if _mina_quest_marker.visible:
+			_mina_quest_marker.position.y = _mina_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
+	if _ambush_prox_cd > 0.0:
+		_ambush_prox_cd = maxf(0.0, _ambush_prox_cd - delta)
+	elif not _ambush_running and GameState.get_mina_pass_stage() == 2 and player != null and is_instance_valid(player) and not player.input_locked and hud != null and not hud._any_modal_open and not hud._battle_active:
+		var p_xz := Vector2(player.global_position.x, player.global_position.z)
+		if p_xz.y <= -29.0 and p_xz.distance_to(R1_PASS_MINA_XZ) <= 3.7:
+			_trigger_northern_pass_ambush()

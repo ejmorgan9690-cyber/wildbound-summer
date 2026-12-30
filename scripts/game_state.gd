@@ -415,6 +415,8 @@ var flags: Dictionary = {
 	"defeated_kael_lab": false,
 	"warned_bram_r1": false,
 	"checked_hunters_camp_r1": false,
+	"mina_pass_stage": 0,
+	"mina_pass_reported_dain": false,
 	"caught_first_fish": false,
 	"harvested_first_fruit": false,
 	"seen_prologue_cutscene": false,
@@ -3486,6 +3488,8 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 		"defeated_kael_lab": false,
 		"warned_bram_r1": false,
 		"checked_hunters_camp_r1": false,
+		"mina_pass_stage": 0,
+		"mina_pass_reported_dain": false,
 		"barnaby_rod_quest_started": false,
 		"found_brass_reel": false,
 		"earned_fishing_rod": false,
@@ -4406,13 +4410,29 @@ func get_barnaby_quest_marker() -> String:
 		return "silver_question"
 	return "gold_exclaim"
 
+func get_mina_pass_stage() -> int:
+	var stg := int(flags.get("mina_pass_stage", 0))
+	if stg == 0 and bool(flags.get("checked_hunters_camp_r1", false)):
+		return 1
+	return stg
+
 func get_bram_quest_marker() -> String:
 	if starter_chosen and not bool(flags.get("warned_bram_r1", false)):
 		return "gold_exclaim"
 	return ""
 
+func get_mina_quest_marker() -> String:
+	if get_mina_pass_stage() == 2:
+		return "gold_exclaim"
+	return ""
+
 func get_dain_quest_marker() -> String:
 	if bool(flags.get("warned_bram_r1", false)) and not bool(flags.get("checked_hunters_camp_r1", false)):
+		return "gold_question"
+	var mp := get_mina_pass_stage()
+	if mp == 1:
+		return "gold_exclaim"
+	if mp == 3 and not bool(flags.get("mina_pass_reported_dain", false)):
 		return "gold_question"
 	var h_stage := int(flags.get("dain_hunt_stage", 0))
 	if h_stage == 0:
@@ -4849,7 +4869,7 @@ func get_quest_journal_data() -> Dictionary:
 					"title": "Tracks at the Hunters' Camp",
 					"region": "Whispering Timberland (NE)",
 					"category": "Main Story",
-					"objective": "Visit Huntsman Dain and Scout Kestrel at the NE Hunters' Camp to inspect the scout tracks.",
+					"objective": "Visit Huntsman Dain at the NE Hunters' Camp to report Bram's warning and inspect the scout tracks.",
 					"giver": "Trailwarden Bram",
 					"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "camp_prospector_dain", "hint": "Huntsman Dain (NE Camp)"},
 				})
@@ -4858,8 +4878,36 @@ func get_quest_journal_data() -> Dictionary:
 					"title": "Tracks at the Hunters' Camp",
 					"region": "Whispering Timberland",
 					"category": "Main Story",
-					"summary": "Investigated the charred Syndicate prism casing with Huntsman Dain and Scout Kestrel.",
+					"summary": "Investigated the charred Syndicate prism casing with Huntsman Dain at the NE Hunters' Camp.",
 				})
+				var mp_stg := get_mina_pass_stage()
+				if mp_stg == 1:
+					active_list.append({
+						"id": "main_mina_prep",
+						"title": "Scout the Northern Pass",
+						"region": "Whispering Timberland (NE)",
+						"category": "Main Story",
+						"objective": "Train up your team of Wildkin, then speak to Huntsman Dain when you're ready for Ranger Mina to scout ahead to the Northern Pass.",
+						"giver": "Huntsman Dain",
+						"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "camp_prospector_dain", "hint": "Huntsman Dain (NE Camp)"},
+					})
+				elif mp_stg == 2:
+					active_list.append({
+						"id": "main_mina_ambush",
+						"title": "Ambush at the Northern Pass",
+						"region": "Whispering Timberland (North)",
+						"category": "Main Story",
+						"objective": "Ranger Mina headed north up the timber trail to scout the Syndicate watchpost. Follow her to the Northern Pass clearing and back her up!",
+						"giver": "Huntsman Dain",
+						"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "camp_cook_mina", "hint": "Ranger Mina (Northern Pass)"},
+					})
+				elif mp_stg >= 3:
+					completed_list.append({
+						"title": "Ambush at the Northern Pass",
+						"region": "Whispering Timberland (North)",
+						"category": "Main Story",
+						"summary": "Backed up Ranger Mina at the Northern Pass clearing, defeated Syndicate Scout Vane's Wildkin, and drove the cloaked scouts back toward the Highlands.",
+					})
 
 	# 2. Skill Unlock Quest — Old Garrick's Hearth (Woodcutting, Willowmist Riverway)
 	var wc_stg := int(flags.get("garrick_wc_stage", 0))
@@ -8731,7 +8779,12 @@ func get_active_quest_text() -> String:
 	if not bool(flags.get("warned_bram_r1", false)):
 		return "Train your Wildkin around Sunmeadow, then head north into Whispering Timberland to warn Trailwarden Bram about Vex's scouts!"
 	if not bool(flags.get("checked_hunters_camp_r1", false)):
-		return "Visit Huntsman Dain and Scout Kestrel at the NE Hunters' Camp in Whispering Timberland to check the scout tracks!"
+		return "Visit Huntsman Dain at the NE Hunters' Camp in Whispering Timberland to report Bram's warning!"
+	var mp_q := get_mina_pass_stage()
+	if mp_q == 1:
+		return "Train up your team of Wildkin, then tell Huntsman Dain at the NE Hunters' Camp when you're ready to send Ranger Mina ahead!"
+	if mp_q == 2:
+		return "Follow Ranger Mina north to the Northern Pass clearing in Whispering Timberland and back her up against the Syndicate scouts!"
 	if not has_any_fishing_rod():
 		if bool(flags.get("found_brass_reel", false)):
 			return "Return the Heirloom Brass Reel to Angler Barnaby at the West Riverbank!"
