@@ -4350,7 +4350,11 @@ func _on_world_state_changed() -> void:
 func _get_building_door_quest_marker_kind(door_id: String) -> String:
 	match door_id:
 		"wayfarer_lab":
-			return "gold_exclaim" if not GameState.starter_chosen else ""
+			if not GameState.starter_chosen:
+				return "gold_exclaim"
+			if GameState.get_highland_shrine_stage() == 1:
+				return "gold_question"
+			return ""
 		"sunmeadow_home":
 			return "gold_exclaim" if not bool(GameState.flags.get("home_desk_claimed", false)) else ""
 		"orin_cottage":
@@ -5679,6 +5683,14 @@ func _on_player_interact(target: Dictionary) -> void:
 						else:
 							hud.show_toast("You pat Barley's head — he rolls playfully onto his back for a belly rub!")
 					break
+
+		"highland_ledger":
+			if has_method("_on_interact_highland_ledger"):
+				call("_on_interact_highland_ledger")
+
+		"highland_shrine":
+			if has_method("_on_interact_highland_shrine"):
+				call("_on_interact_highland_shrine")
 
 		"route_sign":
 			var sign_id := str(target.get("id", ""))

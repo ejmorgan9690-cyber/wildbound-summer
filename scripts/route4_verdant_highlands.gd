@@ -1,0 +1,1782 @@
+extends "res://scripts/sunmeadow_gameplay.gd"
+
+# Route 4: Verdant Highlands — Concept C: Emerald Highland Terrace & Crystal Springs
+# Directly North of Route 1: Whispering Timberland!
+# Features:
+#  - Seamless two-way South Archway <-> Whispering Timberland (mirrored pine ridge + stitched minimap!)
+#  - Luminous steaming Turquoise Crystal Springs meandering SW -> NE across the valley
+#  - Two handcrafted walkable arched 3D Timber Footbridges (Lower Bridge -> West Shrine, Upper Bridge -> North Pass!)
+#  - East Cliff Terrace: Syndicate Research Camp (3 dark canvas tents, crimson banners, campfires, interactive Field Ledger!)
+#  - West Bluff Terrace: Ancient Ivy-Draped Highland Ley-Shrine (glowing cyan crystals, wayfarer stone cairns, Mystery Stone pedestal!)
+#  - Part 1 Story Climax: Ranger Mina & Cloaked Syndicate Scouts Vane & Nyx ambush at the East Syndicate Camp
+#  - Part 2 Story Hook: Dropped Syndicate Field Ledger -> Guildmaster Aldric -> Secrets of the Highland Shrine resonance event!
+#  - Full Mid-Tier Living Zone: Lv. 5–8 Wildkin meadows, 4 Crystal Spring fishing spots, Oak/Pine/Willow forestry, Iron/Silver cliff veins, rare Alchemy herbs & Highland wildlife!
+
+const R4_WORLD_MIN := Vector2(-48.0, -48.0)
+const R4_WORLD_SIZE := Vector2(96.0, 96.0)
+const R4_SPLAT_PATH := "res://assets/textures/route4_splat.png"
+
+const R4_CAMP_CENTER := Vector2(20.5, 4.5)
+const R4_CAMP_CLEAR_R := 8.8
+const R4_SHRINE_CENTER := Vector2(-18.5, -13.5)
+const R4_SHRINE_CLEAR_R := 8.4
+
+const R4_BRIDGE_LOWER_C := Vector2(-8.0, 4.0)
+const R4_BRIDGE_UPPER_C := Vector2(8.0, -10.5)
+const R4_BRIDGE_ROT_DEG := -52.0
+const R4_BRIDGE_SPAN := 11.4
+const R4_BRIDGE_HALF_W := 1.80
+
+const R4_SPRING_POINTS: Array[Vector2] = [
+	Vector2(-52.0,  22.0),
+	Vector2(-36.0,  18.0),
+	Vector2(-20.0,  12.0),
+	Vector2( -8.0,   4.0),
+	Vector2(  0.0,  -3.0),
+	Vector2(  8.0, -10.5),
+	Vector2( 20.0, -17.5),
+	Vector2( 36.0, -22.5),
+	Vector2( 52.0, -26.0),
+]
+
+const R4_MINA_AMBUSH_XZ := Vector2(17.6, 6.8)
+const R4_SCOUT_A_XZ := Vector2(17.4, 2.5)
+const R4_SCOUT_B_XZ := Vector2(21.4, 2.6)
+const R4_LEDGER_TABLE_XZ := Vector2(22.4, 5.2)
+const R4_SHRINE_PEDESTAL_XZ := Vector2(-18.5, -10.4)
+
+var _r4_splat_img: Image = null
+var _r4_splat_w: int = 1
+var _r4_splat_h: int = 1
+
+var _r4_mina_agent: Dictionary = {}
+var _r4_mina_holder: Node3D = null
+var _r4_mina_marker: Sprite3D = null
+var _r4_mina_marker_base_y: float = 3.25
+var _r4_scouts: Array[Dictionary] = []
+var _r4_ambush_running: bool = false
+var _r4_ambush_prox_cd: float = 0.0
+
+var _r4_ledger_marker: Sprite3D = null
+var _r4_ledger_ring: MeshInstance3D = null
+var _r4_ledger_inter: Dictionary = {}
+var _r4_shrine_marker: Sprite3D = null
+var _r4_shrine_ring: MeshInstance3D = null
+var _r4_shrine_inter: Dictionary = {}
+var _r4_shrine_light: OmniLight3D = null
+var _r4_steam_timer: float = 0.0
+
+func _is_sunmeadow_village() -> bool:
+	return false
+
+func _get_zone_id() -> String:
+	return "route4_verdant_highlands"
+
+func _get_zone_title() -> String:
+	return "Verdant Highlands"
+
+func _get_zone_bgm() -> String:
+	return "route"
+
+func _get_default_spawn_pos() -> Vector3:
+	return Vector3(0.0, 0.0, 38.2)
+
+func _get_bgm_zone_for_pos(_pos: Vector3) -> String:
+	return "route"
+
+func _roll_wild_encounter_level() -> int:
+	return randi_range(5, 8)
+
+func _get_minimap_config() -> Dictionary:
+	return {
+		"world_min": R4_WORLD_MIN,
+		"world_size": R4_WORLD_SIZE,
+		"splat_path": R4_SPLAT_PATH,
+		"water_kind": "river",
+		"river_points": R4_SPRING_POINTS,
+		"has_bridges": true,
+		"bridges": [
+			{"c": R4_BRIDGE_LOWER_C, "a": deg_to_rad(R4_BRIDGE_ROT_DEG), "half_len": R4_BRIDGE_SPAN * 0.5, "half_w": R4_BRIDGE_HALF_W, "wood": true},
+			{"c": R4_BRIDGE_UPPER_C, "a": deg_to_rad(R4_BRIDGE_ROT_DEG), "half_len": R4_BRIDGE_SPAN * 0.5, "half_w": R4_BRIDGE_HALF_W, "wood": true},
+		],
+		"has_fountain": false,
+		"has_doors": false,
+		"is_forest": true,
+		"gate_markers": [
+			{"pos": Vector2(0.0, 42.2),  "label": "South: Whispering Timberland"},
+			{"pos": Vector2(0.0, -42.2), "label": "North: Deep Highlands Pass"},
+		],
+		"extra_buildings": [
+			{"pos": R4_SHRINE_CENTER, "half": Vector2(3.6, 2.8), "col": Color(0.36, 0.72, 0.72, 1.0)},
+			{"pos": R4_CAMP_CENTER,   "half": Vector2(4.2, 3.2), "col": Color(0.56, 0.22, 0.24, 1.0)},
+		],
+		"poi_icons": [
+			{"pos": R4_SHRINE_CENTER, "icon": "alchemy", "label": "Ancient Highland Ley-Shrine"},
+			{"pos": R4_CAMP_CENTER,   "icon": "hunting", "label": "Syndicate Research Camp"},
+		],
+		"neighbors": [
+			{
+				"side": "south", "seam": 42.5,
+				"splat_path": "res://assets/textures/route1_splat.png",
+				"world_min": Vector2(-48.0, -48.0), "world_size": Vector2(96.0, 96.0),
+				"offset": Vector2(0.0, 82.6), "is_forest": true,
+			},
+		],
+	}
+
+func _is_pos_near_water(pos: Vector3) -> bool:
+	return _r4_spring_dist_at(pos.x, pos.z) <= 13.5
+
+func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
+	# Route 4: Verdant Highlands (Lv. 5–8) — Crystal Spring & Highland Terrace Wildkin!
+	if near_water:
+		return [
+			{"id": "puddletad",  "w": 115},
+			{"id": "creeknewt",  "w": 70},
+			{"id": "dewsnail",   "w": 90},
+			{"id": "mosshell",   "w": 55},
+			{"id": "fluffseed",  "w": 75},
+			{"id": "ringkit",    "w": 70},
+			{"id": "buzznib",    "w": 65},
+			{"id": "pebblite",   "w": 45},
+			{"id": "morphkin",   "w": 15},
+		]
+	return [
+		{"id": "ringkit",    "w": 100},
+		{"id": "pebblite",   "w": 95},
+		{"id": "sootpip",    "w": 85},
+		{"id": "buzznib",    "w": 80},
+		{"id": "twigsprout", "w": 65},
+		{"id": "fluffseed",  "w": 65},
+		{"id": "cottontuft", "w": 55},
+		{"id": "peepchick",  "w": 30},
+		{"id": "pyrofox",    "w": 15},
+		{"id": "morphkin",   "w": 10},
+	]
+
+func _check_zone_gate_transitions() -> void:
+	if player == null or _zone_transitioning or _zone_gate_grace > 0.0:
+		return
+	if hud != null and hud._battle_active:
+		return
+	# Walk South through the South Archway Gate -> Return smoothly to Route 1: Whispering Timberland!
+	if player.global_position.z >= 41.2 and absf(player.global_position.x) <= 3.8:
+		if not _check_zone_gate_by_target("route1_timberland", Vector3(player.global_position.x, player.global_position.y, 39.4)):
+			return
+		_transition_to_zone("route1_timberland", Vector3(0.0, 0.0, -37.2), "south")
+
+# ==============================================================================
+# SPLAT & CRYSTAL SPRINGS GEOMETRY HELPERS
+# ==============================================================================
+func _load_r4_splat() -> void:
+	if _r4_splat_img != null:
+		return
+	var abs_p := ProjectSettings.globalize_path(R4_SPLAT_PATH)
+	if FileAccess.file_exists(abs_p):
+		_r4_splat_img = Image.load_from_file(abs_p)
+		if _r4_splat_img != null:
+			_r4_splat_w = maxi(1, _r4_splat_img.get_width())
+			_r4_splat_h = maxi(1, _r4_splat_img.get_height())
+
+func _sample_r4_splat(wx: float, wz: float) -> Color:
+	if _r4_splat_img == null:
+		return Color(0, 0, 0, 1)
+	var sx := clampi(int((wx - R4_WORLD_MIN.x) / R4_WORLD_SIZE.x * float(_r4_splat_w)), 0, _r4_splat_w - 1)
+	var sy := clampi(int((wz - R4_WORLD_MIN.y) / R4_WORLD_SIZE.y * float(_r4_splat_h)), 0, _r4_splat_h - 1)
+	return _r4_splat_img.get_pixel(sx, sy)
+
+func _r4_spring_z_at(x: float) -> float:
+	if x <= R4_SPRING_POINTS[0].x:
+		return R4_SPRING_POINTS[0].y
+	var n := R4_SPRING_POINTS.size()
+	for i in range(n - 1):
+		if x <= R4_SPRING_POINTS[i + 1].x:
+			var p0: Vector2 = R4_SPRING_POINTS[maxi(0, i - 1)]
+			var p1: Vector2 = R4_SPRING_POINTS[i]
+			var p2: Vector2 = R4_SPRING_POINTS[i + 1]
+			var p3: Vector2 = R4_SPRING_POINTS[mini(n - 1, i + 2)]
+			var t := clampf((x - p1.x) / maxf(0.001, p2.x - p1.x), 0.0, 1.0)
+			var t2 := t * t
+			var t3 := t2 * t
+			return 0.5 * (2.0 * p1.y + (-p0.y + p2.y) * t + (2.0 * p0.y - 5.0 * p1.y + 4.0 * p2.y - p3.y) * t2 + (-p0.y + 3.0 * p1.y - 3.0 * p2.y + p3.y) * t3)
+	return R4_SPRING_POINTS[n - 1].y
+
+func _r4_spring_dist_at(x: float, z: float) -> float:
+	var rz := _r4_spring_z_at(x)
+	var dz_dx := _r4_spring_z_at(x + 0.5) - _r4_spring_z_at(x - 0.5)
+	return absf(z - rz) / sqrt(1.0 + dz_dx * dz_dx)
+
+func _is_r4_clear_of_roads(wx: float, wz: float, margin: float = 1.25) -> bool:
+	if _r4_spring_dist_at(wx, wz) < 3.8 + margin * 0.45:
+		return false
+	var p := Vector2(wx, wz)
+	if p.distance_to(R4_BRIDGE_LOWER_C) < 6.4 or p.distance_to(R4_BRIDGE_UPPER_C) < 6.4:
+		return false
+	if p.distance_to(R4_CAMP_CENTER) < R4_CAMP_CLEAR_R or p.distance_to(R4_SHRINE_CENTER) < R4_SHRINE_CLEAR_R:
+		return false
+	var c0 := _sample_r4_splat(wx, wz)
+	if c0.g > 0.14 or c0.r > 0.14:
+		return false
+	if margin > 0.1:
+		for ang_i in range(8):
+			var a := float(ang_i) * (TAU / 8.0)
+			var c1 := _sample_r4_splat(wx + cos(a) * margin, wz + sin(a) * margin)
+			if c1.g > 0.14 or c1.r > 0.14:
+				return false
+	return true
+
+func _ensure_r4_off_road(pos_xz: Vector2, margin: float = 1.4) -> Vector2:
+	if _is_r4_clear_of_roads(pos_xz.x, pos_xz.y, margin):
+		return pos_xz
+	for r_step in [1.0, 1.9, 2.9, 4.0, 5.2, 6.4]:
+		for ang_i in range(12):
+			var a := float(ang_i) * (TAU / 12.0)
+			var cand := pos_xz + Vector2(cos(a) * r_step, sin(a) * r_step)
+			if cand.x < -39.5 or cand.x > 39.5 or cand.y < -39.5 or cand.y > 39.5:
+				continue
+			if _is_r4_clear_of_roads(cand.x, cand.y, margin):
+				return cand
+	return pos_xz
+
+func _ensure_r4_clear_and_visible(pos_xz: Vector2, margin: float = 1.35, is_tree_node: bool = false) -> Vector2:
+	if _is_r4_clear_of_roads(pos_xz.x, pos_xz.y, margin) and not _is_visually_occluded_by_tall_prop(pos_xz, is_tree_node):
+		return pos_xz
+	var angles: Array[float] = [90.0, 60.0, 120.0, 30.0, 150.0, 0.0, 180.0, -35.0, -145.0, -90.0]
+	for r_step in [1.0, 1.9, 2.9, 4.0, 5.2, 6.4]:
+		for deg in angles:
+			var a := deg_to_rad(deg)
+			var cand := pos_xz + Vector2(cos(a) * r_step, sin(a) * r_step)
+			if cand.x < -39.0 or cand.x > 39.0 or cand.y < -39.0 or cand.y > 39.0:
+				continue
+			if _is_r4_clear_of_roads(cand.x, cand.y, margin) and not _is_visually_occluded_by_tall_prop(cand, is_tree_node):
+				return cand
+	return _ensure_r4_off_road(pos_xz, margin)
+
+func _sample_ground_y(x: float, z: float) -> float:
+	# Gentle terraced highland topography: subtly raised East Syndicate Camp shelf & West Shrine bluff, smooth roads & bridge banks!
+	var edge_x := smoothstep(26.0, 46.0, absf(x))
+	var edge_z := smoothstep(28.0, 46.0, absf(z))
+	var roll := 0.28 * sin(x * 0.08 + 0.5) * cos(z * 0.08 - 0.3) + 0.20 * cos(x * 0.05 + z * 0.06)
+	var h := roll * 0.48 + (edge_x * 1.15 + edge_z * 1.05) * (0.76 + 0.24 * sin(x * 0.13 + z * 0.11))
+
+	# Concept C subtle highland terrace rises on East Camp & West Shrine bluffs!
+	var camp_d := Vector2(x, z).distance_to(R4_CAMP_CENTER)
+	var shrine_d := Vector2(x, z).distance_to(R4_SHRINE_CENTER)
+	if camp_d < 13.5:
+		h = lerpf(h, 0.42, smoothstep(13.5, 6.5, camp_d))
+	if shrine_d < 13.5:
+		h = lerpf(h, 0.48, smoothstep(13.5, 6.5, shrine_d))
+
+	var sp := _sample_r4_splat(x, z)
+	var road_t := clampf((sp.g + sp.r) * 1.20, 0.0, 1.0)
+	h = lerpf(h, clampf(h * 0.55, 0.08, 0.48), road_t)
+	h = maxf(0.0, h)
+
+	# Keep both timber bridge landings smoothly graded to y = 0.05 so bridges meet the trail seamlessly!
+	for bc in [R4_BRIDGE_LOWER_C, R4_BRIDGE_UPPER_C]:
+		var bdist := Vector2(x, z).distance_to(bc)
+		if bdist < 9.2:
+			h = lerpf(h, 0.05, smoothstep(9.2, 5.2, bdist))
+
+	# Carve the steaming Turquoise Crystal Springs riverbed down to y = -1.35!
+	var rdist := _r4_spring_dist_at(x, z)
+	if rdist < 6.4:
+		h = lerpf(h, 0.05, smoothstep(6.4, 3.6, rdist))
+	if rdist < 3.60:
+		h = lerpf(h, -1.35, smoothstep(3.60, 2.05, rdist))
+	return h
+
+# ==============================================================================
+# 1. PROCEDURAL 3D TERRAIN, TURQUOISE CRYSTAL SPRINGS & 2 ARCHED TIMBER BRIDGES
+# ==============================================================================
+func _build_zone_geometry() -> void:
+	_load_r4_splat()
+	if get_node_or_null("VillageProps") == null:
+		var vp := Node3D.new()
+		vp.name = "VillageProps"
+		add_child(vp)
+	_build_r4_terrain_mesh()
+	_build_r4_crystal_springs_and_bridges()
+
+func _build_r4_terrain_mesh() -> void:
+	const MESH_MIN := -82.0
+	const MESH_SIZE := 164.0
+	const SUBDIV := 148
+	var step_x := MESH_SIZE / float(SUBDIV)
+	var step_z := MESH_SIZE / float(SUBDIV)
+
+	var heights := PackedFloat32Array()
+	heights.resize((SUBDIV + 1) * (SUBDIV + 1))
+	for iz in range(SUBDIV + 1):
+		var wz := MESH_MIN + float(iz) * step_z
+		for ix in range(SUBDIV + 1):
+			var wx := MESH_MIN + float(ix) * step_x
+			heights[iz * (SUBDIV + 1) + ix] = _sample_ground_y(wx, wz)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iz in range(SUBDIV):
+		for ix in range(SUBDIV):
+			var p00 := Vector3(MESH_MIN + float(ix) * step_x, heights[iz * (SUBDIV + 1) + ix], MESH_MIN + float(iz) * step_z)
+			var p10 := Vector3(MESH_MIN + float(ix + 1) * step_x, heights[iz * (SUBDIV + 1) + (ix + 1)], MESH_MIN + float(iz) * step_z)
+			var p01 := Vector3(MESH_MIN + float(ix) * step_x, heights[(iz + 1) * (SUBDIV + 1) + ix], MESH_MIN + float(iz + 1) * step_z)
+			var p11 := Vector3(MESH_MIN + float(ix + 1) * step_x, heights[(iz + 1) * (SUBDIV + 1) + (ix + 1)], MESH_MIN + float(iz + 1) * step_z)
+
+			var n00 := _r4_grid_normal(heights, SUBDIV, ix, iz, step_x, step_z)
+			var n10 := _r4_grid_normal(heights, SUBDIV, ix + 1, iz, step_x, step_z)
+			var n01 := _r4_grid_normal(heights, SUBDIV, ix, iz + 1, step_x, step_z)
+			var n11 := _r4_grid_normal(heights, SUBDIV, ix + 1, iz + 1, step_x, step_z)
+
+			var uv00 := Vector2(float(ix) / float(SUBDIV), float(iz) / float(SUBDIV))
+			var uv10 := Vector2(float(ix + 1) / float(SUBDIV), float(iz) / float(SUBDIV))
+			var uv01 := Vector2(float(ix) / float(SUBDIV), float(iz + 1) / float(SUBDIV))
+			var uv11 := Vector2(float(ix + 1) / float(SUBDIV), float(iz + 1) / float(SUBDIV))
+
+			st.set_normal(n00); st.set_uv(uv00); st.add_vertex(p00)
+			st.set_normal(n10); st.set_uv(uv10); st.add_vertex(p10)
+			st.set_normal(n11); st.set_uv(uv11); st.add_vertex(p11)
+			st.set_normal(n00); st.set_uv(uv00); st.add_vertex(p00)
+			st.set_normal(n11); st.set_uv(uv11); st.add_vertex(p11)
+			st.set_normal(n01); st.set_uv(uv01); st.add_vertex(p01)
+
+	var mesh := st.commit()
+	var terrain_mi := MeshInstance3D.new()
+	terrain_mi.name = "GroundTerrain"
+	terrain_mi.mesh = mesh
+
+	var sh := load("res://shaders/terrain_concept1.gdshader") as Shader
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("splat_map", GameState.load_tex(R4_SPLAT_PATH))
+	mat.set_shader_parameter("tex_grass", GameState.load_tex("res://assets/textures/tex-meadow-grass.jpg"))
+	mat.set_shader_parameter("tex_cobble", GameState.load_tex("res://assets/textures/tex-cobble.jpg"))
+	mat.set_shader_parameter("tex_dirt", GameState.load_tex("res://assets/textures/tex-trodden-earth.jpg"))
+	mat.set_shader_parameter("tex_bank", GameState.load_tex("res://assets/textures/tex-forest-moss.jpg"))
+	mat.set_shader_parameter("world_min", R4_WORLD_MIN)
+	mat.set_shader_parameter("world_size", R4_WORLD_SIZE)
+	var r1_sp := GameState.load_tex("res://assets/textures/route1_splat.png")
+	if r1_sp != null:
+		mat.set_shader_parameter("neighbor_splat_map", r1_sp)
+		mat.set_shader_parameter("neighbor_side", 3) # South neighbor = Whispering Timberland
+		mat.set_shader_parameter("neighbor_world_min", Vector2(-48.0, -48.0))
+		mat.set_shader_parameter("neighbor_world_size", Vector2(96.0, 96.0))
+		mat.set_shader_parameter("neighbor_offset", Vector2(0.0, 82.6))
+		mat.set_shader_parameter("neighbor_seam", 42.5)
+	terrain_mi.material_override = mat
+	terrain_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(terrain_mi)
+
+	var sb := StaticBody3D.new()
+	sb.name = "GroundCollider"
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = mesh.create_trimesh_shape()
+	sb.add_child(cs)
+	terrain_mi.add_child(sb)
+
+func _r4_grid_normal(heights: PackedFloat32Array, subdiv: int, ix: int, iz: int, sx: float, sz: float) -> Vector3:
+	var xm := maxi(0, ix - 1)
+	var xp := mini(subdiv, ix + 1)
+	var zm := maxi(0, iz - 1)
+	var zp := mini(subdiv, iz + 1)
+	var hl := heights[iz * (subdiv + 1) + xm]
+	var hr := heights[iz * (subdiv + 1) + xp]
+	var hd := heights[zm * (subdiv + 1) + ix]
+	var hu := heights[zp * (subdiv + 1) + ix]
+	var dx := (hr - hl) / maxf(0.01, float(xp - xm) * sx)
+	var dz := (hu - hd) / maxf(0.01, float(zp - zm) * sz)
+	return Vector3(-dx, 1.0, -dz).normalized()
+
+func _build_r4_crystal_springs_and_bridges() -> void:
+	# 1. Luminous Steaming Turquoise Crystal Springs River Surface Mesh!
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SEGS := 168
+	const HALF_W := 3.95
+	var x_min := -84.0
+	var x_max := 84.0
+	var u_accum := 0.0
+	var prev_c := Vector2(x_min, _r4_spring_z_at(x_min))
+	var left_pts: Array[Vector3] = []
+	var right_pts: Array[Vector3] = []
+	var u_vals: Array[float] = []
+
+	for i in range(SEGS + 1):
+		var t := float(i) / float(SEGS)
+		var rx := lerpf(x_min, x_max, t)
+		var rz := _r4_spring_z_at(rx)
+		var cur_c := Vector2(rx, rz)
+		if i > 0:
+			u_accum += cur_c.distance_to(prev_c) * 0.13
+		prev_c = cur_c
+		var dz_dx := _r4_spring_z_at(rx + 0.4) - _r4_spring_z_at(rx - 0.4)
+		var tang := Vector2(0.8, dz_dx).normalized()
+		var nrm := Vector2(-tang.y, tang.x)
+		var lp := cur_c - nrm * HALF_W
+		var rp := cur_c + nrm * HALF_W
+		left_pts.append(Vector3(lp.x, -0.50, lp.y))
+		right_pts.append(Vector3(rp.x, -0.50, rp.y))
+		u_vals.append(u_accum)
+
+	for i in range(SEGS):
+		var l0: Vector3 = left_pts[i]
+		var r0: Vector3 = right_pts[i]
+		var l1: Vector3 = left_pts[i + 1]
+		var r1: Vector3 = right_pts[i + 1]
+		var u0: float = u_vals[i]
+		var u1: float = u_vals[i + 1]
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u0, 0.0)); st.add_vertex(l0)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u1, 0.0)); st.add_vertex(l1)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u1, 1.0)); st.add_vertex(r1)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u0, 0.0)); st.add_vertex(l0)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u1, 1.0)); st.add_vertex(r1)
+		st.set_normal(Vector3.UP); st.set_uv(Vector2(u0, 1.0)); st.add_vertex(r0)
+
+	var spring_mi := MeshInstance3D.new()
+	spring_mi.name = "CrystalSpringsRiver"
+	spring_mi.mesh = st.commit()
+	var wsh := load("res://shaders/crystal_spring_water.gdshader") as Shader
+	var wmat := ShaderMaterial.new()
+	wmat.shader = wsh
+	var wtex := GameState.load_tex("res://assets/textures/tex-water-storybook.jpg")
+	if wtex != null:
+		wmat.set_shader_parameter("tex_water", wtex)
+	spring_mi.material_override = wmat
+	spring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(spring_mi)
+
+	# 2. Both Handcrafted Walkable Arched 3D Timber Footbridges (Lower Shrine Bridge & Upper Pass Bridge!)
+	_build_r4_timber_bridge("HighlandLowerTimberBridge", R4_BRIDGE_LOWER_C, R4_BRIDGE_ROT_DEG, R4_BRIDGE_SPAN, R4_BRIDGE_HALF_W)
+	_build_r4_timber_bridge("HighlandUpperTimberBridge", R4_BRIDGE_UPPER_C, R4_BRIDGE_ROT_DEG, R4_BRIDGE_SPAN, R4_BRIDGE_HALF_W)
+
+func _build_r4_timber_bridge(bname: String, center_xz: Vector2, rot_deg: float, span: float, half_w: float) -> void:
+	var br_root := Node3D.new()
+	br_root.name = bname
+	br_root.position = Vector3(center_xz.x, 0.0, center_xz.y)
+	br_root.rotation_degrees = Vector3(0.0, rot_deg, 0.0)
+	add_child(br_root)
+
+	var plank_mat := StandardMaterial3D.new()
+	plank_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-bridge-planks.jpg")
+	plank_mat.albedo_color = Color(0.95, 0.89, 0.78)
+	plank_mat.uv1_scale = Vector3(0.65, 0.65, 0.65)
+	plank_mat.roughness = 0.86
+	plank_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+	var timber_mat := StandardMaterial3D.new()
+	timber_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
+	timber_mat.albedo_color = Color(0.72, 0.58, 0.43)
+	timber_mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
+	timber_mat.roughness = 0.88
+	timber_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+	var half_span := span * 0.5
+	var arch_h := 0.72
+	var bst := SurfaceTool.new()
+	bst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const B_SEGS := 16
+	for i in range(B_SEGS):
+		var t0 := float(i) / float(B_SEGS)
+		var t1 := float(i + 1) / float(B_SEGS)
+		var x0 := lerpf(-half_span - 0.35, half_span + 0.35, t0)
+		var x1 := lerpf(-half_span - 0.35, half_span + 0.35, t1)
+		var y0 := -0.05 + sin(t0 * PI) * arch_h
+		var y1 := -0.05 + sin(t1 * PI) * arch_h
+		var p00 := Vector3(x0, y0, -half_w)
+		var p10 := Vector3(x1, y1, -half_w)
+		var p01 := Vector3(x0, y0,  half_w)
+		var p11 := Vector3(x1, y1,  half_w)
+		var nrm := Vector3(y0 - y1, x1 - x0, 0.0).normalized()
+		bst.set_normal(nrm); bst.set_uv(Vector2(t0 * 3.0, 0.0)); bst.add_vertex(p00)
+		bst.set_normal(nrm); bst.set_uv(Vector2(t1 * 3.0, 0.0)); bst.add_vertex(p10)
+		bst.set_normal(nrm); bst.set_uv(Vector2(t1 * 3.0, 1.0)); bst.add_vertex(p11)
+		bst.set_normal(nrm); bst.set_uv(Vector2(t0 * 3.0, 0.0)); bst.add_vertex(p00)
+		bst.set_normal(nrm); bst.set_uv(Vector2(t1 * 3.0, 1.0)); bst.add_vertex(p11)
+		bst.set_normal(nrm); bst.set_uv(Vector2(t0 * 3.0, 1.0)); bst.add_vertex(p01)
+
+	var deck_mesh := bst.commit()
+	var deck_mi := MeshInstance3D.new()
+	deck_mi.name = "BridgeDeck"
+	deck_mi.mesh = deck_mesh
+	deck_mi.material_override = plank_mat
+	deck_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	br_root.add_child(deck_mi)
+
+	var br_sb := StaticBody3D.new()
+	br_sb.name = "PierDeckCollider"
+	br_sb.collision_layer = 1
+	br_sb.collision_mask = 0
+	var br_cs := CollisionShape3D.new()
+	br_cs.shape = deck_mesh.create_trimesh_shape()
+	br_sb.add_child(br_cs)
+	br_root.add_child(br_sb)
+
+	var post_ts: Array[float] = [0.05, 0.23, 0.41, 0.59, 0.77, 0.95]
+	var rail_zs: Array[float] = [-half_w + 0.12, half_w - 0.12]
+	for rz in rail_zs:
+		for pi in range(post_ts.size()):
+			var pt: float = post_ts[pi]
+			var px := lerpf(-half_span - 0.35, half_span + 0.35, pt)
+			var py := -0.05 + sin(pt * PI) * arch_h
+			var post := MeshInstance3D.new()
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.20, 1.25, 0.20)
+			post.mesh = pm
+			post.material_override = timber_mat
+			post.position = Vector3(px, py + 0.32, rz)
+			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			br_root.add_child(post)
+
+			if pi == 0 or pi == post_ts.size() - 1:
+				var lan_root := Node3D.new()
+				lan_root.name = "BridgeLantern_%s_%d" % ["N" if rz < 0.0 else "S", pi]
+				lan_root.position = Vector3(px, py + 1.08, rz)
+				br_root.add_child(lan_root)
+				var iron_mat := StandardMaterial3D.new()
+				iron_mat.albedo_color = Color(0.16, 0.17, 0.19)
+				iron_mat.roughness = 0.72
+				iron_mat.metallic = 0.35
+				var lbase := MeshInstance3D.new()
+				var lbm := BoxMesh.new(); lbm.size = Vector3(0.26, 0.06, 0.26)
+				lbase.mesh = lbm; lbase.material_override = iron_mat; lbase.position = Vector3(0, -0.10, 0)
+				lan_root.add_child(lbase)
+				var lcap := MeshInstance3D.new()
+				var lcm := CylinderMesh.new(); lcm.top_radius = 0.04; lcm.bottom_radius = 0.19; lcm.height = 0.14; lcm.radial_segments = 4
+				lcap.mesh = lcm; lcap.material_override = iron_mat; lcap.position = Vector3(0, 0.22, 0); lcap.rotation_degrees.y = 45.0
+				lan_root.add_child(lcap)
+				var lglass := MeshInstance3D.new()
+				var lgm := BoxMesh.new(); lgm.size = Vector3(0.18, 0.24, 0.18)
+				var gmat := StandardMaterial3D.new()
+				gmat.albedo_color = Color(1.0, 0.86, 0.56, 0.88)
+				gmat.emission_enabled = true
+				gmat.emission = Color(1.0, 0.72, 0.30)
+				gmat.emission_energy_multiplier = 0.45
+				gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				lglass.mesh = lgm; lglass.material_override = gmat; lglass.position = Vector3(0, 0.05, 0)
+				lan_root.add_child(lglass)
+				var halo := _create_soft_lantern_glow_sprite(lan_root, Vector3(0, 0.08, 0), 0.92)
+				halo.visible = false
+				var lt := OmniLight3D.new()
+				lt.light_color = Color(1.0, 0.74, 0.36)
+				lt.light_energy = 0.0
+				lt.omni_range = 7.2
+				lt.omni_attenuation = 1.65
+				lt.position = Vector3(0, 0.15, 0)
+				lan_root.add_child(lt)
+				_street_lamps.append({
+					"node": lan_root, "light": lt, "halo": halo,
+					"dusk_e": 1.45, "night_e": 2.65,
+					"phase": float(pi) * 1.3 + (0.6 if rz > 0.0 else 0.0),
+				})
+
+			if pi < post_ts.size() - 1:
+				var nt: float = post_ts[pi + 1]
+				var nx := lerpf(-half_span - 0.35, half_span + 0.35, nt)
+				var ny := -0.05 + sin(nt * PI) * arch_h
+				var seg_len := Vector2(nx - px, ny - py).length()
+				var seg_ang := atan2(ny - py, nx - px)
+				for rail_h in [0.78, 0.42]:
+					var rh: float = float(rail_h)
+					var rail := MeshInstance3D.new()
+					var rm := BoxMesh.new()
+					rm.size = Vector3(seg_len + 0.08, 0.12, 0.12)
+					rail.mesh = rm
+					rail.material_override = timber_mat
+					rail.position = Vector3((px + nx) * 0.5, (py + ny) * 0.5 + rh, rz)
+					rail.rotation.z = seg_ang
+					rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					br_root.add_child(rail)
+
+# ==============================================================================
+# 2. PATHFINDER & WORLD BOUNDS
+# ==============================================================================
+func _build_zone_pathfinder() -> void:
+	if player != null:
+		player.world_bounds_min = Vector2(-42.5, -40.5)
+		player.world_bounds_max = Vector2(42.5, 42.5)
+	pathfinder.build_from_route_config(self, {
+		"world_min": R4_WORLD_MIN,
+		"world_size": R4_WORLD_SIZE,
+		"walk_min": Vector2(-42.5, -40.5),
+		"walk_max": Vector2(42.5, 42.5),
+		"splat_path": R4_SPLAT_PATH,
+		"water_kind": "river",
+		"river_points": R4_SPRING_POINTS,
+		"bridge_specs": [
+			{"c": R4_BRIDGE_LOWER_C, "a": deg_to_rad(R4_BRIDGE_ROT_DEG), "span": R4_BRIDGE_SPAN, "half_w": R4_BRIDGE_HALF_W + 0.35},
+			{"c": R4_BRIDGE_UPPER_C, "a": deg_to_rad(R4_BRIDGE_ROT_DEG), "span": R4_BRIDGE_SPAN, "half_w": R4_BRIDGE_HALF_W + 0.35},
+		],
+		"obstacle_groups": ["VillageProps"],
+		"clear_circles": [
+			{"pos": Vector2(0.0, 40.5),  "r": 2.6},
+			{"pos": Vector2(0.0, -39.5), "r": 2.4},
+			{"pos": R4_CAMP_CENTER,      "r": 2.6},
+			{"pos": R4_SHRINE_PEDESTAL_XZ, "r": 2.4},
+		],
+	})
+	if pathfinder != null and pathfinder.has_method("mark_dynamic_circle"):
+		for cf in _campfires.values():
+			pathfinder.mark_dynamic_circle(cf.get("pos_xz", Vector2.ZERO), 0.92)
+
+# ==============================================================================
+# 3. POPULATE CONCEPT C LANDMARKS, SYNDICATE CAMP, ANCIENT SHRINE & MID-TIER CONTENT
+# ==============================================================================
+func _populate_zone_content() -> void:
+	_spawn_r4_gates_and_cairns()
+	_spawn_r4_syndicate_research_camp()
+	_spawn_r4_ancient_shrine_terrace()
+	_spawn_r4_story_characters()
+	_spawn_r4_highland_trees_and_cliffs()
+	_spawn_r4_harvest_nodes()
+	_spawn_r4_mining_outcrops()
+	_spawn_r4_crystal_spring_fishing_spots()
+	_spawn_r4_tall_grass_meadows()
+	_spawn_r4_wildlife()
+	_upgrade_world_prop_grounding_and_cleanup()
+	_cache_occluders_and_lamps()
+	_build_zone_pathfinder()
+
+func _spawn_r4_prop_sprite(parent: Node3D, node_name: String, tex_path: String, pos_xz: Vector2, world_h: float, flip_h: bool = false, add_col_r: float = 0.0, y_sink: float = -0.05) -> Node3D:
+	var tex := GameState.load_crisp_tex(tex_path)
+	if tex == null:
+		return null
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.set_meta("prop_tex_path", tex_path)
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var sp := Sprite3D.new()
+	sp.name = "Sprite"
+	sp.texture = tex
+	sp.centered = false
+	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
+	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
+	sp.flip_h = flip_h
+	sp.position = Vector3(0.0, y_sink, 0.0)
+	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	sp.shaded = true
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.38
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	sp.modulate = Color(1.0, 0.97, 0.92, 1.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(sp)
+
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if ao_tex != null:
+		var aspect := float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+		var ww := world_h * aspect
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(clampf(ww * 0.92, 0.95, 5.8), clampf(ww * 0.46, 0.55, 3.2))
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = ao_tex
+		smat.albedo_color = Color(0.10, 0.09, 0.07, 0.76)
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = smat
+		ao.position = Vector3(0.0, 0.024, 0.04)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(ao)
+
+	if add_col_r > 0.05:
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 2
+		sb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = add_col_r
+		cyl.height = 2.2
+		cs.shape = cyl
+		cs.position = Vector3(0.0, 1.1, 0.0)
+		sb.add_child(cs)
+		holder.add_child(sb)
+	return holder
+
+func _spawn_r4_gates_and_cairns() -> void:
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	# 1. South Carved-Rock Archway Gate <-> Route 1: Whispering Timberland!
+	var south_gate_xz := Vector2(0.0, 41.4)
+	_spawn_zone_gatehouse_arch(props_root, "R4SouthGatehouse", south_gate_xz, 9.6)
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "r4_south_gate_arch",
+		"label": "Pass Through South Gate -> Whispering Timberland",
+		"pos_xz": south_gate_xz,
+		"walk_xz": Vector2(0.0, 40.0),
+		"ring_xz": south_gate_xz,
+		"click_radius": 3.4,
+		"target_zone": "route1_timberland",
+		"spawn_pos": Vector3(0.0, 0.0, -37.2),
+		"facing": "south",
+	})
+	var south_sign_xz := Vector2(3.8, 37.6)
+	_spawn_r4_prop_sprite(props_root, "R4SouthSignpost", "res://assets/sprites/prop-signpost.png", south_sign_xz, 2.05, false, 0.35)
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "r4_south_gate_sign",
+		"label": "Travel South -> Whispering Timberland",
+		"pos_xz": south_sign_xz,
+		"walk_xz": Vector2(2.0, 38.0),
+		"ring_xz": south_sign_xz,
+		"click_radius": 2.0,
+		"target_zone": "route1_timberland",
+		"spawn_pos": Vector3(0.0, 0.0, -37.2),
+		"facing": "south",
+	})
+	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_South", Vector2(-3.6, 36.2))
+
+	# 2. North Deep Highlands Carved-Rock Archway (Ready for Chapter 2 / Region 2!)
+	var north_gate_xz := Vector2(0.0, -40.8)
+	_spawn_zone_gatehouse_arch(props_root, "R4NorthGatehouse", north_gate_xz, 9.6)
+	var north_sign_xz := Vector2(3.8, -37.2)
+	_spawn_r4_prop_sprite(props_root, "R4NorthSignpost", "res://assets/sprites/prop-signpost.png", north_sign_xz, 2.05, true, 0.35)
+	for g_pair in [
+		["r4_north_pass_arch", north_gate_xz, Vector2(0.0, -39.4), 3.4],
+		["r4_north_pass_sign", north_sign_xz, Vector2(2.0, -37.0), 2.0],
+	]:
+		player.interactables.append({
+			"kind": "route_sign",
+			"id": str(g_pair[0]),
+			"label": "Northern Highlands Gate -> Deep Highlands",
+			"pos_xz": g_pair[1],
+			"walk_xz": g_pair[2],
+			"ring_xz": g_pair[1],
+			"click_radius": float(g_pair[3]),
+			"sign_title": "Deep Highlands Pass",
+			"sign_lines": [
+				"NORTH: Deep Highlands Ridge & Northern Spire (Commander Vex's scouts fled this way — next chapter!)",
+				"WEST: Ancient Highland Ley-Shrine  •  EAST: Crystal Springs Camp  •  SOUTH: Whispering Timberland",
+			],
+		})
+	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_North", Vector2(-3.6, -35.8))
+
+	# 3. Concept C Iconic Mossy Highland Wayfarer Stone Cairns lining the trails, bridges & Shrine approach!
+	var cairn_specs: Array = [
+		[Vector2(-3.8, 22.5),  1.42, false],
+		[Vector2(4.2,  19.2),  1.28, true],
+		[Vector2(-12.2, 2.8),  1.48, false],
+		[Vector2(-14.6, -8.2), 1.56, true],
+		[Vector2(-23.2, -9.8), 1.44, false],
+		[Vector2(4.0,  -15.8), 1.38, true],
+		[Vector2(13.8,  10.2), 1.32, false],
+	]
+	for ci in range(cairn_specs.size()):
+		var cs: Array = cairn_specs[ci]
+		_spawn_r4_prop_sprite(props_root, "R4WayfarerCairn_%02d" % ci, "res://assets/sprites/prop-stone-cairn.png", cs[0], float(cs[1]), bool(cs[2]), 0.45, -0.06)
+
+	# Trail lanterns framing the Lower Bridge & Upper Bridge plazas
+	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_Fork", Vector2(3.6, 17.5), true)
+	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_Shrine", Vector2(-13.2, -12.6), false)
+
+func _spawn_r4_syndicate_research_camp() -> void:
+	# Concept C East Cliff Terrace — Dark Charcoal Syndicate Research Camp!
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	# 1. Two Cookable Campfires warming the Syndicate Research Camp clearing!
+	_spawn_campfire_instance("r4_syndicate_fire_a", Vector2(19.8, 4.4), "pine_logs", true)
+	_spawn_campfire_instance("r4_syndicate_fire_b", Vector2(24.6, 2.8), "pine_logs", true)
+
+	# 2. Three Dark Charcoal Syndicate Field Tents framing the upper ridge of the camp!
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_North", "res://assets/sprites/prop-syndicate-tent.png", Vector2(19.2, -0.2), 3.75, false, 1.55, -0.10)
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_East",  "res://assets/sprites/prop-syndicate-tent.png", Vector2(26.2,  1.2), 3.55, true,  1.50, -0.10)
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_South", "res://assets/sprites/prop-syndicate-tent.png", Vector2(25.4,  8.4), 3.35, true,  1.40, -0.10)
+
+	# 3. Three Fluttering Crimson Syndicate Banners marking their encroachment!
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateBanner_W", "res://assets/sprites/prop-syndicate-banner.png", Vector2(15.2, 1.2), 3.10, false, 0.35, -0.06)
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateBanner_N", "res://assets/sprites/prop-syndicate-banner.png", Vector2(23.2, -0.8), 3.25, true,  0.35, -0.06)
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateBanner_E", "res://assets/sprites/prop-syndicate-banner.png", Vector2(28.2, 5.4), 3.05, false, 0.35, -0.06)
+
+	# 4. Firewood stack beside camp
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(22.2, 9.2), 1.40, false, 0.68, -0.08)
+
+	# 5. Interactive Syndicate Field Research Table & Open Field Ledger (Part 2 Story Hook!)
+	var tbl_holder := _spawn_r4_prop_sprite(props_root, "R4SyndicateResearchTable", "res://assets/sprites/prop-syndicate-table.png", R4_LEDGER_TABLE_XZ, 1.72, false, 0.92, -0.06)
+	if tbl_holder != null:
+		_r4_ledger_ring = _create_quest_objective_ring(tbl_holder, 1.35)
+		_r4_ledger_marker = Sprite3D.new()
+		_r4_ledger_marker.name = "LedgerQuestMarker"
+		_r4_ledger_marker.centered = true
+		_r4_ledger_marker.pixel_size = 0.0096
+		_r4_ledger_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_r4_ledger_marker.shaded = false
+		_r4_ledger_marker.render_priority = 6
+		_r4_ledger_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_r4_ledger_marker.position = Vector3(0.0, 2.55, -0.15)
+		_r4_ledger_marker.visible = false
+		tbl_holder.add_child(_r4_ledger_marker)
+
+	_r4_ledger_inter = {
+		"kind": "highland_ledger",
+		"id": "r4_syndicate_ledger",
+		"label": "Inspect Syndicate Field Ledger",
+		"pos_xz": R4_LEDGER_TABLE_XZ,
+		"walk_xz": R4_LEDGER_TABLE_XZ + Vector2(0.0, 1.65),
+		"ring_xz": R4_LEDGER_TABLE_XZ,
+		"click_radius": 1.85,
+		"is_quest_objective": false,
+	}
+	player.interactables.append(_r4_ledger_inter)
+
+func _spawn_r4_ancient_shrine_terrace() -> void:
+	# Concept C West Bluff Terrace — Ancient Ivy-Draped Highland Ley-Shrine!
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	var sh_holder := _spawn_r4_prop_sprite(props_root, "R4AncientHighlandShrine", "res://assets/sprites/prop-highland-shrine.png", R4_SHRINE_CENTER, 7.6, false, 2.65, -0.14)
+	if sh_holder != null:
+		# Softly pulsing cyan ley-crystal aura glowing from the shrine's steps & pedestal!
+		_r4_shrine_light = OmniLight3D.new()
+		_r4_shrine_light.light_color = Color(0.32, 0.92, 0.96)
+		_r4_shrine_light.light_energy = 1.65
+		_r4_shrine_light.omni_range = 10.5
+		_r4_shrine_light.omni_attenuation = 1.45
+		_r4_shrine_light.position = Vector3(0.0, 2.1, 2.4)
+		sh_holder.add_child(_r4_shrine_light)
+
+		var ped_anchor := Node3D.new()
+		ped_anchor.name = "ShrinePedestalAnchor"
+		ped_anchor.position = Vector3(0.0, 0.0, 3.1)
+		sh_holder.add_child(ped_anchor)
+
+		_r4_shrine_ring = _create_quest_objective_ring(ped_anchor, 1.65)
+		_r4_shrine_marker = Sprite3D.new()
+		_r4_shrine_marker.name = "ShrineQuestMarker"
+		_r4_shrine_marker.centered = true
+		_r4_shrine_marker.pixel_size = 0.0102
+		_r4_shrine_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_r4_shrine_marker.shaded = false
+		_r4_shrine_marker.render_priority = 6
+		_r4_shrine_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_r4_shrine_marker.position = Vector3(0.0, 4.4, -0.15)
+		_r4_shrine_marker.visible = false
+		ped_anchor.add_child(_r4_shrine_marker)
+
+	_r4_shrine_inter = {
+		"kind": "highland_shrine",
+		"id": "r4_ancient_shrine_pedestal",
+		"label": "Examine Ancient Highland Shrine",
+		"pos_xz": R4_SHRINE_PEDESTAL_XZ,
+		"walk_xz": R4_SHRINE_PEDESTAL_XZ + Vector2(0.0, 1.45),
+		"ring_xz": R4_SHRINE_PEDESTAL_XZ,
+		"click_radius": 2.45,
+		"is_quest_objective": false,
+	}
+	player.interactables.append(_r4_shrine_inter)
+
+func _create_quest_objective_ring(parent: Node3D, radius: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = radius * 0.84
+	tor.outer_radius = radius
+	tor.rings = 24
+	tor.ring_segments = 8
+	mi.mesh = tor
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.88, 0.30, 0.88)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.82, 0.22)
+	mat.emission_energy_multiplier = 1.65
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	mi.position = Vector3(0.0, 0.08, 0.0)
+	mi.scale = Vector3(1.0, 0.16, 1.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	parent.add_child(mi)
+	return mi
+
+# ==============================================================================
+# 4. PART 1 STORY (RANGER MINA & SYNDICATE SCOUTS) + PART 2 STORY (LEDGER & SHRINE)
+# ==============================================================================
+func _spawn_r4_story_characters() -> void:
+	var npc_root := get_node_or_null("VillageNPCs")
+	if npc_root == null:
+		npc_root = Node3D.new()
+		npc_root.name = "VillageNPCs"
+		add_child(npc_root)
+
+	# 1. Ranger Mina (present at the East Syndicate Camp during mina_pass_stage == 2!)
+	var mina_tex := GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-camp-mina.png")
+	var mina_walk := GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-camp-mina.png")
+	var m_holder := Node3D.new()
+	m_holder.name = "camp_cook_mina"
+	m_holder.position = Vector3(R4_MINA_AMBUSH_XZ.x, _sample_ground_y(R4_MINA_AMBUSH_XZ.x, R4_MINA_AMBUSH_XZ.y), R4_MINA_AMBUSH_XZ.y)
+	npc_root.add_child(m_holder)
+
+	var msp := Sprite3D.new()
+	if mina_tex != null:
+		msp.texture = mina_tex
+		msp.pixel_size = 2.22 / maxf(1.0, float(mina_tex.get_height()))
+		msp.centered = false
+		msp.offset = Vector2(-float(mina_tex.get_width()) * 0.5, 0.0)
+	msp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	msp.position = Vector3(0.0, -0.04, 0.0)
+	msp.shaded = true
+	msp.double_sided = true
+	msp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	msp.alpha_scissor_threshold = 0.45
+	msp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	msp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	msp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var mcmat := ShaderMaterial.new()
+	mcmat.shader = CrispCharShader
+	mcmat.set_shader_parameter("sprite_tex", mina_tex)
+	mcmat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+	msp.material_override = mcmat
+	m_holder.add_child(msp)
+
+	var mao := MeshInstance3D.new()
+	var mpm := PlaneMesh.new()
+	mpm.size = Vector2(0.95, 0.56)
+	mao.mesh = mpm
+	var msmat := StandardMaterial3D.new()
+	msmat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	msmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	msmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	msmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	msmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mao.material_override = msmat
+	mao.position = Vector3(0.0, 0.025, 0.0)
+	mao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m_holder.add_child(mao)
+
+	_r4_mina_holder = m_holder
+	var mina_inter := {
+		"kind": "npc",
+		"id": "camp_cook_mina",
+		"label": "Talk to Ranger Mina",
+		"pos_xz": R4_MINA_AMBUSH_XZ,
+		"pos_y": m_holder.position.y,
+		"walk_xz": R4_MINA_AMBUSH_XZ + Vector2(0.0, 1.60),
+		"ring_xz": R4_MINA_AMBUSH_XZ,
+		"click_radius": 1.75,
+		"has_4dir": true,
+		"is_npc": true,
+		"npc_data": {
+			"id": "camp_cook_mina",
+			"name": "Ranger Mina",
+			"portrait": "res://assets/sprites/npc_hd2d/npc-camp-mina.png",
+			"lines": ["Watch yourself — those Syndicate scouts are dangerous!"],
+		},
+	}
+	_r4_mina_agent = {
+		"id": "camp_cook_mina",
+		"node": m_holder,
+		"sprite": msp,
+		"mat": mcmat,
+		"home": R4_MINA_AMBUSH_XZ,
+		"height": 2.22,
+		"base_height": 2.22,
+		"base_tint": Color(1.0, 0.96, 0.89, 1.0),
+		"stationary": true,
+		"routine": "",
+		"waypoints": [],
+		"wp_idx": 0,
+		"wait_timer": 0.0,
+		"move_speed": 2.15,
+		"has_4dir": true,
+		"walk_tex": mina_walk,
+		"walk_diag_tex": null,
+		"idle_tex": mina_tex,
+		"interactable": mina_inter,
+		"state": "idle",
+		"timer": 0.0,
+		"target": R4_MINA_AMBUSH_XZ,
+		"walk_phase": 0.0,
+		"dir4": "up",
+		"dir8": "up",
+		"phase": 1.2,
+		"highlight_timer": 0.0,
+	}
+	_npc_agents.append(_r4_mina_agent)
+
+	# 2. Cloaked Syndicate Scouts Vane & Nyx (East Cliff Research Camp!)
+	_r4_scouts.clear()
+	var scout_tex := GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-syndicate-scout.png")
+	if scout_tex != null:
+		var specs := [
+			{"id": "syndicate_scout_vane", "name": "Syndicate Scout Vane", "xz": R4_SCOUT_A_XZ, "flip": false},
+			{"id": "syndicate_scout_nyx",  "name": "Syndicate Scout Nyx",  "xz": R4_SCOUT_B_XZ, "flip": true},
+		]
+		for sc in specs:
+			var sxz: Vector2 = sc["xz"]
+			var sh := Node3D.new()
+			sh.name = str(sc["id"])
+			sh.position = Vector3(sxz.x, _sample_ground_y(sxz.x, sxz.y), sxz.y)
+			npc_root.add_child(sh)
+
+			var ssp := Sprite3D.new()
+			ssp.texture = scout_tex
+			ssp.pixel_size = 2.28 / maxf(1.0, float(scout_tex.get_height()))
+			ssp.centered = false
+			ssp.offset = Vector2(-float(scout_tex.get_width()) * 0.5, 0.0)
+			ssp.flip_h = bool(sc["flip"])
+			ssp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			ssp.position = Vector3(0.0, -0.04, 0.0)
+			ssp.shaded = true
+			ssp.double_sided = true
+			ssp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			ssp.alpha_scissor_threshold = 0.42
+			ssp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			ssp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+			ssp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			sh.add_child(ssp)
+
+			var sao := MeshInstance3D.new()
+			var spm := PlaneMesh.new()
+			spm.size = Vector2(0.95, 0.56)
+			sao.mesh = spm
+			var ssmat := StandardMaterial3D.new()
+			ssmat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+			ssmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			ssmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			ssmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			ssmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			sao.material_override = ssmat
+			sao.position = Vector3(0.0, 0.025, 0.0)
+			sao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sh.add_child(sao)
+
+			var sinter := {
+				"kind": "npc",
+				"id": str(sc["id"]),
+				"label": "Confront %s" % str(sc["name"]),
+				"pos_xz": sxz,
+				"pos_y": sh.position.y,
+				"walk_xz": sxz + Vector2(0.0, 2.3),
+				"ring_xz": sxz,
+				"click_radius": 1.85,
+				"has_4dir": false,
+				"is_npc": true,
+				"npc_data": {
+					"id": str(sc["id"]),
+					"name": str(sc["name"]),
+					"portrait": "res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
+					"lines": ["Stand back — the Verdant Highlands are under Syndicate lockdown!"],
+				},
+			}
+			_r4_scouts.append({
+				"id": str(sc["id"]),
+				"node": sh,
+				"sprite": ssp,
+				"xz": sxz,
+				"inter": sinter,
+			})
+
+	_sync_r4_story_state()
+	if not GameState.state_changed.is_connected(_sync_r4_story_state):
+		GameState.state_changed.connect(_sync_r4_story_state)
+
+func _sync_r4_story_state() -> void:
+	if not is_inside_tree():
+		return
+	var mp := GameState.get_mina_pass_stage()
+	var hs := int(GameState.flags.get("highland_shrine_stage", 0))
+	var ambush_active := (mp == 2)
+
+	# 1. Ranger Mina & Cloaked Syndicate Scouts visibility at the East Camp!
+	if _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+		if ambush_active:
+			_r4_mina_holder.visible = true
+			if str(_r4_mina_agent.get("routine", "")) != "scripted_walk":
+				_r4_mina_holder.position = Vector3(R4_MINA_AMBUSH_XZ.x, _sample_ground_y(R4_MINA_AMBUSH_XZ.x, R4_MINA_AMBUSH_XZ.y), R4_MINA_AMBUSH_XZ.y)
+				_set_npc_walk_frame(_r4_mina_agent, "up", 1)
+			if player != null and not player.interactables.has(_r4_mina_agent["interactable"]):
+				player.interactables.append(_r4_mina_agent["interactable"])
+		else:
+			if str(_r4_mina_agent.get("routine", "")) != "scripted_walk":
+				_r4_mina_holder.visible = false
+			if player != null and player.interactables.has(_r4_mina_agent["interactable"]):
+				player.interactables.erase(_r4_mina_agent["interactable"])
+
+		if _r4_mina_marker == null and ambush_active:
+			var mk_tex := GameState.get_quest_marker_texture("gold_exclaim")
+			if mk_tex != null:
+				_r4_mina_marker = Sprite3D.new()
+				_r4_mina_marker.name = "R4MinaQuestMarker"
+				_r4_mina_marker.texture = mk_tex
+				_r4_mina_marker.centered = true
+				_r4_mina_marker.pixel_size = 0.0096
+				_r4_mina_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				_r4_mina_marker.shaded = false
+				_r4_mina_marker.render_priority = 6
+				_r4_mina_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_r4_mina_marker.position = Vector3(0.0, _r4_mina_marker_base_y, -0.18)
+				_r4_mina_holder.add_child(_r4_mina_marker)
+		if _r4_mina_marker != null and is_instance_valid(_r4_mina_marker):
+			_r4_mina_marker.visible = ambush_active and not _r4_ambush_running
+
+	for sc in _r4_scouts:
+		var hn: Node3D = sc["node"]
+		var ssp: Sprite3D = sc["sprite"]
+		var sinter: Dictionary = sc["inter"]
+		if hn != null and is_instance_valid(hn):
+			if ambush_active:
+				var sxz: Vector2 = sc["xz"]
+				hn.position = Vector3(sxz.x, _sample_ground_y(sxz.x, sxz.y), sxz.y)
+				if ssp != null and is_instance_valid(ssp):
+					ssp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+			hn.visible = ambush_active
+		if player != null:
+			var has_it: bool = player.interactables.has(sinter)
+			if ambush_active and not has_it:
+				player.interactables.append(sinter)
+			elif not ambush_active and has_it:
+				player.interactables.erase(sinter)
+
+	# 2. Part 2 Objective 1: Syndicate Field Ledger glows & shows gold '!' right after defeating the scouts (mp >= 3, hs == 0)!
+	var ledger_active := (mp >= 3 and hs == 0)
+	_r4_ledger_inter["is_quest_objective"] = ledger_active
+	if _r4_ledger_ring != null and is_instance_valid(_r4_ledger_ring):
+		_r4_ledger_ring.visible = ledger_active
+	if _r4_ledger_marker != null and is_instance_valid(_r4_ledger_marker):
+		if ledger_active and _r4_ledger_marker.texture == null:
+			_r4_ledger_marker.texture = GameState.get_quest_marker_texture("gold_exclaim")
+		_r4_ledger_marker.visible = ledger_active
+
+	# 3. Part 2 Objective 2: Ancient Highland Shrine Pedestal glows & shows gold '!' once Aldric sends you back (hs == 2)!
+	var shrine_active := (hs == 2)
+	_r4_shrine_inter["is_quest_objective"] = shrine_active
+	if _r4_shrine_ring != null and is_instance_valid(_r4_shrine_ring):
+		_r4_shrine_ring.visible = shrine_active
+	if _r4_shrine_marker != null and is_instance_valid(_r4_shrine_marker):
+		if shrine_active and _r4_shrine_marker.texture == null:
+			_r4_shrine_marker.texture = GameState.get_quest_marker_texture("gold_exclaim")
+		_r4_shrine_marker.visible = shrine_active
+
+func _trigger_northern_pass_ambush() -> void:
+	if _r4_ambush_running or GameState.get_mina_pass_stage() != 2:
+		return
+	_r4_ambush_running = true
+	if player != null and is_instance_valid(player):
+		player.input_locked = true
+		player.face_toward_xz(R4_SCOUT_A_XZ)
+	if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder) and player != null:
+		_set_npc_idle_facing(_r4_mina_agent, player.global_position.x - _r4_mina_holder.position.x, player.global_position.z - _r4_mina_holder.position.z)
+
+	hud.open_dialogue(
+		"Ranger Mina",
+		[
+			"%s! Thank goodness you made it across the pass — I tracked them straight to this research camp overlooking the turquoise springs!" % GameState.player_name,
+			"Before I could slip back to report, two of them spotted me and knocked my whole team of Wildkin out cold! They're mapping that ancient stone shrine across the upper bridge — please, stop them before they seal the Highlands!"
+		],
+		"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
+		[],
+		func():
+			hud.open_dialogue(
+				"Syndicate Scout Vane",
+				[
+					"Heh — another Sunmeadow rookie chasing the ranger all the way into the Verdant Highlands? Commander Vex ordered this camp sealed until we finish charting that ancient shrine across the springs.",
+					"Your ranger friend's Wildkin couldn't touch us, and yours won't either. Send out your team — let's finish this!"
+				],
+				"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
+				[],
+				func():
+					if player != null and is_instance_valid(player):
+						player.input_locked = false
+					var scout_team := [
+						{"species": "sootpip", "level": 4},
+						{"species": "ringkit", "level": 5},
+					]
+					hud.start_trainer_team_battle("Syndicate Scout Vane", scout_team, 150, func(won: bool):
+						if won:
+							_finish_r4_ambush_victory()
+						else:
+							_r4_ambush_running = false
+							_r4_ambush_prox_cd = 6.0
+							if not _r4_mina_agent.is_empty():
+								_r4_mina_agent["dir4"] = "up"
+								_r4_mina_agent["dir8"] = "up"
+								_set_npc_walk_frame(_r4_mina_agent, "up", 1)
+							hud.show_toast("The Syndicate scouts held the East Camp! Heal up your team of Wildkin and head back when ready.")
+					)
+			)
+	)
+
+func _finish_r4_ambush_victory() -> void:
+	if player != null and is_instance_valid(player):
+		player.input_locked = true
+		player.face_toward_xz(R4_SCOUT_A_XZ)
+	hud.open_dialogue(
+		"Syndicate Scout Vane",
+		[
+			"Tch... this Sunmeadow kid's Wildkin hits way harder than Vex's briefing warned! Grab what you can and pull back across the upper bridge — warn the Deep Highlands watchpost that the Guild found the shrine!"
+		],
+		"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
+		[],
+		func():
+			# Animate both Cloaked Syndicate Scouts sprinting NW toward the Upper Bridge & vanishing north!
+			var rtw := create_tween().set_parallel(true)
+			for sc in _r4_scouts:
+				var hn: Node3D = sc["node"]
+				var ssp: Sprite3D = sc["sprite"]
+				if hn != null and is_instance_valid(hn):
+					rtw.tween_property(hn, "position:x", 8.0, 1.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+					rtw.tween_property(hn, "position:z", -10.5, 1.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				if ssp != null and is_instance_valid(ssp):
+					rtw.tween_property(ssp, "modulate:a", 0.0, 1.10).set_delay(0.45)
+			rtw.chain().tween_callback(func():
+				GameState.flags["mina_pass_stage"] = 3
+				GameState.add_item("herb_tonic", 2)
+				GameState.add_item("aether_prism", 3)
+				GameState.save_game()
+				GameState.state_changed.emit()
+				_sync_r4_story_state()
+				if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder) and player != null:
+					_set_npc_idle_facing(_r4_mina_agent, player.global_position.x - _r4_mina_holder.position.x, player.global_position.z - _r4_mina_holder.position.z)
+					player.face_toward_xz(Vector2(_r4_mina_holder.position.x, _r4_mina_holder.position.z))
+				hud.open_dialogue(
+					"Ranger Mina",
+					[
+						"You sent both of them running clean across the upper bridge, %s! That was incredible — my Wildkin and I owe you big time!" % GameState.player_name,
+						"Take these 2 Herb Tonics and 3 Bond Crystals from my scout satchel. Look — in their hurry, they left an open Field Ledger right on their research table!",
+						"I'll head back south through the gate to patch up my team and brief Huntsman Dain. Check that Syndicate Field Ledger on the table whenever you're ready — Guildmaster Aldric is going to want every detail!"
+					],
+					"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
+					[],
+					func():
+						_r4_ambush_running = false
+						if player != null and is_instance_valid(player):
+							player.input_locked = false
+						hud.show_item_received("herb_tonic", 2, "Syndicate Camp Cleared! Received 2× Herb Tonic, 3× Bond Crystal & +150 Gold!")
+						# Ranger Mina walks smoothly back down the trail toward the South Archway Gate!
+						if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+							_r4_mina_agent["stationary"] = false
+							_r4_mina_agent["routine"] = "scripted_walk"
+							_r4_mina_agent["walk_phase"] = 0.0
+							_r4_mina_agent["scripted_path"] = [
+								Vector2(14.0, 12.2),
+								Vector2(4.0, 18.5),
+								Vector2(0.0, 26.0),
+								Vector2(0.0, 41.0),
+							]
+							_r4_mina_agent["scripted_wp_idx"] = 0
+							_r4_mina_agent["scripted_speed"] = 2.25
+							_r4_mina_agent["scripted_restore_routine"] = ""
+							_r4_mina_agent["scripted_on_done"] = func():
+								if _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+									_r4_mina_holder.visible = false
+				)
+			)
+	)
+
+func _on_interact_highland_ledger() -> void:
+	var mp := GameState.get_mina_pass_stage()
+	var hs := int(GameState.flags.get("highland_shrine_stage", 0))
+	if mp < 3:
+		hud.open_dialogue("Syndicate Field Research Table", [
+			"Cloaked Syndicate scouts are guarding this camp right now — better back up Ranger Mina first!"
+		])
+		return
+	if hs == 0:
+		hud.open_dialogue(
+			"Syndicate Field Ledger",
+			[
+				"An open leather-bound survey ledger lies beside cyan-tinted vials and a brass compass. The latest inked entry is stamped with Commander Vex's ember seal:",
+				"\"Day 4 — Verdant Highlands: The ancient shrine across the steaming turquoise springs is humming at the exact frequency recorded in Sunmeadow Guildhall. Without the missing Resonance Stone, our siphon arrays barely scratch its outer ward.\"",
+				"\"If the village kid still carries that stone north, seal the pass and summon Lieutenant Cael from the Deep Highlands watchpost.\"",
+				"Guildmaster Aldric needs to see these notes right away — head back to the Sunmeadow Guildhall and report what the Syndicate found at the Highland Shrine!"
+			],
+			"",
+			[],
+			func():
+				GameState.flags["highland_shrine_stage"] = 1
+				GameState.save_game()
+				GameState.state_changed.emit()
+				AudioManager.item_received()
+				hud.show_toast("Discovered Syndicate Field Ledger! Return to Guildmaster Aldric in Sunmeadow Guildhall!")
+		)
+	elif hs == 1:
+		hud.open_dialogue("Syndicate Field Ledger", [
+			"The ledger maps the Ancient Shrine across the turquoise springs and names your Mystery Stone as the matching Resonance Key.",
+			"Return to Guildmaster Aldric inside Sunmeadow Guildhall to report what the Syndicate was after!"
+		])
+	else:
+		hud.open_dialogue("Syndicate Field Ledger", [
+			"Vex's scouts fled north in such a hurry they abandoned their survey maps, vials, and field ledger behind.",
+			"Their notes point directly across the upper turquoise bridge toward the Ancient Highland Ley-Shrine."
+		])
+
+func _on_interact_highland_shrine() -> void:
+	var hs := int(GameState.flags.get("highland_shrine_stage", 0))
+	if hs < 2:
+		hud.open_dialogue("Ancient Highland Ley-Shrine", [
+			"An ancient moss-and-ivy-draped stone sanctuary overlooking the steaming turquoise mineral springs. Twin cyan crystals pulse softly beside its weathered steps.",
+			"A shallow circular socket rests atop the central stone pedestal — faint chimes hum beneath the stonework, as if waiting for a matching relic."
+		])
+		return
+	if hs == 2:
+		# Dramatic Mystery Stone Resonance Beat!
+		hud.open_dialogue(
+			"Ancient Highland Ley-Shrine",
+			[
+				"As you step onto the mossy plaza, the Mystery Stone in your pack begins to hum in deep harmony with the twin cyan crystals flanking the steps!",
+				"Light arcs cleanly from the central pedestal as the carved highland runes wake in warm turquoise-gold — revealing an ancient star-map pointing straight north through the Deep Highlands Pass!"
+			],
+			"",
+			[
+				{
+					"label": "Hold the Mystery Stone to the Pedestal",
+					"color": Color(0.16, 0.56, 0.62),
+					"callback": Callable(self, "_activate_highland_shrine_pedestal"),
+				},
+				{
+					"label": "Step Back for Now",
+					"color": Color(0.38, 0.40, 0.46),
+					"callback": func(): pass,
+				},
+			]
+		)
+	else:
+		hud.open_dialogue("Ancient Highland Ley-Shrine", [
+			"The Ancient Highland Ley-Shrine hums peacefully with a steady azure glow, its ward sealed cleanly against Syndicate interference.",
+			"Its awakened runes point north beyond the Deep Highlands Pass — ready for the next leg of your journey."
+		])
+
+func _activate_highland_shrine_pedestal() -> void:
+	AudioManager.capture_success()
+	if _r4_shrine_light != null and is_instance_valid(_r4_shrine_light):
+		var tw := create_tween()
+		tw.tween_property(_r4_shrine_light, "light_energy", 5.8, 0.55)
+		tw.tween_property(_r4_shrine_light, "light_energy", 2.4, 1.10)
+	var ped_y := _sample_ground_y(R4_SHRINE_PEDESTAL_XZ.x, R4_SHRINE_PEDESTAL_XZ.y)
+	for _k in range(18):
+		_spawn_micro_particle(
+			Vector3(R4_SHRINE_PEDESTAL_XZ.x + randf_range(-1.6, 1.6), ped_y + randf_range(0.6, 2.4), R4_SHRINE_PEDESTAL_XZ.y + randf_range(-1.2, 1.2)),
+			Vector3(randf_range(-0.6, 0.6), randf_range(1.4, 2.8), randf_range(-0.6, 0.6)),
+			Color(0.38, 0.96, 1.0, 0.95), 0.22, 1.45, -0.35
+		)
+	GameState.flags["highland_shrine_stage"] = 3
+	GameState.add_item("fine_bond_crystal", 2)
+	GameState.save_game()
+	GameState.state_changed.emit()
+	hud.open_dialogue(
+		"Ancient Highland Ley-Shrine",
+		[
+			"A warm harmonic chime washes across the entire Crystal Springs valley! The pedestal's ancient glyphs settle into a steady azure glow, locking the shrine's ward against Syndicate siphons.",
+			"Two radiant Fine Bond Crystals materialize in the shrine's offering basin — and a faint golden compass beam flickers north toward the Deep Highlands Pass, pointing to where Commander Vex's deeper expedition is headed next!"
+		],
+		"",
+		[],
+		func():
+			hud.show_item_received("fine_bond_crystal", 2, "Highland Shrine Awakened! Received 2× Fine Bond Crystal!")
+	)
+
+# ==============================================================================
+# 5. HIGHLAND FORESTRY, CLIFF PERIMETER, FORAGING, MINING, FISHING, GRASS & WILDLIFE
+# ==============================================================================
+func _spawn_r4_highland_trees_and_cliffs() -> void:
+	_timber_trees.clear()
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+	var stump_tex := GameState.load_crisp_tex("res://assets/sprites/prop-wild-stump.png")
+
+	var tree_specs: Array = [
+		# South Timberland Border Blend (Meadow Birch + Oaks + Highland Pines)
+		["meadow_birch",  Vector2(-9.5, 34.5),   6.8, false],
+		["meadow_birch",  Vector2(9.2,  35.0),   6.9, true],
+		["sunmeadow_oak", Vector2(-18.5, 32.5),  7.6, false],
+		["sunmeadow_oak", Vector2(18.0,  31.5),  7.7, true],
+		["highland_pine", Vector2(-31.0, 32.0),  8.0, false],
+		["highland_pine", Vector2(31.5,  30.5),  8.1, true],
+		["meadow_birch",  Vector2(-10.5, 24.5),  6.7, true],
+		["sunmeadow_oak", Vector2(11.5,  24.0),  7.5, false],
+
+		# Turquoise Crystal Spring Banks (Lush Silver Willows Lv.45 + Oaks!)
+		["silver_willow", Vector2(-28.5, 19.5),  7.5, false],
+		["silver_willow", Vector2(-17.0, 17.5),  7.4, true],
+		["silver_willow", Vector2(-15.5, 5.5),   7.3, false],
+		["silver_willow", Vector2(0.5,   4.8),   7.2, true],
+		["silver_willow", Vector2(15.5, -19.5),  7.5, false],
+		["silver_willow", Vector2(28.5, -24.5),  7.6, true],
+
+		# West Bluff & Shrine Canopy (Highland Pines & Oaks framing the Ancient Shrine!)
+		["sunmeadow_oak", Vector2(-27.8, -8.5),  7.7, false],
+		["highland_pine", Vector2(-29.5, -20.5), 8.2, true],
+		["sunmeadow_oak", Vector2(-12.2, -23.5), 7.6, false],
+		["highland_pine", Vector2(-36.5, -2.5),  8.1, false],
+		["highland_pine", Vector2(-36.2, -29.5), 8.3, true],
+		["sunmeadow_oak", Vector2(-22.5, -32.5), 7.8, false],
+
+		# East Terrace & South-East Highland Woods (Highland Pines & Oaks framing the Syndicate Camp!)
+		["highland_pine", Vector2(32.8,  15.5),  8.2, false],
+		["sunmeadow_oak", Vector2(26.5,  19.5),  7.6, true],
+		["highland_pine", Vector2(35.8,   4.0),  8.3, false],
+		["highland_pine", Vector2(35.2, -10.5),  8.2, true],
+		["sunmeadow_oak", Vector2(23.5, -29.5),  7.7, false],
+
+		# Northern Highlands Approach
+		["highland_pine", Vector2(-10.5, -33.5), 8.3, false],
+		["highland_pine", Vector2(10.8,  -33.0), 8.2, true],
+		["sunmeadow_oak", Vector2(-32.5, -36.5), 7.8, false],
+		["highland_pine", Vector2(32.0,  -35.5), 8.4, true],
+		["meadow_birch",  Vector2(-9.2,  -38.0), 6.8, true],
+		["meadow_birch",  Vector2(9.4,   -38.2), 6.9, false],
+	]
+
+	var t_idx := 0
+	for spec in tree_specs:
+		var sp_id: String = str(spec[0])
+		var pxz: Vector2 = _ensure_r4_off_road(spec[1], 1.6)
+		if not _is_r4_clear_of_roads(pxz.x, pxz.y, 1.3):
+			continue
+		var holder := _spawn_extra_timber_tree(props_root, "R4_Timber_%02d" % t_idx, sp_id, pxz, float(spec[2]), bool(spec[3]))
+		if holder != null:
+			var spr := holder.get_node_or_null("Sprite") as Sprite3D
+			if spr != null:
+				_register_timber_tree_node("r4_tree_%02d" % t_idx, holder, spr, sp_id, stump_tex)
+				t_idx += 1
+
+	# Perimeter Layered Mossy Highland Cliffs (North & South) + Dense Highland Pine Forest Rim (West & East)!
+	var rim_root := Node3D.new()
+	rim_root.name = "PerimeterCliffRidges"
+	add_child(rim_root)
+
+	var ns_configs: Array = [
+		{"is_north": true,  "z_abut": -41.25, "z_base": -40.7},
+		{"is_north": false, "z_abut":  41.85, "z_base":  42.1},
+	]
+	for ncfg in ns_configs:
+		var is_north: bool = bool(ncfg["is_north"])
+		var z_abut: float = float(ncfg["z_abut"])
+		var z_base: float = float(ncfg["z_base"])
+		var xs: Array[float] = [-42.2, -31.8, -21.0, -9.8, 9.8, 21.0, 31.8, 42.2]
+		if not is_north:
+			xs = [-42.8, -32.4, -21.8, -11.0, 11.0, 21.8, 32.4, 42.8]
+		for xi in range(xs.size()):
+			var cx: float = xs[xi]
+			var is_abut: bool = absf(cx) < 12.0
+			var cz: float = z_abut if is_abut else (z_base + (0.45 if (xi % 2 == 0) else -0.35))
+			var seg_h := 6.8 if is_north else 7.4
+			var seg_n := _spawn_cliff_ridge_segment(rim_root, "R4Cliff_%s_%02d" % ["N" if is_north else "S", xi], Vector2(cx, cz), seg_h, (xi % 2 == 1), Color(0.98, 0.98, 0.94, 1.0))
+			if not is_north and seg_n != null:
+				seg_n.position.y += 0.65
+		var back_xs: Array[float] = [-40.0, -27.0, -13.8, 13.8, 27.0, 40.0]
+		var back_z := -46.8 if is_north else 39.8
+		for bx in back_xs:
+			var bn := _spawn_cliff_ridge_segment(rim_root, "R4CliffBack%s_%d" % ["N" if is_north else "S", int(bx + 50.0)], Vector2(bx, back_z), 7.5, (int(bx) % 2 == 0), Color(0.92, 0.95, 0.92, 1.0))
+			if not is_north and bn != null:
+				bn.position.y += 1.65
+
+	var side_rng := RandomNumberGenerator.new()
+	side_rng.seed = 94112
+	var side_tree_texs: Array[String] = [
+		"res://assets/sprites/prop-pine-25d.png",
+		"res://assets/sprites/prop-oak-25d.png",
+		"res://assets/sprites/prop-tree-birch-25d.png",
+	]
+	for side_sign: float in [-1.0, 1.0]:
+		var sname: String = "W" if side_sign < 0.0 else "E"
+		var z_cur := -38.5
+		var si := 0
+		while z_cur <= 38.5:
+			for layer_i in range(2):
+				var sx := side_sign * (44.8 + float(layer_i) * 4.4 + side_rng.randf_range(-1.0, 1.1))
+				var sz := z_cur + side_rng.randf_range(-1.3, 1.3)
+				var t_path := side_tree_texs[(si + layer_i) % side_tree_texs.size()]
+				var t_h := side_rng.randf_range(6.6, 8.4) + float(layer_i) * 0.7
+				var tsp := _spawn_border_mirror_sprite(rim_root, "R4SideWood_%s_%02d_%d" % [sname, si, layer_i], t_path, Vector2(sx, sz), 0.0, t_h, side_rng.randf() < 0.5, Callable(self, "_sample_ground_y"), -0.14)
+				if tsp != null:
+					tsp.modulate = Color(0.84, 0.92, 0.86, 1.0) if layer_i == 0 else Color(0.68, 0.78, 0.74, 1.0)
+			if si % 2 == 0:
+				var bx := side_sign * (43.4 + side_rng.randf_range(-0.6, 0.8))
+				var bz := z_cur + side_rng.randf_range(-1.0, 1.0)
+				_spawn_border_mirror_sprite(rim_root, "R4SideRock_%s_%02d" % [sname, si], "res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(bx, bz), 0.0, side_rng.randf_range(1.8, 2.5), side_sign > 0.0, Callable(self, "_sample_ground_y"), -0.12)
+			z_cur += 4.2
+			si += 1
+
+	# Distant Highland Horizon Backdrop beyond all 4 borders!
+	_spawn_distant_horizon_woods(rim_root, {
+		"seed": 88421,
+		"inner_rect": Rect2(-46.5, -45.5, 93.0, 91.5),
+		"outer_rect": Rect2(-74.0, -72.0, 148.0, 144.0),
+		"clear_x_roads": [Vector2(0.0, 5.4)],
+		"exclude_circles": [],
+		"ground_fn": Callable(self, "_sample_ground_y"),
+	})
+
+func _spawn_r4_harvest_nodes() -> void:
+	_harvest_nodes.clear()
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	var patch_specs: Array = [
+		["silvermint_herb",  Vector2(-12.5, 16.5),  false],
+		["silvermint_herb",  Vector2(4.5,   2.5),   true],
+		["silvermint_herb",  Vector2(-24.0, 8.5),   false],
+		["golden_lavender",  Vector2(-25.5, -4.5),  false],
+		["golden_lavender",  Vector2(-10.5, -24.5), true],
+		["golden_lavender",  Vector2(14.5,  20.5),  false],
+		["glowcap_mushroom", Vector2(-31.0, -14.5), false],
+		["glowcap_mushroom", Vector2(12.5,  -25.5), true],
+		["glowcap_mushroom", Vector2(-6.5,  -30.5), false],
+		["starberry_briar",  Vector2(-28.0, -27.5), false],
+		["starberry_briar",  Vector2(28.5,  -15.5), true],
+		["meadow_mushroom",  Vector2(-6.5,  28.5),  false],
+		["sunberry_bush",    Vector2(8.5,   29.0),  true],
+		["peach_tree",       Vector2(18.5,  25.5),  false],
+	]
+	var h_idx := 0
+	for ps in patch_specs:
+		var sp_id: String = str(ps[0])
+		var is_t := ("tree" in sp_id)
+		var pxz: Vector2 = _ensure_r4_clear_and_visible(ps[1], 1.85 if is_t else 1.35, is_t)
+		if not _is_r4_clear_of_roads(pxz.x, pxz.y, 1.0):
+			continue
+		var spawned := _spawn_harvest_patch(props_root, "R4_Harvest_%02d" % h_idx, sp_id, pxz, bool(ps[2]))
+		if not spawned.is_empty():
+			_register_harvest_node("r4_harvest_%02d" % h_idx, spawned["holder"], spawned["sprite"], spawned["depleted"], sp_id, spawned["glow"])
+			h_idx += 1
+
+func _spawn_r4_mining_outcrops() -> void:
+	_mining_spots.clear()
+	var props_root := get_node_or_null("VillageProps")
+	if props_root == null:
+		return
+
+	var rock_specs: Array = [
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(33.0,  -4.0),  3.8, false, 1.45],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(31.5,  22.0),  3.5, true,  1.35],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(-33.5, -24.0), 3.9, false, 1.50],
+		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(18.5,  -33.5), 3.6, true,  1.40],
+		["res://assets/sprites/prop-boulder.png",          Vector2(-29.5, 2.5),   1.85, false, 0.80],
+		["res://assets/sprites/prop-boulder.png",          Vector2(27.5,  -9.5),  1.75, true,  0.75],
+	]
+	for ri in range(rock_specs.size()):
+		var rs: Array = rock_specs[ri]
+		var rpos: Vector2 = _ensure_r4_off_road(rs[1], 1.75)
+		_spawn_r4_prop_sprite(props_root, "R4_CliffRock_%02d" % ri, str(rs[0]), rpos, float(rs[2]), bool(rs[3]), float(rs[4]))
+
+	var spots: Array[Dictionary] = [
+		{"id": "r4_ore_iron_0",   "pos_xz": Vector2(29.8,  18.5), "ores": [{"species": "iron_vein", "weight": 70}, {"species": "tin_vein", "weight": 30}]},
+		{"id": "r4_ore_iron_1",   "pos_xz": Vector2(31.5,  -7.5), "ores": [{"species": "iron_vein", "weight": 65}, {"species": "silver_vein", "weight": 35}]},
+		{"id": "r4_ore_silver_0", "pos_xz": Vector2(21.5, -31.5), "ores": [{"species": "silver_vein", "weight": 65}, {"species": "iron_vein", "weight": 35}]},
+		{"id": "r4_ore_silver_1", "pos_xz": Vector2(-31.5, -21.5), "ores": [{"species": "silver_vein", "weight": 60}, {"species": "iron_vein", "weight": 40}]},
+		{"id": "r4_ore_mixed_0",  "pos_xz": Vector2(-31.0,  6.5), "ores": [{"species": "iron_vein", "weight": 55}, {"species": "copper_vein", "weight": 25}, {"species": "silver_vein", "weight": 20}]},
+		{"id": "r4_ore_mixed_1",  "pos_xz": Vector2(-17.5, -34.5), "ores": [{"species": "silver_vein", "weight": 55}, {"species": "iron_vein", "weight": 45}]},
+	]
+	for sp_cfg in spots:
+		var safe_ore := _ensure_r4_clear_and_visible(sp_cfg["pos_xz"], 1.45, false)
+		_register_mining_spot(props_root, str(sp_cfg["id"]), safe_ore, sp_cfg["ores"])
+
+func _spawn_r4_crystal_spring_fishing_spots() -> void:
+	_dynamic_fish_spots.clear()
+	var spots_root := Node3D.new()
+	spots_root.name = "DynamicFishingSpots"
+	add_child(spots_root)
+
+	# 4 Shimmering Turquoise Crystal Spring Fishing Spots along the meandering pools!
+	var candidates: Array[Dictionary] = [
+		{"id": "r4_spring_west_pool",   "label": "Turquoise Spring Pool (West)",    "water_xz": Vector2(-17.5, 10.6), "bank_xz": Vector2(-15.5, 15.2)},
+		{"id": "r4_spring_central",     "label": "Turquoise Spring Pool (Central)", "water_xz": Vector2(-0.5,  -2.6), "bank_xz": Vector2(2.2,   2.4)},
+		{"id": "r4_spring_upper_eddy",  "label": "Turquoise Spring Pool (Upper)",   "water_xz": Vector2(15.5, -15.2), "bank_xz": Vector2(17.8, -10.2)},
+		{"id": "r4_spring_shrine_bend", "label": "Turquoise Spring Pool (Shrine)",  "water_xz": Vector2(-2.2,  -1.2), "bank_xz": Vector2(-5.4,  -6.0)},
+	]
+	for i in range(candidates.size()):
+		var c: Dictionary = candidates[i]
+		var wxz: Vector2 = c["water_xz"]
+		var bxz: Vector2 = c["bank_xz"]
+		var spot_root := Node3D.new()
+		spot_root.name = str(c["id"])
+		spot_root.position = Vector3(wxz.x, -0.48, wxz.y)
+		spots_root.add_child(spot_root)
+		var vfx := _create_natural_fishing_spot_vfx(spot_root)
+		var inter := {
+			"kind": "fishing",
+			"id": str(c["id"]),
+			"label": str(c["label"]),
+			"habitat": "river",
+			"pos_xz": wxz,
+			"walk_xz": bxz,
+			"ring_xz": wxz,
+			"click_radius": 2.45,
+			"active": false,
+		}
+		player.interactables.append(inter)
+		_dynamic_fish_spots.append({
+			"id": str(c["id"]),
+			"root": spot_root,
+			"ring1": vfx["ring1"],
+			"ring2": vfx["ring2"],
+			"splash": vfx["splash"],
+			"interactable": inter,
+			"active": false,
+			"time_left": 0.0,
+			"phase_offset": float(i) * 0.39,
+		})
+	var initial_ids := ["r4_spring_west_pool", "r4_spring_central", "r4_spring_upper_eddy"]
+	for sp in _dynamic_fish_spots:
+		_set_fish_spot_active(sp, str(sp["id"]) in initial_ids, randf_range(65.0, 175.0))
+
+func _spawn_r4_tall_grass_meadows() -> void:
+	var tex_lush := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass.png")
+	var tex_gold := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass-gold.png")
+	var tex_flower := GameState.load_crisp_tex("res://assets/sprites/prop-tall-grass-wildflower.png")
+	if tex_lush == null:
+		return
+	var tex_pool: Array[Texture2D] = [
+		tex_lush,
+		tex_gold if tex_gold != null else tex_lush,
+		tex_flower if tex_flower != null else tex_lush,
+	]
+	var root_g := Node3D.new()
+	root_g.name = "WildTallGrassMeadows"
+	add_child(root_g)
+
+	var glades: Array = [
+		[-14.5, 31.0,  9.5, 7.2, 1.3],
+		[14.5,  30.5,  9.8, 7.4, 2.2],
+		[-28.5, 28.5,  8.5, 7.0, 3.1],
+		[28.5,  24.0,  8.2, 7.2, 3.8],
+		[-28.0,  4.0,  8.6, 8.0, 4.7],
+		[-6.5,  -26.0, 8.5, 7.2, 5.4],
+		[14.5,  -27.5, 9.2, 7.2, 6.2],
+		[-29.5, -29.5, 8.4, 7.4, 7.1],
+		[29.5,  -29.5, 8.2, 7.0, 8.0],
+		[7.5,    10.5, 6.2, 5.8, 8.9],
+	]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 44719
+	var idx := 0
+	var step_x := 1.15
+	var step_z := 0.96
+	var row_i := 0
+	var gz := -40.0
+	while gz <= 39.5:
+		var x_off := (step_x * 0.5) if (row_i % 2 == 1) else 0.0
+		var gx := -40.5 + x_off
+		while gx <= 40.5:
+			var jx := gx + rng.randf_range(-0.42, 0.42)
+			var jz := gz + rng.randf_range(-0.35, 0.35)
+			var best_norm := 999.0
+			for gl in glades:
+				var dx := (jx - float(gl[0])) / float(gl[2])
+				var dz := (jz - float(gl[1])) / float(gl[3])
+				var ang := atan2(dz, dx)
+				var sd := float(gl[4])
+				var wave := 1.0 + 0.16 * sin(ang * 3.0 + sd) + 0.10 * cos(ang * 5.0 - sd * 1.3)
+				var nd := sqrt(dx * dx + dz * dz) / wave
+				if nd < best_norm:
+					best_norm = nd
+			if best_norm > 1.0 or (best_norm > 0.82 and rng.randf() > (1.0 - best_norm) / 0.18):
+				gx += step_x; continue
+			if not _is_r4_clear_of_roads(jx, jz, 0.85):
+				gx += step_x; continue
+			var pt_xz := Vector2(jx, jz)
+			if pt_xz.distance_to(Vector2(0.0, 41.4)) < 6.4 or pt_xz.distance_to(Vector2(0.0, -40.8)) < 6.4:
+				gx += step_x; continue
+			var near_node := false
+			for hn in _harvest_nodes.values():
+				if pt_xz.distance_to(hn["pos_xz"]) < 1.25:
+					near_node = true; break
+			if not near_node:
+				for ms in _mining_spots.values():
+					if pt_xz.distance_to(ms["pos_xz"]) < 1.35:
+						near_node = true; break
+			if near_node:
+				gx += step_x; continue
+
+			var gy := _sample_ground_y(jx, jz)
+			var roll := rng.randf()
+			var chosen_tex: Texture2D = tex_pool[0] if roll < 0.54 else (tex_pool[1] if roll < 0.78 else tex_pool[2])
+			var tuft_h := rng.randf_range(0.95, 1.30)
+			var sp := Sprite3D.new()
+			sp.name = "R4TallGrass_%04d" % idx
+			sp.texture = chosen_tex
+			sp.centered = false
+			sp.pixel_size = tuft_h / maxf(1.0, float(chosen_tex.get_height()))
+			sp.offset = Vector2(-float(chosen_tex.get_width()) * 0.5, 0.0)
+			sp.flip_h = rng.randf() < 0.5
+			sp.position = Vector3(jx, gy - 0.05, jz)
+			sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			sp.shaded = true
+			sp.double_sided = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.alpha_scissor_threshold = 0.36
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			sp.modulate = Color(0.96, 1.0, 0.94, 1.0)
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root_g.add_child(sp)
+			_tall_grass_tufts.append({
+				"sprite": sp, "x": jx, "z": jz, "pos_xz": pt_xz, "base_x": jx, "base_y": gy - 0.05,
+				"phase": rng.randf_range(0.0, TAU), "rustle": 0.0,
+			})
+			idx += 1
+			gx += step_x
+		row_i += 1
+		gz += step_z
+
+func _spawn_r4_wildlife() -> void:
+	# Roaming Highland Hunting Wildlife (Rabbits, Deer, Wolves & Boars!)
+	var wildlife_root := Node3D.new()
+	wildlife_root.name = "AmbientWildlife"
+	add_child(wildlife_root)
+	_wildlife_root = wildlife_root
+	var r4_rabbits: Array[Vector2] = [Vector2(-12.5, 29.0), Vector2(14.0, 28.5)]
+	var r4_deer: Array[Vector2] = [Vector2(-28.0, 3.5), Vector2(14.0, -26.5)]
+	var r4_wolves: Array[Vector2] = [Vector2(-26.5, -28.5)]
+	var r4_boars: Array[Vector2] = [Vector2(28.5, 22.5)]
+	_init_route_woodland_fauna(r4_rabbits, r4_deer, [], r4_wolves, r4_boars)
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	var t := Time.get_ticks_msec() * 0.001
+
+	# Soft rising geothermal steam wisps drifting over the turquoise crystal springs!
+	_r4_steam_timer -= delta
+	if _r4_steam_timer <= 0.0:
+		_r4_steam_timer = 0.24
+		var sx := randf_range(-28.0, 28.0)
+		var sz := _r4_spring_z_at(sx) + randf_range(-2.2, 2.2)
+		_spawn_micro_particle(
+			Vector3(sx, -0.35, sz),
+			Vector3(randf_range(-0.18, 0.22), randf_range(0.55, 1.05), randf_range(-0.14, 0.14)),
+			Color(0.84, 0.98, 0.98, 0.34),
+			randf_range(0.45, 0.85),
+			randf_range(1.6, 2.6),
+			-0.08
+		)
+
+	# Gentle pulse on Ancient Highland Shrine's cyan aura & quest markers!
+	if _r4_shrine_light != null and is_instance_valid(_r4_shrine_light):
+		var hs_cur := int(GameState.flags.get("highland_shrine_stage", 0))
+		var base_e := 2.25 if hs_cur >= 3 else 1.55
+		_r4_shrine_light.light_energy = base_e + sin(t * 2.1) * 0.32
+	if _r4_mina_marker != null and is_instance_valid(_r4_mina_marker) and _r4_mina_marker.visible:
+		_r4_mina_marker.position.y = _r4_mina_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
+	if _r4_ledger_marker != null and is_instance_valid(_r4_ledger_marker) and _r4_ledger_marker.visible:
+		_r4_ledger_marker.position.y = 2.55 + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
+	if _r4_shrine_marker != null and is_instance_valid(_r4_shrine_marker) and _r4_shrine_marker.visible:
+		_r4_shrine_marker.position.y = 4.4 + (sin(t * 3.4) * 0.5 + 0.5) * 0.18
+	if _r4_ledger_ring != null and is_instance_valid(_r4_ledger_ring) and _r4_ledger_ring.visible:
+		var ps := 1.0 + sin(t * 4.0) * 0.08
+		_r4_ledger_ring.scale = Vector3(ps, 0.16, ps)
+	if _r4_shrine_ring != null and is_instance_valid(_r4_shrine_ring) and _r4_shrine_ring.visible:
+		var ps2 := 1.0 + sin(t * 3.6) * 0.08
+		_r4_shrine_ring.scale = Vector3(ps2, 0.16, ps2)
+
+	# Auto-trigger Part 1 Ambush cleanly as soon as the player walks up to Ranger Mina at the East Syndicate Camp!
+	if _r4_ambush_prox_cd > 0.0:
+		_r4_ambush_prox_cd = maxf(0.0, _r4_ambush_prox_cd - delta)
+	elif not _r4_ambush_running and GameState.get_mina_pass_stage() == 2 and player != null and is_instance_valid(player) and not player.input_locked and hud != null and not hud._any_modal_open and not hud._battle_active:
+		var p_xz := Vector2(player.global_position.x, player.global_position.z)
+		if p_xz.distance_to(R4_MINA_AMBUSH_XZ) <= 4.2:
+			_trigger_northern_pass_ambush()

@@ -2033,14 +2033,43 @@ func _on_interact(target: Dictionary) -> void:
 				)
 			else:
 				var aldric_post: Array[String] = []
-				if GameState.get_mina_pass_stage() >= 3:
+				var hs_a := GameState.get_highland_shrine_stage()
+				if hs_a >= 3:
 					aldric_post = [
-						"You backed up Ranger Mina and drove Vex's cloaked scouts clean off the Northern Pass?! Outstanding work, %s!" % GameState.player_name,
-						"If Commander Vex ordered the pass sealed while they sweep for ancient stones, that means the relic you carry is far older than anyone in Sunmeadow realized. Keep training %s and sharpening your skills — the road into the Verdant Highlands won't stay quiet for long!" % GameState.SPECIES_DB[GameState.starter_species]["name"],
+						"The Ancient Highland Ley-Shrine answered your Mystery Stone and locked its ward against the Syndicate?! That confirms everything the old Guild surveyors wrote about the harmonic chime beneath the northern pass, %s!" % GameState.player_name,
+						"If its awakened runes point north through the Deep Highlands Pass, then Commander Vex's real destination lies further up the mountain ridge. Keep growing stronger with %s — our next expedition north is going to take everything we've got!" % GameState.SPECIES_DB[GameState.starter_species]["name"],
+					]
+				elif hs_a == 2:
+					aldric_post = [
+						"Head back north into the Verdant Highlands and cross the turquoise mineral springs to the Ancient Ley-Shrine on the western bluff, %s." % GameState.player_name,
+						"Hold your Mystery Stone to the shrine's pedestal and see what it reveals — before Commander Vex's lieutenant reaches it first!",
+					]
+				elif hs_a == 1:
+					hud.open_dialogue(
+						"Guildmaster Aldric",
+						[
+							"Hold everything — you drove Vex's scouts out of their camp in the Verdant Highlands AND recovered their Field Ledger?! Let me see those notes, %s!" % GameState.player_name,
+							"By Solara... \"the ancient shrine across the steaming turquoise springs is humming at the exact frequency recorded in Sunmeadow Guildhall.\" That explains why Vex tore open a rift right here looking for your Mystery Stone!",
+							"Old Guild surveyors once triangulated a faint harmonic chime coming from beneath the northern pass, but nobody ever found its source. If your stone is the matching Resonance Key, we can't let Lieutenant Cael and the Syndicate get to that shrine first!",
+							"Head back north through Whispering Timberland into the Verdant Highlands, cross the timber footbridge over the turquoise springs, and hold your Mystery Stone to the Ancient Shrine's pedestal on the western bluff!",
+						],
+						"res://assets/sprites/portrait-aldric.png",
+						[],
+						func():
+							GameState.flags["highland_shrine_stage"] = 2
+							GameState.save_game()
+							GameState.state_changed.emit()
+							hud.show_toast("New Quest: Secrets of the Highland Shrine! Cross the turquoise springs in the Verdant Highlands!")
+					)
+					return
+				elif GameState.get_mina_pass_stage() >= 3:
+					aldric_post = [
+						"You backed up Ranger Mina and drove Vex's cloaked scouts out of the Verdant Highlands?! Outstanding work, %s!" % GameState.player_name,
+						"Mina sent word that they left an open Field Ledger on their research table at the East Cliff camp — go take a close look at it and bring back whatever you find!",
 					]
 				elif GameState.get_mina_pass_stage() == 2:
 					aldric_post = [
-						"Huntsman Dain already sent Ranger Mina north to scout the Northern Pass? Hurry back up Whispering Timberland and back her up, %s — Syndicate scouts never travel unarmed!" % GameState.player_name,
+						"Huntsman Dain already sent Ranger Mina north through the archway into the Verdant Highlands? Hurry up Whispering Timberland and back her up, %s — Syndicate scouts never travel unarmed!" % GameState.player_name,
 					]
 				elif bool(GameState.flags.get("checked_hunters_camp_r1", false)):
 					aldric_post = [

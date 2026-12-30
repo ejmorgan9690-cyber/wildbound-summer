@@ -71,6 +71,12 @@ func _get_minimap_config() -> Dictionary:
 		],
 		"neighbors": [
 			{
+				"side": "north", "seam": -42.5,
+				"splat_path": "res://assets/textures/route4_splat.png",
+				"world_min": Vector2(-48.0, -48.0), "world_size": Vector2(96.0, 96.0),
+				"offset": Vector2(0.0, -82.6), "is_forest": true,
+			},
+			{
 				"side": "south", "seam": 42.5,
 				"splat_path": "res://assets/textures/sunmeadow_splat.png",
 				"world_min": Vector2(-48.0, -42.0), "world_size": Vector2(96.0, 80.0),
@@ -130,6 +136,12 @@ func _check_zone_gate_transitions() -> void:
 		if not _check_zone_gate_by_target("sunmeadow_village", Vector3(player.global_position.x, player.global_position.y, 39.8)):
 			return
 		_transition_to_zone("sunmeadow_village", Vector3(-0.2, 0.0, -33.2), "south")
+		return
+	# Walk North right through the North Carved-Rock Archway -> Enter Route 4: Verdant Highlands!
+	if player.global_position.z <= -40.2 and absf(player.global_position.x) <= 3.8:
+		if not _check_zone_gate_by_target("route4_verdant_highlands", Vector3(player.global_position.x, player.global_position.y, -38.4)):
+			return
+		_transition_to_zone("route4_verdant_highlands", Vector3(0.0, 0.0, 38.2), "north")
 
 func _load_r1_splat() -> void:
 	if _r1_splat_img != null:
@@ -635,29 +647,35 @@ func _spawn_r1_landmarks_and_gates() -> void:
 	})
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_South", Vector2(-3.6, 36.2))
 
-	# 2. North Trailhead Option B Carved-Rock Archway (EXACT 9.6m tall carved-rock silhouette!) + Signpost + Trail Lantern
+	# 2. North Trailhead Option B Carved-Rock Archway -> Seamless Two-Way Gate to Route 4: Verdant Highlands!
 	var north_gate_xz := Vector2(0.0, -40.8)
 	_spawn_zone_gatehouse_arch(props_root, "R1NorthGatehouse", north_gate_xz, 9.6)
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "r1_north_highlands_arch",
+		"label": "Pass Through North Gate -> Verdant Highlands",
+		"pos_xz": north_gate_xz,
+		"walk_xz": Vector2(0.0, -39.4),
+		"ring_xz": north_gate_xz,
+		"click_radius": 3.4,
+		"target_zone": "route4_verdant_highlands",
+		"spawn_pos": Vector3(0.0, 0.0, 38.2),
+		"facing": "north",
+	})
 	var north_sign_xz := Vector2(3.8, -37.2)
 	_spawn_r1_prop_sprite(props_root, "NorthGateSignpost", "res://assets/sprites/prop-signpost.png", north_sign_xz, 2.05, true, 0.35)
-	for g_pair in [
-		["r1_north_highlands_arch", north_gate_xz, Vector2(0.0, -39.6), 3.4],
-		["r1_north_highlands_sign", north_sign_xz, Vector2(2.0, -37.0), 2.0],
-	]:
-		player.interactables.append({
-			"kind": "route_sign",
-			"id": str(g_pair[0]),
-			"label": "Northern Trailhead -> Verdant Highlands",
-			"pos_xz": g_pair[1],
-			"walk_xz": g_pair[2],
-			"ring_xz": g_pair[1],
-			"click_radius": float(g_pair[3]),
-			"sign_title": "Northern Trailhead • Verdant Highlands",
-			"sign_lines": [
-				"NORTH: Verdant Highlands & Deeppine Ridge (Coming in a future update!)",
-				"SOUTH: Sunmeadow Village  •  WEST: Sunlit Pond & Foraging Glade  •  EAST: Quarry Mining Ridge",
-			],
-		})
+	player.interactables.append({
+		"kind": "zone_gate",
+		"id": "r1_north_highlands_sign",
+		"label": "Travel North -> Verdant Highlands",
+		"pos_xz": north_sign_xz,
+		"walk_xz": Vector2(2.0, -37.0),
+		"ring_xz": north_sign_xz,
+		"click_radius": 2.0,
+		"target_zone": "route4_verdant_highlands",
+		"spawn_pos": Vector3(0.0, 0.0, 38.2),
+		"facing": "north",
+	})
 	_spawn_r1_trail_lantern(props_root, "TrailLamp_North", Vector2(-3.6, -35.8))
 
 	# 3. Traveler's Clearing Landmark (6.8, -2.5): Rest Bench (off-road on NW grass edge!), Trail Lanterns (angled INWARD toward clearing & pier!), Woodpile & Cozy Campfire!
@@ -2189,32 +2207,30 @@ func _set_pass_scouts_active(active: bool) -> void:
 				player.interactables.erase(inter)
 
 func _place_mina_at_northern_pass() -> void:
-	if _mina_agent.is_empty() or _mina_holder == null or not is_instance_valid(_mina_holder):
-		return
-	_mina_agent["routine"] = ""
-	_mina_agent["stationary"] = true
-	_mina_agent["height"] = float(_mina_agent.get("base_height", 2.22))
-	_mina_holder.position = Vector3(R1_PASS_MINA_XZ.x, _sample_ground_y(R1_PASS_MINA_XZ.x, R1_PASS_MINA_XZ.y), R1_PASS_MINA_XZ.y)
-	_mina_agent["dir4"] = "up"
-	_mina_agent["dir8"] = "up"
-	_set_npc_walk_frame(_mina_agent, "up", 1)
-	var sp: Sprite3D = _mina_agent.get("sprite", null)
-	if sp != null and is_instance_valid(sp):
-		sp.position.y = -0.04
-		sp.rotation_degrees.z = 0.0
-	var inter: Dictionary = _mina_agent.get("interactable", {})
-	inter["pos_xz"] = R1_PASS_MINA_XZ
-	inter["pos_y"] = _mina_holder.position.y
-	inter["ring_xz"] = R1_PASS_MINA_XZ
-	inter["walk_xz"] = R1_PASS_MINA_XZ + Vector2(0.0, 1.55)
-	_set_pass_scouts_active(true)
+	# Ranger Mina has now crossed through the North Archway Gate into Route 4: Verdant Highlands!
+	if _mina_holder != null and is_instance_valid(_mina_holder):
+		_mina_holder.visible = false
+	if not _mina_agent.is_empty():
+		_mina_agent["routine"] = ""
+		_mina_agent["stationary"] = true
+		var inter: Dictionary = _mina_agent.get("interactable", {})
+		if player != null and player.interactables.has(inter):
+			player.interactables.erase(inter)
+	_set_pass_scouts_active(false)
 	_sync_mina_quest_marker()
 
 func _sync_northern_pass_ambush_state() -> void:
 	if GameState.get_mina_pass_stage() == 2:
-		_place_mina_at_northern_pass()
+		if str(_mina_agent.get("routine", "")) != "scripted_walk":
+			_place_mina_at_northern_pass()
 	else:
 		_set_pass_scouts_active(false)
+		if _mina_holder != null and is_instance_valid(_mina_holder):
+			_mina_holder.visible = true
+			if not _mina_agent.is_empty() and player != null:
+				var inter: Dictionary = _mina_agent.get("interactable", {})
+				if not player.interactables.has(inter):
+					player.interactables.append(inter)
 	_sync_mina_quest_marker()
 
 func _sync_mina_quest_marker() -> void:
@@ -2257,8 +2273,8 @@ func _trigger_mina_pass_dispatch() -> void:
 	hud.open_dialogue(
 		"Huntsman Dain",
 		[
-			"Glad to hear your team of Wildkin is ready, %s! Ranger Mina — grab your pack and head up the north timber trail ahead of us." % GameState.player_name,
-			"Pin down where those cloaked Syndicate scouts set up their watchpost by the Northern Pass, and hold tight until %s catches up!" % GameState.player_name,
+			"Glad to hear your team of Wildkin is ready, %s! Ranger Mina — grab your pack and head north through the archway into the Verdant Highlands ahead of us." % GameState.player_name,
+			"Find where those cloaked Syndicate scouts set up their camp beyond the pass, and hold tight until %s catches up!" % GameState.player_name,
 		],
 		"res://assets/sprites/npc_hd2d/npc-camp-dain.png",
 		[],
@@ -2266,7 +2282,7 @@ func _trigger_mina_pass_dispatch() -> void:
 			hud.open_dialogue(
 				"Ranger Mina",
 				[
-					"On it, Dain! Don't take too long catching up, %s — I'm heading up toward the Northern Pass right now to keep eyes on them!" % GameState.player_name,
+					"On it, Dain! Don't take too long catching up, %s — I'm heading straight through the North Gate into the Verdant Highlands right now to keep eyes on them!" % GameState.player_name,
 				],
 				"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
 				[],
@@ -2281,13 +2297,14 @@ func _trigger_mina_pass_dispatch() -> void:
 						_mina_agent["stationary"] = false
 						_mina_agent["routine"] = "scripted_walk"
 						_mina_agent["walk_phase"] = 0.0
-						# Clean obstacle-free path out of NE Camp -> pure West onto the main brown dirt road -> all the way North up the trail to R1_PASS_MINA_XZ (ZERO pop/teleport even fully zoomed out!)
+						# Clean obstacle-free path out of NE Camp -> pure West onto the main brown dirt road -> ALL THE WAY north straight THROUGH the North Archway Gate into Verdant Highlands!
 						_mina_agent["scripted_path"] = [
 							Vector2(17.2, -12.2),
 							Vector2(6.5, -12.2),
 							Vector2(4.2, -19.0),
-							Vector2(1.5, -26.5),
-							R1_PASS_MINA_XZ,
+							Vector2(1.5, -27.5),
+							Vector2(0.0, -35.5),
+							Vector2(0.0, -42.2),
 						]
 						_mina_agent["scripted_wp_idx"] = 0
 						_mina_agent["scripted_speed"] = 2.35
@@ -2296,17 +2313,17 @@ func _trigger_mina_pass_dispatch() -> void:
 							_place_mina_at_northern_pass()
 							if player != null and is_instance_valid(player):
 								player.input_locked = false
-						# Release player control cleanly once Mina clears camp onto the north trail while she finishes walking all the way up!
+						# Release player control cleanly once Mina clears camp onto the north trail while she finishes walking straight through the North Archway Gate!
 						get_tree().create_timer(5.2).timeout.connect(func():
 							if is_inside_tree() and not _ambush_running and player != null and is_instance_valid(player):
 								player.input_locked = false
-								hud.show_toast("Ranger Mina headed north! Follow the trail to the Northern Pass clearing whenever you're ready!")
+								hud.show_toast("Ranger Mina crossed north toward the Verdant Highlands! Follow her through the North Archway Gate!")
 						)
 					else:
 						_place_mina_at_northern_pass()
 						if player != null and is_instance_valid(player):
 							player.input_locked = false
-						hud.show_toast("Ranger Mina headed north! Follow the trail to the Northern Pass clearing whenever you're ready!")
+						hud.show_toast("Ranger Mina crossed north toward the Verdant Highlands! Follow her through the North Archway Gate!")
 			)
 	)
 
@@ -2487,12 +2504,5 @@ func _process(delta: float) -> void:
 	if _dain_quest_marker != null and is_instance_valid(_dain_quest_marker) and _dain_quest_marker.visible:
 		_dain_quest_marker.position.y = _dain_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _mina_quest_marker != null and is_instance_valid(_mina_quest_marker):
-		_mina_quest_marker.visible = (GameState.get_mina_quest_marker() != "" and not _ambush_running)
-		if _mina_quest_marker.visible:
-			_mina_quest_marker.position.y = _mina_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
-	if _ambush_prox_cd > 0.0:
-		_ambush_prox_cd = maxf(0.0, _ambush_prox_cd - delta)
-	elif not _ambush_running and GameState.get_mina_pass_stage() == 2 and str(_mina_agent.get("routine", "")) != "scripted_walk" and player != null and is_instance_valid(player) and not player.input_locked and hud != null and not hud._any_modal_open and not hud._battle_active:
-		var p_xz := Vector2(player.global_position.x, player.global_position.z)
-		if p_xz.y <= -29.0 and p_xz.distance_to(R1_PASS_MINA_XZ) <= 3.7:
-			_trigger_northern_pass_ambush()
+		_mina_quest_marker.visible = false
+	# Part 1 Ambush now takes place across the North Gate in Route 4: Verdant Highlands!

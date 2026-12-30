@@ -42,6 +42,7 @@ const ZONE_SCENES: Dictionary = {
 	"route1_timberland": "res://scenes/route1_whispering_timberland.tscn",
 	"route2_willowmist_riverway": "res://scenes/route2_willowmist_riverway.tscn",
 	"route3_amberleaf_foothills": "res://scenes/route3_amberleaf_foothills.tscn",
+	"route4_verdant_highlands": "res://scenes/route4_verdant_highlands.tscn",
 }
 
 const ZONE_LOADING_COPY: Dictionary = {
@@ -60,6 +61,10 @@ const ZONE_LOADING_COPY: Dictionary = {
 	"route3_amberleaf_foothills": {
 		"enter": "Entering Route 3: Amberleaf Foothills...",
 		"prep": "Preparing birch foothills, mining pockets & sunlit trails...",
+	},
+	"route4_verdant_highlands": {
+		"enter": "Entering Route 4: Verdant Highlands...",
+		"prep": "Preparing crystal springs, timber bridges & ancient highland shrine...",
 	},
 }
 
@@ -417,6 +422,7 @@ var flags: Dictionary = {
 	"checked_hunters_camp_r1": false,
 	"mina_pass_stage": 0,
 	"mina_pass_reported_dain": false,
+	"highland_shrine_stage": 0,
 	"caught_first_fish": false,
 	"harvested_first_fruit": false,
 	"seen_prologue_cutscene": false,
@@ -4440,6 +4446,9 @@ func get_mina_pass_stage() -> int:
 		return 1
 	return stg
 
+func get_highland_shrine_stage() -> int:
+	return int(flags.get("highland_shrine_stage", 0))
+
 func get_bram_quest_marker() -> String:
 	if starter_chosen and not bool(flags.get("warned_bram_r1", false)):
 		return "gold_exclaim"
@@ -4924,20 +4933,58 @@ func get_quest_journal_data() -> Dictionary:
 				elif mp_stg == 2:
 					active_list.append({
 						"id": "main_mina_ambush",
-						"title": "Ambush at the Northern Pass",
-						"region": "Whispering Timberland (North)",
+						"title": "Ambush in the Verdant Highlands",
+						"region": "Verdant Highlands (East Camp)",
 						"category": "Main Story",
-						"objective": "Ranger Mina headed north up the timber trail to scout the Syndicate watchpost. Follow her to the Northern Pass clearing and back her up!",
+						"objective": "Ranger Mina crossed through the North Archway Gate into the Verdant Highlands! Follow her north through the pass to the East Cliff Syndicate Camp and back her up!",
 						"giver": "Huntsman Dain",
-						"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "camp_cook_mina", "hint": "Ranger Mina (Northern Pass)"},
+						"track_target": {"zone": "route4_verdant_highlands", "interior": "", "interact_kind": "npc", "interact_id": "camp_cook_mina", "hint": "Ranger Mina (Verdant Highlands)"},
 					})
 				elif mp_stg >= 3:
 					completed_list.append({
-						"title": "Ambush at the Northern Pass",
-						"region": "Whispering Timberland (North)",
+						"title": "Ambush in the Verdant Highlands",
+						"region": "Verdant Highlands",
 						"category": "Main Story",
-						"summary": "Backed up Ranger Mina at the Northern Pass clearing, defeated Syndicate Scout Vane's Wildkin, and drove the cloaked scouts back toward the Highlands.",
+						"summary": "Followed Ranger Mina into the Verdant Highlands, defeated Syndicate Scout Vane's Wildkin at the East Cliff Research Camp, and drove the scouts north across the upper bridge.",
 					})
+					var hs_stg := get_highland_shrine_stage()
+					if hs_stg == 0:
+						active_list.append({
+							"id": "main_highland_ledger",
+							"title": "The Syndicate Field Ledger",
+							"region": "Verdant Highlands (East Camp)",
+							"category": "Main Story",
+							"objective": "Inspect the open Syndicate Field Ledger left behind on the East Cliff research table in the Verdant Highlands.",
+							"giver": "Ranger Mina",
+							"track_target": {"zone": "route4_verdant_highlands", "interior": "", "interact_kind": "highland_ledger", "interact_id": "r4_syndicate_ledger", "hint": "Syndicate Field Ledger"},
+						})
+					elif hs_stg == 1:
+						active_list.append({
+							"id": "main_highland_report",
+							"title": "Report to Guildmaster Aldric",
+							"region": "Sunmeadow Guildhall",
+							"category": "Main Story",
+							"objective": "Return to Guildmaster Aldric inside Sunmeadow Guildhall and share what the Syndicate Field Ledger revealed about the Ancient Highland Shrine.",
+							"giver": "Syndicate Field Ledger",
+							"track_target": {"zone": "sunmeadow_village", "interior": "wayfarer_lab", "interact_kind": "aldric", "interact_id": "aldric", "hint": "Guildmaster Aldric (Guildhall)"},
+						})
+					elif hs_stg == 2:
+						active_list.append({
+							"id": "main_highland_shrine",
+							"title": "Secrets of the Highland Shrine",
+							"region": "Verdant Highlands (West Bluff)",
+							"category": "Main Story",
+							"objective": "Cross the turquoise mineral springs in the Verdant Highlands and hold your Mystery Stone to the Ancient Highland Ley-Shrine pedestal on the western bluff.",
+							"giver": "Guildmaster Aldric",
+							"track_target": {"zone": "route4_verdant_highlands", "interior": "", "interact_kind": "highland_shrine", "interact_id": "r4_ancient_shrine_pedestal", "hint": "Ancient Highland Ley-Shrine"},
+						})
+					elif hs_stg >= 3:
+						completed_list.append({
+							"title": "Secrets of the Highland Shrine",
+							"region": "Verdant Highlands (West Bluff)",
+							"category": "Main Story",
+							"summary": "Resonated your Mystery Stone with the Ancient Highland Ley-Shrine, sealed its ward against Syndicate siphons, and uncovered a golden lead pointing north through the Deep Highlands Pass.",
+						})
 
 	# 2. Skill Unlock Quest — Old Garrick's Hearth (Woodcutting, Willowmist Riverway)
 	var wc_stg := int(flags.get("garrick_wc_stage", 0))
@@ -5268,6 +5315,7 @@ func get_quest_journal_data() -> Dictionary:
 				"route1_timberland": "Whispering Timberland (North)",
 				"route2_willowmist": "Willowmist Riverway (West)",
 				"route3_amberleaf": "Amberleaf Foothills (East)",
+				"route4_verdant_highlands": "Verdant Highlands (Far North)",
 			}
 			active_list.append({
 				"id": "favor_" + str(cid),
@@ -8825,7 +8873,14 @@ func get_active_quest_text() -> String:
 			return "Your team of Wildkin is ready! Speak to Huntsman Dain at the NE Hunters' Camp to send Ranger Mina ahead!"
 		return "Train a Wildkin in your party to Lv. 5 (currently Lv. %d/5), then return to Huntsman Dain at the NE Hunters' Camp!" % get_highest_party_wildkin_level()
 	if mp_q == 2:
-		return "Follow Ranger Mina north to the Northern Pass clearing in Whispering Timberland and back her up against the Syndicate scouts!"
+		return "Follow Ranger Mina through the North Archway Gate into the Verdant Highlands and back her up at the East Syndicate Camp!"
+	var hs_q := get_highland_shrine_stage()
+	if mp_q >= 3 and hs_q == 0:
+		return "Inspect the Syndicate Field Ledger left on the East Camp table in the Verdant Highlands!"
+	if hs_q == 1:
+		return "Report what you read in the Syndicate Field Ledger to Guildmaster Aldric inside Sunmeadow Guildhall!"
+	if hs_q == 2:
+		return "Cross the turquoise springs in the Verdant Highlands and test your Mystery Stone at the Ancient Highland Ley-Shrine!"
 	if not has_any_fishing_rod():
 		if bool(flags.get("found_brass_reel", false)):
 			return "Return the Heirloom Brass Reel to Angler Barnaby at the West Riverbank!"

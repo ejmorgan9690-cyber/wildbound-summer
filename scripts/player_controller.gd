@@ -2958,6 +2958,8 @@ func _norm_quest_zone_id(z: String) -> String:
 			return "route2_willowmist_riverway"
 		"route3", "route3_amberleaf", "route3_amberleaf_foothills":
 			return "route3_amberleaf_foothills"
+		"route4", "route4_highlands", "route4_verdant_highlands":
+			return "route4_verdant_highlands"
 	return z
 
 func _resolve_tracked_quest_target() -> Dictionary:
@@ -3019,14 +3021,18 @@ func _resolve_tracked_quest_target() -> Dictionary:
 
 	if cur_zone == "sunmeadow_village":
 		match t_zone:
-			"route1_timberland":
+			"route1_timberland", "route4_verdant_highlands":
 				return {"xz": Vector2(-0.2, -38.4), "hint": "Head North → Whispering Timberland", "in_scene": false}
 			"route2_willowmist_riverway":
 				return {"xz": Vector2(-46.0, -0.75), "hint": "Head West → Willowmist Riverway", "in_scene": false}
 			"route3_amberleaf_foothills":
 				return {"xz": Vector2(46.2, -0.90), "hint": "Head East → Amberleaf Foothills", "in_scene": false}
 	elif cur_zone == "route1_timberland":
+		if t_zone == "route4_verdant_highlands":
+			return {"xz": Vector2(0.0, -40.8), "hint": "Head North → Verdant Highlands", "in_scene": false}
 		return {"xz": Vector2(0.0, 42.5), "hint": "Head South → Sunmeadow Village", "in_scene": false}
+	elif cur_zone == "route4_verdant_highlands":
+		return {"xz": Vector2(0.0, 41.4), "hint": "Head South → Whispering Timberland", "in_scene": false}
 	elif cur_zone == "route2_willowmist_riverway":
 		return {"xz": Vector2(41.2, 1.8), "hint": "Head East → Sunmeadow Village", "in_scene": false}
 	elif cur_zone == "route3_amberleaf_foothills":
