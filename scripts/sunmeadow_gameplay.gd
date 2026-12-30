@@ -5303,7 +5303,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				GameState.state_changed.emit()
 				var ready_pass := GameState.is_party_ready_for_northern_pass()
 				lines_arr = [
-					"Guildmaster Aldric sent word up from Sunmeadow — and Bram told you we spotted them? Good timing, %s — we saw those cloaked Syndicate scouts cutting past the ridge at dawn. They spooked every deer herd halfway up toward the Northern Pass!" % GameState.player_name,
+					"Guildmaster Aldric sent you? Good timing, %s — we saw those cloaked Syndicate scouts cutting past the ridge at dawn. They spooked every deer herd halfway up toward the Northern Pass!" % GameState.player_name,
 					"Kestrel found a charred Syndicate prism casing dropped along the northern mud track — looks like they're setting up a watchpost right where the road leaves Whispering Timberland.",
 					"Funny thing too... right before they passed through, a tall, quiet silver-bearded traveler walked past the pond asking strange questions about an old unmarked stone. Here — take 3 spare Aether Prisms!",
 					(
