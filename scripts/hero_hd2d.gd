@@ -1100,20 +1100,20 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 			px = 0.04; pz = 0.034; sx = 0.78; sy = 1.00; rz = -1.5; tx = 0.45; tz = 0.45
 		"right":
 			# True hand-drawn side profile (facing RIGHT):
-			# - Full flowing cape hangs BEHIND the hero's back & legs (arm, jacket sleeve & chest stay 100% uncovered!)
-			# - Only the upper shoulder mantle & clasp sit cleanly over the top of his shoulder/collar!
+			# - Full flowing cape sweeps cleanly outward behind back & heels (matching front/back width!)
+			# - Upper shoulder mantle & shell clasp sit right around neck & front collarbone while leaving arm, sleeve & chest 100% uncovered!
 			if _cape_tex_side != null:
 				use_tex = _cape_tex_side
 				flip_u = 0.0
-				px = -0.17; center_y = 0.93; pz = -0.078; sx = 0.80; sy = 0.99; rz = 0.0; tx = -0.95; tz = -0.22
+				px = -0.21; center_y = 0.93; pz = -0.078; sx = 0.96; sy = 1.00; rz = -4.0; tx = -0.95; tz = -0.22
 				show_front_collar = true
 				fc_tex = _cape_tex_side
-				fc_pos = Vector3(px, center_y, 0.022)
-				fc_sx = sx * (1.26 / 0.76)
-				fc_sy = sy * (1.58 / 0.48)
+				fc_pos = Vector3(-0.115, 0.935, 0.022)
+				fc_sx = 0.84 * (1.26 / 0.76)
+				fc_sy = 0.99 * (1.58 / 0.48)
 				fc_flip = 0.0
-				fc_v_back = 0.270
-				fc_v_front = 0.236
+				fc_v_back = 0.274
+				fc_v_front = 0.238
 			else:
 				px = -0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = 6.0; tx = -1.0; tz = -0.20
 		"left":
@@ -1121,15 +1121,15 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 			if _cape_tex_side != null:
 				use_tex = _cape_tex_side
 				flip_u = 1.0
-				px = 0.17; center_y = 0.93; pz = -0.078; sx = 0.80; sy = 0.99; rz = 0.0; tx = 0.95; tz = -0.22
+				px = 0.21; center_y = 0.93; pz = -0.078; sx = 0.96; sy = 1.00; rz = 4.0; tx = 0.95; tz = -0.22
 				show_front_collar = true
 				fc_tex = _cape_tex_side
-				fc_pos = Vector3(px, center_y, 0.022)
-				fc_sx = sx * (1.26 / 0.76)
-				fc_sy = sy * (1.58 / 0.48)
+				fc_pos = Vector3(0.115, 0.935, 0.022)
+				fc_sx = 0.84 * (1.26 / 0.76)
+				fc_sy = 0.99 * (1.58 / 0.48)
 				fc_flip = 1.0
-				fc_v_back = 0.270
-				fc_v_front = 0.236
+				fc_v_back = 0.274
+				fc_v_front = 0.238
 			else:
 				px = 0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = -6.0; tx = 1.0; tz = -0.20
 		"down_right":
