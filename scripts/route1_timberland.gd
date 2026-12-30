@@ -2379,6 +2379,7 @@ func _finish_northern_pass_victory() -> void:
 				GameState.add_item("aether_prism", 3)
 				GameState.save_game()
 				GameState.state_changed.emit()
+				_sync_challenger_and_master_markers()
 				if not _mina_agent.is_empty() and _mina_holder != null and is_instance_valid(_mina_holder) and player != null:
 					_set_npc_idle_facing(_mina_agent, player.global_position.x - _mina_holder.position.x, player.global_position.z - _mina_holder.position.z)
 					player.face_toward_xz(Vector2(_mina_holder.position.x, _mina_holder.position.z))

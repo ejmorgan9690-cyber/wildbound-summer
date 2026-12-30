@@ -3036,6 +3036,20 @@ const TRAINER_CHALLENGER_DB: Dictionary = {
 			{"type": "fish_size", "species_id": "largemouth_bass", "min_weight_lb": 2.8, "title": "Silas's Trophy Pond Bass", "prompt": "Your team's growing tough! Land me a Largemouth Bass of at least 2.8 lb and I'll hand over a rich pouch of Gold and a Bond Shard!", "turnin": "What a lunker! You've earned every coin and this Bond Shard, %s!"},
 		],
 	},
+	"trailwarden_bram": {
+		"id": "trailwarden_bram", "name": "Trailwarden Bram", "zone": "route1_timberland",
+		"portrait": "res://assets/sprites/npc_hd2d/npc-herbalist-bram.png",
+		"base_level": 5, "base_gold": 64,
+		"team": ["ringkit", "cottontuft"],
+		"challenge_lines": [
+			"Word travels fast along the timber road — driving those Syndicate scouts clean off the Northern Pass took real nerve, %s! How about testing your team of Wildkin against my trail partners?" ,
+		],
+		"favors": [
+			{"type": "wildkin", "species_id": "ringkit", "title": "Bram's Timberland Tracker", "prompt": "What a battle, %s! Since those Syndicate scouts spooked the northern bend, I could use a keen-eared Ringkit to help patrol the timber trails. Bond with one and bring it by for Gold and a Bond Shard!", "turnin": "Sharp ears and steady paws — this Ringkit's a natural trailwarden! Take this Gold and Bond Shard, %s, and come back tomorrow once my team's trained up!"},
+			{"type": "item", "item_id": "cooked_roast_rabbit", "qty": 1, "title": "Bram's Trail Supper", "prompt": "Your Wildkin beat us again! Long shifts out on the timber road build up a real appetite — cook me a Campfire Roast Rabbit and I'll pay you in Gold and a Bond Shard.", "turnin": "Warm and savory — beats cold trail jerky any day! Here's your Gold and Bond Shard, %s!"},
+			{"type": "wildkin", "species_id": "twigsprout", "title": "Bram's Woodland Ward", "prompt": "Your team's growing tough, %s! I'm trying to mend the trampled brush along the north ridge — bond with a Twigsprout and bring it here for Gold and a Bond Shard!", "turnin": "A lively Twigsprout — these woods will perk right back up! Take your reward, %s, and come rematch me in a day!"},
+		],
+	},
 	"camp_scout_kestrel": {
 		"id": "camp_scout_kestrel", "name": "Scout Kestrel", "zone": "route1_timberland",
 		"portrait": "res://assets/sprites/npc_hd2d/npc-camp-kestrel.png",
@@ -8456,6 +8470,8 @@ func get_challenger_marker(npc_id: String) -> String:
 	if not TRAINER_CHALLENGER_DB.has(npc_id):
 		return ""
 	if not starter_chosen or party.is_empty():
+		return ""
+	if npc_id == "trailwarden_bram" and get_mina_pass_stage() < 3:
 		return ""
 	var rec := get_challenger_record(npc_id)
 	var fst := str(rec.get("favor_state", "none"))

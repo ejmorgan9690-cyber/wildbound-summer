@@ -5636,9 +5636,29 @@ func _on_player_interact(target: Dictionary) -> void:
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 				return
 
+			# Mid-mission Trailwarden Bram reminders while the Northern Pass sequence is still underway
+			if str(nd["id"]) == "trailwarden_bram" and bool(GameState.flags.get("warned_bram_r1", false)) and GameState.get_mina_pass_stage() < 3:
+				var mp_b := GameState.get_mina_pass_stage()
+				if mp_b == 2:
+					lines_arr = [
+						"Ranger Mina just hurried past heading north toward the Northern Pass, %s! Get up the trail and back her up before those Syndicate scouts corner her!" % GameState.player_name,
+					]
+				elif mp_b == 1:
+					lines_arr = [
+						"Good, you checked in with Huntsman Dain! Train up your team of Wildkin along the glades, then let Dain know when you're ready to send Ranger Mina up toward the Northern Pass." ,
+					]
+				else:
+					lines_arr = [
+						"Follow the dirt trail northeast to the Hunters' Camp and warn Huntsman Dain right away, %s — those dark-cloaked scouts were headed straight for the Northern Pass!" % GameState.player_name,
+					]
+				_prepend_rain_dialogue("trailwarden_bram", lines_arr)
+				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+				return
+
 			# Townsfolk & Route NPC Trainer Challengers -> Favor Quests -> 24h +1-Level Rematches!
 			var cid := str(nd["id"])
-			if GameState.TRAINER_CHALLENGER_DB.has(cid) and GameState.starter_chosen and not GameState.party.is_empty():
+			var bram_locked := (cid == "trailwarden_bram" and GameState.get_mina_pass_stage() < 3)
+			if not bram_locked and GameState.TRAINER_CHALLENGER_DB.has(cid) and GameState.starter_chosen and not GameState.party.is_empty():
 				if _open_challenger_npc_dialogue(cid, nd, portrait_path):
 					return
 
