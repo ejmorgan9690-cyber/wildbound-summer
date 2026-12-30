@@ -5862,6 +5862,8 @@ func load_crisp_tex(res_path: String) -> Texture2D:
 	if tex == null:
 		tex = load_tex(res_path)
 	if tex != null:
+		if not tex.has_meta("src_res_path"):
+			tex.set_meta("src_res_path", res_path)
 		_crisp_tex_cache[res_path] = tex
 	return tex
 

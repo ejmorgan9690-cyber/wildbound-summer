@@ -3591,6 +3591,30 @@ func _on_kael_lab_battle_finished(won: bool) -> void:
 		_animate_kael_exit_guildhall
 	)
 
+func _load_interior_6f_walk_tex(walk_path: String, suffix: String) -> Texture2D:
+	if walk_path.is_empty() or not walk_path.ends_with(".png"):
+		return null
+	var p := walk_path.substr(0, walk_path.length() - 4) + "-" + suffix + "-6f.png"
+	var abs_p := ProjectSettings.globalize_path(p)
+	if not (FileAccess.file_exists(abs_p) or ResourceLoader.exists(p)):
+		return null
+	return GameState.load_crisp_tex(p)
+
+func _set_npc_strip_frame_6f(sp: Sprite3D, stex: Texture2D, frame_idx: int, world_h: float, flip: bool) -> void:
+	if sp == null or stex == null:
+		return
+	var cw := float(stex.get_width()) / 6.0
+	var ch := float(stex.get_height())
+	sp.texture = stex
+	sp.region_enabled = true
+	sp.region_rect = Rect2(float(posmod(frame_idx, 6)) * cw, 0.0, cw, ch)
+	sp.pixel_size = world_h / maxf(1.0, ch)
+	sp.offset = Vector2(-cw * 0.5, 0.0)
+	sp.flip_h = flip
+	var cmat := sp.material_override as ShaderMaterial
+	if cmat != null:
+		cmat.set_shader_parameter("sprite_tex", stex)
+
 func _set_npc_sheet_frame(sp: Sprite3D, wtex: Texture2D, dir4: String, frame_idx: int, world_h: float) -> void:
 	if sp == null or wtex == null:
 		return
@@ -3769,6 +3793,9 @@ func _register_living_interior_npc(npc_key: String, walk_sheet_path: String, sto
 		"node": holder,
 		"sprite": sp,
 		"walk_tex": wtex,
+		"walk_side_6f": _load_interior_6f_walk_tex(walk_sheet_path, "side"),
+		"walk_up_6f": _load_interior_6f_walk_tex(walk_sheet_path, "up"),
+		"walk_down_6f": _load_interior_6f_walk_tex(walk_sheet_path, "down"),
 		"scaled_h": float(holder.get_meta("scaled_h")) if holder.has_meta("scaled_h") else 2.05 * _room_char_scale,
 		"stops": stop_world,
 		"stop_idx": start_idx,
@@ -4107,12 +4134,40 @@ func _update_living_interior_npcs(delta: float, t: float) -> void:
 				else:
 					d4 = "down" if mv.y >= 0.0 else "up"
 				ag["dir4"] = d4
-				ag["walk_phase"] = float(ag["walk_phase"]) + (step / 0.68) * 2.0
-				var frm := int(floor(float(ag["walk_phase"]))) % 4
-				if wtex != null:
-					_set_npc_sheet_frame(sp, wtex, d4, frm, scaled_h)
-					sp.position.y = -0.02 + absf(sin(float(ag["walk_phase"]) * PI * 0.5)) * 0.022
+				var strip6: Texture2D = null
+				var strip6_flip := false
+				if d4 == "right":
+					strip6 = ag.get("walk_side_6f", null)
+					strip6_flip = false
+				elif d4 == "left":
+					strip6 = ag.get("walk_side_6f", null)
+					strip6_flip = true
+				elif d4 == "up":
+					strip6 = ag.get("walk_up_6f", null)
+				elif d4 == "down":
+					strip6 = ag.get("walk_down_6f", null)
+				if strip6 != null:
+					var prev_nf := int(ag.get("_walk_nf", 6))
+					var cwp := float(ag["walk_phase"])
+					if prev_nf != 6 and prev_nf > 0:
+						cwp = fposmod(cwp / float(prev_nf), 1.0) * 6.0
+					ag["_walk_nf"] = 6
+					var nwp := fposmod(cwp + (step / 1.48) * 6.0, 6.0)
+					ag["walk_phase"] = nwp
+					_set_npc_strip_frame_6f(sp, strip6, int(floor(nwp)) % 6, scaled_h, strip6_flip)
+					sp.position.y = -0.02 + absf(sin((nwp / 6.0) * TAU)) * 0.020
+				elif wtex != null:
+					var prev_nf4 := int(ag.get("_walk_nf", 4))
+					var cwp4 := float(ag["walk_phase"])
+					if prev_nf4 != 4 and prev_nf4 > 0:
+						cwp4 = fposmod(cwp4 / float(prev_nf4), 1.0) * 4.0
+					ag["_walk_nf"] = 4
+					var nwp4 := fposmod(cwp4 + (step / 0.68) * 2.0, 4.0)
+					ag["walk_phase"] = nwp4
+					_set_npc_sheet_frame(sp, wtex, d4, int(floor(nwp4)) % 4, scaled_h)
+					sp.position.y = -0.02 + absf(sin(nwp4 * PI * 0.5)) * 0.022
 				else:
+					ag["walk_phase"] = float(ag["walk_phase"]) + (step / 0.68) * 2.0
 					_apply_interior_npc_idle_dir(holder, sp, d4)
 					sp.position.y = -0.02 + absf(sin(float(ag["walk_phase"]) * PI * 0.5)) * 0.032
 

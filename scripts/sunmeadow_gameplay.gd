@@ -7266,7 +7266,40 @@ func _vec_to_dir8(vx: float, vz: float, prev_dir: String = "down", has_diag: boo
 		return "left"
 	return "down_left"
 
+func _load_npc_6f_walk_tex(walk_path: String, suffix: String) -> Texture2D:
+	if walk_path.is_empty() or not walk_path.ends_with(".png"):
+		return null
+	var p := walk_path.substr(0, walk_path.length() - 4) + "-" + suffix + "-6f.png"
+	var abs_p := ProjectSettings.globalize_path(p)
+	if not (FileAccess.file_exists(abs_p) or ResourceLoader.exists(p)):
+		return null
+	return GameState.load_crisp_tex(p)
+
+func _ensure_npc_6f_strips(ag: Dictionary) -> void:
+	if bool(ag.get("_checked_6f", false)):
+		return
+	ag["_checked_6f"] = true
+	var wtex: Texture2D = ag.get("walk_tex", null)
+	if wtex == null:
+		return
+	var wp := str(wtex.get_meta("src_res_path", "")) if wtex.has_meta("src_res_path") else wtex.resource_path
+	if wp.is_empty():
+		return
+	if ag.get("walk_side_6f", null) == null:
+		var s6 := _load_npc_6f_walk_tex(wp, "side")
+		if s6 != null:
+			ag["walk_side_6f"] = s6
+	if ag.get("walk_up_6f", null) == null:
+		var u6 := _load_npc_6f_walk_tex(wp, "up")
+		if u6 != null:
+			ag["walk_up_6f"] = u6
+	if ag.get("walk_down_6f", null) == null:
+		var d6 := _load_npc_6f_walk_tex(wp, "down")
+		if d6 != null:
+			ag["walk_down_6f"] = d6
+
 func _npc_walk_strip_for_dir(ag: Dictionary, dir8: String) -> Dictionary:
+	_ensure_npc_6f_strips(ag)
 	if dir8 in ["right", "down_right", "up_right"]:
 		var s6: Texture2D = ag.get("walk_side_6f", null)
 		if s6 != null:
@@ -7279,6 +7312,10 @@ func _npc_walk_strip_for_dir(ag: Dictionary, dir8: String) -> Dictionary:
 		var u6: Texture2D = ag.get("walk_up_6f", null)
 		if u6 != null:
 			return {"tex": u6, "frames": 6, "flip": false}
+	elif dir8 == "down":
+		var d6: Texture2D = ag.get("walk_down_6f", null)
+		if d6 != null:
+			return {"tex": d6, "frames": 6, "flip": false}
 	return {}
 
 func _set_npc_walk_frame(ag: Dictionary, dir8: String, frame_idx: int, is_moving: bool = false) -> void:
