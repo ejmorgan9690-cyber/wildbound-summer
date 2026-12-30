@@ -3421,16 +3421,16 @@ const ITEMS_DB: Dictionary = {
 	# Miller Pip's Windmill Quest Item
 	"oak_mill_pin": {"name": "Seasoned Oak Mill Pin", "desc": "A sturdy hand-carved oak gear pin shaped by Carpenter Rowan. Fit it into the Sunmeadow Windmill to unjam the millstones!", "price": 0, "sell": 0, "kind": "quest"},
 	# Wayfarer Galen's Tool Belt Upgrades (0 slots by default -> 2 / 3 / 4 / 5 quick-draw slots!)
-	"tool_belt_2": {"name": "2-Slot Leather Tool Belt", "desc": "Unlocks a 2-slot Quick Tool Belt ([1–2] hotkeys & quick-switching). Tools on your belt don't use Bag slots!", "price": 2000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 2},
-	"tool_belt_3": {"name": "3-Slot Ranger Tool Belt",  "desc": "Upgrades your Quick Tool Belt to 3 slots ([1–3] hotkeys, drag-and-drop & quick-switching, frees 3 Bag slots!).", "price": 6000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 3},
-	"tool_belt_4": {"name": "4-Slot Hunter Tool Belt",  "desc": "Upgrades your Quick Tool Belt to 4 slots ([1–4] hotkeys, drag-and-drop & quick-switching, frees 4 Bag slots!).", "price": 9000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 4},
-	"tool_belt_5": {"name": "5-Slot Solara Master Belt","desc": "Masterwork 5-slot Quick Tool Belt — carry Rod, Axe, Sickle, Pickaxe & Bow on your belt at once!", "price": 20000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 5},
+	"tool_belt_2": {"name": "2-Slot Leather Tool Belt", "desc": "Unlocks a 2-slot Quick Tool Belt ([1–2] hotkeys & quick-switching). Tools on your belt don't use Bag slots!", "price": 2000, "sell": 800, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 2},
+	"tool_belt_3": {"name": "3-Slot Ranger Tool Belt",  "desc": "Upgrades your Quick Tool Belt to 3 slots ([1–3] hotkeys, drag-and-drop & quick-switching, frees 3 Bag slots!).", "price": 6000, "sell": 2400, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 3},
+	"tool_belt_4": {"name": "4-Slot Hunter Tool Belt",  "desc": "Upgrades your Quick Tool Belt to 4 slots ([1–4] hotkeys, drag-and-drop & quick-switching, frees 4 Bag slots!).", "price": 9000, "sell": 3600, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 4},
+	"tool_belt_5": {"name": "5-Slot Solara Master Belt","desc": "Masterwork 5-slot Quick Tool Belt — carry Rod, Axe, Sickle, Pickaxe & Bow on your belt at once!", "price": 20000, "sell": 8000, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 5},
 	# Wayfarer Galen's Progressive Backpack Upgrades (16 default -> 24 / 36 / 52 / 75 / 110 slots!)
-	"bag_satchel_24":    {"name": "Forager's Leather Satchel",   "desc": "Upgrades your Bag capacity to 24 unique item slots (up from 16). Stackables take 1 slot; Quest & belted tools are free!", "price": 1500,  "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 24},
-	"bag_rucksack_36":   {"name": "Ranger's Stitched Rucksack",  "desc": "Upgrades your Bag capacity to 36 unique item slots. Built for longer valley foraging, fishing & hunting trips.", "price": 4500,  "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 36},
-	"bag_wayfarer_52":   {"name": "Reinforced Wayfarer's Pack",  "desc": "Upgrades your Bag capacity to 52 unique item slots — structured leather compartments for serious multi-skill runs.", "price": 10000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 52},
-	"bag_expedition_75": {"name": "Expedition Master's Pack",    "desc": "Upgrades your Bag capacity to 75 unique item slots — grand adventurer's pack with twin pouches & bronze trim.", "price": 22000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 75},
-	"bag_solara_110":    {"name": "Solara Aether-Weave Pack",    "desc": "Endgame luxury backpack expanding your Bag to 110 unique item slots with celestial Aether-woven capacity!", "price": 45000, "sell": 0, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 110},
+	"bag_satchel_24":    {"name": "Forager's Leather Satchel",   "desc": "Upgrades your Bag capacity to 24 unique item slots (up from 16). Stackables take 1 slot; Quest & belted tools are free!", "price": 1500,  "sell": 600, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 24},
+	"bag_rucksack_36":   {"name": "Ranger's Stitched Rucksack",  "desc": "Upgrades your Bag capacity to 36 unique item slots. Built for longer valley foraging, fishing & hunting trips.", "price": 4500,  "sell": 1800, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 36},
+	"bag_wayfarer_52":   {"name": "Reinforced Wayfarer's Pack",  "desc": "Upgrades your Bag capacity to 52 unique item slots — structured leather compartments for serious multi-skill runs.", "price": 10000, "sell": 4000, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 52},
+	"bag_expedition_75": {"name": "Expedition Master's Pack",    "desc": "Upgrades your Bag capacity to 75 unique item slots — grand adventurer's pack with twin pouches & bronze trim.", "price": 22000, "sell": 8800, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 75},
+	"bag_solara_110":    {"name": "Solara Aether-Weave Pack",    "desc": "Endgame luxury backpack expanding your Bag to 110 unique item slots with celestial Aether-woven capacity!", "price": 45000, "sell": 18000, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 110},
 }
 
 var active_bait_id: String = "none"
@@ -4022,6 +4022,10 @@ func purchase_gear_upgrade(item_id: String) -> Dictionary:
 			return {"ok": false, "msg": "Need %d G (you have %d G)." % [price, gold]}
 		gold -= price
 		var prev_cap := tool_belt_capacity
+		# Return the player's previous outgrown Tool Belt into their Bag so they can sell it back to Wayfarer Galen!
+		var old_belt_map := {2: "tool_belt_2", 3: "tool_belt_3", 4: "tool_belt_4"}
+		if old_belt_map.has(prev_cap):
+			inventory[str(old_belt_map[prev_cap])] = int(inventory.get(str(old_belt_map[prev_cap]), 0)) + 1
 		tool_belt_capacity = target_slots
 		# If this is the player's very first Tool Belt, neatly place their active tool into Slot 1!
 		if prev_cap == 0 and not active_tool_id.is_empty() and int(inventory.get(active_tool_id, 0)) > 0 and bool(can_use_tool(active_tool_id).get("ok", false)):
@@ -4037,6 +4041,11 @@ func purchase_gear_upgrade(item_id: String) -> Dictionary:
 		if gold < price:
 			return {"ok": false, "msg": "Need %d G (you have %d G)." % [price, gold]}
 		gold -= price
+		var prev_bag := bag_capacity
+		# Return the player's previous outgrown Travel Bag into their Bag so they can sell it back to Wayfarer Galen!
+		var old_bag_map := {24: "bag_satchel_24", 36: "bag_rucksack_36", 52: "bag_wayfarer_52", 75: "bag_expedition_75"}
+		if old_bag_map.has(prev_bag):
+			inventory[str(old_bag_map[prev_bag])] = int(inventory.get(str(old_bag_map[prev_bag]), 0)) + 1
 		bag_capacity = target_bag
 		save_game()
 		state_changed.emit()
@@ -8012,8 +8021,30 @@ func take_hunting_loot_item(loot: Dictionary, item_idx: int) -> Dictionary:
 	var nm := str(ITEMS_DB.get(iid, {}).get("name", iid))
 	return {"ok": true, "item_name": nm, "qty": qty, "xp": xp_awarded, "empty": items.is_empty(), "dain_advanced": dain_advanced}
 
+func _hunt_loot_item_priority(entry: Dictionary) -> int:
+	var iid := str(entry.get("id", ""))
+	var qty := maxi(1, int(entry.get("qty", 1)))
+	var meta: Dictionary = ITEMS_DB.get(iid, {})
+	var kind := str(meta.get("kind", ""))
+	var sv := int(meta.get("sell", meta.get("sell_gold", 0)))
+	var score := sv * qty
+	if kind == "book":
+		score += 100000
+	elif kind == "quest" or kind == "key":
+		score += 90000
+	elif bool(meta.get("perfected", false)) or kind == "trophy":
+		score += 5000
+	# If this item already exists in a stackable inventory slot (takes 0 new bag slots!), grab it first!
+	if not bool(meta.get("unique_tool", false)) and kind != "fish" and int(inventory.get(iid, 0)) > 0:
+		score += 500000
+	return score
+
 func collect_hunting_loot_bag(loot: Dictionary) -> Dictionary:
-	var items: Array = loot.get("items", [])
+	var items: Array = loot.get("items", []).duplicate()
+	# Smart Loot All: prioritize already-stacking items (0 extra slots) and highest-value/rare loot first!
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return _hunt_loot_item_priority(a) > _hunt_loot_item_priority(b)
+	)
 	var taken_parts: Array[String] = []
 	var leftover_items: Array = []
 	var first_id := ""
@@ -8046,6 +8077,55 @@ func collect_hunting_loot_bag(loot: Dictionary) -> Dictionary:
 	save_game()
 	state_changed.emit()
 	return {"xp": xp_g, "loot_txt": ", ".join(taken_parts), "prey_name": str(loot.get("prey_name", "Wild Game")), "dain_advanced": dain_advanced, "leftover": leftover_items.size(), "empty": leftover_items.is_empty()}
+
+func drop_inventory_item(item_id: String, qty: int = 1, is_trophy: bool = false, trophy_uid: String = "") -> Dictionary:
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	if meta.is_empty():
+		return {"ok": false, "msg": "Unknown item."}
+	var kind := str(meta.get("kind", ""))
+	if kind in ["quest", "key", "cape"] or bool(meta.get("unique_tool", false)):
+		return {"ok": false, "msg": "Important quest items, capes, and unique tools cannot be dropped."}
+	if kind == "tool" and active_tool_id == item_id and int(inventory.get(item_id, 0)) <= qty:
+		return {"ok": false, "msg": "Unequip that tool first before dropping it."}
+	if kind == "fish":
+		if is_trophy and not trophy_uid.is_empty():
+			for i in range(caught_fish.size() - 1, -1, -1):
+				if str(caught_fish[i].get("uid", "")) == trophy_uid:
+					var nm := str(caught_fish[i].get("name", meta.get("name", item_id)))
+					caught_fish.remove_at(i)
+					_sync_fish_inventory_counts()
+					save_game()
+					state_changed.emit()
+					return {"ok": true, "msg": "Dropped ★ Trophy %s." % nm, "dropped": 1}
+			return {"ok": false, "msg": "Trophy fish not found."}
+		var regs := get_fish_by_species(item_id, false, true)
+		if regs.is_empty():
+			return {"ok": false, "msg": "No regular %s to drop." % str(meta.get("name", item_id))}
+		var to_drop := mini(maxi(1, qty), regs.size())
+		var drop_uids := {}
+		# Drop lightest regular fish first!
+		for di in range(to_drop):
+			drop_uids[str(regs[regs.size() - 1 - di].get("uid", ""))] = true
+		for i in range(caught_fish.size() - 1, -1, -1):
+			if drop_uids.has(str(caught_fish[i].get("uid", ""))):
+				caught_fish.remove_at(i)
+		_sync_fish_inventory_counts()
+		save_game()
+		state_changed.emit()
+		return {"ok": true, "msg": "Dropped %d× %s." % [to_drop, str(meta.get("name", item_id))], "dropped": to_drop}
+	var have := int(inventory.get(item_id, 0))
+	var amt := mini(maxi(1, qty), have)
+	if amt <= 0:
+		return {"ok": false, "msg": "Nothing to drop."}
+	consume_item(item_id, amt)
+	if active_bait_id == item_id and int(inventory.get(item_id, 0)) <= 0:
+		active_bait_id = ""
+	if active_arrow_id == item_id and int(inventory.get(item_id, 0)) <= 0:
+		active_arrow_id = ""
+	_sanitize_tool_belt()
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "msg": "Dropped %d× %s." % [amt, str(meta.get("name", item_id))], "dropped": amt}
 
 func award_hunting_prey_kill(prey_id: String, clean_crit: bool = false) -> Dictionary:
 	var rolled := roll_hunting_prey_loot(prey_id, clean_crit)

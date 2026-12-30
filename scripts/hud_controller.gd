@@ -4327,6 +4327,68 @@ func _populate_pack_item_actions(container: Control, item_id: String, meta: Dict
 					do_eq.call(0)
 			, "Auto-heals at ≤50% HP in battle without using your turn!")
 
+	# Clean Drop Option (protects Quest/Key items, Mastery Capes, Unique Tools, and currently equipped tools!)
+	var can_drop := not (kind in ["quest", "key", "cape"]) and not bool(meta.get("unique_tool", false))
+	if kind == "tool" and GameState.active_tool_id == item_id and int(GameState.inventory.get(item_id, 0)) <= 1:
+		can_drop = false
+	if can_drop:
+		var cur_qty := GameState.get_fish_by_species(item_id, false, true).size() if kind == "fish" else int(GameState.inventory.get(item_id, 0))
+		if cur_qty > 0:
+			var is_val := (kind == "book") or int(meta.get("sell", 0)) >= 50 or bool(meta.get("perfected", false))
+			var drop_id := item_id
+			var drop_nm := str(meta.get("name", item_id))
+			if compact:
+				add_act.call("Drop", Color(0.42, 0.16, 0.14), Color(0.92, 0.48, 0.42), false, func():
+					var res := GameState.drop_inventory_item(drop_id, 1)
+					if bool(res.get("ok", false)):
+						AudioManager.blip()
+						show_toast(str(res["msg"]))
+						_refresh_pack_views_after_action(from_modal)
+					else:
+						show_toast(str(res["msg"]))
+				, "Drop 1× %s from your bag" % drop_nm)
+			else:
+				var drop_row := HBoxContainer.new()
+				drop_row.add_theme_constant_override("separation", 6)
+				container.add_child(drop_row)
+				var d1 := _make_btn("Drop 1" if cur_qty > 1 else "Drop Item", Color(0.40, 0.16, 0.14), Color(0.92, 0.48, 0.42))
+				d1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				d1.custom_minimum_size = Vector2(0, 28)
+				d1.add_theme_font_size_override("font_size", 11)
+				d1.pressed.connect(func():
+					if is_val and d1.text != "Confirm Drop?":
+						d1.text = "Confirm Drop?"
+						AudioManager.blip()
+						return
+					var res := GameState.drop_inventory_item(drop_id, 1)
+					if bool(res.get("ok", false)):
+						AudioManager.blip()
+						show_toast(str(res["msg"]))
+						_refresh_pack_views_after_action(from_modal)
+					else:
+						show_toast(str(res["msg"]))
+				)
+				drop_row.add_child(d1)
+				if cur_qty > 1:
+					var da := _make_btn("Drop All (%d)" % cur_qty, Color(0.48, 0.14, 0.12), Color(0.96, 0.46, 0.40))
+					da.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					da.custom_minimum_size = Vector2(0, 28)
+					da.add_theme_font_size_override("font_size", 11)
+					da.pressed.connect(func():
+						if da.text != "Confirm All?":
+							da.text = "Confirm All?"
+							AudioManager.blip()
+							return
+						var res := GameState.drop_inventory_item(drop_id, cur_qty)
+						if bool(res.get("ok", false)):
+							AudioManager.blip()
+							show_toast(str(res["msg"]))
+							_refresh_pack_views_after_action(from_modal)
+						else:
+							show_toast(str(res["msg"]))
+					)
+					drop_row.add_child(da)
+
 func _make_pack_slot_tile(slot: Dictionary, tile_sz: int, is_selected: bool, on_select: Callable, on_dblclick: Callable) -> PanelContainer:
 	var item_id: String = str(slot["id"])
 	var meta: Dictionary = slot["meta"]
@@ -4547,6 +4609,38 @@ func _populate_pack_inspector(slot: Dictionary) -> void:
 	_pack_inspector_box.add_child(act_v)
 	if not is_trophy:
 		_populate_pack_item_actions(act_v, item_id, meta, true, false)
+	else:
+		var t_uid := str(slot.get("trophy_uid", ""))
+		var t_nm := str(meta.get("name", item_id))
+		var td_btn := _make_btn("Drop Trophy Fish", Color(0.42, 0.16, 0.14), Color(0.94, 0.50, 0.42))
+		td_btn.custom_minimum_size = Vector2(0, 28)
+		td_btn.add_theme_font_size_override("font_size", 11)
+		td_btn.pressed.connect(func():
+			if td_btn.text != "Confirm Drop Trophy?":
+				td_btn.text = "Confirm Drop Trophy?"
+				AudioManager.blip()
+				return
+			var res := GameState.drop_inventory_item(item_id, 1, true, t_uid)
+			if bool(res.get("ok", false)):
+				AudioManager.blip()
+				show_toast(str(res["msg"]))
+				_refresh_pack_views_after_action(true)
+			else:
+				show_toast(str(res["msg"]))
+		)
+		act_v.add_child(td_btn)
+
+func flash_heal_glow() -> void:
+	var ov := ColorRect.new()
+	ov.name = "HealGlowFlash"
+	ov.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ov.color = Color(0.36, 0.96, 0.68, 0.0)
+	add_child(ov)
+	var tw := create_tween()
+	tw.tween_property(ov, "color:a", 0.28, 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ov, "color:a", 0.0, 0.72).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(ov.queue_free)
 
 func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subtab_override: String = "") -> void:
 	if not tab_override.is_empty():
@@ -6772,6 +6866,10 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 	var is_book_shop := ("orin" in low_title or "book" in low_title or "archive" in low_title)
 	var is_gear_shop := ("galen" in low_title or "tool belt" in low_title or "bags" in low_title)
 	var is_hunt_shop := ("dain" in low_title or "hunt" in low_title)
+	var is_guild_shop := ("guild" in low_title or "bond crystal" in low_title)
+	var is_dairy_shop := ("martha" in low_title or "dairy" in low_title)
+	var is_mill_shop := ("pip" in low_title or "mill" in low_title)
+	var is_grocer_shop := ("claire" in low_title or "produce" in low_title)
 	if is_corin_tackle:
 		if not (_shop_active_tab in ["fresh_fish", "rods", "baits", "sell"]):
 			_shop_active_tab = "rods"
@@ -7348,7 +7446,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 						open_shop_modal(shop_title, stock_ids, "sell")
 				)
 				cbh.add_child(cbbtn)
-		elif GameState.caught_fish.size() > 0:
+		elif is_tackle_shop == false and GameState.caught_fish.size() > 0 and is_grocer_shop:
 			var tip_bar := PanelContainer.new()
 			tip_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.16, 0.14, 0.10, 0.92), Color(0.68, 0.56, 0.30), 10, 1))
 			_window_body.add_child(tip_bar)
@@ -7369,28 +7467,64 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			var kind_s := str(meta.get("kind", ""))
 			var is_fish := (kind_s == "fish")
 			var is_rod_tool := (kind_s == "tool" and int(meta.get("min_fishing_level", 0)) > 0)
-			if is_fish and not is_tackle_shop:
-				continue
-			if is_tackle_shop and not (is_fish or kind_s == "bait" or is_rod_tool):
-				continue
-			if is_rod_tool and not is_tackle_shop:
-				continue
-			if is_mining_shop and not (kind_s in ["ore", "gem"] or bool(meta.get("mining_loot", false))):
-				continue
-			if is_timber_shop and kind_s != "log":
-				continue
-			if is_harvest_shop and not (kind_s == "harvest" or bool(meta.get("harvest_produce", false))):
-				continue
-			if is_alchemy_shop and not (kind_s == "potion" or bool(meta.get("alchemy_potion", false))):
-				continue
-			if bool(meta.get("cooked_food", false)) and not is_bakery_shop:
-				continue
-			if is_bakery_shop and not bool(meta.get("cooked_food", false)):
-				continue
-			if is_book_shop and kind_s != "book":
-				continue
-			if not is_book_shop and kind_s == "book":
-				continue
+			var is_axe_tool := (kind_s == "tool" and int(meta.get("min_woodcutting_level", 0)) > 0)
+			var is_pick_tool := (kind_s == "tool" and int(meta.get("min_mining_level", 0)) > 0)
+			var is_sickle_tool := (kind_s == "tool" and int(meta.get("min_harvesting_level", 0)) > 0)
+			var is_bow_tool := (kind_s == "tool" and int(meta.get("min_hunting_level", 0)) > 0)
+			var iid_s: String = str(item_id)
+			var is_hunt_loot: bool = (kind_s in ["pelt", "trophy", "ammo", "trap"] or bool(meta.get("perfected", false)) or iid_s in ["raw_rabbit", "raw_venison", "raw_boar_meat", "raw_wolf_haunch", "raw_bear_steak", "rabbit_pelt", "deer_hide", "boar_hide", "wolf_pelt", "bear_pelt"])
+			var is_dairy_item: bool = (iid_s in ["fresh_milk", "farm_eggs", "farmstead_cream", "aged_cheddar", "fresh_butter"])
+			var is_mill_item: bool = (iid_s in ["golden_wheat", "wheat_flour", "wild_oats", "wildflower_honey", "hearth_spices"])
+			var is_herb_or_forage: bool = (kind_s in ["harvest", "berry"] or bool(meta.get("harvest_produce", false)) or iid_s in ["meadow_mushroom", "silvermint_herb", "golden_lavender", "glowcap_mushroom", "starberry", "crisp_sunapple", "blossom_peach", "sunberries"])
+
+			# Strict Merchant Trade Specialization — EVERY merchant only buys goods matching their actual trade!
+			if is_gear_shop:
+				if kind_s != "gear_upgrade":
+					continue
+			elif is_tackle_shop:
+				if not (is_fish or kind_s == "bait" or is_rod_tool):
+					continue
+			elif is_mining_shop:
+				if not (kind_s in ["ore", "gem"] or bool(meta.get("mining_loot", false)) or is_pick_tool):
+					continue
+			elif is_timber_shop:
+				if not (kind_s == "log" or is_axe_tool):
+					continue
+			elif is_harvest_shop:
+				if not (is_herb_or_forage or is_sickle_tool):
+					continue
+			elif is_alchemy_shop:
+				if not (kind_s == "potion" or bool(meta.get("alchemy_potion", false)) or is_herb_or_forage):
+					continue
+			elif is_bakery_shop:
+				if not (bool(meta.get("cooked_food", false)) or item_id == "burnt_dish"):
+					continue
+			elif is_hunt_shop:
+				if not (is_hunt_loot or is_bow_tool):
+					continue
+				if bool(meta.get("perfected", false)):
+					sv = int(round(float(sv) * 1.15))
+			elif is_firestriker_shop:
+				if not (kind_s in ["log", "firestriker"]):
+					continue
+			elif is_guild_shop:
+				if kind_s != "prism":
+					continue
+			elif is_dairy_shop:
+				if not is_dairy_item:
+					continue
+			elif is_mill_shop:
+				if not is_mill_item:
+					continue
+			elif is_grocer_shop:
+				if not (is_herb_or_forage or kind_s == "ingredient") or is_fish or bool(meta.get("cooked_food", false)):
+					continue
+			elif is_book_shop:
+				if kind_s != "book":
+					continue
+			else:
+				if is_fish or kind_s in ["book", "gear_upgrade", "tool", "prism"] or bool(meta.get("cooked_food", false)):
+					continue
 			if is_fish:
 				var regs := GameState.get_fish_by_species(item_id, false, true)
 				if regs.is_empty():
@@ -7630,18 +7764,34 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			empty_card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.17, 0.13, 0.09, 0.90), Color(0.52, 0.42, 0.24), 10, 1))
 			_window_body.add_child(empty_card)
 			var none_l := Label.new()
-			if is_tackle_shop:
-				none_l.text = "No fish or surplus bait to sell right now — cast a line in Sunmeadow River to reel in your catch!"
+			if is_gear_shop:
+				none_l.text = "No spare tool belts or travel bags to sell right now — if you find or upgrade past an extra belt or pack, Wayfarer Galen buys them here!"
+			elif is_hunt_shop:
+				none_l.text = "No hunting pelts, game meat, bows, arrows, or traps to sell right now — Huntsman Dain pays extra for ★ Perfected Pelts!"
+			elif is_guild_shop:
+				none_l.text = "No spare Bond Crystals to sell back to the Wildbound Guild right now."
+			elif is_dairy_shop:
+				none_l.text = "No spare milk, eggs, cream, butter, or cheese to sell to Barn Keeper Martha right now."
+			elif is_mill_shop:
+				none_l.text = "No grain, flour, oats, honey, or spices to sell to Miller Pip right now."
+			elif is_firestriker_shop:
+				none_l.text = "No surplus logs or firestrikers to sell to Emberkeeper Torin right now."
+			elif is_alchemy_shop:
+				none_l.text = "No brewed potions, elixirs, or wild herbs to sell to Apothecary Vespera right now."
+			elif is_book_shop:
+				none_l.text = "No rare antique books to sell to Keeper Orin right now — hunt wildlife, fell timber, or battle Wildkin to discover lost volumes!"
+			elif is_tackle_shop:
+				none_l.text = "No fish, surplus bait, or spare rods to sell right now — cast a line in Sunmeadow River or Woodland Pond!"
 			elif is_mining_shop:
-				none_l.text = "No mined ores or uncut gems to sell right now — equip a Mining Pickaxe from Tool Belt [4] and mine an ore vein rock!"
+				none_l.text = "No mined ores, gems, or spare pickaxes to sell right now — mine rocky ore veins in the quarry or foothills!"
 			elif is_timber_shop:
-				none_l.text = "No cut timber to sell right now — equip a Woodcutting Axe and chop nearby Birch, Oak, Pine, Willow, Ironbark, Yew, or Aetherwood trees!"
+				none_l.text = "No cut timber or spare axes to sell right now — chop Birch, Oak, Pine, or Willow trees!"
 			elif is_harvest_shop:
-				none_l.text = "No harvested produce to sell right now — equip a Forager's Sickle and harvest nearby berry bushes, fruit trees, mushrooms, or herbs!"
+				none_l.text = "No harvested herbs, fruits, berries, or spare sickles to sell right now!"
 			elif is_bakery_shop:
-				none_l.text = "No cooked dishes to sell right now — light a campfire from Bag -> Timber to cook fish meals & brewed potions!"
+				none_l.text = "No cooked dishes to sell right now — cook meals over a hearth or campfire to sell at Baker Talia's Bakery!"
 			else:
-				none_l.text = "No matching goods to sell here — shake fruit trees or visit Hook & Line Tackle to sell fish!"
+				none_l.text = "No matching produce or raw ingredients to sell here right now — visit each town specialist for fish, timber, pelts, cooked meals, or gear!"
 			none_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			none_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 			none_l.add_theme_color_override("font_color", Color(0.80, 0.76, 0.66))

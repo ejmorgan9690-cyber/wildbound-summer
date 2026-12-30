@@ -2125,14 +2125,7 @@ func _on_interact(target: Dictionary) -> void:
 					"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
 				)
 			else:
-				AudioManager.heal()
-				GameState.heal_party_full()
-				GameState.save_game()
-				hud.open_dialogue(
-					"Healer Mira",
-					["Welcome to Sanctuary Lodge! I have restored your Wildkin party to full health — completely free of charge. Travel safely!"],
-					"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
-				)
+				_play_healer_mira_heal_sequence()
 
 		"shop":
 			var skey := str(target.get("npc_key", ""))
@@ -4742,3 +4735,121 @@ func _update_indoor_maren_stove_fx(delta: float, t: float) -> void:
 				rm.albedo_color = Color(1.0, 0.98, 0.72, 1.0) if (_maren_stove_click_pulse > 0.05 or locked_on) else Color(1.0, 0.90, 0.28, 0.95)
 		if _maren_stove_quest_marker != null and is_instance_valid(_maren_stove_quest_marker):
 			_maren_stove_quest_marker.position.y = _maren_stove_quest_marker_base_y + (sin(t * 3.6) * 0.5 + 0.5) * 0.20
+
+func _play_healer_mira_heal_sequence() -> void:
+	if player != null and is_instance_valid(player):
+		player.input_locked = true
+	AudioManager.heal()
+	if hud != null and hud.has_method("flash_heal_glow"):
+		hud.flash_heal_glow()
+
+	var fx_root := Node3D.new()
+	fx_root.name = "HealerMiraHealVFX"
+	add_child(fx_root)
+
+	# Gather luminous anchor points: Player, following Wildkin companion, and Healer Mira!
+	var targets: Array[Vector3] = []
+	if player != null and is_instance_valid(player):
+		targets.append(player.global_position)
+	var follower_n := get_node_or_null("FollowerWildkin") as Node3D
+	if follower_n != null and is_instance_valid(follower_n) and follower_n.visible:
+		targets.append(follower_n.global_position)
+	if _interior_npcs.has("mira"):
+		var mn: Node3D = _interior_npcs["mira"].get("node", null)
+		if mn != null and is_instance_valid(mn):
+			targets.append(mn.global_position)
+	if targets.is_empty():
+		targets.append(Vector3.ZERO)
+
+	var master_tw := create_tween().set_parallel(true)
+	for ti in range(targets.size()):
+		var base_p: Vector3 = targets[ti]
+		# 1. Warm Emerald-Gold Radiant OmniLight3D bloom!
+		var lt := OmniLight3D.new()
+		lt.light_color = Color(0.42, 1.0, 0.72) if ti != 2 else Color(1.0, 0.94, 0.62)
+		lt.light_energy = 0.0
+		lt.omni_range = 4.6
+		lt.omni_attenuation = 1.4
+		lt.position = base_p + Vector3(0.0, 1.15, 0.25)
+		fx_root.add_child(lt)
+		var ltw := create_tween()
+		ltw.tween_property(lt, "light_energy", 4.2, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		ltw.tween_property(lt, "light_energy", 0.0, 0.78).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+		# 2. Twin Rising Luminous Healing Rings around Player & Wildkin!
+		for ri in range(2):
+			var ring := MeshInstance3D.new()
+			var tor := TorusMesh.new()
+			tor.inner_radius = 0.62
+			tor.outer_radius = 0.74
+			tor.rings = 24
+			tor.ring_segments = 8
+			ring.mesh = tor
+			var rmat := StandardMaterial3D.new()
+			rmat.albedo_color = Color(0.46, 1.0, 0.74, 0.92) if ri == 0 else Color(1.0, 0.92, 0.54, 0.88)
+			rmat.emission_enabled = true
+			rmat.emission = Color(0.36, 1.0, 0.68) if ri == 0 else Color(1.0, 0.88, 0.42)
+			rmat.emission_energy_multiplier = 2.8
+			rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			rmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			ring.material_override = rmat
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ring.position = base_p + Vector3(0.0, 0.14, 0.0)
+			ring.scale = Vector3(0.55, 0.20, 0.55)
+			fx_root.add_child(ring)
+			var dly := float(ri) * 0.22
+			master_tw.tween_property(ring, "position:y", base_p.y + 2.25, 0.92).set_delay(dly).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			master_tw.tween_property(ring, "scale", Vector3(1.38, 0.20, 1.38), 0.92).set_delay(dly).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			master_tw.tween_property(rmat, "albedo_color:a", 0.0, 0.48).set_delay(dly + 0.44)
+
+		# 3. Floating Sparkling Emerald & Golden Healing Motes!
+		for mi in range(8):
+			var mote := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = randf_range(0.045, 0.085)
+			sm.height = sm.radius * 2.0
+			mote.mesh = sm
+			var mmat := StandardMaterial3D.new()
+			var is_gold := (mi % 2 == 1)
+			mmat.albedo_color = Color(1.0, 0.94, 0.54, 0.96) if is_gold else Color(0.42, 1.0, 0.72, 0.96)
+			mmat.emission_enabled = true
+			mmat.emission = Color(1.0, 0.88, 0.42) if is_gold else Color(0.35, 1.0, 0.66)
+			mmat.emission_energy_multiplier = 3.2
+			mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mote.material_override = mmat
+			mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var ang := float(mi) * (TAU / 8.0) + randf_range(-0.25, 0.25)
+			var rad := randf_range(0.28, 0.78)
+			var sp := base_p + Vector3(cos(ang) * rad, randf_range(0.15, 0.55), sin(ang) * rad)
+			mote.position = sp
+			fx_root.add_child(mote)
+			var mdly := randf_range(0.0, 0.26)
+			var mdur := randf_range(0.75, 1.05)
+			master_tw.tween_property(mote, "position", sp + Vector3(cos(ang) * 0.22, randf_range(1.5, 2.3), sin(ang) * 0.22), mdur).set_delay(mdly).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			master_tw.tween_property(mmat, "albedo_color:a", 0.0, 0.42).set_delay(mdly + mdur * 0.55)
+
+	# Restore full HP right at the luminous peak & clean up before Mira's warm closing words!
+	get_tree().create_timer(0.55).timeout.connect(func():
+		if not is_inside_tree():
+			return
+		GameState.heal_party_full()
+		GameState.save_game()
+		GameState.state_changed.emit()
+		if hud != null:
+			hud.show_toast("✨ Your Wildkin team has been restored to full HP!")
+	)
+	get_tree().create_timer(1.18).timeout.connect(func():
+		if is_instance_valid(fx_root):
+			fx_root.queue_free()
+		if not is_inside_tree():
+			return
+		if player != null and is_instance_valid(player):
+			player.input_locked = false
+		hud.open_dialogue(
+			"Healer Mira",
+			["There — all better! Your Wildkin team is glowing with energy and back at full health. Safe travels out there, %s!" % GameState.player_name],
+			"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
+		)
+	)

@@ -1060,13 +1060,20 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 		if _cape_front_mesh != null:
 			_cape_front_mesh.visible = false
 		return
-	if _state == "Sit" or _is_petting or _is_cooking:
+	if _state == "Sit" or _is_petting:
 		_cape_mesh.visible = false
 		if _cape_front_mesh != null:
 			_cape_front_mesh.visible = false
 		return
 	_cape_mesh.visible = true
 	var target_w := 1.0 if is_moving else 0.0
+	var is_swing_action := (_is_chopping or _is_harvesting or _is_mining or _state == "Chop")
+	var is_bow_action := (_is_bow_aiming or _bow_release_t > 0.0)
+	var is_fish_action := (_is_fishing or _state == "Fish")
+	if is_swing_action and (_chop_frame_idx == 1 or _chop_frame_idx == 2):
+		target_w = 0.85
+	elif _bow_release_t > 0.0:
+		target_w = 0.90
 	_cape_walk_smooth = lerpf(_cape_walk_smooth, target_w, clampf(delta * 8.5, 0.0, 1.0)) if delta > 0.0 else target_w
 	_cape_billow_t += delta * lerpf(2.2, 8.2, _cape_walk_smooth)
 
@@ -1090,61 +1097,130 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 	var fc_v_back := 1.0
 	var fc_v_front := 1.0
 
-	match _dir8:
-		"up":
-			# Full iconic back view: high standing collar hugs base of hair (1.75m), pauldrons cover 100% of BOTH shoulder tops!
-			px = 0.0; center_y = 0.965; pz = 0.044; sx = 0.96; sy = 1.03; rz = 0.0; tx = 0.0; tz = 0.60
-		"up_right":
-			# 3/4 rear-right: centered squarely over BOTH shoulders & neck so ZERO collar or shoulder top pokes out!
-			px = 0.015; center_y = 0.965; pz = 0.042; sx = 0.96; sy = 1.03; rz = 0.0; tx = -0.45; tz = 0.45
-		"up_left":
-			# 3/4 rear-left: exact mirror of up_right!
-			px = -0.015; center_y = 0.965; pz = 0.042; sx = 0.96; sy = 1.03; rz = 0.0; tx = 0.45; tz = 0.45
-		"right":
-			# True open-front hand-drawn side profile (facing RIGHT):
-			# High collar covers neck right up to jawline/hairline; open cutaway leaves arm/chest/front leg uncovered; vertical border sweeps cleanly down back of arm/hip!
-			if _cape_tex_side != null:
-				use_tex = _cape_tex_side
-				flip_u = 0.0
-				px = -0.22; center_y = 0.975; pz = 0.024; sx = 0.90; sy = 1.02; rz = 0.0; tx = -0.95; tz = 0.14
-			else:
-				px = -0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = 6.0; tx = -1.0; tz = -0.20
-		"left":
-			# True open-front hand-drawn side profile (facing LEFT — exact mirror!)
-			if _cape_tex_side != null:
-				use_tex = _cape_tex_side
-				flip_u = 1.0
-				px = 0.22; center_y = 0.975; pz = 0.024; sx = 0.90; sy = 1.02; rz = 0.0; tx = 0.95; tz = 0.14
-			else:
-				px = 0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = -6.0; tx = 1.0; tz = -0.20
-		"down_right":
-			# 3/4 front-right: full cloak behind + front shoulder mantle aligned cleanly under turned chin!
-			px = -0.05; center_y = 0.94; pz = -0.076; sx = 0.88; sy = 1.01; rz = 1.5; tx = -0.35; tz = -0.28
-			if _cape_tex_front_collar != null:
-				show_front_collar = true
-				fc_tex = _cape_tex_front_collar
-				fc_pos = Vector3(0.014, 1.515, 0.036)
-				fc_sx = 0.96
-				fc_sy = 0.97
-		"down_left":
-			# 3/4 front-left: exact mirror of down_right!
-			px = 0.05; center_y = 0.94; pz = -0.076; sx = 0.88; sy = 1.01; rz = -1.5; tx = 0.35; tz = -0.28
-			if _cape_tex_front_collar != null:
-				show_front_collar = true
-				fc_tex = _cape_tex_front_collar
-				fc_pos = Vector3(-0.014, 1.515, 0.036)
-				fc_sx = 0.96
-				fc_sy = 0.97
-				fc_flip = 1.0
-		_:
-			# Facing South (front view): full cloak framing boots from behind + front shoulder mantle & twin clasps!
-			px = 0.0; center_y = 0.94; pz = -0.078; sx = 0.90; sy = 1.01; rz = 0.0; tx = 0.0; tz = -0.32
-			if _cape_tex_front_collar != null:
-				show_front_collar = true
-				fc_tex = _cape_tex_front_collar
-				fc_pos = Vector3(0.0, 1.528, 0.036)
-				fc_sx = 0.98
-				fc_sy = 0.99
+	if _is_cooking:
+		# Kneeling by campfire (Cooking / Firemaking): drape cape cleanly BEHIND kneeling shoulders & back!
+		var face_left_k := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
+		px = 0.22 if face_left_k else -0.22
+		center_y = 0.64
+		pz = -0.072
+		sx = 0.78
+		sy = 0.70
+		rz = -15.0 if face_left_k else 15.0
+		tx = 0.45 if face_left_k else -0.45
+		tz = -0.18
+	elif is_swing_action:
+		# Woodcutting, Mining & Harvesting: use ACTUAL swing direction (_get_swing_dir4) so cape NEVER overlaps raised swinging arms/chest!
+		var sdir_c := _get_swing_dir4()
+		match sdir_c:
+			"up":
+				px = 0.0; center_y = 0.965; pz = 0.042; sx = 0.95; sy = 1.02; rz = 0.0; tx = 0.0; tz = 0.55
+			"down":
+				px = 0.0; center_y = 0.935; pz = -0.078; sx = 0.90; sy = 1.00; rz = 0.0; tx = 0.0; tz = -0.32
+			"right":
+				# 3/4 Front-Right chopping/mining/harvesting stance: full cloak drapes cleanly BEHIND torso & arms!
+				px = -0.10; center_y = 0.935; pz = -0.076; sx = 0.88; sy = 1.00; rz = 4.5; tx = -0.55; tz = -0.25
+			_:
+				# 3/4 Front-Left chopping/mining/harvesting stance: exact mirror behind torso & arms!
+				px = 0.10; center_y = 0.935; pz = -0.076; sx = 0.88; sy = 1.00; rz = -4.5; tx = 0.55; tz = -0.25
+	elif is_bow_action:
+		# Hunting Bow Aim & Release: match exact bow pose orientation so bow arm & draw arm stay 100% unobstructed!
+		var bspec_c := _get_bow_aim_pose_spec()
+		var bpath_c := str(bspec_c.get("path", ""))
+		var bflip_c := bool(bspec_c.get("flip", false))
+		if bpath_c == TEX_BOW_UP or bpath_c == TEX_BOW_UP_RIGHT:
+			px = (-0.015 if bflip_c else 0.015) if bpath_c == TEX_BOW_UP_RIGHT else 0.0
+			center_y = 0.965; pz = 0.042; sx = 0.94; sy = 1.02; rz = 0.0; tx = (0.35 if bflip_c else -0.35); tz = 0.45
+		elif bpath_c == TEX_BOW_DOWN:
+			px = 0.0; center_y = 0.935; pz = -0.078; sx = 0.90; sy = 1.00; rz = 0.0; tx = 0.0; tz = -0.30
+		else:
+			px = 0.09 if bflip_c else -0.09
+			center_y = 0.935; pz = -0.076; sx = 0.88; sy = 1.00; rz = (-4.0 if bflip_c else 4.0); tx = (0.50 if bflip_c else -0.50); tz = -0.25
+	elif is_fish_action:
+		# Fishing Casting Stance: match exact 4-column cast sheet (0=down, 1=down_right, 2=pure side right, 3=up)!
+		var cc_c: Array = _get_fishing_cast_cell()
+		var fcol := int(cc_c[0])
+		var fflip := bool(cc_c[1])
+		match fcol:
+			3:
+				px = 0.0; center_y = 0.965; pz = 0.044; sx = 0.96; sy = 1.03; rz = 0.0; tx = 0.0; tz = 0.55
+			2:
+				if _cape_tex_side != null:
+					use_tex = _cape_tex_side
+					flip_u = 1.0 if fflip else 0.0
+					px = 0.22 if fflip else -0.22
+					center_y = 0.975; pz = 0.024; sx = 0.90; sy = 1.02; rz = 0.0; tx = (0.95 if fflip else -0.95); tz = 0.14
+				else:
+					px = 0.16 if fflip else -0.16; pz = -0.072; sx = 0.78; sy = 1.00
+			1:
+				px = 0.05 if fflip else -0.05; center_y = 0.94; pz = -0.076; sx = 0.88; sy = 1.01; rz = (-1.5 if fflip else 1.5); tx = (0.35 if fflip else -0.35); tz = -0.28
+				if _cape_tex_front_collar != null:
+					show_front_collar = true
+					fc_tex = _cape_tex_front_collar
+					fc_pos = Vector3(-0.014 if fflip else 0.014, 1.515, 0.036)
+					fc_sx = 0.96; fc_sy = 0.97; fc_flip = 1.0 if fflip else 0.0
+			_:
+				px = 0.0; center_y = 0.94; pz = -0.078; sx = 0.90; sy = 1.01; rz = 0.0; tx = 0.0; tz = -0.32
+				if _cape_tex_front_collar != null:
+					show_front_collar = true
+					fc_tex = _cape_tex_front_collar
+					fc_pos = Vector3(0.0, 1.528, 0.036)
+					fc_sx = 0.98; fc_sy = 0.99
+	else:
+		match _dir8:
+			"up":
+				# Full iconic back view: high standing collar hugs base of hair (1.75m), pauldrons cover 100% of BOTH shoulder tops!
+				px = 0.0; center_y = 0.965; pz = 0.044; sx = 0.96; sy = 1.03; rz = 0.0; tx = 0.0; tz = 0.60
+			"up_right":
+				# 3/4 rear-right: centered squarely over BOTH shoulders & neck so ZERO collar or shoulder top pokes out!
+				px = 0.015; center_y = 0.965; pz = 0.042; sx = 0.96; sy = 1.03; rz = 0.0; tx = -0.45; tz = 0.45
+			"up_left":
+				# 3/4 rear-left: exact mirror of up_right!
+				px = -0.015; center_y = 0.965; pz = 0.042; sx = 0.96; sy = 1.03; rz = 0.0; tx = 0.45; tz = 0.45
+			"right":
+				# True open-front hand-drawn side profile (facing RIGHT):
+				# High collar covers neck right up to jawline/hairline; open cutaway leaves arm/chest/front leg uncovered; vertical border sweeps cleanly down back of arm/hip!
+				if _cape_tex_side != null:
+					use_tex = _cape_tex_side
+					flip_u = 0.0
+					px = -0.22; center_y = 0.975; pz = 0.024; sx = 0.90; sy = 1.02; rz = 0.0; tx = -0.95; tz = 0.14
+				else:
+					px = -0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = 6.0; tx = -1.0; tz = -0.20
+			"left":
+				# True open-front hand-drawn side profile (facing LEFT — exact mirror!)
+				if _cape_tex_side != null:
+					use_tex = _cape_tex_side
+					flip_u = 1.0
+					px = 0.22; center_y = 0.975; pz = 0.024; sx = 0.90; sy = 1.02; rz = 0.0; tx = 0.95; tz = 0.14
+				else:
+					px = 0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = -6.0; tx = 1.0; tz = -0.20
+			"down_right":
+				# 3/4 front-right: full cloak behind + front shoulder mantle aligned cleanly under turned chin!
+				px = -0.05; center_y = 0.94; pz = -0.076; sx = 0.88; sy = 1.01; rz = 1.5; tx = -0.35; tz = -0.28
+				if _cape_tex_front_collar != null:
+					show_front_collar = true
+					fc_tex = _cape_tex_front_collar
+					fc_pos = Vector3(0.014, 1.515, 0.036)
+					fc_sx = 0.96
+					fc_sy = 0.97
+			"down_left":
+				# 3/4 front-left: exact mirror of down_right!
+				px = 0.05; center_y = 0.94; pz = -0.076; sx = 0.88; sy = 1.01; rz = -1.5; tx = 0.35; tz = -0.28
+				if _cape_tex_front_collar != null:
+					show_front_collar = true
+					fc_tex = _cape_tex_front_collar
+					fc_pos = Vector3(-0.014, 1.515, 0.036)
+					fc_sx = 0.96
+					fc_sy = 0.97
+					fc_flip = 1.0
+			_:
+				# Facing South (front view): full cloak framing boots from behind + front shoulder mantle & twin clasps!
+				px = 0.0; center_y = 0.94; pz = -0.078; sx = 0.90; sy = 1.01; rz = 0.0; tx = 0.0; tz = -0.32
+				if _cape_tex_front_collar != null:
+					show_front_collar = true
+					fc_tex = _cape_tex_front_collar
+					fc_pos = Vector3(0.0, 1.528, 0.036)
+					fc_sx = 0.98
+					fc_sy = 0.99
 
 	_cape_mesh.position = Vector3(px, center_y, pz)
 	_cape_mesh.scale = Vector3(sx, sy, 1.0)
