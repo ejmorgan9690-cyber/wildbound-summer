@@ -4161,7 +4161,10 @@ func _trigger_pack_item_primary_action(item_id: String, meta: Dictionary, from_m
 		_refresh_pack_views_after_action(from_modal)
 	elif kind == "cape":
 		var cres := GameState.equip_skill_cape(item_id)
-		AudioManager.confirm()
+		if bool(cres.get("ok", false)):
+			AudioManager.confirm()
+		else:
+			AudioManager.blip()
 		show_toast(str(cres.get("msg", "")))
 		_refresh_pack_views_after_action(from_modal)
 	elif (kind == "quest" or kind == "key") and GameState.BOOKS_DB.has(item_id):

@@ -4020,6 +4020,12 @@ func purchase_gear_upgrade(item_id: String) -> Dictionary:
 	return {"ok": false, "msg": "Unknown upgrade."}
 
 func add_item(item_id: String, qty: int = 1) -> void:
+	# Strict Lv.99 Mastery Cape guard: a player CANNOT hold a Mastery Cape in their bag without Lv.99 in that skill!
+	var imeta_c: Dictionary = ITEMS_DB.get(item_id, {})
+	if qty > 0 and str(imeta_c.get("kind", "")) == "cape":
+		var csk := str(imeta_c.get("skill_id", ""))
+		if int(skills.get(csk, {}).get("level", 1)) < 99:
+			return
 	inventory[item_id] = int(inventory.get(item_id, 0)) + qty
 	if qty > 0:
 		mark_item_recent(item_id)
@@ -9661,6 +9667,14 @@ func load_game() -> bool:
 				skills[sk_key]["unlocked"] = true
 	if not active_tool_id.is_empty() and not bool(can_use_tool(active_tool_id).get("ok", false)):
 		active_tool_id = ""
+	# Strict Lv.99 Mastery Cape integrity check on load: strip any cape whose skill isn't Lv.99!
+	for sk_c in SKILL_CAPES_DB.keys():
+		var cid_c := str(SKILL_CAPES_DB[sk_c].get("cape_id", ""))
+		if not cid_c.is_empty() and int(skills.get(sk_c, {}).get("level", 1)) < 99:
+			if inventory.has(cid_c):
+				inventory.erase(cid_c)
+			if equipped_cape_id == cid_c:
+				equipped_cape_id = ""
 	tool_belt_capacity = clampi(int(d.get("tool_belt_capacity", 0)), 0, TOOL_BELT_SIZE)
 	bag_capacity = maxi(16, int(d.get("bag_capacity", 16)))
 	var has_saved_belt := d.has("tool_belt") and typeof(d.get("tool_belt", null)) == TYPE_ARRAY
@@ -9715,6 +9729,8 @@ func owns_skill_cape(skill_id: String) -> bool:
 func is_wearing_skill_cape(skill_id: String) -> bool:
 	if equipped_cape_id.is_empty():
 		return false
+	if int(skills.get(skill_id, {}).get("level", 1)) < 99:
+		return false
 	var def := get_skill_cape_def(skill_id)
 	if def.is_empty():
 		return false
@@ -9750,6 +9766,11 @@ func equip_skill_cape(cape_id: String) -> Dictionary:
 	var def := get_cape_def_by_item(cape_id)
 	if def.is_empty() or int(inventory.get(cape_id, 0)) <= 0:
 		return {"ok": false, "equipped": false, "msg": "You don't own that Mastery Cape."}
+	var sk_id := str(def.get("skill_id", ""))
+	var sk_lv := int(skills.get(sk_id, {}).get("level", 1))
+	if sk_lv < 99:
+		var sk_nm := str(skills.get(sk_id, {}).get("name", sk_id.capitalize()))
+		return {"ok": false, "equipped": false, "msg": "Requires %s Lv.99 to wear %s (currently Lv.%d)!" % [sk_nm, str(def["name"]), sk_lv]}
 	if equipped_cape_id == cape_id:
 		equipped_cape_id = ""
 		save_game()
