@@ -80,7 +80,8 @@ var _dialogue_box: PanelContainer
 var _dlg_portrait: TextureRect
 var _dlg_speaker: Label
 var _dlg_text: Label
-var _dlg_actions: HBoxContainer
+var _dlg_hint: Label
+var _dlg_actions: VBoxContainer
 var _dlg_pages: Array[String] = []
 var _dlg_page_idx: int = 0
 var _dlg_buttons: Array[Dictionary] = []
@@ -1858,44 +1859,58 @@ func close_all_modals(keep_fishing: bool = true) -> void:
 func _build_dialogue_box() -> void:
 	_dialogue_box = PanelContainer.new()
 	_dialogue_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_dialogue_box.offset_left = -395
-	_dialogue_box.offset_right = 395
-	_dialogue_box.offset_top = -236
-	_dialogue_box.offset_bottom = -58
+	_dialogue_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_dialogue_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_dialogue_box.offset_left = -410
+	_dialogue_box.offset_right = 410
+	_dialogue_box.offset_top = -232
+	_dialogue_box.offset_bottom = -42
 	_dialogue_box.add_theme_stylebox_override("panel", _make_panel_style(Color(0.95, 0.90, 0.78, 0.98), Color(0.54, 0.36, 0.16), 14, 3))
 	_dialogue_box.visible = false
 	add_child(_dialogue_box)
 
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 16)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_theme_constant_override("separation", 14)
 	_dialogue_box.add_child(h)
 
 	_dlg_portrait = TextureRect.new()
-	_dlg_portrait.custom_minimum_size = Vector2(104, 126)
+	_dlg_portrait.custom_minimum_size = Vector2(96, 120)
 	_dlg_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_dlg_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_dlg_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(_dlg_portrait)
 
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 8)
 	h.add_child(v)
 
 	_dlg_speaker = Label.new()
+	_dlg_speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dlg_speaker.add_theme_font_size_override("font_size", 20)
 	_dlg_speaker.add_theme_color_override("font_color", Color(0.38, 0.20, 0.07))
 	v.add_child(_dlg_speaker)
 
 	_dlg_text = Label.new()
-	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dlg_text.custom_minimum_size = Vector2(220.0, 44.0)
+	_dlg_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dlg_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_dlg_text.add_theme_font_size_override("font_size", 16)
 	_dlg_text.add_theme_color_override("font_color", Color(0.18, 0.13, 0.08))
 	v.add_child(_dlg_text)
 
-	_dlg_actions = HBoxContainer.new()
-	_dlg_actions.alignment = BoxContainer.ALIGNMENT_END
-	_dlg_actions.add_theme_constant_override("separation", 10)
+	_dlg_hint = Label.new()
+	_dlg_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dlg_hint.add_theme_font_size_override("font_size", 12)
+	_dlg_hint.add_theme_color_override("font_color", Color(0.46, 0.34, 0.20, 0.85))
+	v.add_child(_dlg_hint)
+
+	_dlg_actions = VBoxContainer.new()
+	_dlg_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dlg_actions.add_theme_constant_override("separation", 6)
 	v.add_child(_dlg_actions)
 
 func open_dialogue(speaker: String, pages: Array, portrait_path: String = "", buttons: Array = [], on_close: Callable = Callable()) -> void:
@@ -1931,9 +1946,12 @@ func _input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			# Let dedicated action buttons (Shop / Bond / etc.) receive their own clicks cleanly
-			for child in _dlg_actions.get_children():
-				if child is Button and (child as Button).get_global_rect().has_point(mb.position):
+			for row_c in _dlg_actions.get_children():
+				if row_c is Button and (row_c as Button).get_global_rect().has_point(mb.position):
 					return
+				for child in row_c.get_children():
+					if child is Button and (child as Button).get_global_rect().has_point(mb.position):
+						return
 			advance = true
 	elif event is InputEventKey:
 		var ke := event as InputEventKey
@@ -1952,24 +1970,25 @@ func _render_dialogue_page() -> void:
 	if _dlg_page_idx < _dlg_pages.size():
 		_dlg_text.text = _dlg_pages[_dlg_page_idx]
 	for c in _dlg_actions.get_children():
+		_dlg_actions.remove_child(c)
 		c.queue_free()
 
-	var hint := Label.new()
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.add_theme_font_size_override("font_size", 13)
-	hint.add_theme_color_override("font_color", Color(0.46, 0.34, 0.20, 0.85))
+	var vp_w := get_viewport().get_visible_rect().size.x if get_viewport() != null else 1280.0
+	var dlg_w := clampf(vp_w - 48.0, 320.0, 860.0)
+	var avail_btn_w := dlg_w - (142.0 if _dlg_portrait.visible else 40.0)
+	_dlg_text.custom_minimum_size = Vector2(avail_btn_w, 44.0)
+
+	var all_btns: Array[Button] = []
 	if _dlg_page_idx < _dlg_pages.size() - 1:
-		hint.text = "Click anywhere to continue... (%d/%d)" % [_dlg_page_idx + 1, _dlg_pages.size()]
-		_dlg_actions.add_child(hint)
+		_dlg_hint.text = "Click anywhere to continue... (%d/%d)" % [_dlg_page_idx + 1, _dlg_pages.size()]
 		var nxt := _make_btn("Continue ->", Color(0.24, 0.42, 0.24))
 		nxt.pressed.connect(func():
 			_dlg_page_idx += 1
 			_render_dialogue_page()
 		)
-		_dlg_actions.add_child(nxt)
+		all_btns.append(nxt)
 	else:
-		hint.text = "Click anywhere to close"
-		_dlg_actions.add_child(hint)
+		_dlg_hint.text = "Click anywhere to close"
 		for bdef in _dlg_buttons:
 			var cb: Callable = bdef["callback"]
 			var btn := _make_btn(str(bdef["label"]), bdef.get("color", Color(0.24, 0.42, 0.24)))
@@ -1978,10 +1997,30 @@ func _render_dialogue_page() -> void:
 				close_all_modals()
 				cb.call()
 			)
-			_dlg_actions.add_child(btn)
+			all_btns.append(btn)
 		var done_btn := _make_btn("Close", Color(0.36, 0.22, 0.16))
 		done_btn.pressed.connect(func(): close_all_modals(true))
-		_dlg_actions.add_child(done_btn)
+		all_btns.append(done_btn)
+
+	# Wrap buttons cleanly into horizontal rows that NEVER exceed the dialogue box width!
+	var cur_row := HBoxContainer.new()
+	cur_row.alignment = BoxContainer.ALIGNMENT_END
+	cur_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cur_row.add_theme_constant_override("separation", 8)
+	_dlg_actions.add_child(cur_row)
+	var cur_row_w := 0.0
+	for b in all_btns:
+		var est_w := maxf(76.0, float(b.text.length()) * 7.6 + 26.0)
+		if cur_row.get_child_count() > 0 and (cur_row_w + est_w + 8.0) > avail_btn_w:
+			cur_row = HBoxContainer.new()
+			cur_row.alignment = BoxContainer.ALIGNMENT_END
+			cur_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cur_row.add_theme_constant_override("separation", 8)
+			_dlg_actions.add_child(cur_row)
+			cur_row_w = 0.0
+		cur_row.add_child(b)
+		cur_row_w += est_w + 8.0
+	_fit_hud_to_viewport()
 
 # ==============================================================================
 # GENERIC WINDOW (PARTY, PACK, SKILLS, SHOP)
@@ -3876,9 +3915,19 @@ func _fit_hud_to_viewport() -> void:
 		_window_panel.offset_top = -win_h * 0.5 + 16.0
 		_window_panel.offset_bottom = win_h * 0.5 + 16.0
 	if _dialogue_box != null and is_instance_valid(_dialogue_box):
-		var dlg_w := clampf(vp_sz.x - 48.0, 420.0, 760.0)
+		var dlg_w := clampf(vp_sz.x - 48.0, 320.0, 860.0)
+		var row_cnt := maxi(1, _dlg_actions.get_child_count()) if _dlg_actions != null else 1
+		var dlg_h := 162.0 + float(row_cnt - 1) * 40.0
+		_dialogue_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		_dialogue_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_dialogue_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_dialogue_box.custom_minimum_size = Vector2(dlg_w, dlg_h)
+		_dialogue_box.reset_size()
+		var real_h := maxf(dlg_h, _dialogue_box.get_combined_minimum_size().y)
 		_dialogue_box.offset_left = -dlg_w * 0.5
 		_dialogue_box.offset_right = dlg_w * 0.5
+		_dialogue_box.offset_bottom = -36.0
+		_dialogue_box.offset_top = -36.0 - real_h
 	_reposition_floating_docks()
 
 func _reposition_floating_docks() -> void:
