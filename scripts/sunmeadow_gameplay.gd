@@ -5303,7 +5303,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				GameState.state_changed.emit()
 				var ready_pass := GameState.is_party_ready_for_northern_pass()
 				lines_arr = [
-					"Bram sent you? Good timing, %s — we saw those cloaked Syndicate scouts cutting past the ridge at dawn. They spooked every deer herd halfway up toward the Northern Pass!" % GameState.player_name,
+					"Guildmaster Aldric sent word up from Sunmeadow — and Bram told you we spotted them? Good timing, %s — we saw those cloaked Syndicate scouts cutting past the ridge at dawn. They spooked every deer herd halfway up toward the Northern Pass!" % GameState.player_name,
 					"Kestrel found a charred Syndicate prism casing dropped along the northern mud track — looks like they're setting up a watchpost right where the road leaves Whispering Timberland.",
 					"Funny thing too... right before they passed through, a tall, quiet silver-bearded traveler walked past the pond asking strange questions about an old unmarked stone. Here — take 3 spare Aether Prisms!",
 					(
@@ -5361,9 +5361,8 @@ func _on_player_interact(target: Dictionary) -> void:
 					hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 					return
 
-			# Hunting Skill Unlock Quest — Huntsman Dain's Trial (NE Hunters' Camp in Whispering Timberland!)
+			# Hunting Skill Unlock Quest & Main Story Priority — Huntsman Dain (NE Hunters' Camp in Whispering Timberland!)
 			if str(nd["id"]) == "camp_prospector_dain":
-				var d_stg := int(GameState.flags.get("dain_hunt_stage", 0))
 				var mp_dain := GameState.get_mina_pass_stage()
 				var dain_mina_note := ""
 				if mp_dain == 3 and not bool(GameState.flags.get("mina_pass_reported_dain", false)):
@@ -5371,214 +5370,32 @@ func _on_player_interact(target: Dictionary) -> void:
 					GameState.save_game()
 					GameState.state_changed.emit()
 					dain_mina_note = "Mina made it back safe and told me everything, %s! Backing her up and driving two Syndicate scouts clean off the Northern Pass — you and your Wildkin have got real grit!" % GameState.player_name
-				if d_stg == 0:
-					var start_hunt_trial_cb := func():
-						hud.play_cutscene("dain_hunt_intro", func():
-							if GameState.get_item_qty("ashwood_shortbow") <= 0:
-								GameState.add_item("ashwood_shortbow", 1)
-							if GameState.get_item_qty("flint_arrows") < 25:
-								GameState.add_item("flint_arrows", 25 - GameState.get_item_qty("flint_arrows"))
-							if GameState.tool_belt.size() > 4:
-								GameState.tool_belt[4] = "ashwood_shortbow"
-							GameState.active_tool_id = "ashwood_shortbow"
-							GameState.active_arrow_id = "flint_arrows"
-							GameState.flags["dain_hunt_stage"] = 1
-							GameState.save_game()
-							GameState.state_changed.emit()
-							hud.show_toast("Borrowed Dain's Ashwood Shortbow & 25 Flint Arrows! Hunt 1 Meadow Rabbit and bring back its Rabbit Pelt!")
-						)
-					if mp_dain == 1:
-						if GameState.is_party_ready_for_northern_pass():
-							lines_arr = [
-								"Your team of Wildkin looks sharp and ready, %s! Say the word and I'll send Ranger Mina up the north trail ahead of you." % GameState.player_name,
-								"Or if you'd like to learn proper woodland bow-hunting first, I've got a spare Ashwood Shortbow ready for you!",
-							]
-							btns.append({
-								"label": "We're Ready — Send Ranger Mina Ahead",
-								"color": Color(0.64, 0.42, 0.10),
-								"callback": func(): _trigger_mina_pass_dispatch(),
-							})
-						else:
-							lines_arr = [
-								"Taking a look at your Wildkin, %s — they've got spirit, but you're going to want to train a little more before moving on those Syndicate scouts at the Northern Pass." % GameState.player_name,
-								"While you're out along the timber glades, I can also teach you proper woodland bow-hunting if you want!",
-							]
+				if mp_dain == 1:
+					var secondary_lbl := "Learn Hunting (Dain's Bow Trial)" if int(GameState.flags.get("dain_hunt_stage", 0)) == 0 else "Hunting Orders & Camp Outfitter"
+					if GameState.is_party_ready_for_northern_pass():
+						lines_arr = [
+							"Your team of Wildkin looks sharp and ready, %s. Say the word and I'll send Ranger Mina up the north trail ahead of you to scout those Syndicate scouts at the Northern Pass." % GameState.player_name,
+							"Are you ready to move out?",
+						]
 						btns.append({
-							"label": "Learn Hunting (Dain's Bow Trial)",
-							"color": Color(0.20, 0.46, 0.24),
-							"callback": start_hunt_trial_cb,
+							"label": "We're Ready — Send Ranger Mina Ahead",
+							"color": Color(0.64, 0.42, 0.10),
+							"callback": func(): _trigger_mina_pass_dispatch(),
 						})
-						hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
-						return
-					start_hunt_trial_cb.call()
-					return
-				elif d_stg == 2:
-					hud.play_cutscene("dain_hunt_complete", func():
-						if GameState.get_item_qty("rabbit_pelt") > 0:
-							GameState.consume_item("rabbit_pelt", 1)
-						if GameState.get_item_qty("ashwood_shortbow") <= 0:
-							GameState.add_item("ashwood_shortbow", 1)
-						GameState.add_item("flint_arrows", 15)
-						if GameState.tool_belt.size() > 4 and GameState.tool_belt[4].is_empty():
-							GameState.tool_belt[4] = "ashwood_shortbow"
-						if GameState.active_tool_id.is_empty():
-							GameState.active_tool_id = "ashwood_shortbow"
-						if GameState.active_arrow_id.is_empty():
-							GameState.active_arrow_id = "flint_arrows"
-						GameState.flags["dain_hunt_stage"] = 3
-						GameState.flags["hunting_unlocked"] = true
-						if GameState.skills.has("hunting"):
-							GameState.skills["hunting"]["unlocked"] = true
-							GameState.skills["hunting"]["level"] = maxi(1, int(GameState.skills["hunting"].get("level", 1)))
-						GameState.save_game()
-						GameState.state_changed.emit()
-						hud.show_toast("HUNTING UNLOCKED! Huntsman Dain gifted you the Ashwood Shortbow (+15 Flint Arrows) — Hunting starts at Lv. 1!")
-					)
-					return
-				elif d_stg == 1:
-					var refill_note := ""
-					if GameState.get_item_qty("flint_arrows") <= 0:
-						GameState.add_item("flint_arrows", 15)
-						GameState.active_arrow_id = "flint_arrows"
-						GameState.save_game()
-						GameState.state_changed.emit()
-						refill_note = " Here — take 15 fresh Flint Arrows so you're not caught empty-handed!"
-					lines_arr = [
-						"Take my loaned Ashwood Shortbow out along the sunny glades, %s, and stalk down one Meadow Rabbit!%s" % [GameState.player_name, refill_note],
-						"Hold Ctrl or C to crouch and slip closer without spooking them — click the rabbit to draw and loose, then click the glowing Loot Bag on the ground to gather the Rabbit Pelt and bring it right back to me!",
-					]
-					if not dain_mina_note.is_empty():
-						lines_arr.insert(0, dain_mina_note)
-					_maybe_inject_dain_mina_story_button(lines_arr, btns)
+					else:
+						lines_arr = [
+							"Taking a look at your Wildkin, %s — they've got real spark, but you're going to want to train a little more in the tall grass before moving on those Syndicate scouts at the Northern Pass." % GameState.player_name,
+							"Come back and speak to me once they've grown stronger, and I'll send Ranger Mina ahead to scout!",
+						]
+					btns.append({
+						"label": secondary_lbl,
+						"color": Color(0.24, 0.34, 0.46),
+						"callback": func(): _open_dain_hunting_menu(nd, portrait_path, ""),
+					})
 					hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 					return
-				elif d_stg >= 3:
-					# Huntsman Dain's Daily Hunting Commissions + Camp Hunter's Outfitter Shop (Bows, Arrows, Traps)!
-					var hunt_stock: Array[String] = []
-					for bt in GameState.HUNTING_BOW_TIERS:
-						if int(bt["price"]) > 0:
-							hunt_stock.append(str(bt["id"]))
-					for ar in GameState.HUNTING_ARROW_TIERS:
-						hunt_stock.append(str(ar["id"]))
-					for trp in GameState.HUNTING_TRAP_TIERS:
-						hunt_stock.append(str(trp["id"]))
-					var dain_shop_btn := {
-						"label": "Browse Hunter's Outfitter (Bows, Arrows & Traps)",
-						"color": Color(0.24, 0.34, 0.46),
-						"callback": func(): hud.open_shop_modal("Huntsman Dain's Camp Outfitter", hunt_stock),
-					}
-					var dds := GameState.get_dain_daily_status()
-					var dst := str(dds.get("state", "cooldown"))
-					var dspec: Dictionary = dds["next_spec"]
-					var d_iid := str(dspec.get("item_id", "rabbit_pelt"))
-					var d_inm := str(GameState.ITEMS_DB.get(d_iid, {}).get("name", d_iid))
-					var d_qty := int(dspec.get("qty", 4))
-					var d_req_lvl := int(dspec.get("req_lvl", 1))
-					var d_xp := int(dspec.get("xp", 125))
-					var d_gold := int(dspec.get("gold", 85))
-					var d_have := int(dds.get("have_qty", 0))
-					var hu_lvl_now := int(GameState.skills.get("hunting", {}).get("level", 1))
-					match dst:
-						"available":
-							lines_arr = [
-								"Good to see you back at camp, %s! Our drying racks could use a fresh hunting haul if your bowstring's taut." % GameState.player_name,
-								"Bring me %d %s and I'll pay you %d Gold (plus +%d Hunting XP) for the haul — and I'll pay extra Gold and Hunting XP for every Perfected pelt you include!" % [d_qty, d_inm, d_gold, d_xp],
-							]
-							if hu_lvl_now < d_req_lvl:
-								lines_arr.append("Heads up — that game takes Hunting Lv.%d to hunt cleanly. Keep practicing on smaller game and bring the pelts by whenever you're ready!" % d_req_lvl)
-							if not dain_mina_note.is_empty():
-								lines_arr.insert(0, dain_mina_note)
-							_maybe_inject_dain_mina_story_button(lines_arr, btns)
-							var accept_dain_cb := func():
-								var ares := GameState.accept_dain_daily()
-								if bool(ares.get("ok", false)):
-									AudioManager.confirm()
-									hud.show_toast("Accepted Hunting Order: Gather %d %s for Huntsman Dain!" % [d_qty, d_inm])
-							btns.append({
-								"label": "Accept Hunting Order (%d %s)" % [d_qty, d_inm],
-								"color": Color(0.20, 0.46, 0.24),
-								"callback": accept_dain_cb,
-							})
-							btns.append(dain_shop_btn)
-							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
-							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
-							return
-						"ready_turn_in":
-							var d_perf_id := GameState.get_perfected_pelt_id(d_iid)
-							var d_std_have := int(GameState.inventory.get(d_iid, 0))
-							var d_perf_have := int(GameState.inventory.get(d_perf_id, 0)) if d_perf_id != d_iid else 0
-							var has_perf_choice := (d_perf_have > 0 and d_std_have >= d_qty)
-							var forced_perf_cnt := maxi(0, d_qty - d_std_have)
-							lines_arr = [
-								"Fine work out on the trails, %s! Looks like you've got all %d %s ready in your pack." % [GameState.player_name, d_qty, d_inm],
-								"Hand 'em over for the drying racks and I'll pay you fair — plus extra Gold and Hunting XP for any Perfected pelts in the haul!" if d_perf_have > 0 else "Hand 'em over for the drying racks and I'll pay you fair for the haul!",
-							]
-							if not dain_mina_note.is_empty():
-								lines_arr.insert(0, dain_mina_note)
-							_maybe_inject_dain_mina_story_button(lines_arr, btns)
-							var make_deliver_cb := func(pref_perf: bool) -> Callable:
-								return func():
-									var cres := GameState.complete_dain_daily(pref_perf)
-									if bool(cres.get("ok", false)):
-										AudioManager.item_received()
-										var p_used := int(cres.get("perf_used", 0))
-										var tot_xp := int(cres.get("xp", d_xp))
-										var tot_g := int(cres.get("gold", d_gold))
-										var p_note := (" (incl. %d Perfected bonus!)" % p_used) if p_used > 0 else ""
-										hud.show_toast("Hunting Order Complete! Delivered %d %s%s (+%d Hunting XP, +%d Gold)!" % [d_qty, d_inm, p_note, tot_xp, tot_g])
-							if has_perf_choice:
-								var max_p_use := mini(d_perf_have, d_qty)
-								var p_bon := GameState.calc_dain_perfected_bonus(d_iid, d_qty, d_xp, max_p_use)
-								btns.append({
-									"label": "Deliver w/ %d Perfected (+%d XP, +%dg)" % [max_p_use, d_xp + int(p_bon["bonus_xp"]), d_gold + int(p_bon["bonus_gold"])],
-									"color": Color(0.64, 0.40, 0.08),
-									"callback": make_deliver_cb.call(true),
-								})
-								btns.append({
-									"label": "Deliver %d Standard (+%d XP, +%dg)" % [d_qty, d_xp, d_gold],
-									"color": Color(0.32, 0.44, 0.24),
-									"callback": make_deliver_cb.call(false),
-								})
-							else:
-								var p_bon := GameState.calc_dain_perfected_bonus(d_iid, d_qty, d_xp, forced_perf_cnt)
-								var lbl_p := (" (%d Perfected)" % forced_perf_cnt) if forced_perf_cnt > 0 else ""
-								btns.append({
-									"label": "Deliver %d %s%s (+%d XP, +%dg)" % [d_qty, d_inm, lbl_p, d_xp + int(p_bon["bonus_xp"]), d_gold + int(p_bon["bonus_gold"])],
-									"color": Color(0.58, 0.36, 0.10),
-									"callback": make_deliver_cb.call(false),
-								})
-							btns.append(dain_shop_btn)
-							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
-							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
-							return
-						"in_progress":
-							var noct_hint := " Remember — Wild Boars and Gray Wolves only prowl after nightfall!" if d_iid in ["coarse_boar_hide", "sturdy_wolf_pelt"] else ""
-							lines_arr = [
-								"How's that hunting order coming along, %s? You've got %d of the %d %s I asked for.%s" % [GameState.player_name, mini(d_have, d_qty), d_qty, d_inm, noct_hint],
-								"Crouch with Ctrl or C to slip closer to shy game, and bring the pelts right back here once you've bagged the rest!",
-							]
-							if not dain_mina_note.is_empty():
-								lines_arr.insert(0, dain_mina_note)
-							_maybe_inject_dain_mina_story_button(lines_arr, btns)
-							btns.append(dain_shop_btn)
-							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
-							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
-							return
-						"cooldown":
-							var rem_txt := GameState.format_cooldown_hm(int(dds.get("cooldown_s", 0)))
-							lines_arr = [
-								"Our drying racks are packed full for now thanks to you, %s! Check back in %s for my next Hunting Order (%d %s)." % [GameState.player_name, rem_txt, d_qty, d_inm],
-								"Need fresh arrows, a stronger bow, or baited snares? Browse our camp outfitter gear anytime!",
-							]
-							if not dain_mina_note.is_empty():
-								lines_arr.insert(0, dain_mina_note)
-							_maybe_inject_dain_mina_story_button(lines_arr, btns)
-							btns.append(dain_shop_btn)
-							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
-							if mp_dain != 1 and dain_mina_note.is_empty():
-								_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
-							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
-							return
+				_open_dain_hunting_menu(nd, portrait_path, dain_mina_note)
+				return
 
 			# Emberkeeper Torin — Route 3 Kindling Master (Seated by Campfire!) + Firestriker Outfitter Shop!
 			if str(nd["id"]) == "emberkeeper_torin":
@@ -11720,17 +11537,188 @@ func _open_challenger_npc_dialogue(cid: String, nd: Dictionary, portrait_path: S
 	hud.open_dialogue(npc_nm, lines_arr, portrait_path, btns)
 	return true
 
-func _maybe_inject_dain_mina_story_button(lines_arr: Array[String], btns: Array[Dictionary]) -> void:
-	if GameState.get_mina_pass_stage() == 1:
-		if GameState.is_party_ready_for_northern_pass():
-			lines_arr.append("Your team of Wildkin looks strong and ready — say the word and I'll send Ranger Mina ahead to scout those Syndicate scouts at the Northern Pass!")
-			btns.insert(0, {
-				"label": "We're Ready — Send Ranger Mina Ahead",
-				"color": Color(0.64, 0.42, 0.10),
-				"callback": func(): _trigger_mina_pass_dispatch(),
+func _open_dain_hunting_menu(nd: Dictionary, portrait_path: String, dain_mina_note: String = "") -> void:
+	var d_stg := int(GameState.flags.get("dain_hunt_stage", 0))
+	var lines_arr: Array[String] = []
+	var btns: Array[Dictionary] = []
+	if d_stg == 0:
+		hud.play_cutscene("dain_hunt_intro", func():
+			if GameState.get_item_qty("ashwood_shortbow") <= 0:
+				GameState.add_item("ashwood_shortbow", 1)
+			if GameState.get_item_qty("flint_arrows") < 25:
+				GameState.add_item("flint_arrows", 25 - GameState.get_item_qty("flint_arrows"))
+			if GameState.tool_belt.size() > 4:
+				GameState.tool_belt[4] = "ashwood_shortbow"
+			GameState.active_tool_id = "ashwood_shortbow"
+			GameState.active_arrow_id = "flint_arrows"
+			GameState.flags["dain_hunt_stage"] = 1
+			GameState.save_game()
+			GameState.state_changed.emit()
+			hud.show_toast("Borrowed Dain's Ashwood Shortbow & 25 Flint Arrows! Hunt 1 Meadow Rabbit and bring back its Rabbit Pelt!")
+		)
+		return
+	elif d_stg == 2:
+		hud.play_cutscene("dain_hunt_complete", func():
+			if GameState.get_item_qty("rabbit_pelt") > 0:
+				GameState.consume_item("rabbit_pelt", 1)
+			if GameState.get_item_qty("ashwood_shortbow") <= 0:
+				GameState.add_item("ashwood_shortbow", 1)
+			GameState.add_item("flint_arrows", 15)
+			if GameState.tool_belt.size() > 4 and GameState.tool_belt[4].is_empty():
+				GameState.tool_belt[4] = "ashwood_shortbow"
+			if GameState.active_tool_id.is_empty():
+				GameState.active_tool_id = "ashwood_shortbow"
+			if GameState.active_arrow_id.is_empty():
+				GameState.active_arrow_id = "flint_arrows"
+			GameState.flags["dain_hunt_stage"] = 3
+			GameState.flags["hunting_unlocked"] = true
+			if GameState.skills.has("hunting"):
+				GameState.skills["hunting"]["unlocked"] = true
+				GameState.skills["hunting"]["level"] = maxi(1, int(GameState.skills["hunting"].get("level", 1)))
+			GameState.save_game()
+			GameState.state_changed.emit()
+			hud.show_toast("HUNTING UNLOCKED! Huntsman Dain gifted you the Ashwood Shortbow (+15 Flint Arrows) — Hunting starts at Lv. 1!")
+		)
+		return
+	elif d_stg == 1:
+		var refill_note := ""
+		if GameState.get_item_qty("flint_arrows") <= 0:
+			GameState.add_item("flint_arrows", 15)
+			GameState.active_arrow_id = "flint_arrows"
+			GameState.save_game()
+			GameState.state_changed.emit()
+			refill_note = " Here — take 15 fresh Flint Arrows so you're not caught empty-handed!"
+		lines_arr = [
+			"Take my loaned Ashwood Shortbow out along the sunny glades, %s, and stalk down one Meadow Rabbit!%s" % [GameState.player_name, refill_note],
+			"Hold Ctrl or C to crouch and slip closer without spooking them — click the rabbit to draw and loose, then click the glowing Loot Bag on the ground to gather the Rabbit Pelt and bring it right back to me!",
+		]
+		if not dain_mina_note.is_empty():
+			lines_arr.insert(0, dain_mina_note)
+		hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+		return
+
+	# Huntsman Dain's Daily Hunting Commissions + Camp Hunter's Outfitter Shop (Bows, Arrows, Traps)!
+	var hunt_stock: Array[String] = []
+	for bt in GameState.HUNTING_BOW_TIERS:
+		if int(bt["price"]) > 0:
+			hunt_stock.append(str(bt["id"]))
+	for ar in GameState.HUNTING_ARROW_TIERS:
+		hunt_stock.append(str(ar["id"]))
+	for trp in GameState.HUNTING_TRAP_TIERS:
+		hunt_stock.append(str(trp["id"]))
+	var dain_shop_btn := {
+		"label": "Browse Hunter's Outfitter (Bows, Arrows & Traps)",
+		"color": Color(0.24, 0.34, 0.46),
+		"callback": func(): hud.open_shop_modal("Huntsman Dain's Camp Outfitter", hunt_stock),
+	}
+	var dds := GameState.get_dain_daily_status()
+	var dst := str(dds.get("state", "cooldown"))
+	var dspec: Dictionary = dds["next_spec"]
+	var d_iid := str(dspec.get("item_id", "rabbit_pelt"))
+	var d_inm := str(GameState.ITEMS_DB.get(d_iid, {}).get("name", d_iid))
+	var d_qty := int(dspec.get("qty", 4))
+	var d_req_lvl := int(dspec.get("req_lvl", 1))
+	var d_xp := int(dspec.get("xp", 125))
+	var d_gold := int(dspec.get("gold", 85))
+	var d_have := int(dds.get("have_qty", 0))
+	var hu_lvl_now := int(GameState.skills.get("hunting", {}).get("level", 1))
+	match dst:
+		"available":
+			lines_arr = [
+				"Good to see you back at camp, %s! Our drying racks could use a fresh hunting haul if your bowstring's taut." % GameState.player_name,
+				"Bring me %d %s and I'll pay you %d Gold (plus +%d Hunting XP) for the haul — and I'll pay extra Gold and Hunting XP for every Perfected pelt you include!" % [d_qty, d_inm, d_gold, d_xp],
+			]
+			if hu_lvl_now < d_req_lvl:
+				lines_arr.append("Heads up — that game takes Hunting Lv.%d to hunt cleanly. Keep practicing on smaller game and bring the pelts by whenever you're ready!" % d_req_lvl)
+			if not dain_mina_note.is_empty():
+				lines_arr.insert(0, dain_mina_note)
+			var accept_dain_cb := func():
+				var ares := GameState.accept_dain_daily()
+				if bool(ares.get("ok", false)):
+					AudioManager.confirm()
+					hud.show_toast("Accepted Hunting Order: Gather %d %s for Huntsman Dain!" % [d_qty, d_inm])
+			btns.append({
+				"label": "Accept Hunting Order (%d %s)" % [d_qty, d_inm],
+				"color": Color(0.20, 0.46, 0.24),
+				"callback": accept_dain_cb,
 			})
-		else:
-			lines_arr.append("Taking a look at your Wildkin, you're going to want to train a little more before moving on those Syndicate scouts at the Northern Pass — come back once they've grown stronger!")
+			btns.append(dain_shop_btn)
+			_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
+			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+			return
+		"ready_turn_in":
+			var d_perf_id := GameState.get_perfected_pelt_id(d_iid)
+			var d_std_have := int(GameState.inventory.get(d_iid, 0))
+			var d_perf_have := int(GameState.inventory.get(d_perf_id, 0)) if d_perf_id != d_iid else 0
+			var has_perf_choice := (d_perf_have > 0 and d_std_have >= d_qty)
+			var forced_perf_cnt := maxi(0, d_qty - d_std_have)
+			lines_arr = [
+				"Fine work out on the trails, %s! Looks like you've got all %d %s ready in your pack." % [GameState.player_name, d_qty, d_inm],
+				"Hand 'em over for the drying racks and I'll pay you fair — plus extra Gold and Hunting XP for any Perfected pelts in the haul!" if d_perf_have > 0 else "Hand 'em over for the drying racks and I'll pay you fair for the haul!",
+			]
+			if not dain_mina_note.is_empty():
+				lines_arr.insert(0, dain_mina_note)
+			var make_deliver_cb := func(pref_perf: bool) -> Callable:
+				return func():
+					var cres := GameState.complete_dain_daily(pref_perf)
+					if bool(cres.get("ok", false)):
+						AudioManager.item_received()
+						var p_used := int(cres.get("perf_used", 0))
+						var tot_xp := int(cres.get("xp", d_xp))
+						var tot_g := int(cres.get("gold", d_gold))
+						var p_note := (" (incl. %d Perfected bonus!)" % p_used) if p_used > 0 else ""
+						hud.show_toast("Hunting Order Complete! Delivered %d %s%s (+%d Hunting XP, +%d Gold)!" % [d_qty, d_inm, p_note, tot_xp, tot_g])
+			if has_perf_choice:
+				var max_p_use := mini(d_perf_have, d_qty)
+				var p_bon := GameState.calc_dain_perfected_bonus(d_iid, d_qty, d_xp, max_p_use)
+				btns.append({
+					"label": "Deliver w/ %d Perfected (+%d XP, +%dg)" % [max_p_use, d_xp + int(p_bon["bonus_xp"]), d_gold + int(p_bon["bonus_gold"])],
+					"color": Color(0.64, 0.40, 0.08),
+					"callback": make_deliver_cb.call(true),
+				})
+				btns.append({
+					"label": "Deliver %d Standard (+%d XP, +%dg)" % [d_qty, d_xp, d_gold],
+					"color": Color(0.32, 0.44, 0.24),
+					"callback": make_deliver_cb.call(false),
+				})
+			else:
+				var p_bon := GameState.calc_dain_perfected_bonus(d_iid, d_qty, d_xp, forced_perf_cnt)
+				var lbl_p := (" (%d Perfected)" % forced_perf_cnt) if forced_perf_cnt > 0 else ""
+				btns.append({
+					"label": "Deliver %d %s%s (+%d XP, +%dg)" % [d_qty, d_inm, lbl_p, d_xp + int(p_bon["bonus_xp"]), d_gold + int(p_bon["bonus_gold"])],
+					"color": Color(0.58, 0.36, 0.10),
+					"callback": make_deliver_cb.call(false),
+				})
+			btns.append(dain_shop_btn)
+			_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
+			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+			return
+		"in_progress":
+			var noct_hint := " Remember — Wild Boars and Gray Wolves only prowl after nightfall!" if d_iid in ["coarse_boar_hide", "sturdy_wolf_pelt"] else ""
+			lines_arr = [
+				"How's that hunting order coming along, %s? You've got %d of the %d %s I asked for.%s" % [GameState.player_name, mini(d_have, d_qty), d_qty, d_inm, noct_hint],
+				"Crouch with Ctrl or C to slip closer to shy game, and bring the pelts right back here once you've bagged the rest!",
+			]
+			if not dain_mina_note.is_empty():
+				lines_arr.insert(0, dain_mina_note)
+			btns.append(dain_shop_btn)
+			_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
+			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+			return
+		"cooldown":
+			var rem_txt := GameState.format_cooldown_hm(int(dds.get("cooldown_s", 0)))
+			lines_arr = [
+				"Our drying racks are packed full for now thanks to you, %s! Check back in %s for my next Hunting Order (%d %s)." % [GameState.player_name, rem_txt, d_qty, d_inm],
+				"Need fresh arrows, a stronger bow, or baited snares? Browse our camp outfitter gear anytime!",
+			]
+			if not dain_mina_note.is_empty():
+				lines_arr.insert(0, dain_mina_note)
+			btns.append(dain_shop_btn)
+			_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
+			if dain_mina_note.is_empty():
+				_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
+			hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+			return
 
 func _trigger_mina_pass_dispatch() -> void:
 	pass

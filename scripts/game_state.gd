@@ -4893,8 +4893,8 @@ func get_quest_journal_data() -> Dictionary:
 					"title": "Tracks at the Hunters' Camp",
 					"region": "Whispering Timberland (NE)",
 					"category": "Main Story",
-					"objective": "Visit Huntsman Dain at the NE Hunters' Camp to report Bram's warning and inspect the scout tracks.",
-					"giver": "Trailwarden Bram",
+					"objective": "Visit Huntsman Dain at the NE Hunters' Camp to pass along Guildmaster Aldric's warning and check the scout tracks Bram spotted.",
+					"giver": "Guildmaster Aldric",
 					"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "camp_prospector_dain", "hint": "Huntsman Dain (NE Camp)"},
 				})
 			else:
