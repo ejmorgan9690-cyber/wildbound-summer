@@ -5378,7 +5378,7 @@ func _on_player_interact(target: Dictionary) -> void:
 					var secondary_lbl := "Learn Hunting (Dain's Bow Trial)" if int(GameState.flags.get("dain_hunt_stage", 0)) == 0 else "Hunting Orders & Camp Outfitter"
 					if GameState.is_party_ready_for_northern_pass():
 						lines_arr = [
-							"Your team of Wildkin looks sharp and ready, %s. Say the word and I'll send Ranger Mina up the north trail ahead of you to scout those Syndicate scouts at the Northern Pass." % GameState.player_name,
+							"Your team of Wildkin looks sharp and ready, %s. Say the word and I'll send Ranger Mina up the north trail through the North Gate to scout those Syndicate scouts in the Verdant Highlands." % GameState.player_name,
 							"Are you ready to move out?",
 						]
 						btns.append({
@@ -5388,11 +5388,24 @@ func _on_player_interact(target: Dictionary) -> void:
 						})
 					else:
 						lines_arr = [
-							"Taking a look at your Wildkin, %s — they've got real spark, but you're going to want to train a little more in the tall grass before moving on those Syndicate scouts at the Northern Pass." % GameState.player_name,
+							"Taking a look at your Wildkin, %s — they've got real spark, but you're going to want to train a little more in the tall grass before moving on those Syndicate scouts beyond the Northern Pass." % GameState.player_name,
 							"Come back and speak to me once they've grown stronger, and I'll send Ranger Mina ahead to scout!",
 						]
 					btns.append({
 						"label": secondary_lbl,
+						"color": Color(0.24, 0.34, 0.46),
+						"callback": func(): _open_dain_hunting_menu(nd, portrait_path, ""),
+					})
+					hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
+					return
+				elif mp_dain == 2:
+					var secondary_lbl_2 := "Learn Hunting (Dain's Bow Trial)" if int(GameState.flags.get("dain_hunt_stage", 0)) == 0 else "Hunting Orders & Camp Outfitter"
+					lines_arr = [
+						"Ranger Mina's already headed up through the North Archway Gate into the Verdant Highlands, %s! Follow the dirt trail straight north and back her up before those cloaked Syndicate scouts corner her!" % GameState.player_name,
+						"Once you've driven those scouts off and made sure Mina's safe, come back and let me know what you found.",
+					]
+					btns.append({
+						"label": secondary_lbl_2,
 						"color": Color(0.24, 0.34, 0.46),
 						"callback": func(): _open_dain_hunting_menu(nd, portrait_path, ""),
 					})
