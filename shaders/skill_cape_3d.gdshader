@@ -18,6 +18,8 @@ uniform float trail_z = 0.0;         // Depth trailing billow (+Z flares out awa
 uniform float is_trimmed = 0.0;      // 1.0 at 2+ Lv.99 skills -> subtle gilded border shimmer
 uniform float flip_x = 0.0;          // 1.0 mirrors UVs horizontally (clean Left/Right side profile!)
 uniform float sway_scale = 1.0;      // 0.0 pins front collar mantle rigid; 1.0 full flowing cloak!
+uniform float v_cut_back = 1.0;      // Optional upper-mantle UV.y cutoff at back edge (1.0 = full cape)
+uniform float v_cut_front = 1.0;     // Optional upper-mantle UV.y cutoff at front clasp edge (1.0 = full cape)
 
 varying float v_fold_shade;
 
@@ -54,6 +56,10 @@ void vertex() {
 
 void fragment() {
 	vec2 uv_s = vec2(flip_x > 0.5 ? (1.0 - UV.x) : UV.x, UV.y);
+	float v_lim = mix(v_cut_back, v_cut_front, uv_s.x);
+	if (uv_s.y > v_lim) {
+		discard;
+	}
 	vec2 texel = 1.0 / vec2(textureSize(cape_tex, 0));
 	vec4 c = texture(cape_tex, uv_s, mip_bias);
 	if (c.a < 0.45) {
@@ -76,17 +82,9 @@ void fragment() {
 
 	vec3 lin = srgb2lin(final_srgb) * sprite_tint * v_fold_shade;
 
-	// Classy golden shimmer sweep when Trimmed (2+ Lv.99 skills) — strictly subtle so painted art stays crisp!
-	if (is_trimmed > 0.5) {
-		float glint_band = exp(-pow(fract(UV.x * 0.65 + UV.y * 0.85 - TIME * 0.28) - 0.5, 2.0) * 90.0);
-		// Emphasize warm golden trim/emblem pixels (high R & G relative to B)
-		float gold_mask = smoothstep(0.06, 0.24, min(final_srgb.r, final_srgb.g) - final_srgb.b * 0.72);
-		EMISSION = vec3(1.0, 0.86, 0.34) * (0.06 + glint_band * 0.34) * (0.28 + gold_mask * 0.72);
-	}
-
 	ALBEDO = lin;
-	ROUGHNESS = 0.84;
-	SPECULAR = 0.08;
+	ROUGHNESS = 0.88;
+	SPECULAR = 0.04;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.45;
 }

@@ -1082,9 +1082,13 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 	var use_tex: Texture2D = _cape_tex_back
 	var flip_u := 0.0
 	var show_front_collar := false
+	var fc_tex: Texture2D = _cape_tex_front_collar
 	var fc_pos := Vector3(0.0, 1.50, 0.036)
 	var fc_sx := 1.0
+	var fc_sy := 0.96
 	var fc_flip := 0.0
+	var fc_v_back := 1.0
+	var fc_v_front := 1.0
 
 	match _dir8:
 		"up":
@@ -1095,41 +1099,62 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 		"up_left":
 			px = 0.04; pz = 0.034; sx = 0.78; sy = 1.00; rz = -1.5; tx = 0.45; tz = 0.45
 		"right":
-			# True hand-drawn side profile (facing RIGHT): collar wraps around neck/shoulder, cloak flows behind back & heels!
+			# True hand-drawn side profile (facing RIGHT):
+			# - Full flowing cape hangs BEHIND the hero's back & legs (arm, jacket sleeve & chest stay 100% uncovered!)
+			# - Only the upper shoulder mantle & clasp sit cleanly over the top of his shoulder/collar!
 			if _cape_tex_side != null:
 				use_tex = _cape_tex_side
 				flip_u = 0.0
-				px = -0.10; center_y = 0.93; pz = 0.022; sx = 0.86; sy = 0.99; rz = 0.0; tx = -0.95; tz = 0.12
+				px = -0.17; center_y = 0.93; pz = -0.078; sx = 0.80; sy = 0.99; rz = 0.0; tx = -0.95; tz = -0.22
+				show_front_collar = true
+				fc_tex = _cape_tex_side
+				fc_pos = Vector3(px, center_y, 0.022)
+				fc_sx = sx * (1.26 / 0.76)
+				fc_sy = sy * (1.58 / 0.48)
+				fc_flip = 0.0
+				fc_v_back = 0.270
+				fc_v_front = 0.236
 			else:
-				px = -0.18; pz = -0.028; sx = 0.56; sy = 1.00; rz = 6.0; tx = -1.0; tz = 0.15
+				px = -0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = 6.0; tx = -1.0; tz = -0.20
 		"left":
-			# True hand-drawn side profile (facing LEFT — mirrored cleanly via shader UV flip!)
+			# True hand-drawn side profile (facing LEFT — exact mirror!)
 			if _cape_tex_side != null:
 				use_tex = _cape_tex_side
 				flip_u = 1.0
-				px = 0.10; center_y = 0.93; pz = 0.022; sx = 0.86; sy = 0.99; rz = 0.0; tx = 0.95; tz = 0.12
+				px = 0.17; center_y = 0.93; pz = -0.078; sx = 0.80; sy = 0.99; rz = 0.0; tx = 0.95; tz = -0.22
+				show_front_collar = true
+				fc_tex = _cape_tex_side
+				fc_pos = Vector3(px, center_y, 0.022)
+				fc_sx = sx * (1.26 / 0.76)
+				fc_sy = sy * (1.58 / 0.48)
+				fc_flip = 1.0
+				fc_v_back = 0.270
+				fc_v_front = 0.236
 			else:
-				px = 0.18; pz = -0.028; sx = 0.56; sy = 1.00; rz = -6.0; tx = 1.0; tz = 0.15
+				px = 0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = -6.0; tx = 1.0; tz = -0.20
 		"down_right":
 			# 3/4 front-right: full cloak behind + front shoulder collar clasp over shoulders!
-			px = -0.06; center_y = 0.91; pz = -0.042; sx = 0.82; sy = 1.00; rz = 1.5; tx = -0.35; tz = -0.25
+			px = -0.06; center_y = 0.91; pz = -0.076; sx = 0.82; sy = 1.00; rz = 1.5; tx = -0.35; tz = -0.28
 			if _cape_tex_front_collar != null:
 				show_front_collar = true
+				fc_tex = _cape_tex_front_collar
 				fc_pos = Vector3(-0.01, 1.49, 0.036)
 				fc_sx = 0.92
 		"down_left":
 			# 3/4 front-left: exact mirror of down_right!
-			px = 0.06; center_y = 0.91; pz = -0.042; sx = 0.82; sy = 1.00; rz = -1.5; tx = 0.35; tz = -0.25
+			px = 0.06; center_y = 0.91; pz = -0.076; sx = 0.82; sy = 1.00; rz = -1.5; tx = 0.35; tz = -0.28
 			if _cape_tex_front_collar != null:
 				show_front_collar = true
+				fc_tex = _cape_tex_front_collar
 				fc_pos = Vector3(0.01, 1.49, 0.036)
 				fc_sx = 0.92
 				fc_flip = 1.0
 		_:
 			# Facing South (front view): full cloak framing his boots from behind + crisp front collar & shell-anchor clasps!
-			px = 0.0; center_y = 0.90; pz = -0.044; sx = 0.86; sy = 1.00; rz = 0.0; tx = 0.0; tz = -0.32
+			px = 0.0; center_y = 0.90; pz = -0.078; sx = 0.86; sy = 1.00; rz = 0.0; tx = 0.0; tz = -0.32
 			if _cape_tex_front_collar != null:
 				show_front_collar = true
+				fc_tex = _cape_tex_front_collar
 				fc_pos = Vector3(0.0, 1.50, 0.036)
 				fc_sx = 0.94
 
@@ -1144,14 +1169,19 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 		_cape_mat.set_shader_parameter("sway_phase", _cape_billow_t)
 		_cape_mat.set_shader_parameter("trail_x", tx)
 		_cape_mat.set_shader_parameter("trail_z", tz)
+		_cape_mat.set_shader_parameter("v_cut_back", 1.0)
+		_cape_mat.set_shader_parameter("v_cut_front", 1.0)
 
 	if _cape_front_mesh != null:
-		_cape_front_mesh.visible = show_front_collar
-		if show_front_collar:
+		_cape_front_mesh.visible = show_front_collar and fc_tex != null
+		if _cape_front_mesh.visible:
 			_cape_front_mesh.position = fc_pos
-			_cape_front_mesh.scale = Vector3(fc_sx, 0.96, 1.0)
+			_cape_front_mesh.scale = Vector3(fc_sx, fc_sy, 1.0)
 			if _cape_front_mat != null:
+				_cape_front_mat.set_shader_parameter("cape_tex", fc_tex)
 				_cape_front_mat.set_shader_parameter("flip_x", fc_flip)
+				_cape_front_mat.set_shader_parameter("v_cut_back", fc_v_back)
+				_cape_front_mat.set_shader_parameter("v_cut_front", fc_v_front)
 		_update_rod_prestige_vfx(0.0)
 
 func set_bow_aim_pose(active: bool, target_pos: Vector3 = Vector3.ZERO) -> void:
@@ -2569,9 +2599,9 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 		if not _equipped_cape_id.is_empty():
 			match _dir8:
 				"up", "up_right", "up_left": pos.z = 0.080
-				"right": pos = Vector3(-0.235, 1.09, 0.056)
-				"left": pos = Vector3(0.235, 1.09, 0.056)
-				"down", "down_right", "down_left": pos.z = -0.068
+				"right": pos = Vector3(-0.24, 1.09, 0.032)
+				"left": pos = Vector3(0.24, 1.09, 0.032)
+				"down", "down_right", "down_left": pos.z = -0.102
 
 	if _rod_mat != null:
 		_rod_mat.set_shader_parameter("carry_reel_up", 1.0 if reel_up else 0.0)
