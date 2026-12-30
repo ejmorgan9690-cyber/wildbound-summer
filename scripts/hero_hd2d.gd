@@ -1092,20 +1092,21 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 
 	match _dir8:
 		"up":
-			# Full iconic back view: draped right over his shoulders/collar (no backpack!) down to boot heels!
-			px = 0.0; pz = 0.042; sx = 0.84; sy = 1.00; rz = 0.0; tx = 0.0; tz = 0.60
+			# Full iconic back view: high standing collar hugs base of hair (1.75m), pauldrons cover 100% of BOTH shoulder tops!
+			px = 0.0; center_y = 0.965; pz = 0.044; sx = 0.96; sy = 1.03; rz = 0.0; tx = 0.0; tz = 0.60
 		"up_right":
-			px = -0.04; pz = 0.034; sx = 0.78; sy = 1.00; rz = 1.5; tx = -0.45; tz = 0.45
+			# 3/4 rear-right: centered squarely over BOTH shoulders & neck so ZERO collar or shoulder top pokes out!
+			px = 0.015; center_y = 0.965; pz = 0.042; sx = 0.96; sy = 1.03; rz = 0.0; tx = -0.45; tz = 0.45
 		"up_left":
-			px = 0.04; pz = 0.034; sx = 0.78; sy = 1.00; rz = -1.5; tx = 0.45; tz = 0.45
+			# 3/4 rear-left: exact mirror of up_right!
+			px = -0.015; center_y = 0.965; pz = 0.042; sx = 0.96; sy = 1.03; rz = 0.0; tx = 0.45; tz = 0.45
 		"right":
 			# True open-front hand-drawn side profile (facing RIGHT):
-			# Single crisp layer! Collar & shell clasp sit on neck/front shoulder, open cutaway leaves entire arm/chest/front leg uncovered,
-			# vertical gold-scroll side border runs cleanly down the back edge of his arm/hip/calf, and full A-line cloak sweeps out behind!
+			# High collar covers neck right up to jawline/hairline; open cutaway leaves arm/chest/front leg uncovered; vertical border sweeps cleanly down back of arm/hip!
 			if _cape_tex_side != null:
 				use_tex = _cape_tex_side
 				flip_u = 0.0
-				px = -0.25; center_y = 0.935; pz = 0.022; sx = 0.88; sy = 0.99; rz = 0.0; tx = -0.95; tz = 0.14
+				px = -0.22; center_y = 0.975; pz = 0.024; sx = 0.90; sy = 1.02; rz = 0.0; tx = -0.95; tz = 0.14
 			else:
 				px = -0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = 6.0; tx = -1.0; tz = -0.20
 		"left":
@@ -1113,34 +1114,37 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 			if _cape_tex_side != null:
 				use_tex = _cape_tex_side
 				flip_u = 1.0
-				px = 0.25; center_y = 0.935; pz = 0.022; sx = 0.88; sy = 0.99; rz = 0.0; tx = 0.95; tz = 0.14
+				px = 0.22; center_y = 0.975; pz = 0.024; sx = 0.90; sy = 1.02; rz = 0.0; tx = 0.95; tz = 0.14
 			else:
 				px = 0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = -6.0; tx = 1.0; tz = -0.20
 		"down_right":
-			# 3/4 front-right: full cloak behind + front shoulder collar clasp over shoulders!
-			px = -0.06; center_y = 0.91; pz = -0.076; sx = 0.82; sy = 1.00; rz = 1.5; tx = -0.35; tz = -0.28
+			# 3/4 front-right: full cloak behind + front shoulder mantle aligned cleanly under turned chin!
+			px = -0.05; center_y = 0.94; pz = -0.076; sx = 0.88; sy = 1.01; rz = 1.5; tx = -0.35; tz = -0.28
 			if _cape_tex_front_collar != null:
 				show_front_collar = true
 				fc_tex = _cape_tex_front_collar
-				fc_pos = Vector3(-0.01, 1.49, 0.036)
-				fc_sx = 0.92
+				fc_pos = Vector3(0.014, 1.515, 0.036)
+				fc_sx = 0.96
+				fc_sy = 0.97
 		"down_left":
 			# 3/4 front-left: exact mirror of down_right!
-			px = 0.06; center_y = 0.91; pz = -0.076; sx = 0.82; sy = 1.00; rz = -1.5; tx = 0.35; tz = -0.28
+			px = 0.05; center_y = 0.94; pz = -0.076; sx = 0.88; sy = 1.01; rz = -1.5; tx = 0.35; tz = -0.28
 			if _cape_tex_front_collar != null:
 				show_front_collar = true
 				fc_tex = _cape_tex_front_collar
-				fc_pos = Vector3(0.01, 1.49, 0.036)
-				fc_sx = 0.92
+				fc_pos = Vector3(-0.014, 1.515, 0.036)
+				fc_sx = 0.96
+				fc_sy = 0.97
 				fc_flip = 1.0
 		_:
-			# Facing South (front view): full cloak framing his boots from behind + crisp front collar & shell-anchor clasps!
-			px = 0.0; center_y = 0.90; pz = -0.078; sx = 0.86; sy = 1.00; rz = 0.0; tx = 0.0; tz = -0.32
+			# Facing South (front view): full cloak framing boots from behind + front shoulder mantle & twin clasps!
+			px = 0.0; center_y = 0.94; pz = -0.078; sx = 0.90; sy = 1.01; rz = 0.0; tx = 0.0; tz = -0.32
 			if _cape_tex_front_collar != null:
 				show_front_collar = true
 				fc_tex = _cape_tex_front_collar
-				fc_pos = Vector3(0.0, 1.50, 0.036)
-				fc_sx = 0.94
+				fc_pos = Vector3(0.0, 1.528, 0.036)
+				fc_sx = 0.98
+				fc_sy = 0.99
 
 	_cape_mesh.position = Vector3(px, center_y, pz)
 	_cape_mesh.scale = Vector3(sx, sy, 1.0)
