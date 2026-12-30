@@ -5297,6 +5297,13 @@ func get_tracked_quest_entry() -> Dictionary:
 	for q in qd.get("active", []):
 		if str(q.get("id", "")) == tracked_quest_id:
 			return q
+	# Seamless Main Story auto-handoff: keep tracking automatically as each Main Story step advances!
+	if tracked_quest_id.begins_with("main_"):
+		for q in qd.get("active", []):
+			var qid_s := str(q.get("id", ""))
+			if qid_s.begins_with("main_"):
+				tracked_quest_id = qid_s
+				return q
 	for d in qd.get("dailies", []):
 		if str(d.get("id", "")) == tracked_quest_id:
 			var st := str(d.get("state", "locked"))
