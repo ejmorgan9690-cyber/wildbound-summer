@@ -7835,6 +7835,9 @@ func _update_living_npcs(delta: float, t: float) -> void:
 			var sidx := int(ag.get("scripted_wp_idx", 0))
 			if sidx >= spath.size():
 				ag["routine"] = str(ag.get("scripted_restore_routine", ""))
+				sp.position.y = -0.04
+				sp.rotation_degrees.z = 0.0
+				_set_npc_walk_frame(ag, str(ag.get("dir4", "down")), 1)
 				var done_cb: Callable = ag.get("scripted_on_done", Callable())
 				ag["scripted_on_done"] = Callable()
 				if done_cb.is_valid():
@@ -7843,25 +7846,34 @@ func _update_living_npcs(delta: float, t: float) -> void:
 			var stgt: Vector2 = spath[sidx]
 			var scur := Vector2(node.position.x, node.position.z)
 			var sdiff := stgt - scur
-			if sdiff.length() < 0.40:
-				ag["scripted_wp_idx"] = sidx + 1
+			while sdiff.length() < 0.25 and sidx + 1 < spath.size():
+				sidx += 1
+				ag["scripted_wp_idx"] = sidx
+				stgt = spath[sidx]
+				sdiff = stgt - scur
+			if sdiff.length() < 0.25:
+				ag["scripted_wp_idx"] = spath.size()
 				continue
 			var sdir := sdiff.normalized()
-			var sspd := float(ag.get("scripted_speed", 3.15))
+			var sspd := float(ag.get("scripted_speed", 2.10))
 			var smove := minf(sspd * delta, sdiff.length())
 			node.position.x += sdir.x * smove
 			node.position.z += sdir.y * smove
 			node.position.y = _sample_ground_y(node.position.x, node.position.z)
 			ag["height"] = float(ag.get("base_height", 2.22))
-			var prev_sd8 := str(ag.get("dir8", ag.get("dir4", "up")))
-			var sd8 := _vec_to_dir8(sdir.x, sdir.y, prev_sd8, ag.get("walk_diag_tex", null) != null)
-			ag["dir4"] = sd8
-			ag["dir8"] = sd8
-			var swp := fposmod(float(ag.get("walk_phase", 0.0)) + (smove / 1.48) * 4.0, 4.0)
+			# Use crisp 4-way cardinal facing on dominant travel axis so 4-dir NPC sheets NEVER crab-walk sideways on diagonals!
+			var sd4 := "down"
+			if absf(sdir.y) >= absf(sdir.x) * 0.90:
+				sd4 = "up" if sdir.y < 0.0 else "down"
+			else:
+				sd4 = "right" if sdir.x > 0.0 else "left"
+			ag["dir4"] = sd4
+			ag["dir8"] = sd4
+			var swp := fposmod(float(ag.get("walk_phase", 0.0)) + (smove / 1.54) * 4.0, 4.0)
 			ag["walk_phase"] = swp
-			_set_npc_walk_frame(ag, sd8, int(floor(swp)) % 4)
-			sp.position.y = -0.04 + absf(sin(swp * PI * 0.5)) * 0.036
-			sp.rotation_degrees.z = clampf(-sdir.x * 1.6, -2.0, 2.0)
+			_set_npc_walk_frame(ag, sd4, int(floor(swp)) % 4)
+			sp.position.y = -0.04 + absf(sin(swp * PI * 0.5)) * 0.022
+			sp.rotation_degrees.z = 0.0
 			var slive := Vector2(node.position.x, node.position.z)
 			inter["pos_xz"] = slive
 			inter["pos_y"] = node.position.y

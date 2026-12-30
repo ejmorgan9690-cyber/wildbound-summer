@@ -2280,13 +2280,16 @@ func _trigger_mina_pass_dispatch() -> void:
 					if not _mina_agent.is_empty() and _mina_holder != null and is_instance_valid(_mina_holder):
 						_mina_agent["stationary"] = false
 						_mina_agent["routine"] = "scripted_walk"
+						_mina_agent["walk_phase"] = 0.0
+						# Clean obstacle-free path out of NE Camp -> pure West onto the main brown dirt road -> North right up the trail toward the Northern Pass!
 						_mina_agent["scripted_path"] = [
-							Vector2(15.6, -16.4),
-							Vector2(11.6, -21.2),
-							Vector2(6.8, -26.8),
+							Vector2(17.2, -12.2),
+							Vector2(6.5, -12.2),
+							Vector2(4.2, -19.0),
+							Vector2(2.6, -24.5),
 						]
 						_mina_agent["scripted_wp_idx"] = 0
-						_mina_agent["scripted_speed"] = 3.35
+						_mina_agent["scripted_speed"] = 2.35
 						_mina_agent["scripted_restore_routine"] = ""
 						_mina_agent["scripted_on_done"] = func():
 							_place_mina_at_northern_pass()
@@ -2396,18 +2399,20 @@ func _finish_northern_pass_victory() -> void:
 						if player != null and is_instance_valid(player):
 							player.input_locked = false
 						hud.show_item_received("herb_tonic", 2, "Northern Pass Secured! Received 2× Herb Tonic, 3× Aether Prism & +150 Gold!")
-						# Ranger Mina walks smoothly south down the trail back to the Hunters' Camp!
+						# Ranger Mina walks smoothly south down the main dirt trail back to the Hunters' Camp!
 						if not _mina_agent.is_empty() and _mina_holder != null and is_instance_valid(_mina_holder):
 							_mina_agent["stationary"] = false
 							_mina_agent["routine"] = "scripted_walk"
+							_mina_agent["walk_phase"] = 0.0
 							_mina_agent["scripted_path"] = [
-								Vector2(2.8, -28.0),
-								Vector2(10.8, -21.5),
-								Vector2(17.5, -14.2),
+								Vector2(2.6, -24.5),
+								Vector2(4.2, -19.0),
+								Vector2(6.5, -12.2),
+								Vector2(17.2, -12.2),
 								Vector2(18.22, -13.38),
 							]
 							_mina_agent["scripted_wp_idx"] = 0
-							_mina_agent["scripted_speed"] = 2.85
+							_mina_agent["scripted_speed"] = 2.15
 							_mina_agent["scripted_restore_routine"] = "stages"
 							_mina_agent["scripted_on_done"] = func():
 								_mina_agent["stage_idx"] = 0
