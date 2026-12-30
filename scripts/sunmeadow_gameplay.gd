@@ -7253,10 +7253,44 @@ func _vec_to_dir8(vx: float, vz: float, prev_dir: String = "down", has_diag: boo
 		return "left"
 	return "down_left"
 
-func _set_npc_walk_frame(ag: Dictionary, dir8: String, frame_idx: int) -> void:
+func _npc_walk_strip_for_dir(ag: Dictionary, dir8: String) -> Dictionary:
+	if dir8 in ["right", "down_right", "up_right"]:
+		var s6: Texture2D = ag.get("walk_side_6f", null)
+		if s6 != null:
+			return {"tex": s6, "frames": 6, "flip": false}
+	elif dir8 in ["left", "down_left", "up_left"]:
+		var s6l: Texture2D = ag.get("walk_side_6f", null)
+		if s6l != null:
+			return {"tex": s6l, "frames": 6, "flip": true}
+	elif dir8 == "up":
+		var u6: Texture2D = ag.get("walk_up_6f", null)
+		if u6 != null:
+			return {"tex": u6, "frames": 6, "flip": false}
+	return {}
+
+func _set_npc_walk_frame(ag: Dictionary, dir8: String, frame_idx: int, is_moving: bool = false) -> void:
 	var sp: Sprite3D = ag["sprite"]
+	if sp == null:
+		return
+	if is_moving:
+		var strip := _npc_walk_strip_for_dir(ag, dir8)
+		if not strip.is_empty():
+			var stex: Texture2D = strip["tex"]
+			var nf: int = maxi(1, int(strip["frames"]))
+			var scw := float(stex.get_width()) / float(nf)
+			var sch := float(stex.get_height())
+			sp.texture = stex
+			sp.region_enabled = true
+			sp.region_rect = Rect2(float(posmod(frame_idx, nf)) * scw, 0.0, scw, sch)
+			sp.pixel_size = float(ag["height"]) / maxf(1.0, sch)
+			sp.offset = Vector2(-scw * 0.5, 0.0)
+			sp.flip_h = bool(strip["flip"])
+			var scmat := sp.material_override as ShaderMaterial
+			if scmat != null:
+				scmat.set_shader_parameter("sprite_tex", stex)
+			return
 	var wtex: Texture2D = ag.get("walk_tex", null)
-	if sp == null or wtex == null:
+	if wtex == null:
 		return
 	# Use consistent 4-directional cardinal sheets across all 4 frames so NPCs NEVER head-snap SE->S->SE->S mid-stride!
 	var tex_use: Texture2D = wtex
@@ -7274,13 +7308,27 @@ func _set_npc_walk_frame(ag: Dictionary, dir8: String, frame_idx: int) -> void:
 		row = 0; flip = false
 	sp.texture = tex_use
 	sp.region_enabled = true
-	sp.region_rect = Rect2(float(frame_idx % 4) * cw, float(row) * ch, cw, ch)
+	sp.region_rect = Rect2(float(posmod(frame_idx, 4)) * cw, float(row) * ch, cw, ch)
 	sp.pixel_size = float(ag["height"]) / maxf(1.0, ch)
 	sp.offset = Vector2(-cw * 0.5, 0.0)
 	sp.flip_h = flip
 	var cmat := sp.material_override as ShaderMaterial
 	if cmat != null:
 		cmat.set_shader_parameter("sprite_tex", tex_use)
+
+func _advance_npc_walk_cycle(ag: Dictionary, dir8: String, step_dist: float, stride_4f: float = 1.48) -> float:
+	var strip := _npc_walk_strip_for_dir(ag, dir8)
+	var nf := 6 if not strip.is_empty() else 4
+	var stride := (stride_4f * 1.08) if nf == 6 else stride_4f
+	var prev_nf := int(ag.get("_walk_nf", nf))
+	var cur_wp := float(ag.get("walk_phase", 0.0))
+	if prev_nf != nf and prev_nf > 0:
+		cur_wp = fposmod(cur_wp / float(prev_nf), 1.0) * float(nf)
+	ag["_walk_nf"] = nf
+	var wp := fposmod(cur_wp + (step_dist / maxf(0.1, stride)) * float(nf), float(nf))
+	ag["walk_phase"] = wp
+	_set_npc_walk_frame(ag, dir8, int(floor(wp)) % nf, true)
+	return wp / float(nf)
 
 func _set_npc_tend_frame(ag: Dictionary, frame_idx: int, flip_h: bool = false) -> void:
 	var sp: Sprite3D = ag["sprite"]
@@ -7477,10 +7525,8 @@ func _update_stage_routine(ag: Dictionary, ag_idx: int, delta: float, t: float) 
 			ag["dir4"] = d8
 			ag["dir8"] = d8
 			if step_dist > 0.001:
-				var wp := fposmod(float(ag["walk_phase"]) + (step_dist / 1.48) * 4.0, 4.0)
-				ag["walk_phase"] = wp
-				_set_npc_walk_frame(ag, d8, int(floor(wp)) % 4)
-				sp.position.y = -0.04 + absf(sin(wp * PI * 0.5)) * 0.030
+				var wnorm := _advance_npc_walk_cycle(ag, d8, step_dist, 1.48)
+				sp.position.y = -0.04 + absf(sin(wnorm * TAU)) * 0.028
 				sp.rotation_degrees.z = clampf(-steer.x * 1.4, -1.6, 1.6)
 			else:
 				_set_npc_walk_frame(ag, d8, 1)
@@ -7760,10 +7806,8 @@ func _update_pond_angler_routine(ag: Dictionary, delta: float, t: float) -> void
 			var d8 := _vec_to_dir8(steer.x, steer.y, prev_d8, ag.get("walk_diag_tex", null) != null)
 			ag["dir4"] = d8
 			ag["dir8"] = d8
-			var wp := fposmod(float(ag["walk_phase"]) + (step_dist / 1.48) * 4.0, 4.0)
-			ag["walk_phase"] = wp
-			_set_npc_walk_frame(ag, d8, int(floor(wp)) % 4)
-			sp.position.y = -0.04 + absf(sin(wp * PI * 0.5)) * 0.030
+			var wnorm_p := _advance_npc_walk_cycle(ag, d8, step_dist, 1.48)
+			sp.position.y = -0.04 + absf(sin(wnorm_p * TAU)) * 0.028
 			sp.rotation_degrees.z = clampf(-steer.x * 1.4, -1.6, 1.6)
 	elif rstate == "tending_rack":
 		if not rig.is_empty():
@@ -7881,10 +7925,8 @@ func _update_living_npcs(delta: float, t: float) -> void:
 				sd4 = "right" if sdir.x > 0.0 else "left"
 			ag["dir4"] = sd4
 			ag["dir8"] = sd4
-			var swp := fposmod(float(ag.get("walk_phase", 0.0)) + (smove / 1.54) * 4.0, 4.0)
-			ag["walk_phase"] = swp
-			_set_npc_walk_frame(ag, sd4, int(floor(swp)) % 4)
-			sp.position.y = -0.04 + absf(sin(swp * PI * 0.5)) * 0.022
+			var swnorm := _advance_npc_walk_cycle(ag, sd4, smove, 1.54)
+			sp.position.y = -0.04 + absf(sin(swnorm * TAU)) * 0.020
 			sp.rotation_degrees.z = 0.0
 			var slive := Vector2(node.position.x, node.position.z)
 			inter["pos_xz"] = slive
@@ -8015,10 +8057,8 @@ func _update_living_npcs(delta: float, t: float) -> void:
 			var d8 := _vec_to_dir8(steer.x, steer.y, prev_d8, ag.get("walk_diag_tex", null) != null)
 			ag["dir4"] = d8
 			ag["dir8"] = d8
-			var wp := fposmod(float(ag["walk_phase"]) + (actual_moved / 1.48) * 4.0, 4.0)
-			ag["walk_phase"] = wp
-			_set_npc_walk_frame(ag, d8, int(floor(wp)) % 4)
-			sp.position.y = -0.04 + absf(sin(wp * PI * 0.5)) * 0.032
+			var wnorm_w := _advance_npc_walk_cycle(ag, d8, actual_moved, 1.48)
+			sp.position.y = -0.04 + absf(sin(wnorm_w * TAU)) * 0.030
 			sp.rotation_degrees.z = clampf(-steer.x * 1.5, -1.8, 1.8)
 
 			var live_xz := Vector2(node.position.x, node.position.z)

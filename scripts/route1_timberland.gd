@@ -1168,6 +1168,8 @@ func _spawn_r1_ne_encampment() -> void:
 		})
 		if str(nd["id"]) == "camp_cook_mina":
 			_mina_agent = _npc_agents[_npc_agents.size() - 1]
+			_mina_agent["walk_side_6f"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-camp-mina-side-6f.png")
+			_mina_agent["walk_up_6f"] = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-camp-mina-up-6f.png")
 	_spawn_r1_northern_pass_scouts(npc_root)
 	_sync_northern_pass_ambush_state()
 

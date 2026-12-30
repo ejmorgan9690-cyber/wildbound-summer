@@ -992,6 +992,8 @@ func _spawn_r4_story_characters() -> void:
 		"move_speed": 2.15,
 		"has_4dir": true,
 		"walk_tex": mina_walk,
+		"walk_side_6f": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-camp-mina-side-6f.png"),
+		"walk_up_6f": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-camp-mina-up-6f.png"),
 		"walk_diag_tex": null,
 		"idle_tex": mina_tex,
 		"interactable": mina_inter,
