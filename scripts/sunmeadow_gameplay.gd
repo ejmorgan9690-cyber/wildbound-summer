@@ -5224,7 +5224,7 @@ func _on_player_interact(target: Dictionary) -> void:
 						"Good to see another proper forager working the glades, %s! Keep an eye on the eastern woods behind the cottages — Woodland Chanterelles open up at Harvesting Lv.12 and fragrant Silvermint at Lv.25." % GameState.player_name,
 						"Don't forget to drop back inside Herbalist Fern's Cottage each day for her Daily Foraging Orders — she pays great Gold and Harvesting XP for fresh baskets!",
 					]
-				_prepend_rain_dialogue("forager_tobias", lines_arr)
+					_prepend_rain_dialogue("forager_tobias", lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 				return
 			elif str(nd["id"]) == "angler_barnaby":
@@ -5275,7 +5275,7 @@ func _on_player_interact(target: Dictionary) -> void:
 						"Whenever you're ready for a stronger Fishing Rod, fresh Bait, or want to sell your catch or old rods, step right inside Merchant Corin's Hook & Line Tackle cottage behind me!",
 					]
 					_maybe_inject_lv99_mastery_cape("fishing", lines_arr, btns)
-				_prepend_rain_dialogue("angler_barnaby", lines_arr)
+					_prepend_rain_dialogue("angler_barnaby", lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 				return
 
@@ -5290,7 +5290,6 @@ func _on_player_interact(target: Dictionary) -> void:
 					"You did right coming straight up here. I spotted two dark-cloaked scouts skirting the northern tree line just east of the bend — they weren't locals, and they were carrying humming crystal gear.",
 					"Take these two Herb Tonics for your Wildkin. Follow the trail northeast to the Hunters' Camp and warn Huntsman Dain and Scout Kestrel — if those scouts left tracks toward the Northern Pass, Dain will already be on them.",
 				]
-				_prepend_rain_dialogue("trailwarden_bram", lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns, func():
 					hud.show_item_received("herb_tonic", 2, "Received 2× Herb Tonic! Main Quest Updated: Warn Huntsman Dain at the NE Hunters' Camp!")
 				)
@@ -5302,15 +5301,24 @@ func _on_player_interact(target: Dictionary) -> void:
 				GameState.add_item("aether_prism", 3)
 				GameState.save_game()
 				GameState.state_changed.emit()
+				var ready_pass := GameState.is_party_ready_for_northern_pass()
 				lines_arr = [
 					"Bram sent you? Good timing, %s — we saw those cloaked Syndicate scouts cutting past the ridge at dawn. They spooked every deer herd halfway up toward the Northern Pass!" % GameState.player_name,
 					"Kestrel found a charred Syndicate prism casing dropped along the northern mud track — looks like they're setting up a watchpost right where the road leaves Whispering Timberland.",
-					"Funny thing too... right before they passed through, a tall, quiet silver-bearded traveler walked past the pond asking strange questions about an old unmarked stone. Here — take 3 spare Aether Prisms and train up your team of Wildkin!",
-					"Whenever you feel ready to challenge those scouts, come speak to me again — I'll send Ranger Mina ahead up the north trail to scout their watchpost and back you up!",
+					"Funny thing too... right before they passed through, a tall, quiet silver-bearded traveler walked past the pond asking strange questions about an old unmarked stone. Here — take 3 spare Aether Prisms!",
+					(
+						"Your Wildkin already looks battle-tested! Whenever you're ready to move on those scouts, speak to me again and I'll send Ranger Mina ahead up the north trail to scout their watchpost!"
+						if ready_pass else
+						"Taking a look at your Wildkin there... they've got real spark, but you're going to want to train up your team of Wildkin a little more in the tall grass before we move on that pass. Come speak to me once they're stronger, and I'll send Ranger Mina ahead to scout!"
+					),
 				]
-				_prepend_rain_dialogue(str(nd["id"]), lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns, func():
-					hud.show_item_received("aether_prism", 3, "Received 3× Aether Prism! Train your team of Wildkin, then tell Huntsman Dain when you're ready!")
+					var toast_s := (
+						"Received 3× Aether Prism! Speak to Huntsman Dain when you're ready to send Ranger Mina ahead!"
+						if ready_pass else
+						"Received 3× Aether Prism! Main Quest Updated: Train a Wildkin to Lv. 5 (check your Quest Journal), then return to Huntsman Dain!"
+					)
+					hud.show_item_received("aether_prism", 3, toast_s)
 				)
 				return
 
@@ -5330,7 +5338,6 @@ func _on_player_interact(target: Dictionary) -> void:
 						"Huntsman Dain told me about those cloaked Syndicate scouts up by the Northern Pass, %s." % GameState.player_name,
 						"Take your time training up your team of Wildkin — the second you tell Dain you're ready, I'll grab my pack and scout straight up the north trail ahead of you!",
 					]
-					_prepend_rain_dialogue("camp_cook_mina", lines_arr)
 					hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 					return
 				elif mp_m >= 3:
@@ -5381,21 +5388,26 @@ func _on_player_interact(target: Dictionary) -> void:
 							hud.show_toast("Borrowed Dain's Ashwood Shortbow & 25 Flint Arrows! Hunt 1 Meadow Rabbit and bring back its Rabbit Pelt!")
 						)
 					if mp_dain == 1:
-						lines_arr = [
-							"Ready to move on those Syndicate scouts at the Northern Pass, %s? Say the word and I'll send Ranger Mina up the trail ahead of you." % GameState.player_name,
-							"Or if you'd like to learn proper woodland bow-hunting first, I've got a spare Ashwood Shortbow ready for you!",
-						]
-						btns.append({
-							"label": "We're Ready — Send Ranger Mina Ahead",
-							"color": Color(0.64, 0.42, 0.10),
-							"callback": func(): _trigger_mina_pass_dispatch(),
-						})
+						if GameState.is_party_ready_for_northern_pass():
+							lines_arr = [
+								"Your team of Wildkin looks sharp and ready, %s! Say the word and I'll send Ranger Mina up the north trail ahead of you." % GameState.player_name,
+								"Or if you'd like to learn proper woodland bow-hunting first, I've got a spare Ashwood Shortbow ready for you!",
+							]
+							btns.append({
+								"label": "We're Ready — Send Ranger Mina Ahead",
+								"color": Color(0.64, 0.42, 0.10),
+								"callback": func(): _trigger_mina_pass_dispatch(),
+							})
+						else:
+							lines_arr = [
+								"Taking a look at your Wildkin, %s — they've got spirit, but you're going to want to train a little more before moving on those Syndicate scouts at the Northern Pass." % GameState.player_name,
+								"While you're out along the timber glades, I can also teach you proper woodland bow-hunting if you want!",
+							]
 						btns.append({
 							"label": "Learn Hunting (Dain's Bow Trial)",
 							"color": Color(0.20, 0.46, 0.24),
 							"callback": start_hunt_trial_cb,
 						})
-						_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 						hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 						return
 					start_hunt_trial_cb.call()
@@ -5438,7 +5450,6 @@ func _on_player_interact(target: Dictionary) -> void:
 					if not dain_mina_note.is_empty():
 						lines_arr.insert(0, dain_mina_note)
 					_maybe_inject_dain_mina_story_button(lines_arr, btns)
-					_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 					hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 					return
 				elif d_stg >= 3:
@@ -5490,7 +5501,6 @@ func _on_player_interact(target: Dictionary) -> void:
 							})
 							btns.append(dain_shop_btn)
 							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
-							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
 						"ready_turn_in":
@@ -5539,7 +5549,6 @@ func _on_player_interact(target: Dictionary) -> void:
 								})
 							btns.append(dain_shop_btn)
 							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
-							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
 						"in_progress":
@@ -5553,7 +5562,6 @@ func _on_player_interact(target: Dictionary) -> void:
 							_maybe_inject_dain_mina_story_button(lines_arr, btns)
 							btns.append(dain_shop_btn)
 							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
-							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
 						"cooldown":
@@ -5567,7 +5575,8 @@ func _on_player_interact(target: Dictionary) -> void:
 							_maybe_inject_dain_mina_story_button(lines_arr, btns)
 							btns.append(dain_shop_btn)
 							_maybe_inject_lv99_mastery_cape("hunting", lines_arr, btns)
-							_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
+							if mp_dain != 1 and dain_mina_note.is_empty():
+								_prepend_rain_dialogue("camp_prospector_dain", lines_arr)
 							hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 							return
 
@@ -5632,7 +5641,7 @@ func _on_player_interact(target: Dictionary) -> void:
 					]
 					btns.append(torin_shop_btn)
 					_maybe_inject_lv99_mastery_cape("kindling", lines_arr, btns)
-				_prepend_rain_dialogue("emberkeeper_torin", lines_arr)
+					_prepend_rain_dialogue("emberkeeper_torin", lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 				return
 
@@ -5651,7 +5660,6 @@ func _on_player_interact(target: Dictionary) -> void:
 					lines_arr = [
 						"Follow the dirt trail northeast to the Hunters' Camp and warn Huntsman Dain right away, %s — those dark-cloaked scouts were headed straight for the Northern Pass!" % GameState.player_name,
 					]
-				_prepend_rain_dialogue("trailwarden_bram", lines_arr)
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, btns)
 				return
 
@@ -5667,7 +5675,6 @@ func _on_player_interact(target: Dictionary) -> void:
 					"Aha — Miller Pip's drive pin sheared clean off, did it? I warned him that old pine peg wouldn't survive another harvest breeze!",
 					"Here you go, %s — one hand-turned Seasoned Oak Mill Pin, fresh off my lathe. Step right inside the Sunmeadow Windmill just east of here and slot it into the stone gristmill!" % GameState.player_name,
 				]
-				_prepend_rain_dialogue("carpenter_rowan", lines_arr)
 				# Wait until AFTER the player finishes Rowan's dialogue before giving the pin & showing the Windmill door marker!
 				hud.open_dialogue(str(nd["name"]), lines_arr, portrait_path, [], func():
 					if int(GameState.flags.get("pip_mill_stage", 0)) == 1:
@@ -11709,18 +11716,21 @@ func _open_challenger_npc_dialogue(cid: String, nd: Dictionary, portrait_path: S
 				"Still catching my breath and training my Wildkin after our last battle, %s!" % GameState.player_name,
 				"Check back in %s — my team will be even stronger and ready for a rematch!" % rem_txt,
 			]
-	_prepend_rain_dialogue(cid, lines_arr)
+			_prepend_rain_dialogue(cid, lines_arr)
 	hud.open_dialogue(npc_nm, lines_arr, portrait_path, btns)
 	return true
 
 func _maybe_inject_dain_mina_story_button(lines_arr: Array[String], btns: Array[Dictionary]) -> void:
 	if GameState.get_mina_pass_stage() == 1:
-		lines_arr.append("Whenever your team of Wildkin is ready for the Northern Pass, say the word and I'll send Ranger Mina ahead to scout those Syndicate scouts for you!")
-		btns.insert(0, {
-			"label": "We're Ready — Send Ranger Mina Ahead",
-			"color": Color(0.64, 0.42, 0.10),
-			"callback": func(): _trigger_mina_pass_dispatch(),
-		})
+		if GameState.is_party_ready_for_northern_pass():
+			lines_arr.append("Your team of Wildkin looks strong and ready — say the word and I'll send Ranger Mina ahead to scout those Syndicate scouts at the Northern Pass!")
+			btns.insert(0, {
+				"label": "We're Ready — Send Ranger Mina Ahead",
+				"color": Color(0.64, 0.42, 0.10),
+				"callback": func(): _trigger_mina_pass_dispatch(),
+			})
+		else:
+			lines_arr.append("Taking a look at your Wildkin, you're going to want to train a little more before moving on those Syndicate scouts at the Northern Pass — come back once they've grown stronger!")
 
 func _trigger_mina_pass_dispatch() -> void:
 	pass

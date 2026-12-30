@@ -74,6 +74,7 @@ var _sfx_player: AudioStreamPlayer = null
 var _skill_icon_cache: Dictionary = {}
 
 # Modals
+var _top_tab_dock: PanelContainer = null
 var _modal_dim: ColorRect
 var _dialogue_box: PanelContainer
 var _dlg_portrait: TextureRect
@@ -650,6 +651,7 @@ func _make_icon_tab(label_txt: String, icon_id: String, accent: Color, border: C
 func _build_top_bar() -> void:
 	# 1. TOP-LEFT FLOATING ORNATE RPG ICON-TAB DOCK (7 Sculpted Icon Medallions!)
 	var dock := PanelContainer.new()
+	_top_tab_dock = dock
 	dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	dock.offset_left = 14
 	dock.offset_right = 560
@@ -1773,8 +1775,7 @@ func _show_mini_xp_tracker(skill_id: String) -> void:
 func _build_modal_backdrop() -> void:
 	_modal_dim = ColorRect.new()
 	_modal_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# Leave the top 80px HUD tab dock uncovered so players can click freely between Wildkin/Bag/Skills/Menu tabs!
-	_modal_dim.offset_top = 80
+	_modal_dim.offset_top = 0
 	_modal_dim.color = Color(0.04, 0.03, 0.02, 0.44)
 	_modal_dim.visible = false
 	_modal_dim.gui_input.connect(func(ev: InputEvent):
@@ -1788,6 +1789,12 @@ func _build_modal_backdrop() -> void:
 func _set_modal_open(open: bool) -> void:
 	_any_modal_open = open
 	_modal_dim.visible = open
+	if _top_tab_dock != null and is_instance_valid(_top_tab_dock) and _modal_dim != null and is_instance_valid(_modal_dim):
+		var keep_tabs_clickable := open and _window_panel != null and _window_panel.visible and not (_dialogue_box != null and _dialogue_box.visible)
+		if keep_tabs_clickable:
+			move_child(_top_tab_dock, _modal_dim.get_index() + 1)
+		else:
+			move_child(_top_tab_dock, 0)
 	if open:
 		_prompt_panel.visible = false
 	modal_state_changed.emit(open)

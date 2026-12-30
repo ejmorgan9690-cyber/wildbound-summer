@@ -4424,6 +4424,16 @@ func get_barnaby_quest_marker() -> String:
 		return "silver_question"
 	return "gold_exclaim"
 
+func get_highest_party_wildkin_level() -> int:
+	var best := 1
+	for wk in party:
+		if wk is Dictionary:
+			best = maxi(best, int((wk as Dictionary).get("level", 1)))
+	return best
+
+func is_party_ready_for_northern_pass() -> bool:
+	return get_highest_party_wildkin_level() >= 5
+
 func get_mina_pass_stage() -> int:
 	var stg := int(flags.get("mina_pass_stage", 0))
 	if stg == 0 and bool(flags.get("checked_hunters_camp_r1", false)):
@@ -4445,7 +4455,7 @@ func get_dain_quest_marker() -> String:
 		return "gold_question"
 	var mp := get_mina_pass_stage()
 	if mp == 1:
-		return "gold_exclaim"
+		return "gold_exclaim" if is_party_ready_for_northern_pass() else "silver_question"
 	if mp == 3 and not bool(flags.get("mina_pass_reported_dain", false)):
 		return "gold_question"
 	var h_stage := int(flags.get("dain_hunt_stage", 0))
@@ -4896,12 +4906,18 @@ func get_quest_journal_data() -> Dictionary:
 				})
 				var mp_stg := get_mina_pass_stage()
 				if mp_stg == 1:
+					var top_lv := get_highest_party_wildkin_level()
+					var prep_obj := (
+						"Your team of Wildkin is strong enough! Speak to Huntsman Dain at the NE Hunters' Camp to send Ranger Mina ahead to the Northern Pass."
+						if top_lv >= 5 else
+						"Train at least one Wildkin in your party to Lv. 5 (currently Lv. %d/5), then return to Huntsman Dain at the NE Hunters' Camp to move on the Northern Pass." % top_lv
+					)
 					active_list.append({
 						"id": "main_mina_prep",
 						"title": "Scout the Northern Pass",
 						"region": "Whispering Timberland (NE)",
 						"category": "Main Story",
-						"objective": "Train up your team of Wildkin, then speak to Huntsman Dain when you're ready for Ranger Mina to scout ahead to the Northern Pass.",
+						"objective": prep_obj,
 						"giver": "Huntsman Dain",
 						"track_target": {"zone": "route1_timberland", "interior": "", "interact_kind": "npc", "interact_id": "camp_prospector_dain", "hint": "Huntsman Dain (NE Camp)"},
 					})
@@ -8798,7 +8814,9 @@ func get_active_quest_text() -> String:
 		return "Visit Huntsman Dain at the NE Hunters' Camp in Whispering Timberland to report Bram's warning!"
 	var mp_q := get_mina_pass_stage()
 	if mp_q == 1:
-		return "Train up your team of Wildkin, then tell Huntsman Dain at the NE Hunters' Camp when you're ready to send Ranger Mina ahead!"
+		if is_party_ready_for_northern_pass():
+			return "Your team of Wildkin is ready! Speak to Huntsman Dain at the NE Hunters' Camp to send Ranger Mina ahead!"
+		return "Train a Wildkin in your party to Lv. 5 (currently Lv. %d/5), then return to Huntsman Dain at the NE Hunters' Camp!" % get_highest_party_wildkin_level()
 	if mp_q == 2:
 		return "Follow Ranger Mina north to the Northern Pass clearing in Whispering Timberland and back her up against the Syndicate scouts!"
 	if not has_any_fishing_rod():
