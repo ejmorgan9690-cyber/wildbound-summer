@@ -9587,6 +9587,7 @@ func save_game() -> void:
 		"skills_dock_norm_pos": [skills_dock_norm_pos.x, skills_dock_norm_pos.y],
 		"backpack_dock_norm_pos": [backpack_dock_norm_pos.x, backpack_dock_norm_pos.y],
 		"tracked_quest_id": tracked_quest_id,
+		"saved_cam_zoom": saved_cam_zoom,
 		"equipped_cape_id": equipped_cape_id,
 		"flags": flags,
 	}
@@ -9736,6 +9737,7 @@ func load_game() -> bool:
 				ground_book_drops.append(gd)
 	skills_dock_visible = bool(d.get("skills_dock_visible", false))
 	backpack_dock_visible = bool(d.get("backpack_dock_visible", false))
+	saved_cam_zoom = clampf(float(d.get("saved_cam_zoom", 1.72)), 0.72, 2.85)
 	var sdp = d.get("skills_dock_norm_pos", null)
 	if typeof(sdp) == TYPE_ARRAY and (sdp as Array).size() >= 2:
 		skills_dock_norm_pos = Vector2(float((sdp as Array)[0]), float((sdp as Array)[1]))

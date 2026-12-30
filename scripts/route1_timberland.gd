@@ -2281,12 +2281,13 @@ func _trigger_mina_pass_dispatch() -> void:
 						_mina_agent["stationary"] = false
 						_mina_agent["routine"] = "scripted_walk"
 						_mina_agent["walk_phase"] = 0.0
-						# Clean obstacle-free path out of NE Camp -> pure West onto the main brown dirt road -> North right up the trail toward the Northern Pass!
+						# Clean obstacle-free path out of NE Camp -> pure West onto the main brown dirt road -> all the way North up the trail to R1_PASS_MINA_XZ (ZERO pop/teleport even fully zoomed out!)
 						_mina_agent["scripted_path"] = [
 							Vector2(17.2, -12.2),
 							Vector2(6.5, -12.2),
 							Vector2(4.2, -19.0),
-							Vector2(2.6, -24.5),
+							Vector2(1.5, -26.5),
+							R1_PASS_MINA_XZ,
 						]
 						_mina_agent["scripted_wp_idx"] = 0
 						_mina_agent["scripted_speed"] = 2.35
@@ -2295,7 +2296,12 @@ func _trigger_mina_pass_dispatch() -> void:
 							_place_mina_at_northern_pass()
 							if player != null and is_instance_valid(player):
 								player.input_locked = false
-							hud.show_toast("Ranger Mina headed north! Follow the trail to the Northern Pass clearing whenever you're ready!")
+						# Release player control cleanly once Mina clears camp onto the north trail while she finishes walking all the way up!
+						get_tree().create_timer(5.2).timeout.connect(func():
+							if is_inside_tree() and not _ambush_running and player != null and is_instance_valid(player):
+								player.input_locked = false
+								hud.show_toast("Ranger Mina headed north! Follow the trail to the Northern Pass clearing whenever you're ready!")
+						)
 					else:
 						_place_mina_at_northern_pass()
 						if player != null and is_instance_valid(player):
@@ -2486,7 +2492,7 @@ func _process(delta: float) -> void:
 			_mina_quest_marker.position.y = _mina_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _ambush_prox_cd > 0.0:
 		_ambush_prox_cd = maxf(0.0, _ambush_prox_cd - delta)
-	elif not _ambush_running and GameState.get_mina_pass_stage() == 2 and player != null and is_instance_valid(player) and not player.input_locked and hud != null and not hud._any_modal_open and not hud._battle_active:
+	elif not _ambush_running and GameState.get_mina_pass_stage() == 2 and str(_mina_agent.get("routine", "")) != "scripted_walk" and player != null and is_instance_valid(player) and not player.input_locked and hud != null and not hud._any_modal_open and not hud._battle_active:
 		var p_xz := Vector2(player.global_position.x, player.global_position.z)
 		if p_xz.y <= -29.0 and p_xz.distance_to(R1_PASS_MINA_XZ) <= 3.7:
 			_trigger_northern_pass_ambush()
