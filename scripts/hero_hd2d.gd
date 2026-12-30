@@ -1099,37 +1099,21 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 		"up_left":
 			px = 0.04; pz = 0.034; sx = 0.78; sy = 1.00; rz = -1.5; tx = 0.45; tz = 0.45
 		"right":
-			# True hand-drawn side profile (facing RIGHT):
-			# - Full flowing cape sweeps cleanly outward behind back & heels (matching front/back width!)
-			# - Upper shoulder mantle & shell clasp sit right around neck & front collarbone while leaving arm, sleeve & chest 100% uncovered!
+			# True open-front hand-drawn side profile (facing RIGHT):
+			# Single crisp layer! Collar & shell clasp sit on neck/front shoulder, open cutaway leaves entire arm/chest/front leg uncovered,
+			# vertical gold-scroll side border runs cleanly down the back edge of his arm/hip/calf, and full A-line cloak sweeps out behind!
 			if _cape_tex_side != null:
 				use_tex = _cape_tex_side
 				flip_u = 0.0
-				px = -0.21; center_y = 0.93; pz = -0.078; sx = 0.96; sy = 1.00; rz = -4.0; tx = -0.95; tz = -0.22
-				show_front_collar = true
-				fc_tex = _cape_tex_side
-				fc_pos = Vector3(-0.115, 0.935, 0.022)
-				fc_sx = 0.84 * (1.26 / 0.76)
-				fc_sy = 0.99 * (1.58 / 0.48)
-				fc_flip = 0.0
-				fc_v_back = 0.274
-				fc_v_front = 0.238
+				px = -0.25; center_y = 0.935; pz = 0.022; sx = 0.88; sy = 0.99; rz = 0.0; tx = -0.95; tz = 0.14
 			else:
 				px = -0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = 6.0; tx = -1.0; tz = -0.20
 		"left":
-			# True hand-drawn side profile (facing LEFT — exact mirror!)
+			# True open-front hand-drawn side profile (facing LEFT — exact mirror!)
 			if _cape_tex_side != null:
 				use_tex = _cape_tex_side
 				flip_u = 1.0
-				px = 0.21; center_y = 0.93; pz = -0.078; sx = 0.96; sy = 1.00; rz = 4.0; tx = 0.95; tz = -0.22
-				show_front_collar = true
-				fc_tex = _cape_tex_side
-				fc_pos = Vector3(0.115, 0.935, 0.022)
-				fc_sx = 0.84 * (1.26 / 0.76)
-				fc_sy = 0.99 * (1.58 / 0.48)
-				fc_flip = 1.0
-				fc_v_back = 0.274
-				fc_v_front = 0.238
+				px = 0.25; center_y = 0.935; pz = 0.022; sx = 0.88; sy = 0.99; rz = 0.0; tx = 0.95; tz = 0.14
 			else:
 				px = 0.18; pz = -0.068; sx = 0.56; sy = 1.00; rz = -6.0; tx = 1.0; tz = -0.20
 		"down_right":
@@ -2599,8 +2583,8 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 		if not _equipped_cape_id.is_empty():
 			match _dir8:
 				"up", "up_right", "up_left": pos.z = 0.080
-				"right": pos = Vector3(-0.24, 1.09, 0.032)
-				"left": pos = Vector3(0.24, 1.09, 0.032)
+				"right": pos = Vector3(-0.26, 1.09, 0.052)
+				"left": pos = Vector3(0.26, 1.09, 0.052)
 				"down", "down_right", "down_left": pos.z = -0.102
 
 	if _rod_mat != null:
