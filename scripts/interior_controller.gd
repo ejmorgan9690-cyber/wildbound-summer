@@ -36,6 +36,16 @@ var _home_desk_ring: Node3D = null
 var _home_desk_marker_base_y: float = 0.0
 var _interior_npcs: Dictionary = {}
 var _living_interior_npcs: Array[Dictionary] = []
+var _heal_aura_active: bool = false
+var _heal_aura_t: float = 0.0
+var _heal_aura_dur: float = 1.65
+var _heal_aura_root: Node3D = null
+var _heal_aura_center: Vector3 = Vector3.ZERO
+var _heal_aura_orbs: Array[Dictionary] = []
+var _heal_aura_rings: Array[Dictionary] = []
+var _heal_aura_lights: Array[OmniLight3D] = []
+var _heal_aura_floor_mat: StandardMaterial3D = null
+var _heal_aura_healed_mid: bool = false
 var _talking_interior_npc_key: String = ""
 var _interior_animals: Array[Dictionary] = []
 var _garrick_marker_sprite: Sprite3D = null
@@ -4133,6 +4143,8 @@ func _process(delta: float) -> void:
 		_vespera_marker_sprite.position.y = _vespera_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _indoor_cook_active:
 		_update_indoor_cooking(delta)
+	if _heal_aura_active:
+		_update_healer_mira_aura(delta)
 	if _indoor_mill_active:
 		_update_indoor_milling(delta)
 	if _indoor_brew_active:
@@ -4736,120 +4748,264 @@ func _update_indoor_maren_stove_fx(delta: float, t: float) -> void:
 		if _maren_stove_quest_marker != null and is_instance_valid(_maren_stove_quest_marker):
 			_maren_stove_quest_marker.position.y = _maren_stove_quest_marker_base_y + (sin(t * 3.6) * 0.5 + 0.5) * 0.20
 
+func _make_heal_glow_tex() -> ImageTexture:
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	for y in range(sz):
+		for x in range(sz):
+			var nx := (float(x) + 0.5) / float(sz) * 2.0 - 1.0
+			var ny := (float(y) + 0.5) / float(sz) * 2.0 - 1.0
+			var d := sqrt(nx * nx + ny * ny)
+			var a := clampf(pow(maxf(0.0, 1.0 - d), 2.1), 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	return ImageTexture.create_from_image(img)
+
 func _play_healer_mira_heal_sequence() -> void:
+	if _heal_aura_active:
+		return
+	_heal_aura_active = true
+	_heal_aura_t = 0.0
+	_heal_aura_healed_mid = false
+	_heal_aura_orbs.clear()
+	_heal_aura_rings.clear()
+	_heal_aura_lights.clear()
+	_heal_aura_floor_mat = null
+	if _heal_aura_root != null and is_instance_valid(_heal_aura_root):
+		_heal_aura_root.queue_free()
+
 	if player != null and is_instance_valid(player):
 		player.input_locked = true
 	AudioManager.heal()
-	if hud != null and hud.has_method("flash_heal_glow"):
-		hud.flash_heal_glow()
 
-	var fx_root := Node3D.new()
-	fx_root.name = "HealerMiraHealVFX"
-	add_child(fx_root)
-
-	# Gather luminous anchor points: Player, following Wildkin companion, and Healer Mira!
-	var targets: Array[Vector3] = []
+	# Safely gather exact world positions of Player, following Wildkin, and Healer Mira!
+	var pts: Array[Vector3] = []
+	var player_p := Vector3.ZERO
 	if player != null and is_instance_valid(player):
-		targets.append(player.global_position)
-	var follower_n := get_node_or_null("FollowerWildkin") as Node3D
-	if follower_n != null and is_instance_valid(follower_n) and follower_n.visible:
-		targets.append(follower_n.global_position)
-	if _interior_npcs.has("mira"):
-		var mn: Node3D = _interior_npcs["mira"].get("node", null)
-		if mn != null and is_instance_valid(mn):
-			targets.append(mn.global_position)
-	if targets.is_empty():
-		targets.append(Vector3.ZERO)
+		player_p = player.global_position
+		pts.append(player_p)
+	var follower_v: Variant = player.get("_follower_root") if (player != null and is_instance_valid(player)) else null
+	var follower_p := Vector3.ZERO
+	var has_follower := false
+	if follower_v is Node3D and is_instance_valid(follower_v as Node3D) and (follower_v as Node3D).visible:
+		follower_p = (follower_v as Node3D).global_position
+		has_follower = true
+		pts.append(follower_p)
+	var mira_v: Variant = _interior_npcs.get("mira", null)
+	var mira_p := player_p
+	if mira_v is Node3D and is_instance_valid(mira_v as Node3D):
+		mira_p = (mira_v as Node3D).global_position
+		pts.append(mira_p)
+	if pts.is_empty():
+		pts.append(Vector3.ZERO)
 
-	var master_tw := create_tween().set_parallel(true)
-	for ti in range(targets.size()):
-		var base_p: Vector3 = targets[ti]
-		# 1. Warm Emerald-Gold Radiant OmniLight3D bloom!
-		var lt := OmniLight3D.new()
-		lt.light_color = Color(0.42, 1.0, 0.72) if ti != 2 else Color(1.0, 0.94, 0.62)
-		lt.light_energy = 0.0
-		lt.omni_range = 4.6
-		lt.omni_attenuation = 1.4
-		lt.position = base_p + Vector3(0.0, 1.15, 0.25)
-		fx_root.add_child(lt)
-		var ltw := create_tween()
-		ltw.tween_property(lt, "light_energy", 4.2, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		ltw.tween_property(lt, "light_energy", 0.0, 0.78).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	var center := Vector3.ZERO
+	for p in pts:
+		center += p
+	center /= float(pts.size())
+	center.y = 0.0
+	_heal_aura_center = center
 
-		# 2. Twin Rising Luminous Healing Rings around Player & Wildkin!
-		for ri in range(2):
-			var ring := MeshInstance3D.new()
-			var tor := TorusMesh.new()
-			tor.inner_radius = 0.62
-			tor.outer_radius = 0.74
-			tor.rings = 24
-			tor.ring_segments = 8
-			ring.mesh = tor
-			var rmat := StandardMaterial3D.new()
-			rmat.albedo_color = Color(0.46, 1.0, 0.74, 0.92) if ri == 0 else Color(1.0, 0.92, 0.54, 0.88)
-			rmat.emission_enabled = true
-			rmat.emission = Color(0.36, 1.0, 0.68) if ri == 0 else Color(1.0, 0.88, 0.42)
-			rmat.emission_energy_multiplier = 2.8
-			rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			rmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			ring.material_override = rmat
-			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			ring.position = base_p + Vector3(0.0, 0.14, 0.0)
-			ring.scale = Vector3(0.55, 0.20, 0.55)
-			fx_root.add_child(ring)
-			var dly := float(ri) * 0.22
-			master_tw.tween_property(ring, "position:y", base_p.y + 2.25, 0.92).set_delay(dly).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			master_tw.tween_property(ring, "scale", Vector3(1.38, 0.20, 1.38), 0.92).set_delay(dly).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			master_tw.tween_property(rmat, "albedo_color:a", 0.0, 0.48).set_delay(dly + 0.44)
+	var max_r := 1.15
+	for p in pts:
+		max_r = maxf(max_r, Vector2(p.x - center.x, p.z - center.z).length() + 0.55)
+	max_r = clampf(max_r, 1.35, 2.35)
 
-		# 3. Floating Sparkling Emerald & Golden Healing Motes!
-		for mi in range(8):
-			var mote := MeshInstance3D.new()
-			var sm := SphereMesh.new()
-			sm.radius = randf_range(0.045, 0.085)
-			sm.height = sm.radius * 2.0
-			mote.mesh = sm
-			var mmat := StandardMaterial3D.new()
-			var is_gold := (mi % 2 == 1)
-			mmat.albedo_color = Color(1.0, 0.94, 0.54, 0.96) if is_gold else Color(0.42, 1.0, 0.72, 0.96)
-			mmat.emission_enabled = true
-			mmat.emission = Color(1.0, 0.88, 0.42) if is_gold else Color(0.35, 1.0, 0.66)
-			mmat.emission_energy_multiplier = 3.2
-			mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mote.material_override = mmat
-			mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var ang := float(mi) * (TAU / 8.0) + randf_range(-0.25, 0.25)
-			var rad := randf_range(0.28, 0.78)
-			var sp := base_p + Vector3(cos(ang) * rad, randf_range(0.15, 0.55), sin(ang) * rad)
-			mote.position = sp
-			fx_root.add_child(mote)
-			var mdly := randf_range(0.0, 0.26)
-			var mdur := randf_range(0.75, 1.05)
-			master_tw.tween_property(mote, "position", sp + Vector3(cos(ang) * 0.22, randf_range(1.5, 2.3), sin(ang) * 0.22), mdur).set_delay(mdly).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-			master_tw.tween_property(mmat, "albedo_color:a", 0.0, 0.42).set_delay(mdly + mdur * 0.55)
+	_heal_aura_root = Node3D.new()
+	_heal_aura_root.name = "HealerMiraAuraFX"
+	add_child(_heal_aura_root)
 
-	# Restore full HP right at the luminous peak & clean up before Mira's warm closing words!
-	get_tree().create_timer(0.55).timeout.connect(func():
-		if not is_inside_tree():
-			return
+	var glow_tex := _make_heal_glow_tex()
+
+	# 1. Soft Luminous Golden-Emerald Floor Aura Halo encompassing Mira, You & Your Wildkin!
+	var f_disc := MeshInstance3D.new()
+	var fpm := PlaneMesh.new()
+	fpm.size = Vector2(max_r * 2.4, max_r * 2.4)
+	f_disc.mesh = fpm
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_texture = glow_tex
+	fmat.albedo_color = Color(0.56, 1.0, 0.78, 0.0)
+	fmat.emission_enabled = true
+	fmat.emission = Color(0.45, 0.98, 0.72)
+	fmat.emission_energy_multiplier = 1.65
+	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	f_disc.material_override = fmat
+	f_disc.position = Vector3(center.x, 0.05, center.z)
+	f_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_heal_aura_root.add_child(f_disc)
+	_heal_aura_floor_mat = fmat
+
+	# 2. Warm Sanctuary Light gently illuminating the trio right on the floor!
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(0.62, 1.0, 0.78)
+	lt.light_energy = 0.0
+	lt.omni_range = max_r * 2.8
+	lt.omni_attenuation = 1.35
+	lt.position = Vector3(center.x, 1.25, center.z + 0.25)
+	_heal_aura_root.add_child(lt)
+	_heal_aura_lights.append(lt)
+
+	# 3. Circling Outer Floor Ring + Ascending Delicate Light Rings around Player & Wildkin!
+	var ring_specs: Array = [
+		{"pos": center, "r": max_r * 0.92, "y0": 0.08, "y1": 0.24, "s0": 0.72, "s1": 1.12, "col": Color(0.50, 1.0, 0.76, 1.0), "delay": 0.0},
+		{"pos": player_p, "r": 0.68, "y0": 0.10, "y1": 2.05, "s0": 0.80, "s1": 1.22, "col": Color(1.0, 0.94, 0.56, 1.0), "delay": 0.08},
+	]
+	if has_follower:
+		ring_specs.append({"pos": follower_p, "r": 0.58, "y0": 0.08, "y1": 1.45, "s0": 0.75, "s1": 1.20, "col": Color(0.46, 1.0, 0.74, 1.0), "delay": 0.14})
+	for rs in ring_specs:
+		var ring := MeshInstance3D.new()
+		var tor := TorusMesh.new()
+		var rr := float(rs["r"])
+		tor.inner_radius = rr * 0.90
+		tor.outer_radius = rr
+		tor.rings = 32
+		tor.ring_segments = 8
+		ring.mesh = tor
+		var rmat := StandardMaterial3D.new()
+		var rc: Color = rs["col"]
+		rmat.albedo_color = Color(rc.r, rc.g, rc.b, 0.0)
+		rmat.emission_enabled = true
+		rmat.emission = Color(rc.r, rc.g, rc.b)
+		rmat.emission_energy_multiplier = 2.6
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ring.material_override = rmat
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var bp: Vector3 = rs["pos"]
+		ring.position = Vector3(bp.x, float(rs["y0"]), bp.z)
+		ring.scale = Vector3(float(rs["s0"]), 0.22, float(rs["s0"]))
+		_heal_aura_root.add_child(ring)
+		_heal_aura_rings.append({
+			"node": ring, "mat": rmat, "base": bp,
+			"y0": float(rs["y0"]), "y1": float(rs["y1"]),
+			"s0": float(rs["s0"]), "s1": float(rs["s1"]),
+			"delay": float(rs["delay"]),
+		})
+
+	# 4. 8 Orbiting Luminous Light Orbs (crisp glowing emerald/gold cores + soft additive halos!) spiraling smoothly around Mira, You & Your Wildkin!
+	for oi in range(8):
+		var is_gold := (oi % 2 == 1)
+		var orb_root := Node3D.new()
+		_heal_aura_root.add_child(orb_root)
+
+		var dot := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		var dr := 0.085 if oi < 4 else 0.062
+		sm.radius = dr
+		sm.height = dr * 2.0
+		dot.mesh = sm
+		var dmat := StandardMaterial3D.new()
+		dmat.albedo_color = Color(1.0, 0.88, 0.26, 0.0) if is_gold else Color(0.24, 0.98, 0.58, 0.0)
+		dmat.emission_enabled = true
+		dmat.emission = Color(1.0, 0.84, 0.22) if is_gold else Color(0.18, 0.96, 0.52)
+		dmat.emission_energy_multiplier = 3.8
+		dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dot.material_override = dmat
+		dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orb_root.add_child(dot)
+
+		var core := Sprite3D.new()
+		core.texture = glow_tex
+		core.centered = true
+		core.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		core.shaded = false
+		core.pixel_size = (0.72 if oi < 4 else 0.48) / 64.0
+		core.render_priority = 8
+		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_texture = glow_tex
+		cmat.albedo_color = Color(1.0, 0.90, 0.36, 0.0) if is_gold else Color(0.28, 1.0, 0.62, 0.0)
+		cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		cmat.billboard_keep_scale = true
+		cmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		core.material_override = cmat
+		orb_root.add_child(core)
+
+		_heal_aura_orbs.append({
+			"node": orb_root,
+			"mat": cmat,
+			"dot_mat": dmat,
+			"ang0": float(oi) * (TAU / 8.0),
+			"radius": max_r * (0.94 if oi < 4 else 0.62),
+			"speed": 6.2 if oi < 4 else -4.8,
+			"y0": 0.22 + float(oi % 4) * 0.14,
+			"y1": 2.05 + float(oi % 3) * 0.22,
+		})
+
+func _update_healer_mira_aura(delta: float) -> void:
+	_heal_aura_t += delta
+	var frac := clampf(_heal_aura_t / maxf(0.1, _heal_aura_dur), 0.0, 1.0)
+	var env := sin(frac * PI)
+
+	if _heal_aura_floor_mat != null:
+		_heal_aura_floor_mat.albedo_color.a = env * 0.42
+
+	for lt in _heal_aura_lights:
+		if lt != null and is_instance_valid(lt):
+			lt.light_energy = env * 3.2
+
+	for r in _heal_aura_rings:
+		var rn: Node3D = r["node"]
+		var rm: StandardMaterial3D = r["mat"]
+		if rn == null or not is_instance_valid(rn):
+			continue
+		var rf := clampf((_heal_aura_t - float(r["delay"])) / maxf(0.1, _heal_aura_dur - float(r["delay"])), 0.0, 1.0)
+		var renv := sin(rf * PI)
+		var bp: Vector3 = r["base"]
+		rn.position = Vector3(bp.x, lerpf(float(r["y0"]), float(r["y1"]), rf), bp.z)
+		var sc := lerpf(float(r["s0"]), float(r["s1"]), rf)
+		rn.scale = Vector3(sc, 0.22, sc)
+		rm.albedo_color.a = renv * 0.85
+
+	for o in _heal_aura_orbs:
+		var on: Node3D = o["node"]
+		var om: StandardMaterial3D = o["mat"]
+		if on == null or not is_instance_valid(on):
+			continue
+		var ang := float(o["ang0"]) + _heal_aura_t * float(o["speed"])
+		var rad := float(o["radius"]) * (0.95 + 0.10 * sin(_heal_aura_t * 4.5 + float(o["ang0"])))
+		var oy := lerpf(float(o["y0"]), float(o["y1"]), frac) + sin(_heal_aura_t * 5.0 + float(o["ang0"])) * 0.10
+		on.position = Vector3(_heal_aura_center.x + cos(ang) * rad, oy, _heal_aura_center.z + sin(ang) * rad)
+		om.albedo_color.a = env * 0.96
+		var dm: StandardMaterial3D = o.get("dot_mat", null)
+		if dm != null:
+			dm.albedo_color.a = env * 0.98
+
+	if not _heal_aura_healed_mid and _heal_aura_t >= 0.72:
+		_heal_aura_healed_mid = true
 		GameState.heal_party_full()
 		GameState.save_game()
 		GameState.state_changed.emit()
 		if hud != null:
-			hud.show_toast("✨ Your Wildkin team has been restored to full HP!")
-	)
-	get_tree().create_timer(1.18).timeout.connect(func():
-		if is_instance_valid(fx_root):
-			fx_root.queue_free()
-		if not is_inside_tree():
-			return
+			hud.show_toast("✨ Healer Mira restored your Wildkin team to full HP!")
+
+	if _heal_aura_t >= _heal_aura_dur:
+		_heal_aura_active = false
+		if _heal_aura_root != null and is_instance_valid(_heal_aura_root):
+			_heal_aura_root.queue_free()
+		_heal_aura_root = null
+		_heal_aura_orbs.clear()
+		_heal_aura_rings.clear()
+		_heal_aura_lights.clear()
+		_heal_aura_floor_mat = null
 		if player != null and is_instance_valid(player):
 			player.input_locked = false
-		hud.open_dialogue(
-			"Healer Mira",
-			["There — all better! Your Wildkin team is glowing with energy and back at full health. Safe travels out there, %s!" % GameState.player_name],
-			"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
-		)
-	)
+		if hud != null:
+			hud.open_dialogue(
+				"Healer Mira",
+				["There — all better! Your Wildkin team is back at full health and ready for the trail. Travel safely, %s!" % GameState.player_name],
+				"res://assets/sprites/npc_hd2d/npc-healer-mira.png",
+				[],
+				func():
+					if player != null and is_instance_valid(player):
+						player.input_locked = false
+			)
