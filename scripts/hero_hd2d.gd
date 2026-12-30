@@ -915,9 +915,12 @@ func _update_rod_prestige_vfx(delta: float) -> void:
 func _get_tex(path: String) -> Texture2D:
 	if _tex_cache.has(path):
 		return _tex_cache[path]
+	var abs_p := ProjectSettings.globalize_path(path)
+	if not FileAccess.file_exists(abs_p) and not ResourceLoader.exists(path):
+		_tex_cache[path] = null
+		return null
 	var t := GameState.load_crisp_tex(path)
-	if t != null:
-		_tex_cache[path] = t
+	_tex_cache[path] = t
 	return t
 
 func set_outline_width(_w: float) -> void:
@@ -1093,48 +1096,118 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 	var fc_pos := Vector3(0.0, 1.50, 0.036)
 	var fc_sx := 1.0
 	var fc_sy := 0.96
+	var fc_rz := 0.0
 	var fc_flip := 0.0
 	var fc_v_back := 1.0
 	var fc_v_front := 1.0
 
 	if _is_cooking:
-		# Kneeling by campfire (Cooking / Firemaking): drape cape cleanly BEHIND kneeling shoulders & back!
+		# Kneeling by campfire (Cooking / Firemaking): drape back cloak + front shoulder mantle cleanly over kneeling shoulders!
 		var face_left_k := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
-		px = 0.22 if face_left_k else -0.22
-		center_y = 0.64
+		var is_cook_skillet := (_cook_mode == "cook")
+		var sh_x_k := (-0.15 if is_cook_skillet else -0.04) * (-1.0 if face_left_k else 1.0)
+		px = sh_x_k + (0.10 if face_left_k else -0.10)
+		center_y = 0.53
 		pz = -0.072
 		sx = 0.78
-		sy = 0.70
-		rz = -15.0 if face_left_k else 15.0
-		tx = 0.45 if face_left_k else -0.45
+		sy = 0.56
+		rz = -13.0 if face_left_k else 13.0
+		tx = 0.40 if face_left_k else -0.40
 		tz = -0.18
+		if _cape_tex_front_collar != null:
+			show_front_collar = true
+			fc_tex = _cape_tex_front_collar
+			fc_pos = Vector3(sh_x_k + (0.015 if face_left_k else -0.015), 0.945, 0.036)
+			fc_sx = 0.80; fc_sy = 0.78
+			fc_rz = 11.0 if face_left_k else -11.0
+			fc_flip = 1.0 if face_left_k else 0.0
 	elif is_swing_action:
-		# Woodcutting, Mining & Harvesting: use ACTUAL swing direction (_get_swing_dir4) so cape NEVER overlaps raised swinging arms/chest!
+		# Woodcutting, Mining & Harvesting: frame-accurate back cloak + front shoulder mantle following torso lean!
 		var sdir_c := _get_swing_dir4()
+		var fi := clampi(_chop_frame_idx, 0, 3)
+		var is_low_harv := (_is_harvesting and not _harvest_is_tree)
 		match sdir_c:
 			"up":
-				px = 0.0; center_y = 0.965; pz = 0.042; sx = 0.95; sy = 1.02; rz = 0.0; tx = 0.0; tz = 0.55
+				px = 0.0
+				center_y = (0.86 if is_low_harv else 0.965)
+				pz = 0.044
+				sx = 0.96
+				sy = (0.90 if is_low_harv else 1.03)
+				rz = 0.0; tx = 0.0; tz = 0.55
 			"down":
-				px = 0.0; center_y = 0.935; pz = -0.078; sx = 0.90; sy = 1.00; rz = 0.0; tx = 0.0; tz = -0.32
-			"right":
-				# 3/4 Front-Right chopping/mining/harvesting stance: full cloak drapes cleanly BEHIND torso & arms!
-				px = -0.10; center_y = 0.935; pz = -0.076; sx = 0.88; sy = 1.00; rz = 4.5; tx = -0.55; tz = -0.25
+				if is_low_harv:
+					var h_dy := 0.0 if (fi == 0 or fi == 3) else -0.08
+					px = 0.0; center_y = 0.72 + h_dy; pz = -0.078; sx = 0.92; sy = 0.76; rz = 0.0; tx = 0.0; tz = -0.28
+					if _cape_tex_front_collar != null:
+						show_front_collar = true
+						fc_tex = _cape_tex_front_collar
+						fc_pos = Vector3(0.0, 1.25 + h_dy, 0.036)
+						fc_sx = 0.96; fc_sy = 0.92
+				else:
+					var cd_dx: float = float([0.0, -0.055, 0.015, -0.015][fi])
+					var cd_dy: float = float([0.0, 0.0, -0.085, 0.0][fi])
+					px = cd_dx; center_y = 0.945 + cd_dy; pz = -0.078; sx = 0.90; sy = (0.94 if fi == 2 else 1.01); rz = 0.0; tx = 0.0; tz = -0.32
+					if _cape_tex_front_collar != null:
+						show_front_collar = true
+						fc_tex = _cape_tex_front_collar
+						fc_pos = Vector3(cd_dx, 1.535 + cd_dy, 0.036)
+						fc_sx = 0.94; fc_sy = 0.95
 			_:
-				# 3/4 Front-Left chopping/mining/harvesting stance: exact mirror behind torso & arms!
-				px = 0.10; center_y = 0.935; pz = -0.076; sx = 0.88; sy = 1.00; rz = -4.5; tx = 0.55; tz = -0.25
+				var is_left_s := (sdir_c == "left")
+				var sgn := -1.0 if is_left_s else 1.0
+				var sh_dx := 0.0
+				var sh_dy := 0.0
+				var lean_rz := 0.0
+				if is_low_harv:
+					sh_dx = [-0.015, 0.055, -0.050, -0.015][fi] * sgn
+					sh_dy = [-0.015, -0.075, -0.055, -0.015][fi]
+					lean_rz = [-1.5, -10.5, 4.0, -1.5][fi] * sgn
+				else:
+					sh_dx = [-0.020, -0.065, 0.055, 0.022][fi] * sgn
+					sh_dy = [0.005, 0.005, -0.035, -0.035][fi]
+					lean_rz = [-1.0, 3.0, -9.5, -4.5][fi] * sgn
+				px = sh_dx - 0.055 * sgn
+				center_y = 0.94 + sh_dy
+				pz = -0.076
+				sx = 0.88
+				sy = 0.98 if (fi == 2 or (is_low_harv and fi == 1)) else 1.01
+				rz = lean_rz * 0.65
+				tx = -0.55 * sgn
+				tz = -0.25
+				if _cape_tex_front_collar != null:
+					show_front_collar = true
+					fc_tex = _cape_tex_front_collar
+					fc_pos = Vector3(sh_dx + 0.008 * sgn, 1.525 + sh_dy, 0.036)
+					fc_sx = 0.92; fc_sy = 0.94
+					fc_rz = lean_rz
+					fc_flip = 1.0 if is_left_s else 0.0
 	elif is_bow_action:
-		# Hunting Bow Aim & Release: match exact bow pose orientation so bow arm & draw arm stay 100% unobstructed!
+		# Hunting Bow Aim & Release: full back cloak + front shoulder mantle matching exact bow stance!
 		var bspec_c := _get_bow_aim_pose_spec()
 		var bpath_c := str(bspec_c.get("path", ""))
 		var bflip_c := bool(bspec_c.get("flip", false))
 		if bpath_c == TEX_BOW_UP or bpath_c == TEX_BOW_UP_RIGHT:
 			px = (-0.015 if bflip_c else 0.015) if bpath_c == TEX_BOW_UP_RIGHT else 0.0
-			center_y = 0.965; pz = 0.042; sx = 0.94; sy = 1.02; rz = 0.0; tx = (0.35 if bflip_c else -0.35); tz = 0.45
+			center_y = 0.965; pz = 0.044; sx = 0.96; sy = 1.03; rz = 0.0; tx = (0.35 if bflip_c else -0.35); tz = 0.45
 		elif bpath_c == TEX_BOW_DOWN:
-			px = 0.0; center_y = 0.935; pz = -0.078; sx = 0.90; sy = 1.00; rz = 0.0; tx = 0.0; tz = -0.30
+			var sgn_bd := -1.0 if bflip_c else 1.0
+			px = -0.03 * sgn_bd; center_y = 0.945; pz = -0.078; sx = 0.90; sy = 1.01; rz = 0.0; tx = 0.0; tz = -0.30
+			if _cape_tex_front_collar != null:
+				show_front_collar = true
+				fc_tex = _cape_tex_front_collar
+				fc_pos = Vector3(-0.04 * sgn_bd, 1.535, 0.036)
+				fc_sx = 0.94; fc_sy = 0.95
+				fc_flip = 1.0 if bflip_c else 0.0
 		else:
-			px = 0.09 if bflip_c else -0.09
-			center_y = 0.935; pz = -0.076; sx = 0.88; sy = 1.00; rz = (-4.0 if bflip_c else 4.0); tx = (0.50 if bflip_c else -0.50); tz = -0.25
+			var sgn_br := -1.0 if bflip_c else 1.0
+			px = -0.055 * sgn_br
+			center_y = 0.945; pz = -0.076; sx = 0.88; sy = 1.01; rz = 2.0 * sgn_br; tx = -0.45 * sgn_br; tz = -0.25
+			if _cape_tex_front_collar != null:
+				show_front_collar = true
+				fc_tex = _cape_tex_front_collar
+				fc_pos = Vector3(-0.005 * sgn_br, 1.505, 0.036)
+				fc_sx = 0.94; fc_sy = 0.93
+				fc_flip = 1.0 if bflip_c else 0.0
 	elif is_fish_action:
 		# Fishing Casting Stance: match exact 4-column cast sheet (0=down, 1=down_right, 2=pure side right, 3=up)!
 		var cc_c: Array = _get_fishing_cast_cell()
@@ -1241,6 +1314,7 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 		if _cape_front_mesh.visible:
 			_cape_front_mesh.position = fc_pos
 			_cape_front_mesh.scale = Vector3(fc_sx, fc_sy, 1.0)
+			_cape_front_mesh.rotation_degrees = Vector3(0.0, 0.0, fc_rz)
 			if _cape_front_mat != null:
 				_cape_front_mat.set_shader_parameter("cape_tex", fc_tex)
 				_cape_front_mat.set_shader_parameter("flip_x", fc_flip)
@@ -2707,7 +2781,12 @@ func _apply_frame() -> void:
 	if (_is_petting or _is_cooking) and _state != "Sit" and _preset_id == "hero-male-1":
 		var use_cook := (_is_cooking and _cook_mode == "cook")
 		var use_kindle := (_is_cooking and (_cook_mode.begins_with("ignite:") or _cook_mode == "stoke"))
-		var pet_tex := _get_tex(TEX_COOK_KNEEL) if use_cook else (_get_tex(TEX_KINDLE_KNEEL) if use_kindle else _get_tex(TEX_PET_KNEEL))
+		var pet_path := TEX_COOK_KNEEL if use_cook else (TEX_KINDLE_KNEEL if use_kindle else TEX_PET_KNEEL)
+		if not _equipped_cape_id.is_empty() and (use_cook or use_kindle):
+			var nb_pet := pet_path.replace("hero-male-1-", "hero-male-1-nobag-")
+			if _get_tex(nb_pet) != null:
+				pet_path = nb_pet
+		var pet_tex := _get_tex(pet_path)
 		var cell_w := COOK_CELL_W if (use_cook and pet_tex != null) else PET_CELL_W
 		if pet_tex == null:
 			pet_tex = _get_tex(TEX_PET_KNEEL)
@@ -2743,7 +2822,12 @@ func _apply_frame() -> void:
 	if (_is_bow_aiming or _bow_release_t > 0.0) and _state != "Sit" and _preset_id == "hero-male-1":
 		var bspec := _get_bow_aim_pose_spec()
 		_last_bow_pose_key = "%s:%s" % [str(bspec["path"]), str(bspec["flip"])]
-		var bow_tex := _get_tex(str(bspec["path"]))
+		var bow_path := str(bspec["path"])
+		if not _equipped_cape_id.is_empty():
+			var nb_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_nobag_")
+			if _get_tex(nb_bow) != null:
+				bow_path = nb_bow
+		var bow_tex := _get_tex(bow_path)
 		if bow_tex != null:
 			var bf_idx := 0 if _is_bow_aiming else 1
 			var tw_b := maxf(1.0, float(bow_tex.get_width()))
@@ -2772,6 +2856,10 @@ func _apply_frame() -> void:
 			sheet_path = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
 		else:
 			sheet_path = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
+		if not _equipped_cape_id.is_empty():
+			var nb_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_nobag_")
+			if _get_tex(nb_sh) != null:
+				sheet_path = nb_sh
 		var chop_tex := _get_tex(sheet_path)
 		if chop_tex != null:
 			var f_idx := clampi(_chop_frame_idx, 0, 3)
@@ -2799,6 +2887,10 @@ func _apply_frame() -> void:
 	if (_is_fishing or _state == "Fish") and _state != "Sit" and preset_tools.has("fishing_rod"):
 		var fdata: Dictionary = preset_tools["fishing_rod"]
 		var cp := str(fdata["cast_path"])
+		if not _equipped_cape_id.is_empty():
+			var nb_cp := cp.replace("wayfarer_m1_", "wayfarer_m1_nobag_")
+			if _get_tex(nb_cp) != null:
+				cp = nb_cp
 		var tex_t := _get_tex(cp)
 		if tex_t != null:
 			var csz: Vector2i = fdata["cast_cell"]
