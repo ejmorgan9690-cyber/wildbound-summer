@@ -1418,18 +1418,18 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	_target_ring.visible = true
 
 func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
-	# Strongly prefer crisp East/West side-profile flanks where the full 2D axe/sickle silhouette cleaves cleanly
-	# into the trunk in the camera plane; fall back to South/North only if both side flanks are blocked!
+	# True 4-Directional tree chopping (South head-on showing back, West, East, and North) so clicking a tree
+	# from directly South chops straight head-on instead of awkwardly walking around to the side!
 	var p_xz := Vector2(global_position.x, global_position.z)
 	var candidates: Array[Dictionary] = [
-		{"pos": tree_xz + Vector2(-1.24, 0.10), "bias": 0.0},  # West flank (faces East — crispest side cleave!)
-		{"pos": tree_xz + Vector2(1.24, 0.10),  "bias": 0.0},  # East flank (faces West — crispest side cleave!)
-		{"pos": tree_xz + Vector2(-1.22, 0.36), "bias": 0.35},
-		{"pos": tree_xz + Vector2(1.22, 0.36),  "bias": 0.35},
-		{"pos": tree_xz + Vector2(-1.22, -0.22),"bias": 0.55},
-		{"pos": tree_xz + Vector2(1.22, -0.22), "bias": 0.55},
-		{"pos": tree_xz + Vector2(-1.55, 0.12), "bias": 1.25},
-		{"pos": tree_xz + Vector2(1.55, 0.12),  "bias": 1.25},
+		{"pos": tree_xz + Vector2(0.0, 1.18),   "bias": 0.0},  # South head-on (faces North — back view!)
+		{"pos": tree_xz + Vector2(-1.24, 0.10), "bias": 0.0},  # West flank (faces East)
+		{"pos": tree_xz + Vector2(1.24, 0.10),  "bias": 0.0},  # East flank (faces West)
+		{"pos": tree_xz + Vector2(0.0, -1.14),  "bias": 0.15}, # North flank (faces South)
+		{"pos": tree_xz + Vector2(-1.12, 0.56), "bias": 0.35},
+		{"pos": tree_xz + Vector2(1.12, 0.56),  "bias": 0.35},
+		{"pos": tree_xz + Vector2(-1.22, -0.35),"bias": 0.55},
+		{"pos": tree_xz + Vector2(1.22, -0.35), "bias": 0.55},
 	]
 	var best: Vector2 = candidates[0]["pos"]
 	var best_score := 99999.0
@@ -1458,15 +1458,15 @@ func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
 	return best
 
 func _compute_mining_stand_spot(node_xz: Vector2) -> Vector2:
-	# Strongly prefer crisp East/West side-profile flanks for mining veins so the pickaxe swings cleanly into the rock!
+	# True 4-Directional mining spots (South head-on, West, East, and North) so you mine from whichever side you approach!
 	var p_xz := Vector2(global_position.x, global_position.z)
 	var candidates: Array[Dictionary] = [
+		{"pos": node_xz + Vector2(0.0, 1.08),   "bias": 0.0},  # South head-on (faces North — back view!)
 		{"pos": node_xz + Vector2(-1.08, 0.08), "bias": 0.0},  # West flank (faces East)
 		{"pos": node_xz + Vector2(1.08, 0.08),  "bias": 0.0},  # East flank (faces West)
+		{"pos": node_xz + Vector2(0.0, -1.04),  "bias": 0.15}, # North flank (faces South)
 		{"pos": node_xz + Vector2(-0.98, 0.48), "bias": 0.45},
 		{"pos": node_xz + Vector2(0.98, 0.48),  "bias": 0.45},
-		{"pos": node_xz + Vector2(0.0, 1.06),   "bias": 3.2},  # South fallback (faces North)
-		{"pos": node_xz + Vector2(0.0, -1.02),  "bias": 4.2},  # North last resort (faces South)
 	]
 	var best: Vector2 = candidates[0]["pos"]
 	var best_score := 99999.0

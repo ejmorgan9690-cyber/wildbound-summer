@@ -1144,14 +1144,14 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 						fc_pos = Vector3(0.0, 1.25 + h_dy, 0.036)
 						fc_sx = 0.96; fc_sy = 0.92
 				else:
-					var cd_dx: float = float([0.0, -0.055, 0.015, -0.015][fi])
+					var cd_dx: float = float([0.0, 0.005, 0.020, 0.010][fi])
 					var cd_dy: float = float([0.0, 0.0, -0.085, 0.0][fi])
 					px = cd_dx; center_y = 0.945 + cd_dy; pz = -0.078; sx = 0.90; sy = (0.94 if fi == 2 else 1.01); rz = 0.0; tx = 0.0; tz = -0.32
 					if _cape_tex_front_collar != null:
 						show_front_collar = true
 						fc_tex = _cape_tex_front_collar
-						fc_pos = Vector3(cd_dx, 1.535 + cd_dy, 0.036)
-						fc_sx = 0.94; fc_sy = 0.95
+						fc_pos = Vector3(cd_dx, 1.522 + cd_dy, 0.036)
+						fc_sx = 0.98; fc_sy = 0.95
 			_:
 				var is_left_s := (sdir_c == "left")
 				var sgn := -1.0 if is_left_s else 1.0
@@ -1159,13 +1159,14 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 				var sh_dy := 0.0
 				var lean_rz := 0.0
 				if is_low_harv:
-					sh_dx = [-0.015, 0.055, -0.050, -0.015][fi] * sgn
-					sh_dy = [-0.015, -0.075, -0.055, -0.015][fi]
-					lean_rz = [-1.5, -10.5, 4.0, -1.5][fi] * sgn
+					sh_dx = float([-0.015, 0.070, 0.055, -0.012][fi]) * sgn
+					sh_dy = float([-0.015, -0.075, -0.055, -0.015][fi])
+					lean_rz = float([-1.0, -9.0, 0.0, -1.0][fi]) * sgn
 				else:
-					sh_dx = [-0.020, -0.065, 0.055, 0.022][fi] * sgn
-					sh_dy = [0.005, 0.005, -0.035, -0.035][fi]
-					lean_rz = [-1.0, 3.0, -9.5, -4.5][fi] * sgn
+					# Exact true neck/shoulder center per frame (measured from head/chest, ZERO raised-sleeve offset bias!)
+					sh_dx = float([-0.015, 0.036, 0.030, 0.012][fi]) * sgn
+					sh_dy = float([0.002, 0.000, -0.042, -0.038][fi])
+					lean_rz = float([-1.0, 0.0, -7.5, -3.5][fi]) * sgn
 				px = sh_dx - 0.055 * sgn
 				center_y = 0.94 + sh_dy
 				pz = -0.076
@@ -1177,8 +1178,8 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 				if _cape_tex_front_collar != null:
 					show_front_collar = true
 					fc_tex = _cape_tex_front_collar
-					fc_pos = Vector3(sh_dx + 0.008 * sgn, 1.525 + sh_dy, 0.036)
-					fc_sx = 0.92; fc_sy = 0.94
+					fc_pos = Vector3(sh_dx, 1.518 + sh_dy, 0.036)
+					fc_sx = 0.98; fc_sy = 0.94
 					fc_rz = lean_rz
 					fc_flip = 1.0 if is_left_s else 0.0
 	elif is_bow_action:
@@ -1532,12 +1533,6 @@ func _get_swing_dir4() -> String:
 	if _chop_tree_target != Vector3.ZERO:
 		var dx := _chop_tree_target.x - global_position.x
 		var dz := _chop_tree_target.z - global_position.z
-		# For Woodcutting trees, ALWAYS use the crisp East/West side-profile cleave straight into the trunk
-		# (never the awkward back-facing "up" swing where the axe raises off to the wrong side of the trunk!).
-		if _is_chopping:
-			if absf(dx) > 0.04:
-				return "left" if dx < 0.0 else "right"
-			return "left" if _dir8 in ["left", "up_left", "down_left"] else "right"
 		if absf(dz) > absf(dx) * 0.92 and absf(dz) > 0.14:
 			return "up" if dz < 0.0 else "down"
 		if absf(dx) > 0.10:
