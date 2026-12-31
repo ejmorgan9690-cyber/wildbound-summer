@@ -368,6 +368,7 @@ const BOW_BAKED_CELL_H := 560
 var _is_cooking: bool = false
 var _is_bow_aiming: bool = false
 var _using_baked_bow_sheet: bool = false
+var _active_baked_bow_path: String = ""
 var _using_baked_tool_sheet: bool = false
 var _bow_aim_target: Vector3 = Vector3.ZERO
 var _bow_release_t: float = 0.0
@@ -918,7 +919,10 @@ func _get_rod_style() -> Dictionary:
 func _apply_rod_style_uniforms() -> void:
 	var st: Dictionary = _get_rod_style()
 	if _outfit_mat != null:
-		_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+		if _using_baked_bow_sheet and not _active_baked_bow_path.is_empty():
+			_sync_baked_bow_tier_dye(_active_baked_bow_path)
+		else:
+			_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 		if _using_baked_tool_sheet:
 			_sync_baked_tool_blade_dye(true)
 	if _tool_sprite != null:
@@ -1287,19 +1291,53 @@ func _get_baked_tool_blade_color(tool_id: String) -> Color:
 	if "bronze" in tid: return Color(0.76, 0.58, 0.30)
 	if "deepiron" in tid: return Color(0.36, 0.40, 0.48)
 	if "iron" in tid: return Color(0.58, 0.62, 0.68)
+	if "timberwright" in tid: return Color(0.66, 0.61, 0.54)
+	if "herbalist" in tid: return Color(0.62, 0.72, 0.62)
+	if "quarryman" in tid: return Color(0.50, 0.48, 0.46)
 	if "silver" in tid: return Color(0.86, 0.90, 0.96)
 	if "gilded" in tid or "brass" in tid: return Color(0.92, 0.76, 0.30)
 	if "amber" in tid: return Color(0.90, 0.60, 0.20)
 	if "cobalt" in tid: return Color(0.28, 0.54, 0.92)
 	if "crimson" in tid: return Color(0.84, 0.22, 0.24)
-	if "heartwood" in tid or "sylvan" in tid or "elder" in tid: return Color(0.34, 0.80, 0.46)
-	if "obsidian" in tid or "earthshaker" in tid: return Color(0.34, 0.28, 0.42)
-	if "starforged" in tid or "celestial" in tid: return Color(0.88, 0.92, 1.00)
+	if "mythril" in tid: return Color(0.50, 0.84, 1.00)
+	if "heartwood" in tid or "sylvan" in tid or "elder" in tid or "earthshaker" in tid: return Color(0.28, 0.84, 0.50)
+	if "obsidian" in tid: return Color(0.34, 0.28, 0.42)
+	if "starforged" in tid: return Color(0.76, 0.86, 1.00)
+	if "celestial" in tid: return Color(0.96, 0.97, 1.00)
 	if "stormglass" in tid: return Color(0.34, 0.88, 0.96)
 	if "sunforged" in tid: return Color(0.98, 0.68, 0.20)
 	if "grandmaster" in tid: return Color(0.76, 0.44, 0.96)
 	if "solara" in tid: return Color(1.00, 0.86, 0.34)
 	return Color(0.74, 0.78, 0.84) # Tempered steel / default crisp steel
+
+const BOW_DYE_PALETTES := {
+	"ashwood_shortbow":     {"shaft": Color(0.92, 0.78, 0.56), "tip": Color(0.76, 0.60, 0.38), "glow": Color(0.0, 0.0, 0.0),   "metal": 0.05, "gstr": 0.00, "fx": 0.0},
+	"willow_hunting_bow":   {"shaft": Color(0.62, 0.80, 0.36), "tip": Color(0.46, 0.66, 0.26), "glow": Color(0.0, 0.0, 0.0),   "metal": 0.10, "gstr": 0.00, "fx": 0.0},
+	"birch_recurve_bow":    {"shaft": Color(0.98, 0.94, 0.84), "tip": Color(0.62, 0.52, 0.38), "glow": Color(0.0, 0.0, 0.0),   "metal": 0.18, "gstr": 0.00, "fx": 0.0},
+	"oak_longbow":          {"shaft": Color(0.90, 0.62, 0.24), "tip": Color(0.74, 0.46, 0.16), "glow": Color(0.0, 0.0, 0.0),   "metal": 0.22, "gstr": 0.00, "fx": 0.0},
+	"pine_composite_bow":   {"shaft": Color(0.84, 0.48, 0.22), "tip": Color(0.56, 0.38, 0.24), "glow": Color(0.0, 0.0, 0.0),   "metal": 0.28, "gstr": 0.00, "fx": 0.0},
+	"ironbark_warbow":      {"shaft": Color(0.70, 0.24, 0.20), "tip": Color(0.58, 0.62, 0.68), "glow": Color(0.0, 0.0, 0.0),   "metal": 0.42, "gstr": 0.00, "fx": 0.0},
+	"yew_greatbow":         {"shaft": Color(1.00, 0.78, 0.22), "tip": Color(1.00, 0.90, 0.42), "glow": Color(1.00, 0.78, 0.24), "metal": 0.58, "gstr": 0.52, "fx": 1.0},
+	"solara_sovereign_bow": {"shaft": Color(1.00, 0.90, 0.54), "tip": Color(0.28, 0.98, 1.00), "glow": Color(0.32, 0.96, 1.00), "metal": 0.78, "gstr": 0.95, "fx": 5.0},
+}
+
+func _sync_baked_bow_tier_dye(bow_sheet_path: String) -> void:
+	if _outfit_mat == null:
+		return
+	var mask_path := bow_sheet_path.replace(".png", "_mask.png")
+	var mtex := _get_tex(mask_path)
+	if mtex == null:
+		_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+		return
+	var bp: Dictionary = BOW_DYE_PALETTES.get(_active_bow_id, BOW_DYE_PALETTES["ashwood_shortbow"])
+	_outfit_mat.set_shader_parameter("rod_enabled", 1.0)
+	_outfit_mat.set_shader_parameter("rod_mask_tex", mtex)
+	_outfit_mat.set_shader_parameter("rod_shaft_col", bp["shaft"])
+	_outfit_mat.set_shader_parameter("rod_reel_col", bp["tip"])
+	_outfit_mat.set_shader_parameter("rod_metallic", float(bp["metal"]))
+	_outfit_mat.set_shader_parameter("rod_glow_col", bp["glow"])
+	_outfit_mat.set_shader_parameter("rod_glow_strength", float(bp["gstr"]))
+	_outfit_mat.set_shader_parameter("rod_fx_style", float(bp["fx"]))
 
 func _sync_baked_tool_blade_dye(enabled: bool) -> void:
 	_using_baked_tool_sheet = enabled
@@ -3163,6 +3201,8 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 func _apply_frame() -> void:
 	if _sprite == null:
 		return
+	_using_baked_bow_sheet = false
+	_active_baked_bow_path = ""
 
 	# Dedicated Standing Machine-Tending Pose for Stone Gristmill (standing upright facing the machine, empty hand extended!)
 	if _is_cooking and _cook_mode == "mill" and _state != "Sit" and _preset_id == "hero-male-1":
@@ -3272,6 +3312,7 @@ func _apply_frame() -> void:
 		if bow_tex != null:
 			_sync_baked_tool_blade_dye(false)
 			_using_baked_bow_sheet = is_baked_bow_in_hand
+			_active_baked_bow_path = bow_path if is_baked_bow_in_hand else ""
 			var bf_idx := 0 if _is_bow_aiming else 1
 			var bow_em_key := ""
 			if str(bspec["path"]) == TEX_BOW_UP:
@@ -3292,13 +3333,17 @@ func _apply_frame() -> void:
 			if _outfit_mat != null:
 				_outfit_mat.set_shader_parameter("sprite_tex", bow_tex)
 				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(bf_idx * bcw) / tw_b, 0.0, float(bcw) / tw_b, float(bch) / th_b))
-				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+				if is_baked_bow_in_hand:
+					_sync_baked_bow_tier_dye(bow_path)
+				else:
+					_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 			_apply_rod_style_uniforms()
 			_update_held_tool_pose(0.0)
 			_update_rod_prestige_vfx(0.0)
 			_update_skill_cape_pose(0.0, false)
 			return
 	_using_baked_bow_sheet = false
+	_active_baked_bow_path = ""
 	_hide_bow_string_and_arrow()
 
 	# Dedicated 4-Directional Hand-Drawn Tool-in-Hand Swing Sheets (Axe, Pickaxe, Sickle — both caped & classic backpack!):
@@ -3400,7 +3445,10 @@ func _apply_frame() -> void:
 			return
 
 	if _outfit_mat != null:
-		_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+		if _using_baked_bow_sheet and not _active_baked_bow_path.is_empty():
+			_sync_baked_bow_tier_dye(_active_baked_bow_path)
+		else:
+			_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 		if _using_baked_tool_sheet:
 			_sync_baked_tool_blade_dye(true)
 	_update_held_tool_pose(0.0)
