@@ -919,6 +919,8 @@ func _apply_rod_style_uniforms() -> void:
 	var st: Dictionary = _get_rod_style()
 	if _outfit_mat != null:
 		_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+		if _using_baked_tool_sheet:
+			_sync_baked_tool_blade_dye(true)
 	if _tool_sprite != null:
 		var tool_tex: Texture2D = null
 		if _is_mining or _active_tool_kind == "mining_pickaxe":
@@ -1025,7 +1027,7 @@ func _update_rod_prestige_vfx(delta: float) -> void:
 	if _rod_vfx_root == null:
 		return
 	var st: Dictionary = _get_rod_style()
-	var holding := (_is_fishing or _is_chopping or _is_harvesting or _is_mining or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe"]) and _state != "Sit" and not _is_petting and not _preview_flat
+	var holding := (_is_fishing or _is_chopping or _is_harvesting or _is_mining or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe"]) and _state != "Sit" and not _is_petting and not _preview_flat and (_tool_sprite != null and _tool_sprite.visible)
 	var show_fx := holding and float(st["gstr"]) > 0.01
 	_rod_vfx_root.visible = show_fx
 	var emit_motes := show_fx and int(st["motes"]) > 0
@@ -3399,6 +3401,8 @@ func _apply_frame() -> void:
 
 	if _outfit_mat != null:
 		_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+		if _using_baked_tool_sheet:
+			_sync_baked_tool_blade_dye(true)
 	_update_held_tool_pose(0.0)
 	_update_rod_prestige_vfx(0.0)
 	_update_cook_prop_transform()
