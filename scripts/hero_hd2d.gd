@@ -368,6 +368,7 @@ const BOW_BAKED_CELL_H := 560
 var _is_cooking: bool = false
 var _is_bow_aiming: bool = false
 var _using_baked_bow_sheet: bool = false
+var _using_baked_tool_sheet: bool = false
 var _bow_aim_target: Vector3 = Vector3.ZERO
 var _bow_release_t: float = 0.0
 var _bow_aim_dir_id: String = "right"
@@ -421,6 +422,24 @@ const BAKED_CAPE_EMBLEM_LAYOUT := {
 	"baked_bow_up_right": [
 		[0.446, 0.610, 0.072, 0.084, -0.36, 1.107],
 		[0.436, 0.618, 0.072, 0.084, -0.28, 1.107],
+	],
+	"baked_axe_up": [
+		[0.464, 0.610, 0.076, 0.086, -0.106, 1.107],
+		[0.552, 0.598, 0.076, 0.086, -0.023, 1.107],
+		[0.415, 0.605, 0.076, 0.086, -0.420, 1.107],
+		[0.463, 0.612, 0.076, 0.086, -0.107, 1.107],
+	],
+	"baked_pick_up": [
+		[0.472, 0.608, 0.076, 0.086, -0.005, 1.107],
+		[0.478, 0.585, 0.076, 0.086, -0.166, 1.107],
+		[0.402, 0.615, 0.076, 0.086, -0.420, 1.107],
+		[0.433, 0.612, 0.076, 0.086, -0.220, 1.107],
+	],
+	"baked_sickle_up": [
+		[0.435, 0.755, 0.070, 0.078, -0.222, 1.107],
+		[0.374, 0.763, 0.070, 0.078, -0.296, 1.107],
+		[0.393, 0.748, 0.070, 0.078, -0.413, 1.107],
+		[0.433, 0.758, 0.070, 0.078, -0.210, 1.107],
 	],
 	"mill": [
 		[0.312, 0.475, 0.175, 0.080, -0.02, 0.458],
@@ -1258,6 +1277,42 @@ func _sync_baked_cape_dye(enabled: bool, emblem_key: String = "", emblem_frame: 
 			_outfit_mat.set_shader_parameter("cape_emblem_aspect", float(lay[5]))
 			return
 	_outfit_mat.set_shader_parameter("cape_emblem_enabled", 0.0)
+
+func _get_baked_tool_blade_color(tool_id: String) -> Color:
+	var tid := tool_id.to_lower()
+	if "flint" in tid: return Color(0.68, 0.64, 0.56)
+	if "copper" in tid: return Color(0.84, 0.48, 0.28)
+	if "bronze" in tid: return Color(0.76, 0.58, 0.30)
+	if "deepiron" in tid: return Color(0.36, 0.40, 0.48)
+	if "iron" in tid: return Color(0.58, 0.62, 0.68)
+	if "silver" in tid: return Color(0.86, 0.90, 0.96)
+	if "gilded" in tid or "brass" in tid: return Color(0.92, 0.76, 0.30)
+	if "amber" in tid: return Color(0.90, 0.60, 0.20)
+	if "cobalt" in tid: return Color(0.28, 0.54, 0.92)
+	if "crimson" in tid: return Color(0.84, 0.22, 0.24)
+	if "heartwood" in tid or "sylvan" in tid or "elder" in tid: return Color(0.34, 0.80, 0.46)
+	if "obsidian" in tid or "earthshaker" in tid: return Color(0.34, 0.28, 0.42)
+	if "starforged" in tid or "celestial" in tid: return Color(0.88, 0.92, 1.00)
+	if "stormglass" in tid: return Color(0.34, 0.88, 0.96)
+	if "sunforged" in tid: return Color(0.98, 0.68, 0.20)
+	if "grandmaster" in tid: return Color(0.76, 0.44, 0.96)
+	if "solara" in tid: return Color(1.00, 0.86, 0.34)
+	return Color(0.74, 0.78, 0.84) # Tempered steel / default crisp steel
+
+func _sync_baked_tool_blade_dye(enabled: bool) -> void:
+	_using_baked_tool_sheet = enabled
+	if _outfit_mat == null:
+		return
+	if not enabled:
+		_outfit_mat.set_shader_parameter("tool_blade_dye_enabled", 0.0)
+		_outfit_mat.set_shader_parameter("tool_blade_glow_str", 0.0)
+		return
+	var st: Dictionary = _get_rod_style()
+	var tid := _active_pickaxe_id if _is_mining else (_active_sickle_id if _is_harvesting else _active_axe_id)
+	_outfit_mat.set_shader_parameter("tool_blade_dye_enabled", 1.0)
+	_outfit_mat.set_shader_parameter("tool_blade_col", _get_baked_tool_blade_color(tid))
+	_outfit_mat.set_shader_parameter("tool_blade_glow", st.get("glow", Color(0.0, 0.0, 0.0)))
+	_outfit_mat.set_shader_parameter("tool_blade_glow_str", float(st.get("gstr", 0.0)))
 
 func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 	if _cape_mesh == null:
@@ -2349,6 +2404,12 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				_east_fist_sprite.visible = false
 			return
 		if _is_chopping or _is_harvesting or _is_mining or _state == "Chop":
+			if _using_baked_tool_sheet:
+				# Tool is hand-drawn directly in hero's hands — hide separate floating tool & fist overlay!
+				_tool_sprite.visible = false
+				if _east_fist_sprite != null:
+					_east_fist_sprite.visible = false
+				return
 			# True 4-Directional Tool Swinging (North back-view, South front-view, East right-profile, West mirrored)!
 			# Uses exact orthographic cam_view depth offsetting so the handle grip has 0.000px screen drift and curled fingers
 			# wrap 100% OVER the handle across every frame with zero Z-clipping!
@@ -3112,6 +3173,7 @@ func _apply_frame() -> void:
 				used_baked_m = true
 		var m_tex := _get_tex(mill_path)
 		if m_tex != null:
+			_sync_baked_tool_blade_dye(false)
 			_sync_baked_cape_dye(used_baked_m, "mill", 0)
 			var face_left_m := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
 			var mw := maxf(1.0, float(m_tex.get_width()))
@@ -3152,6 +3214,7 @@ func _apply_frame() -> void:
 			pet_tex = _get_tex(TEX_PET_KNEEL)
 			cell_w = PET_CELL_W
 		if pet_tex != null:
+			_sync_baked_tool_blade_dye(false)
 			_sync_baked_cape_dye(used_baked_p)
 			var pf_idx := clampi(_chop_frame_idx, 0, 1)
 			var face_left_p := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
@@ -3205,6 +3268,7 @@ func _apply_frame() -> void:
 				is_baked_bow_in_hand = true
 		var bow_tex := _get_tex(bow_path)
 		if bow_tex != null:
+			_sync_baked_tool_blade_dye(false)
 			_using_baked_bow_sheet = is_baked_bow_in_hand
 			var bf_idx := 0 if _is_bow_aiming else 1
 			var bow_em_key := ""
@@ -3235,43 +3299,60 @@ func _apply_frame() -> void:
 	_using_baked_bow_sheet = false
 	_hide_bow_string_and_arrow()
 
-	# Dedicated 4-Directional Full-Body Harvesting (Low Botanical Reap) vs Woodcutting/Mining Chop Sheets (true hand-drawn caped variants!):
+	# Dedicated 4-Directional Hand-Drawn Tool-in-Hand Swing Sheets (Axe, Pickaxe, Sickle — both caped & classic backpack!):
 	if (_is_chopping or _is_harvesting or _is_mining or _is_petting or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
 		var sdir_f := _get_swing_dir4()
-		var sheet_path := TEX_CHOP_RIGHT
-		if _is_petting or (_is_harvesting and not _harvest_is_tree):
-			sheet_path = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
-		else:
-			sheet_path = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
+		var dir_tag := "up" if sdir_f == "up" else ("down" if sdir_f == "down" else "right")
+		var tool_tag := "sickle" if (_is_petting or _is_harvesting) else ("pick" if _is_mining else "axe")
+		var sheet_path := ""
 		var used_baked_c := false
+		var is_baked_tool := false
 		if not _equipped_cape_id.is_empty():
-			var cp_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
-			if _get_tex(cp_sh) != null:
-				sheet_path = cp_sh
+			var cp_baked := "res://assets/sprites/hero_hd2d/wayfarer_m1_caped_baked_%s_%s.png" % [tool_tag, dir_tag]
+			if _get_tex(cp_baked) != null:
+				sheet_path = cp_baked
 				used_baked_c = true
+				is_baked_tool = true
+		else:
+			var base_baked := "res://assets/sprites/hero_hd2d/wayfarer_m1_baked_%s_%s.png" % [tool_tag, dir_tag]
+			if _get_tex(base_baked) != null:
+				sheet_path = base_baked
+				is_baked_tool = true
+		if sheet_path.is_empty():
+			if _is_petting or (_is_harvesting and not _harvest_is_tree):
+				sheet_path = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
 			else:
-				var nb_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_nobag_")
-				if _get_tex(nb_sh) != null:
-					sheet_path = nb_sh
+				sheet_path = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
+			if not _equipped_cape_id.is_empty():
+				var cp_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
+				if _get_tex(cp_sh) != null:
+					sheet_path = cp_sh
+					used_baked_c = true
 		var chop_tex := _get_tex(sheet_path)
 		if chop_tex != null:
 			var f_idx := clampi(_chop_frame_idx, 0, 3)
 			var chop_em_key := ""
 			if sdir_f == "up":
-				chop_em_key = "harvest_up" if (_is_petting or (_is_harvesting and not _harvest_is_tree)) else "chop_up"
+				if is_baked_tool:
+					chop_em_key = "baked_%s_up" % tool_tag
+				else:
+					chop_em_key = "harvest_up" if (_is_petting or (_is_harvesting and not _harvest_is_tree)) else "chop_up"
 			_sync_baked_cape_dye(used_baked_c, chop_em_key, f_idx)
+			_sync_baked_tool_blade_dye(is_baked_tool)
+			var ccw := BOW_BAKED_CELL_W if is_baked_tool else CHOP_CELL_W
+			var cch := BOW_BAKED_CELL_H if is_baked_tool else CHOP_CELL_H
 			var flip_c := (sdir_f == "left")
 			var tw_c := maxf(1.0, float(chop_tex.get_width()))
 			var th_c := maxf(1.0, float(chop_tex.get_height()))
 			_sprite.region_enabled = true
 			_sprite.texture = chop_tex
-			_sprite.region_rect = Rect2(float(f_idx * CHOP_CELL_W), 0.0, float(CHOP_CELL_W), float(CHOP_CELL_H))
+			_sprite.region_rect = Rect2(float(f_idx * ccw), 0.0, float(ccw), float(cch))
 			_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
-			_sprite.offset = Vector2(-float(CHOP_CELL_W) * 0.5, 0.0)
+			_sprite.offset = Vector2(-float(ccw) * 0.5, 0.0)
 			_sprite.flip_h = flip_c
 			if _outfit_mat != null:
 				_outfit_mat.set_shader_parameter("sprite_tex", chop_tex)
-				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(f_idx * CHOP_CELL_W) / tw_c, 0.0, float(CHOP_CELL_W) / tw_c, float(CHOP_CELL_H) / th_c))
+				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(f_idx * ccw) / tw_c, 0.0, float(ccw) / tw_c, float(cch) / th_c))
 				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 			_apply_rod_style_uniforms()
 			_update_held_tool_pose(0.0)
@@ -3279,6 +3360,7 @@ func _apply_frame() -> void:
 			_update_skill_cape_pose(0.0, false)
 			return
 
+	_sync_baked_tool_blade_dye(false)
 	_sync_baked_cape_dye(false)
 
 	# Dedicated Two-Handed Casting Stance ONLY when actively fishing at the river!

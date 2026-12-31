@@ -50,6 +50,12 @@ uniform vec4 cape_emblem_rect = vec4(0.50, 0.50, 0.08, 0.11);
 uniform float cape_emblem_rot = 0.0;
 uniform float cape_emblem_aspect = 1.409;
 
+// Hand-Drawn Tool-in-Hand 20-Tier Metallic Blade Recolor + Elite Prestige Shimmer (Zero bleed into hero/cape!)
+uniform float tool_blade_dye_enabled = 0.0;
+uniform vec3 tool_blade_col : source_color = vec3(0.76, 0.73, 0.66);
+uniform vec3 tool_blade_glow : source_color = vec3(0.0, 0.0, 0.0);
+uniform float tool_blade_glow_str = 0.0;
+
 vec3 rgb2hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
 	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -191,6 +197,24 @@ void fragment() {
 	vec3 rod_emit = vec3(0.0);
 	float final_rough = 0.85;
 	float final_metal = 0.0;
+	if (tool_blade_dye_enabled > 0.5) {
+		float orig_luma_b = dot(srgb, vec3(0.299, 0.587, 0.114));
+		float ink_keep_b = smoothstep(0.10, 0.28, orig_luma_b);
+		// Cool neutral silver-steel blade ONLY (never warm cream shirt, skin, wood, teal jacket, navy pants, or cape!)
+		float cool_neut = smoothstep(-0.035, -0.004, srgb.b - srgb.r);
+		float sat_ok = 1.0 - smoothstep(0.09, 0.15, hsv.y);
+		float val_ok = smoothstep(0.36, 0.44, hsv.z) * (1.0 - smoothstep(0.90, 0.96, hsv.z));
+		float m_blade = cool_neut * sat_ok * val_ok;
+		if (m_blade > 0.02) {
+			float sh_b = clamp(orig_luma_b / 0.64, 0.36, 1.40);
+			vec3 dst_b = clamp(lin2srgb(tool_blade_col) * sh_b, vec3(0.0), vec3(1.0));
+			srgb = mix(srgb, mix(srgb * 0.55, dst_b, ink_keep_b), m_blade * 0.90);
+			if (tool_blade_glow_str > 0.01) {
+				float pulse_b = 0.72 + 0.28 * sin(TIME * 3.8 + cell_uv.x * 8.0 - cell_uv.y * 6.0);
+				rod_emit += tool_blade_glow * tool_blade_glow_str * 0.65 * pulse_b * m_blade * ink_keep_b;
+			}
+		}
+	}
 	if (rod_enabled > 0.5) {
 		vec4 rmask = texture(rod_mask_tex, uv, -0.5);
 		float rod_a = smoothstep(0.22, 0.72, rmask.a) * max(rmask.r, rmask.g);
