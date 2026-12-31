@@ -3286,43 +3286,33 @@ func _apply_frame() -> void:
 	if _cook_prop_sprite != null and not _is_cooking:
 		_cook_prop_sprite.visible = false
 
-	# Dedicated 8-Directional 2-Frame Hand-Drawn Bow-in-Hand Archery Sheets (both caped & non-caped!):
+	# Dedicated 8-Directional 2-Frame Hand-Drawn Archery Sheets + Live Equipped Custom Bow & Arrow Overlay!
+	# Uses the clean empty-bow sheets so ALL 8 custom hand-painted bows (stave-*.png), ALL 8 custom arrows,
+	# taut V-strings, and endgame prestige VFX render faithfully in hero's hands with ZERO generic filler swaps!
 	if (_is_bow_aiming or _bow_release_t > 0.0) and _state != "Sit" and _preset_id == "hero-male-1":
 		var bspec := _get_bow_aim_pose_spec()
 		_last_bow_pose_key = "%s:%s" % [str(bspec["path"]), str(bspec["flip"])]
 		var bow_path := str(bspec["path"])
 		var used_baked_b := false
-		var is_baked_bow_in_hand := false
 		if not _equipped_cape_id.is_empty():
-			var cp_baked_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_caped_baked_")
-			if _get_tex(cp_baked_bow) != null:
-				bow_path = cp_baked_bow
+			var cp_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
+			if _get_tex(cp_bow) != null:
+				bow_path = cp_bow
 				used_baked_b = true
-				is_baked_bow_in_hand = true
-			else:
-				var cp_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
-				if _get_tex(cp_bow) != null:
-					bow_path = cp_bow
-					used_baked_b = true
-		else:
-			var base_baked_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_baked_")
-			if _get_tex(base_baked_bow) != null:
-				bow_path = base_baked_bow
-				is_baked_bow_in_hand = true
 		var bow_tex := _get_tex(bow_path)
 		if bow_tex != null:
 			_sync_baked_tool_blade_dye(false)
-			_using_baked_bow_sheet = is_baked_bow_in_hand
-			_active_baked_bow_path = bow_path if is_baked_bow_in_hand else ""
+			_using_baked_bow_sheet = false
+			_active_baked_bow_path = ""
 			var bf_idx := 0 if _is_bow_aiming else 1
 			var bow_em_key := ""
 			if str(bspec["path"]) == TEX_BOW_UP:
-				bow_em_key = "baked_bow_up" if is_baked_bow_in_hand else "bow_up"
+				bow_em_key = "bow_up"
 			elif str(bspec["path"]) == TEX_BOW_UP_RIGHT:
-				bow_em_key = "baked_bow_up_right" if is_baked_bow_in_hand else "bow_up_right"
+				bow_em_key = "bow_up_right"
 			_sync_baked_cape_dye(used_baked_b, bow_em_key, bf_idx)
-			var bcw := BOW_BAKED_CELL_W if is_baked_bow_in_hand else BOW_CELL_W
-			var bch := BOW_BAKED_CELL_H if is_baked_bow_in_hand else BOW_CELL_H
+			var bcw := BOW_CELL_W
+			var bch := BOW_CELL_H
 			var tw_b := maxf(1.0, float(bow_tex.get_width()))
 			var th_b := maxf(1.0, float(bow_tex.get_height()))
 			_sprite.region_enabled = true
@@ -3334,10 +3324,7 @@ func _apply_frame() -> void:
 			if _outfit_mat != null:
 				_outfit_mat.set_shader_parameter("sprite_tex", bow_tex)
 				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(bf_idx * bcw) / tw_b, 0.0, float(bcw) / tw_b, float(bch) / th_b))
-				if is_baked_bow_in_hand:
-					_sync_baked_bow_tier_dye(bow_path)
-				else:
-					_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 			_apply_rod_style_uniforms()
 			_update_held_tool_pose(0.0)
 			_update_rod_prestige_vfx(0.0)
@@ -3347,48 +3334,32 @@ func _apply_frame() -> void:
 	_active_baked_bow_path = ""
 	_hide_bow_string_and_arrow()
 
-	# Dedicated 4-Directional Hand-Drawn Tool-in-Hand Swing Sheets (Axe, Pickaxe, Sickle — both caped & classic backpack!):
+	# Dedicated 4-Directional Hand-Drawn Swing Sheets + Live Equipped Custom Tool Overlay (all 60 Axes, Pickaxes & Sickles)!
+	# Uses the clean empty-fist swing sheets + curled foreground finger overlays (*_fg.png) so the player ALWAYS swings
+	# their EXACT equipped hand-painted tool (with full shape, glow & prestige motes) and ZERO shader bleed onto cuffs/shirt!
 	if (_is_chopping or _is_harvesting or _is_mining or _is_petting or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
 		var sdir_f := _get_swing_dir4()
-		var dir_tag := "up" if sdir_f == "up" else ("down" if sdir_f == "down" else "right")
-		var tool_tag := "sickle" if (_is_petting or _is_harvesting) else ("pick" if _is_mining else "axe")
 		var sheet_path := ""
 		var used_baked_c := false
-		var is_baked_tool := false
-		if not _equipped_cape_id.is_empty():
-			var cp_baked := "res://assets/sprites/hero_hd2d/wayfarer_m1_caped_baked_%s_%s.png" % [tool_tag, dir_tag]
-			if _get_tex(cp_baked) != null:
-				sheet_path = cp_baked
-				used_baked_c = true
-				is_baked_tool = true
+		if _is_petting or (_is_harvesting and not _harvest_is_tree):
+			sheet_path = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
 		else:
-			var base_baked := "res://assets/sprites/hero_hd2d/wayfarer_m1_baked_%s_%s.png" % [tool_tag, dir_tag]
-			if _get_tex(base_baked) != null:
-				sheet_path = base_baked
-				is_baked_tool = true
-		if sheet_path.is_empty():
-			if _is_petting or (_is_harvesting and not _harvest_is_tree):
-				sheet_path = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
-			else:
-				sheet_path = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
-			if not _equipped_cape_id.is_empty():
-				var cp_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
-				if _get_tex(cp_sh) != null:
-					sheet_path = cp_sh
-					used_baked_c = true
+			sheet_path = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
+		if not _equipped_cape_id.is_empty():
+			var cp_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
+			if _get_tex(cp_sh) != null:
+				sheet_path = cp_sh
+				used_baked_c = true
 		var chop_tex := _get_tex(sheet_path)
 		if chop_tex != null:
 			var f_idx := clampi(_chop_frame_idx, 0, 3)
 			var chop_em_key := ""
 			if sdir_f == "up":
-				if is_baked_tool:
-					chop_em_key = "baked_%s_up" % tool_tag
-				else:
-					chop_em_key = "harvest_up" if (_is_petting or (_is_harvesting and not _harvest_is_tree)) else "chop_up"
+				chop_em_key = "harvest_up" if (_is_petting or (_is_harvesting and not _harvest_is_tree)) else "chop_up"
 			_sync_baked_cape_dye(used_baked_c, chop_em_key, f_idx)
-			_sync_baked_tool_blade_dye(is_baked_tool)
-			var ccw := BOW_BAKED_CELL_W if is_baked_tool else CHOP_CELL_W
-			var cch := BOW_BAKED_CELL_H if is_baked_tool else CHOP_CELL_H
+			_sync_baked_tool_blade_dye(false)
+			var ccw := CHOP_CELL_W
+			var cch := CHOP_CELL_H
 			var flip_c := (sdir_f == "left")
 			var tw_c := maxf(1.0, float(chop_tex.get_width()))
 			var th_c := maxf(1.0, float(chop_tex.get_height()))

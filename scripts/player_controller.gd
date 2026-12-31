@@ -1184,8 +1184,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			clicked_obj["walk_xz"] = approach_xz
 			_set_click_destination(Vector3(approach_xz.x, ring_y, approach_xz.y))
 			_pending_interact = clicked_obj
-			_target_ring.global_position = Vector3(bag_xz.x, ring_y + 0.08, bag_xz.y)
-			_target_ring.visible = true
+			_place_target_ring(bag_xz, ring_y, 0.10)
 			return
 
 		# For World Quest Objectives (Old Garrick's woodpile, Barnaby's Brass Reel, future quest props):
@@ -1236,16 +1235,14 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			var cf_xz: Vector2 = clicked_obj["pos_xz"]
 			var p_xz_cf := Vector2(global_position.x, global_position.z)
 			if p_xz_cf.distance_to(cf_xz) <= 2.25:
-				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
-				_target_ring.visible = true
+				_place_target_ring(ring_xz, ring_y, 0.10)
 				_execute_interaction(clicked_obj)
 				return
 			walk_xz = _compute_harvest_stand_spot(cf_xz, false)
 			clicked_obj["walk_xz"] = walk_xz
 			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
 			_pending_interact = clicked_obj
-			_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
-			_target_ring.visible = true
+			_place_target_ring(ring_xz, ring_y, 0.10)
 			return
 
 		# For Minable Ore Vein Boulders: step cleanly to East/West profile flank so pickaxe swings clearly into the rock!
@@ -1260,14 +1257,12 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			walk_xz = _compute_mining_stand_spot(mv_xz)
 			clicked_obj["walk_xz"] = walk_xz
 			if p_xz_m.distance_to(walk_xz) <= 0.38:
-				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
-				_target_ring.visible = true
+				_place_target_ring(ring_xz, ring_y, 0.10)
 				_execute_interaction(clicked_obj)
 				return
 			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
 			_pending_interact = clicked_obj
-			_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
-			_target_ring.visible = true
+			_place_target_ring(ring_xz, ring_y, 0.10)
 			return
 
 		# For Harvestable Fruit Trees, Berry Bushes, Mushrooms & Herbs: stand cleanly beside the node!
@@ -1280,14 +1275,12 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			walk_xz = _compute_harvest_stand_spot(hn_xz, bool(clicked_obj.get("is_tree", false)))
 			clicked_obj["walk_xz"] = walk_xz
 			if p_xz_h.distance_to(walk_xz) <= 0.38:
-				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
-				_target_ring.visible = true
+				_place_target_ring(ring_xz, ring_y, 0.10)
 				_execute_interaction(clicked_obj)
 				return
 			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
 			_pending_interact = clicked_obj
-			_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
-			_target_ring.visible = true
+			_place_target_ring(ring_xz, ring_y, 0.10)
 			return
 
 		# For Choppable Timber Trees: dynamically pick the closest clear standing spot right beside the trunk!
@@ -1300,14 +1293,12 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			walk_xz = _compute_tree_chop_spot(tr_xz)
 			clicked_obj["walk_xz"] = walk_xz
 			if p_xz_t.distance_to(walk_xz) <= 0.40:
-				_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
-				_target_ring.visible = true
+				_place_target_ring(ring_xz + Vector2(0.0, 0.16), ring_y, 0.16)
 				_execute_interaction(clicked_obj)
 				return
 			_set_click_destination(Vector3(walk_xz.x, ring_y, walk_xz.y))
 			_pending_interact = clicked_obj
-			_target_ring.global_position = Vector3(ring_xz.x, ring_y + 0.08, ring_xz.y)
-			_target_ring.visible = true
+			_place_target_ring(ring_xz + Vector2(0.0, 0.16), ring_y, 0.16)
 			return
 
 		# For Benches & Interior Chairs: if already standing right in front of the seat, sit down immediately!
@@ -1412,7 +1403,33 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		_has_visual_click_xz = true
 	else:
 		_has_visual_click_xz = false
-	_target_ring.global_position = ring_pos + Vector3(0.0, 0.12, 0.0)
+	_place_target_ring(Vector2(ring_pos.x, ring_pos.z), ring_pos.y, 0.12)
+
+func _place_target_ring(xz: Vector2, fallback_y: float, lift: float = 0.10) -> void:
+	if _target_ring == null:
+		return
+	var y_use := fallback_y
+	var surf_n := Vector3.UP
+	if not is_interior_mode:
+		var par := get_parent()
+		if par != null and par.has_method("_sample_ground_y"):
+			var d := 0.48
+			var hc := float(par.call("_sample_ground_y", xz.x, xz.y))
+			var h_l := float(par.call("_sample_ground_y", xz.x - d, xz.y))
+			var h_r := float(par.call("_sample_ground_y", xz.x + d, xz.y))
+			var h_b := float(par.call("_sample_ground_y", xz.x, xz.y - d))
+			var h_f := float(par.call("_sample_ground_y", xz.x, xz.y + d))
+			var max_p := maxf(maxf(h_l, h_r), maxf(h_b, h_f))
+			# Sit cleanly above the highest edge of any hillside slope so the gold circle NEVER clips underground!
+			y_use = maxf(hc, max_p - 0.02)
+			surf_n = Vector3(h_l - h_r, 2.0 * d, h_b - h_f).normalized()
+	_target_ring.global_position = Vector3(xz.x, y_use + lift, xz.y)
+	if surf_n.dot(Vector3.UP) < 0.9995:
+		var x_ax := Vector3.RIGHT.slide(surf_n).normalized()
+		var z_ax := x_ax.cross(surf_n).normalized()
+		_target_ring.basis = Basis(x_ax, surf_n, z_ax)
+	else:
+		_target_ring.basis = Basis.IDENTITY
 	_target_ring.visible = true
 
 func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
@@ -2481,7 +2498,8 @@ func _physics_process(delta: float) -> void:
 				var ry: float = float(_pending_interact.get("pos_y", global_position.y))
 				_target_ring.global_position = Vector3(rxz.x, ry + 0.06, rxz.y)
 		var s := 1.0 + sin(Time.get_ticks_msec() * 0.009) * 0.12
-		_target_ring.scale = Vector3(s, 1.0, s)
+		var b_rot := _target_ring.basis.orthonormalized()
+		_target_ring.basis = b_rot.scaled(Vector3(s, 1.0, s))
 
 	if _door_ring != null and _door_ring.visible:
 		var ds := 1.0 + sin(Time.get_ticks_msec() * 0.010) * 0.10

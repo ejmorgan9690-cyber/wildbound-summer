@@ -13770,6 +13770,8 @@ func _on_player_footstep_planted(world_pos: Vector3) -> void:
 	var pxz := Vector2(world_pos.x, world_pos.z)
 	var in_puddle := is_pos_in_storm_puddle(pxz)
 	var is_raining := (GameState.weather == "light_rain" or GameState.weather == "heavy_rain")
+	var is_sprinting := (player != null and bool(player.get("is_sprinting_now")))
+	var is_sneaking := (player != null and bool(player.get("is_sneaking")))
 	if in_puddle or is_raining:
 		var count := 5 if (in_puddle or GameState.weather == "heavy_rain") else 3
 		for _i in range(count):
@@ -13778,15 +13780,24 @@ func _on_player_footstep_planted(world_pos: Vector3) -> void:
 				Vector3(randf_range(-0.85, 0.85), randf_range(0.75, 1.55), randf_range(-0.75, 0.75)),
 				Color(0.86, 0.94, 1.0, 0.85), randf_range(0.042, 0.065), randf_range(0.24, 0.42), 5.6
 			)
-		if in_puddle or GameState.weather == "heavy_rain":
-			AudioManager.puddle_step()
-	elif player != null and bool(player.get("is_sprinting_now")):
+	elif is_sprinting:
 		for _i in range(3):
 			_spawn_micro_particle(
 				Vector3(world_pos.x + randf_range(-0.16, 0.16), world_pos.y + 0.05, world_pos.z + randf_range(-0.14, 0.14)),
 				Vector3(randf_range(-0.45, 0.45), randf_range(0.25, 0.65), randf_range(-0.45, 0.45)),
 				Color(0.74, 0.62, 0.46, 0.48), randf_range(0.065, 0.105), randf_range(0.35, 0.55), 0.5
 			)
+	if not is_sneaking:
+		var surf := "grass"
+		if in_puddle or GameState.weather == "heavy_rain":
+			surf = "wet"
+		elif player != null and player.pathfinder != null and player.pathfinder.has_method("is_on_bridge_xz") and bool(player.pathfinder.is_on_bridge_xz(pxz.x, pxz.y)):
+			surf = "wood"
+		elif pxz.length() <= 11.5:
+			surf = "cobble"
+		elif absf(pxz.x) <= 2.8 or absf(pxz.y - 16.0) <= 2.4:
+			surf = "dirt"
+		AudioManager.footstep(surf, is_sprinting)
 
 func _update_world_life_atmosphere(delta: float, t: float) -> void:
 	var is_dusk_or_night := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night")

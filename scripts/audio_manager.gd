@@ -24,23 +24,26 @@ var _bgm_active_idx: int = 0
 var _bgm_tween: Tween = null
 var _bgm_loop_fading: bool = false
 var _bgm_xfade_t: float = 0.0
-var _bgm_xfade_dur: float = 4.2
+var _bgm_xfade_dur: float = 1.6
 var _bgm_xfade_out: AudioStreamPlayer = null
 var _bgm_xfade_in: AudioStreamPlayer = null
-const BGM_LOOP_FADE_S := 4.2
-# Beat-aligned loop window per track: [loop_start_s, loop_end_s]
-# First play starts from 0:00 (natural intro), then equal-power crossfades smoothly from
-# loop_end_s -> loop_start_s BEFORE any ending cadence/silence so loops feel continuous!
-const BGM_LOOP_POINTS: Dictionary = {
-	"village":          Vector2(3.8, 40.5),
-	"route":            Vector2(4.2, 45.2),
-	"mystic":           Vector2(4.0, 40.4),
-	"hearth_cabin":     Vector2(3.5, 40.2),
-	"rift_omen":        Vector2(3.6, 40.4),
-	"heroic_stand":     Vector2(4.2, 40.6),
-	"wonder_aftermath": Vector2(3.8, 40.2),
-	"battle_wild":      Vector2(3.4, 41.2),
-	"battle_trainer":   Vector2(3.6, 45.4),
+var _bgm_end_fade_out: bool = false
+var _bgm_end_pause_t: float = 0.0
+var _bgm_fade_in_t: float = 0.0
+var _bgm_fade_in_dur: float = 1.2
+var _bgm_playlist_idx: Dictionary = {} # track_name -> current index in multi-track playlist
+var _footstep_var_idx: int = 0
+const BGM_END_FADE_OUT_S := 1.8
+const BGM_END_BREATH_S := 1.15
+const BGM_NEXT_FADE_IN_S := 1.35
+const BGM_PLAYLIST_PATHS: Dictionary = {
+	"village": [
+		"res://assets/audio/music/bgm-village-cozy-1.mp3",
+		"res://assets/audio/music/bgm-village-cozy-2.mp3",
+		"res://assets/audio/music/bgm-village-cozy-3.mp3",
+		"res://assets/audio/music/bgm-village-cozy-4.mp3",
+		"res://assets/audio/music/bgm-village-cozy-5.mp3",
+	],
 }
 const BGM_MP3_PATHS: Dictionary = {
 	"village": "res://assets/audio/music/bgm-village.mp3",
@@ -379,14 +382,83 @@ func wood_chop_soft() -> void:
 	)
 
 func puddle_step() -> void:
-	if cutscene_active:
+	footstep("wet", false)
+
+func footstep(surface: String = "grass", is_sprinting: bool = false) -> void:
+	if cutscene_active or not sfx_enabled or _sfx_voices.is_empty():
 		return
-	_play_cached_sfx("puddle_step", func():
-		return _build_sfx_mix([
-			{"kind": "noise", "dur": 0.085, "delay": 0.0, "vol": 0.14, "lp": 0.42},
-			{"kind": "tone", "f0": 420.0, "f1": 620.0, "dur": 0.055, "delay": 0.005, "wave": "sine", "vol": 0.09},
-		])
-	)
+	var v_idx := _footstep_var_idx % 4
+	_footstep_var_idx += 1
+	var key := "fstep_%s_%d" % [surface, v_idx]
+	var stream: AudioStreamWAV = _sfx_cache.get(key, null)
+	if stream == null:
+		stream = _build_organic_footstep_wav(surface, v_idx)
+		if stream != null:
+			_sfx_cache[key] = stream
+	if stream == null:
+		return
+	var voice := _sfx_voices[_sfx_voice_idx % _sfx_voices.size()]
+	_sfx_voice_idx += 1
+	voice.stream = stream
+	voice.pitch_scale = randf_range(0.94, 1.06)
+	# Subtle, cozy, non-intrusive footfall bed — quiet when walking, slightly firmer when sprinting
+	var base_off := -8.8 if is_sprinting else -12.4
+	if surface == "wet":
+		base_off -= 1.2
+	elif surface == "grass":
+		base_off -= 1.4
+	voice.volume_db = sfx_volume_db + base_off
+	voice.play()
+
+func _build_organic_footstep_wav(surface: String, variant: int) -> AudioStreamWAV:
+	# Synthesizes soft, natural, zero-beep foley footfalls (gentle low-end heel contact + filtered surface brush)
+	var dur := 0.088 + float(variant % 3) * 0.009
+	var n := maxi(256, int(ceil(dur * float(MIX_RATE))))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	# Deterministic per-variant seed offset so each of the 4 steps has its own subtle micro-texture
+	var saved_seed := _noise_seed
+	_noise_seed = (1337 + variant * 9173 + surface.hash()) & 0x7fffffff
+	var lp1 := 0.0
+	var lp2 := 0.0
+	var lp_hi := 0.0
+	var hp_prev := 0.0
+	var thud_a := 0.040
+	var brush_a := 0.14
+	var thud_g := 0.16
+	var brush_g := 0.11
+	var tap_g := 0.0
+	var tap_a := 0.24
+	match surface:
+		"cobble":
+			thud_a = 0.055; brush_a = 0.16; thud_g = 0.17; brush_g = 0.06; tap_g = 0.11; tap_a = 0.26
+		"wood":
+			thud_a = 0.062; brush_a = 0.12; thud_g = 0.20; brush_g = 0.05; tap_g = 0.09; tap_a = 0.18
+		"dirt":
+			thud_a = 0.045; brush_a = 0.22; thud_g = 0.14; brush_g = 0.12; tap_g = 0.03; tap_a = 0.22
+		"wet":
+			thud_a = 0.042; brush_a = 0.24; thud_g = 0.12; brush_g = 0.13; tap_g = 0.04; tap_a = 0.30
+		_: # "grass"
+			thud_a = 0.036; brush_a = 0.19; thud_g = 0.11; brush_g = 0.11; tap_g = 0.0; tap_a = 0.16
+	for i in range(n):
+		var u := float(i) / float(n)
+		var raw := _next_noise()
+		# Double-pole warm low-pass for muffled earth/boot weight (zero tonal sine beep!)
+		lp1 = lerpf(lp1, raw, thud_a)
+		lp2 = lerpf(lp2, lp1, thud_a * 0.85)
+		var thud_env := sin(minf(1.0, u * 11.0) * PI * 0.5) * pow(maxf(0.0, 1.0 - u * 1.25), 2.4)
+		# Soft band-shaped brush (subtle heel scuff / grass swish / gentle damp squish)
+		lp_hi = lerpf(lp_hi, raw, brush_a)
+		var hp := lp_hi - hp_prev * 0.65
+		hp_prev = lp_hi
+		var brush_u := clampf((u - 0.12) / 0.88, 0.0, 1.0)
+		var brush_env := sin(brush_u * PI) * pow(1.0 - brush_u, 1.2)
+		# Optional very brief muted sole tap for cobble/wood (pure filtered noise impulse, no pitch ring)
+		var tap_env := sin(minf(1.0, u * 22.0) * PI * 0.5) * pow(maxf(0.0, 1.0 - u * 3.8), 2.8)
+		var tap_s := lerpf(lp1, raw, tap_a) * tap_env * tap_g
+		buf[i] = lp2 * thud_env * thud_g + hp * brush_env * brush_g + tap_s
+	_noise_seed = saved_seed
+	return _float_buf_to_wav(buf, false)
 
 func pet_purr() -> void:
 	if cutscene_active:
@@ -425,25 +497,52 @@ func _get_active_bgm_player() -> AudioStreamPlayer:
 func _get_inactive_bgm_player() -> AudioStreamPlayer:
 	return _bgm_player_b if _bgm_active_idx == 0 else _bgm_player
 
-func _get_bgm_stream(track_name: String) -> AudioStream:
+func _get_playlist_paths(track_name: String) -> Array[String]:
+	var found: Array[String] = []
+	var cands: Array = BGM_PLAYLIST_PATHS.get(track_name, [])
+	for cp in cands:
+		var p := str(cp)
+		var abs_p := ProjectSettings.globalize_path(p)
+		if FileAccess.file_exists(abs_p) or ResourceLoader.exists(p):
+			found.append(p)
+	return found
+
+func _load_mp3_stream(mp3_path: String) -> AudioStream:
+	if _bgm_cache.has(mp3_path):
+		return _bgm_cache[mp3_path]
+	var loaded: AudioStream = null
+	if ResourceLoader.exists(mp3_path):
+		loaded = load(mp3_path) as AudioStream
+	if loaded == null:
+		var abs_p := ProjectSettings.globalize_path(mp3_path)
+		if FileAccess.file_exists(abs_p):
+			var bytes := FileAccess.get_file_as_bytes(abs_p)
+			if bytes.size() > 1024:
+				var mp3_s := AudioStreamMP3.new()
+				mp3_s.data = bytes
+				loaded = mp3_s
+	if loaded != null:
+		if loaded is AudioStreamMP3:
+			(loaded as AudioStreamMP3).loop = false
+		_bgm_cache[mp3_path] = loaded
+	return loaded
+
+func _get_bgm_stream(track_name: String, advance_playlist: bool = false) -> AudioStream:
+	var pl := _get_playlist_paths(track_name)
+	if not pl.is_empty():
+		var idx := int(_bgm_playlist_idx.get(track_name, 0))
+		if advance_playlist:
+			idx = (idx + 1) % pl.size()
+		_bgm_playlist_idx[track_name] = idx
+		var s := _load_mp3_stream(pl[idx])
+		if s != null:
+			return s
 	if _bgm_cache.has(track_name):
 		return _bgm_cache[track_name]
 	var mp3_path: String = str(BGM_MP3_PATHS.get(track_name, ""))
 	if not mp3_path.is_empty():
-		var loaded: AudioStream = null
-		if ResourceLoader.exists(mp3_path):
-			loaded = load(mp3_path) as AudioStream
-		if loaded == null:
-			var abs_p := ProjectSettings.globalize_path(mp3_path)
-			if FileAccess.file_exists(abs_p):
-				var bytes := FileAccess.get_file_as_bytes(abs_p)
-				if bytes.size() > 1024:
-					var mp3_s := AudioStreamMP3.new()
-					mp3_s.data = bytes
-					loaded = mp3_s
+		var loaded := _load_mp3_stream(mp3_path)
 		if loaded != null:
-			if loaded is AudioStreamMP3:
-				(loaded as AudioStreamMP3).loop = false
 			_bgm_cache[track_name] = loaded
 			return loaded
 	return _get_or_build_bgm(track_name)
@@ -452,6 +551,9 @@ func _cancel_bgm_xfade() -> void:
 	if _bgm_tween != null and _bgm_tween.is_valid():
 		_bgm_tween.kill()
 	_bgm_loop_fading = false
+	_bgm_end_fade_out = false
+	_bgm_end_pause_t = 0.0
+	_bgm_fade_in_t = 0.0
 	_bgm_xfade_out = null
 	_bgm_xfade_in = null
 	_bgm_xfade_t = 0.0
@@ -471,7 +573,6 @@ func _process(delta: float) -> void:
 		_bgm_xfade_t += delta
 		var u := clampf(_bgm_xfade_t / maxf(0.05, _bgm_xfade_dur), 0.0, 1.0)
 		var base_lin := db_to_linear(music_volume_db)
-		# True equal-power sin/cos crossfade: sin²(u*PI/2) + cos²(u*PI/2) == 1.0 -> ZERO volume dip!
 		var gain_out := cos(u * PI * 0.5) * base_lin
 		var gain_in := sin(u * PI * 0.5) * base_lin
 		if _bgm_xfade_out != null and is_instance_valid(_bgm_xfade_out):
@@ -490,22 +591,51 @@ func _process(delta: float) -> void:
 	if not music_enabled or _current_track.is_empty():
 		return
 	var cur := _get_active_bgm_player()
-	if cur == null or not cur.playing or cur.stream == null:
+	if cur == null:
 		return
-	if not (cur.stream is AudioStreamMP3):
+	# Clean fade-in of newly started next track
+	if _bgm_fade_in_t > 0.0:
+		_bgm_fade_in_t = maxf(0.0, _bgm_fade_in_t - delta)
+		var fi_u := 1.0 - (_bgm_fade_in_t / maxf(0.05, _bgm_fade_in_dur))
+		var base_lin_in := db_to_linear(music_volume_db)
+		cur.volume_db = linear_to_db(maxf(0.0008, sin(fi_u * PI * 0.5) * base_lin_in))
+		if _bgm_fade_in_t <= 0.0:
+			cur.volume_db = music_volume_db
+		return
+	# Peaceful natural breath between tracks (lets village ambience breathe before next song begins cleanly from 0:00!)
+	if _bgm_end_pause_t > 0.0:
+		_bgm_end_pause_t = maxf(0.0, _bgm_end_pause_t - delta)
+		if _bgm_end_pause_t <= 0.0:
+			var next_stream := _get_bgm_stream(_current_track, true)
+			if next_stream != null:
+				cur.stream = next_stream
+				cur.volume_db = -54.0
+				cur.play(0.0)
+				_bgm_fade_in_dur = BGM_NEXT_FADE_IN_S
+				_bgm_fade_in_t = BGM_NEXT_FADE_IN_S
+		return
+	# Smooth natural ending fade-out (NEVER overlaps out-of-beat phrases from mid-song!)
+	if _bgm_end_fade_out:
+		_bgm_xfade_t += delta
+		var fo_u := clampf(_bgm_xfade_t / BGM_END_FADE_OUT_S, 0.0, 1.0)
+		var base_lin_out := db_to_linear(music_volume_db)
+		cur.volume_db = linear_to_db(maxf(0.0008, cos(fo_u * PI * 0.5) * base_lin_out))
+		if fo_u >= 1.0 or not cur.playing:
+			cur.stop()
+			_bgm_end_fade_out = false
+			_bgm_xfade_t = 0.0
+			_bgm_end_pause_t = BGM_END_BREATH_S
+		return
+	if cur.stream == null or not (cur.stream is AudioStreamMP3):
 		return
 	var total_len := cur.stream.get_length()
-	var lp: Vector2 = BGM_LOOP_POINTS.get(_current_track, Vector2(3.5, maxf(8.0, total_len - BGM_LOOP_FADE_S)))
-	var loop_start := clampf(lp.x, 0.0, maxf(0.0, total_len - 8.0))
-	var loop_end := minf(lp.y, total_len - BGM_LOOP_FADE_S - 0.15)
-	if loop_end <= loop_start + 4.0:
+	if not cur.playing:
+		# Track reached natural EOF -> brief breath then start next track cleanly from 0:00
+		_bgm_end_pause_t = BGM_END_BREATH_S
 		return
-	if cur.get_playback_position() >= loop_end:
-		var nxt := _get_inactive_bgm_player()
-		nxt.stream = cur.stream
-		nxt.play(loop_start)
-		_bgm_active_idx = 1 - _bgm_active_idx
-		_start_equal_power_xfade(cur, nxt, BGM_LOOP_FADE_S)
+	if total_len > 6.0 and cur.get_playback_position() >= total_len - (BGM_END_FADE_OUT_S + 0.35):
+		_bgm_end_fade_out = true
+		_bgm_xfade_t = 0.0
 
 func play_music(track_name: String, fade_s: float = 0.0) -> void:
 	if track_name.is_empty():
@@ -1161,6 +1291,7 @@ func _play_cached_sfx(key: String, builder: Callable) -> void:
 	var voice := _sfx_voices[_sfx_voice_idx % _sfx_voices.size()]
 	_sfx_voice_idx += 1
 	voice.stream = stream
+	voice.pitch_scale = 1.0
 	voice.volume_db = sfx_volume_db
 	voice.play()
 
