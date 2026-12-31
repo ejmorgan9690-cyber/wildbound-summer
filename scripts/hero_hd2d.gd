@@ -289,13 +289,13 @@ const ROD_WALK_SHEETS := {
 }
 const WALK_SHEETS := {
 	"down": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_down.png", "frames": 6, "flip": false},
-	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_down_right.png", "frames": 4, "flip": false},
+	"down_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_down_right.png", "frames": 6, "flip": false},
 	"right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_right.png", "frames": 6, "flip": false},
-	"up_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_up_right.png", "frames": 4, "flip": false},
+	"up_right": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_up_right.png", "frames": 6, "flip": false},
 	"up": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_up.png", "frames": 6, "flip": false},
-	"up_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_up_right.png", "frames": 4, "flip": true},
+	"up_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_up_right.png", "frames": 6, "flip": true},
 	"left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_right.png", "frames": 6, "flip": true},
-	"down_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_down_right.png", "frames": 4, "flip": true},
+	"down_left": {"path": "res://assets/sprites/hero_hd2d/wayfarer_m1_walk_down_right.png", "frames": 6, "flip": true},
 }
 
 const IDLE_CELL := {
@@ -2320,7 +2320,8 @@ func advance_stride(actual_moved: float, move_x: float, delta: float) -> void:
 		if _preset_id == "hero-male-1":
 			var info: Dictionary = WALK_SHEETS.get(_dir8, WALK_SHEETS["down"])
 			n_frames = int(info["frames"])
-			cycle_dist = 2.25 if n_frames == 6 else 1.85
+			var is_diag := _dir8 in ["down_right", "down_left", "up_right", "up_left"]
+			cycle_dist = 2.50 if is_diag else (2.25 if n_frames == 6 else 1.85)
 		_walk_phase = fposmod(_walk_phase + (actual_moved / cycle_dist) * float(n_frames), float(n_frames))
 		_apply_frame()
 
