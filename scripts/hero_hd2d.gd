@@ -348,6 +348,35 @@ var _cape_front_mat: ShaderMaterial = null
 var _cape_arm_fg_sprite: Sprite3D = null
 var _cape_arm_fg_mat: ShaderMaterial = null
 var _using_baked_caped_sheet: bool = false
+var _baked_emblem_key: String = ""
+var _baked_emblem_frame: int = 0
+
+# Exact pixel-measured rear cloak panel anchors [cx, cy, half_w, half_h, lean_rad, cell_aspect] for cloth-projected skill emblems!
+const BAKED_CAPE_EMBLEM_LAYOUT := {
+	"chop_up": [
+		[0.483, 0.520, 0.078, 0.110,  0.00, 1.409],
+		[0.530, 0.525, 0.078, 0.110,  0.12, 1.409],
+		[0.470, 0.535, 0.078, 0.110, -0.10, 1.409],
+		[0.466, 0.535, 0.078, 0.110, -0.17, 1.409],
+	],
+	"harvest_up": [
+		[0.466, 0.612, 0.073, 0.100, -0.19, 1.409],
+		[0.448, 0.620, 0.073, 0.100, -0.25, 1.409],
+		[0.452, 0.608, 0.073, 0.100, -0.21, 1.409],
+		[0.470, 0.605, 0.073, 0.100, -0.22, 1.409],
+	],
+	"bow_up": [
+		[0.485, 0.472, 0.078, 0.110, -0.03, 1.409],
+		[0.487, 0.465, 0.078, 0.110, -0.04, 1.409],
+	],
+	"bow_up_right": [
+		[0.464, 0.526, 0.072, 0.108, -0.22, 1.409],
+		[0.463, 0.520, 0.072, 0.108, -0.23, 1.409],
+	],
+	"mill": [
+		[0.312, 0.475, 0.175, 0.080, -0.02, 0.458],
+	],
+}
 
 # Exact standing-cape cloth palettes for 1:1 seamless shader recoloring of all 15 hand-drawn caped action sheets!
 const CAPE_CLOTH_PALETTES := {
@@ -1097,15 +1126,18 @@ func set_equipped_cape(cape_id: String, is_trimmed: bool = false) -> void:
 	if prev_had != now_has:
 		_apply_frame()
 	elif _using_baked_caped_sheet:
-		_sync_baked_cape_dye(true)
+		_sync_baked_cape_dye(true, _baked_emblem_key, _baked_emblem_frame)
 	_update_skill_cape_pose(0.0, false)
 
-func _sync_baked_cape_dye(enabled: bool) -> void:
+func _sync_baked_cape_dye(enabled: bool, emblem_key: String = "", emblem_frame: int = 0) -> void:
 	_using_baked_caped_sheet = enabled and (not _equipped_cape_id.is_empty())
+	_baked_emblem_key = emblem_key if _using_baked_caped_sheet else ""
+	_baked_emblem_frame = emblem_frame if _using_baked_caped_sheet else 0
 	if _outfit_mat == null:
 		return
 	if not _using_baked_caped_sheet:
 		_outfit_mat.set_shader_parameter("cape_dye_enabled", 0.0)
+		_outfit_mat.set_shader_parameter("cape_emblem_enabled", 0.0)
 		return
 	var cdef := GameState.get_cape_def_by_item(_equipped_cape_id)
 	var sk_id := str(cdef.get("skill_id", "woodcutting"))
@@ -1114,6 +1146,18 @@ func _sync_baked_cape_dye(enabled: bool) -> void:
 	_outfit_mat.set_shader_parameter("cape_pri_col", pal["pri"])
 	_outfit_mat.set_shader_parameter("cape_sec_col", pal["sec"])
 	_outfit_mat.set_shader_parameter("cape_trim_col", pal["trim"])
+	if not emblem_key.is_empty() and BAKED_CAPE_EMBLEM_LAYOUT.has(emblem_key):
+		var em_tex := _get_tex("res://assets/sprites/capes/emblem-%s.png" % sk_id)
+		var arr: Array = BAKED_CAPE_EMBLEM_LAYOUT[emblem_key]
+		if em_tex != null and not arr.is_empty():
+			var lay: Array = arr[clampi(emblem_frame, 0, arr.size() - 1)]
+			_outfit_mat.set_shader_parameter("cape_emblem_enabled", 1.0)
+			_outfit_mat.set_shader_parameter("cape_emblem_tex", em_tex)
+			_outfit_mat.set_shader_parameter("cape_emblem_rect", Vector4(float(lay[0]), float(lay[1]), float(lay[2]), float(lay[3])))
+			_outfit_mat.set_shader_parameter("cape_emblem_rot", float(lay[4]))
+			_outfit_mat.set_shader_parameter("cape_emblem_aspect", float(lay[5]))
+			return
+	_outfit_mat.set_shader_parameter("cape_emblem_enabled", 0.0)
 
 func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 	if _cape_mesh == null:
@@ -2967,7 +3011,7 @@ func _apply_frame() -> void:
 				used_baked_m = true
 		var m_tex := _get_tex(mill_path)
 		if m_tex != null:
-			_sync_baked_cape_dye(used_baked_m)
+			_sync_baked_cape_dye(used_baked_m, "mill", 0)
 			var face_left_m := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
 			var mw := maxf(1.0, float(m_tex.get_width()))
 			var mh := maxf(1.0, float(m_tex.get_height()))
@@ -3052,8 +3096,9 @@ func _apply_frame() -> void:
 					bow_path = nb_bow
 		var bow_tex := _get_tex(bow_path)
 		if bow_tex != null:
-			_sync_baked_cape_dye(used_baked_b)
 			var bf_idx := 0 if _is_bow_aiming else 1
+			var bow_em_key := "bow_up" if str(bspec["path"]) == TEX_BOW_UP else ("bow_up_right" if str(bspec["path"]) == TEX_BOW_UP_RIGHT else "")
+			_sync_baked_cape_dye(used_baked_b, bow_em_key, bf_idx)
 			var tw_b := maxf(1.0, float(bow_tex.get_width()))
 			var th_b := maxf(1.0, float(bow_tex.get_height()))
 			_sprite.region_enabled = true
@@ -3093,8 +3138,11 @@ func _apply_frame() -> void:
 					sheet_path = nb_sh
 		var chop_tex := _get_tex(sheet_path)
 		if chop_tex != null:
-			_sync_baked_cape_dye(used_baked_c)
 			var f_idx := clampi(_chop_frame_idx, 0, 3)
+			var chop_em_key := ""
+			if sdir_f == "up":
+				chop_em_key = "harvest_up" if (_is_petting or (_is_harvesting and not _harvest_is_tree)) else "chop_up"
+			_sync_baked_cape_dye(used_baked_c, chop_em_key, f_idx)
 			var flip_c := (sdir_f == "left")
 			var tw_c := maxf(1.0, float(chop_tex.get_width()))
 			var th_c := maxf(1.0, float(chop_tex.get_height()))

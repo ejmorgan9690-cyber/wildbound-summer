@@ -44,6 +44,11 @@ uniform float cape_dye_enabled = 0.0;
 uniform vec3 cape_pri_col : source_color = vec3(0.14, 0.36, 0.19);
 uniform vec3 cape_sec_col : source_color = vec3(0.56, 0.38, 0.18);
 uniform vec3 cape_trim_col : source_color = vec3(0.98, 0.84, 0.32);
+uniform float cape_emblem_enabled = 0.0;
+uniform sampler2D cape_emblem_tex : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 cape_emblem_rect = vec4(0.50, 0.50, 0.08, 0.11);
+uniform float cape_emblem_rot = 0.0;
+uniform float cape_emblem_aspect = 1.409;
 
 vec3 rgb2hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -157,6 +162,24 @@ void fragment() {
 			vec3 dst_c = clamp(lin2srgb(cape_pri_col) * sh_c, vec3(0.0), vec3(1.0));
 			vec3 out_c = mix(srgb * 0.48, dst_c, ink_keep_c);
 			srgb = mix(srgb, out_c, m_crim);
+			// Embroider the real skill cape emblem directly onto the rear cloak cloth, naturally shaded by the cape's hand-drawn folds!
+			if (cape_emblem_enabled > 0.5 && m_crim > 0.12) {
+				vec2 d_px = (cell_uv - cape_emblem_rect.xy) * vec2(cape_emblem_aspect, 1.0);
+				float ca = cos(cape_emblem_rot);
+				float sa = sin(cape_emblem_rot);
+				// Exact inverse rotation in Y-down pixel space so negative leanRad (bottom swept left) tilts emblem bottom LEFT with the cloak!
+				vec2 r_px = vec2(d_px.x * ca + d_px.y * sa, -d_px.x * sa + d_px.y * ca);
+				vec2 r_uv = r_px / vec2(cape_emblem_aspect, 1.0);
+				vec2 euv = r_uv / max(cape_emblem_rect.zw * 2.0, vec2(0.001)) + vec2(0.5);
+				if (euv.x > 0.005 && euv.x < 0.995 && euv.y > 0.005 && euv.y < 0.995) {
+					vec4 em = texture(cape_emblem_tex, euv, -0.5);
+					if (em.a > 0.05) {
+						float fold_sh = clamp(orig_luma_c / 0.29, 0.56, 1.18);
+						vec3 em_col = clamp(em.rgb * fold_sh, vec3(0.0), vec3(1.0));
+						srgb = mix(srgb, em_col, em.a * smoothstep(0.12, 0.45, m_crim));
+					}
+				}
+			}
 		}
 		if (m_gold > 0.01) {
 			float sh_g = clamp(orig_luma_c / 0.72, 0.42, 1.32);
