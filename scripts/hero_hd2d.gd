@@ -1247,15 +1247,15 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 				var sgn := -1.0 if is_left_s else 1.0
 				if is_low_harv:
 					if fi == 1 and _cape_tex_side != null:
-						# Sideways forward reach: shortened side-profile cape covers neck & upper shoulder cleanly below chin!
+						# Sideways forward reach: shortened side-profile cape covers 100% of upper back & shoulder cleanly below chin!
 						use_tex = _cape_tex_side
 						flip_u = 1.0 if is_left_s else 0.0
-						px = -0.188 * sgn
-						center_y = 0.868
+						px = -0.208 * sgn
+						center_y = 0.872
 						pz = 0.016
-						sx = 0.90
-						sy = 0.96
-						rz = -7.0 * sgn
+						sx = 0.96
+						sy = 0.97
+						rz = -5.0 * sgn
 						tx = -0.85 * sgn
 						tz = 0.16
 						arm_fg_path = "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_right_arm_fg.png"
@@ -1285,16 +1285,16 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 							arm_fg_flip = is_left_s
 				else:
 					if (fi == 2 or fi == 3) and _cape_tex_side != null:
-						# F2 Impact & F3 Follow-through: shortened side-profile cape covers 100% of neck & upper shoulder cleanly BELOW chin!
+						# F2 Impact & F3 Follow-through: shortened side-profile cape covers 100% of upper back, neck & shoulder cleanly BELOW chin!
 						# Only his forearm/cuff/fist emerges cleanly OUT FROM UNDERNEATH the cape shoulder!
 						use_tex = _cape_tex_side
 						flip_u = 1.0 if is_left_s else 0.0
-						px = (-0.188 if fi == 2 else -0.192) * sgn
-						center_y = 0.922 if fi == 2 else 0.916
+						px = (-0.210 if fi == 2 else -0.212) * sgn
+						center_y = 0.928 if fi == 2 else 0.922
 						pz = 0.016
-						sx = 0.92
-						sy = 0.99
-						rz = (-5.0 if fi == 2 else -3.5) * sgn
+						sx = 0.97
+						sy = 1.00
+						rz = (-2.5 if fi == 2 else -1.5) * sgn
 						tx = -1.05 * sgn
 						tz = 0.16
 						arm_fg_path = "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_right_arm_fg.png"
