@@ -39,6 +39,12 @@ uniform float rod_metallic = 0.0;
 uniform float rod_glow_strength = 0.0;
 uniform float rod_fx_style = 0.0;
 
+// Hand-Drawn Caped Action Sheet 3-Zone Palette Recolor (Royal Crimson Cloak / Plum Mantle / Gold Trim -> All 8 Skill Capes!)
+uniform float cape_dye_enabled = 0.0;
+uniform vec3 cape_pri_col : source_color = vec3(0.14, 0.36, 0.19);
+uniform vec3 cape_sec_col : source_color = vec3(0.56, 0.38, 0.18);
+uniform vec3 cape_trim_col : source_color = vec3(0.98, 0.84, 0.32);
+
 vec3 rgb2hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
 	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -125,6 +131,37 @@ void fragment() {
 				float new_v = clamp(hsv.z * bot_dst_val_mult, 0.12, 0.86);
 				srgb = mix(srgb, hsv2rgb(vec3(bot_dst_hue, bot_dst_sat, new_v)), bot_mask);
 			}
+		}
+	}
+
+	// 3. HAND-DRAWN CAPED ACTION SHEET 3-ZONE PALETTE RECOLOR (Zero bleed into brown hair, peach skin, teal jacket, navy pants, or brown boots!)
+	if (cape_dye_enabled > 0.5) {
+		float orig_luma_c = dot(srgb, vec3(0.299, 0.587, 0.114));
+		float ink_keep_c = smoothstep(0.07, 0.21, orig_luma_c);
+		// Zone A: Deep Plum-Purple Shoulder Mantle & Standing Collar (Hue 0.69..0.89, Sat > 0.20)
+		float m_plum = smoothstep(0.68, 0.72, hsv.x) * (1.0 - smoothstep(0.87, 0.91, hsv.x)) * smoothstep(0.18, 0.28, hsv.y) * smoothstep(0.10, 0.20, hsv.z);
+		// Zone B: Royal Crimson Main Cloak Cloth (Hue >= 0.89 or <= 0.024, Sat > 0.34)
+		float h_crim = (hsv.x >= 0.88) ? smoothstep(0.88, 0.92, hsv.x) : (1.0 - smoothstep(0.016, 0.032, hsv.x));
+		float m_crim = h_crim * smoothstep(0.32, 0.44, hsv.y) * smoothstep(0.12, 0.22, hsv.z) * (1.0 - m_plum);
+		// Zone C: Bright Warm Gold Embroidered Border Trim & Clasps (Hue 0.10..0.18, Sat > 0.42, Val > 0.46)
+		float m_gold = smoothstep(0.095, 0.115, hsv.x) * (1.0 - smoothstep(0.165, 0.195, hsv.x)) * smoothstep(0.40, 0.52, hsv.y) * smoothstep(0.44, 0.56, hsv.z) * (1.0 - m_plum) * (1.0 - m_crim);
+
+		if (m_plum > 0.01) {
+			float sh_p = clamp(orig_luma_c / 0.26, 0.22, 1.62);
+			vec3 dst_p = clamp(lin2srgb(cape_sec_col) * sh_p, vec3(0.0), vec3(1.0));
+			vec3 out_p = mix(srgb * 0.48, dst_p, ink_keep_c);
+			srgb = mix(srgb, out_p, m_plum);
+		}
+		if (m_crim > 0.01) {
+			float sh_c = clamp(orig_luma_c / 0.30, 0.22, 1.65);
+			vec3 dst_c = clamp(lin2srgb(cape_pri_col) * sh_c, vec3(0.0), vec3(1.0));
+			vec3 out_c = mix(srgb * 0.48, dst_c, ink_keep_c);
+			srgb = mix(srgb, out_c, m_crim);
+		}
+		if (m_gold > 0.01) {
+			float sh_g = clamp(orig_luma_c / 0.72, 0.42, 1.32);
+			vec3 dst_g = clamp(lin2srgb(cape_trim_col) * sh_g, vec3(0.0), vec3(1.0));
+			srgb = mix(srgb, dst_g, m_gold * 0.92);
 		}
 	}
 

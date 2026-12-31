@@ -347,6 +347,19 @@ var _cape_front_mesh: MeshInstance3D = null
 var _cape_front_mat: ShaderMaterial = null
 var _cape_arm_fg_sprite: Sprite3D = null
 var _cape_arm_fg_mat: ShaderMaterial = null
+var _using_baked_caped_sheet: bool = false
+
+# Exact standing-cape cloth palettes for 1:1 seamless shader recoloring of all 15 hand-drawn caped action sheets!
+const CAPE_CLOTH_PALETTES := {
+	"woodcutting": {"pri": Color(0.18, 0.35, 0.16), "sec": Color(0.24, 0.36, 0.17), "trim": Color(0.86, 0.68, 0.32)},
+	"fishing":     {"pri": Color(0.14, 0.35, 0.47), "sec": Color(0.16, 0.36, 0.48), "trim": Color(0.68, 0.80, 0.78)},
+	"harvesting":  {"pri": Color(0.28, 0.44, 0.22), "sec": Color(0.32, 0.48, 0.22), "trim": Color(0.88, 0.78, 0.36)},
+	"mining":      {"pri": Color(0.18, 0.20, 0.24), "sec": Color(0.38, 0.40, 0.45), "trim": Color(0.76, 0.68, 0.44)},
+	"hunting":     {"pri": Color(0.38, 0.34, 0.17), "sec": Color(0.46, 0.30, 0.16), "trim": Color(0.72, 0.50, 0.24)},
+	"cooking":     {"pri": Color(0.50, 0.10, 0.11), "sec": Color(0.46, 0.10, 0.11), "trim": Color(0.92, 0.74, 0.30)},
+	"kindling":    {"pri": Color(0.24, 0.18, 0.13), "sec": Color(0.42, 0.26, 0.15), "trim": Color(0.88, 0.42, 0.14)},
+	"alchemy":     {"pri": Color(0.34, 0.16, 0.36), "sec": Color(0.32, 0.15, 0.34), "trim": Color(0.84, 0.72, 0.40)},
+}
 var _cape_tex_back: Texture2D = null
 var _cape_tex_side: Texture2D = null
 var _cape_tex_front_collar: Texture2D = null
@@ -1057,6 +1070,7 @@ func set_equipped_cape(cape_id: String, is_trimmed: bool = false) -> void:
 		_cape_tex_back = null
 		_cape_tex_side = null
 		_cape_tex_front_collar = null
+		_sync_baked_cape_dye(false)
 		if prev_had != now_has:
 			_apply_frame()
 		return
@@ -1082,12 +1096,29 @@ func set_equipped_cape(cape_id: String, is_trimmed: bool = false) -> void:
 	_cape_mesh.visible = true
 	if prev_had != now_has:
 		_apply_frame()
+	elif _using_baked_caped_sheet:
+		_sync_baked_cape_dye(true)
 	_update_skill_cape_pose(0.0, false)
+
+func _sync_baked_cape_dye(enabled: bool) -> void:
+	_using_baked_caped_sheet = enabled and (not _equipped_cape_id.is_empty())
+	if _outfit_mat == null:
+		return
+	if not _using_baked_caped_sheet:
+		_outfit_mat.set_shader_parameter("cape_dye_enabled", 0.0)
+		return
+	var cdef := GameState.get_cape_def_by_item(_equipped_cape_id)
+	var sk_id := str(cdef.get("skill_id", "woodcutting"))
+	var pal: Dictionary = CAPE_CLOTH_PALETTES.get(sk_id, CAPE_CLOTH_PALETTES["woodcutting"])
+	_outfit_mat.set_shader_parameter("cape_dye_enabled", 1.0)
+	_outfit_mat.set_shader_parameter("cape_pri_col", pal["pri"])
+	_outfit_mat.set_shader_parameter("cape_sec_col", pal["sec"])
+	_outfit_mat.set_shader_parameter("cape_trim_col", pal["trim"])
 
 func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 	if _cape_mesh == null:
 		return
-	if _equipped_cape_id.is_empty():
+	if _equipped_cape_id.is_empty() or _using_baked_caped_sheet:
 		_cape_mesh.visible = false
 		if _cape_front_mesh != null:
 			_cape_front_mesh.visible = false
@@ -2197,34 +2228,34 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var show_fg := true
 
 				if sdir == "up":
-					# Facing NORTH (back view): low crouch reaping forward-north into the stems with 3D ground-angled sickle & curled right fist wrapping over grip!
+					# Facing NORTH (back view): low crouch reaping forward-north into the grass stems (blade stays LOW, never poking above head!)
 					var hup: Vector2 = HARVEST_UP_FIST_PX[f_idx]
 					hfist_x = hup.x * px_m
 					hfist_y = hup.y * px_m
-					sickle_flip = false # Unflipped inner concave crescent opens forward-left directly into stems North of hero!
+					sickle_flip = false
 					tool_z = 0.014
 					fg_path = TEX_HARVEST_UP_FG
 					fg_flip = false
 					show_fg = true
-					hrot_x = -46.0 # Pitch blade forward-north into the plants ahead of his hand!
+					hrot_x = -24.0
 					if f_idx == 0:
 						var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-						hrot_z = lerpf(-16.0, -6.0, u0)
-						hrot_y = 28.0
+						hrot_z = lerpf(-96.0, -88.0, u0)
+						hrot_y = 26.0
 					elif f_idx == 1:
 						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 						var eu1 := ease(u1, 0.55)
-						hrot_z = lerpf(-6.0, 18.0, eu1)
-						hrot_y = lerpf(28.0, 38.0, eu1)
+						hrot_z = lerpf(-88.0, -108.0, eu1)
+						hrot_y = lerpf(26.0, 38.0, eu1)
 					elif f_idx == 2:
 						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 						var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-						hrot_z = lerpf(16.0, 40.0, snap)
-						hrot_y = lerpf(36.0, 22.0, snap)
+						hrot_z = lerpf(-108.0, -132.0, snap)
+						hrot_y = lerpf(36.0, 18.0, snap)
 					else:
 						var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-						hrot_z = lerpf(32.0, -10.0, u3)
-						hrot_y = lerpf(22.0, 28.0, u3)
+						hrot_z = lerpf(-124.0, -96.0, u3)
+						hrot_y = lerpf(18.0, 26.0, u3)
 				elif sdir == "down":
 					# Facing SOUTH (front view): low crouch reaping horizontally across front from screen-left to screen-right!
 					var hdn: Vector2 = HARVEST_DOWN_FIST_PX[f_idx]
@@ -2927,8 +2958,16 @@ func _apply_frame() -> void:
 
 	# Dedicated Standing Machine-Tending Pose for Stone Gristmill (standing upright facing the machine, empty hand extended!)
 	if _is_cooking and _cook_mode == "mill" and _state != "Sit" and _preset_id == "hero-male-1":
-		var m_tex := _get_tex(TEX_MILL_WORK)
+		var mill_path := TEX_MILL_WORK
+		var used_baked_m := false
+		if not _equipped_cape_id.is_empty():
+			var cp_m := mill_path.replace("hero-male-1-", "hero-male-1-caped-")
+			if _get_tex(cp_m) != null:
+				mill_path = cp_m
+				used_baked_m = true
+		var m_tex := _get_tex(mill_path)
 		if m_tex != null:
+			_sync_baked_cape_dye(used_baked_m)
 			var face_left_m := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
 			var mw := maxf(1.0, float(m_tex.get_width()))
 			var mh := maxf(1.0, float(m_tex.get_height()))
@@ -2944,26 +2983,31 @@ func _apply_frame() -> void:
 			if _tool_sprite != null:
 				_tool_sprite.visible = false
 			_update_cook_prop_transform()
+			_update_skill_cape_pose(0.0, false)
 			return
 
-	# Dedicated 2-Frame Kneeling Sheets:
-	# - Cooking ("cook"): hero-male-1-cook.png (320x320 cells — cast-iron skillet & wooden spoon held in his own hands!)
-	# - Kindling / Stoking ("ignite:*" / "stoke"): hero-male-1-kindle.png (256x320 cells — two-handed kneeling flame tending!)
-	# - Petting: hero-male-1-pet.png (256x320 cells — dedicated animal petting!)
+	# Dedicated 2-Frame Kneeling Sheets (with true hand-drawn dyeable caped variants when wearing any Lv.99 cape!):
 	if (_is_petting or _is_cooking) and _state != "Sit" and _preset_id == "hero-male-1":
 		var use_cook := (_is_cooking and _cook_mode == "cook")
 		var use_kindle := (_is_cooking and (_cook_mode.begins_with("ignite:") or _cook_mode == "stoke"))
 		var pet_path := TEX_COOK_KNEEL if use_cook else (TEX_KINDLE_KNEEL if use_kindle else TEX_PET_KNEEL)
+		var used_baked_p := false
 		if not _equipped_cape_id.is_empty():
-			var nb_pet := pet_path.replace("hero-male-1-", "hero-male-1-nobag-")
-			if _get_tex(nb_pet) != null:
-				pet_path = nb_pet
+			var cp_pet := pet_path.replace("hero-male-1-", "hero-male-1-caped-")
+			if _get_tex(cp_pet) != null:
+				pet_path = cp_pet
+				used_baked_p = true
+			else:
+				var nb_pet := pet_path.replace("hero-male-1-", "hero-male-1-nobag-")
+				if _get_tex(nb_pet) != null:
+					pet_path = nb_pet
 		var pet_tex := _get_tex(pet_path)
 		var cell_w := COOK_CELL_W if (use_cook and pet_tex != null) else PET_CELL_W
 		if pet_tex == null:
 			pet_tex = _get_tex(TEX_PET_KNEEL)
 			cell_w = PET_CELL_W
 		if pet_tex != null:
+			_sync_baked_cape_dye(used_baked_p)
 			var pf_idx := clampi(_chop_frame_idx, 0, 1)
 			var face_left_p := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
 			var tw_p := maxf(1.0, float(pet_tex.get_width()))
@@ -2986,21 +3030,29 @@ func _apply_frame() -> void:
 				_east_fist_sprite.visible = false
 			_update_cook_prop_transform()
 			_update_rod_prestige_vfx(0.0)
+			_update_skill_cape_pose(0.0, false)
 			return
 	if _cook_prop_sprite != null and not _is_cooking:
 		_cook_prop_sprite.visible = false
 
-	# Dedicated 8-Directional 2-Frame Hero Archery Draw & Release Sheets (mounted with ANY equipped Bow & Arrow + pulled string!)
+	# Dedicated 8-Directional 2-Frame Hero Archery Draw & Release Sheets (true hand-drawn caped variants when wearing any Lv.99 cape!):
 	if (_is_bow_aiming or _bow_release_t > 0.0) and _state != "Sit" and _preset_id == "hero-male-1":
 		var bspec := _get_bow_aim_pose_spec()
 		_last_bow_pose_key = "%s:%s" % [str(bspec["path"]), str(bspec["flip"])]
 		var bow_path := str(bspec["path"])
+		var used_baked_b := false
 		if not _equipped_cape_id.is_empty():
-			var nb_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_nobag_")
-			if _get_tex(nb_bow) != null:
-				bow_path = nb_bow
+			var cp_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
+			if _get_tex(cp_bow) != null:
+				bow_path = cp_bow
+				used_baked_b = true
+			else:
+				var nb_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_nobag_")
+				if _get_tex(nb_bow) != null:
+					bow_path = nb_bow
 		var bow_tex := _get_tex(bow_path)
 		if bow_tex != null:
+			_sync_baked_cape_dye(used_baked_b)
 			var bf_idx := 0 if _is_bow_aiming else 1
 			var tw_b := maxf(1.0, float(bow_tex.get_width()))
 			var th_b := maxf(1.0, float(bow_tex.get_height()))
@@ -3017,10 +3069,11 @@ func _apply_frame() -> void:
 			_apply_rod_style_uniforms()
 			_update_held_tool_pose(0.0)
 			_update_rod_prestige_vfx(0.0)
+			_update_skill_cape_pose(0.0, false)
 			return
 	_hide_bow_string_and_arrow()
 
-	# Dedicated 4-Directional Full-Body Harvesting (Low Botanical Reap) vs Woodcutting/Mining Chop Sheets!
+	# Dedicated 4-Directional Full-Body Harvesting (Low Botanical Reap) vs Woodcutting/Mining Chop Sheets (true hand-drawn caped variants!):
 	if (_is_chopping or _is_harvesting or _is_mining or _is_petting or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
 		var sdir_f := _get_swing_dir4()
 		var sheet_path := TEX_CHOP_RIGHT
@@ -3028,12 +3081,19 @@ func _apply_frame() -> void:
 			sheet_path = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
 		else:
 			sheet_path = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
+		var used_baked_c := false
 		if not _equipped_cape_id.is_empty():
-			var nb_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_nobag_")
-			if _get_tex(nb_sh) != null:
-				sheet_path = nb_sh
+			var cp_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
+			if _get_tex(cp_sh) != null:
+				sheet_path = cp_sh
+				used_baked_c = true
+			else:
+				var nb_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_nobag_")
+				if _get_tex(nb_sh) != null:
+					sheet_path = nb_sh
 		var chop_tex := _get_tex(sheet_path)
 		if chop_tex != null:
+			_sync_baked_cape_dye(used_baked_c)
 			var f_idx := clampi(_chop_frame_idx, 0, 3)
 			var flip_c := (sdir_f == "left")
 			var tw_c := maxf(1.0, float(chop_tex.get_width()))
@@ -3051,7 +3111,10 @@ func _apply_frame() -> void:
 			_apply_rod_style_uniforms()
 			_update_held_tool_pose(0.0)
 			_update_rod_prestige_vfx(0.0)
+			_update_skill_cape_pose(0.0, false)
 			return
+
+	_sync_baked_cape_dye(false)
 
 	# Dedicated Two-Handed Casting Stance ONLY when actively fishing at the river!
 	# Walking & Idle ALWAYS use the clean base 6-frame/4-frame sheets so hands NEVER disappear and all 6 heroes work cleanly!
