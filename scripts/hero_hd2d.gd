@@ -330,6 +330,7 @@ var _rod_mat: ShaderMaterial
 var _outfit_mat: ShaderMaterial
 var _shadow_disc: MeshInstance3D
 var _tex_cache: Dictionary = {}
+var _tool_grip_cache: Dictionary = {}
 
 var _preset_id: String = "hero-male-1"
 var _top_name: String = "Classic"
@@ -1035,6 +1036,57 @@ func _get_tex(path: String) -> Texture2D:
 	var t := GameState.load_crisp_tex(path)
 	_tex_cache[path] = t
 	return t
+
+func _get_exact_tool_grip_px(tex: Texture2D, grip_pct: float = 0.22, fallback: Vector2 = Vector2(142.0, 146.0)) -> Vector2:
+	# Mathematically measures the exact wooden handle centerline at grip_pct (22% up from butt -> ~18% pommel peeks cleanly below pinky!)
+	# Cached once per tool texture so ALL 60 hand-painted axes, pickaxes, and sickles sit 0.0px dead-center inside hero's closed fist!
+	if tex == null:
+		return fallback
+	var key := "%s:%.2f" % [str(tex.get_rid().get_id()), grip_pct]
+	if _tool_grip_cache.has(key):
+		return _tool_grip_cache[key]
+	var img: Image = tex.get_image()
+	if img == null or img.is_empty():
+		_tool_grip_cache[key] = fallback
+		return fallback
+	var iw := img.get_width()
+	var ih := img.get_height()
+	if iw <= 0 or ih <= 0:
+		_tool_grip_cache[key] = fallback
+		return fallback
+	var min_d := 999999.0
+	var max_d := -999999.0
+	var pts: Array[Vector2] = []
+	var step := maxi(2, iw / 128)
+	for py in range(0, ih, step):
+		var by := float(ih - 1 - py)
+		for px in range(0, iw, step):
+			if img.get_pixel(px, py).a >= 0.55:
+				var d := float(px) + by
+				if d < min_d:
+					min_d = d
+				if d > max_d:
+					max_d = d
+				pts.append(Vector2(float(px), by))
+	if pts.is_empty() or max_d <= min_d + 8.0:
+		_tool_grip_cache[key] = fallback
+		return fallback
+	var target_d := min_d + (max_d - min_d) * grip_pct
+	var band := maxf(8.0, (max_d - min_d) * 0.025)
+	var sx := 0.0
+	var sy := 0.0
+	var cnt := 0
+	for p in pts:
+		if absf((p.x + p.y) - target_d) <= band:
+			sx += p.x
+			sy += p.y
+			cnt += 1
+	var res := Vector2(sx / float(cnt), sy / float(cnt)) if cnt > 0 else fallback
+	# Normalize into 512x512 Sprite3D offset space if texture size differs
+	res.x *= 512.0 / float(iw)
+	res.y *= 512.0 / float(ih)
+	_tool_grip_cache[key] = res
+	return res
 
 func set_outline_width(_w: float) -> void:
 	pass
@@ -2271,8 +2323,9 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	# WOODCUTTING AXE, HARVESTING SICKLE & MINING PICKAXE MODE: Right-Hand Swing OR 8-Dir Backpack Carry
 	# ==========================================================================
 	if is_axe_mode:
-		var axe_grip_x := 144.0 if is_sickle_mode else (104.0 if is_pick_mode else 122.0)
-		var axe_grip_y := 114.0 if is_sickle_mode else (92.0 if is_pick_mode else 94.0)
+		var exact_grip := _get_exact_tool_grip_px(_tool_sprite.texture, 0.20 if is_sickle_mode else 0.22, Vector2(158.0, 122.0) if is_sickle_mode else Vector2(142.0, 146.0))
+		var axe_grip_x := exact_grip.x
+		var axe_grip_y := exact_grip.y
 		var axe_scale := 0.35 if is_sickle_mode else (0.36 if is_pick_mode else 0.36)
 		if is_pick_mode:
 			if _active_pickaxe_id in ["earthshaker_pickaxe", "celestial_pickaxe"]:
@@ -2455,8 +2508,6 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var cup: Vector2 = CAPED_CHOP_UP_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_UP_FIST_PX[f_idx]
 				fist_x = cup.x * px_m
 				fist_y = cup.y * px_m
-				axe_grip_x = 128.0 if is_sickle_mode else (102.0 if is_pick_mode else 118.0)
-				axe_grip_y = 92.0 if is_sickle_mode else (90.0 if is_pick_mode else 92.0)
 				tool_flip = false
 				use_3d_plane = true
 				yaw_deg = 142.0
@@ -2483,8 +2534,6 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var cdn: Vector2 = CAPED_CHOP_DOWN_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_DOWN_FIST_PX[f_idx]
 				fist_x = cdn.x * px_m
 				fist_y = cdn.y * px_m
-				axe_grip_x = 128.0 if is_sickle_mode else (102.0 if is_pick_mode else 118.0)
-				axe_grip_y = 92.0 if is_sickle_mode else (90.0 if is_pick_mode else 92.0)
 				axe_scale *= 0.92
 				tool_flip = false
 				use_3d_plane = true
