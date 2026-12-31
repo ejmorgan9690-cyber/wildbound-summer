@@ -846,6 +846,7 @@ var _quest_tracker_title_lbl: Label = null
 var _quest_tracker_obj_lbl: Label = null
 var _quest_tracker_dir_lbl: Label = null
 var _quest_tracker_tick: float = 0.0
+var _quest_tracker_box_hidden: bool = false
 
 func _build_food_buff_pill() -> void:
 	_food_buff_panel = PanelContainer.new()
@@ -5454,11 +5455,12 @@ func _build_quest_tracker_hud() -> void:
 	var xb := _make_btn("×", Color(0.32, 0.14, 0.12), Color(0.86, 0.50, 0.42))
 	xb.custom_minimum_size = Vector2(20, 17)
 	xb.add_theme_font_size_override("font_size", 10)
-	xb.tooltip_text = "Stop tracking this quest"
+	xb.tooltip_text = "Hide quest box (keeps navigation arrow active)"
 	xb.pressed.connect(func():
 		AudioManager.blip()
-		GameState.set_tracked_quest("")
+		_quest_tracker_box_hidden = true
 		_refresh_quest_tracker_hud()
+		show_toast("Quest box hidden — navigation arrow stays active (manage in Quests).")
 	)
 	hdr.add_child(xb)
 
@@ -5487,7 +5489,9 @@ func _refresh_quest_tracker_hud() -> void:
 	if _quest_tracker_panel == null:
 		return
 	var tq := GameState.get_tracked_quest_entry()
-	var show_q := (not tq.is_empty()) and (not _battle_active) and (not AudioManager.cutscene_active)
+	if tq.is_empty():
+		_quest_tracker_box_hidden = false
+	var show_q := (not tq.is_empty()) and (not _quest_tracker_box_hidden) and (not _battle_active) and (not AudioManager.cutscene_active)
 	_quest_tracker_panel.visible = show_q
 	if not show_q:
 		return
@@ -6301,11 +6305,24 @@ func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 				var qid_cap := qid_s
 				tr_btn.pressed.connect(func():
 					AudioManager.confirm()
+					if GameState.tracked_quest_id != qid_cap:
+						_quest_tracker_box_hidden = false
 					GameState.set_tracked_quest(qid_cap)
 					_refresh_quest_tracker_hud()
 					open_quests_modal("active", true)
 				)
 				hdr.add_child(tr_btn)
+				if is_tr and _quest_tracker_box_hidden:
+					var sh_btn := _make_btn("Show Box", Color(0.18, 0.34, 0.24), Color(0.66, 0.94, 0.68))
+					sh_btn.custom_minimum_size = Vector2(76, 26)
+					sh_btn.add_theme_font_size_override("font_size", 11)
+					sh_btn.pressed.connect(func():
+						AudioManager.blip()
+						_quest_tracker_box_hidden = false
+						_refresh_quest_tracker_hud()
+						open_quests_modal("active", true)
+					)
+					hdr.add_child(sh_btn)
 
 			var obj := Label.new()
 			obj.text = "Objective: %s" % str(q.get("objective", ""))
@@ -6386,11 +6403,24 @@ func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 				var did_cap := did_s
 				dtr_btn.pressed.connect(func():
 					AudioManager.confirm()
+					if GameState.tracked_quest_id != did_cap:
+						_quest_tracker_box_hidden = false
 					GameState.set_tracked_quest(did_cap)
 					_refresh_quest_tracker_hud()
 					open_quests_modal("dailies", true)
 				)
 				hdr.add_child(dtr_btn)
+				if is_dtr and _quest_tracker_box_hidden:
+					var dsh_btn := _make_btn("Show Box", Color(0.18, 0.34, 0.24), Color(0.66, 0.94, 0.68))
+					dsh_btn.custom_minimum_size = Vector2(76, 26)
+					dsh_btn.add_theme_font_size_override("font_size", 11)
+					dsh_btn.pressed.connect(func():
+						AudioManager.blip()
+						_quest_tracker_box_hidden = false
+						_refresh_quest_tracker_hud()
+						open_quests_modal("dailies", true)
+					)
+					hdr.add_child(dsh_btn)
 
 			if dst == "locked":
 				var ll := Label.new()

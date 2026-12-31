@@ -20,6 +20,8 @@ uniform float flip_x = 0.0;          // 1.0 mirrors UVs horizontally (clean Left
 uniform float sway_scale = 1.0;      // 0.0 pins front collar mantle rigid; 1.0 full flowing cloak!
 uniform float v_cut_back = 1.0;      // Optional upper-mantle UV.y cutoff at back edge (1.0 = full cape)
 uniform float v_cut_front = 1.0;     // Optional upper-mantle UV.y cutoff at front clasp edge (1.0 = full cape)
+uniform float shoulder_lift_l = 0.0; // Lifts unflipped left shoulder (uv_s.x < 0.44) UP with raised arm!
+uniform float shoulder_lift_r = 0.0; // Lifts unflipped right shoulder / front hem (uv_s.x > 0.56) UP!
 
 varying float v_fold_shade;
 
@@ -49,6 +51,21 @@ void vertex() {
 	VERTEX.x += dx;
 	VERTEX.y += dy;
 	VERTEX.z += dz;
+
+	// Dynamic fabric shoulder-lift when hero raises/extends an arm (neck clasp stays pinned; outer pauldron rides up naturally over upper arm!)
+	float u_s = flip_x > 0.5 ? (1.0 - UV.x) : UV.x;
+	if (sway_scale < 0.5) {
+		// Front shoulder collar quad: lift outer pauldron smoothly pivoting from the neck!
+		float wl = pow(clamp((0.44 - u_s) / 0.44, 0.0, 1.0), 1.25) * (1.0 - smoothstep(0.68, 1.0, UV.y) * 0.22);
+		float wr = pow(clamp((u_s - 0.56) / 0.44, 0.0, 1.0), 1.25) * (1.0 - smoothstep(0.68, 1.0, UV.y) * 0.22);
+		VERTEX.y += (wl * shoulder_lift_l + wr * shoulder_lift_r) * 0.175;
+		VERTEX.x += (wl * shoulder_lift_l * (flip_x > 0.5 ? -0.022 : 0.022)) + (wr * shoulder_lift_r * (flip_x > 0.5 ? 0.022 : -0.022));
+	} else {
+		// Full cloak mesh (back view or side profile): lift outer shoulder pauldron cleanly while keeping collar & lower hem grounded!
+		float wl = pow(clamp((0.42 - u_s) / 0.42, 0.0, 1.0), 1.35) * (1.0 - smoothstep(0.18, 0.46, UV.y));
+		float wr = pow(clamp((u_s - 0.58) / 0.42, 0.0, 1.0), 1.35) * (1.0 - smoothstep(0.18, 0.46, UV.y));
+		VERTEX.y += (wl * shoulder_lift_l + wr * shoulder_lift_r) * 0.145;
+	}
 
 	// Pass soft cloth ripple shading into fragment so moving folds catch light naturally
 	v_fold_shade = clamp(1.0 + (stride_z + edge_flutter) * 2.1 * w, 0.88, 1.12);
