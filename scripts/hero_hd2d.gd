@@ -2517,18 +2517,18 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				c_show_fg = true
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-26.0, -18.0, u0)
+					swing_deg = lerpf(-22.0, -14.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(-12.0, 10.0, eu1)
+					swing_deg = lerpf(8.0, 28.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-22.0, -60.0, snap)
+					swing_deg = lerpf(-18.0, -56.0, snap)
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-44.0, -24.0, u3)
+					swing_deg = lerpf(-42.0, -22.0, u3)
 			elif sdir == "down":
 				# Facing SOUTH (front view): crisp lower-handle grip + clean downward strike toward target in front of hero!
 				var cdn: Vector2 = CAPED_CHOP_DOWN_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_DOWN_FIST_PX[f_idx]
@@ -2548,16 +2548,16 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(-12.0, 4.0, eu1)
+					swing_deg = lerpf(14.0, 32.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-42.0, -70.0, snap)
+					swing_deg = lerpf(-38.0, -64.0, snap)
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-64.0, -32.0, u3)
+					swing_deg = lerpf(-60.0, -30.0, u3)
 			else:
-				# Facing EAST or WEST: crisp side-profile overhead-to-horizontal cleave locked cleanly inside exact caped fist!
+				# Facing EAST or WEST: true natural wrist-bent lumberjack swing (handle NEVER lies collinearly flat along his forearm/wrist!)
 				var fpx: Vector2 = CAPED_CHOP_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_FIST_PX[f_idx]
 				fist_x = (-fpx.x if chop_left else fpx.x) * px_m
 				fist_y = fpx.y * px_m
@@ -2567,23 +2567,26 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					sickle_tree_offset = -71.3
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					rot_z = lerpf(-10.0, 8.0, u0) + sickle_tree_offset
+					rot_z = lerpf(-6.0, 12.0, u0) + sickle_tree_offset
 					rot_y = lerpf(-4.0, 4.0, u0)
 				elif f_idx == 1:
+					# High overhead wind-up: cock axe head BACK behind his shoulder (+112..+126 deg shaft) so butt sits cleanly in open air off his wrist!
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					rot_z = lerpf(16.0, 32.0, eu1) + sickle_tree_offset
+					rot_z = lerpf(52.0, 68.0, eu1) + sickle_tree_offset
 					rot_y = lerpf(4.0, 10.0, eu1)
 					rot_x = 0.0
 				elif f_idx == 2:
+					# Impact cleave: diagonal downward axe bite (+58 deg -> +30 deg shaft) so handle bends sharply off his horizontal forearm!
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-					rot_z = lerpf(-22.0, -54.0, snap) + sickle_tree_offset
+					rot_z = lerpf(2.0, -24.0, snap) + sickle_tree_offset
 					rot_y = lerpf(-4.0, -10.0, snap)
 					rot_x = 0.0
 				else:
+					# Low follow-through: clean angle off downward forearm (never collinear with wrist!)
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					rot_z = lerpf(-60.0, -76.0, u3) + sickle_tree_offset
+					rot_z = lerpf(-42.0, -52.0, u3) + sickle_tree_offset
 					rot_y = lerpf(-8.0, -4.0, u3)
 					rot_x = 0.0
 				if chop_left:
