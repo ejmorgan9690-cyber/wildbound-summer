@@ -345,6 +345,8 @@ var _cape_mesh: MeshInstance3D = null
 var _cape_mat: ShaderMaterial = null
 var _cape_front_mesh: MeshInstance3D = null
 var _cape_front_mat: ShaderMaterial = null
+var _cape_arm_fg_sprite: Sprite3D = null
+var _cape_arm_fg_mat: ShaderMaterial = null
 var _cape_tex_back: Texture2D = null
 var _cape_tex_side: Texture2D = null
 var _cape_tex_front_collar: Texture2D = null
@@ -495,6 +497,25 @@ func _ready() -> void:
 	_cape_front_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cape_front_mesh.visible = false
 	_sprite.add_child(_cape_front_mesh)
+
+	# Foreground Swinging/Drawing Arm Overlay (renders strictly IN FRONT of cape collar/side-mantle so raised/extended arms NEVER get clipped by pauldrons!)
+	_cape_arm_fg_sprite = Sprite3D.new()
+	_cape_arm_fg_sprite.name = "CapeArmFgOverlay"
+	_cape_arm_fg_sprite.centered = false
+	_cape_arm_fg_sprite.region_enabled = true
+	_cape_arm_fg_sprite.shaded = true
+	_cape_arm_fg_sprite.double_sided = true
+	_cape_arm_fg_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_cape_arm_fg_sprite.alpha_scissor_threshold = 0.45
+	_cape_arm_fg_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_cape_arm_fg_sprite.modulate = Color(1.0, 0.96, 0.89, 1.0)
+	_cape_arm_fg_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cape_arm_fg_mat = ShaderMaterial.new()
+	_cape_arm_fg_mat.shader = OutfitShader3D
+	_cape_arm_fg_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	_cape_arm_fg_sprite.material_override = _cape_arm_fg_mat
+	_cape_arm_fg_sprite.visible = false
+	_sprite.add_child(_cape_arm_fg_sprite)
 
 	# 7-Tool Firestriker Animated VFX Rig (sparks, lightning flash, golden sun-lens beam, Solara halo!)
 	_ignite_fx_node = Node3D.new()
@@ -933,6 +954,8 @@ func set_preview_flat(enabled: bool) -> void:
 		_sprite.position = Vector3(0.0, 0.0 if _preview_flat else -0.04, 0.0)
 	if _outfit_mat != null:
 		_outfit_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	if _cape_arm_fg_mat != null:
+		_cape_arm_fg_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 
 func apply_customization(preset_id: String, top_name: String, bottom_name: String) -> void:
 	_preset_id = preset_id if not preset_id.is_empty() else "hero-male-1"
@@ -945,6 +968,8 @@ func _apply_dye_uniforms() -> void:
 	if _outfit_mat == null:
 		return
 	GameState.apply_outfit_dye_to_material(_outfit_mat, _preset_id, _top_name, _bottom_name, false)
+	if _cape_arm_fg_mat != null:
+		GameState.apply_outfit_dye_to_material(_cape_arm_fg_mat, _preset_id, _top_name, _bottom_name, false)
 
 func set_facing_yaw(yaw_rad: float, _delta: float, _immediate: bool = false) -> void:
 	# Convert 360-degree yaw (atan2(move.x, move.z)) cleanly to 8-directional octant!
@@ -1025,6 +1050,8 @@ func set_equipped_cape(cape_id: String, is_trimmed: bool = false) -> void:
 		_cape_mesh.visible = false
 		if _cape_front_mesh != null:
 			_cape_front_mesh.visible = false
+		if _cape_arm_fg_sprite != null:
+			_cape_arm_fg_sprite.visible = false
 		_cape_tex_back = null
 		_cape_tex_side = null
 		_cape_tex_front_collar = null
@@ -1062,11 +1089,15 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 		_cape_mesh.visible = false
 		if _cape_front_mesh != null:
 			_cape_front_mesh.visible = false
+		if _cape_arm_fg_sprite != null:
+			_cape_arm_fg_sprite.visible = false
 		return
 	if _state == "Sit" or _is_petting:
 		_cape_mesh.visible = false
 		if _cape_front_mesh != null:
 			_cape_front_mesh.visible = false
+		if _cape_arm_fg_sprite != null:
+			_cape_arm_fg_sprite.visible = false
 		return
 	_cape_mesh.visible = true
 	var target_w := 1.0 if is_moving else 0.0
@@ -1093,7 +1124,7 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 	var flip_u := 0.0
 	var show_front_collar := false
 	var fc_tex: Texture2D = _cape_tex_front_collar
-	var fc_pos := Vector3(0.0, 1.50, 0.036)
+	var fc_pos := Vector3(0.0, 1.50, 0.014)
 	var fc_sx := 1.0
 	var fc_sy := 0.96
 	var fc_rz := 0.0
@@ -1101,28 +1132,61 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 	var fc_v_back := 1.0
 	var fc_v_front := 1.0
 
-	if _is_cooking:
-		# Kneeling by campfire (Cooking / Firemaking): drape back cloak + front shoulder mantle cleanly over kneeling shoulders!
+	# Foreground swinging/drawing arm overlay state (drawn at cam_view_local * 0.032, strictly IN FRONT of cape collar/side-mantle!)
+	var arm_fg_path := ""
+	var arm_fg_col := 0
+	var arm_fg_cw := CHOP_CELL_W
+	var arm_fg_ch := CHOP_CELL_H
+	var arm_fg_px_h := float(CELL_H)
+	var arm_fg_flip := false
+
+	if _is_cooking and _cook_mode != "mill":
+		# Kneeling SIDEWAYS by campfire (Cooking / Firemaking): drape approved side-profile cloak cleanly over kneeling back + arm FG in front!
 		var face_left_k := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
 		var is_cook_skillet := (_cook_mode == "cook")
-		var sh_x_k := (-0.15 if is_cook_skillet else -0.04) * (-1.0 if face_left_k else 1.0)
-		px = sh_x_k + (0.10 if face_left_k else -0.10)
-		center_y = 0.53
-		pz = -0.072
-		sx = 0.78
-		sy = 0.56
-		rz = -13.0 if face_left_k else 13.0
-		tx = 0.40 if face_left_k else -0.40
-		tz = -0.18
-		if _cape_tex_front_collar != null:
-			show_front_collar = true
-			fc_tex = _cape_tex_front_collar
-			fc_pos = Vector3(sh_x_k + (0.015 if face_left_k else -0.015), 0.945, 0.036)
-			fc_sx = 0.80; fc_sy = 0.78
-			fc_rz = 11.0 if face_left_k else -11.0
-			fc_flip = 1.0 if face_left_k else 0.0
+		var sgn_k := -1.0 if face_left_k else 1.0
+		if _cape_tex_side != null:
+			use_tex = _cape_tex_side
+			flip_u = 1.0 if face_left_k else 0.0
+			# Pixel-measured neck/collar center on 320x320 cook & 256x320 kindle sheets!
+			px = (-0.43 if is_cook_skillet else -0.28) * sgn_k
+			center_y = 0.625
+			pz = 0.016
+			sx = 0.78
+			sy = 0.63
+			rz = -16.0 * sgn_k
+			tx = -0.35 * sgn_k
+			tz = 0.14
+		else:
+			px = (-0.25 if is_cook_skillet else -0.14) * sgn_k
+			center_y = 0.56
+			pz = -0.072
+			sx = 0.78
+			sy = 0.56
+			rz = 13.0 * sgn_k
+		arm_fg_path = "res://assets/sprites/hero-male-1-cook_arm_fg.png" if is_cook_skillet else "res://assets/sprites/hero-male-1-kindle_arm_fg.png"
+		arm_fg_col = clampi(_chop_frame_idx, 0, 1)
+		arm_fg_cw = COOK_CELL_W if is_cook_skillet else PET_CELL_W
+		arm_fg_ch = PET_CELL_H
+		arm_fg_px_h = float(PET_CELL_H)
+		arm_fg_flip = face_left_k
+	elif _is_cooking and _cook_mode == "mill":
+		# Standing machine-tending pose at the Gristmill (sideways facing mill): side-profile cape!
+		var face_left_m := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
+		var sgn_m := -1.0 if face_left_m else 1.0
+		if _cape_tex_side != null:
+			use_tex = _cape_tex_side
+			flip_u = 1.0 if face_left_m else 0.0
+			px = -0.22 * sgn_m
+			center_y = 0.96
+			pz = 0.018
+			sx = 0.88
+			sy = 1.00
+			rz = 0.0
+			tx = -0.65 * sgn_m
+			tz = 0.14
 	elif is_swing_action:
-		# Woodcutting, Mining & Harvesting: frame-accurate back cloak + front shoulder mantle following torso lean!
+		# Woodcutting, Mining & Harvesting: true pose-matched cape (Back on Up, Front Collar + Arm FG on Down/3-4, Side Cape + Arm FG on Sideways!)
 		var sdir_c := _get_swing_dir4()
 		var fi := clampi(_chop_frame_idx, 0, 3)
 		var is_low_harv := (_is_harvesting and not _harvest_is_tree)
@@ -1141,8 +1205,8 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 					if _cape_tex_front_collar != null:
 						show_front_collar = true
 						fc_tex = _cape_tex_front_collar
-						fc_pos = Vector3(0.0, 1.25 + h_dy, 0.036)
-						fc_sx = 0.96; fc_sy = 0.92
+						fc_pos = Vector3(0.0, 1.225 + h_dy, 0.014)
+						fc_sx = 0.92; fc_sy = 0.88
 				else:
 					var cd_dx: float = float([0.0, 0.005, 0.020, 0.010][fi])
 					var cd_dy: float = float([0.0, 0.0, -0.085, 0.0][fi])
@@ -1150,43 +1214,95 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 					if _cape_tex_front_collar != null:
 						show_front_collar = true
 						fc_tex = _cape_tex_front_collar
-						fc_pos = Vector3(cd_dx, 1.522 + cd_dy, 0.036)
-						fc_sx = 0.98; fc_sy = 0.95
+						fc_pos = Vector3(cd_dx, 1.495 + cd_dy, 0.014)
+						fc_sx = 0.94; fc_sy = 0.90
+					if fi >= 1:
+						arm_fg_path = "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_down_arm_fg.png"
+						arm_fg_col = fi
 			_:
 				var is_left_s := (sdir_c == "left")
 				var sgn := -1.0 if is_left_s else 1.0
-				var sh_dx := 0.0
-				var sh_dy := 0.0
-				var lean_rz := 0.0
 				if is_low_harv:
-					sh_dx = float([-0.015, 0.070, 0.055, -0.012][fi]) * sgn
-					sh_dy = float([-0.015, -0.075, -0.055, -0.015][fi])
-					lean_rz = float([-1.0, -9.0, 0.0, -1.0][fi]) * sgn
+					if fi == 1 and _cape_tex_side != null:
+						# Sideways forward reach: use approved side-profile cape + reaching arm FG in front (ZERO double-pauldron over arm!)
+						use_tex = _cape_tex_side
+						flip_u = 1.0 if is_left_s else 0.0
+						px = -0.175 * sgn
+						center_y = 0.895
+						pz = 0.016
+						sx = 0.88
+						sy = 0.95
+						rz = -8.0 * sgn
+						tx = -0.85 * sgn
+						tz = 0.16
+						arm_fg_path = "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_right_arm_fg.png"
+						arm_fg_col = 1
+						arm_fg_flip = is_left_s
+					else:
+						var hsh_dx: float = float([-0.012, 0.070, 0.044, -0.012][fi]) * sgn
+						var hsh_dy: float = float([-0.018, -0.075, -0.056, -0.018][fi])
+						px = hsh_dx - 0.055 * sgn
+						center_y = 0.935 + hsh_dy
+						pz = -0.076
+						sx = 0.88
+						sy = 0.99
+						rz = (-1.0 if fi != 2 else 0.0) * sgn
+						tx = -0.50 * sgn; tz = -0.25
+						if _cape_tex_front_collar != null:
+							show_front_collar = true
+							fc_tex = _cape_tex_front_collar
+							fc_pos = Vector3(hsh_dx, 1.466 + hsh_dy, 0.014)
+							fc_sx = 0.90; fc_sy = 0.85
+							fc_flip = 1.0 if is_left_s else 0.0
+						if fi == 2:
+							arm_fg_path = "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_right_arm_fg.png"
+							arm_fg_col = 2
+							arm_fg_flip = is_left_s
 				else:
-					# Exact true neck/shoulder center per frame (measured from head/chest, ZERO raised-sleeve offset bias!)
-					sh_dx = float([-0.015, 0.036, 0.030, 0.012][fi]) * sgn
-					sh_dy = float([0.002, 0.000, -0.042, -0.038][fi])
-					lean_rz = float([-1.0, 0.0, -7.5, -3.5][fi]) * sgn
-				px = sh_dx - 0.055 * sgn
-				center_y = 0.94 + sh_dy
-				pz = -0.076
-				sx = 0.88
-				sy = 0.98 if (fi == 2 or (is_low_harv and fi == 1)) else 1.01
-				rz = lean_rz * 0.65
-				tx = -0.55 * sgn
-				tz = -0.25
-				if _cape_tex_front_collar != null:
-					show_front_collar = true
-					fc_tex = _cape_tex_front_collar
-					fc_pos = Vector3(sh_dx, 1.518 + sh_dy, 0.036)
-					fc_sx = 0.98; fc_sy = 0.94
-					fc_rz = lean_rz
-					fc_flip = 1.0 if is_left_s else 0.0
+					if (fi == 2 or fi == 3) and _cape_tex_side != null:
+						# F2 Impact & F3 Follow-through: torso turns SIDEWAYS! Use approved side-profile cape + swinging right arm FG in front!
+						# ZERO far-shoulder pauldron slicing his arm, ZERO collar poking into his chin!
+						use_tex = _cape_tex_side
+						flip_u = 1.0 if is_left_s else 0.0
+						px = -0.190 * sgn
+						center_y = 0.955 if fi == 2 else 0.945
+						pz = 0.016
+						sx = 0.90
+						sy = 0.99
+						rz = (-5.5 if fi == 2 else -3.5) * sgn
+						tx = -1.05 * sgn
+						tz = 0.16
+						arm_fg_path = "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_right_arm_fg.png"
+						arm_fg_col = fi
+						arm_fg_flip = is_left_s
+					else:
+						# F0 Ready & F1 Overhead Windup: open 3/4 chest -> Back cloak + collar cleanly under chin + raised arm FG on F1!
+						var csh_dx: float = float([-0.012, 0.024, 0.030, 0.012][fi]) * sgn
+						var csh_dy: float = float([-0.004, -0.004, -0.042, -0.038][fi])
+						px = csh_dx - 0.055 * sgn
+						center_y = 0.94 + csh_dy
+						pz = -0.076
+						sx = 0.88
+						sy = 1.01
+						rz = (-1.0 if fi == 0 else 0.0) * sgn
+						tx = -0.50 * sgn
+						tz = -0.25
+						if _cape_tex_front_collar != null:
+							show_front_collar = true
+							fc_tex = _cape_tex_front_collar
+							fc_pos = Vector3(csh_dx, 1.490 + csh_dy, 0.014)
+							fc_sx = 0.93; fc_sy = 0.89
+							fc_flip = 1.0 if is_left_s else 0.0
+						if fi == 1:
+							arm_fg_path = "res://assets/sprites/hero_hd2d/wayfarer_m1_chop_right_arm_fg.png"
+							arm_fg_col = 1
+							arm_fg_flip = is_left_s
 	elif is_bow_action:
-		# Hunting Bow Aim & Release: full back cloak + front shoulder mantle matching exact bow stance!
+		# Hunting Bow Aim & Release: full back cloak + lowered collar + BOTH archery arms rendered cleanly IN FRONT of cape!
 		var bspec_c := _get_bow_aim_pose_spec()
 		var bpath_c := str(bspec_c.get("path", ""))
 		var bflip_c := bool(bspec_c.get("flip", false))
+		var bf_c := 0 if _is_bow_aiming else 1
 		if bpath_c == TEX_BOW_UP or bpath_c == TEX_BOW_UP_RIGHT:
 			px = (-0.015 if bflip_c else 0.015) if bpath_c == TEX_BOW_UP_RIGHT else 0.0
 			center_y = 0.965; pz = 0.044; sx = 0.96; sy = 1.03; rz = 0.0; tx = (0.35 if bflip_c else -0.35); tz = 0.45
@@ -1196,19 +1312,24 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 			if _cape_tex_front_collar != null:
 				show_front_collar = true
 				fc_tex = _cape_tex_front_collar
-				fc_pos = Vector3(-0.04 * sgn_bd, 1.535, 0.036)
-				fc_sx = 0.94; fc_sy = 0.95
+				fc_pos = Vector3(-0.032 * sgn_bd, 1.498, 0.014)
+				fc_sx = 0.90; fc_sy = 0.89
 				fc_flip = 1.0 if bflip_c else 0.0
+			arm_fg_path = "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_down_arm_fg.png"
+			arm_fg_col = bf_c; arm_fg_cw = BOW_CELL_W; arm_fg_ch = BOW_CELL_H; arm_fg_flip = bflip_c
 		else:
 			var sgn_br := -1.0 if bflip_c else 1.0
+			var is_bdr := (bpath_c == TEX_BOW_DOWN_RIGHT)
 			px = -0.055 * sgn_br
-			center_y = 0.945; pz = -0.076; sx = 0.88; sy = 1.01; rz = 2.0 * sgn_br; tx = -0.45 * sgn_br; tz = -0.25
+			center_y = 0.945; pz = -0.076; sx = 0.88; sy = 1.01; rz = 1.5 * sgn_br; tx = -0.45 * sgn_br; tz = -0.25
 			if _cape_tex_front_collar != null:
 				show_front_collar = true
 				fc_tex = _cape_tex_front_collar
-				fc_pos = Vector3(-0.005 * sgn_br, 1.505, 0.036)
-				fc_sx = 0.94; fc_sy = 0.93
+				fc_pos = Vector3((0.018 if is_bdr else 0.004) * sgn_br, 1.466 if is_bdr else 1.472, 0.014)
+				fc_sx = 0.90; fc_sy = 0.88
 				fc_flip = 1.0 if bflip_c else 0.0
+			arm_fg_path = "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_down_right_arm_fg.png" if is_bdr else "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_right_arm_fg.png"
+			arm_fg_col = bf_c; arm_fg_cw = BOW_CELL_W; arm_fg_ch = BOW_CELL_H; arm_fg_flip = bflip_c
 	elif is_fish_action:
 		# Fishing Casting Stance: match exact 4-column cast sheet (0=down, 1=down_right, 2=pure side right, 3=up)!
 		var cc_c: Array = _get_fishing_cast_cell()
@@ -1230,15 +1351,15 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 				if _cape_tex_front_collar != null:
 					show_front_collar = true
 					fc_tex = _cape_tex_front_collar
-					fc_pos = Vector3(-0.014 if fflip else 0.014, 1.515, 0.036)
-					fc_sx = 0.96; fc_sy = 0.97; fc_flip = 1.0 if fflip else 0.0
+					fc_pos = Vector3(-0.014 if fflip else 0.014, 1.500, 0.014)
+					fc_sx = 0.94; fc_sy = 0.93; fc_flip = 1.0 if fflip else 0.0
 			_:
 				px = 0.0; center_y = 0.94; pz = -0.078; sx = 0.90; sy = 1.01; rz = 0.0; tx = 0.0; tz = -0.32
 				if _cape_tex_front_collar != null:
 					show_front_collar = true
 					fc_tex = _cape_tex_front_collar
-					fc_pos = Vector3(0.0, 1.528, 0.036)
-					fc_sx = 0.98; fc_sy = 0.99
+					fc_pos = Vector3(0.0, 1.508, 0.014)
+					fc_sx = 0.95; fc_sy = 0.94
 	else:
 		match _dir8:
 			"up":
@@ -1321,7 +1442,29 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 				_cape_front_mat.set_shader_parameter("flip_x", fc_flip)
 				_cape_front_mat.set_shader_parameter("v_cut_back", fc_v_back)
 				_cape_front_mat.set_shader_parameter("v_cut_front", fc_v_front)
-		_update_rod_prestige_vfx(0.0)
+
+	if _cape_arm_fg_sprite != null:
+		var afg_tex: Texture2D = _get_tex(arm_fg_path) if (not arm_fg_path.is_empty() and _preset_id == "hero-male-1") else null
+		if afg_tex != null:
+			var cam_view_a := Vector3(0.0, 0.612, 0.791).normalized()
+			var cam_local_a := _sprite.global_transform.basis.orthonormalized().inverse() * cam_view_a
+			var tw_a := maxf(1.0, float(afg_tex.get_width()))
+			var th_a := maxf(1.0, float(afg_tex.get_height()))
+			_cape_arm_fg_sprite.texture = afg_tex
+			_cape_arm_fg_sprite.region_enabled = true
+			_cape_arm_fg_sprite.region_rect = Rect2(float(arm_fg_col * arm_fg_cw), 0.0, float(arm_fg_cw), float(arm_fg_ch))
+			_cape_arm_fg_sprite.pixel_size = WORLD_STAND_H / arm_fg_px_h
+			_cape_arm_fg_sprite.offset = Vector2(-float(arm_fg_cw) * 0.5, 0.0)
+			_cape_arm_fg_sprite.flip_h = arm_fg_flip
+			_cape_arm_fg_sprite.position = cam_local_a * 0.032
+			if _cape_arm_fg_mat != null:
+				_cape_arm_fg_mat.set_shader_parameter("sprite_tex", afg_tex)
+				_cape_arm_fg_mat.set_shader_parameter("uv_region", Vector4(float(arm_fg_col * arm_fg_cw) / tw_a, 0.0, float(arm_fg_cw) / tw_a, float(arm_fg_ch) / th_a))
+				_cape_arm_fg_mat.set_shader_parameter("rod_enabled", 0.0)
+			_cape_arm_fg_sprite.visible = true
+		else:
+			_cape_arm_fg_sprite.visible = false
+	_update_rod_prestige_vfx(0.0)
 
 func set_bow_aim_pose(active: bool, target_pos: Vector3 = Vector3.ZERO) -> void:
 	_is_bow_aiming = active
@@ -2016,7 +2159,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var sickle_flip := not chop_left
 				var hfist_x := 0.0
 				var hfist_y := 0.0
-				var tool_z := 0.024
+				var tool_z := 0.056
 				var fg_path := TEX_HARVEST_RIGHT_FG
 				var fg_flip := chop_left
 				var show_fg := true
@@ -2056,7 +2199,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					hfist_x = hdn.x * px_m
 					hfist_y = hdn.y * px_m
 					sickle_flip = false # With rot_z around -165..-115, sharp inner concave crescent faces RIGHT/INWARD slicing left->right through stems!
-					tool_z = 0.026
+					tool_z = 0.056
 					fg_path = TEX_HARVEST_DOWN_FG
 					fg_flip = false
 					if f_idx == 0:
@@ -2151,7 +2294,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			var tool_flip := chop_left
 			var fist_x := 0.0
 			var fist_y := 0.0
-			var chop_z := 0.022
+			var chop_z := 0.056
 			var c_fg_path := TEX_CHOP_RIGHT_FG
 			var c_fg_flip := chop_left
 			var c_show_fg := true
@@ -2196,7 +2339,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				tool_flip = false
 				use_3d_plane = true
 				yaw_deg = -40.0
-				chop_z = 0.024
+				chop_z = 0.056
 				c_fg_path = TEX_CHOP_DOWN_FG
 				c_fg_flip = false
 				c_show_fg = true
@@ -2352,6 +2495,8 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var hold_z := float(bspec["z_off"])
 				var bow_flip := bool(bspec["bow_flip"])
 				var is_rear_view := (hold_z < 0.0)
+				if not is_rear_view and not _equipped_cape_id.is_empty():
+					hold_z = maxf(hold_z, 0.048)
 
 				# Compute EXACT screen-aligned aim vector on _sprite's local XY plane pointing DEAD-STRAIGHT at _bow_aim_target!
 				var shoulder_w := global_position + Vector3(0.0, 1.48, 0.0)

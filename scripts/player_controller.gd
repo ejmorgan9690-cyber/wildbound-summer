@@ -1046,9 +1046,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if str(near.get("kind", "")) == "timber_tree" and not bool(near.get("is_felled", false)) and GameState.has_equipped_or_belt_tool("woodcutting_axe"):
 				var tr_xz_e: Vector2 = near["pos_xz"]
 				var p_xz_e := Vector2(global_position.x, global_position.z)
-				var dx_e := absf(tr_xz_e.x - p_xz_e.x)
-				var dz_e := absf(tr_xz_e.y - p_xz_e.y)
-				if dx_e < 0.65 or dz_e > 0.55:
+				if p_xz_e.distance_to(tr_xz_e) > 1.95:
 					var side_spot := _compute_tree_chop_spot(tr_xz_e)
 					near["walk_xz"] = side_spot
 					_set_click_destination(Vector3(side_spot.x, global_position.y, side_spot.y))
@@ -1418,18 +1416,23 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	_target_ring.visible = true
 
 func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
-	# True 4-Directional tree chopping (South head-on showing back, West, East, and North) so clicking a tree
-	# from directly South chops straight head-on instead of awkwardly walking around to the side!
+	# True 4-Directional tree chopping (South head-on showing back, West, East, and North).
+	# Tree trunk collider is r=0.68 + pathfinder pad=0.56 -> 1.24m blocked radius (+ up to 0.25m grid snap),
+	# so primary cardinal spots sit at 1.46m with a 1.68m cardinal backup ring so South NEVER falls back to West!
 	var p_xz := Vector2(global_position.x, global_position.z)
 	var candidates: Array[Dictionary] = [
-		{"pos": tree_xz + Vector2(0.0, 1.18),   "bias": 0.0},  # South head-on (faces North — back view!)
-		{"pos": tree_xz + Vector2(-1.24, 0.10), "bias": 0.0},  # West flank (faces East)
-		{"pos": tree_xz + Vector2(1.24, 0.10),  "bias": 0.0},  # East flank (faces West)
-		{"pos": tree_xz + Vector2(0.0, -1.14),  "bias": 0.15}, # North flank (faces South)
-		{"pos": tree_xz + Vector2(-1.12, 0.56), "bias": 0.35},
-		{"pos": tree_xz + Vector2(1.12, 0.56),  "bias": 0.35},
-		{"pos": tree_xz + Vector2(-1.22, -0.35),"bias": 0.55},
-		{"pos": tree_xz + Vector2(1.22, -0.35), "bias": 0.55},
+		{"pos": tree_xz + Vector2(0.0, 1.48),   "bias": 0.0},  # South head-on snug (faces North — back view!)
+		{"pos": tree_xz + Vector2(-1.44, 0.08), "bias": 0.0},  # West flank snug (faces East)
+		{"pos": tree_xz + Vector2(1.44, 0.08),  "bias": 0.0},  # East flank snug (faces West)
+		{"pos": tree_xz + Vector2(0.0, -1.44),  "bias": 0.12}, # North flank snug (faces South)
+		{"pos": tree_xz + Vector2(0.0, 1.72),   "bias": 0.10}, # South head-on grid-safe fallback
+		{"pos": tree_xz + Vector2(-1.68, 0.08), "bias": 0.10}, # West grid-safe fallback
+		{"pos": tree_xz + Vector2(1.68, 0.08),  "bias": 0.10}, # East grid-safe fallback
+		{"pos": tree_xz + Vector2(0.0, -1.68),  "bias": 0.22}, # North grid-safe fallback
+		{"pos": tree_xz + Vector2(-1.28, 0.88), "bias": 0.35},
+		{"pos": tree_xz + Vector2(1.28, 0.88),  "bias": 0.35},
+		{"pos": tree_xz + Vector2(-1.32, -0.78),"bias": 0.55},
+		{"pos": tree_xz + Vector2(1.32, -0.78), "bias": 0.55},
 	]
 	var best: Vector2 = candidates[0]["pos"]
 	var best_score := 99999.0
@@ -1447,9 +1450,9 @@ func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
 				best_score = sc
 				best = c
 	if best_score >= 99998.0:
-		for ang_deg in [0.0, 180.0, 35.0, 145.0, -35.0, -145.0, 90.0, -90.0]:
+		for ang_deg in [90.0, 0.0, 180.0, -90.0, 45.0, 135.0, -45.0, -135.0]:
 			var rad := deg_to_rad(ang_deg)
-			var c2 := tree_xz + Vector2(cos(rad) * 1.65, sin(rad) * 1.65)
+			var c2 := tree_xz + Vector2(cos(rad) * 1.92, sin(rad) * 1.92)
 			if pathfinder == null or not pathfinder.has_method("is_walkable_xz") or pathfinder.is_walkable_xz(c2.x, c2.y):
 				var sc2 := p_xz.distance_to(c2)
 				if sc2 < best_score:
@@ -1458,15 +1461,19 @@ func _compute_tree_chop_spot(tree_xz: Vector2) -> Vector2:
 	return best
 
 func _compute_mining_stand_spot(node_xz: Vector2) -> Vector2:
-	# True 4-Directional mining spots (South head-on, West, East, and North) so you mine from whichever side you approach!
+	# True 4-Directional mining spots (South head-on, West, East, and North) with grid-safe fallback ring!
 	var p_xz := Vector2(global_position.x, global_position.z)
 	var candidates: Array[Dictionary] = [
-		{"pos": node_xz + Vector2(0.0, 1.08),   "bias": 0.0},  # South head-on (faces North — back view!)
-		{"pos": node_xz + Vector2(-1.08, 0.08), "bias": 0.0},  # West flank (faces East)
-		{"pos": node_xz + Vector2(1.08, 0.08),  "bias": 0.0},  # East flank (faces West)
-		{"pos": node_xz + Vector2(0.0, -1.04),  "bias": 0.15}, # North flank (faces South)
-		{"pos": node_xz + Vector2(-0.98, 0.48), "bias": 0.45},
-		{"pos": node_xz + Vector2(0.98, 0.48),  "bias": 0.45},
+		{"pos": node_xz + Vector2(0.0, 1.24),   "bias": 0.0},  # South head-on (faces North — back view!)
+		{"pos": node_xz + Vector2(-1.20, 0.08), "bias": 0.0},  # West flank (faces East)
+		{"pos": node_xz + Vector2(1.20, 0.08),  "bias": 0.0},  # East flank (faces West)
+		{"pos": node_xz + Vector2(0.0, -1.20),  "bias": 0.12}, # North flank (faces South)
+		{"pos": node_xz + Vector2(0.0, 1.50),   "bias": 0.10}, # South grid-safe fallback
+		{"pos": node_xz + Vector2(-1.48, 0.08), "bias": 0.10}, # West grid-safe fallback
+		{"pos": node_xz + Vector2(1.48, 0.08),  "bias": 0.10}, # East grid-safe fallback
+		{"pos": node_xz + Vector2(0.0, -1.48),  "bias": 0.22}, # North grid-safe fallback
+		{"pos": node_xz + Vector2(-1.08, 0.62), "bias": 0.45},
+		{"pos": node_xz + Vector2(1.08, 0.62),  "bias": 0.45},
 	]
 	var best: Vector2 = candidates[0]["pos"]
 	var best_score := 99999.0
