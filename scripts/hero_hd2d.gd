@@ -78,6 +78,43 @@ const HARVEST_DOWN_FIST_PX := [
 	Vector2(31.3, 113.0),  # Frame 2: Low horizontal reaping sweep across front!
 	Vector2(-77.3, 131.9), # Frame 3: Smooth recovery
 ]
+# Exact pixel-measured right-fist centers on all 6 hand-drawn caped swing sheets (0.0px drift with *_caped_*_fg.png!)
+const CAPED_CHOP_FIST_PX := [
+	Vector2(-19.0, 222.0),
+	Vector2(-63.0, 351.4),
+	Vector2(112.8, 289.1),
+	Vector2(62.6, 195.8),
+]
+const CAPED_CHOP_UP_FIST_PX := [
+	Vector2(69.3, 180.9),
+	Vector2(85.0, 354.5),
+	Vector2(113.6, 332.4),
+	Vector2(78.2, 210.9),
+]
+const CAPED_CHOP_DOWN_FIST_PX := [
+	Vector2(-79.1, 219.7),
+	Vector2(-58.4, 378.5),
+	Vector2(14.0, 170.0),
+	Vector2(20.3, 194.9),
+]
+const CAPED_HARVEST_FIST_PX := [
+	Vector2(-18.0, 219.0),
+	Vector2(90.4, 191.4),
+	Vector2(-109.9, 226.3),
+	Vector2(-18.0, 219.0),
+]
+const CAPED_HARVEST_UP_FIST_PX := [
+	Vector2(99.6, 129.8),
+	Vector2(118.1, 134.6),
+	Vector2(73.1, 160.6),
+	Vector2(94.2, 131.0),
+]
+const CAPED_HARVEST_DOWN_FIST_PX := [
+	Vector2(-97.7, 114.9),
+	Vector2(-107.6, 83.0),
+	Vector2(34.0, 116.0),
+	Vector2(-73.2, 122.4),
+]
 # Preset-keyed extensible tool sprite tables (add future hero presets or axes/pickaxes here with zero code rewrites!)
 const TOOL_SHEETS := {
 	"hero-male-1": {
@@ -324,9 +361,12 @@ const TEX_BOW_DOWN_RIGHT_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_d
 const TEX_BOW_UP_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_up_right.png"
 const BOW_CELL_W := 620
 const BOW_CELL_H := 440
+const BOW_BAKED_CELL_W := 620
+const BOW_BAKED_CELL_H := 560
 
 var _is_cooking: bool = false
 var _is_bow_aiming: bool = false
+var _using_baked_bow_sheet: bool = false
 var _bow_aim_target: Vector3 = Vector3.ZERO
 var _bow_release_t: float = 0.0
 var _bow_aim_dir_id: String = "right"
@@ -372,6 +412,14 @@ const BAKED_CAPE_EMBLEM_LAYOUT := {
 	"bow_up_right": [
 		[0.464, 0.526, 0.072, 0.108, -0.22, 1.409],
 		[0.463, 0.520, 0.072, 0.108, -0.23, 1.409],
+	],
+	"baked_bow_up": [
+		[0.448, 0.640, 0.076, 0.086,  0.01, 1.107],
+		[0.448, 0.635, 0.076, 0.086, -0.02, 1.107],
+	],
+	"baked_bow_up_right": [
+		[0.446, 0.610, 0.072, 0.084, -0.36, 1.107],
+		[0.436, 0.618, 0.072, 0.084, -0.28, 1.107],
 	],
 	"mill": [
 		[0.312, 0.475, 0.175, 0.080, -0.02, 0.458],
@@ -2223,9 +2271,9 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	# WOODCUTTING AXE, HARVESTING SICKLE & MINING PICKAXE MODE: Right-Hand Swing OR 8-Dir Backpack Carry
 	# ==========================================================================
 	if is_axe_mode:
-		var axe_grip_x := 148.0 if is_sickle_mode else (132.0 if is_pick_mode else 137.0)
-		var axe_grip_y := 112.0 if is_sickle_mode else (141.0 if is_pick_mode else 140.0)
-		var axe_scale := 0.35 if is_sickle_mode else (0.37 if is_pick_mode else 0.37)
+		var axe_grip_x := 144.0 if is_sickle_mode else (104.0 if is_pick_mode else 122.0)
+		var axe_grip_y := 114.0 if is_sickle_mode else (92.0 if is_pick_mode else 94.0)
+		var axe_scale := 0.35 if is_sickle_mode else (0.36 if is_pick_mode else 0.36)
 		if is_pick_mode:
 			if _active_pickaxe_id in ["earthshaker_pickaxe", "celestial_pickaxe"]:
 				axe_scale = 0.39
@@ -2259,7 +2307,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			var cam_view_local := _sprite.global_transform.basis.orthonormalized().inverse() * cam_view_w
 
 			if _is_harvesting and not _harvest_is_tree:
-				axe_scale *= 1.12
+				axe_scale *= 0.94
 				var hrot_x := 0.0
 				var hrot_y := 0.0
 				var hrot_z := -124.0
@@ -2272,8 +2320,8 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var show_fg := true
 
 				if sdir == "up":
-					# Facing NORTH (back view): low crouch reaping forward-north into the grass stems (blade stays LOW, never poking above head!)
-					var hup: Vector2 = HARVEST_UP_FIST_PX[f_idx]
+					# Facing NORTH (back view): low crouch reaping forward-north into the grass stems (blade stays LOW, handle locked in fist!)
+					var hup: Vector2 = CAPED_HARVEST_UP_FIST_PX[f_idx] if _using_baked_caped_sheet else HARVEST_UP_FIST_PX[f_idx]
 					hfist_x = hup.x * px_m
 					hfist_y = hup.y * px_m
 					sickle_flip = false
@@ -2281,74 +2329,74 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					fg_path = TEX_HARVEST_UP_FG
 					fg_flip = false
 					show_fg = true
-					hrot_x = -24.0
+					hrot_x = -18.0
 					if f_idx == 0:
 						var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-						hrot_z = lerpf(-96.0, -88.0, u0)
-						hrot_y = 26.0
+						hrot_z = lerpf(-94.0, -88.0, u0)
+						hrot_y = 22.0
 					elif f_idx == 1:
 						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 						var eu1 := ease(u1, 0.55)
-						hrot_z = lerpf(-88.0, -108.0, eu1)
-						hrot_y = lerpf(26.0, 38.0, eu1)
+						hrot_z = lerpf(-88.0, -106.0, eu1)
+						hrot_y = lerpf(22.0, 30.0, eu1)
 					elif f_idx == 2:
 						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 						var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-						hrot_z = lerpf(-108.0, -132.0, snap)
-						hrot_y = lerpf(36.0, 18.0, snap)
+						hrot_z = lerpf(-106.0, -126.0, snap)
+						hrot_y = lerpf(30.0, 16.0, snap)
 					else:
 						var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-						hrot_z = lerpf(-124.0, -96.0, u3)
-						hrot_y = lerpf(18.0, 26.0, u3)
+						hrot_z = lerpf(-120.0, -94.0, u3)
+						hrot_y = lerpf(16.0, 22.0, u3)
 				elif sdir == "down":
 					# Facing SOUTH (front view): low crouch reaping horizontally across front from screen-left to screen-right!
-					var hdn: Vector2 = HARVEST_DOWN_FIST_PX[f_idx]
+					var hdn: Vector2 = CAPED_HARVEST_DOWN_FIST_PX[f_idx] if _using_baked_caped_sheet else HARVEST_DOWN_FIST_PX[f_idx]
 					hfist_x = hdn.x * px_m
 					hfist_y = hdn.y * px_m
-					sickle_flip = false # With rot_z around -165..-115, sharp inner concave crescent faces RIGHT/INWARD slicing left->right through stems!
+					sickle_flip = false
 					tool_z = 0.056
 					fg_path = TEX_HARVEST_DOWN_FG
 					fg_flip = false
 					if f_idx == 0:
 						var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-						hrot_z = lerpf(-162.0, -172.0, u0)
+						hrot_z = lerpf(-156.0, -164.0, u0)
 						hrot_y = 6.0
 					elif f_idx == 1:
 						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 						var eu1 := ease(u1, 0.55)
-						hrot_z = lerpf(-172.0, -188.0, eu1)
-						hrot_y = lerpf(6.0, 12.0, eu1)
+						hrot_z = lerpf(-164.0, -176.0, eu1)
+						hrot_y = lerpf(6.0, 10.0, eu1)
 					elif f_idx == 2:
 						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 						var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-						hrot_z = lerpf(-156.0, -108.0, snap)
-						hrot_y = lerpf(8.0, -12.0, snap)
+						hrot_z = lerpf(-136.0, -104.0, snap)
+						hrot_y = lerpf(8.0, -10.0, snap)
 					else:
 						var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-						hrot_z = lerpf(-132.0, -164.0, u3)
+						hrot_z = lerpf(-126.0, -156.0, u3)
 						hrot_y = lerpf(-8.0, 6.0, u3)
 				else:
-					# Facing EAST or WEST: proven low side-profile forward-reach & low pull-back reaping sweep!
-					var hfpx: Vector2 = HARVEST_FIST_PX[f_idx]
+					# Facing EAST or WEST: low side-profile forward-reach & low pull-back reaping sweep!
+					var hfpx: Vector2 = CAPED_HARVEST_FIST_PX[f_idx] if _using_baked_caped_sheet else HARVEST_FIST_PX[f_idx]
 					hfist_x = (-hfpx.x if chop_left else hfpx.x) * px_m
 					hfist_y = hfpx.y * px_m
 					if f_idx == 0:
 						var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-						hrot_z = lerpf(-120.0, -128.0, u0)
+						hrot_z = lerpf(-120.0, -126.0, u0)
 						hrot_y = lerpf(-4.0, -8.0, u0)
 					elif f_idx == 1:
 						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 						var eu1 := ease(u1, 0.55)
-						hrot_z = lerpf(-130.0, -148.0, eu1)
+						hrot_z = lerpf(-126.0, -142.0, eu1)
 						hrot_y = lerpf(-6.0, -10.0, eu1)
 					elif f_idx == 2:
 						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 						var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-						hrot_z = lerpf(-192.0, -214.0, snap)
+						hrot_z = lerpf(-186.0, -206.0, snap)
 						hrot_y = lerpf(-4.0, 10.0, snap)
 					else:
 						var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-						hrot_z = lerpf(-156.0, -124.0, u3)
+						hrot_z = lerpf(-152.0, -122.0, u3)
 						hrot_y = lerpf(8.0, -4.0, u3)
 					if chop_left:
 						hrot_z = -hrot_z
@@ -2371,7 +2419,10 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				_tool_sprite.scale = Vector3.ONE * axe_scale
 
 				if show_fg and _east_fist_sprite != null and _preset_id == "hero-male-1":
-					var hfg_tex := _get_tex(fg_path)
+					var eff_hfg := fg_path.replace("wayfarer_m1_", "wayfarer_m1_caped_") if _using_baked_caped_sheet else fg_path
+					var hfg_tex := _get_tex(eff_hfg)
+					if hfg_tex == null:
+						hfg_tex = _get_tex(fg_path)
 					if hfg_tex != null:
 						_east_fist_sprite.texture = hfg_tex
 						_east_fist_sprite.region_enabled = true
@@ -2384,14 +2435,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				return
 
 			# Active 4-Directional Right-Hand Woodcutting Chop / Mining Pickaxe Swing!
-			# True 3D Blade-Plane Orientation:
-			#   Unflipped axe/pickaxe handle runs up-right (+50 deg from +X, 40 deg CW from +Y), blade faces lower-right (+X when upright).
-			#   Applying Basis(UP, yaw) * Basis(BACK, 40 deg + swing_deg) aligns the entire swing plane directly along the target direction:
-			#     - NORTH ("up"):   yaw = +122 deg -> blade aims NORTH & INWARD (-0.85 Z, -0.53 X) directly into the trunk ahead!
-			#                       Wind-up lifts HIGH & OUTWARD to his right shoulder (100% clear of head & backpack!).
-			#     - SOUTH ("down"): yaw = -58 deg  -> exact 180 deg physical mirror! Blade aims SOUTH (+0.85 Z) straight into target ahead!
-			#     - EAST / WEST:    yaw = 0 deg    -> crisp side-profile overhead-to-horizontal cleave right into the target!
-			axe_scale *= 1.18
+			axe_scale *= 0.98
 			var swing_deg := -30.0
 			var yaw_deg := 0.0
 			var use_3d_plane := false
@@ -2408,16 +2452,15 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 
 			if sdir == "up":
 				# Facing NORTH (back view): true 3D forward-North cleave straight into the tree trunk / rock ahead!
-				# Grip sits at the natural lower-handle base for ALL axes, pickaxes & sickles so the shaft NEVER sticks out past his fist!
-				var cup: Vector2 = CHOP_UP_FIST_PX[f_idx]
+				var cup: Vector2 = CAPED_CHOP_UP_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_UP_FIST_PX[f_idx]
 				fist_x = cup.x * px_m
 				fist_y = cup.y * px_m
-				axe_grip_x = 128.0 if is_sickle_mode else 114.0
-				axe_grip_y = 92.0 if is_sickle_mode else 116.0
+				axe_grip_x = 128.0 if is_sickle_mode else (102.0 if is_pick_mode else 118.0)
+				axe_grip_y = 92.0 if is_sickle_mode else (90.0 if is_pick_mode else 92.0)
 				tool_flip = false
 				use_3d_plane = true
-				yaw_deg = 142.0 # Bold, wide 3/4 silhouette aiming North-Inward (-0.79 X, -0.62 Z) straight into target!
-				chop_z = 0.012 # Right at his fist plane; blade extends -Z away from camera INTO the target!
+				yaw_deg = 142.0
+				chop_z = 0.012
 				c_fg_path = TEX_CHOP_UP_FG
 				c_fg_flip = false
 				c_show_fg = true
@@ -2427,50 +2470,46 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(-12.0, 14.0, eu1)
+					swing_deg = lerpf(-12.0, 10.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-22.0, -64.0, snap)
+					swing_deg = lerpf(-22.0, -60.0, snap)
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
 					swing_deg = lerpf(-44.0, -24.0, u3)
 			elif sdir == "down":
-				# Facing SOUTH (front view fallback): compact lower-handle grip + clean 3/4 downward strike toward target in front of hero!
-				var cdn: Vector2 = CHOP_DOWN_FIST_PX[f_idx]
+				# Facing SOUTH (front view): crisp lower-handle grip + clean downward strike toward target in front of hero!
+				var cdn: Vector2 = CAPED_CHOP_DOWN_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_DOWN_FIST_PX[f_idx]
 				fist_x = cdn.x * px_m
 				fist_y = cdn.y * px_m
-				axe_grip_x = 128.0 if is_sickle_mode else 114.0
-				axe_grip_y = 92.0 if is_sickle_mode else 116.0
-				axe_scale *= 0.88
+				axe_grip_x = 128.0 if is_sickle_mode else (102.0 if is_pick_mode else 118.0)
+				axe_grip_y = 92.0 if is_sickle_mode else (90.0 if is_pick_mode else 92.0)
+				axe_scale *= 0.92
 				tool_flip = false
 				use_3d_plane = true
-				yaw_deg = -40.0
+				yaw_deg = -22.0
 				chop_z = 0.056
 				c_fg_path = TEX_CHOP_DOWN_FG
 				c_fg_flip = false
 				c_show_fg = true
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-18.0, -8.0, u0)
+					swing_deg = lerpf(-16.0, -8.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(-6.0, 12.0, eu1)
+					swing_deg = lerpf(-12.0, 4.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-38.0, -76.0, snap)
+					swing_deg = lerpf(-42.0, -70.0, snap)
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-72.0, -34.0, u3)
+					swing_deg = lerpf(-64.0, -32.0, u3)
 			else:
-				# Facing EAST or WEST: crisp side-profile overhead-to-horizontal cleave with handle locked dead-center inside curled fist!
-				# For standing Fruit Tree Harvesting (_is_harvesting and _harvest_is_tree):
-				# Flip horizontally (tool_flip = not chop_left) AND shift rot_z by -71.3 deg!
-				# Mathematically: mirrored handle angle (+125.6 deg) - 71.3 deg = +54.3 deg (IDENTICAL forearm-locked handle line as the axe!),
-				# while the sharp concave crescent blade now hooks FORWARD-DOWNWARD straight into the fruit tree (NEVER backwards!).
-				var fpx: Vector2 = CHOP_FIST_PX[f_idx]
+				# Facing EAST or WEST: crisp side-profile overhead-to-horizontal cleave locked cleanly inside exact caped fist!
+				var fpx: Vector2 = CAPED_CHOP_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_FIST_PX[f_idx]
 				fist_x = (-fpx.x if chop_left else fpx.x) * px_m
 				fist_y = fpx.y * px_m
 				var sickle_tree_offset := 0.0
@@ -2479,24 +2518,24 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					sickle_tree_offset = -71.3
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					rot_z = lerpf(-10.0, 10.0, u0) + sickle_tree_offset
+					rot_z = lerpf(-10.0, 8.0, u0) + sickle_tree_offset
 					rot_y = lerpf(-4.0, 4.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					rot_z = lerpf(24.0, 52.0, eu1) + sickle_tree_offset
-					rot_y = lerpf(4.0, 12.0, eu1)
+					rot_z = lerpf(16.0, 32.0, eu1) + sickle_tree_offset
+					rot_y = lerpf(4.0, 10.0, eu1)
 					rot_x = 0.0
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-					rot_z = lerpf(-22.0, -58.0, snap) + sickle_tree_offset
-					rot_y = lerpf(-4.0, -12.0, snap)
+					rot_z = lerpf(-22.0, -54.0, snap) + sickle_tree_offset
+					rot_y = lerpf(-4.0, -10.0, snap)
 					rot_x = 0.0
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					rot_z = lerpf(-64.0, -82.0, u3) + sickle_tree_offset
-					rot_y = lerpf(-10.0, -4.0, u3)
+					rot_z = lerpf(-60.0, -76.0, u3) + sickle_tree_offset
+					rot_y = lerpf(-8.0, -4.0, u3)
 					rot_x = 0.0
 				if chop_left:
 					rot_z = -rot_z
@@ -2522,9 +2561,12 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				_tool_sprite.rotation_degrees = Vector3(rot_x, rot_y, rot_z)
 				_tool_sprite.scale = Vector3.ONE * axe_scale
 
-			# Wrap the hero's curled right fingers 100% OVER the axe/pickaxe handle (zero orthographic parallax shift!)
+			# Wrap the hero's exact caped/non-caped curled right fingers 100% OVER the axe/pickaxe handle (0.0px drift!)
 			if c_show_fg and _east_fist_sprite != null and _preset_id == "hero-male-1":
-				var fg_tex := _get_tex(c_fg_path)
+				var eff_cfg := c_fg_path.replace("wayfarer_m1_", "wayfarer_m1_caped_") if _using_baked_caped_sheet else c_fg_path
+				var fg_tex := _get_tex(eff_cfg)
+				if fg_tex == null:
+					fg_tex = _get_tex(c_fg_path)
 				if fg_tex != null:
 					_east_fist_sprite.texture = fg_tex
 					_east_fist_sprite.region_enabled = true
@@ -2579,6 +2621,13 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 		if _rod_mat != null:
 			_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
 		if is_bow_mode:
+			if (_is_bow_aiming or _bow_release_t > 0.0) and _using_baked_bow_sheet:
+				# Hand-drawn bow, taut drawn V-string, and nocked arrow are painted directly in hero's hands!
+				_tool_sprite.visible = false
+				if _east_fist_sprite != null:
+					_east_fist_sprite.visible = false
+				_hide_bow_string_and_arrow()
+				return
 			var b_tex := _tool_sprite.texture
 			var tw_b := float(b_tex.get_width()) if b_tex != null else 128.0
 			var th_b := float(b_tex.get_height()) if b_tex != null else 128.0
@@ -3079,43 +3128,59 @@ func _apply_frame() -> void:
 	if _cook_prop_sprite != null and not _is_cooking:
 		_cook_prop_sprite.visible = false
 
-	# Dedicated 8-Directional 2-Frame Hero Archery Draw & Release Sheets (true hand-drawn caped variants when wearing any Lv.99 cape!):
+	# Dedicated 8-Directional 2-Frame Hand-Drawn Bow-in-Hand Archery Sheets (both caped & non-caped!):
 	if (_is_bow_aiming or _bow_release_t > 0.0) and _state != "Sit" and _preset_id == "hero-male-1":
 		var bspec := _get_bow_aim_pose_spec()
 		_last_bow_pose_key = "%s:%s" % [str(bspec["path"]), str(bspec["flip"])]
 		var bow_path := str(bspec["path"])
 		var used_baked_b := false
+		var is_baked_bow_in_hand := false
 		if not _equipped_cape_id.is_empty():
-			var cp_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
-			if _get_tex(cp_bow) != null:
-				bow_path = cp_bow
+			var cp_baked_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_caped_baked_")
+			if _get_tex(cp_baked_bow) != null:
+				bow_path = cp_baked_bow
 				used_baked_b = true
+				is_baked_bow_in_hand = true
 			else:
-				var nb_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_nobag_")
-				if _get_tex(nb_bow) != null:
-					bow_path = nb_bow
+				var cp_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
+				if _get_tex(cp_bow) != null:
+					bow_path = cp_bow
+					used_baked_b = true
+		else:
+			var base_baked_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_baked_")
+			if _get_tex(base_baked_bow) != null:
+				bow_path = base_baked_bow
+				is_baked_bow_in_hand = true
 		var bow_tex := _get_tex(bow_path)
 		if bow_tex != null:
+			_using_baked_bow_sheet = is_baked_bow_in_hand
 			var bf_idx := 0 if _is_bow_aiming else 1
-			var bow_em_key := "bow_up" if str(bspec["path"]) == TEX_BOW_UP else ("bow_up_right" if str(bspec["path"]) == TEX_BOW_UP_RIGHT else "")
+			var bow_em_key := ""
+			if str(bspec["path"]) == TEX_BOW_UP:
+				bow_em_key = "baked_bow_up" if is_baked_bow_in_hand else "bow_up"
+			elif str(bspec["path"]) == TEX_BOW_UP_RIGHT:
+				bow_em_key = "baked_bow_up_right" if is_baked_bow_in_hand else "bow_up_right"
 			_sync_baked_cape_dye(used_baked_b, bow_em_key, bf_idx)
+			var bcw := BOW_BAKED_CELL_W if is_baked_bow_in_hand else BOW_CELL_W
+			var bch := BOW_BAKED_CELL_H if is_baked_bow_in_hand else BOW_CELL_H
 			var tw_b := maxf(1.0, float(bow_tex.get_width()))
 			var th_b := maxf(1.0, float(bow_tex.get_height()))
 			_sprite.region_enabled = true
 			_sprite.texture = bow_tex
-			_sprite.region_rect = Rect2(float(bf_idx * BOW_CELL_W), 0.0, float(BOW_CELL_W), float(BOW_CELL_H))
+			_sprite.region_rect = Rect2(float(bf_idx * bcw), 0.0, float(bcw), float(bch))
 			_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
-			_sprite.offset = Vector2(-float(BOW_CELL_W) * 0.5, 0.0)
+			_sprite.offset = Vector2(-float(bcw) * 0.5, 0.0)
 			_sprite.flip_h = bool(bspec["flip"])
 			if _outfit_mat != null:
 				_outfit_mat.set_shader_parameter("sprite_tex", bow_tex)
-				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(bf_idx * BOW_CELL_W) / tw_b, 0.0, float(BOW_CELL_W) / tw_b, float(BOW_CELL_H) / th_b))
+				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(bf_idx * bcw) / tw_b, 0.0, float(bcw) / tw_b, float(bch) / th_b))
 				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 			_apply_rod_style_uniforms()
 			_update_held_tool_pose(0.0)
 			_update_rod_prestige_vfx(0.0)
 			_update_skill_cape_pose(0.0, false)
 			return
+	_using_baked_bow_sheet = false
 	_hide_bow_string_and_arrow()
 
 	# Dedicated 4-Directional Full-Body Harvesting (Low Botanical Reap) vs Woodcutting/Mining Chop Sheets (true hand-drawn caped variants!):
