@@ -1094,7 +1094,7 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 		if _cape_arm_fg_sprite != null:
 			_cape_arm_fg_sprite.visible = false
 		return
-	if _state == "Sit" or _is_petting:
+	if _state == "Sit":
 		_cape_mesh.visible = false
 		if _cape_front_mesh != null:
 			_cape_front_mesh.visible = false
@@ -1146,21 +1146,21 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 	var arm_fg_px_h := float(CELL_H)
 	var arm_fg_flip := false
 
-	if _is_cooking and _cook_mode != "mill":
-		# Kneeling SIDEWAYS by campfire (Cooking / Firemaking): drape approved side-profile cloak cleanly over kneeling back + arm FG in front!
+	if (_is_cooking and _cook_mode != "mill") or _is_petting:
+		# Kneeling SIDEWAYS (Cooking, Firemaking/Kindling, or Petting): drape shortened side-profile cloak cleanly over kneeling back + forearm FG!
 		var face_left_k := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
-		var is_cook_skillet := (_cook_mode == "cook")
+		var is_cook_skillet := (_is_cooking and _cook_mode == "cook")
 		var sgn_k := -1.0 if face_left_k else 1.0
 		if _cape_tex_side != null:
 			use_tex = _cape_tex_side
 			flip_u = 1.0 if face_left_k else 0.0
-			# Pixel-measured neck/collar center on 320x320 cook & 256x320 kindle sheets!
-			px = (-0.50 if is_cook_skillet else -0.35) * sgn_k
-			center_y = 0.665
+			# Pixel-measured neck/collar center on 320x320 cook & 256x320 kindle/pet sheets (100% back shoulder coverage!)
+			px = (-0.53 if is_cook_skillet else (-0.46 if _is_petting else -0.35)) * sgn_k
+			center_y = 0.700 if is_cook_skillet else (0.705 if _is_petting else 0.665)
 			pz = 0.016
-			sx = 0.84
-			sy = 0.67
-			rz = -22.0 * sgn_k
+			sx = 0.90 if (is_cook_skillet or _is_petting) else 0.84
+			sy = 0.70 if (is_cook_skillet or _is_petting) else 0.67
+			rz = (-16.0 if is_cook_skillet else (-14.5 if _is_petting else -22.0)) * sgn_k
 			tx = -0.35 * sgn_k
 			tz = 0.14
 		else:
@@ -1170,27 +1170,25 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 			sx = 0.78
 			sy = 0.56
 			rz = 13.0 * sgn_k
-		arm_fg_path = "res://assets/sprites/hero-male-1-cook_arm_fg.png" if is_cook_skillet else "res://assets/sprites/hero-male-1-kindle_arm_fg.png"
+		arm_fg_path = "res://assets/sprites/hero-male-1-cook_arm_fg.png" if is_cook_skillet else ("res://assets/sprites/hero-male-1-pet_arm_fg.png" if _is_petting else "res://assets/sprites/hero-male-1-kindle_arm_fg.png")
 		arm_fg_col = clampi(_chop_frame_idx, 0, 1)
 		arm_fg_cw = COOK_CELL_W if is_cook_skillet else PET_CELL_W
 		arm_fg_ch = PET_CELL_H
 		arm_fg_px_h = float(PET_CELL_H)
 		arm_fg_flip = face_left_k
 	elif _is_cooking and _cook_mode == "mill":
-		# Standing machine-tending pose at the Gristmill (sideways facing mill): side-profile cape!
+		# Standing 3/4 rear-facing machine-tending pose at Gristmill: full back cloak covers back & backpack cleanly while right hand reaches out!
 		var face_left_m := (_chop_tree_target != Vector3.ZERO and _chop_tree_target.x < global_position.x - 0.04)
 		var sgn_m := -1.0 if face_left_m else 1.0
-		if _cape_tex_side != null:
-			use_tex = _cape_tex_side
-			flip_u = 1.0 if face_left_m else 0.0
-			px = -0.22 * sgn_m
-			center_y = 0.96
-			pz = 0.018
-			sx = 0.88
-			sy = 1.00
-			rz = 0.0
-			tx = -0.65 * sgn_m
-			tz = 0.14
+		use_tex = _cape_tex_back
+		px = -0.14 * sgn_m
+		center_y = 1.012
+		pz = 0.044
+		sx = 0.97
+		sy = 1.05
+		rz = 0.0
+		tx = -0.35 * sgn_m
+		tz = 0.45
 	elif is_swing_action:
 		# Woodcutting, Mining & Harvesting: true pose-matched cape (Back on Up, Front Collar + Arm FG on Down/3-4, Side Cape + Arm FG on Sideways!)
 		var sdir_c := _get_swing_dir4()
@@ -1226,8 +1224,8 @@ func _update_skill_cape_pose(delta: float, is_moving: bool) -> void:
 					if _cape_tex_front_collar != null:
 						show_front_collar = true
 						fc_tex = _cape_tex_front_collar
-						fc_pos = Vector3(0.0, 1.245 + h_dy, 0.014)
-						fc_sx = 0.94; fc_sy = 0.92
+						fc_pos = Vector3(0.0, 1.198 + h_dy, 0.014)
+						fc_sx = 0.92; fc_sy = 0.86
 				else:
 					var cd_dx: float = float([0.0, 0.005, 0.020, 0.010][fi])
 					var cd_dy: float = float([0.0, 0.0, -0.085, 0.0][fi])
@@ -2956,7 +2954,7 @@ func _apply_frame() -> void:
 		var use_cook := (_is_cooking and _cook_mode == "cook")
 		var use_kindle := (_is_cooking and (_cook_mode.begins_with("ignite:") or _cook_mode == "stoke"))
 		var pet_path := TEX_COOK_KNEEL if use_cook else (TEX_KINDLE_KNEEL if use_kindle else TEX_PET_KNEEL)
-		if not _equipped_cape_id.is_empty() and (use_cook or use_kindle):
+		if not _equipped_cape_id.is_empty():
 			var nb_pet := pet_path.replace("hero-male-1-", "hero-male-1-nobag-")
 			if _get_tex(nb_pet) != null:
 				pet_path = nb_pet
