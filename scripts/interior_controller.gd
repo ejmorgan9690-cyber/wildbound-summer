@@ -34,6 +34,8 @@ var _hearth_effects: Array[Dictionary] = []
 var _fountain_rings: Array[MeshInstance3D] = []
 var _home_desk_ring: Node3D = null
 var _home_desk_marker_base_y: float = 0.0
+var _interactable_sparkles: Array[Dictionary] = []
+var _sparkle_tex: ImageTexture = null
 var _interior_npcs: Dictionary = {}
 var _living_interior_npcs: Array[Dictionary] = []
 var _heal_aura_active: bool = false
@@ -235,6 +237,74 @@ func _make_soft_radial_glow_tex() -> ImageTexture:
 			a = pow(a, 2.1)
 			img.set_pixel(x, y, Color(1.0, 0.78, 0.36, a))
 	return ImageTexture.create_from_image(img)
+
+func _make_subtle_sparkle_tex() -> ImageTexture:
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := float(sz) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var dx := (float(x) + 0.5 - half) / half
+			var dy := (float(y) + 0.5 - half) / half
+			var r := sqrt(dx * dx + dy * dy)
+			var halo := exp(-r * r * 7.2) * 0.38
+			var star_h := exp(-absf(dy) * 15.0) * exp(-absf(dx) * 2.8)
+			var star_v := exp(-absf(dx) * 15.0) * exp(-absf(dy) * 2.8)
+			var core := exp(-r * r * 36.0) * 0.95
+			var a := clampf(halo + (star_h + star_v) * 0.82 + core, 0.0, 1.0)
+			if r >= 0.98:
+				a = 0.0
+			var bright := clampf(core + (star_h + star_v) * 0.35, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, lerpf(0.88, 1.0, bright), lerpf(0.54, 0.95, bright), a))
+	return ImageTexture.create_from_image(img)
+
+func _add_subtle_interactable_sparkle(pos_xz: Vector2, height_y: float = 0.82, tint: Color = Color(1.0, 0.90, 0.56)) -> void:
+	if _room_root == null:
+		return
+	if _sparkle_tex == null:
+		_sparkle_tex = _make_subtle_sparkle_tex()
+	var holder := Node3D.new()
+	holder.name = "SubtleInteractableSparkle"
+	holder.position = Vector3(pos_xz.x, 0.0, pos_xz.y)
+	_room_root.add_child(holder)
+
+	var main_sp := Sprite3D.new()
+	main_sp.texture = _sparkle_tex
+	main_sp.centered = true
+	main_sp.pixel_size = 0.0114
+	main_sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	main_sp.shaded = false
+	main_sp.no_depth_test = false
+	main_sp.render_priority = 5
+	main_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	main_sp.position = Vector3(0.0, height_y, 0.16)
+	main_sp.modulate = Color(tint.r, tint.g, tint.b, 0.55)
+	holder.add_child(main_sp)
+
+	var motes: Array = []
+	for _mi in range(2):
+		var m_sp := Sprite3D.new()
+		m_sp.texture = _sparkle_tex
+		m_sp.centered = true
+		m_sp.pixel_size = 0.0080
+		m_sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		m_sp.shaded = false
+		m_sp.no_depth_test = false
+		m_sp.render_priority = 5
+		m_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m_sp.position = Vector3(0.0, height_y, 0.14)
+		m_sp.modulate = Color(tint.r, tint.g, tint.b, 0.35)
+		holder.add_child(m_sp)
+		motes.append(m_sp)
+
+	_interactable_sparkles.append({
+		"holder": holder,
+		"main": main_sp,
+		"motes": motes,
+		"base_y": height_y,
+		"phase": float(_interactable_sparkles.size()) * 1.85,
+		"tint": tint,
+	})
 
 func _setup_lighting_and_camera() -> void:
 	var we := WorldEnvironment.new()
@@ -943,6 +1013,7 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 	_hearth_effects.clear()
 	_fountain_rings.clear()
 	_home_desk_ring = null
+	_interactable_sparkles.clear()
 	_interior_npcs.clear()
 	_living_interior_npcs.clear()
 	_talking_interior_npc_key = ""
@@ -1755,6 +1826,7 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			chest_anchor.position = Vector3(chest_xz.x, 0.0, chest_xz.y)
 			_room_root.add_child(chest_anchor)
 			_attach_interior_role_tag(chest_anchor, "Storage Chest", "Store Your Gear", 1.38)
+			_add_subtle_interactable_sparkle(chest_xz, 0.84, Color(1.0, 0.90, 0.56))
 			player.interactables.append({
 				"kind": "storage_chest",
 				"label": "Open Your Bedroom Storage Chest",
@@ -1765,6 +1837,7 @@ func _build_second_floor_diorama(int_id: String) -> Vector2:
 			})
 			# Your Study Desk (neat travel map & quill; once Clara hands you Mom & Dad's letter, you can also re-read it here!)
 			var desk_xz := _uv_to_xz(0.326, 0.658)
+			_add_subtle_interactable_sparkle(desk_xz, 1.12, Color(1.0, 0.92, 0.62))
 			player.interactables.append({
 				"kind": "home_desk",
 				"label": "Your Study Desk",
@@ -4242,6 +4315,32 @@ func _process(delta: float) -> void:
 
 	if _home_desk_ring != null and is_instance_valid(_home_desk_ring):
 		_home_desk_ring.position.y = _home_desk_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
+
+	# Subtle gentle twinkle & soft bob for interactable sparkle glints (Storage Chest, Study Desk, etc.)
+	for sk in _interactable_sparkles:
+		var main_sp: Sprite3D = sk.get("main", null)
+		var base_y: float = float(sk.get("base_y", 0.8))
+		var ph_s: float = float(sk.get("phase", 0.0))
+		var base_tint: Color = sk.get("tint", Color(1.0, 0.90, 0.58))
+		if main_sp != null and is_instance_valid(main_sp):
+			var pulse := sin(t * 2.3 + ph_s) * 0.5 + 0.5
+			var glint_sc := 0.78 + pulse * 0.34
+			main_sp.position.y = base_y + sin(t * 1.9 + ph_s) * 0.045
+			main_sp.scale = Vector3(glint_sc, glint_sc, 1.0)
+			main_sp.modulate = Color(base_tint.r, base_tint.g, base_tint.b, 0.28 + pulse * 0.44)
+		var motes: Array = sk.get("motes", [])
+		for m_i in range(motes.size()):
+			var m_sp: Sprite3D = motes[m_i]
+			if m_sp == null or not is_instance_valid(m_sp):
+				continue
+			var u_m := fposmod(t * 0.42 + ph_s * 0.37 + float(m_i) * 0.5, 1.0)
+			var m_alpha := sin(u_m * PI) * 0.46
+			var m_sc := 0.34 + sin(u_m * PI) * 0.24
+			var mx := sin(t * 1.4 + ph_s + float(m_i) * 2.6) * 0.22
+			var mz := cos(t * 1.2 + ph_s + float(m_i) * 2.1) * 0.10
+			m_sp.position = Vector3(mx, base_y - 0.08 + u_m * 0.44, 0.14 + mz)
+			m_sp.scale = Vector3(m_sc, m_sc, 1.0)
+			m_sp.modulate = Color(base_tint.r, base_tint.g, base_tint.b, m_alpha)
 
 	# Gentle healing fountain water ripples in Sanctuary Lodge!
 	for ring in _fountain_rings:
