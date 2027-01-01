@@ -376,7 +376,7 @@ func set_harvesting_stance(active: bool, face_node_pos: Vector3 = Vector3.ZERO, 
 		if _hero_model.has_method("set_active_sickle_id"):
 			_hero_model.set_active_sickle_id("" if (active and bare_handed) else GameState.active_tool_id)
 		if _hero_model.has_method("set_harvesting_pose"):
-			_hero_model.set_harvesting_pose(is_harvesting, face_node_pos, 0.0, is_tree)
+			_hero_model.set_harvesting_pose(is_harvesting, face_node_pos, 0.0, is_tree, bare_handed)
 		_hero_model.set_locomotion(0.0, false, false)
 
 func set_harvest_swing_phase(swing_t: float) -> void:

@@ -9460,6 +9460,7 @@ func _register_harvest_node(node_id: String, holder: Node3D, sp: Sprite3D, dep_s
 		"def": def,
 		"holder": holder,
 		"sprite": sp,
+		"base_pos": sp.position,
 		"base_scale": sp.scale,
 		"base_rot": sp.rotation_degrees,
 		"base_mod": sp.modulate,
@@ -9662,11 +9663,22 @@ func _play_harvest_fx(hn: Dictionary) -> void:
 
 	if sp != null and is_instance_valid(sp) and sp.visible:
 		var brot: Vector3 = hn["base_rot"]
+		var bpos: Vector3 = hn.get("base_pos", sp.position)
 		var dir_s := 1.0 if (player.global_position.x < pos_xz.x) else -1.0
+		var is_bug_log_fx := bool(def.get("is_bug_log", false))
 		var tw := create_tween()
-		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, dir_s * 5.2), 0.06).set_trans(Tween.TRANS_SINE)
-		tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, -dir_s * 3.2), 0.07).set_trans(Tween.TRANS_SINE)
-		tw.tween_property(sp, "rotation_degrees", brot, 0.08).set_trans(Tween.TRANS_SINE)
+		if is_bug_log_fx:
+			# Bare-handed heave underneath the fallen log: lifts & tilts visibly upward before settling!
+			tw.set_parallel(true)
+			tw.tween_property(sp, "position", bpos + Vector3(dir_s * 0.06, 0.14, 0.0), 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, brot.z - dir_s * 14.0), 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.chain().set_parallel(true)
+			tw.tween_property(sp, "position", bpos, 0.16).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			tw.tween_property(sp, "rotation_degrees", brot, 0.16).set_trans(Tween.TRANS_SINE)
+		else:
+			tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, dir_s * 5.2), 0.06).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(sp, "rotation_degrees", Vector3(brot.x, brot.y, -dir_s * 3.2), 0.07).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(sp, "rotation_degrees", brot, 0.08).set_trans(Tween.TRANS_SINE)
 
 	# Burst of petals / spores / berry leaves matching the plant tier!
 	var p_col: Color = def.get("particle_col", Color(0.42, 0.86, 0.36))
@@ -9706,16 +9718,38 @@ func _deplete_harvest_node(hn: Dictionary, rare_item_name: String = "") -> void:
 	var glow_l: OmniLight3D = hn["glow"]
 	var inter: Dictionary = hn["interactable"]
 
+	var is_bug_log_dep := bool(def.get("is_bug_log", false))
 	hn["depleted"] = true
 	hn["respawn_at"] = (Time.get_ticks_msec() / 1000.0) + float(def["respawn_s"])
 	inter["is_depleted"] = true
-	inter["label"] = "%s (%s)" % [str(def["name"]), "Searched..." if bool(def.get("is_bug_log", false)) else "Regrowing..."]
+	inter["label"] = "%s (%s)" % [str(def["name"]), "Searched..." if is_bug_log_dep else "Regrowing..."]
+	if is_bug_log_dep:
+		inter["active"] = false
 
 	_stop_harvesting()
 
 	if glow_l != null and is_instance_valid(glow_l):
 		glow_l.visible = false
-	if dep_sp != null and is_instance_valid(dep_sp):
+	if is_bug_log_dep and sp != null and is_instance_valid(sp):
+		# Tip & roll the fallen log over away from the hero, then smoothly fade away until it respawns!
+		var brot_l: Vector3 = hn["base_rot"]
+		var bpos_l: Vector3 = hn.get("base_pos", sp.position)
+		var bmod_l: Color = hn["base_mod"]
+		var roll_dir := 1.0 if (player != null and player.global_position.x < float((hn["pos_xz"] as Vector2).x)) else -1.0
+		var tw_flip := create_tween()
+		tw_flip.set_parallel(true)
+		tw_flip.tween_property(sp, "position", bpos_l + Vector3(roll_dir * 0.24, 0.34, -0.06), 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_flip.tween_property(sp, "rotation_degrees", Vector3(brot_l.x, brot_l.y, brot_l.z - roll_dir * 72.0), 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_flip.chain().set_parallel(true)
+		tw_flip.tween_property(sp, "position", bpos_l + Vector3(roll_dir * 0.44, 0.04, -0.10), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw_flip.tween_property(sp, "rotation_degrees", Vector3(brot_l.x, brot_l.y, brot_l.z - roll_dir * 145.0), 0.22).set_trans(Tween.TRANS_SINE)
+		tw_flip.chain().tween_interval(0.18)
+		tw_flip.chain().tween_property(sp, "modulate", Color(bmod_l.r, bmod_l.g, bmod_l.b, 0.0), 0.65).set_trans(Tween.TRANS_SINE)
+		tw_flip.chain().tween_callback(func():
+			if is_instance_valid(sp) and bool(hn.get("depleted", false)):
+				sp.visible = false
+		)
+	elif dep_sp != null and is_instance_valid(dep_sp):
 		if sp != null and is_instance_valid(sp):
 			sp.visible = false
 		dep_sp.visible = true
@@ -9730,10 +9764,13 @@ func _regrow_harvest_node(hn: Dictionary) -> void:
 	var glow_l: OmniLight3D = hn["glow"]
 	var inter: Dictionary = hn["interactable"]
 
+	var is_bug_log_reg := bool(def.get("is_bug_log", false))
 	hn["depleted"] = false
 	hn["yields_left"] = randi_range(int(def["min_yield"]), int(def["max_yield"]))
 	inter["is_depleted"] = false
-	var verb_r := "Forage" if bool(def.get("is_bug_log", false)) else "Harvest"
+	if is_bug_log_reg:
+		inter["active"] = _is_hollow_log_unlocked()
+	var verb_r := "Search" if is_bug_log_reg else "Harvest"
 	inter["label"] = "%s %s (Lv.%d)" % [verb_r, str(def["name"]), int(def["min_level"])]
 
 	if dep_sp != null and is_instance_valid(dep_sp):
@@ -9742,13 +9779,23 @@ func _regrow_harvest_node(hn: Dictionary) -> void:
 		glow_l.visible = true
 	if sp != null and is_instance_valid(sp):
 		var bscale: Vector3 = hn["base_scale"]
+		var bmod: Color = hn["base_mod"]
 		sp.visible = true
-		sp.modulate = hn["base_mod"]
-		if dep_sp != null:
+		sp.position = hn.get("base_pos", sp.position)
+		sp.rotation_degrees = hn["base_rot"]
+		sp.scale = bscale
+		if is_bug_log_reg:
+			sp.modulate = Color(bmod.r, bmod.g, bmod.b, 0.0)
+			var tw_in := create_tween()
+			tw_in.tween_property(sp, "modulate", bmod, 0.60).set_trans(Tween.TRANS_SINE)
+		elif dep_sp != null:
+			sp.modulate = bmod
 			sp.scale = bscale * Vector3(0.35, 0.25, 1.0)
 			var tw := create_tween()
 			tw.tween_property(sp, "scale", bscale * Vector3(1.08, 1.10, 1.0), 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.tween_property(sp, "scale", bscale, 0.14).set_trans(Tween.TRANS_SINE)
+		else:
+			sp.modulate = bmod
 	if player != null and player.global_position.distance_to(Vector3(hn["pos_xz"].x, player.global_position.y, hn["pos_xz"].y)) < 16.0:
 		AudioManager.tree_sprout()
 
@@ -9827,19 +9874,31 @@ func _register_mining_spot(parent: Node, spot_id: String, pos_xz: Vector2, weigh
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	holder.add_child(sp)
 
+	# Soft feathered organic oval contact shadow (NEVER a harsh flat rectangle!)
 	var ao := MeshInstance3D.new()
 	ao.name = "OreContactAO"
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.75, 1.12)
+	quad.size = Vector2(2.05, 1.32)
+	var sh_img := Image.create(96, 64, false, Image.FORMAT_RGBA8)
+	for sy in range(64):
+		for sx in range(96):
+			var nx := (float(sx) + 0.5 - 48.0) / 44.0
+			var ny := (float(sy) + 0.5 - 32.0) / 28.0
+			var r2 := nx * nx + ny * ny
+			var a := clampf(exp(-r2 * 2.65) - 0.075, 0.0, 1.0) * 0.42 if r2 < 1.0 else 0.0
+			sh_img.set_pixel(sx, sy, Color(0.05, 0.06, 0.04, a))
+	var sh_tex := ImageTexture.create_from_image(sh_img)
 	var amat := StandardMaterial3D.new()
-	amat.albedo_color = Color(0.06, 0.05, 0.04, 0.34)
+	amat.albedo_texture = sh_tex
+	amat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 	amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	amat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	amat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	quad.material = amat
 	ao.mesh = quad
 	ao.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	ao.position = Vector3(0.0, 0.03, 0.04)
+	ao.position = Vector3(0.0, 0.028, 0.04)
 	ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(ao)
 

@@ -469,6 +469,7 @@ var _fish_water_target: Vector3 = Vector3.ZERO
 var _is_chopping: bool = false
 var _is_harvesting: bool = false
 var _harvest_is_tree: bool = false
+var _harvest_bare_handed: bool = false
 var _is_mining: bool = false
 var _is_petting: bool = false
 const TEX_BOW_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_right.png"
@@ -479,6 +480,8 @@ const TEX_BOW_DOWN_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_down_fg
 const TEX_BOW_DOWN_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_down_right.png"
 const TEX_BOW_DOWN_RIGHT_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_down_right_fg.png"
 const TEX_BOW_UP_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_up_right.png"
+const TEX_BOW_STEEP_DOWN := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_steep_down.png"
+const TEX_BOW_STEEP_UP := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_steep_up.png"
 const BOW_CELL_W := 620
 const BOW_CELL_H := 440
 const BOW_BAKED_CELL_W := 620
@@ -541,6 +544,10 @@ const BAKED_CAPE_EMBLEM_LAYOUT := {
 	"baked_bow_up": [
 		[0.479, 0.595, 0.076, 0.086, -0.006, 1.107],
 		[0.471, 0.630, 0.076, 0.086,  0.012, 1.107],
+	],
+	"baked_bow_steep_up": [
+		[0.486, 0.648, 0.076, 0.088,  0.008, 1.107],
+		[0.486, 0.648, 0.076, 0.088,  0.008, 1.107],
 	],
 	"baked_bow_up_right": [
 		[0.452, 0.615, 0.072, 0.084, -0.260, 1.107],
@@ -2081,27 +2088,31 @@ func _sync_nocked_arrow_colors() -> void:
 			_bow_str_mat.emission_enabled = false
 
 func _bow_dir_center_deg(dir_id: String) -> float:
-	# Tuned to match Wildbound's 37.7-deg orthographic camera foreshortening (z-scale 0.612) so every hand-drawn stance matches screen aim within +/-12 deg!
+	# 14-sector true-angle compass tuned to every hand-drawn bow sheet's exact arrow direction (~12 deg max gap across all 360 deg!)
 	match dir_id:
 		"right": return 0.0
-		"down_right": return 54.0
-		"down_r": return 82.0
-		"down_l": return 98.0
-		"down_left": return 126.0
+		"down_right": return 22.0
+		"se_down": return 48.0
+		"down_r": return 78.0
+		"down_l": return 102.0
+		"sw_down": return 132.0
+		"down_left": return 158.0
 		"left": return 180.0
-		"up_left": return -130.0
-		"up_l": return -98.0
-		"up_r": return -82.0
-		"up_right": return -50.0
+		"up_left": return -158.0
+		"nw_up": return -132.0
+		"up_l": return -102.0
+		"up_r": return -78.0
+		"ne_up": return -48.0
+		"up_right": return -22.0
 		_: return 0.0
 
 func _pick_bow_dir_with_hysteresis(ang_deg: float) -> String:
-	# Smooth 10-sector compass selection with angular hysteresis so moving deer NEVER flickers or flips the hero!
-	var candidates := ["right", "down_right", "down_r", "down_l", "down_left", "left", "up_left", "up_l", "up_r", "up_right"]
+	# Smooth 14-sector compass selection with tight angular hysteresis so hero tracks moving animals within ~12-16 deg without flicker!
+	var candidates := ["right", "down_right", "se_down", "down_r", "down_l", "sw_down", "down_left", "left", "up_left", "nw_up", "up_l", "up_r", "ne_up", "up_right"]
 	if not _bow_aim_dir_id.is_empty():
 		var cur_c := _bow_dir_center_deg(_bow_aim_dir_id)
 		var d_cur := absf(wrapf(ang_deg - cur_c, -180.0, 180.0))
-		var keep_thresh := 20.0 if (_bow_aim_dir_id in ["down_r", "down_l", "up_r", "up_l"]) else 30.0
+		var keep_thresh := 15.0 if (_bow_aim_dir_id in ["down_r", "down_l", "up_r", "up_l"]) else 18.0
 		if d_cur <= keep_thresh:
 			return _bow_aim_dir_id
 	var best_id := "right"
@@ -2122,9 +2133,13 @@ func _get_bow_aim_pose_spec() -> Dictionary:
 	var did := _pick_bow_dir_with_hysteresis(ang_deg)
 	match did:
 		"up_r":
-			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": true, "grip_px": Vector2(42.0, 328.0), "draw_px": Vector2(-28.0, 322.0), "bow_flip": true, "z_off": -0.24}
+			return {"id": did, "path": TEX_BOW_STEEP_UP, "fg_path": "", "flip": true, "grip_px": Vector2(46.0, 355.0), "draw_px": Vector2(-24.0, 322.0), "bow_flip": true, "z_off": -0.24}
 		"up_l":
-			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": false, "grip_px": Vector2(-42.0, 328.0), "draw_px": Vector2(28.0, 322.0), "bow_flip": false, "z_off": -0.24}
+			return {"id": did, "path": TEX_BOW_STEEP_UP, "fg_path": "", "flip": false, "grip_px": Vector2(-46.0, 355.0), "draw_px": Vector2(24.0, 322.0), "bow_flip": false, "z_off": -0.24}
+		"ne_up":
+			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": true, "grip_px": Vector2(88.0, 340.0), "draw_px": Vector2(-28.0, 322.0), "bow_flip": true, "z_off": -0.20}
+		"nw_up":
+			return {"id": did, "path": TEX_BOW_UP, "fg_path": "", "flip": false, "grip_px": Vector2(-88.0, 340.0), "draw_px": Vector2(28.0, 322.0), "bow_flip": false, "z_off": -0.20}
 		"up_right":
 			return {"id": did, "path": TEX_BOW_UP_RIGHT, "fg_path": "", "flip": false, "grip_px": Vector2(142.0, 341.0), "draw_px": Vector2(-24.0, 316.0), "bow_flip": true, "z_off": -0.042}
 		"up_left":
@@ -2133,10 +2148,14 @@ func _get_bow_aim_pose_spec() -> Dictionary:
 			return {"id": did, "path": TEX_BOW_DOWN_RIGHT, "fg_path": TEX_BOW_DOWN_RIGHT_FG, "flip": false, "grip_px": Vector2(124.0, 212.0), "draw_px": Vector2(-24.0, 326.0), "bow_flip": true, "z_off": 0.052}
 		"down_left":
 			return {"id": did, "path": TEX_BOW_DOWN_RIGHT, "fg_path": TEX_BOW_DOWN_RIGHT_FG, "flip": true, "grip_px": Vector2(-124.0, 212.0), "draw_px": Vector2(24.0, 326.0), "bow_flip": false, "z_off": 0.052}
+		"se_down":
+			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": false, "grip_px": Vector2(64.0, 240.0), "draw_px": Vector2(-22.0, 322.0), "bow_flip": true, "z_off": 0.14}
+		"sw_down":
+			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": true, "grip_px": Vector2(-64.0, 240.0), "draw_px": Vector2(22.0, 322.0), "bow_flip": false, "z_off": 0.14}
 		"down_r":
-			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": false, "grip_px": Vector2(-2.0, 266.0), "draw_px": Vector2(-22.0, 322.0), "bow_flip": true, "z_off": 0.16}
+			return {"id": did, "path": TEX_BOW_STEEP_DOWN, "fg_path": "", "flip": false, "grip_px": Vector2(26.0, 200.0), "draw_px": Vector2(-22.0, 322.0), "bow_flip": true, "z_off": 0.16}
 		"down_l":
-			return {"id": did, "path": TEX_BOW_DOWN, "fg_path": TEX_BOW_DOWN_FG, "flip": true, "grip_px": Vector2(2.0, 266.0), "draw_px": Vector2(22.0, 322.0), "bow_flip": false, "z_off": 0.16}
+			return {"id": did, "path": TEX_BOW_STEEP_DOWN, "fg_path": "", "flip": true, "grip_px": Vector2(-26.0, 200.0), "draw_px": Vector2(22.0, 322.0), "bow_flip": false, "z_off": 0.16}
 		"left":
 			return {"id": did, "path": TEX_BOW_RIGHT, "fg_path": TEX_BOW_RIGHT_FG, "flip": true, "grip_px": Vector2(-156.0, 306.0), "draw_px": Vector2(28.0, 319.0), "bow_flip": false, "z_off": 0.050}
 		_:
@@ -2224,11 +2243,12 @@ func set_chopping_pose(enabled: bool, tree_target: Vector3 = Vector3.ZERO, swing
 			_update_held_tool_pose(0.0)
 			_update_rod_prestige_vfx(0.0)
 
-func set_harvesting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t: float = 0.0, is_tree: bool = false) -> void:
+func set_harvesting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swing_t: float = 0.0, is_tree: bool = false, bare_handed: bool = false) -> void:
 	if not enabled:
 		if not _is_harvesting:
 			return
 		_harvest_is_tree = false
+		_harvest_bare_handed = false
 		if not _is_chopping and not _is_mining:
 			_chop_tree_target = Vector3.ZERO
 			_chop_swing_t = 0.0
@@ -2237,6 +2257,7 @@ func set_harvesting_pose(enabled: bool, target_pos: Vector3 = Vector3.ZERO, swin
 	else:
 		if not _is_harvesting or target_pos != Vector3.ZERO:
 			_harvest_is_tree = is_tree
+			_harvest_bare_handed = bare_handed
 		if target_pos != Vector3.ZERO:
 			_chop_tree_target = target_pos
 		if not _is_harvesting or target_pos != Vector3.ZERO or swing_t > 0.0:
@@ -2602,14 +2623,14 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	var is_sickle_mode := _is_harvesting or (_active_tool_kind == "harvesting_sickle" and not _is_fishing and not _is_chopping and not _is_mining)
 	var is_bow_mode := _is_bow_aiming or (_bow_release_t > 0.0) or (_active_tool_kind == "hunting_bow" and not _is_fishing and not _is_chopping and not _is_harvesting and not _is_mining)
 	var is_axe_mode := _is_chopping or is_sickle_mode or is_pick_mode or is_bow_mode or _state == "Chop" or (_active_tool_kind == "woodcutting_axe" and not _is_fishing)
-	var show_tool := (_is_fishing or _is_chopping or _is_harvesting or _is_mining or _is_bow_aiming or (_bow_release_t > 0.0) or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe", "hunting_bow"]) and (_state != "Sit") and (not _preview_flat)
+	var show_tool := (_is_fishing or _is_chopping or (_is_harvesting and not _harvest_bare_handed) or _is_mining or _is_bow_aiming or (_bow_release_t > 0.0) or _active_tool_kind in ["fishing_rod", "woodcutting_axe", "harvesting_sickle", "mining_pickaxe", "hunting_bow"]) and (_state != "Sit") and (not _preview_flat)
 	_tool_sprite.visible = show_tool
 	if _east_fist_sprite != null:
 		_east_fist_sprite.visible = false
 		_east_fist_sprite.material_override = null
 	if _swing_arm_pivot != null:
 		_swing_arm_pivot.visible = false
-	if not show_tool:
+	if not show_tool and not (_is_harvesting and _harvest_bare_handed):
 		_hide_bow_string_and_arrow()
 		return
 	if _tool_sprite.texture == null:
@@ -2925,7 +2946,73 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var tool_flip_h := false
 				var custom_base_perp := 999.0
 
-				if _is_harvesting:
+				if _is_harvesting and _harvest_bare_handed:
+					# Bare-handed Fallen Log foraging: NO sickle shown! Kneels/crouches bare-handed, reaches LOW underneath the log,
+					# and heaves UPWARD to tip and roll the hollow log over!
+					_tool_sprite.visible = false
+					if _rod_vfx_root != null:
+						_rod_vfx_root.visible = false
+					show_fg_fingers = false
+					if sdir == "up":
+						var log_up_sh := [Vector2(30.0, 224.0), Vector2(36.0, 214.0), Vector2(36.0, 214.0), Vector2(30.0, 224.0)]
+						sh_px = log_up_sh[f_idx]
+						arm_z = -0.055
+						if t < 0.36:
+							var u := ease(t / 0.36, -1.4)
+							arm_deg = lerpf(-26.0, -58.0, u)
+							pivot_scale_x = lerpf(0.76, 0.88, u)
+						elif t < 0.62:
+							var u := ease((t - 0.36) / 0.26, 0.42)
+							arm_deg = lerpf(-58.0, +16.0, u)
+							pivot_scale_x = lerpf(0.88, 0.72, u)
+						else:
+							var u := ease((t - 0.62) / 0.38, -1.3)
+							arm_deg = lerpf(+16.0, -26.0, u)
+							pivot_scale_x = lerpf(0.72, 0.76, u)
+					elif sdir == "down":
+						var log_dn_sh := [Vector2(-46.0, 218.0), Vector2(-50.0, 188.0), Vector2(-50.0, 188.0), Vector2(-46.0, 218.0)]
+						sh_px = log_dn_sh[f_idx]
+						arm_z = 0.038
+						if t < 0.36:
+							# Reach low underneath the fallen log
+							var u := ease(t / 0.36, -1.4)
+							arm_deg = lerpf(-48.0, -76.0, u)
+							pivot_scale_x = 0.88
+						elif t < 0.62:
+							# Heave upward to lift & tip the log over!
+							var u := ease((t - 0.36) / 0.26, 0.42)
+							arm_deg = lerpf(-76.0, -6.0, u)
+							pivot_scale_x = 0.94
+						else:
+							var u := ease((t - 0.62) / 0.38, -1.3)
+							arm_deg = lerpf(-6.0, -48.0, u)
+							pivot_scale_x = 0.88
+					else:
+						sh_px = Vector2(42.0 if chop_left else -42.0, 260.0)
+						var dir_l := -1.0 if chop_left else 1.0
+						arm_z = 0.034
+						if t < 0.36:
+							# Reach down underneath the fallen log
+							var u := ease(t / 0.36, -1.4)
+							arm_deg = lerpf(-38.0, -70.0, u)
+							pivot_scale_x = dir_l * 0.92
+						elif t < 0.62:
+							# Heave upward to lift & roll the log over!
+							var u := ease((t - 0.36) / 0.26, 0.42)
+							arm_deg = lerpf(-70.0, +10.0, u)
+							pivot_scale_x = dir_l * 0.98
+						else:
+							var u := ease((t - 0.62) / 0.38, -1.3)
+							arm_deg = lerpf(+10.0, -38.0, u)
+							pivot_scale_x = dir_l * 0.92
+					var eff_log_rot := (-arm_deg if (pivot_scale_x < 0.0 and sdir != "up") else arm_deg)
+					_swing_arm_pivot.position = Vector3(sh_px.x * px_m, sh_px.y * px_m, 0.0) + cam_view_local * arm_z
+					_swing_arm_pivot.basis = Basis(Vector3.BACK, deg_to_rad(eff_log_rot)) * Basis.from_scale(Vector3(pivot_scale_x, 1.0, 1.0))
+					_swing_arm_pivot.visible = true
+					if _swing_arm_fg_sprite != null:
+						_swing_arm_fg_sprite.visible = false
+					return
+				elif _is_harvesting:
 					# Curved Harvesting Sickle: sharp CONCAVE INNER HOOK leads every reaping pull-slice (never the blunt outer back!)
 					# Kneeling ground/bush harvest uses crouched/kneeling armless bodies; orchard/tree harvest uses standing armless bodies!
 					var is_low_h := not _harvest_is_tree
@@ -3044,7 +3131,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						wrist_deg = lerpf(+52.0, +32.0, u)
 						pivot_scale_x = lerpf(0.52, 0.62, u)
 				elif sdir == "down":
-					# Facing SOUTH (front view): pure back-and-forth overhand lumberjack chop / low-boulder pickaxe strike!
+					# Facing SOUTH (front view): crisp back-and-forth overhead chop (lifts cleanly to top +82 deg — never wraps far behind head!)
 					sh_px = Vector2(-42.0, 290.0)
 					arm_z = 0.036
 					tool_z_rel = 0.012
@@ -3053,13 +3140,13 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					var mine_drop_s := -12.0 if is_pick_mode else 0.0
 					if t < 0.42:
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-34.0 + mine_drop_s, +112.0, u)
-						wrist_deg = lerpf(-12.0, +22.0, u)
-						pivot_scale_x = 1.0 - 0.16 * sin(u * PI)
+						arm_deg = lerpf(-34.0 + mine_drop_s, +82.0, u)
+						wrist_deg = lerpf(-12.0, +10.0, u)
+						pivot_scale_x = 1.0 - 0.12 * sin(u * PI)
 					elif t < 0.56:
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+112.0, -34.0 + mine_drop_s, u)
-						wrist_deg = lerpf(+22.0, -26.0 if is_pick_mode else -22.0, u)
+						arm_deg = lerpf(+82.0, -34.0 + mine_drop_s, u)
+						wrist_deg = lerpf(+10.0, -26.0 if is_pick_mode else -22.0, u)
 						pivot_scale_x = 1.0
 					elif t < 0.74:
 						var u := ease((t - 0.56) / 0.18, 0.55)
@@ -3072,7 +3159,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						wrist_deg = lerpf(-18.0 if is_pick_mode else -16.0, -12.0, u)
 						pivot_scale_x = 1.0
 				else:
-					# Facing EAST or WEST: pure back-and-forth lumberjack chop / low-boulder pickaxe strike!
+					# Facing EAST or WEST: crisp back-and-forth overhead chop (lifts cleanly to top +80 deg — never wraps far behind head!)
 					var sx_raw := -6.0 if f_idx == 2 else -42.0
 					sh_px = Vector2(-sx_raw if chop_left else sx_raw, 288.0)
 					var dir_sign := -1.0 if chop_left else 1.0
@@ -3082,13 +3169,13 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					var mine_drop_e := -14.0 if is_pick_mode else 0.0
 					if t < 0.42:
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-26.0 + mine_drop_e, +112.0, u)
-						wrist_deg = lerpf(-12.0, +22.0, u)
-						pivot_scale_x = dir_sign * (1.0 - 0.16 * sin(u * PI))
+						arm_deg = lerpf(-26.0 + mine_drop_e, +80.0, u)
+						wrist_deg = lerpf(-12.0, +10.0, u)
+						pivot_scale_x = dir_sign * (1.0 - 0.12 * sin(u * PI))
 					elif t < 0.56:
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+112.0, -24.0 + mine_drop_e, u)
-						wrist_deg = lerpf(+22.0, -26.0 if is_pick_mode else -20.0, u)
+						arm_deg = lerpf(+80.0, -24.0 + mine_drop_e, u)
+						wrist_deg = lerpf(+10.0, -26.0 if is_pick_mode else -20.0, u)
 						pivot_scale_x = dir_sign
 					elif t < 0.74:
 						var u := ease((t - 0.56) / 0.18, 0.55)
@@ -3908,6 +3995,8 @@ func _apply_frame() -> void:
 			var bow_em_key := ""
 			if str(bspec["path"]) == TEX_BOW_UP:
 				bow_em_key = "baked_bow_up" if is_baked_bow_in_hand else "bow_up"
+			elif str(bspec["path"]) == TEX_BOW_STEEP_UP:
+				bow_em_key = "baked_bow_steep_up" if is_baked_bow_in_hand else "bow_up"
 			elif str(bspec["path"]) == TEX_BOW_UP_RIGHT:
 				bow_em_key = "baked_bow_up_right" if is_baked_bow_in_hand else "bow_up_right"
 			_sync_baked_cape_dye(used_baked_b, bow_em_key, bf_idx)
