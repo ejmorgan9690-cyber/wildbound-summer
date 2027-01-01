@@ -93,7 +93,7 @@ const CAPED_CHOP_UP_FIST_PX := [
 ]
 const CAPED_CHOP_DOWN_FIST_PX := [
 	Vector2(-77.2, 220.8),
-	Vector2(-59.3, 376.4),
+	Vector2(-55.0, 374.0),
 	Vector2(14.7, 169.8),
 	Vector2(17.9, 196.1),
 ]
@@ -2543,7 +2543,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	# WOODCUTTING AXE, HARVESTING SICKLE & MINING PICKAXE MODE: Right-Hand Swing OR 8-Dir Backpack Carry
 	# ==========================================================================
 	if is_axe_mode:
-		var exact_grip := _get_exact_tool_grip_px(_tool_sprite.texture, 0.20, Vector2(158.0, 122.0) if is_sickle_mode else Vector2(130.0, 134.0))
+		var exact_grip := _get_exact_tool_grip_px(_tool_sprite.texture, 0.20 if is_sickle_mode else 0.17, Vector2(158.0, 122.0) if is_sickle_mode else Vector2(118.0, 122.0))
 		var axe_grip_x := exact_grip.x
 		var axe_grip_y := exact_grip.y
 		var axe_scale := 0.35 if is_sickle_mode else (0.36 if is_pick_mode else 0.36)
@@ -2864,18 +2864,18 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					axe_scale *= 0.80
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-10.0, -2.0, u0)
+					swing_deg = lerpf(8.0, 16.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(8.0, 26.0, eu1)
+					swing_deg = lerpf(10.0, 28.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
 					swing_deg = lerpf(-16.0, -68.0, snap)
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-52.0, -14.0, u3)
+					swing_deg = lerpf(-54.0, -18.0, u3)
 			elif sdir == "down":
 				# Facing SOUTH (front view): crisp lower-handle grip + clean downward strike toward target in front of hero!
 				var cdn: Vector2 = CAPED_CHOP_DOWN_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_DOWN_FIST_PX[f_idx]
@@ -2924,10 +2924,10 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					rot_y = lerpf(4.0, 10.0, eu1)
 					rot_x = 0.0
 				elif f_idx == 2:
-					# Impact cleave: diagonal downward axe bite (+58 deg -> +30 deg shaft) so handle bends sharply off his horizontal forearm!
+					# Impact cleave: crisp wrist-cocked axe bite (+67 deg -> +41 deg shaft) so pommel clears cleanly BELOW forearm!
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-					rot_z = lerpf(2.0, -24.0, snap) + sickle_tree_offset
+					rot_z = lerpf(14.0, -12.0, snap) + sickle_tree_offset
 					rot_y = lerpf(-4.0, -10.0, snap)
 					rot_x = 0.0
 				else:
