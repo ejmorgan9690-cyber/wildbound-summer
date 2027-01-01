@@ -523,10 +523,10 @@ var _baked_emblem_frame: int = 0
 # Exact pixel-measured rear cloak panel anchors [cx, cy, half_w, half_h, lean_rad, cell_aspect] for cloth-projected skill emblems!
 const BAKED_CAPE_EMBLEM_LAYOUT := {
 	"chop_up": [
-		[0.483, 0.520, 0.078, 0.110,  0.00, 1.409],
-		[0.530, 0.525, 0.078, 0.110,  0.12, 1.409],
-		[0.470, 0.535, 0.078, 0.110, -0.10, 1.409],
-		[0.466, 0.535, 0.078, 0.110, -0.17, 1.409],
+		[0.464, 0.525, 0.078, 0.110, -0.06, 1.409],
+		[0.452, 0.525, 0.078, 0.110, -0.14, 1.409],
+		[0.448, 0.525, 0.078, 0.110, -0.18, 1.409],
+		[0.464, 0.525, 0.078, 0.110, -0.06, 1.409],
 	],
 	"harvest_up": [
 		[0.466, 0.612, 0.073, 0.100, -0.19, 1.409],
@@ -3110,37 +3110,38 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 							wrist_deg = lerpf(-28.0, -18.0, u)
 							pivot_scale_x = dir_s * 0.96
 				elif sdir == "up":
-					# Facing NORTH (back view): TRUE 3D forward-into-target overhead chop on his right side!
-					# Yaws the swing plane +56 deg around Y so local +X drives forward into -Z toward the tree/ore while keeping his
-					# full-proportion right arm & axe/pickaxe 100% visible on his right side (peak +68 deg never peeks behind left of head!).
-					var north_sh := [Vector2(32.0, 284.0), Vector2(34.0, 288.0), Vector2(36.0, 290.0), Vector2(34.0, 286.0)]
+					# Facing NORTH (pure straight-North back view): arm stays on right side at constant natural width (zero squish!),
+					# raises axe/pickaxe high over right shoulder with cutting blade facing INWARD LEFT (tool_flip_h = true),
+					# and slams straight DOWN-AND-INWARD directly into the dead center (x=0) of the tree trunk / ore boulder ahead!
+					var north_sh := [Vector2(18.0, 282.0), Vector2(20.0, 284.0), Vector2(22.0, 284.0), Vector2(18.0, 282.0)]
 					sh_px = north_sh[f_idx]
-					plane_yaw_deg = 56.0
-					pivot_scale_x = 1.0
-					arm_z = -0.048
+					plane_yaw_deg = 22.0
+					pivot_scale_x = 0.74
+					arm_z = -0.052
 					tool_z_rel = 0.012
 					show_fg_fingers = true
-					tool_flip_h = false
-					var mine_drop_n := -14.0 if is_pick_mode else 0.0
+					tool_flip_h = true
+					var mine_drop_n := -10.0 if is_pick_mode else 0.0
 					if t < 0.42:
-						# Lift cleanly to the top right above his right shoulder (stays 100% on right side!)
+						# Lift cleanly high above right shoulder with blade aimed straight at the trunk!
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-28.0 + mine_drop_n, +68.0, u)
-						wrist_deg = lerpf(-12.0, +4.0, u)
+						arm_deg = lerpf(-6.0 + mine_drop_n, +42.0, u)
+						wrist_deg = lerpf(+36.0, -34.0, u)
 					elif t < 0.56:
-						# Explosive downward-forward cleave straight into -Z into the tree trunk / ore boulder!
+						# Explosive downward-inward cleave straight into dead-center (x=0) of the tree trunk / ore boulder!
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+68.0, -34.0 + mine_drop_n, u)
-						wrist_deg = lerpf(+4.0, -24.0 if is_pick_mode else -20.0, u)
+						arm_deg = lerpf(+42.0, -8.0 + mine_drop_n, u)
+						wrist_deg = lerpf(-34.0, +46.0 if is_pick_mode else +44.0, u)
 					elif t < 0.74:
-						# Crisp impact bite
+						# Heavy impact bite into bark/rock
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(-34.0 + mine_drop_n, -44.0 + mine_drop_n, u)
-						wrist_deg = lerpf(-24.0 if is_pick_mode else -20.0, -16.0, u)
+						arm_deg = lerpf(-8.0 + mine_drop_n, -14.0 + mine_drop_n, u)
+						wrist_deg = lerpf(+46.0 if is_pick_mode else +44.0, +48.0, u)
 					else:
+						# Smooth pullback ready for next chop
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(-44.0 + mine_drop_n, -28.0 + mine_drop_n, u)
-						wrist_deg = lerpf(-16.0, -12.0, u)
+						arm_deg = lerpf(-14.0 + mine_drop_n, -6.0 + mine_drop_n, u)
+						wrist_deg = lerpf(+48.0, +36.0, u)
 				elif sdir == "down":
 					# Facing SOUTH (front view): TRUE 3D forward-toward-target overhead chop!
 					# Yaws the swing plane -58 deg around Y from his right shoulder (-50, 290) so local +X drives forward (+Z)
