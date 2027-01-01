@@ -323,9 +323,121 @@ const SIT_CELL := {
 const OutfitShader3D := preload("res://shaders/outfit_recolor_3d.gdshader")
 const PaintedRodShader3D := preload("res://shaders/painted_rod_3d.gdshader")
 
+const TOOL_2H_ANCHORS := {
+	"caped_axe_right": [
+		[Vector2(16.5, 230.0), 37.3, 91.6, true],
+		[Vector2(-57.0, 366.0), 42.3, 86.8, false],
+		[Vector2(60.9, 219.4), 52.5, 86.8, true],
+		[Vector2(26.6, 193.4), -22.0, 85.9, true],
+	],
+	"caped_axe_up": [
+		[Vector2(78.0, 275.1), 44.9, 54.6, true],
+		[Vector2(44.0, 392.0), 144.0, 92.0, false],
+		[Vector2(-29.2, 205.9), -26.4, 62.0, true],
+		[Vector2(53.8, 218.4), -51.9, 74.3, false],
+	],
+	"caped_axe_down": [
+		[Vector2(2.5, 212.6), 29.5, 83.0, true],
+		[Vector2(-57.0, 370.0), 41.0, 96.0, false],
+		[Vector2(15.4, 195.4), -114.0, 78.3, false],
+		[Vector2(-6.6, 208.3), 157.5, 77.9, false],
+	],
+	"caped_pick_right": [
+		[Vector2(-8.2, 238.7), 142.0, 109.6, false],
+		[Vector2(-48.9, 282.8), 110.2, 119.7, false],
+		[Vector2(33.0, 217.2), 33.7, 107.4, false],
+		[Vector2(8.8, 194.3), -27.9, 94.0, false],
+	],
+	"caped_pick_up": [
+		[Vector2(77.4, 222.0), 40.8, 69.6, false],
+		[Vector2(44.0, 394.0), 146.0, 95.0, false],
+		[Vector2(31.0, 191.0), -27.5, 80.3, true],
+		[Vector2(49.7, 220.4), -68.4, 63.1, false],
+	],
+	"caped_pick_down": [
+		[Vector2(4.0, 215.9), 29.3, 98.2, false],
+		[Vector2(-59.0, 370.0), 41.0, 98.0, true],
+		[Vector2(15.8, 196.2), -114.5, 91.6, true],
+		[Vector2(-8.8, 209.5), 158.0, 89.7, false],
+	],
+	"caped_sickle_right": [
+		[Vector2(-48.5, 179.3), -22.5, 22.5, false],
+		[Vector2(32.6, 162.8), -26.1, 18.0, false],
+		[Vector2(-108.9, 207.0), -73.5, 25.7, true],
+		[Vector2(-48.5, 179.3), -22.5, 22.5, false],
+	],
+	"caped_sickle_up": [
+		[Vector2(76.9, 130.5), 40.1, 18.0, false],
+		[Vector2(54.3, 108.0), 8.0, 23.4, false],
+		[Vector2(71.9, 114.8), 2.8, 26.8, false],
+		[Vector2(80.1, 128.9), 51.0, 20.3, false],
+	],
+	"caped_sickle_down": [
+		[Vector2(-61.5, 160.1), -29.6, 27.0, false],
+		[Vector2(-99.6, 235.5), 126.2, 24.4, true],
+		[Vector2(3.2, 161.7), -64.5, 37.5, true],
+		[Vector2(-61.1, 161.4), -29.5, 27.9, false],
+	],
+	"axe_right": [
+		[Vector2(18.7, 230.5), 47.4, 85.0, true],
+		[Vector2(18.2, 386.1), 149.3, 100.8, true],
+		[Vector2(53.8, 234.9), 49.6, 83.0, true],
+		[Vector2(13.5, 201.7), -26.2, 79.8, true],
+	],
+	"axe_up": [
+		[Vector2(75.1, 230.9), 58.6, 67.4, true],
+		[Vector2(62.1, 372.9), 124.1, 86.8, false],
+		[Vector2(58.4, 245.2), 58.4, 63.5, true],
+		[Vector2(10.0, 217.0), -26.0, 96.3, true],
+	],
+	"axe_down": [
+		[Vector2(-4.7, 234.2), 132.0, 88.2, false],
+		[Vector2(-60.0, 362.0), 44.0, 95.0, false],
+		[Vector2(-7.8, 195.5), -41.0, 50.7, true],
+		[Vector2(4.7, 206.5), 22.6, 59.9, true],
+	],
+	"pick_right": [
+		[Vector2(15.3, 229.2), 46.1, 96.6, false],
+		[Vector2(25.0, 377.0), 150.0, 87.9, true],
+		[Vector2(44.0, 230.3), 45.7, 100.9, false],
+		[Vector2(10.9, 203.1), -26.4, 85.1, false],
+	],
+	"pick_up": [
+		[Vector2(18.6, 248.7), 36.3, 108.5, false],
+		[Vector2(53.0, 358.0), 142.0, 94.1, false],
+		[Vector2(-11.5, 211.3), -29.7, 115.3, false],
+		[Vector2(12.0, 220.0), -30.0, 102.7, false],
+	],
+	"pick_down": [
+		[Vector2(2.0, 218.0), 28.0, 94.0, false],
+		[Vector2(-55.5, 370.1), 42.3, 97.6, true],
+		[Vector2(6.3, 181.6), -133.4, 93.0, true],
+		[Vector2(2.9, 196.8), -158.7, 92.3, false],
+	],
+	"sickle_right": [
+		[Vector2(-29.8, 200.4), -18.5, 18.0, false],
+		[Vector2(11.3, 179.7), -23.3, 37.2, false],
+		[Vector2(61.1, 244.1), 50.6, 29.0, false],
+		[Vector2(-50.3, 188.1), -25.0, 21.0, false],
+	],
+	"sickle_up": [
+		[Vector2(61.8, 101.8), -6.5, 20.2, false],
+		[Vector2(63.4, 97.6), -8.8, 22.5, false],
+		[Vector2(60.1, 114.2), -25.1, 27.5, false],
+		[Vector2(59.1, 101.6), -9.1, 18.0, false],
+	],
+	"sickle_down": [
+		[Vector2(-69.8, 96.9), -136.4, 19.0, false],
+		[Vector2(-80.6, 130.4), -155.5, 25.6, true],
+		[Vector2(29.4, 74.8), -13.5, 28.1, true],
+		[Vector2(-77.5, 96.4), -124.4, 18.0, true],
+	],
+}
+
 var _sprite: Sprite3D
 var _tool_sprite: Sprite3D
 var _east_fist_sprite: Sprite3D
+var _east_fist_mat: ShaderMaterial = null
 var _rod_mat: ShaderMaterial
 var _outfit_mat: ShaderMaterial
 var _shadow_disc: MeshInstance3D
@@ -370,6 +482,9 @@ var _is_bow_aiming: bool = false
 var _using_baked_bow_sheet: bool = false
 var _active_baked_bow_path: String = ""
 var _using_baked_tool_sheet: bool = false
+var _using_2h_tool_sheet: bool = false
+var _active_2h_sheet_key: String = ""
+var _active_2h_fg_path: String = ""
 var _bow_aim_target: Vector3 = Vector3.ZERO
 var _bow_release_t: float = 0.0
 var _bow_aim_dir_id: String = "right"
@@ -554,6 +669,9 @@ func _ready() -> void:
 	_east_fist_sprite.texture = _get_tex("res://assets/sprites/hero_hd2d/wayfarer_m1_grip_fg_8dir.png")
 	_east_fist_sprite.position = Vector3(0.0, 0.0, 0.036)
 	_east_fist_sprite.visible = false
+	_east_fist_mat = ShaderMaterial.new()
+	_east_fist_mat.shader = OutfitShader3D
+	_east_fist_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 	_sprite.add_child(_east_fist_sprite)
 
 	# Campfire Cooking Skillet & Stoking Log Prop (held cleanly in outstretched hand while kneeling by a fire!)
@@ -1125,6 +1243,8 @@ func set_preview_flat(enabled: bool) -> void:
 		_outfit_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 	if _cape_arm_fg_mat != null:
 		_cape_arm_fg_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	if _east_fist_mat != null:
+		_east_fist_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 
 func apply_customization(preset_id: String, top_name: String, bottom_name: String) -> void:
 	_preset_id = preset_id if not preset_id.is_empty() else "hero-male-1"
@@ -1139,6 +1259,8 @@ func _apply_dye_uniforms() -> void:
 	GameState.apply_outfit_dye_to_material(_outfit_mat, _preset_id, _top_name, _bottom_name, false)
 	if _cape_arm_fg_mat != null:
 		GameState.apply_outfit_dye_to_material(_cape_arm_fg_mat, _preset_id, _top_name, _bottom_name, false)
+	if _east_fist_mat != null:
+		GameState.apply_outfit_dye_to_material(_east_fist_mat, _preset_id, _top_name, _bottom_name, false)
 
 func set_facing_yaw(yaw_rad: float, _delta: float, _immediate: bool = false) -> void:
 	# Convert 360-degree yaw (atan2(move.x, move.z)) cleanly to 8-directional octant!
@@ -2409,6 +2531,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	_tool_sprite.visible = show_tool
 	if _east_fist_sprite != null:
 		_east_fist_sprite.visible = false
+		_east_fist_sprite.material_override = null
 	if not show_tool:
 		_hide_bow_string_and_arrow()
 		return
@@ -2460,6 +2583,107 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			var px_m := WORLD_STAND_H / float(CELL_H)
 			var cam_view_w := Vector3(0.0, 0.612, 0.791).normalized()
 			var cam_view_local := _sprite.global_transform.basis.orthonormalized().inverse() * cam_view_w
+
+			# NEW: Two-Handed / Kneeling Hand-Drawn 2H Swing Sheets + Live Equipped Custom 512x512 Tool Overlay!
+			# Combines EJ's crisp 2H overhead/kneeling body animations with ALL 60 custom hand-painted tools (with full
+			# glow shaders & prestige starburst motes), exact gripping-hands + cape/backpack occlusion, and ZERO sleeve bleed!
+			if _using_2h_tool_sheet and TOOL_2H_ANCHORS.has(_active_2h_sheet_key):
+				var arr_2h: Array = TOOL_2H_ANCHORS[_active_2h_sheet_key]
+				var row_2h: Array = arr_2h[f_idx]
+				var gpx_2h: Vector2 = row_2h[0]
+				var sdeg_2h: float = float(row_2h[1])
+				var span_2h: float = float(row_2h[2])
+				var cw_2h: bool = bool(row_2h[3])
+
+				var eff_gx := (-gpx_2h.x if chop_left else gpx_2h.x) * px_m
+				var eff_gy := gpx_2h.y * px_m
+				var eff_deg := (180.0 - sdeg_2h) if chop_left else sdeg_2h
+				var eff_cw := (not cw_2h) if chop_left else cw_2h
+
+				# Canonical mid-grip pixel (Y-up in 512x512), shaft angle, and grip->head span matching all 60 custom tools!
+				var c_grip_x := 156.0 if is_sickle_mode else (174.0 if is_pick_mode else 182.0)
+				var c_grip_y := 108.0 if is_sickle_mode else (164.0 if is_pick_mode else 170.0)
+				var c_shaft_deg := 56.8 if is_sickle_mode else (50.9 if is_pick_mode else 53.2)
+				var c_ref_span := 131.0 if is_sickle_mode else (235.0 if is_pick_mode else 217.0)
+
+				var flip_2h := false if is_pick_mode else (not eff_cw)
+				var base_deg_2h := (180.0 - c_shaft_deg) if flip_2h else c_shaft_deg
+				var rot_z_2h := wrapf(eff_deg - base_deg_2h, -180.0, 180.0)
+
+				# Subtle living micro-motion within each frame phase so the swing breathes fluidly while locked in hands!
+				var micro_rot := 0.0
+				if f_idx == 1:
+					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
+					micro_rot = lerpf(-3.0, 4.5, ease(u1, 0.6)) * (-1.0 if chop_left else 1.0)
+				elif f_idx == 2:
+					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
+					micro_rot = lerpf(4.0, -5.0, ease(clampf(u2 * 1.9, 0.0, 1.0), 0.35)) * (-1.0 if chop_left else 1.0)
+
+				var sc_px := 0.265 if is_sickle_mode else clampf((span_2h / c_ref_span) * 1.02, 0.36, 0.46)
+				# Preserve prestigious subtle size boost for endgame mythic tools (T18-T20)
+				if is_pick_mode and _active_pickaxe_id == "solara_apex_pickaxe":
+					sc_px *= 1.05
+				elif is_sickle_mode and _active_sickle_id == "solara_apex_sickle":
+					sc_px *= 1.05
+				elif (not is_pick_mode and not is_sickle_mode) and _active_axe_id == "solara_apex_axe":
+					sc_px *= 1.05
+				var tool_sc_3d := sc_px * (px_m / maxf(0.0001, _tool_sprite.pixel_size))
+
+				if _rod_mat != null:
+					_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
+				_tool_sprite.basis = Basis.IDENTITY
+				_tool_sprite.flip_h = flip_2h
+				_tool_sprite.offset = Vector2(-(512.0 - c_grip_x) if flip_2h else -c_grip_x, -c_grip_y)
+				_tool_sprite.position = Vector3(eff_gx, eff_gy, 0.0) + cam_view_local * 0.056
+				_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z_2h + micro_rot)
+				_tool_sprite.scale = Vector3.ONE * tool_sc_3d
+
+				# Wrap gripping hands + natural cape/backpack/hair occlusion strictly IN FRONT of the custom tool!
+				if _east_fist_sprite != null and not _active_2h_fg_path.is_empty():
+					var fg2_tex := _get_tex(_active_2h_fg_path)
+					if fg2_tex != null:
+						var ccw_2h := BOW_BAKED_CELL_W
+						var cch_2h := BOW_BAKED_CELL_H
+						_east_fist_sprite.texture = fg2_tex
+						_east_fist_sprite.region_enabled = true
+						_east_fist_sprite.region_rect = Rect2(float(f_idx * ccw_2h), 0.0, float(ccw_2h), float(cch_2h))
+						_east_fist_sprite.pixel_size = px_m
+						_east_fist_sprite.offset = Vector2(-float(ccw_2h) * 0.5, 0.0)
+						_east_fist_sprite.flip_h = chop_left
+						_east_fist_sprite.position = cam_view_local * 0.24
+						if _using_baked_caped_sheet and _east_fist_mat != null:
+							var tw_fg := maxf(1.0, float(fg2_tex.get_width()))
+							var th_fg := maxf(1.0, float(fg2_tex.get_height()))
+							_east_fist_mat.set_shader_parameter("sprite_tex", fg2_tex)
+							_east_fist_mat.set_shader_parameter("uv_region", Vector4(float(f_idx * ccw_2h) / tw_fg, 0.0, float(ccw_2h) / tw_fg, float(cch_2h) / th_fg))
+							_east_fist_mat.set_shader_parameter("rod_enabled", 0.0)
+							_east_fist_mat.set_shader_parameter("tool_blade_dye_enabled", 0.0)
+							var cdef_fg := GameState.get_cape_def_by_item(_equipped_cape_id)
+							var sk_fg := str(cdef_fg.get("skill_id", "woodcutting"))
+							var pal_fg: Dictionary = CAPE_CLOTH_PALETTES.get(sk_fg, CAPE_CLOTH_PALETTES["woodcutting"])
+							_east_fist_mat.set_shader_parameter("cape_dye_enabled", 1.0)
+							_east_fist_mat.set_shader_parameter("cape_pri_col", pal_fg["pri"])
+							_east_fist_mat.set_shader_parameter("cape_sec_col", pal_fg["sec"])
+							_east_fist_mat.set_shader_parameter("cape_trim_col", pal_fg["trim"])
+							if not _baked_emblem_key.is_empty() and BAKED_CAPE_EMBLEM_LAYOUT.has(_baked_emblem_key):
+								var em_fg := _get_tex("res://assets/sprites/capes/emblem-%s.png" % sk_fg)
+								var arr_fg: Array = BAKED_CAPE_EMBLEM_LAYOUT[_baked_emblem_key]
+								if em_fg != null and not arr_fg.is_empty():
+									var lay_fg: Array = arr_fg[clampi(_baked_emblem_frame, 0, arr_fg.size() - 1)]
+									_east_fist_mat.set_shader_parameter("cape_emblem_enabled", 1.0)
+									_east_fist_mat.set_shader_parameter("cape_emblem_tex", em_fg)
+									_east_fist_mat.set_shader_parameter("cape_emblem_rect", Vector4(float(lay_fg[0]), float(lay_fg[1]), float(lay_fg[2]), float(lay_fg[3])))
+									_east_fist_mat.set_shader_parameter("cape_emblem_rot", float(lay_fg[4]))
+									_east_fist_mat.set_shader_parameter("cape_emblem_aspect", float(lay_fg[5]))
+								else:
+									_east_fist_mat.set_shader_parameter("cape_emblem_enabled", 0.0)
+							else:
+								_east_fist_mat.set_shader_parameter("cape_emblem_enabled", 0.0)
+							_east_fist_sprite.material_override = _east_fist_mat
+						else:
+							_east_fist_sprite.material_override = null
+						_east_fist_sprite.visible = true
+				return
 
 			if _is_harvesting and not _harvest_is_tree:
 				axe_scale *= 0.94
@@ -2606,31 +2830,33 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			var c_show_fg := true
 
 			if sdir == "up":
-				# Facing NORTH (back view): true 3D forward-North cleave straight into the tree trunk / rock ahead!
+				# Facing NORTH (back view): standing reach-up for tall fruit tree harvesting (unflipped crescent opens LEFT/INWARD toward tree!)
 				var cup: Vector2 = CAPED_CHOP_UP_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_UP_FIST_PX[f_idx]
 				fist_x = cup.x * px_m
 				fist_y = cup.y * px_m
 				tool_flip = false
 				use_3d_plane = true
-				yaw_deg = 142.0
+				yaw_deg = 24.0 if (_is_harvesting and _harvest_is_tree) else 142.0
 				chop_z = 0.012
 				c_fg_path = TEX_CHOP_UP_FG
 				c_fg_flip = false
 				c_show_fg = true
+				if _is_harvesting and _harvest_is_tree:
+					axe_scale *= 0.80
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-22.0, -14.0, u0)
+					swing_deg = lerpf(-18.0, -10.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(8.0, 28.0, eu1)
+					swing_deg = lerpf(4.0, 22.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-18.0, -56.0, snap)
+					swing_deg = lerpf(-14.0, -48.0, snap)
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-42.0, -22.0, u3)
+					swing_deg = lerpf(-38.0, -18.0, u3)
 			elif sdir == "down":
 				# Facing SOUTH (front view): crisp lower-handle grip + clean downward strike toward target in front of hero!
 				var cdn: Vector2 = CAPED_CHOP_DOWN_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_DOWN_FIST_PX[f_idx]
@@ -3286,33 +3512,46 @@ func _apply_frame() -> void:
 	if _cook_prop_sprite != null and not _is_cooking:
 		_cook_prop_sprite.visible = false
 
-	# Dedicated 8-Directional 2-Frame Hand-Drawn Archery Sheets + Live Equipped Custom Bow & Arrow Overlay!
-	# Uses the clean empty-bow sheets so ALL 8 custom hand-painted bows (stave-*.png), ALL 8 custom arrows,
-	# taut V-strings, and endgame prestige VFX render faithfully in hero's hands with ZERO generic filler swaps!
+	# Dedicated 8-Directional 2-Frame Hand-Drawn Bow-in-Hand Archery Sheets (both caped & non-caped, exact *_mask.png tier dye!):
 	if (_is_bow_aiming or _bow_release_t > 0.0) and _state != "Sit" and _preset_id == "hero-male-1":
 		var bspec := _get_bow_aim_pose_spec()
 		_last_bow_pose_key = "%s:%s" % [str(bspec["path"]), str(bspec["flip"])]
 		var bow_path := str(bspec["path"])
 		var used_baked_b := false
+		var is_baked_bow_in_hand := false
 		if not _equipped_cape_id.is_empty():
-			var cp_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
-			if _get_tex(cp_bow) != null:
-				bow_path = cp_bow
+			var cp_baked_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_caped_baked_")
+			if _get_tex(cp_baked_bow) != null:
+				bow_path = cp_baked_bow
 				used_baked_b = true
+				is_baked_bow_in_hand = true
+			else:
+				var cp_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
+				if _get_tex(cp_bow) != null:
+					bow_path = cp_bow
+					used_baked_b = true
+		else:
+			var base_baked_bow := bow_path.replace("wayfarer_m1_", "wayfarer_m1_baked_")
+			if _get_tex(base_baked_bow) != null:
+				bow_path = base_baked_bow
+				is_baked_bow_in_hand = true
 		var bow_tex := _get_tex(bow_path)
 		if bow_tex != null:
 			_sync_baked_tool_blade_dye(false)
-			_using_baked_bow_sheet = false
-			_active_baked_bow_path = ""
+			_using_2h_tool_sheet = false
+			_active_2h_sheet_key = ""
+			_active_2h_fg_path = ""
+			_using_baked_bow_sheet = is_baked_bow_in_hand
+			_active_baked_bow_path = bow_path if is_baked_bow_in_hand else ""
 			var bf_idx := 0 if _is_bow_aiming else 1
 			var bow_em_key := ""
 			if str(bspec["path"]) == TEX_BOW_UP:
-				bow_em_key = "bow_up"
+				bow_em_key = "baked_bow_up" if is_baked_bow_in_hand else "bow_up"
 			elif str(bspec["path"]) == TEX_BOW_UP_RIGHT:
-				bow_em_key = "bow_up_right"
+				bow_em_key = "baked_bow_up_right" if is_baked_bow_in_hand else "bow_up_right"
 			_sync_baked_cape_dye(used_baked_b, bow_em_key, bf_idx)
-			var bcw := BOW_CELL_W
-			var bch := BOW_CELL_H
+			var bcw := BOW_BAKED_CELL_W if is_baked_bow_in_hand else BOW_CELL_W
+			var bch := BOW_BAKED_CELL_H if is_baked_bow_in_hand else BOW_CELL_H
 			var tw_b := maxf(1.0, float(bow_tex.get_width()))
 			var th_b := maxf(1.0, float(bow_tex.get_height()))
 			_sprite.region_enabled = true
@@ -3324,7 +3563,10 @@ func _apply_frame() -> void:
 			if _outfit_mat != null:
 				_outfit_mat.set_shader_parameter("sprite_tex", bow_tex)
 				_outfit_mat.set_shader_parameter("uv_region", Vector4(float(bf_idx * bcw) / tw_b, 0.0, float(bcw) / tw_b, float(bch) / th_b))
-				_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
+				if is_baked_bow_in_hand:
+					_sync_baked_bow_tier_dye(bow_path)
+				else:
+					_outfit_mat.set_shader_parameter("rod_enabled", 0.0)
 			_apply_rod_style_uniforms()
 			_update_held_tool_pose(0.0)
 			_update_rod_prestige_vfx(0.0)
@@ -3334,32 +3576,56 @@ func _apply_frame() -> void:
 	_active_baked_bow_path = ""
 	_hide_bow_string_and_arrow()
 
-	# Dedicated 4-Directional Hand-Drawn Swing Sheets + Live Equipped Custom Tool Overlay (all 60 Axes, Pickaxes & Sickles)!
-	# Uses the clean empty-fist swing sheets + curled foreground finger overlays (*_fg.png) so the player ALWAYS swings
-	# their EXACT equipped hand-painted tool (with full shape, glow & prestige motes) and ZERO shader bleed onto cuffs/shirt!
+	# Dedicated 4-Directional Two-Handed / Kneeling Swing Sheets + Live Equipped Custom 512x512 Tool Overlay!
+	# Uses all 18 upgraded 2H body sheets (*_2h_*.png) + extracted gripping-hand/cape-occlusion layers (*_2h_*_fg.png)
+	# so EJ's 2-handed overhead/kneeling animations ALWAYS swing the player's EXACT custom tool with ZERO sleeve bleed!
 	if (_is_chopping or _is_harvesting or _is_mining or _is_petting or _state == "Chop") and _state != "Sit" and _preset_id == "hero-male-1":
 		var sdir_f := _get_swing_dir4()
+		var dir_tag := "up" if sdir_f == "up" else ("down" if sdir_f == "down" else "right")
+		var tool_tag := "sickle" if (_is_petting or _is_harvesting) else ("pick" if _is_mining else "axe")
 		var sheet_path := ""
 		var used_baked_c := false
-		if _is_petting or (_is_harvesting and not _harvest_is_tree):
-			sheet_path = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
-		else:
-			sheet_path = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
-		if not _equipped_cape_id.is_empty():
-			var cp_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
-			if _get_tex(cp_sh) != null:
-				sheet_path = cp_sh
-				used_baked_c = true
+		var is_2h_sheet := false
+		var key_2h := ""
+		var fg_2h := ""
+		# For tall fruit trees facing North ('up'), use the standing reach-up pose (with inward sickle!) rather than kneeling at roots
+		var use_standing_tree_north := (_is_harvesting and _harvest_is_tree and sdir_f == "up")
+		if not use_standing_tree_north and not _is_petting:
+			var var_pref := "caped_" if not _equipped_cape_id.is_empty() else ""
+			var cand_2h := "res://assets/sprites/hero_hd2d/wayfarer_m1_%s2h_%s_%s.png" % [var_pref, tool_tag, dir_tag]
+			var cand_key := "%s%s_%s" % [var_pref, tool_tag, dir_tag]
+			if _get_tex(cand_2h) != null and TOOL_2H_ANCHORS.has(cand_key):
+				sheet_path = cand_2h
+				used_baked_c = (not _equipped_cape_id.is_empty())
+				is_2h_sheet = true
+				key_2h = cand_key
+				fg_2h = "res://assets/sprites/hero_hd2d/wayfarer_m1_%s2h_%s_%s_fg.png" % [var_pref, tool_tag, dir_tag]
+		if sheet_path.is_empty():
+			if _is_petting or (_is_harvesting and not _harvest_is_tree):
+				sheet_path = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
+			else:
+				sheet_path = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
+			if not _equipped_cape_id.is_empty():
+				var cp_sh := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
+				if _get_tex(cp_sh) != null:
+					sheet_path = cp_sh
+					used_baked_c = true
 		var chop_tex := _get_tex(sheet_path)
 		if chop_tex != null:
 			var f_idx := clampi(_chop_frame_idx, 0, 3)
 			var chop_em_key := ""
 			if sdir_f == "up":
-				chop_em_key = "harvest_up" if (_is_petting or (_is_harvesting and not _harvest_is_tree)) else "chop_up"
+				if is_2h_sheet:
+					chop_em_key = "baked_%s_up" % tool_tag
+				else:
+					chop_em_key = "harvest_up" if (_is_petting or (_is_harvesting and not _harvest_is_tree)) else "chop_up"
+			_using_2h_tool_sheet = is_2h_sheet
+			_active_2h_sheet_key = key_2h if is_2h_sheet else ""
+			_active_2h_fg_path = fg_2h if is_2h_sheet else ""
 			_sync_baked_cape_dye(used_baked_c, chop_em_key, f_idx)
 			_sync_baked_tool_blade_dye(false)
-			var ccw := CHOP_CELL_W
-			var cch := CHOP_CELL_H
+			var ccw := BOW_BAKED_CELL_W if is_2h_sheet else CHOP_CELL_W
+			var cch := BOW_BAKED_CELL_H if is_2h_sheet else CHOP_CELL_H
 			var flip_c := (sdir_f == "left")
 			var tw_c := maxf(1.0, float(chop_tex.get_width()))
 			var th_c := maxf(1.0, float(chop_tex.get_height()))
@@ -3379,6 +3645,9 @@ func _apply_frame() -> void:
 			_update_skill_cape_pose(0.0, false)
 			return
 
+	_using_2h_tool_sheet = false
+	_active_2h_sheet_key = ""
+	_active_2h_fg_path = ""
 	_sync_baked_tool_blade_dye(false)
 	_sync_baked_cape_dye(false)
 
