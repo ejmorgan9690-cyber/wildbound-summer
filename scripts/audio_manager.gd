@@ -637,6 +637,51 @@ func _process(delta: float) -> void:
 		_bgm_end_fade_out = true
 		_bgm_xfade_t = 0.0
 
+const VILLAGE_TRACK_TITLES: Array[String] = [
+	"1. Morning Over Sunmeadow",
+	"2. Lanterns Along the Brook",
+	"3. Hearth & Cobblestone",
+	"4. Golden Hour Meadow",
+	"5. Breeze Through the Windmill",
+]
+
+func get_village_track_label() -> String:
+	var pl := _get_playlist_paths("village")
+	if pl.is_empty():
+		return "Original Village Theme"
+	var idx := clampi(int(_bgm_playlist_idx.get("village", 0)), 0, pl.size() - 1)
+	if idx < VILLAGE_TRACK_TITLES.size():
+		return VILLAGE_TRACK_TITLES[idx]
+	return "Track %d" % (idx + 1)
+
+func switch_village_track(step: int = 1) -> String:
+	var pl := _get_playlist_paths("village")
+	if pl.is_empty():
+		return get_village_track_label()
+	var idx := int(_bgm_playlist_idx.get("village", 0))
+	idx = posmod(idx + step, pl.size())
+	_bgm_playlist_idx["village"] = idx
+	if not music_enabled:
+		return get_village_track_label()
+	_current_track = "village"
+	_overworld_track_memory = "village"
+	var stream := _load_mp3_stream(pl[idx])
+	if stream == null:
+		return get_village_track_label()
+	var cur := _get_active_bgm_player()
+	_cancel_bgm_xfade()
+	if cur != null and cur.playing:
+		var nxt := _get_inactive_bgm_player()
+		nxt.stream = stream
+		nxt.play(0.0)
+		_bgm_active_idx = 1 - _bgm_active_idx
+		_start_equal_power_xfade(cur, nxt, 0.85)
+	elif cur != null:
+		cur.stream = stream
+		cur.volume_db = music_volume_db
+		cur.play(0.0)
+	return get_village_track_label()
+
 func play_music(track_name: String, fade_s: float = 0.0) -> void:
 	if track_name.is_empty():
 		stop_music()

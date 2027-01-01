@@ -2961,6 +2961,33 @@ func open_game_menu_modal() -> void:
 	)
 	_window_body.add_child(mus_btn)
 
+	# Quick 5-Track Sunmeadow Town Music Switcher (lets EJ audition all 5 cozy tracks live in town!)
+	var track_row := HBoxContainer.new()
+	track_row.add_theme_constant_override("separation", 6)
+	var prev_trk := _make_btn("◀", Color(0.22, 0.24, 0.34))
+	prev_trk.custom_minimum_size = Vector2(44, 38)
+	prev_trk.pressed.connect(func():
+		AudioManager.switch_village_track(-1)
+		open_game_menu_modal()
+	)
+	track_row.add_child(prev_trk)
+	var trk_lbl := _make_btn("Town Song: %s" % AudioManager.get_village_track_label(), Color(0.20, 0.26, 0.32))
+	trk_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trk_lbl.custom_minimum_size = Vector2(0, 38)
+	trk_lbl.pressed.connect(func():
+		AudioManager.switch_village_track(1)
+		open_game_menu_modal()
+	)
+	track_row.add_child(trk_lbl)
+	var next_trk := _make_btn("▶", Color(0.22, 0.24, 0.34))
+	next_trk.custom_minimum_size = Vector2(44, 38)
+	next_trk.pressed.connect(func():
+		AudioManager.switch_village_track(1)
+		open_game_menu_modal()
+	)
+	track_row.add_child(next_trk)
+	_window_body.add_child(track_row)
+
 	var sfx_btn := _make_btn("Sound Effects: %s" % ("ON" if AudioManager.sfx_enabled else "OFF"), Color(0.18, 0.36, 0.24) if AudioManager.sfx_enabled else Color(0.32, 0.18, 0.16))
 	sfx_btn.custom_minimum_size = Vector2(0, 42)
 	sfx_btn.pressed.connect(func():
