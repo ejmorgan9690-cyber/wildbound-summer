@@ -2961,26 +2961,28 @@ func open_game_menu_modal() -> void:
 	)
 	_window_body.add_child(mus_btn)
 
-	# Quick 5-Track Sunmeadow Town Music Switcher (lets EJ audition all 5 cozy tracks live in town!)
+	# Music Player Jukebox Launcher + Quick Prev/Next Controls!
 	var track_row := HBoxContainer.new()
 	track_row.add_theme_constant_override("separation", 6)
 	var prev_trk := _make_btn("◀", Color(0.22, 0.24, 0.34))
-	prev_trk.custom_minimum_size = Vector2(44, 38)
+	prev_trk.custom_minimum_size = Vector2(44, 42)
 	prev_trk.pressed.connect(func():
 		AudioManager.switch_village_track(-1)
 		open_game_menu_modal()
 	)
 	track_row.add_child(prev_trk)
-	var trk_lbl := _make_btn("Town Song: %s" % AudioManager.get_village_track_label(), Color(0.20, 0.26, 0.32))
+	var en_cnt := AudioManager.get_enabled_village_track_count()
+	var tot_cnt := AudioManager.get_village_track_count()
+	var trk_lbl := _make_btn("♫ Music Player (%d/%d) — %s" % [en_cnt, tot_cnt, AudioManager.get_village_track_label()], Color(0.20, 0.28, 0.36))
 	trk_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	trk_lbl.custom_minimum_size = Vector2(0, 38)
+	trk_lbl.custom_minimum_size = Vector2(0, 42)
 	trk_lbl.pressed.connect(func():
-		AudioManager.switch_village_track(1)
-		open_game_menu_modal()
+		AudioManager.confirm()
+		open_music_player_modal()
 	)
 	track_row.add_child(trk_lbl)
 	var next_trk := _make_btn("▶", Color(0.22, 0.24, 0.34))
-	next_trk.custom_minimum_size = Vector2(44, 38)
+	next_trk.custom_minimum_size = Vector2(44, 42)
 	next_trk.pressed.connect(func():
 		AudioManager.switch_village_track(1)
 		open_game_menu_modal()
@@ -3058,6 +3060,146 @@ func open_game_menu_modal() -> void:
 			show_toast("Teleported safely to the %s!" % str(res.get("waystone_name", "Waystone")))
 	)
 	_window_body.add_child(unstuck_btn)
+
+func open_music_player_modal() -> void:
+	_open_window("♫ Wildbound Music Player — Sunmeadow Village", "music")
+	var total := AudioManager.get_village_track_count()
+	var enabled_cnt := AudioManager.get_enabled_village_track_count()
+	var cur_idx := AudioManager.get_current_village_track_idx()
+
+	# Warm Now-Playing Header Banner
+	var np_panel := PanelContainer.new()
+	var np_sb := StyleBoxFlat.new()
+	np_sb.bg_color = Color(0.11, 0.14, 0.20, 0.96)
+	np_sb.border_color = Color(0.86, 0.68, 0.30, 0.85)
+	np_sb.set_border_width_all(2)
+	np_sb.set_corner_radius_all(8)
+	np_sb.content_margin_left = 12; np_sb.content_margin_right = 12
+	np_sb.content_margin_top = 8; np_sb.content_margin_bottom = 8
+	np_panel.add_theme_stylebox_override("panel", np_sb)
+	var np_vb := VBoxContainer.new()
+	np_vb.add_theme_constant_override("separation", 6)
+	np_panel.add_child(np_vb)
+
+	var np_lbl := Label.new()
+	var status_tag := "Now Playing" if (AudioManager.music_enabled and enabled_cnt > 0) else ("Music Paused" if not AudioManager.music_enabled else "All Tracks Muted")
+	np_lbl.text = "♪ %s:  %s   (%d/%d enabled in playlist)" % [status_tag, AudioManager.get_village_track_label(), enabled_cnt, total]
+	np_lbl.add_theme_font_size_override("font_size", 15)
+	np_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.56))
+	np_vb.add_child(np_lbl)
+
+	var hint := Label.new()
+	hint.text = "Click any song title to play it immediately. Click 'On / Muted' to toggle tracks in or out of your playlist (muted tracks gray out and are skipped)."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color(0.76, 0.78, 0.82))
+	np_vb.add_child(hint)
+
+	# Transport & Quick Filter Controls
+	var ctrl_row := HBoxContainer.new()
+	ctrl_row.add_theme_constant_override("separation", 6)
+	var btn_prev := _make_btn("◀ Prev", Color(0.20, 0.25, 0.34))
+	btn_prev.custom_minimum_size = Vector2(76, 34)
+	btn_prev.pressed.connect(func():
+		AudioManager.switch_village_track(-1)
+		open_music_player_modal()
+	)
+	ctrl_row.add_child(btn_prev)
+
+	var btn_next := _make_btn("Next ▶", Color(0.20, 0.25, 0.34))
+	btn_next.custom_minimum_size = Vector2(76, 34)
+	btn_next.pressed.connect(func():
+		AudioManager.switch_village_track(1)
+		open_music_player_modal()
+	)
+	ctrl_row.add_child(btn_next)
+
+	var shuf_on := AudioManager.village_music_shuffle
+	var btn_shuf := _make_btn("Order: %s" % ("Shuffle" if shuf_on else "Sequential"), Color(0.22, 0.34, 0.26) if shuf_on else Color(0.22, 0.24, 0.30))
+	btn_shuf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_shuf.custom_minimum_size = Vector2(0, 34)
+	btn_shuf.pressed.connect(func():
+		AudioManager.toggle_village_shuffle()
+		AudioManager.blip()
+		open_music_player_modal()
+	)
+	ctrl_row.add_child(btn_shuf)
+
+	var btn_all := _make_btn("Enable All", Color(0.18, 0.34, 0.24))
+	btn_all.custom_minimum_size = Vector2(96, 34)
+	btn_all.pressed.connect(func():
+		AudioManager.set_all_village_tracks_enabled(true, false)
+		AudioManager.confirm()
+		open_music_player_modal()
+	)
+	ctrl_row.add_child(btn_all)
+
+	var btn_only := _make_btn("Mute All Others", Color(0.34, 0.22, 0.18))
+	btn_only.custom_minimum_size = Vector2(126, 34)
+	btn_only.pressed.connect(func():
+		AudioManager.set_all_village_tracks_enabled(false, true)
+		AudioManager.blip()
+		open_music_player_modal()
+	)
+	ctrl_row.add_child(btn_only)
+	np_vb.add_child(ctrl_row)
+	_window_body.add_child(np_panel)
+
+	# Scrollable 20-Track Playlist (RuneScape-inspired jukebox with individual Play & On/Muted gray-out!)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 360)
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var list_vb := VBoxContainer.new()
+	list_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_vb.add_theme_constant_override("separation", 5)
+	sc.add_child(list_vb)
+
+	for i in range(total):
+		var t_idx := i
+		var is_en := AudioManager.is_village_track_enabled(t_idx)
+		var is_cur := (t_idx == cur_idx and AudioManager.music_enabled)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+
+		var prefix := "♪  " if is_cur else ("▶  " if is_en else "✕  ")
+		var play_bg := Color(0.34, 0.26, 0.12) if is_cur else (Color(0.16, 0.21, 0.26) if is_en else Color(0.12, 0.12, 0.14))
+		var play_bdr := Color(0.96, 0.78, 0.34) if is_cur else (Color(0.42, 0.48, 0.54) if is_en else Color(0.24, 0.24, 0.27))
+		var play_btn := _make_btn("%s%02d. %s" % [prefix, t_idx + 1, AudioManager.get_village_track_title(t_idx)], play_bg, play_bdr)
+		play_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		play_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		play_btn.custom_minimum_size = Vector2(0, 36)
+		if is_cur:
+			play_btn.add_theme_color_override("font_color", Color(1.0, 0.94, 0.64))
+		elif not is_en:
+			play_btn.add_theme_color_override("font_color", Color(0.46, 0.47, 0.50))
+			play_btn.add_theme_color_override("font_hover_color", Color(0.68, 0.70, 0.74))
+		play_btn.pressed.connect(func():
+			AudioManager.play_village_track_by_index(t_idx)
+			open_music_player_modal()
+		)
+		row.add_child(play_btn)
+
+		var tog_btn := _make_btn("✓ On" if is_en else "Muted", Color(0.16, 0.34, 0.22) if is_en else Color(0.18, 0.18, 0.20), Color(0.42, 0.76, 0.50) if is_en else Color(0.32, 0.32, 0.36))
+		tog_btn.custom_minimum_size = Vector2(82, 36)
+		if not is_en:
+			tog_btn.add_theme_color_override("font_color", Color(0.54, 0.55, 0.58))
+		tog_btn.pressed.connect(func():
+			AudioManager.toggle_village_track_enabled(t_idx)
+			AudioManager.blip()
+			open_music_player_modal()
+		)
+		row.add_child(tog_btn)
+		list_vb.add_child(row)
+
+	_window_body.add_child(sc)
+
+	var back_btn := _make_btn("← Back to Menu", Color(0.22, 0.20, 0.18))
+	back_btn.custom_minimum_size = Vector2(0, 38)
+	back_btn.pressed.connect(func():
+		AudioManager.blip()
+		open_game_menu_modal()
+	)
+	_window_body.add_child(back_btn)
 
 func _close_wildkin_picker() -> void:
 	if _wildkin_picker_layer != null and is_instance_valid(_wildkin_picker_layer):

@@ -420,7 +420,75 @@ func _update_merchant_overhead_tags() -> void:
 				ls.outline_modulate = Color(0.08, 0.05, 0.02, alpha * 0.95)
 
 func _build_zone_pathfinder() -> void:
+	_tighten_all_building_colliders()
 	pathfinder.build_from_scene(self)
+
+func _tighten_all_building_colliders() -> void:
+	# Prevent players from EVER clipping underneath side/corner walls of houses or buildings!
+	# Expands undersized building BoxShape3Ds to match each sprite's actual painted stone foundation width
+	# while mathematically preserving full clearance around every front door exit_xz apron.
+	var door_exits: Array[Vector2] = []
+	for d in GameState.BUILDING_DOORS:
+		if d.has("exit_xz"):
+			door_exits.append(d["exit_xz"])
+	for container_name: String in ["Buildings", "Farmlands", "VillageProps"]:
+		var grp := get_node_or_null(container_name)
+		if grp == null:
+			continue
+		for child in grp.get_children():
+			if not (child is Node3D):
+				continue
+			var cn := child.name.to_lower()
+			var is_bldg := (container_name == "Buildings") or (cn in ["carpentertimbershed", "chickencoop", "r2garrickcabin", "r2northwoodlandshack", "r2southwoodlandshack"])
+			if not is_bldg:
+				continue
+			var sp := child.get_node_or_null("Sprite") as Sprite3D
+			var sb := child.get_node_or_null("Collider") as StaticBody3D
+			if sp == null or sp.texture == null or sb == null:
+				continue
+			var cs: CollisionShape3D = null
+			for sc in sb.get_children():
+				if sc is CollisionShape3D and (sc as CollisionShape3D).shape is BoxShape3D:
+					cs = sc as CollisionShape3D
+					break
+			if cs == null:
+				continue
+			var bs := (cs.shape as BoxShape3D).duplicate() as BoxShape3D
+			cs.shape = bs
+			var world_w := float(sp.texture.get_width()) * sp.pixel_size * absf(sp.scale.x)
+			if world_w < 2.5:
+				continue
+			# Target width covers 85% of painted building width (matching actual stone foundation walls left-to-right!)
+			var cur_w := bs.size.x
+			var cur_d := bs.size.z
+			var target_w := maxf(cur_w, world_w * 0.85)
+			var target_d := maxf(cur_d, 4.15)
+			var h_pos := (child as Node3D).global_position
+			var sb_off := sb.position
+			var half_w := target_w * 0.5
+			var half_d := target_d * 0.5
+			var z_min := sb_off.z - half_d
+			var z_max := sb_off.z + half_d
+			var x_min := sb_off.x - half_w
+			var x_max := sb_off.x + half_w
+			# Guarantee at least 0.92m open walkable clearance around EVERY building doorstep exit_xz!
+			for ex in door_exits:
+				var rel := Vector2(ex.x - h_pos.x, ex.y - h_pos.z)
+				if absf(rel.x) <= half_w + 1.15 and absf(rel.y) <= half_d + 1.65:
+					# If doorstep is primarily South of building center, trim front z_max cleanly behind doorstep
+					if rel.y > 0.35 and rel.y >= absf(rel.x) * 0.45:
+						z_max = minf(z_max, rel.y - 0.92)
+					elif rel.x > 0.5:
+						x_max = minf(x_max, rel.x - 0.92)
+					elif rel.x < -0.5:
+						x_min = maxf(x_min, rel.x + 0.92)
+			# Ensure collider front stays at least slightly in front of sprite plane (z >= +0.42) so hero NEVER slips behind sprite z=0 into front walls!
+			if z_max < 0.42 and (z_max > -0.6):
+				z_max = maxf(z_max, 0.38)
+			var final_w := maxf(cur_w, x_max - x_min)
+			var final_d := maxf(cur_d * 0.90, z_max - z_min)
+			bs.size = Vector3(final_w, bs.size.y, final_d)
+			sb.position = Vector3((x_min + x_max) * 0.5, sb_off.y, (z_min + z_max) * 0.5)
 
 func _populate_zone_content() -> void:
 	_upgrade_world_prop_grounding_and_cleanup()
@@ -3004,6 +3072,7 @@ func _ready() -> void:
 
 	# Build procedural terrain / water / landmarks first for surrounding route scenes!
 	_build_zone_geometry()
+	_tighten_all_building_colliders()
 
 	# Spawn HUD
 	hud = HudScript.new()
@@ -3324,7 +3393,7 @@ func _cache_occluders_and_lamps() -> void:
 			if sp and sp.texture:
 				var w_world := float(sp.texture.get_width()) * sp.pixel_size
 				var h_world := float(sp.texture.get_height()) * sp.pixel_size
-				_register_occluder(child as Node3D, sp, w_world * 0.44, h_world * 0.85, 2.20, 0.58)
+				_register_occluder(child as Node3D, sp, w_world * 0.46, h_world * 0.88, 0.75, 0.58)
 	var farms := get_node_or_null("Farmlands")
 	if farms:
 		for fname in ["CarpenterTimberShed", "ChickenCoop"]:

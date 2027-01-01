@@ -33,6 +33,8 @@ var _bgm_fade_in_t: float = 0.0
 var _bgm_fade_in_dur: float = 1.2
 var _bgm_playlist_idx: Dictionary = {} # track_name -> current index in multi-track playlist
 var _footstep_var_idx: int = 0
+var disabled_village_tracks: Dictionary = {} # filename -> true when muted/grayed-out by player
+var village_music_shuffle: bool = false
 const BGM_END_FADE_OUT_S := 2.6
 const BGM_END_BREATH_S := 1.8
 const BGM_NEXT_FADE_IN_S := 2.0
@@ -94,11 +96,25 @@ func _load_audio_settings() -> void:
 	if cfg.load(AUDIO_CFG_PATH) == OK:
 		music_enabled = bool(cfg.get_value("audio", "music_enabled", true))
 		sfx_enabled = bool(cfg.get_value("audio", "sfx_enabled", true))
+		village_music_shuffle = bool(cfg.get_value("audio", "village_music_shuffle", false))
+		disabled_village_tracks.clear()
+		var raw_dis: Variant = cfg.get_value("audio", "disabled_village_tracks", [])
+		if raw_dis is Array:
+			for fn in (raw_dis as Array):
+				var s := str(fn)
+				if not s.is_empty():
+					disabled_village_tracks[s] = true
 
 func _save_audio_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "music_enabled", music_enabled)
 	cfg.set_value("audio", "sfx_enabled", sfx_enabled)
+	cfg.set_value("audio", "village_music_shuffle", village_music_shuffle)
+	var dis_arr: Array[String] = []
+	for k in disabled_village_tracks.keys():
+		if bool(disabled_village_tracks[k]):
+			dis_arr.append(str(k))
+	cfg.set_value("audio", "disabled_village_tracks", dis_arr)
 	cfg.save(AUDIO_CFG_PATH)
 
 func _ready() -> void:
@@ -542,11 +558,39 @@ func _load_mp3_stream(mp3_path: String) -> AudioStream:
 		_bgm_cache[mp3_path] = loaded
 	return loaded
 
+func _get_enabled_village_indices(pl: Array[String]) -> Array[int]:
+	var out: Array[int] = []
+	for i in range(pl.size()):
+		var fn := pl[i].get_file()
+		if not bool(disabled_village_tracks.get(fn, false)):
+			out.append(i)
+	return out
+
 func _get_bgm_stream(track_name: String, advance_playlist: bool = false) -> AudioStream:
 	var pl := _get_playlist_paths(track_name)
 	if not pl.is_empty():
 		var idx := int(_bgm_playlist_idx.get(track_name, 0))
-		if advance_playlist:
+		if track_name == "village":
+			var enabled_idxs := _get_enabled_village_indices(pl)
+			if enabled_idxs.is_empty():
+				return null
+			if advance_playlist:
+				if village_music_shuffle and enabled_idxs.size() > 1:
+					var pick_pool: Array[int] = []
+					for ei in enabled_idxs:
+						if ei != idx:
+							pick_pool.append(ei)
+					idx = pick_pool[randi() % pick_pool.size()]
+				else:
+					var found_next := enabled_idxs[0]
+					for ei in enabled_idxs:
+						if ei > idx:
+							found_next = ei
+							break
+					idx = found_next
+			elif not enabled_idxs.has(idx):
+				idx = enabled_idxs[0]
+		elif advance_playlist:
 			idx = (idx + 1) % pl.size()
 		_bgm_playlist_idx[track_name] = idx
 		var s := _load_mp3_stream(pl[idx])
@@ -653,46 +697,67 @@ func _process(delta: float) -> void:
 		_bgm_xfade_t = 0.0
 
 const VILLAGE_TRACK_TITLES: Array[String] = [
-	"1. Green Hills of the Shire (New)",
-	"2. The Golden Lantern Inn (New)",
-	"3. Old Stone Bridge at Dawn (New)",
-	"4. Harvest Dance on the Green (New)",
-	"5. Pipeweed & Starlight (New)",
-	"6. Tales by the Hearth (New)",
-	"7. Misty Brook & Meadow (New)",
-	"8. Homeward to Solara (New)",
-	"9. Ballad of the Sunlit Spire",
-	"10. Meadhall Hearthfire",
-	"11. Wanderer's Lullaby",
-	"12. Cloverfield Faire",
-	"13. Echoes of Old Solara",
-	"14. Road Through the Heather",
-	"15. Fireside Lute & Whistle",
-	"16. The Wayfarer's Mug",
-	"17. Dusk at the Village Inn",
-	"18. Lanterns Along the Brook",
-	"19. Hearth & Cobblestone",
-	"20. Breeze Through the Windmill",
+	"Green Hills of the Shire",
+	"The Golden Lantern Inn",
+	"Old Stone Bridge at Dawn",
+	"Harvest Dance on the Green",
+	"Pipeweed & Starlight",
+	"Tales by the Hearth",
+	"Misty Brook & Meadow",
+	"Homeward to Solara",
+	"Ballad of the Sunlit Spire",
+	"Meadhall Hearthfire",
+	"Wanderer's Lullaby",
+	"Cloverfield Faire",
+	"Echoes of Old Solara",
+	"Road Through the Heather",
+	"Fireside Lute & Whistle",
+	"The Wayfarer's Mug",
+	"Dusk at the Village Inn",
+	"Lanterns Along the Brook",
+	"Hearth & Cobblestone",
+	"Breeze Through the Windmill",
 ]
+
+func get_village_track_count() -> int:
+	return _get_playlist_paths("village").size()
+
+func get_village_track_title(idx: int) -> String:
+	if idx >= 0 and idx < VILLAGE_TRACK_TITLES.size():
+		return VILLAGE_TRACK_TITLES[idx]
+	return "Track %d" % (idx + 1)
+
+func get_current_village_track_idx() -> int:
+	var pl := _get_playlist_paths("village")
+	if pl.is_empty():
+		return 0
+	return clampi(int(_bgm_playlist_idx.get("village", 0)), 0, pl.size() - 1)
+
+func is_village_track_enabled(idx: int) -> bool:
+	var pl := _get_playlist_paths("village")
+	if idx < 0 or idx >= pl.size():
+		return false
+	return not bool(disabled_village_tracks.get(pl[idx].get_file(), false))
+
+func get_enabled_village_track_count() -> int:
+	return _get_enabled_village_indices(_get_playlist_paths("village")).size()
 
 func get_village_track_label() -> String:
 	var pl := _get_playlist_paths("village")
 	if pl.is_empty():
 		return "Original Village Theme"
-	var idx := clampi(int(_bgm_playlist_idx.get("village", 0)), 0, pl.size() - 1)
-	if idx < VILLAGE_TRACK_TITLES.size():
-		return VILLAGE_TRACK_TITLES[idx]
-	return "Track %d" % (idx + 1)
+	var idx := get_current_village_track_idx()
+	return "%d. %s" % [idx + 1, get_village_track_title(idx)]
 
-func switch_village_track(step: int = 1) -> String:
+func play_village_track_by_index(idx: int) -> String:
 	var pl := _get_playlist_paths("village")
 	if pl.is_empty():
 		return get_village_track_label()
-	var idx := int(_bgm_playlist_idx.get("village", 0))
-	idx = posmod(idx + step, pl.size())
+	idx = posmod(idx, pl.size())
 	_bgm_playlist_idx["village"] = idx
 	if not music_enabled:
-		return get_village_track_label()
+		music_enabled = true
+		_save_audio_settings()
 	_current_track = "village"
 	_overworld_track_memory = "village"
 	var stream := _load_mp3_stream(pl[idx])
@@ -711,6 +776,82 @@ func switch_village_track(step: int = 1) -> String:
 		_bgm_fade_in_dur = 0.85
 		_bgm_fade_in_t = 0.85
 	return get_village_track_label()
+
+func toggle_village_track_enabled(idx: int) -> bool:
+	var pl := _get_playlist_paths("village")
+	if idx < 0 or idx >= pl.size():
+		return false
+	var fn := pl[idx].get_file()
+	var was_disabled := bool(disabled_village_tracks.get(fn, false))
+	if was_disabled:
+		disabled_village_tracks.erase(fn)
+	else:
+		disabled_village_tracks[fn] = true
+	_save_audio_settings()
+	var now_enabled := was_disabled
+	# If player just muted the song currently playing in town, smoothly move to next enabled track (or stop if all muted)
+	if not now_enabled and _current_track == "village" and get_current_village_track_idx() == idx:
+		var enabled_idxs := _get_enabled_village_indices(pl)
+		if enabled_idxs.is_empty():
+			var cur := _get_active_bgm_player()
+			var other := _get_inactive_bgm_player()
+			_cancel_bgm_xfade()
+			if cur != null: cur.stop()
+			if other != null: other.stop()
+		else:
+			var next_i := enabled_idxs[0]
+			for ei in enabled_idxs:
+				if ei > idx:
+					next_i = ei
+					break
+			play_village_track_by_index(next_i)
+	elif now_enabled and _current_track == "village" and music_enabled:
+		var cur_p := _get_active_bgm_player()
+		if cur_p != null and not cur_p.playing:
+			play_village_track_by_index(idx)
+	return now_enabled
+
+func set_all_village_tracks_enabled(enabled: bool, keep_current: bool = false) -> void:
+	var pl := _get_playlist_paths("village")
+	var cur_idx := get_current_village_track_idx()
+	disabled_village_tracks.clear()
+	if not enabled:
+		for i in range(pl.size()):
+			if keep_current and i == cur_idx:
+				continue
+			disabled_village_tracks[pl[i].get_file()] = true
+	_save_audio_settings()
+	if not enabled and not keep_current and _current_track == "village":
+		var cur := _get_active_bgm_player()
+		var other := _get_inactive_bgm_player()
+		_cancel_bgm_xfade()
+		if cur != null: cur.stop()
+		if other != null: other.stop()
+	elif enabled and _current_track == "village" and music_enabled:
+		var cur_p := _get_active_bgm_player()
+		if cur_p != null and not cur_p.playing:
+			play_village_track_by_index(cur_idx)
+
+func toggle_village_shuffle() -> bool:
+	village_music_shuffle = not village_music_shuffle
+	_save_audio_settings()
+	return village_music_shuffle
+
+func switch_village_track(step: int = 1) -> String:
+	var pl := _get_playlist_paths("village")
+	if pl.is_empty():
+		return get_village_track_label()
+	var enabled_idxs := _get_enabled_village_indices(pl)
+	var idx := get_current_village_track_idx()
+	if not enabled_idxs.is_empty():
+		var pos := enabled_idxs.find(idx)
+		if pos == -1:
+			idx = enabled_idxs[0]
+		else:
+			idx = enabled_idxs[posmod(pos + step, enabled_idxs.size())]
+	else:
+		idx = posmod(idx + step, pl.size())
+	return play_village_track_by_index(idx)
 
 func play_music(track_name: String, fade_s: float = 0.0) -> void:
 	if track_name.is_empty():
