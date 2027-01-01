@@ -33,11 +33,17 @@ var _bgm_fade_in_t: float = 0.0
 var _bgm_fade_in_dur: float = 1.2
 var _bgm_playlist_idx: Dictionary = {} # track_name -> current index in multi-track playlist
 var _footstep_var_idx: int = 0
-const BGM_END_FADE_OUT_S := 1.8
-const BGM_END_BREATH_S := 1.15
-const BGM_NEXT_FADE_IN_S := 1.35
+const BGM_END_FADE_OUT_S := 2.6
+const BGM_END_BREATH_S := 1.8
+const BGM_NEXT_FADE_IN_S := 2.0
 const BGM_PLAYLIST_PATHS: Dictionary = {
 	"village": [
+		"res://assets/audio/music/bgm-village-bard-4.mp3",
+		"res://assets/audio/music/bgm-village-bard-5.mp3",
+		"res://assets/audio/music/bgm-village-bard-6.mp3",
+		"res://assets/audio/music/bgm-village-bard-7.mp3",
+		"res://assets/audio/music/bgm-village-bard-8.mp3",
+		"res://assets/audio/music/bgm-village-bard-9.mp3",
 		"res://assets/audio/music/bgm-village-bard-1.mp3",
 		"res://assets/audio/music/bgm-village-bard-2.mp3",
 		"res://assets/audio/music/bgm-village-bard-3.mp3",
@@ -47,7 +53,7 @@ const BGM_PLAYLIST_PATHS: Dictionary = {
 	],
 }
 const BGM_MP3_PATHS: Dictionary = {
-	"village": "res://assets/audio/music/bgm-village.mp3",
+	"village": "res://assets/audio/music/bgm-village-bard-1.mp3",
 	"route": "res://assets/audio/music/bgm-route.mp3",
 	"mystic": "res://assets/audio/music/bgm-mystic.mp3",
 	"hearth_cabin": "res://assets/audio/music/bgm-hearth-cabin.mp3",
@@ -639,12 +645,18 @@ func _process(delta: float) -> void:
 		_bgm_xfade_t = 0.0
 
 const VILLAGE_TRACK_TITLES: Array[String] = [
-	"1. Fireside Lute & Whistle (Bard)",
-	"2. The Wayfarer's Mug (Bard)",
-	"3. Dusk at the Village Inn (Bard)",
-	"4. Lanterns Along the Brook",
-	"5. Hearth & Cobblestone",
-	"6. Breeze Through the Windmill",
+	"1. Ballad of the Sunlit Spire (New)",
+	"2. Meadhall Hearthfire (New)",
+	"3. Wanderer's Lullaby (New)",
+	"4. Cloverfield Faire (New)",
+	"5. Echoes of Old Solara (New)",
+	"6. Road Through the Heather (New)",
+	"7. Fireside Lute & Whistle",
+	"8. The Wayfarer's Mug",
+	"9. Dusk at the Village Inn",
+	"10. Lanterns Along the Brook",
+	"11. Hearth & Cobblestone",
+	"12. Breeze Through the Windmill",
 ]
 
 func get_village_track_label() -> String:
@@ -671,17 +683,17 @@ func switch_village_track(step: int = 1) -> String:
 	if stream == null:
 		return get_village_track_label()
 	var cur := _get_active_bgm_player()
+	var other := _get_inactive_bgm_player()
 	_cancel_bgm_xfade()
-	if cur != null and cur.playing:
-		var nxt := _get_inactive_bgm_player()
-		nxt.stream = stream
-		nxt.play(0.0)
-		_bgm_active_idx = 1 - _bgm_active_idx
-		_start_equal_power_xfade(cur, nxt, 0.85)
-	elif cur != null:
+	if other != null:
+		other.stop()
+	if cur != null:
+		cur.stop()
 		cur.stream = stream
-		cur.volume_db = music_volume_db
+		cur.volume_db = -54.0
 		cur.play(0.0)
+		_bgm_fade_in_dur = 0.85
+		_bgm_fade_in_t = 0.85
 	return get_village_track_label()
 
 func play_music(track_name: String, fade_s: float = 0.0) -> void:
