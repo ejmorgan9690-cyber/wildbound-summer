@@ -435,6 +435,8 @@ func _build_r3_sw_river() -> void:
 # 2. PATHFINDER & ZONE CONTENT POPULATION
 # ==============================================================================
 func _build_zone_pathfinder() -> void:
+	_tighten_all_building_colliders()
+	_tighten_all_large_prop_colliders()
 	if player != null:
 		player.world_bounds_min = Vector2(-42.5, -42.5)
 		player.world_bounds_max = Vector2(40.5, 42.5)
@@ -762,8 +764,10 @@ func _spawn_r3_forester_npc() -> void:
 	var torin_xz := Vector2(10.2, 6.8)
 	var torin_fire_xz := Vector2(12.0, 7.5)
 	_spawn_campfire_instance("r3_torin_campfire", torin_fire_xz, "oak_logs", true)
+	var r3_props := get_node_or_null("VillageProps")
+	var tent_parent: Node3D = r3_props if r3_props != null else npc_root
 	var torin_tent_xz := Vector2(7.8, 3.6)
-	var torin_tent_h := _spawn_r3_prop_sprite(npc_root, "R3_TorinCampTent", "res://assets/sprites/prop-camp-tent-a.png", torin_tent_xz, 3.35, false, 1.38, -0.08)
+	var torin_tent_h := _spawn_r3_prop_sprite(tent_parent, "R3_TorinCampTent", "res://assets/sprites/prop-camp-tent-a.png", torin_tent_xz, 3.35, false, 1.38, -0.08)
 	if torin_tent_h != null:
 		var t_ao := MeshInstance3D.new()
 		var t_pm := PlaneMesh.new()
@@ -780,7 +784,7 @@ func _spawn_r3_forester_npc() -> void:
 		t_ao.position = Vector3(0.0, 0.025, 0.12)
 		t_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		torin_tent_h.add_child(t_ao)
-	_spawn_r3_prop_sprite(npc_root, "R3_TorinFirewoodRick", "res://assets/sprites/prop-woodpile.png", Vector2(10.5, 4.0), 1.38, true, 0.65, -0.08)
+	_spawn_r3_prop_sprite(tent_parent, "R3_TorinFirewoodRick", "res://assets/sprites/prop-woodpile.png", Vector2(10.5, 4.0), 1.38, true, 0.65, -0.08)
 	var torin_nd := {
 		"id": "emberkeeper_torin",
 		"name": "Emberkeeper Torin",

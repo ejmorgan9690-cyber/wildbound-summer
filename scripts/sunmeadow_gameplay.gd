@@ -421,6 +421,7 @@ func _update_merchant_overhead_tags() -> void:
 
 func _build_zone_pathfinder() -> void:
 	_tighten_all_building_colliders()
+	_tighten_all_large_prop_colliders()
 	pathfinder.build_from_scene(self)
 
 func _tighten_all_building_colliders() -> void:
@@ -489,6 +490,84 @@ func _tighten_all_building_colliders() -> void:
 			var final_d := maxf(cur_d * 0.90, z_max - z_min)
 			bs.size = Vector3(final_w, bs.size.y, final_d)
 			sb.position = Vector3((x_min + x_max) * 0.5, sb_off.y, (z_min + z_max) * 0.5)
+
+func _tighten_all_large_prop_colliders() -> void:
+	# Prevent the player or companion Wildkin from EVER clipping underneath tents, woodpiles, market stalls,
+	# wagons, carts, shrines, wells, or large boulders/outcrops across ALL maps!
+	# Upgrades undersized circular colliders into exact ground-footprint BoxShape3Ds whose front edge sits cleanly
+	# ahead of the -18 deg tilted 2.5D sprite plane (zero "hovering tent" clipping!), while keeping NPC talk spots open.
+	var npc_spots: Array[Vector2] = []
+	if player != null and "interactables" in player:
+		for inter_v in player.interactables:
+			var inter: Dictionary = inter_v
+			if str(inter.get("kind", "")) == "npc" and inter.has("pos_xz"):
+				npc_spots.append(inter["pos_xz"])
+	var prop_keywords := ["tent", "woodpile", "firewood", "stall", "wagon", "cart", "drying", "fishrack", "shrine", "well", "outcrop", "boulder", "gazebo", "coop", "shed", "rack", "crate"]
+	for container_name: String in ["VillageProps", "NPCs", "Farmlands"]:
+		var grp := get_node_or_null(container_name)
+		if grp == null:
+			continue
+		for child in grp.get_children():
+			if not (child is Node3D):
+				continue
+			var cn := child.name.to_lower()
+			var tpath := str(child.get_meta("prop_tex_path")).to_lower() if child.has_meta("prop_tex_path") else ""
+			if "tree" in cn or "gate" in cn or "bridge" in cn or "fence" in cn or "campfire" in cn or "mining" in cn or "harvest" in cn or "hollow_log" in cn:
+				continue
+			var matched := false
+			for kw in prop_keywords:
+				if kw in cn or kw in tpath:
+					matched = true
+					break
+			if not matched:
+				continue
+			var sp: Sprite3D = child.get_node_or_null("Sprite") as Sprite3D
+			if sp == null:
+				for ch in child.get_children():
+					if ch is Sprite3D:
+						sp = ch as Sprite3D
+						break
+			if sp == null or sp.texture == null:
+				continue
+			var sb: StaticBody3D = null
+			for ch in child.get_children():
+				if ch is StaticBody3D:
+					sb = ch as StaticBody3D
+					break
+			if sb == null:
+				continue
+			var world_w := float(sp.texture.get_width()) * sp.pixel_size * absf(sp.scale.x)
+			if world_w < 1.30:
+				continue
+			var is_tent := ("tent" in cn or "tent" in tpath)
+			var is_wood := ("woodpile" in cn or "firewood" in cn or "woodpile" in tpath)
+			var target_w := world_w * (0.86 if is_tent else (0.84 if is_wood else 0.80))
+			var target_d := clampf(world_w * (0.54 if is_tent else 0.46), 1.05, 2.45 if is_tent else 1.85)
+			var h_pos := (child as Node3D).global_position
+			var x_min := -target_w * 0.5
+			var x_max := target_w * 0.5
+			var z_min := -target_d * 0.42
+			var z_max := target_d * 0.58 # Front edge sits cleanly ahead of sprite z=0 so legs never clip underneath!
+			# Preserve clean talking clearance around nearby seated/standing NPCs (e.g., Torin beside his tent!)
+			for np in npc_spots:
+				var rel := Vector2(np.x - h_pos.x, np.y - h_pos.z)
+				if absf(rel.x) <= target_w * 0.5 + 0.95 and absf(rel.y) <= target_d * 0.65 + 0.95:
+					if rel.y > 0.35 and rel.y >= absf(rel.x) * 0.45:
+						z_max = minf(z_max, maxf(0.32, rel.y - 0.85))
+			var final_w := maxf(1.0, x_max - x_min)
+			var final_d := maxf(0.95, z_max - z_min)
+			var cs: CollisionShape3D = null
+			for sc in sb.get_children():
+				if sc is CollisionShape3D:
+					cs = sc as CollisionShape3D
+					break
+			if cs == null:
+				continue
+			var new_box := BoxShape3D.new()
+			new_box.size = Vector3(final_w, 2.6, final_d)
+			cs.shape = new_box
+			cs.position = Vector3(0.0, 1.3, 0.0)
+			sb.position = Vector3((x_min + x_max) * 0.5, 0.0, (z_min + z_max) * 0.5)
 
 func _populate_zone_content() -> void:
 	_upgrade_world_prop_grounding_and_cleanup()

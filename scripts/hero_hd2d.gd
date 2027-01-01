@@ -529,10 +529,10 @@ const BAKED_CAPE_EMBLEM_LAYOUT := {
 		[0.464, 0.525, 0.078, 0.110, -0.06, 1.409],
 	],
 	"harvest_up": [
-		[0.466, 0.612, 0.073, 0.100, -0.19, 1.409],
-		[0.448, 0.620, 0.073, 0.100, -0.25, 1.409],
-		[0.452, 0.608, 0.073, 0.100, -0.21, 1.409],
-		[0.470, 0.605, 0.073, 0.100, -0.22, 1.409],
+		[0.464, 0.652, 0.072, 0.098, -0.06, 1.409],
+		[0.464, 0.660, 0.072, 0.098, -0.06, 1.409],
+		[0.464, 0.664, 0.072, 0.098, -0.06, 1.409],
+		[0.464, 0.652, 0.072, 0.098, -0.06, 1.409],
 	],
 	"bow_up": [
 		[0.485, 0.472, 0.078, 0.110, -0.03, 1.409],
@@ -3026,32 +3026,33 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					var is_low_h := not _harvest_is_tree
 					axe_scale *= 0.96
 					if sdir == "up":
-						# Facing NORTH (back view): right arm reaches around right side of bush/tree and slices INWARD with sharp concave hook!
-						var h_up_sh := [Vector2(30.0, 224.0), Vector2(36.0, 214.0), Vector2(36.0, 214.0), Vector2(30.0, 224.0)] if is_low_h else [Vector2(24.0, 284.0), Vector2(28.0, 288.0), Vector2(30.0, 290.0), Vector2(26.0, 286.0)]
+						# Facing NORTH (pure straight-North kneeling/standing back view):
+						# Yaws swing plane +66 deg around Y so the sickle reaches STRAIGHT FORWARD into -Z directly into the mushroom/berry patch
+						# right ahead of him (staying strictly BEHIND his head/body at arm_z = -0.095, NEVER reaching off East into empty grass!).
+						var h_up_sh := [Vector2(20.0, 224.0), Vector2(20.0, 220.0), Vector2(20.0, 218.0), Vector2(20.0, 224.0)] if is_low_h else [Vector2(24.0, 282.0), Vector2(24.0, 284.0), Vector2(24.0, 284.0), Vector2(24.0, 282.0)]
 						sh_px = h_up_sh[f_idx]
-						arm_z = -0.055
-						tool_z_rel = 0.010
+						plane_yaw_deg = 66.0
+						pivot_scale_x = 0.94
+						arm_z = -0.095
+						tool_z_rel = 0.012
 						show_fg_fingers = true
-						tool_flip_h = false
-						custom_base_perp = +22.0 # Crescent arches out-right, sharp inner concave hook opens LEFT directly into the bush ahead!
-						var base_y_a := -18.0 if is_low_h else +10.0
+						tool_flip_h = true
+						custom_base_perp = -114.0
+						var reach_n := -10.0 if is_low_h else +38.0
+						var pull_n := -58.0 if is_low_h else -28.0
+						var rest_n := -46.0 if is_low_h else -20.0
 						if t < 0.42:
-							# Reach wide out-right around the bush/branches
 							var u := ease(t / 0.42, -1.5)
-							arm_deg = lerpf(base_y_a, base_y_a + 32.0, u)
-							wrist_deg = lerpf(+22.0, -30.0, u)
-							pivot_scale_x = lerpf(0.70, 0.96, u)
+							arm_deg = lerpf(rest_n, reach_n, u)
+							wrist_deg = lerpf(-14.0, +10.0, u)
 						elif t < 0.62:
-							# Crisp reaping pull DOWN-AND-INWARD straight through the bush stems with sharp inner hook!
 							var u := ease((t - 0.42) / 0.20, 0.36)
-							arm_deg = lerpf(base_y_a + 32.0, base_y_a - 18.0, u)
-							wrist_deg = lerpf(-30.0, +34.0, u)
-							pivot_scale_x = lerpf(0.96, 0.64, u)
+							arm_deg = lerpf(reach_n, pull_n, u)
+							wrist_deg = lerpf(+10.0, -24.0, u)
 						else:
 							var u := ease((t - 0.62) / 0.38, -1.3)
-							arm_deg = lerpf(base_y_a - 18.0, base_y_a, u)
-							wrist_deg = lerpf(+34.0, +22.0, u)
-							pivot_scale_x = lerpf(0.64, 0.70, u)
+							arm_deg = lerpf(pull_n, rest_n, u)
+							wrist_deg = lerpf(-24.0, -14.0, u)
 					elif sdir == "down":
 						# Facing SOUTH (front view): full kneeling crouch on both knees (low harvest) or standing (tree),
 						# reaching forward across the berries and sweeping cleanly DOWN-AND-BACK with the sharp inner concave hook!
@@ -3110,38 +3111,39 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 							wrist_deg = lerpf(-28.0, -18.0, u)
 							pivot_scale_x = dir_s * 0.96
 				elif sdir == "up":
-					# Facing NORTH (pure straight-North back view): arm stays on right side at constant natural width (zero squish!),
-					# raises axe/pickaxe high over right shoulder with cutting blade facing INWARD LEFT (tool_flip_h = true),
-					# and slams straight DOWN-AND-INWARD directly into the dead center (x=0) of the tree trunk / ore boulder ahead!
-					var north_sh := [Vector2(18.0, 282.0), Vector2(20.0, 284.0), Vector2(22.0, 284.0), Vector2(18.0, 282.0)]
+					# Facing NORTH (pure straight-North back view facing face-on at the tree/ore):
+					# Yaws the swing plane +74 deg around Y (cos=0.276 tight beside right shoulder, -sin=-0.961 straight forward into -Z!)
+					# with arm_z = -0.105 strictly BEHIND his head/cape so you see the BACK END / edge profile of the axe raising straight UP
+					# and slamming straight DOWN into the tree trunk / ore boulder — NEVER touching his hair and NEVER chopping East!
+					var north_sh := [Vector2(22.0, 282.0), Vector2(22.0, 284.0), Vector2(22.0, 284.0), Vector2(22.0, 282.0)]
 					sh_px = north_sh[f_idx]
-					plane_yaw_deg = 22.0
-					pivot_scale_x = 0.74
-					arm_z = -0.052
+					plane_yaw_deg = 74.0
+					pivot_scale_x = 1.0
+					arm_z = -0.105
 					tool_z_rel = 0.012
 					show_fg_fingers = true
-					tool_flip_h = true
-					var mine_drop_n := -10.0 if is_pick_mode else 0.0
+					tool_flip_h = false
+					var mine_drop_n := -12.0 if is_pick_mode else 0.0
 					if t < 0.42:
-						# Lift cleanly high above right shoulder with blade aimed straight at the trunk!
+						# Raise axe/pickaxe cleanly STRAIGHT UP above right shoulder (back end facing camera, blade aimed straight at tree!)
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-6.0 + mine_drop_n, +42.0, u)
-						wrist_deg = lerpf(+36.0, -34.0, u)
+						arm_deg = lerpf(-24.0 + mine_drop_n, +76.0, u)
+						wrist_deg = lerpf(-12.0, +6.0, u)
 					elif t < 0.56:
-						# Explosive downward-inward cleave straight into dead-center (x=0) of the tree trunk / ore boulder!
+						# Slam straight DOWN-FORWARD (-Z) into the tree trunk / ore boulder ahead of him!
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+42.0, -8.0 + mine_drop_n, u)
-						wrist_deg = lerpf(-34.0, +46.0 if is_pick_mode else +44.0, u)
+						arm_deg = lerpf(+76.0, -26.0 + mine_drop_n, u)
+						wrist_deg = lerpf(+6.0, -22.0 if is_pick_mode else -18.0, u)
 					elif t < 0.74:
-						# Heavy impact bite into bark/rock
+						# Crisp impact bite into bark/rock
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(-8.0 + mine_drop_n, -14.0 + mine_drop_n, u)
-						wrist_deg = lerpf(+46.0 if is_pick_mode else +44.0, +48.0, u)
+						arm_deg = lerpf(-26.0 + mine_drop_n, -34.0 + mine_drop_n, u)
+						wrist_deg = lerpf(-22.0 if is_pick_mode else -18.0, -14.0, u)
 					else:
-						# Smooth pullback ready for next chop
+						# Smooth pullback ready to raise again
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(-14.0 + mine_drop_n, -6.0 + mine_drop_n, u)
-						wrist_deg = lerpf(+48.0, +36.0, u)
+						arm_deg = lerpf(-34.0 + mine_drop_n, -24.0 + mine_drop_n, u)
+						wrist_deg = lerpf(-14.0, -12.0, u)
 				elif sdir == "down":
 					# Facing SOUTH (front view): TRUE 3D forward-toward-target overhead chop!
 					# Yaws the swing plane -58 deg around Y from his right shoulder (-50, 290) so local +X drives forward (+Z)

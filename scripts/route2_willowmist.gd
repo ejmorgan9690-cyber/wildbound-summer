@@ -587,6 +587,8 @@ func _build_r2_river_and_bridge() -> void:
 # 2. PATHFINDER & ZONE CONTENT POPULATION
 # ==============================================================================
 func _build_zone_pathfinder() -> void:
+	_tighten_all_building_colliders()
+	_tighten_all_large_prop_colliders()
 	if player != null:
 		player.world_bounds_min = Vector2(-40.5, -42.5)
 		player.world_bounds_max = Vector2(42.5, 42.5)

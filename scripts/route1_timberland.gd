@@ -491,6 +491,8 @@ func _build_r1_pond_and_pier() -> void:
 # 2. PATHFINDER & PLAYER WORLD BOUNDS
 # ==============================================================================
 func _build_zone_pathfinder() -> void:
+	_tighten_all_building_colliders()
+	_tighten_all_large_prop_colliders()
 	if player != null:
 		player.world_bounds_min = Vector2(-42.5, -40.5)
 		player.world_bounds_max = Vector2(42.5, 42.5)
