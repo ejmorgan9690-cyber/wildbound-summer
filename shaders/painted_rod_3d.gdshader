@@ -112,6 +112,9 @@ void fragment() {
 		emit = srgb2lin(emit_col) * glow_strength * 2.15 * energy_mask * pulse;
 	}
 
+	if (NORMAL.z < 0.0) {
+		NORMAL = -NORMAL;
+	}
 	ALBEDO = srgb2lin(srgb) * sprite_tint;
 	BACKLIGHT = vec3(0.55);
 	EMISSION = emit;

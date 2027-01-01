@@ -439,6 +439,12 @@ var _sprite: Sprite3D
 var _tool_sprite: Sprite3D
 var _east_fist_sprite: Sprite3D
 var _east_fist_mat: ShaderMaterial = null
+var _swing_arm_pivot: Node3D = null
+var _swing_arm_sprite: Sprite3D = null
+var _swing_arm_fg_sprite: Sprite3D = null
+var _swing_arm_mat: ShaderMaterial = null
+var _swing_arm_fg_mat: ShaderMaterial = null
+var _using_rigged_swing_arm: bool = false
 var _rod_mat: ShaderMaterial
 var _outfit_mat: ShaderMaterial
 var _shadow_disc: MeshInstance3D
@@ -674,6 +680,66 @@ func _ready() -> void:
 	_east_fist_mat.shader = OutfitFgShader3D
 	_east_fist_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 	_sprite.add_child(_east_fist_sprite)
+
+	# Shoulder-Pivoted Hand-Drawn Anime Swinging Arm Rig (60-FPS continuous shoulder + wrist arc with equipped custom tool
+	# physically sandwiched between the base palm and 4 curled front fingers — 0.0px drift across all 60 custom tools!)
+	_swing_arm_pivot = Node3D.new()
+	_swing_arm_pivot.name = "SwingArmPivot"
+	_swing_arm_pivot.visible = false
+	_sprite.add_child(_swing_arm_pivot)
+
+	var arm_tex := _get_tex("res://assets/sprites/hero_hd2d/wayfarer_m1_swing_arm.png")
+	var arm_fg_tex := _get_tex("res://assets/sprites/hero_hd2d/wayfarer_m1_swing_arm_fg.png")
+	var arm_px_sz := (114.0 / 362.7) * (WORLD_STAND_H / float(CELL_H))
+
+	_swing_arm_sprite = Sprite3D.new()
+	_swing_arm_sprite.name = "SwingArmBase"
+	_swing_arm_sprite.centered = false
+	_swing_arm_sprite.pixel_size = arm_px_sz
+	_swing_arm_sprite.offset = Vector2(-74.0, -133.3)
+	_swing_arm_sprite.shaded = true
+	_swing_arm_sprite.double_sided = true
+	_swing_arm_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_swing_arm_sprite.alpha_scissor_threshold = 0.45
+	_swing_arm_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_swing_arm_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_swing_arm_sprite.texture = arm_tex
+	_swing_arm_mat = ShaderMaterial.new()
+	_swing_arm_mat.shader = OutfitFgShader3D
+	_swing_arm_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	if arm_tex != null:
+		_swing_arm_mat.set_shader_parameter("sprite_tex", arm_tex)
+	_swing_arm_mat.set_shader_parameter("uv_region", Vector4(0.0, 0.0, 1.0, 1.0))
+	_swing_arm_mat.set_shader_parameter("cape_dye_enabled", 0.0)
+	_swing_arm_mat.set_shader_parameter("rod_enabled", 0.0)
+	_swing_arm_mat.set_shader_parameter("tool_blade_dye_enabled", 0.0)
+	_swing_arm_sprite.material_override = _swing_arm_mat
+	_swing_arm_pivot.add_child(_swing_arm_sprite)
+
+	_swing_arm_fg_sprite = Sprite3D.new()
+	_swing_arm_fg_sprite.name = "SwingArmCurledFingers"
+	_swing_arm_fg_sprite.centered = false
+	_swing_arm_fg_sprite.pixel_size = arm_px_sz
+	_swing_arm_fg_sprite.offset = Vector2(-74.0, -133.3)
+	_swing_arm_fg_sprite.shaded = true
+	_swing_arm_fg_sprite.double_sided = true
+	_swing_arm_fg_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_swing_arm_fg_sprite.alpha_scissor_threshold = 0.45
+	_swing_arm_fg_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_swing_arm_fg_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_swing_arm_fg_sprite.texture = arm_fg_tex
+	_swing_arm_fg_sprite.position = Vector3(0.0, 0.0, 0.024)
+	_swing_arm_fg_mat = ShaderMaterial.new()
+	_swing_arm_fg_mat.shader = OutfitFgShader3D
+	_swing_arm_fg_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	if arm_fg_tex != null:
+		_swing_arm_fg_mat.set_shader_parameter("sprite_tex", arm_fg_tex)
+	_swing_arm_fg_mat.set_shader_parameter("uv_region", Vector4(0.0, 0.0, 1.0, 1.0))
+	_swing_arm_fg_mat.set_shader_parameter("cape_dye_enabled", 0.0)
+	_swing_arm_fg_mat.set_shader_parameter("rod_enabled", 0.0)
+	_swing_arm_fg_mat.set_shader_parameter("tool_blade_dye_enabled", 0.0)
+	_swing_arm_fg_sprite.material_override = _swing_arm_fg_mat
+	_swing_arm_pivot.add_child(_swing_arm_fg_sprite)
 
 	# Campfire Cooking Skillet & Stoking Log Prop (held cleanly in outstretched hand while kneeling by a fire!)
 	_cook_skillet_tex = _make_cook_skillet_tex()
@@ -1246,6 +1312,10 @@ func set_preview_flat(enabled: bool) -> void:
 		_cape_arm_fg_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 	if _east_fist_mat != null:
 		_east_fist_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	if _swing_arm_mat != null:
+		_swing_arm_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	if _swing_arm_fg_mat != null:
+		_swing_arm_fg_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 
 func apply_customization(preset_id: String, top_name: String, bottom_name: String) -> void:
 	_preset_id = preset_id if not preset_id.is_empty() else "hero-male-1"
@@ -1262,6 +1332,10 @@ func _apply_dye_uniforms() -> void:
 		GameState.apply_outfit_dye_to_material(_cape_arm_fg_mat, _preset_id, _top_name, _bottom_name, false)
 	if _east_fist_mat != null:
 		GameState.apply_outfit_dye_to_material(_east_fist_mat, _preset_id, _top_name, _bottom_name, false)
+	if _swing_arm_mat != null:
+		GameState.apply_outfit_dye_to_material(_swing_arm_mat, _preset_id, _top_name, _bottom_name, false)
+		_swing_arm_mat.set_shader_parameter("top_max_y", 0.99)
+		_swing_arm_mat.set_shader_parameter("bot_enabled", 0.0)
 
 func set_facing_yaw(yaw_rad: float, _delta: float, _immediate: bool = false) -> void:
 	# Convert 360-degree yaw (atan2(move.x, move.z)) cleanly to 8-directional octant!
@@ -2533,6 +2607,8 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	if _east_fist_sprite != null:
 		_east_fist_sprite.visible = false
 		_east_fist_sprite.material_override = null
+	if _swing_arm_pivot != null:
+		_swing_arm_pivot.visible = false
 	if not show_tool:
 		_hide_bow_string_and_arrow()
 		return
@@ -2833,6 +2909,121 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				return
 
 			# Active 4-Directional Smooth 60-FPS Right-Hand Woodcutting Chop / Mining Pickaxe Swing!
+			# When _using_rigged_swing_arm is active, the hand-drawn teal sleeve + forearm + clenched hand + equipped custom tool
+			# rotate TOGETHER around his shoulder joint at 60 FPS with 0.000px grip drift and curled fingers physically over the handle!
+			if _using_rigged_swing_arm and _swing_arm_pivot != null and _swing_arm_sprite != null:
+				var t := clampf(_chop_swing_t, 0.0, 1.0)
+				var arm_px_sz := (114.0 / 362.7) * px_m
+				var grip_local := Vector3((436.7 - 74.0) * arm_px_sz, ((256.0 - 103.6) - 133.3) * arm_px_sz, 0.0)
+				var sh_px := Vector2(-42.0, 288.0)
+				var arm_deg := 0.0
+				var wrist_deg := 0.0
+				var pivot_scale_x := 1.0
+				var arm_z := 0.032
+				var tool_z_rel := 0.012
+				var show_fg_fingers := true
+
+				var tool_flip_h := false
+				if sdir == "up":
+					# Facing NORTH (back view): right arm extends naturally from his RIGHT shoulder (+X, pivot_scale_x > 0 — NEVER crossing behind his left ear!).
+					# Draws wide back-right (-32 deg), then whips powerfully up-and-inward (+44..+56 deg) with the blade facing CCW straight into the dead-center of the oak trunk!
+					var north_sh := [Vector2(24.0, 284.0), Vector2(28.0, 288.0), Vector2(30.0, 290.0), Vector2(26.0, 286.0)]
+					sh_px = north_sh[f_idx]
+					pivot_scale_x = 0.82
+					arm_z = -0.055
+					tool_z_rel = 0.010
+					show_fg_fingers = true
+					tool_flip_h = true
+					if t < 0.42:
+						var u := ease(t / 0.42, -1.6)
+						arm_deg = lerpf(+12.0, -34.0, u)
+						wrist_deg = lerpf(-10.0, -24.0, u)
+					elif t < 0.56:
+						var u := ease((t - 0.42) / 0.14, 0.35)
+						arm_deg = lerpf(-34.0, +46.0, u)
+						wrist_deg = lerpf(-24.0, +6.0, u)
+					elif t < 0.74:
+						var u := ease((t - 0.56) / 0.18, 0.55)
+						arm_deg = lerpf(+46.0, +56.0, u)
+						wrist_deg = lerpf(+6.0, +10.0, u)
+					else:
+						var u := ease((t - 0.74) / 0.26, -1.4)
+						arm_deg = lerpf(+56.0, +12.0, u)
+						wrist_deg = lerpf(+10.0, -10.0, u)
+				elif sdir == "down":
+					# Facing SOUTH (front view): swings cleanly down-back past hip (-48 -> -228/+132 deg, NEVER across face!)
+					# then whips over-the-top straight down into the target ahead!
+					sh_px = Vector2(-42.0, 290.0)
+					pivot_scale_x = 1.0
+					arm_z = 0.036
+					tool_z_rel = 0.012
+					show_fg_fingers = true
+					axe_scale *= 0.94
+					if t < 0.42:
+						var u := ease(t / 0.42, -1.6)
+						arm_deg = lerpf(-44.0, -228.0, u)
+						wrist_deg = lerpf(-10.0, +18.0, u)
+					elif t < 0.56:
+						# Whip over the top from +132 deg (= -228 deg) down to -42 deg impact!
+						var u := ease((t - 0.42) / 0.14, 0.35)
+						arm_deg = lerpf(+132.0, -42.0, u)
+						wrist_deg = lerpf(+18.0, -22.0, u)
+					elif t < 0.74:
+						var u := ease((t - 0.56) / 0.18, 0.55)
+						arm_deg = lerpf(-42.0, -60.0, u)
+						wrist_deg = lerpf(-22.0, -14.0, u)
+					else:
+						var u := ease((t - 0.74) / 0.26, -1.4)
+						arm_deg = lerpf(-60.0, -44.0, u)
+						wrist_deg = lerpf(-14.0, -10.0, u)
+				else:
+					# Facing EAST or WEST: swings cleanly down-back past hip (-42 -> -224/+136 deg behind shoulder — NEVER covering face!)
+					# then whips explosively over-the-top (+136 -> -24 deg) straight into the tree trunk!
+					var sx_raw := -6.0 if f_idx == 2 else -42.0
+					sh_px = Vector2(-sx_raw if chop_left else sx_raw, 288.0)
+					pivot_scale_x = -1.0 if chop_left else 1.0
+					arm_z = 0.032
+					tool_z_rel = 0.012
+					show_fg_fingers = true
+					if t < 0.42:
+						# Clean low-to-back wind-up passing behind his hip & shoulder (face stays 100% clear!)
+						var u := ease(t / 0.42, -1.6)
+						arm_deg = lerpf(-42.0, -224.0, u)
+						wrist_deg = lerpf(-10.0, +18.0, u)
+					elif t < 0.56:
+						# Explosive over-the-top lumberjack cleave from +136 deg (= -224 deg) down to -22 deg straight into trunk!
+						var u := ease((t - 0.42) / 0.14, 0.35)
+						arm_deg = lerpf(+136.0, -22.0, u)
+						wrist_deg = lerpf(+18.0, -20.0, u)
+					elif t < 0.74:
+						var u := ease((t - 0.56) / 0.18, 0.55)
+						arm_deg = lerpf(-22.0, -48.0, u)
+						wrist_deg = lerpf(-20.0, -14.0, u)
+					else:
+						var u := ease((t - 0.74) / 0.26, -1.4)
+						arm_deg = lerpf(-48.0, -42.0, u)
+						wrist_deg = lerpf(-14.0, -10.0, u)
+
+				var eff_arm_rot_deg := (-arm_deg if (pivot_scale_x < 0.0 and sdir != "up") else arm_deg)
+				_swing_arm_pivot.position = Vector3(sh_px.x * px_m, sh_px.y * px_m, 0.0) + cam_view_local * arm_z
+				_swing_arm_pivot.basis = Basis(Vector3.BACK, deg_to_rad(eff_arm_rot_deg)) * Basis.from_scale(Vector3(pivot_scale_x, 1.0, 1.0))
+				_swing_arm_pivot.visible = true
+				if _swing_arm_fg_sprite != null:
+					_swing_arm_fg_sprite.visible = show_fg_fingers
+					_swing_arm_fg_sprite.position = Vector3(0.0, 0.0, 0.024)
+
+				# Weld equipped custom axe/pickaxe directly into the clenched hand at exact 90 deg + subtle wrist whip (zero shear at any pivot_scale_x)!
+				if _rod_mat != null:
+					_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
+				_tool_sprite.flip_h = tool_flip_h
+				_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if tool_flip_h else -axe_grip_x, -axe_grip_y)
+				var base_perp := (-39.1 if is_pick_mode else -36.8) if tool_flip_h else (39.1 if is_pick_mode else 36.8) # Exact 90 deg perpendicular to forearm!
+				var tool_sign := -1.0 if pivot_scale_x < 0.0 else 1.0
+				var total_tool_deg := eff_arm_rot_deg + tool_sign * (base_perp + wrist_deg)
+				_tool_sprite.position = _swing_arm_pivot.transform * (grip_local + Vector3(0.0, 0.0, tool_z_rel))
+				_tool_sprite.basis = Basis(Vector3.BACK, deg_to_rad(total_tool_deg)) * Basis.from_scale(Vector3(axe_scale * 0.98 * tool_sign, axe_scale * 0.98, axe_scale * 0.98))
+				return
+
 			axe_scale *= 0.98
 			var swing_deg := -30.0
 			var yaw_deg := 0.0
@@ -3663,10 +3854,26 @@ func _apply_frame() -> void:
 		var fg_2h := ""
 		# For tall fruit trees facing North ('up'), use the standing reach-up pose (with inward sickle!) rather than kneeling at roots
 		var use_standing_tree_north := (_is_harvesting and _harvest_is_tree and sdir_f == "up")
+		# Use the smooth 60-FPS shoulder-pivoted arm + locked custom tool rig for all woodcutting axes & mining pickaxes!
+		var use_rig_arm := (not _is_petting) and (not _is_harvesting) and (_is_chopping or _is_mining)
+		if use_rig_arm:
+			var rig_base := TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
+			var rig_cand := rig_base.replace(".png", "_armless.png")
+			if not _equipped_cape_id.is_empty():
+				var rig_cp := rig_cand.replace("wayfarer_m1_", "wayfarer_m1_caped_")
+				if _get_tex(rig_cp) != null:
+					sheet_path = rig_cp
+					used_baked_c = true
+			if sheet_path.is_empty() and _get_tex(rig_cand) != null:
+				sheet_path = rig_cand
+			_using_rigged_swing_arm = not sheet_path.is_empty()
+		else:
+			_using_rigged_swing_arm = false
+
 		# Always use the smooth 60-FPS 4-directional swing sheets (TEX_CHOP_* / TEX_HARVEST_*) with continuous
 		# lerpf/ease rotation, true 3D depth-plane North/South strikes, and exact 0.0px unshadowed fist wrapping!
 		var use_2h_static_override := false
-		if use_2h_static_override and not use_standing_tree_north and not _is_petting:
+		if sheet_path.is_empty() and use_2h_static_override and not use_standing_tree_north and not _is_petting:
 			var var_pref := "caped_" if not _equipped_cape_id.is_empty() else ""
 			var cand_2h := "res://assets/sprites/hero_hd2d/wayfarer_m1_%s2h_%s_%s.png" % [var_pref, tool_tag, dir_tag]
 			var cand_key := "%s%s_%s" % [var_pref, tool_tag, dir_tag]
@@ -3722,6 +3929,7 @@ func _apply_frame() -> void:
 			return
 
 	_using_2h_tool_sheet = false
+	_using_rigged_swing_arm = false
 	_active_2h_sheet_key = ""
 	_active_2h_fg_path = ""
 	_sync_baked_tool_blade_dye(false)

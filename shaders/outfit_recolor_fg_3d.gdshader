@@ -264,6 +264,9 @@ void fragment() {
 		}
 	}
 
+	if (NORMAL.z < 0.0) {
+		NORMAL = -NORMAL;
+	}
 	ALBEDO = srgb2lin(srgb) * sprite_tint;
 	EMISSION = rod_emit;
 	ROUGHNESS = final_rough;
