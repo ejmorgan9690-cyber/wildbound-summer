@@ -2925,84 +2925,101 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 
 				var tool_flip_h := false
 				if sdir == "up":
-					# Facing NORTH (back view): right arm extends naturally from his RIGHT shoulder (+X, pivot_scale_x > 0 — NEVER crossing behind his left ear!).
-					# Draws wide back-right (-32 deg), then whips powerfully up-and-inward (+44..+56 deg) with the blade facing CCW straight into the dead-center of the oak trunk!
+					# Facing NORTH (back view): true wide diagonal-downward lumberjack chop into the vertical oak trunk!
+					# Draws arm HIGH & WIDE OUT TO THE RIGHT (+26 deg, full reach 0.98, axe high wide right),
+					# then slams DOWN-AND-INWARD (-14..-20 deg, foreshortening into -Z toward trunk) so the axe head sweeps
+					# ~145px left and ~85px down straight into the dead center of the tree trunk!
 					var north_sh := [Vector2(24.0, 284.0), Vector2(28.0, 288.0), Vector2(30.0, 290.0), Vector2(26.0, 286.0)]
 					sh_px = north_sh[f_idx]
-					pivot_scale_x = 0.82
 					arm_z = -0.055
 					tool_z_rel = 0.010
 					show_fg_fingers = true
 					tool_flip_h = true
 					if t < 0.42:
+						# Draw arm & axe HIGH AND WIDE OUT TO THE RIGHT for a big clear backswing!
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(+12.0, -34.0, u)
-						wrist_deg = lerpf(-10.0, -24.0, u)
+						arm_deg = lerpf(-10.0, +28.0, u)
+						wrist_deg = lerpf(+32.0, -40.0, u)
+						pivot_scale_x = lerpf(0.62, 0.98, u)
 					elif t < 0.56:
+						# Explosive DIAGONAL-DOWNWARD chop straight into dead-center of the oak trunk!
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(-34.0, +46.0, u)
-						wrist_deg = lerpf(-24.0, +6.0, u)
+						arm_deg = lerpf(+28.0, -14.0, u)
+						wrist_deg = lerpf(-40.0, +48.0, u)
+						pivot_scale_x = lerpf(0.98, 0.54, u)
 					elif t < 0.74:
+						# Heavy impact bite into bark
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(+46.0, +56.0, u)
-						wrist_deg = lerpf(+6.0, +10.0, u)
+						arm_deg = lerpf(-14.0, -20.0, u)
+						wrist_deg = lerpf(+48.0, +52.0, u)
+						pivot_scale_x = lerpf(0.54, 0.52, u)
 					else:
+						# Smooth pullback out of bark ready for next wide backswing
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(+56.0, +12.0, u)
-						wrist_deg = lerpf(+10.0, -10.0, u)
+						arm_deg = lerpf(-20.0, -10.0, u)
+						wrist_deg = lerpf(+52.0, +32.0, u)
+						pivot_scale_x = lerpf(0.52, 0.62, u)
 				elif sdir == "down":
-					# Facing SOUTH (front view): swings cleanly down-back past hip (-48 -> -228/+132 deg, NEVER across face!)
-					# then whips over-the-top straight down into the target ahead!
+					# Facing SOUTH (front view): pure back-and-forth overhand lumberjack chop (ZERO 360-degree spin!):
+					# Lifts smoothly up-and-back (-34 -> +112 deg) with slight natural elbow tuck, then chops straight back down (+112 -> -34 deg)!
 					sh_px = Vector2(-42.0, 290.0)
-					pivot_scale_x = 1.0
 					arm_z = 0.036
 					tool_z_rel = 0.012
 					show_fg_fingers = true
 					axe_scale *= 0.94
 					if t < 0.42:
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-44.0, -228.0, u)
-						wrist_deg = lerpf(-10.0, +18.0, u)
+						arm_deg = lerpf(-34.0, +112.0, u)
+						wrist_deg = lerpf(-12.0, +22.0, u)
+						pivot_scale_x = 1.0 - 0.16 * sin(u * PI)
 					elif t < 0.56:
-						# Whip over the top from +132 deg (= -228 deg) down to -42 deg impact!
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+132.0, -42.0, u)
-						wrist_deg = lerpf(+18.0, -22.0, u)
+						arm_deg = lerpf(+112.0, -34.0, u)
+						wrist_deg = lerpf(+22.0, -22.0, u)
+						pivot_scale_x = 1.0
 					elif t < 0.74:
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(-42.0, -60.0, u)
-						wrist_deg = lerpf(-22.0, -14.0, u)
+						arm_deg = lerpf(-34.0, -44.0, u)
+						wrist_deg = lerpf(-22.0, -16.0, u)
+						pivot_scale_x = 1.0
 					else:
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(-60.0, -44.0, u)
-						wrist_deg = lerpf(-14.0, -10.0, u)
+						arm_deg = lerpf(-44.0, -34.0, u)
+						wrist_deg = lerpf(-16.0, -12.0, u)
+						pivot_scale_x = 1.0
 				else:
-					# Facing EAST or WEST: swings cleanly down-back past hip (-42 -> -224/+136 deg behind shoulder — NEVER covering face!)
-					# then whips explosively over-the-top (+136 -> -24 deg) straight into the tree trunk!
+					# Facing EAST or WEST: pure back-and-forth lumberjack pendulum chop (ZERO 360-degree windmill!):
+					# Lifts smoothly up-and-back (-26 -> +112 deg) with slight natural elbow tuck, then whips straight back down (+112 -> -24 deg) into trunk!
 					var sx_raw := -6.0 if f_idx == 2 else -42.0
 					sh_px = Vector2(-sx_raw if chop_left else sx_raw, 288.0)
-					pivot_scale_x = -1.0 if chop_left else 1.0
+					var dir_sign := -1.0 if chop_left else 1.0
 					arm_z = 0.032
 					tool_z_rel = 0.012
 					show_fg_fingers = true
 					if t < 0.42:
-						# Clean low-to-back wind-up passing behind his hip & shoulder (face stays 100% clear!)
+						# Natural upward lift back over shoulder (pure back-and-forth, NEVER spinning around!)
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-42.0, -224.0, u)
-						wrist_deg = lerpf(-10.0, +18.0, u)
+						arm_deg = lerpf(-26.0, +112.0, u)
+						wrist_deg = lerpf(-12.0, +22.0, u)
+						pivot_scale_x = dir_sign * (1.0 - 0.16 * sin(u * PI))
 					elif t < 0.56:
-						# Explosive over-the-top lumberjack cleave from +136 deg (= -224 deg) down to -22 deg straight into trunk!
+						# Explosive over-the-top downward cleave straight back along the arc into the tree trunk!
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+136.0, -22.0, u)
-						wrist_deg = lerpf(+18.0, -20.0, u)
+						arm_deg = lerpf(+112.0, -24.0, u)
+						wrist_deg = lerpf(+22.0, -20.0, u)
+						pivot_scale_x = dir_sign
 					elif t < 0.74:
+						# Crisp impact bite into bark
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(-22.0, -48.0, u)
-						wrist_deg = lerpf(-20.0, -14.0, u)
+						arm_deg = lerpf(-24.0, -34.0, u)
+						wrist_deg = lerpf(-20.0, -16.0, u)
+						pivot_scale_x = dir_sign
 					else:
+						# Smooth ease out of bark ready for next lift
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(-48.0, -42.0, u)
-						wrist_deg = lerpf(-14.0, -10.0, u)
+						arm_deg = lerpf(-34.0, -26.0, u)
+						wrist_deg = lerpf(-16.0, -12.0, u)
+						pivot_scale_x = dir_sign
 
 				var eff_arm_rot_deg := (-arm_deg if (pivot_scale_x < 0.0 and sdir != "up") else arm_deg)
 				_swing_arm_pivot.position = Vector3(sh_px.x * px_m, sh_px.y * px_m, 0.0) + cam_view_local * arm_z
