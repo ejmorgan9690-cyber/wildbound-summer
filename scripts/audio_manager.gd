@@ -38,6 +38,14 @@ const BGM_END_BREATH_S := 1.8
 const BGM_NEXT_FADE_IN_S := 2.0
 const BGM_PLAYLIST_PATHS: Dictionary = {
 	"village": [
+		"res://assets/audio/music/bgm-village-bard-10.mp3",
+		"res://assets/audio/music/bgm-village-bard-11.mp3",
+		"res://assets/audio/music/bgm-village-bard-12.mp3",
+		"res://assets/audio/music/bgm-village-bard-13.mp3",
+		"res://assets/audio/music/bgm-village-bard-14.mp3",
+		"res://assets/audio/music/bgm-village-bard-15.mp3",
+		"res://assets/audio/music/bgm-village-bard-16.mp3",
+		"res://assets/audio/music/bgm-village-bard-17.mp3",
 		"res://assets/audio/music/bgm-village-bard-4.mp3",
 		"res://assets/audio/music/bgm-village-bard-5.mp3",
 		"res://assets/audio/music/bgm-village-bard-6.mp3",
@@ -645,18 +653,26 @@ func _process(delta: float) -> void:
 		_bgm_xfade_t = 0.0
 
 const VILLAGE_TRACK_TITLES: Array[String] = [
-	"1. Ballad of the Sunlit Spire (New)",
-	"2. Meadhall Hearthfire (New)",
-	"3. Wanderer's Lullaby (New)",
-	"4. Cloverfield Faire (New)",
-	"5. Echoes of Old Solara (New)",
-	"6. Road Through the Heather (New)",
-	"7. Fireside Lute & Whistle",
-	"8. The Wayfarer's Mug",
-	"9. Dusk at the Village Inn",
-	"10. Lanterns Along the Brook",
-	"11. Hearth & Cobblestone",
-	"12. Breeze Through the Windmill",
+	"1. Green Hills of the Shire (New)",
+	"2. The Golden Lantern Inn (New)",
+	"3. Old Stone Bridge at Dawn (New)",
+	"4. Harvest Dance on the Green (New)",
+	"5. Pipeweed & Starlight (New)",
+	"6. Tales by the Hearth (New)",
+	"7. Misty Brook & Meadow (New)",
+	"8. Homeward to Solara (New)",
+	"9. Ballad of the Sunlit Spire",
+	"10. Meadhall Hearthfire",
+	"11. Wanderer's Lullaby",
+	"12. Cloverfield Faire",
+	"13. Echoes of Old Solara",
+	"14. Road Through the Heather",
+	"15. Fireside Lute & Whistle",
+	"16. The Wayfarer's Mug",
+	"17. Dusk at the Village Inn",
+	"18. Lanterns Along the Brook",
+	"19. Hearth & Cobblestone",
+	"20. Breeze Through the Windmill",
 ]
 
 func get_village_track_label() -> String:
