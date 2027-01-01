@@ -49,10 +49,10 @@ const CHOP_FIST_PX := [
 	Vector2(67.0, 207.5),  # Frame 3: Low-SW follow-through
 ]
 const CHOP_UP_FIST_PX := [
-	Vector2(67.4, 177.7),  # Frame 0: Back-view ready stance (exact curled palm center)
-	Vector2(81.0, 353.0),  # Frame 1: High right wind-up (exact curled palm center, NOT forearm!)
-	Vector2(112.0, 332.0), # Frame 2: Forward North impact strike (exact curled palm center)
-	Vector2(84.0, 206.0),  # Frame 3: Waist follow-through (exact curled palm center)
+	Vector2(65.3, 185.8),  # Frame 0: Back-view ready stance (exact 0.0px fg fist centroid)
+	Vector2(88.6, 343.0),  # Frame 1: High right wind-up (exact 0.0px fg fist centroid)
+	Vector2(107.6, 325.4), # Frame 2: Forward North impact strike (exact 0.0px fg fist centroid)
+	Vector2(75.6, 210.2),  # Frame 3: Waist follow-through (exact 0.0px fg fist centroid)
 ]
 const CHOP_DOWN_FIST_PX := [
 	Vector2(-73.5, 222.8), # Frame 0: Front-view ready stance
@@ -80,22 +80,22 @@ const HARVEST_DOWN_FIST_PX := [
 ]
 # Exact pixel-measured right-fist centers on all 6 hand-drawn caped swing sheets (0.0px drift with *_caped_*_fg.png!)
 const CAPED_CHOP_FIST_PX := [
-	Vector2(-19.0, 222.0),
-	Vector2(-63.0, 351.4),
-	Vector2(112.8, 289.1),
-	Vector2(62.6, 195.8),
+	Vector2(-22.5, 222.0),
+	Vector2(-63.8, 349.0),
+	Vector2(110.2, 288.4),
+	Vector2(59.1, 198.5),
 ]
 const CAPED_CHOP_UP_FIST_PX := [
-	Vector2(69.3, 180.9),
-	Vector2(85.0, 354.5),
-	Vector2(113.6, 332.4),
-	Vector2(78.2, 210.9),
+	Vector2(68.5, 182.3),
+	Vector2(85.6, 353.3),
+	Vector2(112.0, 330.4),
+	Vector2(78.8, 210.4),
 ]
 const CAPED_CHOP_DOWN_FIST_PX := [
-	Vector2(-79.1, 219.7),
-	Vector2(-58.4, 378.5),
-	Vector2(14.0, 170.0),
-	Vector2(20.3, 194.9),
+	Vector2(-77.2, 220.8),
+	Vector2(-59.3, 376.4),
+	Vector2(14.7, 169.8),
+	Vector2(17.9, 196.1),
 ]
 const CAPED_HARVEST_FIST_PX := [
 	Vector2(-18.0, 219.0),
@@ -2543,7 +2543,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 	# WOODCUTTING AXE, HARVESTING SICKLE & MINING PICKAXE MODE: Right-Hand Swing OR 8-Dir Backpack Carry
 	# ==========================================================================
 	if is_axe_mode:
-		var exact_grip := _get_exact_tool_grip_px(_tool_sprite.texture, 0.20 if is_sickle_mode else 0.22, Vector2(158.0, 122.0) if is_sickle_mode else Vector2(142.0, 146.0))
+		var exact_grip := _get_exact_tool_grip_px(_tool_sprite.texture, 0.20, Vector2(158.0, 122.0) if is_sickle_mode else Vector2(130.0, 134.0))
 		var axe_grip_x := exact_grip.x
 		var axe_grip_y := exact_grip.y
 		var axe_scale := 0.35 if is_sickle_mode else (0.36 if is_pick_mode else 0.36)
@@ -2812,17 +2812,27 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					if hfg_tex == null:
 						hfg_tex = _get_tex(fg_path)
 					if hfg_tex != null:
+						var htw := maxf(1.0, float(hfg_tex.get_width()))
+						var hth := maxf(1.0, float(hfg_tex.get_height()))
 						_east_fist_sprite.texture = hfg_tex
 						_east_fist_sprite.region_enabled = true
 						_east_fist_sprite.region_rect = Rect2(float(f_idx * CHOP_CELL_W), 0.0, float(CHOP_CELL_W), float(CHOP_CELL_H))
 						_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
 						_east_fist_sprite.offset = Vector2(-float(CHOP_CELL_W) * 0.5, 0.0)
 						_east_fist_sprite.flip_h = fg_flip
-						_east_fist_sprite.position = cam_view_local * 0.22
+						_east_fist_sprite.position = cam_view_local * 0.044
+						if _east_fist_mat != null:
+							_east_fist_mat.set_shader_parameter("sprite_tex", hfg_tex)
+							_east_fist_mat.set_shader_parameter("uv_region", Vector4(float(f_idx * CHOP_CELL_W) / htw, 0.0, float(CHOP_CELL_W) / htw, float(CHOP_CELL_H) / hth))
+							_east_fist_mat.set_shader_parameter("cape_dye_enabled", 0.0)
+							_east_fist_mat.set_shader_parameter("cape_emblem_enabled", 0.0)
+							_east_fist_mat.set_shader_parameter("rod_enabled", 0.0)
+							_east_fist_mat.set_shader_parameter("tool_blade_dye_enabled", 0.0)
+							_east_fist_sprite.material_override = _east_fist_mat
 						_east_fist_sprite.visible = true
 				return
 
-			# Active 4-Directional Right-Hand Woodcutting Chop / Mining Pickaxe Swing!
+			# Active 4-Directional Smooth 60-FPS Right-Hand Woodcutting Chop / Mining Pickaxe Swing!
 			axe_scale *= 0.98
 			var swing_deg := -30.0
 			var yaw_deg := 0.0
@@ -2833,20 +2843,20 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			var tool_flip := chop_left
 			var fist_x := 0.0
 			var fist_y := 0.0
-			var chop_z := 0.056
+			var chop_z := 0.024
 			var c_fg_path := TEX_CHOP_RIGHT_FG
 			var c_fg_flip := chop_left
 			var c_show_fg := true
 
 			if sdir == "up":
-				# Facing NORTH (back view): standing reach-up for tall fruit tree harvesting (unflipped crescent opens LEFT/INWARD toward tree!)
+				# Facing NORTH (back view): true 3D depth-plane chop swinging straight North (-Z) from right hand into the tree trunk ahead!
 				var cup: Vector2 = CAPED_CHOP_UP_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_UP_FIST_PX[f_idx]
 				fist_x = cup.x * px_m
 				fist_y = cup.y * px_m
 				tool_flip = false
 				use_3d_plane = true
-				yaw_deg = 24.0 if (_is_harvesting and _harvest_is_tree) else 142.0
-				chop_z = 0.012
+				yaw_deg = 24.0 if (_is_harvesting and _harvest_is_tree) else 148.0
+				chop_z = 0.018
 				c_fg_path = TEX_CHOP_UP_FG
 				c_fg_flip = false
 				c_show_fg = true
@@ -2854,18 +2864,18 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					axe_scale *= 0.80
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-18.0, -10.0, u0)
+					swing_deg = lerpf(-10.0, -2.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(4.0, 22.0, eu1)
+					swing_deg = lerpf(8.0, 26.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-14.0, -48.0, snap)
+					swing_deg = lerpf(-16.0, -68.0, snap)
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-38.0, -18.0, u3)
+					swing_deg = lerpf(-52.0, -14.0, u3)
 			elif sdir == "down":
 				# Facing SOUTH (front view): crisp lower-handle grip + clean downward strike toward target in front of hero!
 				var cdn: Vector2 = CAPED_CHOP_DOWN_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_DOWN_FIST_PX[f_idx]
@@ -2957,13 +2967,23 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				if fg_tex == null:
 					fg_tex = _get_tex(c_fg_path)
 				if fg_tex != null:
+					var ctw := maxf(1.0, float(fg_tex.get_width()))
+					var cth := maxf(1.0, float(fg_tex.get_height()))
 					_east_fist_sprite.texture = fg_tex
 					_east_fist_sprite.region_enabled = true
 					_east_fist_sprite.region_rect = Rect2(float(f_idx * CHOP_CELL_W), 0.0, float(CHOP_CELL_W), float(CHOP_CELL_H))
 					_east_fist_sprite.pixel_size = WORLD_STAND_H / float(CELL_H)
 					_east_fist_sprite.offset = Vector2(-float(CHOP_CELL_W) * 0.5, 0.0)
 					_east_fist_sprite.flip_h = c_fg_flip
-					_east_fist_sprite.position = cam_view_local * 0.45
+					_east_fist_sprite.position = cam_view_local * 0.044
+					if _east_fist_mat != null:
+						_east_fist_mat.set_shader_parameter("sprite_tex", fg_tex)
+						_east_fist_mat.set_shader_parameter("uv_region", Vector4(float(f_idx * CHOP_CELL_W) / ctw, 0.0, float(CHOP_CELL_W) / ctw, float(CHOP_CELL_H) / cth))
+						_east_fist_mat.set_shader_parameter("cape_dye_enabled", 0.0)
+						_east_fist_mat.set_shader_parameter("cape_emblem_enabled", 0.0)
+						_east_fist_mat.set_shader_parameter("rod_enabled", 0.0)
+						_east_fist_mat.set_shader_parameter("tool_blade_dye_enabled", 0.0)
+						_east_fist_sprite.material_override = _east_fist_mat
 					_east_fist_sprite.visible = true
 			return
 
@@ -3625,7 +3645,10 @@ func _apply_frame() -> void:
 		var fg_2h := ""
 		# For tall fruit trees facing North ('up'), use the standing reach-up pose (with inward sickle!) rather than kneeling at roots
 		var use_standing_tree_north := (_is_harvesting and _harvest_is_tree and sdir_f == "up")
-		if not use_standing_tree_north and not _is_petting:
+		# Always use the smooth 60-FPS 4-directional swing sheets (TEX_CHOP_* / TEX_HARVEST_*) with continuous
+		# lerpf/ease rotation, true 3D depth-plane North/South strikes, and exact 0.0px unshadowed fist wrapping!
+		var use_2h_static_override := false
+		if use_2h_static_override and not use_standing_tree_north and not _is_petting:
 			var var_pref := "caped_" if not _equipped_cape_id.is_empty() else ""
 			var cand_2h := "res://assets/sprites/hero_hd2d/wayfarer_m1_%s2h_%s_%s.png" % [var_pref, tool_tag, dir_tag]
 			var cand_key := "%s%s_%s" % [var_pref, tool_tag, dir_tag]
