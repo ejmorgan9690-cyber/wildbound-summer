@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, depth_prepass_alpha, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, depth_prepass_alpha, diffuse_burley, specular_schlick_ggx, shadows_disabled;
 
 // High-Craft Painted 20-Tier Fishing Rod Shader
 // Renders the ACTUAL hand-painted concept art sprite for each rod with:

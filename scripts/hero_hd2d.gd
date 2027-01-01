@@ -321,116 +321,117 @@ const SIT_CELL := {
 }
 
 const OutfitShader3D := preload("res://shaders/outfit_recolor_3d.gdshader")
+const OutfitFgShader3D := preload("res://shaders/outfit_recolor_fg_3d.gdshader")
 const PaintedRodShader3D := preload("res://shaders/painted_rod_3d.gdshader")
 
 const TOOL_2H_ANCHORS := {
 	"caped_axe_right": [
-		[Vector2(16.5, 230.0), 37.3, 91.6, true],
-		[Vector2(-57.0, 366.0), 42.3, 86.8, false],
-		[Vector2(60.9, 219.4), 52.5, 86.8, true],
-		[Vector2(26.6, 193.4), -22.0, 85.9, true],
+		[Vector2(32.1, 241.9), 37.4, 72.0, true],
+		[Vector2(-61.8, 348.2), 50.4, 86.8, true],
+		[Vector2(59.5, 216.8), 53.8, 89.5, true],
+		[Vector2(-9.7, 212.9), -25.8, 62.0, true],
 	],
 	"caped_axe_up": [
-		[Vector2(78.0, 275.1), 44.9, 54.6, true],
-		[Vector2(44.0, 392.0), 144.0, 92.0, false],
-		[Vector2(-29.2, 205.9), -26.4, 62.0, true],
-		[Vector2(53.8, 218.4), -51.9, 74.3, false],
+		[Vector2(77.8, 275.2), 44.8, 52.7, true],
+		[Vector2(44.0, 392.0), 144.0, 92.0, true],
+		[Vector2(74.0, 250.0), 55.0, 90.0, true],
+		[Vector2(58.6, 210.5), -72.0, 59.5, true],
 	],
 	"caped_axe_down": [
-		[Vector2(2.5, 212.6), 29.5, 83.0, true],
-		[Vector2(-57.0, 370.0), 41.0, 96.0, false],
-		[Vector2(15.4, 195.4), -114.0, 78.3, false],
-		[Vector2(-6.6, 208.3), 157.5, 77.9, false],
+		[Vector2(11.2, 217.4), 30.0, 72.3, true],
+		[Vector2(-57.0, 370.0), 41.0, 96.0, true],
+		[Vector2(16.8, 199.7), -113.6, 74.7, false],
+		[Vector2(-14.3, 210.3), 158.5, 69.7, false],
 	],
 	"caped_pick_right": [
-		[Vector2(-8.2, 238.7), 142.0, 109.6, false],
-		[Vector2(-48.9, 282.8), 110.2, 119.7, false],
-		[Vector2(33.0, 217.2), 33.7, 107.4, false],
-		[Vector2(8.8, 194.3), -27.9, 94.0, false],
+		[Vector2(-6.8, 243.6), 140.7, 107.5, false],
+		[Vector2(-60.8, 337.3), 116.2, 65.5, false],
+		[Vector2(41.4, 226.3), 30.3, 94.7, false],
+		[Vector2(8.7, 194.3), -27.8, 94.1, false],
 	],
 	"caped_pick_up": [
-		[Vector2(77.4, 222.0), 40.8, 69.6, false],
+		[Vector2(67.6, 213.8), 41.0, 82.2, false],
 		[Vector2(44.0, 394.0), 146.0, 95.0, false],
-		[Vector2(31.0, 191.0), -27.5, 80.3, true],
-		[Vector2(49.7, 220.4), -68.4, 63.1, false],
+		[Vector2(29.7, 185.2), 13.3, 53.3, true],
+		[Vector2(50.6, 216.6), -68.1, 59.7, false],
 	],
 	"caped_pick_down": [
-		[Vector2(4.0, 215.9), 29.3, 98.2, false],
+		[Vector2(4.5, 215.1), 29.8, 98.1, false],
 		[Vector2(-59.0, 370.0), 41.0, 98.0, true],
-		[Vector2(15.8, 196.2), -114.5, 91.6, true],
-		[Vector2(-8.8, 209.5), 158.0, 89.7, false],
+		[Vector2(14.7, 196.3), -113.3, 89.3, true],
+		[Vector2(-6.3, 208.5), 158.0, 92.3, false],
 	],
 	"caped_sickle_right": [
-		[Vector2(-48.5, 179.3), -22.5, 22.5, false],
-		[Vector2(32.6, 162.8), -26.1, 18.0, false],
-		[Vector2(-108.9, 207.0), -73.5, 25.7, true],
-		[Vector2(-48.5, 179.3), -22.5, 22.5, false],
+		[Vector2(-37.4, 177.3), -31.0, 18.0, false],
+		[Vector2(32.6, 162.8), -26.1, 30.0, false],
+		[Vector2(-108.2, 205.0), -73.8, 23.5, true],
+		[Vector2(-37.4, 177.3), -31.0, 18.0, false],
 	],
 	"caped_sickle_up": [
-		[Vector2(76.9, 130.5), 40.1, 18.0, false],
-		[Vector2(54.3, 108.0), 8.0, 23.4, false],
-		[Vector2(71.9, 114.8), 2.8, 26.8, false],
-		[Vector2(80.1, 128.9), 51.0, 20.3, false],
+		[Vector2(76.3, 130.9), 29.8, 18.0, false],
+		[Vector2(54.3, 108.0), 8.0, 23.6, false],
+		[Vector2(71.9, 114.8), 2.8, 18.0, false],
+		[Vector2(74.9, 130.8), 35.9, 28.2, false],
 	],
 	"caped_sickle_down": [
-		[Vector2(-61.5, 160.1), -29.6, 27.0, false],
-		[Vector2(-99.6, 235.5), 126.2, 24.4, true],
-		[Vector2(3.2, 161.7), -64.5, 37.5, true],
-		[Vector2(-61.1, 161.4), -29.5, 27.9, false],
+		[Vector2(-60.6, 160.4), -31.9, 24.4, false],
+		[Vector2(-99.1, 236.2), 128.1, 24.1, true],
+		[Vector2(5.3, 148.6), -56.7, 25.5, true],
+		[Vector2(-59.7, 161.2), -31.5, 23.8, false],
 	],
 	"axe_right": [
-		[Vector2(18.7, 230.5), 47.4, 85.0, true],
-		[Vector2(18.2, 386.1), 149.3, 100.8, true],
-		[Vector2(53.8, 234.9), 49.6, 83.0, true],
-		[Vector2(13.5, 201.7), -26.2, 79.8, true],
+		[Vector2(24.2, 239.6), 43.4, 75.7, true],
+		[Vector2(13.7, 385.5), 146.9, 96.1, true],
+		[Vector2(51.6, 240.5), 44.0, 80.8, true],
+		[Vector2(-23.8, 221.8), -27.2, 62.0, true],
 	],
 	"axe_up": [
-		[Vector2(75.1, 230.9), 58.6, 67.4, true],
-		[Vector2(62.1, 372.9), 124.1, 86.8, false],
-		[Vector2(58.4, 245.2), 58.4, 63.5, true],
-		[Vector2(10.0, 217.0), -26.0, 96.3, true],
+		[Vector2(69.9, 219.2), 60.2, 78.8, true],
+		[Vector2(66.3, 369.1), 136.6, 91.1, true],
+		[Vector2(55.8, 238.6), 60.1, 74.0, true],
+		[Vector2(46.6, 198.2), -25.5, 45.3, true],
 	],
 	"axe_down": [
-		[Vector2(-4.7, 234.2), 132.0, 88.2, false],
-		[Vector2(-60.0, 362.0), 44.0, 95.0, false],
-		[Vector2(-7.8, 195.5), -41.0, 50.7, true],
-		[Vector2(4.7, 206.5), 22.6, 59.9, true],
+		[Vector2(13.4, 229.8), 133.5, 106.8, false],
+		[Vector2(-60.0, 362.0), 44.0, 95.0, true],
+		[Vector2(-19.1, 207.3), -41.9, 62.0, true],
+		[Vector2(-25.2, 194.6), 22.2, 51.9, true],
 	],
 	"pick_right": [
-		[Vector2(15.3, 229.2), 46.1, 96.6, false],
-		[Vector2(25.0, 377.0), 150.0, 87.9, true],
-		[Vector2(44.0, 230.3), 45.7, 100.9, false],
-		[Vector2(10.9, 203.1), -26.4, 85.1, false],
+		[Vector2(5.1, 241.8), 21.1, 92.2, false],
+		[Vector2(4.0, 385.4), 141.1, 92.3, false],
+		[Vector2(51.2, 240.2), 43.4, 88.5, false],
+		[Vector2(12.6, 203.1), -27.3, 82.7, false],
 	],
 	"pick_up": [
-		[Vector2(18.6, 248.7), 36.3, 108.5, false],
-		[Vector2(53.0, 358.0), 142.0, 94.1, false],
-		[Vector2(-11.5, 211.3), -29.7, 115.3, false],
-		[Vector2(12.0, 220.0), -30.0, 102.7, false],
+		[Vector2(59.7, 280.2), 36.1, 56.8, false],
+		[Vector2(64.3, 349.0), 141.4, 109.0, false],
+		[Vector2(21.0, 194.8), -29.8, 72.8, true],
+		[Vector2(57.1, 193.8), -28.0, 44.2, true],
 	],
 	"pick_down": [
 		[Vector2(2.0, 218.0), 28.0, 94.0, false],
-		[Vector2(-55.5, 370.1), 42.3, 97.6, true],
-		[Vector2(6.3, 181.6), -133.4, 93.0, true],
-		[Vector2(2.9, 196.8), -158.7, 92.3, false],
+		[Vector2(-64.5, 361.0), 42.1, 110.3, true],
+		[Vector2(0.0, 178.2), -131.0, 82.5, true],
+		[Vector2(-2.4, 202.5), -148.6, 84.1, false],
 	],
 	"sickle_right": [
-		[Vector2(-29.8, 200.4), -18.5, 18.0, false],
-		[Vector2(11.3, 179.7), -23.3, 37.2, false],
-		[Vector2(61.1, 244.1), 50.6, 29.0, false],
-		[Vector2(-50.3, 188.1), -25.0, 21.0, false],
+		[Vector2(-29.8, 200.4), -18.5, 21.7, false],
+		[Vector2(11.3, 179.7), -23.3, 18.0, false],
+		[Vector2(62.4, 243.5), 52.1, 27.5, false],
+		[Vector2(-41.9, 187.9), -31.2, 18.0, false],
 	],
 	"sickle_up": [
-		[Vector2(61.8, 101.8), -6.5, 20.2, false],
-		[Vector2(63.4, 97.6), -8.8, 22.5, false],
-		[Vector2(60.1, 114.2), -25.1, 27.5, false],
-		[Vector2(59.1, 101.6), -9.1, 18.0, false],
+		[Vector2(57.6, 108.9), -31.7, 19.5, false],
+		[Vector2(48.8, 94.3), -45.0, 18.0, false],
+		[Vector2(59.2, 113.1), -22.3, 27.8, false],
+		[Vector2(55.4, 109.5), -32.3, 19.4, false],
 	],
 	"sickle_down": [
-		[Vector2(-69.8, 96.9), -136.4, 19.0, false],
-		[Vector2(-80.6, 130.4), -155.5, 25.6, true],
-		[Vector2(29.4, 74.8), -13.5, 28.1, true],
-		[Vector2(-77.5, 96.4), -124.4, 18.0, true],
+		[Vector2(-73.1, 91.4), -142.6, 18.0, false],
+		[Vector2(-79.0, 132.8), -151.9, 27.9, true],
+		[Vector2(16.5, 90.0), -33.1, 18.0, true],
+		[Vector2(-69.6, 118.5), -54.1, 24.5, true],
 	],
 }
 
@@ -642,7 +643,7 @@ func _ready() -> void:
 	_tool_sprite.double_sided = true
 	_tool_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	_tool_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_tool_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_tool_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_tool_sprite.visible = false
 	_rod_mat = ShaderMaterial.new()
 	_rod_mat.shader = PaintedRodShader3D
@@ -670,7 +671,7 @@ func _ready() -> void:
 	_east_fist_sprite.position = Vector3(0.0, 0.0, 0.036)
 	_east_fist_sprite.visible = false
 	_east_fist_mat = ShaderMaterial.new()
-	_east_fist_mat.shader = OutfitShader3D
+	_east_fist_mat.shader = OutfitFgShader3D
 	_east_fist_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 	_sprite.add_child(_east_fist_sprite)
 
@@ -742,7 +743,7 @@ func _ready() -> void:
 	_cape_arm_fg_sprite.modulate = Color(1.0, 0.96, 0.89, 1.0)
 	_cape_arm_fg_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cape_arm_fg_mat = ShaderMaterial.new()
-	_cape_arm_fg_mat.shader = OutfitShader3D
+	_cape_arm_fg_mat.shader = OutfitFgShader3D
 	_cape_arm_fg_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 	_cape_arm_fg_sprite.material_override = _cape_arm_fg_mat
 	_cape_arm_fg_sprite.visible = false
@@ -2610,14 +2611,15 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var base_deg_2h := (180.0 - c_shaft_deg) if flip_2h else c_shaft_deg
 				var rot_z_2h := wrapf(eff_deg - base_deg_2h, -180.0, 180.0)
 
-				# Subtle living micro-motion within each frame phase so the swing breathes fluidly while locked in hands!
+				# Keep two-handed axes/picks 100% welded dead-center inside BOTH fists (0.0 deg wobble!); tiny crisp wrist snap on 1H sickles only
 				var micro_rot := 0.0
-				if f_idx == 1:
-					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
-					micro_rot = lerpf(-3.0, 4.5, ease(u1, 0.6)) * (-1.0 if chop_left else 1.0)
-				elif f_idx == 2:
-					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
-					micro_rot = lerpf(4.0, -5.0, ease(clampf(u2 * 1.9, 0.0, 1.0), 0.35)) * (-1.0 if chop_left else 1.0)
+				if is_sickle_mode:
+					if f_idx == 1:
+						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
+						micro_rot = lerpf(-2.0, 3.0, ease(u1, 0.6)) * (-1.0 if chop_left else 1.0)
+					elif f_idx == 2:
+						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
+						micro_rot = lerpf(3.0, -3.5, ease(clampf(u2 * 1.9, 0.0, 1.0), 0.35)) * (-1.0 if chop_left else 1.0)
 
 				var sc_px := 0.265 if is_sickle_mode else clampf((span_2h / c_ref_span) * 1.02, 0.36, 0.46)
 				# Preserve prestigious subtle size boost for endgame mythic tools (T18-T20)
@@ -2634,7 +2636,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				_tool_sprite.basis = Basis.IDENTITY
 				_tool_sprite.flip_h = flip_2h
 				_tool_sprite.offset = Vector2(-(512.0 - c_grip_x) if flip_2h else -c_grip_x, -c_grip_y)
-				_tool_sprite.position = Vector3(eff_gx, eff_gy, 0.0) + cam_view_local * 0.056
+				_tool_sprite.position = Vector3(eff_gx, eff_gy, 0.0) + cam_view_local * 0.022
 				_tool_sprite.rotation_degrees = Vector3(0.0, 0.0, rot_z_2h + micro_rot)
 				_tool_sprite.scale = Vector3.ONE * tool_sc_3d
 
@@ -2650,7 +2652,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						_east_fist_sprite.pixel_size = px_m
 						_east_fist_sprite.offset = Vector2(-float(ccw_2h) * 0.5, 0.0)
 						_east_fist_sprite.flip_h = chop_left
-						_east_fist_sprite.position = cam_view_local * 0.24
+						_east_fist_sprite.position = cam_view_local * 0.038
 						if _using_baked_caped_sheet and _east_fist_mat != null:
 							var tw_fg := maxf(1.0, float(fg2_tex.get_width()))
 							var th_fg := maxf(1.0, float(fg2_tex.get_height()))
