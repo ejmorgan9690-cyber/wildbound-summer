@@ -341,7 +341,7 @@ const TOOL_2H_ANCHORS := {
 		[Vector2(11.2, 217.4), 30.0, 72.3, true],
 		[Vector2(-57.0, 370.0), 41.0, 96.0, true],
 		[Vector2(16.8, 199.7), -113.6, 74.7, false],
-		[Vector2(-14.3, 210.3), 158.5, 69.7, false],
+		[Vector2(11.2, 217.4), 30.0, 72.3, true],
 	],
 	"caped_pick_right": [
 		[Vector2(-6.8, 243.6), 140.7, 107.5, false],
@@ -352,14 +352,14 @@ const TOOL_2H_ANCHORS := {
 	"caped_pick_up": [
 		[Vector2(67.6, 213.8), 41.0, 82.2, false],
 		[Vector2(44.0, 394.0), 146.0, 95.0, false],
-		[Vector2(29.7, 185.2), 13.3, 53.3, true],
+		[Vector2(74.0, 250.0), 55.0, 90.0, false],
 		[Vector2(50.6, 216.6), -68.1, 59.7, false],
 	],
 	"caped_pick_down": [
 		[Vector2(4.5, 215.1), 29.8, 98.1, false],
 		[Vector2(-59.0, 370.0), 41.0, 98.0, true],
 		[Vector2(14.7, 196.3), -113.3, 89.3, true],
-		[Vector2(-6.3, 208.5), 158.0, 92.3, false],
+		[Vector2(4.5, 215.1), 29.8, 98.1, false],
 	],
 	"caped_sickle_right": [
 		[Vector2(-37.4, 177.3), -31.0, 18.0, false],
@@ -413,7 +413,7 @@ const TOOL_2H_ANCHORS := {
 		[Vector2(2.0, 218.0), 28.0, 94.0, false],
 		[Vector2(-64.5, 361.0), 42.1, 110.3, true],
 		[Vector2(0.0, 178.2), -131.0, 82.5, true],
-		[Vector2(-2.4, 202.5), -148.6, 84.1, false],
+		[Vector2(2.0, 218.0), 28.0, 94.0, false],
 	],
 	"sickle_right": [
 		[Vector2(-29.8, 200.4), -18.5, 21.7, false],
