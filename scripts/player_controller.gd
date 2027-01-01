@@ -1279,7 +1279,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 			var p_xz_h := Vector2(global_position.x, global_position.z)
 			walk_xz = _compute_harvest_stand_spot(hn_xz, bool(clicked_obj.get("is_tree", false)))
 			clicked_obj["walk_xz"] = walk_xz
-			if p_xz_h.distance_to(walk_xz) <= 0.38:
+			if p_xz_h.distance_to(walk_xz) <= 0.24:
 				_place_target_ring(ring_xz, ring_y, 0.10)
 				_execute_interaction(clicked_obj)
 				return
@@ -1528,12 +1528,12 @@ func _compute_harvest_stand_spot(node_xz: Vector2, is_tree: bool) -> Vector2:
 	# True 4-Directional tight cardinal stand spots right beside mushrooms, herbs, bushes & ore veins!
 	var p_xz := Vector2(global_position.x, global_position.z)
 	var candidates: Array[Dictionary] = [
-		{"pos": node_xz + Vector2(-1.02, 0.06), "bias": 0.0}, # West (faces East)
-		{"pos": node_xz + Vector2(1.02, 0.06),  "bias": 0.0}, # East (faces West)
-		{"pos": node_xz + Vector2(0.0, 1.02),   "bias": 0.0}, # South (faces North — back view!)
-		{"pos": node_xz + Vector2(0.0, -0.96),  "bias": 0.0}, # North (faces South — front view!)
-		{"pos": node_xz + Vector2(-0.88, 0.68), "bias": 0.30},
-		{"pos": node_xz + Vector2(0.88, 0.68),  "bias": 0.30},
+		{"pos": node_xz + Vector2(-0.92, 0.06), "bias": 0.0},  # West (faces East — crisp side-profile harvest!)
+		{"pos": node_xz + Vector2(0.92, 0.06),  "bias": 0.0},  # East (faces West — crisp side-profile harvest!)
+		{"pos": node_xz + Vector2(0.0, -0.88),  "bias": 0.22}, # North (faces South — front kneeling view!)
+		{"pos": node_xz + Vector2(0.0, 0.88),   "bias": 0.34}, # South (faces North — tight straight-North kneeling!)
+		{"pos": node_xz + Vector2(-0.82, 0.56), "bias": 0.45},
+		{"pos": node_xz + Vector2(0.82, 0.56),  "bias": 0.45},
 	]
 	var best: Vector2 = candidates[0]["pos"]
 	var best_score := 99999.0

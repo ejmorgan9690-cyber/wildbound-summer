@@ -2264,7 +2264,10 @@ func _get_swing_dir4() -> String:
 	if _chop_tree_target != Vector3.ZERO:
 		var dx := _chop_tree_target.x - global_position.x
 		var dz := _chop_tree_target.z - global_position.z
-		if absf(dz) > absf(dx) * 0.92 and absf(dz) > 0.14:
+		# For low ground harvesting (mushrooms/herbs/bushes), only use pure North/South when actually straight N/S of the plant;
+		# if the plant sits diagonally to his left/right, face directly Left/Right toward it instead of looking away!
+		var ns_ratio := 1.45 if (_is_harvesting and not _harvest_is_tree) else 0.92
+		if absf(dz) > absf(dx) * ns_ratio and absf(dz) > 0.16:
 			return "up" if dz < 0.0 else "down"
 		if absf(dx) > 0.10:
 			return "left" if dx < 0.0 else "right"
@@ -3051,26 +3054,28 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						north_flip_h = true
 						base_perp_n = -118.0
 						if is_low_hn:
-							# Kneeling low North harvest: forearm reaches FORWARD-DOWN right across the mushroom/herb at knee level!
-							sh_px = Vector2(34.0, 168.0)
+							# Kneeling low North harvest: reach STRAIGHT FORWARD-INWARD directly over the mushroom ahead of him
+							# with the curved sickle pitched flat-horizontal, then PULL STRAIGHT BACK toward himself slicing through it!
+							sh_px = Vector2(26.0, 162.0)
+							tool_yaw_n = -18.0
 							if t < 0.42:
 								var u := ease(t / 0.42, -1.5)
-								arm_tilt_z = lerpf(16.0, -18.0, u)
-								arm_len_y = lerpf(0.46, 0.56, u)
-								tool_tilt_z = lerpf(-18.0, -54.0, u)
-								tool_pitch_x = lerpf(-58.0, -42.0, u)
+								arm_tilt_z = lerpf(36.0, 16.0, u)
+								arm_len_y = lerpf(0.42, 0.70, u)
+								tool_tilt_z = lerpf(116.0, 88.0, u)
+								tool_pitch_x = lerpf(-78.0, -70.0, u)
 							elif t < 0.62:
 								var u := ease((t - 0.42) / 0.20, 0.36)
-								arm_tilt_z = lerpf(-18.0, 22.0, u)
-								arm_len_y = lerpf(0.56, 0.44, u)
-								tool_tilt_z = lerpf(-54.0, -6.0, u)
-								tool_pitch_x = lerpf(-42.0, -66.0, u)
+								arm_tilt_z = lerpf(16.0, 44.0, u)
+								arm_len_y = lerpf(0.70, 0.34, u)
+								tool_tilt_z = lerpf(88.0, 134.0, u)
+								tool_pitch_x = lerpf(-70.0, -82.0, u)
 							else:
 								var u := ease((t - 0.62) / 0.38, -1.3)
-								arm_tilt_z = lerpf(22.0, 16.0, u)
-								arm_len_y = lerpf(0.44, 0.46, u)
-								tool_tilt_z = lerpf(-6.0, -18.0, u)
-								tool_pitch_x = lerpf(-66.0, -58.0, u)
+								arm_tilt_z = lerpf(44.0, 36.0, u)
+								arm_len_y = lerpf(0.34, 0.42, u)
+								tool_tilt_z = lerpf(134.0, 116.0, u)
+								tool_pitch_x = lerpf(-82.0, -78.0, u)
 						else:
 							# Standing fruit-tree North harvest
 							if t < 0.42:
@@ -3131,7 +3136,8 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
 					_tool_sprite.flip_h = north_flip_h
 					_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if north_flip_h else -axe_grip_x, -axe_grip_y)
-					_tool_sprite.position = _swing_arm_pivot.transform * fist_up_local + cam_view_local * (-0.028)
+					var tool_z_off_n := -0.28 if (_is_harvesting and not _harvest_is_tree) else -0.028
+					_tool_sprite.position = _swing_arm_pivot.transform * fist_up_local + cam_view_local * tool_z_off_n
 					_tool_sprite.basis = Basis(Vector3.RIGHT, deg_to_rad(tool_pitch_x)) * Basis(Vector3.UP, deg_to_rad(tool_yaw_n)) * Basis(Vector3.BACK, deg_to_rad(base_perp_n + tool_tilt_z)) * Basis.from_scale(Vector3(axe_scale * 0.98, axe_scale * 0.98, axe_scale * 0.98))
 					return
 
