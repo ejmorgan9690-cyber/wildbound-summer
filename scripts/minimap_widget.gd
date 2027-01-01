@@ -509,7 +509,7 @@ func _paint_group_boxes(img: Image, node: Node, fill_col: Color, border_col: Col
 func _collect_building_poi_icons(b_grp: Node) -> void:
 	# Map each important village building directly to its live roof center so icons sit dead-center on every roof!
 	var poi_map := {
-		"wildboundguildhall": {"icon": "guildhall",    "label": "Wildbound Guildhall"},
+		"wildboundguildhall": {"icon": "guildhall",    "label": "Wayfarer Guildhall"},
 		"sanctuarylodge":     {"icon": "healer",       "label": "Sanctuary Lodge (Wildkin Healer)"},
 		"outfittershop":      {"icon": "fishing_shop", "label": "Hook & Line Tackle (Fishing Store)"},
 		"taliabakery":        {"icon": "bakery",       "label": "Baker Talia's Hearth Bakery"},

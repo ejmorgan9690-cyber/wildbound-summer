@@ -3838,7 +3838,7 @@ func open_party_modal() -> void:
 	_open_window("Wildkin Bond Team (%d / 6) — Click Card to Inspect • Drag to Reorder" % GameState.party.size(), "party")
 	if GameState.party.is_empty():
 		var l := Label.new()
-		l.text = "You have not bonded with a Wildkin yet! Visit Guildmaster Aldric inside the NW Wildbound Guildhall."
+		l.text = "You have not bonded with a Wildkin yet! Visit Guildmaster Aldric inside the NW Wayfarer Guildhall."
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
 		l.add_theme_font_size_override("font_size", 16)
 		_window_body.add_child(l)
@@ -5685,7 +5685,7 @@ func _update_quest_tracker_live_dir() -> void:
 		_quest_tracker_dir_lbl.text = "➤ %s" % str(tq.get("region", "Solara"))
 
 func open_skills_modal(silent: bool = false) -> void:
-	_open_window("Wildbound Skills (Lv. 1–99 Mastery)", "skills", silent)
+	_open_window("Meadowborn Skills (Lv. 1–99 Mastery)", "skills", silent)
 	if _window_scroll != null:
 		_window_scroll.scroll_vertical = 0
 
@@ -8017,7 +8017,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			elif is_hunt_shop:
 				none_l.text = "No hunting pelts, game meat, bows, arrows, or traps to sell right now — Huntsman Dain pays extra for ★ Perfected Pelts!"
 			elif is_guild_shop:
-				none_l.text = "No spare Bond Crystals to sell back to the Wildbound Guild right now."
+				none_l.text = "No spare Bond Crystals to sell back to the Wayfarer Guild right now."
 			elif is_dairy_shop:
 				none_l.text = "No spare milk, eggs, cream, butter, or cheese to sell to Barn Keeper Martha right now."
 			elif is_mill_shop:
@@ -11431,7 +11431,7 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 			if GameState.get_item_qty(cid) > 0:
 				owned_tiers.append(cid)
 		if owned_tiers.is_empty():
-			_battle_log.text = "No Bond Crystals left! Buy more from Guildmaster Aldric inside the Wildbound Guildhall."
+			_battle_log.text = "No Bond Crystals left! Buy more from Guildmaster Aldric inside the Wayfarer Guildhall."
 			return
 		if owned_tiers.size() > 1:
 			_battle_menu_tab = "bag"
@@ -11440,7 +11440,7 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 			return
 		crystal_id = owned_tiers[0]
 	if not GameState.consume_item(crystal_id, 1):
-		_battle_log.text = "No %s left! Visit Guildmaster Aldric inside the Wildbound Guildhall for Bond Crystals." % str(GameState.ITEMS_DB.get(crystal_id, {}).get("name", "Bond Crystals"))
+		_battle_log.text = "No %s left! Visit Guildmaster Aldric inside the Wayfarer Guildhall for Bond Crystals." % str(GameState.ITEMS_DB.get(crystal_id, {}).get("name", "Bond Crystals"))
 		return
 	_battle_busy = true
 	_battle_menu_tab = "skills"

@@ -3942,7 +3942,7 @@ func choose_starter(species_id: String) -> void:
 	party.append(create_wildkin(species_id, 1))
 	save_game()
 	state_changed.emit()
-	toast_requested.emit("Bonded with %s! You are now an Initiate of the Wildbound!" % SPECIES_DB[species_id]["name"])
+	toast_requested.emit("Bonded with %s! You are now an Initiate of the Wayfarers!" % SPECIES_DB[species_id]["name"])
 
 func heal_party_full() -> void:
 	for wk in party:
@@ -4877,9 +4877,9 @@ func get_quest_journal_data() -> Dictionary:
 			"title": "The Ambush at Sunmeadow",
 			"region": "Sunmeadow Village",
 			"category": "Main Story",
-			"objective": "Reach out to Bramblet, Blazeling, or Finspark inside the Wildbound Guildhall to form your bond." if bool(flags.get("seen_guildhall_cutscene", false)) else "Hurry inside the NW Wildbound Guildhall to check on Guildmaster Aldric!",
+			"objective": "Reach out to Bramblet, Blazeling, or Finspark inside the Wayfarer Guildhall to form your bond." if bool(flags.get("seen_guildhall_cutscene", false)) else "Hurry inside the NW Wayfarer Guildhall to check on Guildmaster Aldric!",
 			"giver": "Guildmaster Aldric",
-			"track_target": {"zone": "sunmeadow_village", "interior": "wayfarer_lab", "interact_kind": "starter_pedestal", "interact_id": "", "hint": "Wildbound Guildhall"},
+			"track_target": {"zone": "sunmeadow_village", "interior": "wayfarer_lab", "interact_kind": "starter_pedestal", "interact_id": "", "hint": "Wayfarer Guildhall"},
 		})
 	else:
 		completed_list.append({
@@ -5488,7 +5488,7 @@ var _item_icon_cache: Dictionary = {}
 
 # Shared doorway locations matching build_sunmeadow_scene.gd exact painted door centers & front-step walk thresholds!
 const BUILDING_DOORS: Array[Dictionary] = [
-	{"id": "wayfarer_lab", "name": "Wildbound Guildhall", "door_xz": Vector2(-9.95, -14.2), "door_y": 1.85, "door_w": 1.55, "door_h": 2.45, "exit_xz": Vector2(-10.0, -12.2)},
+	{"id": "wayfarer_lab", "name": "Wayfarer Guildhall", "door_xz": Vector2(-9.95, -14.2), "door_y": 1.85, "door_w": 1.55, "door_h": 2.45, "exit_xz": Vector2(-10.0, -12.2)},
 	{"id": "sanctuary_lodge", "name": "Sanctuary Lodge", "door_xz": Vector2(10.10, -14.2), "door_y": 1.82, "door_w": 1.50, "door_h": 2.40, "exit_xz": Vector2(10.0, -12.2)},
 	{"id": "outfitter_shop", "name": "Hook & Line Tackle", "door_xz": Vector2(-14.72, -1.85), "door_y": 1.65, "door_w": 1.25, "door_h": 2.15, "exit_xz": Vector2(-14.9, 0.2)},
 	{"id": "talia_cottage", "name": "Baker Talia's Hearth Bakery", "door_xz": Vector2(16.0, -1.6), "door_y": 1.24, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(15.8, 0.3)},
@@ -5556,7 +5556,7 @@ func _ensure_zone_loading_screen() -> void:
 	load_logo.offset_bottom = 184
 	load_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	load_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	load_logo.texture = load_crisp_tex("res://assets/ui/wildbound_logo.png")
+	load_logo.texture = load_crisp_tex("res://assets/ui/meadowborn_logo.png")
 	_zone_load_root.add_child(load_logo)
 
 	var banner := PanelContainer.new()
@@ -8944,7 +8944,7 @@ func get_active_quest_text() -> String:
 	if not starter_chosen:
 		if bool(flags.get("seen_guildhall_cutscene", false)):
 			return "Reach out to Bramblet, Blazeling, or Finspark inside the Guildhall — they're drawn to your glowing stone!"
-		return "A crash echoed from the NW Wildbound Guildhall — hurry inside to check on Guildmaster Aldric!"
+		return "A crash echoed from the NW Wayfarer Guildhall — hurry inside to check on Guildmaster Aldric!"
 	if not bool(flags.get("warned_bram_r1", false)):
 		return "Train your Wildkin around Sunmeadow, then head north into Whispering Timberland to warn Trailwarden Bram about Vex's scouts!"
 	if not bool(flags.get("checked_hunters_camp_r1", false)):

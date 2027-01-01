@@ -347,7 +347,7 @@ func _build_title_stage() -> void:
 	_hero_logo_rect.set_meta("base_y", 6.0)
 	_hero_logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hero_logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_hero_logo_rect.texture = GameState.load_crisp_tex("res://assets/ui/wildbound_logo.png")
+	_hero_logo_rect.texture = GameState.load_crisp_tex("res://assets/ui/meadowborn_logo.png")
 	_hero_logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_stage.add_child(_hero_logo_rect)
 
@@ -451,7 +451,7 @@ func _build_creator_stage() -> void:
 	small_logo.custom_minimum_size = Vector2(320, 122)
 	small_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	small_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	small_logo.texture = GameState.load_crisp_tex("res://assets/ui/wildbound_logo.png")
+	small_logo.texture = GameState.load_crisp_tex("res://assets/ui/meadowborn_logo.png")
 	top_bar.add_child(small_logo)
 
 	var right_spacer := VBoxContainer.new()
@@ -918,7 +918,7 @@ func _build_loading_overlay() -> void:
 	load_logo.offset_bottom = 184
 	load_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	load_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	load_logo.texture = GameState.load_crisp_tex("res://assets/ui/wildbound_logo.png")
+	load_logo.texture = GameState.load_crisp_tex("res://assets/ui/meadowborn_logo.png")
 	_loading_overlay.add_child(load_logo)
 
 	var banner := PanelContainer.new()

@@ -462,7 +462,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"speaker": "Narrator", "sub": "", "accent": Color(0.98, 0.68, 0.42),
 						"bg": "cg_pro_03_guildhall_smoke", "full_cg": true, "active": "center", "flash": true, "sfx": "guildhall_crash",
 						"kb_z0": 1.04, "kb_z1": 1.10, "kb_p0": Vector2(-0.012, -0.004), "kb_p1": Vector2(-0.028, -0.012),
-						"text": "Before you can even pull it out, a loud crash and shouting echo from up the northwest cobblestone path — and pale smoke curls out of the Wildbound Guildhall!",
+						"text": "Before you can even pull it out, a loud crash and shouting echo from up the northwest cobblestone path — and pale smoke curls out of the Wayfarer Guildhall!",
 					},
 					{
 						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),

@@ -2173,7 +2173,7 @@ func _on_interact(target: Dictionary) -> void:
 					{
 						"label": "Guild Bond Crystal Supply",
 						"color": Color(0.16, 0.38, 0.58),
-						"callback": func(): hud.open_shop_modal("Wildbound Guild Bond Crystals", ["aether_prism", "fine_bond_crystal", "radiant_bond_crystal", "sovereign_bond_crystal"]),
+						"callback": func(): hud.open_shop_modal("Wayfarer Guild Bond Crystals", ["aether_prism", "fine_bond_crystal", "radiant_bond_crystal", "sovereign_bond_crystal"]),
 					},
 				]
 				hud.open_dialogue(
@@ -2202,7 +2202,7 @@ func _on_interact(target: Dictionary) -> void:
 				hud.open_dialogue(
 					"Healer Mira",
 					[
-						"Welcome to Sanctuary Lodge, %s! Did you hear that commotion over at the Wildbound Guildhall?" % GameState.player_name,
+						"Welcome to Sanctuary Lodge, %s! Did you hear that commotion over at the Wayfarer Guildhall?" % GameState.player_name,
 						"You should check on Guildmaster Aldric across the square right away! Once you have a Wildkin Companion traveling with you, bring them back here anytime and I'll heal your party for free.",
 					],
 					"res://assets/sprites/npc_hd2d/npc-healer-mira.png"

@@ -3288,7 +3288,7 @@ func _ready() -> void:
 			call_deferred("_trigger_opening_prologue")
 		elif not GameState.starter_chosen and not bool(GameState.flags.get("seen_welcome_toast", false)):
 			GameState.flags["seen_welcome_toast"] = true
-			hud.show_toast("A crash echoed from the NW Wildbound Guildhall — hurry up the path to check on Guildmaster Aldric!")
+			hud.show_toast("A crash echoed from the NW Wayfarer Guildhall — hurry up the path to check on Guildmaster Aldric!")
 
 func _trigger_opening_prologue() -> void:
 	hud.play_cutscene("prologue_fracture", func():
@@ -3297,7 +3297,7 @@ func _trigger_opening_prologue() -> void:
 		AudioManager.set_overworld_music_memory("rift_omen")
 		AudioManager.play_music("rift_omen", 0.0)
 		GameState.save_game()
-		hud.show_toast("A crash echoed from the NW Wildbound Guildhall! Hurry up the northwest path to check on Guildmaster Aldric.")
+		hud.show_toast("A crash echoed from the NW Wayfarer Guildhall! Hurry up the northwest path to check on Guildmaster Aldric.")
 	)
 
 func _upgrade_river_water_texture() -> void:
@@ -4176,7 +4176,7 @@ func _spawn_village_npcs() -> void:
 			"pos_xz": Vector2(2.6, 5.8), "height": 2.16,
 			"lines": [
 				"Welcome to Sunmeadow Village, %s! The cobbled Market Square is the heart of our valley." % GameState.player_name,
-				"If you haven't bonded with your first Wildkin yet, head up the northwest cobblestone path to the Wildbound Guildhall. Guildmaster Aldric is waiting inside!",
+				"If you haven't bonded with your first Wildkin yet, head up the northwest cobblestone path to the Wayfarer Guildhall. Guildmaster Aldric is waiting inside!",
 			],
 		},
 		{
@@ -4193,7 +4193,7 @@ func _spawn_village_npcs() -> void:
 			"shop_tag": "Grocer Claire\n[Produce & Buckets]",
 			"lines": [
 				"Fresh-picked Sunmeadow orchard produce, sweet berries, and sturdy Wooden Buckets for drawing fresh water at the village well!",
-				"Looking for Bond Crystals? Guildmaster Aldric stocks Basic through Sovereign Bond Crystals right inside the Wildbound Guildhall!",
+				"Looking for Bond Crystals? Guildmaster Aldric stocks Basic through Sovereign Bond Crystals right inside the Wayfarer Guildhall!",
 			],
 		},
 		{
@@ -5350,7 +5350,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				if not GameState.starter_chosen:
 					lines_arr = [
 						"Welcome to Sunmeadow Village, %s! The cobbled Market Square is the heart of our valley." % GameState.player_name,
-						"If you haven't bonded with your first Wildkin yet, head up the northwest cobblestone path to the Wildbound Guildhall. Guildmaster Aldric is waiting inside!",
+						"If you haven't bonded with your first Wildkin yet, head up the northwest cobblestone path to the Wayfarer Guildhall. Guildmaster Aldric is waiting inside!",
 					]
 				else:
 					var comp_name := str(GameState.SPECIES_DB.get(GameState.starter_species, {}).get("name", "Wildkin"))
@@ -5383,7 +5383,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				if not GameState.starter_chosen and not GameState.has_any_fishing_rod():
 					lines_arr = [
 						"Howdy, %s! Fine afternoon down by Sunmeadow River, isn't it?" % GameState.player_name,
-						"You'll need a proper Fishing Rod before casting out here. Head up to the Wildbound Guildhall and bond with your first Wildkin Companion first — then swing back down and I'll set you on the path to earning your first Reed Fishing Rod!",
+						"You'll need a proper Fishing Rod before casting out here. Head up to the Wayfarer Guildhall and bond with your first Wildkin Companion first — then swing back down and I'll set you on the path to earning your first Reed Fishing Rod!",
 					]
 				elif not GameState.has_any_fishing_rod():
 					if bool(GameState.flags.get("found_brass_reel", false)):
@@ -10468,7 +10468,7 @@ func _populate_town_yard_scenery() -> void:
 			"sign_title": "Sunmeadow East Crossroads",
 			"sign_lines": [
 				"↘ EAST BRIDGE — Southern Farmlands, the Sunmeadow Windmill & Carpenter Rowan's Timber Shed.\n→ EAST LANE — Baker Talia's Hearth Bakery, Herbalist Fern & Miller Pip's Mill & Pantry.",
-				"↑ NORTH — Wildbound Guildhall, Sanctuary Lodge & Keeper Orin's Library, then the trail to Whispering Timberland.\n← WEST — Market Square, the Waystone & the West Bridge to Sunmeadow Red Barn.",
+				"↑ NORTH — Wayfarer Guildhall, Sanctuary Lodge & Keeper Orin's Library, then the trail to Whispering Timberland.\n← WEST — Market Square, the Waystone & the West Bridge to Sunmeadow Red Barn.",
 			],
 		})
 
