@@ -31,6 +31,7 @@ const TEX_HARVEST_UP := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_up.p
 const TEX_HARVEST_UP_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_up_fg.png"
 const TEX_HARVEST_DOWN := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_down.png"
 const TEX_HARVEST_DOWN_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_harvest_down_fg.png"
+const TEX_LOG_DIG := "res://assets/sprites/hero_hd2d/wayfarer_m1_log_dig.png"
 const TEX_CAST_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_grip_cast_fg.png"
 const TEX_PET_KNEEL := "res://assets/sprites/hero-male-1-pet.png"
 const TEX_KINDLE_KNEEL := "res://assets/sprites/hero-male-1-kindle.png"
@@ -2182,6 +2183,8 @@ func set_fishing_pose(enabled: bool, water_target: Vector3 = Vector3.ZERO) -> vo
 	_apply_frame()
 
 func _get_chop_frame_for_phase(t: float) -> int:
+	if _is_harvesting and _harvest_bare_handed:
+		return 0 if t < 0.24 else (1 if t < 0.46 else (2 if t < 0.72 else 3))
 	if _chop_first_swing and t < 0.14:
 		return 0 # Crisp brief Ready Stance on start of chopping
 	if t < 0.45:
@@ -2660,10 +2663,14 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			elif _active_axe_id == "solara_apex_axe":
 				axe_scale = 0.41
 
-		if _is_petting:
+		if _is_petting or (_is_harvesting and _harvest_bare_handed):
 			_tool_sprite.visible = false
 			if _east_fist_sprite != null:
 				_east_fist_sprite.visible = false
+			if _swing_arm_pivot != null:
+				_swing_arm_pivot.visible = false
+			if _rod_vfx_root != null:
+				_rod_vfx_root.visible = false
 			return
 		if _is_chopping or _is_harvesting or _is_mining or _state == "Chop":
 			if _using_baked_tool_sheet:
@@ -2945,6 +2952,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var show_fg_fingers := true
 				var tool_flip_h := false
 				var custom_base_perp := 999.0
+				var plane_yaw_deg := 0.0
 
 				if _is_harvesting and _harvest_bare_handed:
 					# Bare-handed Fallen Log foraging: NO sickle shown! Kneels/crouches bare-handed, reaches LOW underneath the log,
@@ -3102,62 +3110,68 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 							wrist_deg = lerpf(-28.0, -18.0, u)
 							pivot_scale_x = dir_s * 0.96
 				elif sdir == "up":
-					# Facing NORTH (back view): true wide diagonal-downward lumberjack chop / mining strike!
-					var north_sh := [Vector2(24.0, 284.0), Vector2(28.0, 288.0), Vector2(30.0, 290.0), Vector2(26.0, 286.0)]
+					# Facing NORTH (back view): TRUE 3D forward-into-target overhead chop on his right side!
+					# Yaws the swing plane +56 deg around Y so local +X drives forward into -Z toward the tree/ore while keeping his
+					# full-proportion right arm & axe/pickaxe 100% visible on his right side (peak +68 deg never peeks behind left of head!).
+					var north_sh := [Vector2(32.0, 284.0), Vector2(34.0, 288.0), Vector2(36.0, 290.0), Vector2(34.0, 286.0)]
 					sh_px = north_sh[f_idx]
-					arm_z = -0.055
-					tool_z_rel = 0.010
+					plane_yaw_deg = 56.0
+					pivot_scale_x = 1.0
+					arm_z = -0.048
+					tool_z_rel = 0.012
 					show_fg_fingers = true
-					tool_flip_h = true
-					var mine_drop_n := -8.0 if is_pick_mode else 0.0
+					tool_flip_h = false
+					var mine_drop_n := -14.0 if is_pick_mode else 0.0
 					if t < 0.42:
+						# Lift cleanly to the top right above his right shoulder (stays 100% on right side!)
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-10.0 + mine_drop_n, +28.0, u)
-						wrist_deg = lerpf(+32.0, -40.0, u)
-						pivot_scale_x = lerpf(0.62, 0.98, u)
+						arm_deg = lerpf(-28.0 + mine_drop_n, +68.0, u)
+						wrist_deg = lerpf(-12.0, +4.0, u)
 					elif t < 0.56:
+						# Explosive downward-forward cleave straight into -Z into the tree trunk / ore boulder!
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+28.0, -14.0 + mine_drop_n, u)
-						wrist_deg = lerpf(-40.0, +48.0, u)
-						pivot_scale_x = lerpf(0.98, 0.54, u)
+						arm_deg = lerpf(+68.0, -34.0 + mine_drop_n, u)
+						wrist_deg = lerpf(+4.0, -24.0 if is_pick_mode else -20.0, u)
 					elif t < 0.74:
+						# Crisp impact bite
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(-14.0 + mine_drop_n, -20.0 + mine_drop_n, u)
-						wrist_deg = lerpf(+48.0, +52.0, u)
-						pivot_scale_x = lerpf(0.54, 0.52, u)
+						arm_deg = lerpf(-34.0 + mine_drop_n, -44.0 + mine_drop_n, u)
+						wrist_deg = lerpf(-24.0 if is_pick_mode else -20.0, -16.0, u)
 					else:
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(-20.0 + mine_drop_n, -10.0 + mine_drop_n, u)
-						wrist_deg = lerpf(+52.0, +32.0, u)
-						pivot_scale_x = lerpf(0.52, 0.62, u)
+						arm_deg = lerpf(-44.0 + mine_drop_n, -28.0 + mine_drop_n, u)
+						wrist_deg = lerpf(-16.0, -12.0, u)
 				elif sdir == "down":
-					# Facing SOUTH (front view): crisp back-and-forth overhead chop (lifts cleanly to top +82 deg — never wraps far behind head!)
-					sh_px = Vector2(-42.0, 290.0)
+					# Facing SOUTH (front view): TRUE 3D forward-toward-target overhead chop!
+					# Yaws the swing plane -58 deg around Y from his right shoulder (-50, 290) so local +X drives forward (+Z)
+					# directly onto the tree/ore boulder in front of his boots with constant 1.0 arm proportions!
+					sh_px = Vector2(-50.0, 290.0)
+					plane_yaw_deg = -58.0
+					pivot_scale_x = 1.0
 					arm_z = 0.036
 					tool_z_rel = 0.012
 					show_fg_fingers = true
-					axe_scale *= 0.94
+					axe_scale *= 0.96
 					var mine_drop_s := -12.0 if is_pick_mode else 0.0
 					if t < 0.42:
+						# Lift cleanly to top right above right shoulder
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-34.0 + mine_drop_s, +82.0, u)
-						wrist_deg = lerpf(-12.0, +10.0, u)
-						pivot_scale_x = 1.0 - 0.12 * sin(u * PI)
+						arm_deg = lerpf(-50.0 + mine_drop_s, +84.0, u)
+						wrist_deg = lerpf(-14.0, +8.0, u)
 					elif t < 0.56:
+						# Explosive downward-forward slam straight into center-front target!
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+82.0, -34.0 + mine_drop_s, u)
-						wrist_deg = lerpf(+10.0, -26.0 if is_pick_mode else -22.0, u)
-						pivot_scale_x = 1.0
+						arm_deg = lerpf(+84.0, -52.0 + mine_drop_s, u)
+						wrist_deg = lerpf(+8.0, -24.0 if is_pick_mode else -20.0, u)
 					elif t < 0.74:
+						# Crisp impact bite
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(-34.0 + mine_drop_s, -44.0 + mine_drop_s, u)
-						wrist_deg = lerpf(-26.0 if is_pick_mode else -22.0, -18.0 if is_pick_mode else -16.0, u)
-						pivot_scale_x = 1.0
+						arm_deg = lerpf(-52.0 + mine_drop_s, -62.0 + mine_drop_s, u)
+						wrist_deg = lerpf(-24.0 if is_pick_mode else -20.0, -16.0, u)
 					else:
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(-44.0 + mine_drop_s, -34.0 + mine_drop_s, u)
-						wrist_deg = lerpf(-18.0 if is_pick_mode else -16.0, -12.0, u)
-						pivot_scale_x = 1.0
+						arm_deg = lerpf(-62.0 + mine_drop_s, -50.0 + mine_drop_s, u)
+						wrist_deg = lerpf(-16.0, -14.0, u)
 				else:
 					# Facing EAST or WEST: crisp back-and-forth overhead chop (lifts cleanly to top +80 deg — never wraps far behind head!)
 					var sx_raw := -6.0 if f_idx == 2 else -42.0
@@ -3189,8 +3203,9 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						pivot_scale_x = dir_sign
 
 				var eff_arm_rot_deg := (-arm_deg if (pivot_scale_x < 0.0 and sdir != "up") else arm_deg)
+				var plane_basis := Basis(Vector3.UP, deg_to_rad(plane_yaw_deg))
 				_swing_arm_pivot.position = Vector3(sh_px.x * px_m, sh_px.y * px_m, 0.0) + cam_view_local * arm_z
-				_swing_arm_pivot.basis = Basis(Vector3.BACK, deg_to_rad(eff_arm_rot_deg)) * Basis.from_scale(Vector3(pivot_scale_x, 1.0, 1.0))
+				_swing_arm_pivot.basis = plane_basis * Basis(Vector3.BACK, deg_to_rad(eff_arm_rot_deg)) * Basis.from_scale(Vector3(pivot_scale_x, 1.0, 1.0))
 				_swing_arm_pivot.visible = true
 				if _swing_arm_fg_sprite != null:
 					_swing_arm_fg_sprite.visible = show_fg_fingers
@@ -3205,7 +3220,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var tool_sign := -1.0 if pivot_scale_x < 0.0 else 1.0
 				var total_tool_deg := eff_arm_rot_deg + tool_sign * (base_perp + wrist_deg)
 				_tool_sprite.position = _swing_arm_pivot.transform * (grip_local + Vector3(0.0, 0.0, tool_z_rel))
-				_tool_sprite.basis = Basis(Vector3.BACK, deg_to_rad(total_tool_deg)) * Basis.from_scale(Vector3(axe_scale * 0.98 * tool_sign, axe_scale * 0.98, axe_scale * 0.98))
+				_tool_sprite.basis = plane_basis * Basis(Vector3.BACK, deg_to_rad(total_tool_deg)) * Basis.from_scale(Vector3(axe_scale * 0.98 * tool_sign, axe_scale * 0.98, axe_scale * 0.98))
 				return
 
 			axe_scale *= 0.98
@@ -4040,9 +4055,19 @@ func _apply_frame() -> void:
 		var fg_2h := ""
 		# For tall fruit trees facing North ('up'), use the standing reach-up pose (with inward sickle!) rather than kneeling at roots
 		var use_standing_tree_north := (_is_harvesting and _harvest_is_tree and sdir_f == "up")
-		# Use the smooth 60-FPS shoulder-pivoted arm + locked custom tool rig for ALL woodcutting axes, mining pickaxes, and harvesting sickles!
-		var use_rig_arm := (not _is_petting) and (_is_chopping or _is_mining or _is_harvesting)
-		if use_rig_arm:
+		# Dedicated 4-frame kneeling bare-handed digging/prying/heaving animation for Fallen Hollow Logs (NO sickle!)
+		var is_log_dig := (_is_harvesting and _harvest_bare_handed)
+		# Use the smooth 60-FPS shoulder-pivoted arm + locked custom tool rig for ALL woodcutting axes, mining pickaxes, and sickle harvesting!
+		var use_rig_arm := (not _is_petting) and (not is_log_dig) and (_is_chopping or _is_mining or _is_harvesting)
+		if is_log_dig:
+			sheet_path = TEX_LOG_DIG
+			if not _equipped_cape_id.is_empty():
+				var cp_log := sheet_path.replace("wayfarer_m1_", "wayfarer_m1_caped_")
+				if _get_tex(cp_log) != null:
+					sheet_path = cp_log
+					used_baked_c = true
+			_using_rigged_swing_arm = false
+		elif use_rig_arm:
 			var is_low_harv_rig := (_is_harvesting and not _harvest_is_tree)
 			var rig_base := ""
 			if is_low_harv_rig:
@@ -4087,8 +4112,11 @@ func _apply_frame() -> void:
 		var chop_tex := _get_tex(sheet_path)
 		if chop_tex != null:
 			var f_idx := clampi(_chop_frame_idx, 0, 3)
+			if is_log_dig:
+				# Crisp 4-beat kneeling dig sequence: F0 reach under -> F1 dig palm-up -> F2 heave log up -> F3 scoop bugs!
+				f_idx = 0 if _chop_swing_t < 0.24 else (1 if _chop_swing_t < 0.46 else (2 if _chop_swing_t < 0.72 else 3))
 			var chop_em_key := ""
-			if sdir_f == "up":
+			if sdir_f == "up" and not is_log_dig:
 				if is_2h_sheet:
 					chop_em_key = "baked_%s_up" % tool_tag
 				else:
@@ -4100,7 +4128,7 @@ func _apply_frame() -> void:
 			_sync_baked_tool_blade_dye(false)
 			var ccw := BOW_BAKED_CELL_W if is_2h_sheet else CHOP_CELL_W
 			var cch := BOW_BAKED_CELL_H if is_2h_sheet else CHOP_CELL_H
-			var flip_c := (sdir_f == "left")
+			var flip_c := ((_chop_tree_target.x < global_position.x - 0.05) if is_log_dig else (sdir_f == "left"))
 			var tw_c := maxf(1.0, float(chop_tex.get_width()))
 			var th_c := maxf(1.0, float(chop_tex.get_height()))
 			_sprite.region_enabled = true

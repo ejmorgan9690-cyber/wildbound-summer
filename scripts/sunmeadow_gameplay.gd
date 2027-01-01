@@ -9393,12 +9393,12 @@ func _register_existing_hollow_logs() -> void:
 				break
 		if already:
 			continue
-		# Find a verified walkable stand-spot right beside the log (preferring south/front first)
-		var stand_xz := pos_xz + Vector2(0.0, 1.35)
+		# Find a verified walkable stand-spot right up against the edge of the log (preferring close side/front so kneeling hands reach underneath!)
+		var stand_xz := pos_xz + Vector2(-1.02, 0.28)
 		var found_stand := false
 		var offsets: Array[Vector2] = [
-			Vector2(0.0, 1.35), Vector2(0.0, 1.75), Vector2(1.45, 0.85), Vector2(-1.45, 0.85),
-			Vector2(1.55, 0.0), Vector2(-1.55, 0.0), Vector2(0.0, -1.45), Vector2(1.2, -1.2), Vector2(-1.2, -1.2),
+			Vector2(-1.02, 0.28), Vector2(1.02, 0.28), Vector2(0.0, 0.98), Vector2(-1.18, 0.55), Vector2(1.18, 0.55),
+			Vector2(0.0, 1.32), Vector2(1.38, 0.0), Vector2(-1.38, 0.0), Vector2(0.0, -1.15),
 		]
 		for off in offsets:
 			var cand := pos_xz + off
