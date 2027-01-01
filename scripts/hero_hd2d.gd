@@ -3050,52 +3050,56 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						axe_scale *= 0.90
 						sh_px = Vector2(30.0, 174.0) if is_low_hn else Vector2(30.0, 276.0)
 						north_arm_z = -0.046
-						tool_yaw_n = -32.0
-						north_flip_h = true
-						base_perp_n = -118.0
+						tool_yaw_n = -26.0
+						# Unflipped sickle (north_flip_h = false): handle extends along +53.2 deg, +36.8 deg makes it vertical +90 deg,
+						# and the crescent curves CCW (inward LEFT-DOWN!) so the SHARP CONCAVE INNER HOOK leads every pull-back slice!
+						north_flip_h = false
+						base_perp_n = 36.8
 						if is_low_hn:
 							# Kneeling low North harvest: reach STRAIGHT FORWARD-INWARD directly over the mushroom ahead of him
-							# with the curved sickle pitched flat-horizontal, then PULL STRAIGHT BACK toward himself slicing through it!
+							# with the SHARP CONCAVE INNER HOOK open back toward him, then PULL STRAIGHT BACK slicing through it!
 							sh_px = Vector2(26.0, 162.0)
 							tool_yaw_n = -18.0
 							if t < 0.42:
 								var u := ease(t / 0.42, -1.5)
 								arm_tilt_z = lerpf(36.0, 16.0, u)
 								arm_len_y = lerpf(0.42, 0.70, u)
-								tool_tilt_z = lerpf(116.0, 88.0, u)
+								tool_tilt_z = lerpf(44.0, 8.0, u)
 								tool_pitch_x = lerpf(-78.0, -70.0, u)
 							elif t < 0.62:
 								var u := ease((t - 0.42) / 0.20, 0.36)
 								arm_tilt_z = lerpf(16.0, 44.0, u)
 								arm_len_y = lerpf(0.70, 0.34, u)
-								tool_tilt_z = lerpf(88.0, 134.0, u)
+								tool_tilt_z = lerpf(8.0, 56.0, u)
 								tool_pitch_x = lerpf(-70.0, -82.0, u)
 							else:
 								var u := ease((t - 0.62) / 0.38, -1.3)
 								arm_tilt_z = lerpf(44.0, 36.0, u)
 								arm_len_y = lerpf(0.34, 0.42, u)
-								tool_tilt_z = lerpf(134.0, 116.0, u)
+								tool_tilt_z = lerpf(56.0, 44.0, u)
 								tool_pitch_x = lerpf(-82.0, -78.0, u)
 						else:
-							# Standing fruit-tree North harvest
+							# Standing fruit-tree North harvest (Sunapple / Peach Tree):
+							# Reaches UP into the canopy with sharp concave inner hook open toward the fruit/hero,
+							# then pulls DOWN-INWARD (CCW) slicing cleanly with the sharp inner hook!
 							if t < 0.42:
 								var u := ease(t / 0.42, -1.5)
-								arm_tilt_z = lerpf(18.0, -4.0, u)
-								arm_len_y = lerpf(0.64, 0.92, u)
-								tool_tilt_z = lerpf(42.0, 12.0, u)
-								tool_pitch_x = lerpf(-44.0, -14.0, u)
+								arm_tilt_z = lerpf(20.0, -4.0, u)
+								arm_len_y = lerpf(0.62, 0.96, u)
+								tool_tilt_z = lerpf(34.0, -14.0, u)
+								tool_pitch_x = lerpf(-48.0, -12.0, u)
 							elif t < 0.62:
 								var u := ease((t - 0.42) / 0.20, 0.36)
-								arm_tilt_z = lerpf(-4.0, 22.0, u)
-								arm_len_y = lerpf(0.92, 0.60, u)
-								tool_tilt_z = lerpf(12.0, 56.0, u)
-								tool_pitch_x = lerpf(-14.0, -52.0, u)
+								arm_tilt_z = lerpf(-4.0, 26.0, u)
+								arm_len_y = lerpf(0.96, 0.56, u)
+								tool_tilt_z = lerpf(-14.0, 44.0, u)
+								tool_pitch_x = lerpf(-12.0, -56.0, u)
 							else:
 								var u := ease((t - 0.62) / 0.38, -1.3)
-								arm_tilt_z = lerpf(22.0, 18.0, u)
-								arm_len_y = lerpf(0.60, 0.64, u)
-								tool_tilt_z = lerpf(56.0, 42.0, u)
-								tool_pitch_x = lerpf(-52.0, -44.0, u)
+								arm_tilt_z = lerpf(26.0, 20.0, u)
+								arm_len_y = lerpf(0.56, 0.62, u)
+								tool_tilt_z = lerpf(44.0, 34.0, u)
+								tool_pitch_x = lerpf(-56.0, -48.0, u)
 					else:
 						# Straight-North Woodcutting Axe & Mining Pickaxe:
 						# Raises full-bodied back-view arm boldly UP above right shoulder (axe poll facing camera),
