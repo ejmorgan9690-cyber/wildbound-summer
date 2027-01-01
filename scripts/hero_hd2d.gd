@@ -3222,11 +3222,21 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				"up_left":
 					bpos = Vector3(0.06, 1.28, 0.19); brot_y = 36.0; brot_z = -30.0; bis_left = false
 			if not _equipped_cape_id.is_empty():
+				# Offset strictly along orthographic cam_view so screen placement is 0.000px exact while clearing full walking cape billow!
+				var cv_b := _sprite.global_transform.basis.orthonormalized().inverse() * Vector3(0.0, 0.612, 0.791).normalized()
 				match _dir8:
-					"up": bpos.z = 0.080
-					"right": bpos = Vector3(-0.205, 1.28, 0.056)
-					"left": bpos = Vector3(0.205, 1.28, 0.056)
-					"down": bpos.z = -0.068
+					"up":
+						bpos = Vector3(bpos.x, bpos.y, 0.0) + cv_b * 0.44
+					"up_right", "up_left":
+						bpos = Vector3(bpos.x, bpos.y, 0.0) + cv_b * 0.56
+					"right":
+						bpos = Vector3(-0.205, 1.28, 0.0) + cv_b * 0.60
+					"left":
+						bpos = Vector3(0.205, 1.28, 0.0) + cv_b * 0.60
+					"down":
+						bpos = Vector3(bpos.x, bpos.y, 0.0) - cv_b * 0.42
+					"down_right", "down_left":
+						bpos = Vector3(bpos.x, bpos.y, 0.0) - cv_b * 0.64
 			_tool_sprite.basis = Basis.IDENTITY
 			_tool_sprite.position = bpos
 			_tool_sprite.scale = Vector3.ONE * bow_scale
@@ -3235,11 +3245,22 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			_tool_sprite.rotation_degrees = Vector3(0.0, brot_y, brot_z + sway_deg * (-asway_mult if bis_left else asway_mult))
 			return
 		if not _equipped_cape_id.is_empty():
+			# Offset strictly along orthographic cam_view so screen alignment has 0.000px parallax drift while
+			# keeping carried axes/pickaxes/sickles 100% clear of the billowing 3D Skill Cape across ALL 8 directions!
+			var cv_a := _sprite.global_transform.basis.orthonormalized().inverse() * Vector3(0.0, 0.612, 0.791).normalized()
 			match _dir8:
-				"up": apos.z = 0.080
-				"right": apos = Vector3(-0.215, 1.32, 0.056)
-				"left": apos = Vector3(0.215, 1.32, 0.056)
-				"down": apos.z = -0.068
+				"up":
+					apos = Vector3(apos.x, apos.y, 0.0) + cv_a * 0.42
+				"up_right", "up_left":
+					apos = Vector3(apos.x, apos.y, 0.0) + cv_a * 0.58
+				"right":
+					apos = Vector3(-0.215, 1.32, 0.0) + cv_a * 0.62
+				"left":
+					apos = Vector3(0.215, 1.32, 0.0) + cv_a * 0.62
+				"down":
+					apos = Vector3(apos.x, apos.y, 0.0) - cv_a * 0.42
+				"down_right", "down_left":
+					apos = Vector3(apos.x, apos.y, 0.0) - cv_a * 0.66
 		_tool_sprite.basis = Basis.IDENTITY
 		_tool_sprite.position = apos
 		_tool_sprite.scale = Vector3.ONE * axe_scale
@@ -3411,11 +3432,16 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				# 3/4 Back-Left: strapped snugly diagonally across visible backpack!
 				pos = Vector3(0.04, 1.11, 0.024); rot_z = 22.0; is_left = false
 		if not _equipped_cape_id.is_empty():
+			var cv_r := _sprite.global_transform.basis.orthonormalized().inverse() * Vector3(0.0, 0.612, 0.791).normalized()
 			match _dir8:
-				"up", "up_right", "up_left": pos.z = 0.080
-				"right": pos = Vector3(-0.26, 1.09, 0.052)
-				"left": pos = Vector3(0.26, 1.09, 0.052)
-				"down", "down_right", "down_left": pos.z = -0.102
+				"up", "up_right", "up_left":
+					pos = Vector3(pos.x, pos.y, 0.0) + cv_r * 0.34
+				"right":
+					pos = Vector3(-0.26, 1.09, 0.0) + cv_r * 0.30
+				"left":
+					pos = Vector3(0.26, 1.09, 0.0) + cv_r * 0.30
+				"down", "down_right", "down_left":
+					pos = Vector3(pos.x, pos.y, 0.0) - cv_r * 0.38
 
 	if _rod_mat != null:
 		_rod_mat.set_shader_parameter("carry_reel_up", 1.0 if reel_up else 0.0)
