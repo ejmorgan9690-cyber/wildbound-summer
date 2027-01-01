@@ -2849,37 +2849,52 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			var c_show_fg := true
 
 			if sdir == "up":
-				# Facing NORTH (back view): hero faces AWAY from camera into the tree trunk, so the axe sits IN FRONT OF HIS CHEST
-				# (chop_z = -0.06, strictly behind his head/cape/back-of-hand from the camera!) so it swings cleanly into the oak trunk
-				# ahead and NEVER clips across the back of his head or cape!
+				# Facing NORTH (back view): true back-right overhead wind-up -> downward-forward-left cleave straight into the tree trunk!
+				# Axe sits strictly behind hero's head/cape along view ray (chop_z = -0.065) so back-of-hand & hair naturally occlude it.
 				var cup: Vector2 = CAPED_CHOP_UP_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_UP_FIST_PX[f_idx]
 				fist_x = cup.x * px_m
 				fist_y = cup.y * px_m
 				tool_flip = false
 				use_3d_plane = true
-				yaw_deg = 24.0 if (_is_harvesting and _harvest_is_tree) else 142.0
-				chop_z = 0.014 if (_is_harvesting and _harvest_is_tree) else -0.065
+				var is_ntree_sickle := (_is_harvesting and _harvest_is_tree)
+				yaw_deg = 24.0 if is_ntree_sickle else 135.0
+				chop_z = 0.014 if is_ntree_sickle else -0.065
 				c_fg_path = TEX_CHOP_UP_FG
 				c_fg_flip = false
-				c_show_fg = (_is_harvesting and _harvest_is_tree)
-				if _is_harvesting and _harvest_is_tree:
+				c_show_fg = is_ntree_sickle
+				if is_ntree_sickle:
 					axe_scale *= 0.80
-				if f_idx == 0:
-					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(16.0, 22.0, u0)
-				elif f_idx == 1:
-					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
-					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(14.0, 34.0, eu1)
-				elif f_idx == 2:
-					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
-					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-12.0, -64.0, snap)
+					if f_idx == 0:
+						var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
+						swing_deg = lerpf(-18.0, -10.0, u0)
+					elif f_idx == 1:
+						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
+						swing_deg = lerpf(4.0, 22.0, ease(u1, 0.60))
+					elif f_idx == 2:
+						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
+						swing_deg = lerpf(-14.0, -48.0, ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35))
+					else:
+						var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
+						swing_deg = lerpf(-38.0, -18.0, u3)
 				else:
-					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					swing_deg = lerpf(-44.0, -10.0, u3)
+					# Exact shaft angle A in the forward-left tree plane (0 deg = horizontal straight into trunk, +155 deg = cocked far back-right behind shoulder, -24 deg = downward bite into trunk!)
+					# Since Basis(BACK, 40 + swing_deg) adds to texture's +53.2 deg base (= 93.2 deg + swing_deg), swing_deg = A - 93.2!
+					if f_idx == 0:
+						var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
+						swing_deg = lerpf(16.0, 30.0, u0) - 93.2
+					elif f_idx == 1:
+						var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
+						var eu1 := ease(u1, 0.60)
+						swing_deg = lerpf(126.0, 158.0, eu1) - 93.2
+					elif f_idx == 2:
+						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
+						var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
+						swing_deg = lerpf(36.0, -24.0, snap) - 93.2
+					else:
+						var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
+						swing_deg = lerpf(-30.0, -10.0, u3) - 93.2
 			elif sdir == "down":
-				# Facing SOUTH (front view): crisp lower-handle grip + clean downward strike toward target in front of hero!
+				# Facing SOUTH (front view): crisp lower-handle grip + real back-shoulder wind-up + clean downward strike!
 				var cdn: Vector2 = CAPED_CHOP_DOWN_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_DOWN_FIST_PX[f_idx]
 				fist_x = cdn.x * px_m
 				fist_y = cdn.y * px_m
@@ -2893,20 +2908,21 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				c_show_fg = true
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					swing_deg = lerpf(-16.0, -8.0, u0)
+					swing_deg = lerpf(-22.0, -10.0, u0)
 				elif f_idx == 1:
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					swing_deg = lerpf(14.0, 32.0, eu1)
+					swing_deg = lerpf(30.0, 56.0, eu1)
 				elif f_idx == 2:
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.2, 0.0, 1.0), 0.35)
-					swing_deg = lerpf(-38.0, -64.0, snap)
+					swing_deg = lerpf(-34.0, -68.0, snap)
 				else:
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
 					swing_deg = lerpf(-60.0, -30.0, u3)
 			else:
-				# Facing EAST or WEST: true natural wrist-bent lumberjack swing (handle NEVER lies collinearly flat along his forearm/wrist!)
+				# Facing EAST or WEST: real lumberjack back-over-shoulder wind-up (136..166 deg, perpendicular across vertical forearm!)
+				# followed by a massive 145-degree downward cleave straight into the tree trunk!
 				var fpx: Vector2 = CAPED_CHOP_FIST_PX[f_idx] if _using_baked_caped_sheet else CHOP_FIST_PX[f_idx]
 				fist_x = (-fpx.x if chop_left else fpx.x) * px_m
 				fist_y = fpx.y * px_m
@@ -2916,26 +2932,26 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					sickle_tree_offset = -71.3
 				if f_idx == 0:
 					var u0 := clampf(_chop_swing_t / 0.14, 0.0, 1.0)
-					rot_z = lerpf(-6.0, 12.0, u0) + sickle_tree_offset
+					rot_z = lerpf(-20.0, 4.0, u0) + sickle_tree_offset
 					rot_y = 0.0
 				elif f_idx == 1:
-					# High overhead wind-up: cock axe head naturally back over shoulder (+95..+127 deg shaft) dead-center inside clenched palm!
+					# True lumberjack wind-up: axe cocks BACK behind head/shoulder (+136..+166 deg shaft, perpendicular across vertical forearm — NEVER vertical like a torch!)
 					var u1 := clampf((_chop_swing_t - 0.14) / 0.31, 0.0, 1.0)
 					var eu1 := ease(u1, 0.60)
-					rot_z = lerpf(42.0, 74.0, eu1) + sickle_tree_offset
+					rot_z = lerpf(82.0, 112.0, eu1) + sickle_tree_offset
 					rot_y = 0.0
 					rot_x = 0.0
 				elif f_idx == 2:
-					# Impact cleave: crisp wrist-cocked axe bite (+67 deg -> +41 deg shaft) so pommel clears cleanly BELOW forearm!
+					# Impact cleave: explosive downward-forward bite (+58 -> +24 deg shaft) straight into trunk, pommel cleanly below wrist!
 					var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 					var snap := ease(clampf(u2 * 2.1, 0.0, 1.0), 0.35)
-					rot_z = lerpf(14.0, -12.0, snap) + sickle_tree_offset
+					rot_z = lerpf(8.0, -28.0, snap) + sickle_tree_offset
 					rot_y = 0.0
 					rot_x = 0.0
 				else:
-					# Low follow-through: clean angle off downward forearm (never collinear with wrist!)
+					# Low follow-through: clean downward finish
 					var u3 := clampf((_chop_swing_t - 0.70) / 0.30, 0.0, 1.0)
-					rot_z = lerpf(-42.0, -52.0, u3) + sickle_tree_offset
+					rot_z = lerpf(-40.0, -56.0, u3) + sickle_tree_offset
 					rot_y = 0.0
 					rot_x = 0.0
 				if chop_left:
