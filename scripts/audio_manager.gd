@@ -38,10 +38,11 @@ const BGM_END_BREATH_S := 1.15
 const BGM_NEXT_FADE_IN_S := 1.35
 const BGM_PLAYLIST_PATHS: Dictionary = {
 	"village": [
-		"res://assets/audio/music/bgm-village-cozy-1.mp3",
+		"res://assets/audio/music/bgm-village-bard-1.mp3",
+		"res://assets/audio/music/bgm-village-bard-2.mp3",
+		"res://assets/audio/music/bgm-village-bard-3.mp3",
 		"res://assets/audio/music/bgm-village-cozy-2.mp3",
 		"res://assets/audio/music/bgm-village-cozy-3.mp3",
-		"res://assets/audio/music/bgm-village-cozy-4.mp3",
 		"res://assets/audio/music/bgm-village-cozy-5.mp3",
 	],
 }
@@ -638,11 +639,12 @@ func _process(delta: float) -> void:
 		_bgm_xfade_t = 0.0
 
 const VILLAGE_TRACK_TITLES: Array[String] = [
-	"1. Morning Over Sunmeadow",
-	"2. Lanterns Along the Brook",
-	"3. Hearth & Cobblestone",
-	"4. Golden Hour Meadow",
-	"5. Breeze Through the Windmill",
+	"1. Fireside Lute & Whistle (Bard)",
+	"2. The Wayfarer's Mug (Bard)",
+	"3. Dusk at the Village Inn (Bard)",
+	"4. Lanterns Along the Brook",
+	"5. Hearth & Cobblestone",
+	"6. Breeze Through the Windmill",
 ]
 
 func get_village_track_label() -> String:
