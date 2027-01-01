@@ -483,6 +483,16 @@ const TEX_BOW_DOWN_RIGHT_FG := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_d
 const TEX_BOW_UP_RIGHT := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_up_right.png"
 const TEX_BOW_STEEP_DOWN := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_steep_down.png"
 const TEX_BOW_STEEP_UP := "res://assets/sprites/hero_hd2d/wayfarer_m1_bow_steep_up.png"
+# Exact pixel-measured [nock_px, tip_px] in sprite coordinates (origin bottom-center x=310, y=560) for all 7 baked bow sheets!
+const BAKED_BOW_ARROW_LAYOUT := {
+	TEX_BOW_RIGHT:      [Vector2(-20.0, 310.0), Vector2( 174.0, 311.0)],
+	TEX_BOW_DOWN_RIGHT: [Vector2(-21.0, 313.0), Vector2( 167.0, 279.0)],
+	TEX_BOW_DOWN:       [Vector2(-23.0, 315.0), Vector2( 156.0, 221.0)],
+	TEX_BOW_STEEP_DOWN: [Vector2( -8.0, 316.0), Vector2( 133.0, 120.0)],
+	TEX_BOW_UP_RIGHT:   [Vector2( 18.0, 321.0), Vector2( 172.0, 359.0)],
+	TEX_BOW_UP:         [Vector2( 47.0, 315.0), Vector2(-144.0, 408.0)],
+	TEX_BOW_STEEP_UP:   [Vector2( 46.0, 308.0), Vector2( -75.0, 470.0)],
+}
 const BOW_CELL_W := 620
 const BOW_CELL_H := 440
 const BOW_BAKED_CELL_W := 620
@@ -1998,6 +2008,27 @@ func trigger_bow_release_anim() -> void:
 	_apply_rod_style_uniforms()
 	_apply_frame()
 
+func get_bow_release_world_pos() -> Vector3:
+	# Returns the EXACT 3D world position of the middle of the drawn bow (right above the bow hand / arrow rest!)
+	# so released arrows ALWAYS fly straight out of the middle of the bow with zero orthographic vertical parallax drop!
+	if _sprite == null:
+		return global_position + Vector3(0.0, 1.48, 0.0)
+	var bspec := _get_bow_aim_pose_spec()
+	var bpath := str(bspec.get("path", TEX_BOW_RIGHT))
+	var bflip := bool(bspec.get("flip", false))
+	var px_m := WORLD_STAND_H / float(CELL_H)
+	if BAKED_BOW_ARROW_LAYOUT.has(bpath):
+		var pair: Array = BAKED_BOW_ARROW_LAYOUT[bpath]
+		var nock_p: Vector2 = pair[0]
+		var tip_p: Vector2 = pair[1]
+		if bflip:
+			nock_p.x = -nock_p.x
+			tip_p.x = -tip_p.x
+		# Spawn flying arrow centered along the forward middle of the drawn arrow so its arrowhead starts right at the bow rest!
+		var mid_p := nock_p.lerp(tip_p, 0.62)
+		return _sprite.global_transform * Vector3(mid_p.x * px_m, mid_p.y * px_m, 0.0)
+	return _sprite.global_transform * Vector3(0.0, 310.0 * px_m, 0.0)
+
 func _ensure_bow_nocked_arrow() -> void:
 	if _sprite == null:
 		return
@@ -3442,11 +3473,47 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
 		if is_bow_mode:
 			if (_is_bow_aiming or _bow_release_t > 0.0) and _using_baked_bow_sheet:
-				# Hand-drawn bow, taut drawn V-string, and nocked arrow are painted directly in hero's hands!
+				# Hand-drawn bow & taut string are painted in hero's hands — overlay the ACTUAL EQUIPPED ARROW sprite
+				# cleanly from drawing fingers across the exact middle of the bow right above his bow hand while aiming!
 				_tool_sprite.visible = false
 				if _east_fist_sprite != null:
 					_east_fist_sprite.visible = false
-				_hide_bow_string_and_arrow()
+				if _bow_str_top != null and is_instance_valid(_bow_str_top):
+					_bow_str_top.visible = false
+				if _bow_str_bot != null and is_instance_valid(_bow_str_bot):
+					_bow_str_bot.visible = false
+				if _is_bow_aiming:
+					var bspec_eq := _get_bow_aim_pose_spec()
+					var bpath_eq := str(bspec_eq.get("path", TEX_BOW_RIGHT))
+					var bflip_eq := bool(bspec_eq.get("flip", false))
+					if BAKED_BOW_ARROW_LAYOUT.has(bpath_eq):
+						_ensure_bow_nocked_arrow()
+						_sync_nocked_arrow_colors()
+						if _bow_arrow_sprite != null and is_instance_valid(_bow_arrow_sprite):
+							var pair_eq: Array = BAKED_BOW_ARROW_LAYOUT[bpath_eq]
+							var nock_eq: Vector2 = pair_eq[0]
+							var tip_eq: Vector2 = pair_eq[1]
+							if bflip_eq:
+								nock_eq.x = -nock_eq.x
+								tip_eq.x = -tip_eq.x
+							var px_m_eq := WORLD_STAND_H / float(CELL_H)
+							var diff_eq := tip_eq - nock_eq
+							var len_m := diff_eq.length() * px_m_eq
+							var ang_rad := atan2(diff_eq.y, diff_eq.x)
+							var is_back_bow := (bpath_eq == TEX_BOW_UP or bpath_eq == TEX_BOW_STEEP_UP or bpath_eq == TEX_BOW_UP_RIGHT)
+							# Place equipped arrow cleanly along exact nock -> tip line right over the middle of the bow!
+							# On back-facing views (UP_RIGHT / UP / STEEP_UP), place strictly behind the hero's back/hood/hair (z = -0.018)
+							# so his head & cape naturally occlude the near shaft while the equipped shaft & arrowhead project cleanly from the bow!
+							_bow_arrow_sprite.pixel_size = maxf(0.0012, (len_m * 1.06) / 368.0)
+							_bow_arrow_sprite.offset = Vector2(-8.0, -32.0)
+							_bow_arrow_sprite.flip_h = false
+							_bow_arrow_sprite.basis = Basis(Vector3.BACK, ang_rad)
+							_bow_arrow_sprite.scale = Vector3(1.0, 1.18, 1.0)
+							_bow_arrow_sprite.position = Vector3(nock_eq.x * px_m_eq, nock_eq.y * px_m_eq, -0.018 if is_back_bow else 0.022)
+							_bow_arrow_sprite.visible = true
+				else:
+					if _bow_arrow_sprite != null and is_instance_valid(_bow_arrow_sprite):
+						_bow_arrow_sprite.visible = false
 				return
 			var b_tex := _tool_sprite.texture
 			var tw_b := float(b_tex.get_width()) if b_tex != null else 128.0

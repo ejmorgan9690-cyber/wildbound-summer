@@ -571,6 +571,11 @@ func trigger_bow_release_anim() -> void:
 	if _hero_model != null and _hero_model.has_method("trigger_bow_release_anim"):
 		_hero_model.trigger_bow_release_anim()
 
+func get_bow_release_world_pos() -> Vector3:
+	if _hero_model != null and _hero_model.has_method("get_bow_release_world_pos"):
+		return _hero_model.get_bow_release_world_pos()
+	return global_position + Vector3(0.0, 1.48, 0.0)
+
 func set_cooking_stance(active: bool, face_fire_pos: Vector3 = Vector3.ZERO, mode: String = "cook") -> void:
 	is_cooking = active
 	if active:

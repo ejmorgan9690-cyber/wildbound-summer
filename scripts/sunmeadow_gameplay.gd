@@ -14916,7 +14916,7 @@ func _on_hunting_shot_released(prey_uid: String, aim_quality: float) -> void:
 			player.set_bow_aim_stance(false)
 		hud.show_toast(str(res.get("msg", "Shot failed.")))
 		return
-	var p_pos := player.global_position + Vector3(0.0, 1.28, 0.0)
+	var p_pos: Vector3 = player.get_bow_release_world_pos() if (player != null and is_instance_valid(player) and player.has_method("get_bow_release_world_pos")) else (player.global_position + Vector3(0.0, 1.48, 0.0))
 	var f_xz: Vector2 = f["pos"]
 	var hit_h := _get_fauna_hit_height(f)
 	var t_pos := Vector3(f_xz.x, _sample_ground_y(f_xz.x, f_xz.y) + hit_h, f_xz.y)
