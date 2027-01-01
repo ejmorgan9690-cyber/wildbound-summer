@@ -328,14 +328,14 @@ const TOOL_2H_ANCHORS := {
 	"caped_axe_right": [
 		[Vector2(32.1, 241.9), 37.4, 72.0, true],
 		[Vector2(-61.8, 348.2), 50.4, 86.8, true],
-		[Vector2(59.5, 216.8), 53.8, 89.5, true],
+		[Vector2(56.0, 217.0), 34.0, 86.0, true],
 		[Vector2(-9.7, 212.9), -25.8, 62.0, true],
 	],
 	"caped_axe_up": [
-		[Vector2(77.8, 275.2), 44.8, 52.7, true],
-		[Vector2(44.0, 392.0), 144.0, 92.0, true],
-		[Vector2(74.0, 250.0), 55.0, 90.0, true],
-		[Vector2(58.6, 210.5), -72.0, 59.5, true],
+		[Vector2(40.0, 241.0), 42.0, 88.0, false],
+		[Vector2(38.0, 338.0), 124.0, 92.0, true],
+		[Vector2(62.0, 296.0), 34.0, 92.0, false],
+		[Vector2(36.0, 224.0), -18.0, 86.0, false],
 	],
 	"caped_axe_down": [
 		[Vector2(11.2, 217.4), 30.0, 72.3, true],
@@ -350,10 +350,10 @@ const TOOL_2H_ANCHORS := {
 		[Vector2(8.7, 194.3), -27.8, 94.1, false],
 	],
 	"caped_pick_up": [
-		[Vector2(67.6, 213.8), 41.0, 82.2, false],
-		[Vector2(44.0, 394.0), 146.0, 95.0, false],
-		[Vector2(74.0, 250.0), 55.0, 90.0, false],
-		[Vector2(50.6, 216.6), -68.1, 59.7, false],
+		[Vector2(40.0, 241.0), 42.0, 90.0, false],
+		[Vector2(38.0, 338.0), 124.0, 94.0, false],
+		[Vector2(62.0, 296.0), 34.0, 94.0, false],
+		[Vector2(36.0, 224.0), -18.0, 88.0, false],
 	],
 	"caped_pick_down": [
 		[Vector2(4.5, 215.1), 29.8, 98.1, false],
@@ -382,14 +382,14 @@ const TOOL_2H_ANCHORS := {
 	"axe_right": [
 		[Vector2(24.2, 239.6), 43.4, 75.7, true],
 		[Vector2(13.7, 385.5), 146.9, 96.1, true],
-		[Vector2(51.6, 240.5), 44.0, 80.8, true],
+		[Vector2(50.0, 238.0), 30.0, 80.8, true],
 		[Vector2(-23.8, 221.8), -27.2, 62.0, true],
 	],
 	"axe_up": [
-		[Vector2(69.9, 219.2), 60.2, 78.8, true],
-		[Vector2(66.3, 369.1), 136.6, 91.1, true],
-		[Vector2(55.8, 238.6), 60.1, 74.0, true],
-		[Vector2(46.6, 198.2), -25.5, 45.3, true],
+		[Vector2(48.0, 222.0), 42.0, 88.0, false],
+		[Vector2(44.0, 358.0), 124.0, 92.0, true],
+		[Vector2(66.0, 314.0), 34.0, 92.0, false],
+		[Vector2(44.0, 212.0), -18.0, 86.0, false],
 	],
 	"axe_down": [
 		[Vector2(13.4, 229.8), 133.5, 106.8, false],
@@ -404,10 +404,10 @@ const TOOL_2H_ANCHORS := {
 		[Vector2(12.6, 203.1), -27.3, 82.7, false],
 	],
 	"pick_up": [
-		[Vector2(59.7, 280.2), 36.1, 56.8, false],
-		[Vector2(64.3, 349.0), 141.4, 109.0, false],
-		[Vector2(21.0, 194.8), -29.8, 72.8, true],
-		[Vector2(57.1, 193.8), -28.0, 44.2, true],
+		[Vector2(48.0, 222.0), 42.0, 90.0, false],
+		[Vector2(44.0, 358.0), 124.0, 94.0, false],
+		[Vector2(66.0, 314.0), 34.0, 94.0, false],
+		[Vector2(44.0, 212.0), -18.0, 88.0, false],
 	],
 	"pick_down": [
 		[Vector2(2.0, 218.0), 28.0, 94.0, false],
@@ -541,16 +541,16 @@ const BAKED_CAPE_EMBLEM_LAYOUT := {
 		[0.448, 0.628, 0.072, 0.084, -0.103, 1.107],
 	],
 	"baked_axe_up": [
-		[0.478, 0.646, 0.076, 0.086, -0.002, 1.107],
-		[0.474, 0.601, 0.076, 0.086, -0.194, 1.107],
-		[0.402, 0.642, 0.076, 0.086, -0.380, 1.107],
-		[0.476, 0.658, 0.076, 0.086, -0.013, 1.107],
+		[0.433, 0.676, 0.072, 0.082, -0.076, 1.107],
+		[0.417, 0.674, 0.072, 0.082, -0.100, 1.107],
+		[0.400, 0.658, 0.072, 0.082, -0.282, 1.107],
+		[0.430, 0.677, 0.072, 0.082, -0.069, 1.107],
 	],
 	"baked_pick_up": [
-		[0.471, 0.656, 0.076, 0.086, -0.001, 1.107],
-		[0.472, 0.599, 0.076, 0.086, -0.092, 1.107],
-		[0.402, 0.638, 0.076, 0.086, -0.380, 1.107],
-		[0.470, 0.655, 0.076, 0.086,  0.006, 1.107],
+		[0.433, 0.676, 0.072, 0.082, -0.076, 1.107],
+		[0.417, 0.674, 0.072, 0.082, -0.100, 1.107],
+		[0.400, 0.658, 0.072, 0.082, -0.282, 1.107],
+		[0.430, 0.677, 0.072, 0.082, -0.069, 1.107],
 	],
 	"baked_sickle_up": [
 		[0.478, 0.751, 0.070, 0.078, -0.077, 1.107],
@@ -2601,9 +2601,16 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var eff_deg := (180.0 - sdeg_2h) if chop_left else sdeg_2h
 				var eff_cw := (not cw_2h) if chop_left else cw_2h
 
-				# Canonical mid-grip pixel (Y-up in 512x512), shaft angle, and grip->head span matching all 60 custom tools!
-				var c_grip_x := 156.0 if is_sickle_mode else (174.0 if is_pick_mode else 182.0)
-				var c_grip_y := 108.0 if is_sickle_mode else (164.0 if is_pick_mode else 170.0)
+				# Measure EACH individual axe/pickaxe's exact lower-handle centerline (bottom third, grip_pct ~ 0.20-0.22)
+				# so the hero holds the handle naturally near the pommel with full chopping leverage instead of choking up near the blade!
+				var c_grip_x := 156.0
+				var c_grip_y := 108.0
+				if not is_sickle_mode:
+					var grip_pct_2h := 0.22 if is_pick_mode else 0.20
+					var fallback_2h := Vector2(126.0, 130.0) if is_pick_mode else Vector2(130.0, 134.0)
+					var measured_g := _get_exact_tool_grip_px(_tool_sprite.texture, grip_pct_2h, fallback_2h)
+					c_grip_x = measured_g.x
+					c_grip_y = measured_g.y
 				var c_shaft_deg := 56.8 if is_sickle_mode else (50.9 if is_pick_mode else 53.2)
 				var c_ref_span := 131.0 if is_sickle_mode else (235.0 if is_pick_mode else 217.0)
 
@@ -2621,14 +2628,14 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						var u2 := clampf((_chop_swing_t - 0.45) / 0.25, 0.0, 1.0)
 						micro_rot = lerpf(3.0, -3.5, ease(clampf(u2 * 1.9, 0.0, 1.0), 0.35)) * (-1.0 if chop_left else 1.0)
 
-				var sc_px := 0.265 if is_sickle_mode else clampf((span_2h / c_ref_span) * 1.02, 0.36, 0.46)
+				var sc_px := 0.265 if is_sickle_mode else clampf((span_2h / c_ref_span) * 0.94, 0.34, 0.42)
 				# Preserve prestigious subtle size boost for endgame mythic tools (T18-T20)
 				if is_pick_mode and _active_pickaxe_id == "solara_apex_pickaxe":
-					sc_px *= 1.05
+					sc_px *= 1.04
 				elif is_sickle_mode and _active_sickle_id == "solara_apex_sickle":
 					sc_px *= 1.05
 				elif (not is_pick_mode and not is_sickle_mode) and _active_axe_id == "solara_apex_axe":
-					sc_px *= 1.05
+					sc_px *= 1.04
 				var tool_sc_3d := sc_px * (px_m / maxf(0.0001, _tool_sprite.pixel_size))
 
 				if _rod_mat != null:
