@@ -443,8 +443,10 @@ var _east_fist_mat: ShaderMaterial = null
 var _swing_arm_pivot: Node3D = null
 var _swing_arm_sprite: Sprite3D = null
 var _swing_arm_fg_sprite: Sprite3D = null
+var _swing_arm_up_sprite: Sprite3D = null
 var _swing_arm_mat: ShaderMaterial = null
 var _swing_arm_fg_mat: ShaderMaterial = null
+var _swing_arm_up_mat: ShaderMaterial = null
 var _using_rigged_swing_arm: bool = false
 var _rod_mat: ShaderMaterial
 var _outfit_mat: ShaderMaterial
@@ -758,6 +760,34 @@ func _ready() -> void:
 	_swing_arm_fg_mat.set_shader_parameter("tool_blade_dye_enabled", 0.0)
 	_swing_arm_fg_sprite.material_override = _swing_arm_fg_mat
 	_swing_arm_pivot.add_child(_swing_arm_fg_sprite)
+
+	# Full-bodied hand-drawn BACK-VIEW right arm for straight-North chopping / mining / harvesting (never paper-thin!)
+	var arm_up_tex := _get_tex("res://assets/sprites/hero_hd2d/wayfarer_m1_swing_arm_up.png")
+	var arm_up_px_sz := (116.0 / 376.0) * (WORLD_STAND_H / float(CELL_H))
+	_swing_arm_up_sprite = Sprite3D.new()
+	_swing_arm_up_sprite.name = "SwingArmBackView"
+	_swing_arm_up_sprite.centered = false
+	_swing_arm_up_sprite.pixel_size = arm_up_px_sz
+	_swing_arm_up_sprite.offset = Vector2(-120.8, -64.4)
+	_swing_arm_up_sprite.shaded = true
+	_swing_arm_up_sprite.double_sided = true
+	_swing_arm_up_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_swing_arm_up_sprite.alpha_scissor_threshold = 0.45
+	_swing_arm_up_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_swing_arm_up_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_swing_arm_up_sprite.texture = arm_up_tex
+	_swing_arm_up_sprite.visible = false
+	_swing_arm_up_mat = ShaderMaterial.new()
+	_swing_arm_up_mat.shader = OutfitFgShader3D
+	_swing_arm_up_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	if arm_up_tex != null:
+		_swing_arm_up_mat.set_shader_parameter("sprite_tex", arm_up_tex)
+	_swing_arm_up_mat.set_shader_parameter("uv_region", Vector4(0.0, 0.0, 1.0, 1.0))
+	_swing_arm_up_mat.set_shader_parameter("cape_dye_enabled", 0.0)
+	_swing_arm_up_mat.set_shader_parameter("rod_enabled", 0.0)
+	_swing_arm_up_mat.set_shader_parameter("tool_blade_dye_enabled", 0.0)
+	_swing_arm_up_sprite.material_override = _swing_arm_up_mat
+	_swing_arm_pivot.add_child(_swing_arm_up_sprite)
 
 	# Campfire Cooking Skillet & Stoking Log Prop (held cleanly in outstretched hand while kneeling by a fire!)
 	_cook_skillet_tex = _make_cook_skillet_tex()
@@ -1334,6 +1364,8 @@ func set_preview_flat(enabled: bool) -> void:
 		_swing_arm_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 	if _swing_arm_fg_mat != null:
 		_swing_arm_fg_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
+	if _swing_arm_up_mat != null:
+		_swing_arm_up_mat.set_shader_parameter("sprite_tint", Color(1.0, 1.0, 1.0) if _preview_flat else Color(1.0, 0.96, 0.89))
 
 func apply_customization(preset_id: String, top_name: String, bottom_name: String) -> void:
 	_preset_id = preset_id if not preset_id.is_empty() else "hero-male-1"
@@ -1354,6 +1386,10 @@ func _apply_dye_uniforms() -> void:
 		GameState.apply_outfit_dye_to_material(_swing_arm_mat, _preset_id, _top_name, _bottom_name, false)
 		_swing_arm_mat.set_shader_parameter("top_max_y", 0.99)
 		_swing_arm_mat.set_shader_parameter("bot_enabled", 0.0)
+	if _swing_arm_up_mat != null:
+		GameState.apply_outfit_dye_to_material(_swing_arm_up_mat, _preset_id, _top_name, _bottom_name, false)
+		_swing_arm_up_mat.set_shader_parameter("top_max_y", 0.99)
+		_swing_arm_up_mat.set_shader_parameter("bot_enabled", 0.0)
 
 func set_facing_yaw(yaw_rad: float, _delta: float, _immediate: bool = false) -> void:
 	# Convert 360-degree yaw (atan2(move.x, move.z)) cleanly to 8-directional octant!
@@ -2971,6 +3007,9 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 			# When _using_rigged_swing_arm is active, the hand-drawn teal sleeve + forearm + clenched hand + equipped custom tool
 			# rotate TOGETHER around his shoulder joint at 60 FPS with 0.000px grip drift and curled fingers physically over the handle!
 			if _using_rigged_swing_arm and _swing_arm_pivot != null and _swing_arm_sprite != null:
+				_swing_arm_sprite.visible = true
+				if _swing_arm_up_sprite != null:
+					_swing_arm_up_sprite.visible = false
 				var t := clampf(_chop_swing_t, 0.0, 1.0)
 				var arm_px_sz := (114.0 / 362.7) * px_m
 				var grip_local := Vector3((436.7 - 74.0) * arm_px_sz, ((256.0 - 103.6) - 133.3) * arm_px_sz, 0.0)
@@ -2984,6 +3023,117 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var tool_flip_h := false
 				var custom_base_perp := 999.0
 				var plane_yaw_deg := 0.0
+
+				# Dedicated FULL-BODIED BACK-VIEW ARM path for straight-North Woodcutting, Mining, and Harvesting!
+				# Uses wayfarer_m1_swing_arm_up.png facing camera (0 deg yaw = 100% thick natural arm, NEVER paper-thin!)
+				# and swings INWARD across center-North so the axe/pickaxe/sickle directly strikes the tree trunk / ore / herb!
+				if sdir == "up" and not (_is_harvesting and _harvest_bare_handed) and _swing_arm_up_sprite != null:
+					_swing_arm_sprite.visible = false
+					if _swing_arm_fg_sprite != null:
+						_swing_arm_fg_sprite.visible = false
+					_swing_arm_up_sprite.visible = true
+					var arm_up_px_sz := (116.0 / 376.0) * px_m
+					var fist_up_local := Vector3(-9.8 * arm_up_px_sz, 375.9 * arm_up_px_sz, 0.0)
+					var arm_tilt_z := 0.0
+					var arm_len_y := 0.85
+					var tool_tilt_z := 0.0
+					var tool_pitch_x := 0.0
+					var tool_yaw_n := -38.0
+					var base_perp_n := -39.1 if is_pick_mode else -36.8
+					var north_flip_h := true
+					var north_arm_z := -0.048
+					if _is_harvesting:
+						var is_low_hn := not _harvest_is_tree
+						axe_scale *= 0.90
+						sh_px = Vector2(30.0, 174.0) if is_low_hn else Vector2(30.0, 276.0)
+						north_arm_z = -0.046
+						tool_yaw_n = -32.0
+						north_flip_h = true
+						base_perp_n = -118.0
+						if is_low_hn:
+							# Kneeling low North harvest: forearm reaches FORWARD-DOWN right across the mushroom/herb at knee level!
+							sh_px = Vector2(34.0, 168.0)
+							if t < 0.42:
+								var u := ease(t / 0.42, -1.5)
+								arm_tilt_z = lerpf(16.0, -18.0, u)
+								arm_len_y = lerpf(0.46, 0.56, u)
+								tool_tilt_z = lerpf(-18.0, -54.0, u)
+								tool_pitch_x = lerpf(-58.0, -42.0, u)
+							elif t < 0.62:
+								var u := ease((t - 0.42) / 0.20, 0.36)
+								arm_tilt_z = lerpf(-18.0, 22.0, u)
+								arm_len_y = lerpf(0.56, 0.44, u)
+								tool_tilt_z = lerpf(-54.0, -6.0, u)
+								tool_pitch_x = lerpf(-42.0, -66.0, u)
+							else:
+								var u := ease((t - 0.62) / 0.38, -1.3)
+								arm_tilt_z = lerpf(22.0, 16.0, u)
+								arm_len_y = lerpf(0.44, 0.46, u)
+								tool_tilt_z = lerpf(-6.0, -18.0, u)
+								tool_pitch_x = lerpf(-66.0, -58.0, u)
+						else:
+							# Standing fruit-tree North harvest
+							if t < 0.42:
+								var u := ease(t / 0.42, -1.5)
+								arm_tilt_z = lerpf(18.0, -4.0, u)
+								arm_len_y = lerpf(0.64, 0.92, u)
+								tool_tilt_z = lerpf(42.0, 12.0, u)
+								tool_pitch_x = lerpf(-44.0, -14.0, u)
+							elif t < 0.62:
+								var u := ease((t - 0.42) / 0.20, 0.36)
+								arm_tilt_z = lerpf(-4.0, 22.0, u)
+								arm_len_y = lerpf(0.92, 0.60, u)
+								tool_tilt_z = lerpf(12.0, 56.0, u)
+								tool_pitch_x = lerpf(-14.0, -52.0, u)
+							else:
+								var u := ease((t - 0.62) / 0.38, -1.3)
+								arm_tilt_z = lerpf(22.0, 18.0, u)
+								arm_len_y = lerpf(0.60, 0.64, u)
+								tool_tilt_z = lerpf(56.0, 42.0, u)
+								tool_pitch_x = lerpf(-52.0, -44.0, u)
+					else:
+						# Straight-North Woodcutting Axe & Mining Pickaxe:
+						# Raises full-bodied back-view arm boldly UP above right shoulder (axe poll facing camera),
+						# then drives FORWARD-DOWNWARD & gently INWARD straight into the CENTER of the tree trunk / ore boulder!
+						sh_px = Vector2(30.0, 276.0)
+						north_arm_z = -0.048
+						var pick_extra := 12.0 if is_pick_mode else 0.0
+						if t < 0.42:
+							var u := ease(t / 0.42, -1.6)
+							arm_tilt_z = lerpf(12.0, -4.0, u)
+							arm_len_y = lerpf(0.58, 1.00, u)
+							tool_tilt_z = lerpf(14.0, -4.0, u)
+							tool_pitch_x = lerpf(-56.0 - pick_extra, 12.0, u)
+						elif t < 0.56:
+							var u := ease((t - 0.42) / 0.14, 0.35)
+							arm_tilt_z = lerpf(-4.0, 14.0, u)
+							arm_len_y = lerpf(1.00, 0.56, u)
+							tool_tilt_z = lerpf(-4.0, 14.0, u)
+							tool_pitch_x = lerpf(12.0, -60.0 - pick_extra, u)
+						elif t < 0.74:
+							var u := ease((t - 0.56) / 0.18, 0.55)
+							arm_tilt_z = lerpf(14.0, 16.0, u)
+							arm_len_y = lerpf(0.56, 0.52, u)
+							tool_tilt_z = lerpf(14.0, 18.0, u)
+							tool_pitch_x = lerpf(-60.0 - pick_extra, -66.0 - pick_extra, u)
+						else:
+							var u := ease((t - 0.74) / 0.26, -1.4)
+							arm_tilt_z = lerpf(16.0, 12.0, u)
+							arm_len_y = lerpf(0.52, 0.58, u)
+							tool_tilt_z = lerpf(18.0, 14.0, u)
+							tool_pitch_x = lerpf(-66.0 - pick_extra, -56.0 - pick_extra, u)
+
+					_swing_arm_pivot.position = Vector3(sh_px.x * px_m, sh_px.y * px_m, 0.0) + cam_view_local * north_arm_z
+					_swing_arm_pivot.basis = Basis(Vector3.BACK, deg_to_rad(arm_tilt_z)) * Basis.from_scale(Vector3(1.0, arm_len_y, 1.0))
+					_swing_arm_pivot.visible = true
+
+					if _rod_mat != null:
+						_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
+					_tool_sprite.flip_h = north_flip_h
+					_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if north_flip_h else -axe_grip_x, -axe_grip_y)
+					_tool_sprite.position = _swing_arm_pivot.transform * fist_up_local + cam_view_local * (-0.028)
+					_tool_sprite.basis = Basis(Vector3.RIGHT, deg_to_rad(tool_pitch_x)) * Basis(Vector3.UP, deg_to_rad(tool_yaw_n)) * Basis(Vector3.BACK, deg_to_rad(base_perp_n + tool_tilt_z)) * Basis.from_scale(Vector3(axe_scale * 0.98, axe_scale * 0.98, axe_scale * 0.98))
+					return
 
 				if _is_harvesting and _harvest_bare_handed:
 					# Bare-handed Fallen Log foraging: NO sickle shown! Kneels/crouches bare-handed, reaches LOW underneath the log,
