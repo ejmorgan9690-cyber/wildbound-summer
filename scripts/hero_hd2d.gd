@@ -2770,7 +2770,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						_east_fist_sprite.visible = true
 				return
 
-			if _is_harvesting and not _harvest_is_tree:
+			if _is_harvesting and not _harvest_is_tree and not _using_rigged_swing_arm:
 				axe_scale *= 0.94
 				var hrot_x := 0.0
 				var hrot_y := 0.0
@@ -2908,7 +2908,7 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						_east_fist_sprite.visible = true
 				return
 
-			# Active 4-Directional Smooth 60-FPS Right-Hand Woodcutting Chop / Mining Pickaxe Swing!
+			# Active 4-Directional Smooth 60-FPS Right-Hand Woodcutting Chop / Mining Pickaxe / Harvesting Sickle Rig!
 			# When _using_rigged_swing_arm is active, the hand-drawn teal sleeve + forearm + clenched hand + equipped custom tool
 			# rotate TOGETHER around his shoulder joint at 60 FPS with 0.000px grip drift and curled fingers physically over the handle!
 			if _using_rigged_swing_arm and _swing_arm_pivot != null and _swing_arm_sprite != null:
@@ -2922,103 +2922,183 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				var arm_z := 0.032
 				var tool_z_rel := 0.012
 				var show_fg_fingers := true
-
 				var tool_flip_h := false
-				if sdir == "up":
-					# Facing NORTH (back view): true wide diagonal-downward lumberjack chop into the vertical oak trunk!
-					# Draws arm HIGH & WIDE OUT TO THE RIGHT (+26 deg, full reach 0.98, axe high wide right),
-					# then slams DOWN-AND-INWARD (-14..-20 deg, foreshortening into -Z toward trunk) so the axe head sweeps
-					# ~145px left and ~85px down straight into the dead center of the tree trunk!
+				var custom_base_perp := 999.0
+
+				if _is_harvesting:
+					# Curved Harvesting Sickle: sharp CONCAVE INNER HOOK leads every reaping pull-slice (never the blunt outer back!)
+					# Kneeling ground/bush harvest uses crouched/kneeling armless bodies; orchard/tree harvest uses standing armless bodies!
+					var is_low_h := not _harvest_is_tree
+					axe_scale *= 0.96
+					if sdir == "up":
+						# Facing NORTH (back view): right arm reaches around right side of bush/tree and slices INWARD with sharp concave hook!
+						var h_up_sh := [Vector2(30.0, 224.0), Vector2(36.0, 214.0), Vector2(36.0, 214.0), Vector2(30.0, 224.0)] if is_low_h else [Vector2(24.0, 284.0), Vector2(28.0, 288.0), Vector2(30.0, 290.0), Vector2(26.0, 286.0)]
+						sh_px = h_up_sh[f_idx]
+						arm_z = -0.055
+						tool_z_rel = 0.010
+						show_fg_fingers = true
+						tool_flip_h = false
+						custom_base_perp = +22.0 # Crescent arches out-right, sharp inner concave hook opens LEFT directly into the bush ahead!
+						var base_y_a := -18.0 if is_low_h else +10.0
+						if t < 0.42:
+							# Reach wide out-right around the bush/branches
+							var u := ease(t / 0.42, -1.5)
+							arm_deg = lerpf(base_y_a, base_y_a + 32.0, u)
+							wrist_deg = lerpf(+22.0, -30.0, u)
+							pivot_scale_x = lerpf(0.70, 0.96, u)
+						elif t < 0.62:
+							# Crisp reaping pull DOWN-AND-INWARD straight through the bush stems with sharp inner hook!
+							var u := ease((t - 0.42) / 0.20, 0.36)
+							arm_deg = lerpf(base_y_a + 32.0, base_y_a - 18.0, u)
+							wrist_deg = lerpf(-30.0, +34.0, u)
+							pivot_scale_x = lerpf(0.96, 0.64, u)
+						else:
+							var u := ease((t - 0.62) / 0.38, -1.3)
+							arm_deg = lerpf(base_y_a - 18.0, base_y_a, u)
+							wrist_deg = lerpf(+34.0, +22.0, u)
+							pivot_scale_x = lerpf(0.64, 0.70, u)
+					elif sdir == "down":
+						# Facing SOUTH (front view): full kneeling crouch on both knees (low harvest) or standing (tree),
+						# reaching forward across the berries and sweeping cleanly DOWN-AND-BACK with the sharp inner concave hook!
+						var h_dn_sh := [Vector2(-46.0, 218.0), Vector2(-50.0, 188.0), Vector2(-50.0, 188.0), Vector2(-46.0, 218.0)] if is_low_h else [Vector2(-42.0, 290.0), Vector2(-42.0, 290.0), Vector2(-42.0, 290.0), Vector2(-42.0, 290.0)]
+						sh_px = h_dn_sh[f_idx]
+						arm_z = 0.038
+						tool_z_rel = 0.012
+						show_fg_fingers = true
+						tool_flip_h = true
+						custom_base_perp = -114.0 # Handle forward along forearm, crescent arching UP-OUT, sharp inner concave hook slicing DOWN-AND-BACK!
+						var reach_a := -10.0 if is_low_h else +36.0
+						var pull_a := -64.0 if is_low_h else -42.0
+						var rest_a := -54.0 if is_low_h else -30.0
+						if t < 0.42:
+							var u := ease(t / 0.42, -1.5)
+							arm_deg = lerpf(rest_a, reach_a, u)
+							wrist_deg = lerpf(-14.0, +10.0, u)
+							pivot_scale_x = 0.92 - 0.08 * sin(u * PI)
+						elif t < 0.62:
+							var u := ease((t - 0.42) / 0.20, 0.36)
+							arm_deg = lerpf(reach_a, pull_a, u)
+							wrist_deg = lerpf(+10.0, -20.0, u)
+							pivot_scale_x = 0.94
+						else:
+							var u := ease((t - 0.62) / 0.38, -1.3)
+							arm_deg = lerpf(pull_a, rest_a, u)
+							wrist_deg = lerpf(-20.0, -14.0, u)
+							pivot_scale_x = 0.92
+					else:
+						# Facing EAST or WEST: crouched forward lean (low harvest) or standing reach-up (fruit trees)!
+						# Extends smoothly forward over the bush/branch, then sweeps cleanly DOWN-AND-BACK with the sharp inner hook!
+						var h_sx := (-6.0 if (not is_low_h and f_idx == 2) else -42.0)
+						sh_px = Vector2(-h_sx if chop_left else h_sx, 260.0 if is_low_h else 288.0)
+						var dir_s := -1.0 if chop_left else 1.0
+						arm_z = 0.034
+						tool_z_rel = 0.012
+						show_fg_fingers = true
+						tool_flip_h = true
+						custom_base_perp = -114.0
+						var reach_a := -4.0 if is_low_h else +46.0
+						var pull_a := -62.0 if is_low_h else -34.0
+						var rest_a := -50.0 if is_low_h else -24.0
+						if t < 0.42:
+							var u := ease(t / 0.42, -1.5)
+							arm_deg = lerpf(rest_a, reach_a, u)
+							wrist_deg = lerpf(-18.0, +10.0, u)
+							pivot_scale_x = dir_s * (0.96 - 0.08 * sin(u * PI))
+						elif t < 0.62:
+							var u := ease((t - 0.42) / 0.20, 0.36)
+							arm_deg = lerpf(reach_a, pull_a, u)
+							wrist_deg = lerpf(+10.0, -28.0, u)
+							pivot_scale_x = dir_s * 0.98
+						else:
+							var u := ease((t - 0.62) / 0.38, -1.3)
+							arm_deg = lerpf(pull_a, rest_a, u)
+							wrist_deg = lerpf(-28.0, -18.0, u)
+							pivot_scale_x = dir_s * 0.96
+				elif sdir == "up":
+					# Facing NORTH (back view): true wide diagonal-downward lumberjack chop / mining strike!
 					var north_sh := [Vector2(24.0, 284.0), Vector2(28.0, 288.0), Vector2(30.0, 290.0), Vector2(26.0, 286.0)]
 					sh_px = north_sh[f_idx]
 					arm_z = -0.055
 					tool_z_rel = 0.010
 					show_fg_fingers = true
 					tool_flip_h = true
+					var mine_drop_n := -8.0 if is_pick_mode else 0.0
 					if t < 0.42:
-						# Draw arm & axe HIGH AND WIDE OUT TO THE RIGHT for a big clear backswing!
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-10.0, +28.0, u)
+						arm_deg = lerpf(-10.0 + mine_drop_n, +28.0, u)
 						wrist_deg = lerpf(+32.0, -40.0, u)
 						pivot_scale_x = lerpf(0.62, 0.98, u)
 					elif t < 0.56:
-						# Explosive DIAGONAL-DOWNWARD chop straight into dead-center of the oak trunk!
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+28.0, -14.0, u)
+						arm_deg = lerpf(+28.0, -14.0 + mine_drop_n, u)
 						wrist_deg = lerpf(-40.0, +48.0, u)
 						pivot_scale_x = lerpf(0.98, 0.54, u)
 					elif t < 0.74:
-						# Heavy impact bite into bark
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(-14.0, -20.0, u)
+						arm_deg = lerpf(-14.0 + mine_drop_n, -20.0 + mine_drop_n, u)
 						wrist_deg = lerpf(+48.0, +52.0, u)
 						pivot_scale_x = lerpf(0.54, 0.52, u)
 					else:
-						# Smooth pullback out of bark ready for next wide backswing
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(-20.0, -10.0, u)
+						arm_deg = lerpf(-20.0 + mine_drop_n, -10.0 + mine_drop_n, u)
 						wrist_deg = lerpf(+52.0, +32.0, u)
 						pivot_scale_x = lerpf(0.52, 0.62, u)
 				elif sdir == "down":
-					# Facing SOUTH (front view): pure back-and-forth overhand lumberjack chop (ZERO 360-degree spin!):
-					# Lifts smoothly up-and-back (-34 -> +112 deg) with slight natural elbow tuck, then chops straight back down (+112 -> -34 deg)!
+					# Facing SOUTH (front view): pure back-and-forth overhand lumberjack chop / low-boulder pickaxe strike!
 					sh_px = Vector2(-42.0, 290.0)
 					arm_z = 0.036
 					tool_z_rel = 0.012
 					show_fg_fingers = true
 					axe_scale *= 0.94
+					var mine_drop_s := -12.0 if is_pick_mode else 0.0
 					if t < 0.42:
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-34.0, +112.0, u)
+						arm_deg = lerpf(-34.0 + mine_drop_s, +112.0, u)
 						wrist_deg = lerpf(-12.0, +22.0, u)
 						pivot_scale_x = 1.0 - 0.16 * sin(u * PI)
 					elif t < 0.56:
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+112.0, -34.0, u)
-						wrist_deg = lerpf(+22.0, -22.0, u)
+						arm_deg = lerpf(+112.0, -34.0 + mine_drop_s, u)
+						wrist_deg = lerpf(+22.0, -26.0 if is_pick_mode else -22.0, u)
 						pivot_scale_x = 1.0
 					elif t < 0.74:
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(-34.0, -44.0, u)
-						wrist_deg = lerpf(-22.0, -16.0, u)
+						arm_deg = lerpf(-34.0 + mine_drop_s, -44.0 + mine_drop_s, u)
+						wrist_deg = lerpf(-26.0 if is_pick_mode else -22.0, -18.0 if is_pick_mode else -16.0, u)
 						pivot_scale_x = 1.0
 					else:
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(-44.0, -34.0, u)
-						wrist_deg = lerpf(-16.0, -12.0, u)
+						arm_deg = lerpf(-44.0 + mine_drop_s, -34.0 + mine_drop_s, u)
+						wrist_deg = lerpf(-18.0 if is_pick_mode else -16.0, -12.0, u)
 						pivot_scale_x = 1.0
 				else:
-					# Facing EAST or WEST: pure back-and-forth lumberjack pendulum chop (ZERO 360-degree windmill!):
-					# Lifts smoothly up-and-back (-26 -> +112 deg) with slight natural elbow tuck, then whips straight back down (+112 -> -24 deg) into trunk!
+					# Facing EAST or WEST: pure back-and-forth lumberjack chop / low-boulder pickaxe strike!
 					var sx_raw := -6.0 if f_idx == 2 else -42.0
 					sh_px = Vector2(-sx_raw if chop_left else sx_raw, 288.0)
 					var dir_sign := -1.0 if chop_left else 1.0
 					arm_z = 0.032
 					tool_z_rel = 0.012
 					show_fg_fingers = true
+					var mine_drop_e := -14.0 if is_pick_mode else 0.0
 					if t < 0.42:
-						# Natural upward lift back over shoulder (pure back-and-forth, NEVER spinning around!)
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-26.0, +112.0, u)
+						arm_deg = lerpf(-26.0 + mine_drop_e, +112.0, u)
 						wrist_deg = lerpf(-12.0, +22.0, u)
 						pivot_scale_x = dir_sign * (1.0 - 0.16 * sin(u * PI))
 					elif t < 0.56:
-						# Explosive over-the-top downward cleave straight back along the arc into the tree trunk!
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+112.0, -24.0, u)
-						wrist_deg = lerpf(+22.0, -20.0, u)
+						arm_deg = lerpf(+112.0, -24.0 + mine_drop_e, u)
+						wrist_deg = lerpf(+22.0, -26.0 if is_pick_mode else -20.0, u)
 						pivot_scale_x = dir_sign
 					elif t < 0.74:
-						# Crisp impact bite into bark
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(-24.0, -34.0, u)
-						wrist_deg = lerpf(-20.0, -16.0, u)
+						arm_deg = lerpf(-24.0 + mine_drop_e, -34.0 + mine_drop_e, u)
+						wrist_deg = lerpf(-26.0 if is_pick_mode else -20.0, -18.0 if is_pick_mode else -16.0, u)
 						pivot_scale_x = dir_sign
 					else:
-						# Smooth ease out of bark ready for next lift
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(-34.0, -26.0, u)
-						wrist_deg = lerpf(-16.0, -12.0, u)
+						arm_deg = lerpf(-34.0 + mine_drop_e, -26.0 + mine_drop_e, u)
+						wrist_deg = lerpf(-18.0 if is_pick_mode else -16.0, -12.0, u)
 						pivot_scale_x = dir_sign
 
 				var eff_arm_rot_deg := (-arm_deg if (pivot_scale_x < 0.0 and sdir != "up") else arm_deg)
@@ -3029,12 +3109,12 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					_swing_arm_fg_sprite.visible = show_fg_fingers
 					_swing_arm_fg_sprite.position = Vector3(0.0, 0.0, 0.024)
 
-				# Weld equipped custom axe/pickaxe directly into the clenched hand at exact 90 deg + subtle wrist whip (zero shear at any pivot_scale_x)!
+				# Weld equipped custom axe/pickaxe/sickle directly into the clenched hand with 0.000px drift and zero shear!
 				if _rod_mat != null:
 					_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
 				_tool_sprite.flip_h = tool_flip_h
 				_tool_sprite.offset = Vector2(-(512.0 - axe_grip_x) if tool_flip_h else -axe_grip_x, -axe_grip_y)
-				var base_perp := (-39.1 if is_pick_mode else -36.8) if tool_flip_h else (39.1 if is_pick_mode else 36.8) # Exact 90 deg perpendicular to forearm!
+				var base_perp := custom_base_perp if custom_base_perp < 500.0 else ((-39.1 if is_pick_mode else -36.8) if tool_flip_h else (39.1 if is_pick_mode else 36.8))
 				var tool_sign := -1.0 if pivot_scale_x < 0.0 else 1.0
 				var total_tool_deg := eff_arm_rot_deg + tool_sign * (base_perp + wrist_deg)
 				_tool_sprite.position = _swing_arm_pivot.transform * (grip_local + Vector3(0.0, 0.0, tool_z_rel))
@@ -3871,10 +3951,15 @@ func _apply_frame() -> void:
 		var fg_2h := ""
 		# For tall fruit trees facing North ('up'), use the standing reach-up pose (with inward sickle!) rather than kneeling at roots
 		var use_standing_tree_north := (_is_harvesting and _harvest_is_tree and sdir_f == "up")
-		# Use the smooth 60-FPS shoulder-pivoted arm + locked custom tool rig for all woodcutting axes & mining pickaxes!
-		var use_rig_arm := (not _is_petting) and (not _is_harvesting) and (_is_chopping or _is_mining)
+		# Use the smooth 60-FPS shoulder-pivoted arm + locked custom tool rig for ALL woodcutting axes, mining pickaxes, and harvesting sickles!
+		var use_rig_arm := (not _is_petting) and (_is_chopping or _is_mining or _is_harvesting)
 		if use_rig_arm:
-			var rig_base := TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
+			var is_low_harv_rig := (_is_harvesting and not _harvest_is_tree)
+			var rig_base := ""
+			if is_low_harv_rig:
+				rig_base = TEX_HARVEST_UP if sdir_f == "up" else (TEX_HARVEST_DOWN if sdir_f == "down" else TEX_HARVEST_RIGHT)
+			else:
+				rig_base = TEX_CHOP_UP if sdir_f == "up" else (TEX_CHOP_DOWN if sdir_f == "down" else TEX_CHOP_RIGHT)
 			var rig_cand := rig_base.replace(".png", "_armless.png")
 			if not _equipped_cape_id.is_empty():
 				var rig_cp := rig_cand.replace("wayfarer_m1_", "wayfarer_m1_caped_")
