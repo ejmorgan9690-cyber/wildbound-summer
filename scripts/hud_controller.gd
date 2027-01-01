@@ -3062,7 +3062,7 @@ func open_game_menu_modal() -> void:
 	_window_body.add_child(unstuck_btn)
 
 func open_music_player_modal() -> void:
-	_open_window("♫ Wildbound Music Player — Sunmeadow Village", "music")
+	_open_window("♫ Meadowborn Music Player — Sunmeadow Village", "music")
 	var total := AudioManager.get_village_track_count()
 	var enabled_cnt := AudioManager.get_enabled_village_track_count()
 	var cur_idx := AudioManager.get_current_village_track_idx()
