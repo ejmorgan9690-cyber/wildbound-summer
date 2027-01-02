@@ -60,8 +60,12 @@ void fragment() {
 	float wall_mask = smoothstep(0.14, 0.36, slope_amt + sin(v_world_pos.x * 1.1 + v_world_pos.z * 1.3) * 0.03);
 	vec3 col = mix(c_floor, c_wall, wall_mask);
 
-	// 3. Cutaway Subterranean Ceiling Cap: above y = 3.8m, solid rock tops fade smoothly into deep cavern darkness!
-	float cap_dark = smoothstep(3.55, 4.95, v_world_pos.y);
+	// 3. Cutaway Subterranean Ceiling Cap:
+	// Tall background cavern walls fade smoothly to deep cavern darkness above y = 3.55m,
+	// AND low foreground southern cutaway rims outside the walkable chamber (splat.r < 0.12) cleanly cap to pitch dark!
+	float tall_cap = smoothstep(3.55, 4.95, v_world_pos.y);
+	float low_rim_cap = smoothstep(0.32, 0.78, v_world_pos.y) * (1.0 - smoothstep(0.05, 0.35, splat.r)) * (1.0 - wall_mask * 0.75);
+	float cap_dark = clamp(max(tall_cap, low_rim_cap), 0.0, 1.0);
 	vec3 cap_col = vec3(0.035, 0.030, 0.038);
 	col = mix(col, cap_col, cap_dark);
 
