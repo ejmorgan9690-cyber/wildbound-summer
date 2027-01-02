@@ -1121,6 +1121,8 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		clicked_obj = _find_screen_clicked_harvest_node(screen_pos)
 	if clicked_obj.is_empty() and not is_interior_mode:
 		clicked_obj = _find_screen_clicked_timber_tree(screen_pos)
+	if clicked_obj.is_empty() and not is_interior_mode:
+		clicked_obj = _find_screen_clicked_fishing_spot(screen_pos)
 	var hit_pos := Vector3.ZERO
 	if not clicked_obj.is_empty():
 		var live_xz: Vector2 = clicked_obj["pos_xz"]
@@ -1235,24 +1237,44 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 				_execute_interaction(clicked_obj)
 				return
 
-		# For Active Fishing Spots: dynamically pick the nearest bank point on the player's CURRENT side of the river!
+		# For Active Fishing Spots: dynamically pick the nearest safe bank point on the player's CURRENT side of the river!
 		if clicked_kind == "fishing":
 			if not GameState.has_equipped_or_belt_tool("fishing_rod"):
 				_execute_interaction(clicked_obj)
 				return
-			if pathfinder != null and pathfinder.has_method("find_nearest_bank_point"):
+			var p_xz_f := Vector2(global_position.x, global_position.z)
+			if bool(clicked_obj.get("fixed_bank", false)):
+				# High canyon-rim fishing spots supply verified safe grassy rim stand points (never route down vertical cliffs!)
+				var candidates: Array[Vector2] = []
+				if clicked_obj.has("bank_west"):
+					candidates.append(clicked_obj["bank_west"])
+				if clicked_obj.has("bank_east"):
+					candidates.append(clicked_obj["bank_east"])
+				if not candidates.is_empty():
+					var best_b: Vector2 = candidates[0]
+					var best_bd := p_xz_f.distance_to(best_b)
+					for cb in candidates:
+						var d := p_xz_f.distance_to(cb)
+						if d < best_bd:
+							best_bd = d
+							best_b = cb
+					walk_xz = best_b
+					clicked_obj["walk_xz"] = walk_xz
+			elif pathfinder != null and pathfinder.has_method("find_nearest_bank_point"):
 				var sp_xz: Vector2 = clicked_obj["pos_xz"]
-				var dyn_bank: Vector3 = pathfinder.find_nearest_bank_point(global_position, Vector3(sp_xz.x, -0.54, sp_xz.y))
+				var dyn_bank: Vector3 = pathfinder.find_nearest_bank_point(global_position, Vector3(sp_xz.x, float(clicked_obj.get("water_y", -0.54)), sp_xz.y))
 				walk_xz = Vector2(dyn_bank.x, dyn_bank.z)
 				clicked_obj["walk_xz"] = walk_xz
-			var p_xz_f := Vector2(global_position.x, global_position.z)
-			if p_xz_f.distance_to(walk_xz) <= 1.45:
+			var fish_water_y: float = float(clicked_obj.get("water_y", -0.26))
+			if p_xz_f.distance_to(walk_xz) <= 1.85:
+				_target_ring.global_position = Vector3(ring_xz.x, fish_water_y, ring_xz.y)
+				_target_ring.visible = true
 				_execute_interaction(clicked_obj)
 				return
-			var dest_f := Vector3(walk_xz.x, 0.0, walk_xz.y)
+			var dest_f := Vector3(walk_xz.x, float(clicked_obj.get("bank_y", global_position.y)), walk_xz.y)
 			_set_click_destination(dest_f)
 			_pending_interact = clicked_obj
-			_target_ring.global_position = Vector3(ring_xz.x, -0.26, ring_xz.y)
+			_target_ring.global_position = Vector3(ring_xz.x, fish_water_y, ring_xz.y)
 			_target_ring.visible = true
 			return
 
@@ -1593,6 +1615,30 @@ func _compute_harvest_stand_spot(node_xz: Vector2, is_tree: bool) -> Vector2:
 				if sc2 < best_score:
 					best_score = sc2
 					best = c2
+	return best
+
+func _find_screen_clicked_fishing_spot(screen_pos: Vector2) -> Dictionary:
+	# Pinpoint 3D-to-screen click test directly on each active fishing spot's EXACT water surface height
+	# (eliminates deep-gorge orthographic parallax error where ground raycasts hit the riverbed far below!).
+	if _camera == null:
+		return {}
+	var best: Dictionary = {}
+	var best_dist := 54.0
+	for item in interactables:
+		if str(item.get("kind", "")) != "fishing":
+			continue
+		if not bool(item.get("active", true)):
+			continue
+		var wxz: Vector2 = item["pos_xz"]
+		var wy: float = float(item.get("water_y", -0.50))
+		var wp := Vector3(wxz.x, wy, wxz.y)
+		if _camera.is_position_behind(wp):
+			continue
+		var sp := _camera.unproject_position(wp)
+		var d := screen_pos.distance_to(sp)
+		if d < best_dist:
+			best_dist = d
+			best = item
 	return best
 
 func _find_screen_clicked_campfire(screen_pos: Vector2) -> Dictionary:
@@ -2410,6 +2456,11 @@ func _physics_process(delta: float) -> void:
 		if not stepped_in_water and pathfinder != null and pathfinder.has_method("is_water_xz"):
 			if pathfinder.is_water_xz(global_position.x, global_position.z) and not pathfinder.is_water_xz(prev_pos.x, prev_pos.z):
 				stepped_in_water = true
+		if not stepped_in_water:
+			var par_cl := get_parent()
+			if par_cl != null and par_cl.has_method("_is_pos_unsafe_cliff"):
+				if bool(par_cl.call("_is_pos_unsafe_cliff", global_position)) and not bool(par_cl.call("_is_pos_unsafe_cliff", prev_pos)):
+					stepped_in_water = true
 		if stepped_in_water:
 			global_position = prev_pos
 			velocity = Vector3.ZERO

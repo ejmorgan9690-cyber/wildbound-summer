@@ -6161,7 +6161,8 @@ func _on_player_interact(target: Dictionary) -> void:
 			if _stoke_active:
 				_stop_stoking()
 			var spot_xz: Vector2 = target["pos_xz"]
-			_player_fish_water_pos = Vector3(spot_xz.x, -0.54, spot_xz.y)
+			var spot_water_y: float = float(target.get("water_y", -0.54))
+			_player_fish_water_pos = Vector3(spot_xz.x, spot_water_y, spot_xz.y)
 			_player_fish_spot_id = str(target.get("id", ""))
 			player.set_fishing_stance(true, _player_fish_water_pos)
 			hud.start_fishing_minigame(_player_fish_spot_id, str(target.get("label", "Sunmeadow River")), str(target.get("habitat", "river")))

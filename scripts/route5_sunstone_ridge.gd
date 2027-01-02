@@ -99,9 +99,9 @@ func _ensure_r5_bridge_defs() -> void:
 	if not _r5_bridges.is_empty():
 		return
 	for spec in [
-		{"name": "SunstoneBridge_West",  "a": R5_BR_WEST_A,  "b": R5_BR_WEST_B,  "arch": 0.72},
-		{"name": "SunstoneBridge_Lower", "a": R5_BR_LOWER_A, "b": R5_BR_LOWER_B, "arch": 0.68},
-		{"name": "SunstoneBridge_Upper", "a": R5_BR_UPPER_A, "b": R5_BR_UPPER_B, "arch": 0.62},
+		{"name": "SunstoneBridge_West",  "a": R5_BR_WEST_A,  "b": R5_BR_WEST_B,  "sag": 0.46},
+		{"name": "SunstoneBridge_Lower", "a": R5_BR_LOWER_A, "b": R5_BR_LOWER_B, "sag": 0.50},
+		{"name": "SunstoneBridge_Upper", "a": R5_BR_UPPER_A, "b": R5_BR_UPPER_B, "sag": 0.48},
 	]:
 		var pa: Vector2 = spec["a"]
 		var pb: Vector2 = spec["b"]
@@ -118,7 +118,7 @@ func _ensure_r5_bridge_defs() -> void:
 			"rot_rad": rot_rad,
 			"rot_deg": rad_to_deg(rot_rad),
 			"half_w": R5_BR_HALF_W,
-			"arch": float(spec["arch"]),
+			"sag": float(spec["sag"]),
 		})
 
 func _get_minimap_config() -> Dictionary:
@@ -426,7 +426,7 @@ func _sample_walkable_y(wx: float, wz: float) -> float:
 			var pb: Vector2 = b["b"]
 			var ya := _sample_ground_y(pa.x, pa.y)
 			var yb := _sample_ground_y(pb.x, pb.y)
-			var deck_y := lerpf(ya, yb, t) + sin(t * PI) * float(b["arch"])
+			var deck_y := lerpf(ya, yb, t) - sin(t * PI) * float(b.get("sag", 0.48))
 			gy = maxf(gy, deck_y)
 	return gy
 
@@ -717,13 +717,18 @@ func _build_r5_stream_waterfalls_and_bridges() -> void:
 		_build_r5_canyon_bridge(b)
 
 func _build_r5_canyon_bridge(b: Dictionary) -> void:
+	# Authentic Sunstone Canyon Sagging Rope-and-Timber Suspension Bridge (matching the concept art —
+	# totally distinct from Sunmeadow's flat wooden bridges!):
+	#  - Natural catenary-sagging wooden plank catwalk dipping gracefully over the gorge
+	#  - Heavy cliff-anchored timber anchor pylons with iron collars & back-stay cables
+	#  - Thick braided hemp main suspension cables, mid safety ropes & vertical rope hangers!
 	var pa: Vector2 = b["a"]
 	var pb: Vector2 = b["b"]
 	var bc: Vector2 = b["c"]
 	var span: float = float(b["span"])
 	var half_span := span * 0.5
 	var half_w: float = float(b["half_w"])
-	var arch_h: float = float(b["arch"])
+	var sag_h: float = float(b.get("sag", 0.48))
 	var ya := _sample_ground_y(pa.x, pa.y)
 	var yb := _sample_ground_y(pb.x, pb.y)
 
@@ -735,36 +740,45 @@ func _build_r5_canyon_bridge(b: Dictionary) -> void:
 
 	var plank_mat := StandardMaterial3D.new()
 	plank_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-bridge-planks.jpg")
-	plank_mat.albedo_color = Color(0.95, 0.84, 0.68)
-	plank_mat.uv1_scale = Vector3(0.65, 0.65, 0.65)
-	plank_mat.roughness = 0.86
+	plank_mat.albedo_color = Color(0.88, 0.74, 0.56)
+	plank_mat.uv1_scale = Vector3(0.70, 0.70, 0.70)
+	plank_mat.roughness = 0.88
 	plank_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 	var timber_mat := StandardMaterial3D.new()
 	timber_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
-	timber_mat.albedo_color = Color(0.66, 0.48, 0.32)
+	timber_mat.albedo_color = Color(0.56, 0.40, 0.26)
 	timber_mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
-	timber_mat.roughness = 0.88
+	timber_mat.roughness = 0.90
 	timber_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+	var rope_mat := StandardMaterial3D.new()
+	rope_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-bridge-planks.jpg")
+	rope_mat.albedo_color = Color(0.80, 0.68, 0.46)
+	rope_mat.roughness = 0.94
+
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color(0.28, 0.27, 0.26)
+	iron_mat.metallic = 0.55; iron_mat.roughness = 0.50
 
 	var stone_mat := StandardMaterial3D.new()
 	stone_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-canyon-cliff-terracotta.jpg")
-	stone_mat.albedo_color = Color(0.86, 0.72, 0.58)
+	stone_mat.albedo_color = Color(0.84, 0.70, 0.56)
 	stone_mat.uv1_scale = Vector3(0.50, 0.50, 0.50)
 	stone_mat.roughness = 0.90
 
-	# Arched Walkable Timber Deck (top surface + solid thickness underside so bridges look sturdy from below!)
+	# 1. Smooth Invisible Sagging Walkable Collision Deck (100% locked to _sample_walkable_y!)
+	var ext := 0.55
 	var bst := SurfaceTool.new()
 	bst.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const B_SEGS := 18
-	var ext := 0.55
+	const B_SEGS := 20
 	for i in range(B_SEGS):
 		var t0 := float(i) / float(B_SEGS)
 		var t1 := float(i + 1) / float(B_SEGS)
 		var x0 := lerpf(-half_span - ext, half_span + ext, t0)
 		var x1 := lerpf(-half_span - ext, half_span + ext, t1)
-		var y0 := lerpf(ya, yb, t0) + sin(t0 * PI) * arch_h
-		var y1 := lerpf(ya, yb, t1) + sin(t1 * PI) * arch_h
+		var y0 := lerpf(ya, yb, t0) - sin(t0 * PI) * sag_h
+		var y1 := lerpf(ya, yb, t1) - sin(t1 * PI) * sag_h
 		var p00 := Vector3(x0, y0, -half_w); var p10 := Vector3(x1, y1, -half_w)
 		var p01 := Vector3(x0, y0,  half_w); var p11 := Vector3(x1, y1,  half_w)
 		var nrm := Vector3(y0 - y1, x1 - x0, 0.0).normalized()
@@ -775,13 +789,6 @@ func _build_r5_canyon_bridge(b: Dictionary) -> void:
 		bst.set_normal(nrm); bst.set_uv(Vector2(t1 * 3.8, 1.0)); bst.add_vertex(p11)
 		bst.set_normal(nrm); bst.set_uv(Vector2(t0 * 3.8, 1.0)); bst.add_vertex(p01)
 	var deck_mesh := bst.commit()
-	var deck_mi := MeshInstance3D.new()
-	deck_mi.name = "BridgeDeck"
-	deck_mi.mesh = deck_mesh
-	deck_mi.material_override = plank_mat
-	deck_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	br_root.add_child(deck_mi)
-
 	var br_sb := StaticBody3D.new()
 	br_sb.name = "PierDeckCollider"
 	br_sb.collision_layer = 1
@@ -791,88 +798,150 @@ func _build_r5_canyon_bridge(b: Dictionary) -> void:
 	br_sb.add_child(br_cs)
 	br_root.add_child(br_sb)
 
-	# Heavy 3D Underside Timber Stringer Beams + Angled Cliff-Brace Struts!
-	for rz: float in [-half_w + 0.16, half_w - 0.16]:
-		for i in range(6):
-			var t0 := float(i) / 6.0
-			var t1 := float(i + 1) / 6.0
-			var x0 := lerpf(-half_span - 0.35, half_span + 0.35, t0)
-			var x1 := lerpf(-half_span - 0.35, half_span + 0.35, t1)
-			var y0 := lerpf(ya, yb, t0) + sin(t0 * PI) * arch_h - 0.22
-			var y1 := lerpf(ya, yb, t1) + sin(t1 * PI) * arch_h - 0.22
-			var beam := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(Vector2(x1 - x0, y1 - y0).length() + 0.12, 0.34, 0.24)
-			beam.mesh = bm; beam.material_override = timber_mat
-			beam.position = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, rz)
-			beam.rotation.z = atan2(y1 - y0, x1 - x0)
-			beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			br_root.add_child(beam)
+	# 2. Individual Hand-Laid Rustic Weathered Timber Catwalk Planks following the exact catenary sag!
+	var rng_p := RandomNumberGenerator.new()
+	rng_p.seed = int(bc.x * 91.0 + bc.y * 53.0)
+	var total_deck_len := (half_span + ext) * 2.0
+	var n_planks := maxi(16, int(round(total_deck_len / 0.52)))
+	var plank_step := total_deck_len / float(n_planks)
+	for pi in range(n_planks):
+		var t := (float(pi) + 0.5) / float(n_planks)
+		var px := lerpf(-half_span - ext, half_span + ext, t)
+		var py := lerpf(ya, yb, t) - sin(t * PI) * sag_h
+		var dt := 0.015
+		var ya_d := lerpf(ya, yb, clampf(t - dt, 0.0, 1.0)) - sin(clampf(t - dt, 0.0, 1.0) * PI) * sag_h
+		var yb_d := lerpf(ya, yb, clampf(t + dt, 0.0, 1.0)) - sin(clampf(t + dt, 0.0, 1.0) * PI) * sag_h
+		var slope_ang := atan2(yb_d - ya_d, total_deck_len * dt * 2.0)
+		var p_mi := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(plank_step * 0.84, 0.13, half_w * 2.0 + rng_p.randf_range(-0.10, 0.08))
+		p_mi.mesh = pm; p_mi.material_override = plank_mat
+		p_mi.position = Vector3(px, py - 0.065, rng_p.randf_range(-0.03, 0.03))
+		p_mi.rotation = Vector3(rng_p.randf_range(-0.012, 0.012), rng_p.randf_range(-0.018, 0.018), slope_ang)
+		p_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		br_root.add_child(p_mi)
 
-	# Deep Stone & Timber Cliff Abutment Piers embedded 6m into BOTH canyon walls!
+	# 3. Twin Underside Sagging Load-Bearing Hemp Cables + Timber Stringers supporting the planks!
+	for rz: float in [-half_w + 0.24, half_w - 0.24]:
+		for i in range(12):
+			var t0 := float(i) / 12.0
+			var t1 := float(i + 1) / 12.0
+			var x0 := lerpf(-half_span - 0.45, half_span + 0.45, t0)
+			var x1 := lerpf(-half_span - 0.45, half_span + 0.45, t1)
+			var y0 := lerpf(ya, yb, t0) - sin(t0 * PI) * sag_h - 0.16
+			var y1 := lerpf(ya, yb, t1) - sin(t1 * PI) * sag_h - 0.16
+			var seg_v := Vector3(x1 - x0, y1 - y0, 0.0)
+			var cab := MeshInstance3D.new()
+			var cm := CylinderMesh.new(); cm.top_radius = 0.065; cm.bottom_radius = 0.065; cm.height = seg_v.length() + 0.05; cm.radial_segments = 7
+			cab.mesh = cm; cab.material_override = rope_mat
+			cab.position = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, rz)
+			cab.rotation.z = atan2(y1 - y0, x1 - x0) - PI * 0.5
+			cab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			br_root.add_child(cab)
+
+	# 4. Deep Stone Cliff Abutments + Tall Rugged Timber Suspension Anchor Pylons & Back-Stay Ropes at BOTH Cliff Rims!
+	var pylon_h := 2.05
 	for end_i in range(2):
-		var ex := (-half_span - 0.15) if end_i == 0 else (half_span + 0.15)
+		var ex := (-half_span - 0.30) if end_i == 0 else (half_span + 0.30)
 		var ey := ya if end_i == 0 else yb
+		var s_sign := -1.0 if end_i == 0 else 1.0
 		var abut := MeshInstance3D.new()
 		var am := BoxMesh.new()
-		am.size = Vector3(1.85, 6.4, half_w * 2.0 + 0.55)
+		am.size = Vector3(1.85, 6.2, half_w * 2.0 + 0.65)
 		abut.mesh = am; abut.material_override = stone_mat
-		abut.position = Vector3(ex, ey - 3.25, 0.0)
+		abut.position = Vector3(ex, ey - 3.15, 0.0)
 		abut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		br_root.add_child(abut)
 
-		# Diagonal underside timber knee-braces locking the bridge deck into the cliff walls!
-		for bz: float in [-half_w + 0.22, half_w - 0.22]:
-			var strut := MeshInstance3D.new()
-			var sm := BoxMesh.new(); sm.size = Vector3(3.2, 0.26, 0.24)
-			strut.mesh = sm; strut.material_override = timber_mat
-			var s_sign := 1.0 if end_i == 0 else -1.0
-			strut.position = Vector3(ex + s_sign * 1.45, ey - 1.15, bz)
-			strut.rotation.z = s_sign * deg_to_rad(42.0)
-			strut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			br_root.add_child(strut)
+		for pz: float in [-half_w - 0.06, half_w + 0.06]:
+			# Heavy square anchor pylon post
+			var pylon := MeshInstance3D.new()
+			var pym := BoxMesh.new(); pym.size = Vector3(0.32, pylon_h + 0.55, 0.32)
+			pylon.mesh = pym; pylon.material_override = timber_mat
+			pylon.position = Vector3(ex, ey + pylon_h * 0.5 - 0.15, pz)
+			pylon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			br_root.add_child(pylon)
 
-	# Sturdy Timber Handrail Posts & Double Rails along both sides
-	var post_ts: Array[float] = [0.03, 0.19, 0.35, 0.50, 0.65, 0.81, 0.97]
-	for rz: float in [-half_w + 0.12, half_w - 0.12]:
-		for pi in range(post_ts.size()):
-			var pt: float = post_ts[pi]
-			var px := lerpf(-half_span - ext, half_span + ext, pt)
-			var py := lerpf(ya, yb, pt) + sin(pt * PI) * arch_h
-			var post := MeshInstance3D.new()
-			var pm := BoxMesh.new(); pm.size = Vector3(0.22, 1.32, 0.22)
-			post.mesh = pm; post.material_override = timber_mat
-			post.position = Vector3(px, py + 0.42, rz)
-			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			br_root.add_child(post)
-			if pi < post_ts.size() - 1:
-				var nt: float = post_ts[pi + 1]
-				var nx := lerpf(-half_span - ext, half_span + ext, nt)
-				var ny := lerpf(ya, yb, nt) + sin(nt * PI) * arch_h
-				var seg_len := Vector2(nx - px, ny - py).length()
-				var seg_ang := atan2(ny - py, nx - px)
-				for rh: float in [0.84, 0.44]:
-					var rail := MeshInstance3D.new()
-					var rm := BoxMesh.new(); rm.size = Vector3(seg_len + 0.08, 0.13, 0.12)
-					rail.mesh = rm; rail.material_override = timber_mat
-					rail.position = Vector3((px + nx) * 0.5, (py + ny) * 0.5 + rh, rz)
-					rail.rotation.z = seg_ang
-					rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-					br_root.add_child(rail)
+			# Iron strap collar near top of pylon
+			var band := MeshInstance3D.new()
+			var bm := BoxMesh.new(); bm.size = Vector3(0.36, 0.14, 0.36)
+			band.mesh = bm; band.material_override = iron_mat
+			band.position = Vector3(ex, ey + pylon_h - 0.28, pz)
+			br_root.add_child(band)
 
-	# Solid invisible Bridge Guardrail Colliders (prevents ever falling sideways off a high canyon bridge!)
-	var mid_y := (ya + yb) * 0.5 + arch_h * 0.5
+			# Diagonal anchor back-stay rope staked into the cliff behind the pylon!
+			var anchor_top := Vector3(ex, ey + pylon_h - 0.24, pz)
+			var anchor_bot := Vector3(ex + s_sign * 1.65, ey - 0.12, pz)
+			var av := anchor_bot - anchor_top
+			var stay := MeshInstance3D.new()
+			var sm := CylinderMesh.new(); sm.top_radius = 0.055; sm.bottom_radius = 0.055; sm.height = av.length(); sm.radial_segments = 7
+			stay.mesh = sm; stay.material_override = rope_mat
+			stay.position = (anchor_top + anchor_bot) * 0.5
+			stay.rotation.z = atan2(av.y, av.x) - PI * 0.5
+			stay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			br_root.add_child(stay)
+
+	# 5. Sweeping Catenary Hemp Suspension Cables, Secondary Mid-Safety Rope & Vertical Hanger Ropes along BOTH sides!
+	const ROPE_SEGS := 14
+	var x_a := -half_span - 0.30
+	var x_b :=  half_span + 0.30
+	var top_a := ya + pylon_h - 0.24
+	var top_b := yb + pylon_h - 0.24
+	var cable_dip := 1.08 + sag_h * 0.45
+	for rz: float in [-half_w - 0.06, half_w + 0.06]:
+		for i in range(ROPE_SEGS):
+			var t0 := float(i) / float(ROPE_SEGS)
+			var t1 := float(i + 1) / float(ROPE_SEGS)
+			var rx0 := lerpf(x_a, x_b, t0)
+			var rx1 := lerpf(x_a, x_b, t1)
+			# Upper sweeping catenary suspension cable
+			var cy0 := lerpf(top_a, top_b, t0) - sin(t0 * PI) * cable_dip
+			var cy1 := lerpf(top_a, top_b, t1) - sin(t1 * PI) * cable_dip
+			var main_rope := MeshInstance3D.new()
+			var mrm := CylinderMesh.new(); mrm.top_radius = 0.068; mrm.bottom_radius = 0.068
+			mrm.height = Vector2(rx1 - rx0, cy1 - cy0).length() + 0.05; mrm.radial_segments = 7
+			main_rope.mesh = mrm; main_rope.material_override = rope_mat
+			main_rope.position = Vector3((rx0 + rx1) * 0.5, (cy0 + cy1) * 0.5, rz)
+			main_rope.rotation.z = atan2(cy1 - cy0, rx1 - rx0) - PI * 0.5
+			main_rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			br_root.add_child(main_rope)
+
+			# Lower mid-height safety rope paralleling the sagging deck
+			var dy0 := lerpf(ya, yb, t0) - sin(t0 * PI) * sag_h + 0.46
+			var dy1 := lerpf(ya, yb, t1) - sin(t1 * PI) * sag_h + 0.46
+			var mid_rope := MeshInstance3D.new()
+			var mmr := CylinderMesh.new(); mmr.top_radius = 0.042; mmr.bottom_radius = 0.042
+			mmr.height = Vector2(rx1 - rx0, dy1 - dy0).length() + 0.04; mmr.radial_segments = 6
+			mid_rope.mesh = mmr; mid_rope.material_override = rope_mat
+			mid_rope.position = Vector3((rx0 + rx1) * 0.5, (dy0 + dy1) * 0.5, rz)
+			mid_rope.rotation.z = atan2(dy1 - dy0, rx1 - rx0) - PI * 0.5
+			mid_rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			br_root.add_child(mid_rope)
+
+			# Vertical rope hangers lashing the upper suspension cable down to the sagging planks!
+			if i > 0:
+				var deck_y0 := lerpf(ya, yb, t0) - sin(t0 * PI) * sag_h - 0.04
+				var hang_h := maxf(0.25, cy0 - deck_y0)
+				var hanger := MeshInstance3D.new()
+				var hm := CylinderMesh.new(); hm.top_radius = 0.030; hm.bottom_radius = 0.030; hm.height = hang_h; hm.radial_segments = 6
+				hanger.mesh = hm; hanger.material_override = rope_mat
+				hanger.position = Vector3(rx0, deck_y0 + hang_h * 0.5, rz)
+				hanger.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				br_root.add_child(hanger)
+
+	# 6. Solid Invisible Bridge Guardrail Colliders (prevents EVER slipping sideways off the rope bridge!)
+	var mid_y := (ya + yb) * 0.5 - sag_h * 0.5
 	for side_idx: int in range(2):
-		var rz_wall: float = (-half_w - 0.04) if side_idx == 0 else (half_w + 0.04)
+		var rz_wall: float = (-half_w - 0.06) if side_idx == 0 else (half_w + 0.06)
 		var rail_sb := StaticBody3D.new()
 		rail_sb.name = "BridgeRailWall_%s" % ("N" if side_idx == 0 else "S")
 		rail_sb.collision_layer = 3
 		rail_sb.collision_mask = 0
 		var rail_cs := CollisionShape3D.new()
 		var rail_box := BoxShape3D.new()
-		rail_box.size = Vector3(span + 1.40, 4.0, 0.46)
+		rail_box.size = Vector3(span + 1.40, 4.4, 0.46)
 		rail_cs.shape = rail_box
-		rail_cs.position = Vector3(0.0, mid_y + 1.15, rz_wall)
+		rail_cs.position = Vector3(0.0, mid_y + 1.20, rz_wall)
 		rail_sb.add_child(rail_cs)
 		br_root.add_child(rail_sb)
 
@@ -922,32 +991,80 @@ func _build_r5_cliff_stairs() -> void:
 				post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 				stairs_root.add_child(post)
 
+func _is_pos_unsafe_cliff(pos: Vector3) -> bool:
+	# Prevents walking or slipping off the steep canyon gorge rim into the river below!
+	if _is_point_in_r5_bridge_deck(pos.x, pos.z, 1.25, 0.55):
+		return false
+	if _r5_seg_dist(Vector2(pos.x, pos.z), R5_STAIR_A, R5_STAIR_B) < 2.35:
+		return false
+	var rdist := _r5_stream_dist_at(pos.x, pos.z)
+	if rdist < 6.55:
+		return true
+	var gy := _sample_ground_y(pos.x, pos.z)
+	if gy < 0.35:
+		return true
+	if _r5_slope_at(pos.x, pos.z) > 0.68 and rdist < 9.5:
+		return true
+	return false
+
+func _rescue_player_from_cliff_if_needed() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if not _is_pos_unsafe_cliff(player.global_position):
+		return
+	# Rescue player cleanly onto the nearest flat dry grassy rim spot!
+	var p0 := Vector2(player.global_position.x, player.global_position.z)
+	var best_p := Vector2(-10.5, 22.0)
+	var best_d := 99999.0
+	for r_step in [1.5, 2.5, 3.8, 5.2, 7.0, 9.5]:
+		for ai in range(16):
+			var ang := float(ai) * (TAU / 16.0)
+			var cand := p0 + Vector2(cos(ang) * r_step, sin(ang) * r_step)
+			if cand.x < -39.0 or cand.x > 39.0 or cand.y < -37.0 or cand.y > 39.0:
+				continue
+			var cy := _sample_ground_y(cand.x, cand.y)
+			if cy >= 0.45 and _r5_stream_dist_at(cand.x, cand.y) >= 7.2 and _r5_slope_at(cand.x, cand.y) <= 0.40:
+				var d := p0.distance_to(cand)
+				if d < best_d:
+					best_d = d
+					best_p = cand
+		if best_d < 9000.0:
+			break
+	var safe_y := _sample_walkable_y(best_p.x, best_p.y)
+	player.global_position = Vector3(best_p.x, safe_y + 0.08, best_p.y)
+	player.reset_navigation()
+
 func _build_r5_canyon_rim_safety_colliders() -> void:
-	# Invisible Cliff-Rim & Gorge-Edge Safety Barriers so WASD can NEVER fall off a sheer cliff into the canyon!
+	# Tight Top-of-Rim Gorge-Edge Safety Barriers so WASD or click-walk can NEVER slip down the terracotta cliff wall!
 	var rim_sb := StaticBody3D.new()
 	rim_sb.name = "CanyonRimWall"
 	rim_sb.collision_layer = 2 # Obstacle layer ONLY — never hijack Layer-1 mouse ground raycasts!
 	rim_sb.collision_mask = 0
 	add_child(rim_sb)
-	const STEP := 1.4
+	const STEP := 1.15
 	var x := -42.0
 	while x <= 42.0:
 		var z := -42.0
 		while z <= 42.0:
-			if not _is_point_in_r5_bridge_deck(x, z, 0.9, 0.35):
+			if not _is_point_in_r5_bridge_deck(x, z, 1.15, 0.48) and _r5_seg_dist(Vector2(x, z), R5_STAIR_A, R5_STAIR_B) >= 2.2:
+				var rdist := _r5_stream_dist_at(x, z)
 				var gy := _sample_ground_y(x, z)
-				if gy < -0.15:
-					# Check if directly adjacent to walkable dry rim — place cliff barrier right on the drop edge!
-					var near_dry := (
-						_sample_ground_y(x + STEP, z) >= 0.15 or _sample_ground_y(x - STEP, z) >= 0.15 or
-						_sample_ground_y(x, z + STEP) >= 0.15 or _sample_ground_y(x, z - STEP) >= 0.15
-					)
+				var is_drop := (rdist < 6.45) or (gy < 0.30) or (rdist < 8.4 and _r5_slope_at(x, z) > 0.56)
+				if is_drop:
+					# Place tall invisible guard posts right along the dry-rim drop border!
+					var near_dry := false
+					for off in [Vector2(STEP, 0), Vector2(-STEP, 0), Vector2(0, STEP), Vector2(0, -STEP)]:
+						var nx: float = x + off.x
+						var nz: float = z + off.y
+						if _r5_stream_dist_at(nx, nz) >= 6.45 and _sample_ground_y(nx, nz) >= 0.40 and _r5_slope_at(nx, nz) <= 0.56:
+							near_dry = true
+							break
 					if near_dry:
 						var cs := CollisionShape3D.new()
 						var bx := BoxShape3D.new()
-						bx.size = Vector3(STEP + 0.25, 8.0, STEP + 0.25)
+						bx.size = Vector3(STEP + 0.30, 10.0, STEP + 0.30)
 						cs.shape = bx
-						cs.position = Vector3(x, gy + 4.0, z)
+						cs.position = Vector3(x, gy + 4.5, z)
 						rim_sb.add_child(cs)
 			z += STEP
 		x += STEP
@@ -1256,6 +1373,7 @@ func _populate_zone_content() -> void:
 	_cache_occluders_and_lamps()
 	_build_zone_pathfinder()
 	_spawn_r5_tall_grass_and_wildlife()
+	call_deferred("_rescue_player_from_cliff_if_needed")
 
 func _spawn_r5_prop(parent: Node3D, node_name: String, tex_path: String, pos_xz: Vector2, world_h: float, flip_h: bool = false, add_col_r: float = 0.0, y_sink: float = -0.05, tint: Color = Color(1.0, 0.96, 0.88, 1.0)) -> Node3D:
 	var tex := GameState.load_crisp_tex(tex_path)
@@ -1426,20 +1544,16 @@ func _spawn_r5_prospectors_mining_camp() -> void:
 		_r5_furnace_light.position = Vector3(-0.3, 1.3, 1.3)
 		furn.add_child(_r5_furnace_light)
 
-	# 4. Rustic Prospectors' Cabins + Cream-Canvas Pavilion Tent + Wooden Picnic Tables (exact concept map camp!)
+	# 4. Rustic Prospectors' Cabins (Green-roof cabin flipped so its front door faces SE onto its worn camp walkway!) + Cream-Canvas Pavilion Tent + Single Grassy Picnic Bench!
 	_spawn_r5_prop(props_root, "ProspectorCabin_West",  "res://assets/sprites/prop-house-shingle-right.png",  Vector2(-21.8, 24.4), 5.5, false, 2.30, -0.10, Color(1.0, 0.92, 0.80, 1.0))
-	_spawn_r5_prop(props_root, "ProspectorCabin_South", "res://assets/sprites/prop-house-mossstone-left.png", Vector2(-13.8, 29.6), 5.3, false, 2.20, -0.10, Color(1.0, 0.92, 0.80, 1.0))
+	_spawn_r5_prop(props_root, "ProspectorCabin_South", "res://assets/sprites/prop-house-mossstone-left.png", Vector2(-14.6, 29.0), 5.3, true,  2.20, -0.10, Color(1.0, 0.92, 0.80, 1.0))
 	_spawn_r5_prop(props_root, "ProspectorPavilion",    "res://assets/sprites/prop-prospector-tent.png",      Vector2(  1.6, 25.0), 4.6, false, 2.00, -0.10)
 	_spawn_r5_prop(props_root, "ProspectorWoodpile",    "res://assets/sprites/prop-woodpile.png",             Vector2(-10.0, 27.2), 1.45, false, 0.65, -0.05)
-	_build_r5_picnic_table(fences_root, Vector2(-3.8, 26.8), 16.0)
-	_build_r5_picnic_table(fences_root, Vector2(-2.2, 29.0), 12.0)
+	_build_r5_picnic_table(fences_root, Vector2(-5.2, 30.8), 10.0)
 
 	# 5. Concept-Art Wooden Split-Rail Fences along the Mining Camp canyon rim & cabin yard!
 	_build_r5_split_rail_fence(fences_root, [Vector2(-1.2, 30.8), Vector2(3.4, 29.4), Vector2(5.6, 25.8), Vector2(5.4, 22.8)])
 	_build_r5_split_rail_fence(fences_root, [Vector2(-23.5, 28.4), Vector2(-19.5, 30.2)])
-
-	# 6. Cozy Campfire beside Pavilion
-	_spawn_campfire_instance("r5_prospector_fire", Vector2(-5.4, 24.4), "oak_logs", true)
 
 	# 7. Foreman Brann (Friendly Head Prospector NPC!)
 	var brann_xz := Vector2(-8.2, 23.0)
@@ -1484,9 +1598,9 @@ func _spawn_r5_prospectors_mining_camp() -> void:
 			"name": "Foreman Brann (Sunstone Prospectors)",
 			"portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png",
 			"lines": [
-				"Welcome to Sunstone Ridge, Warden! Feel free to swing your pickaxe at our outdoor Copper, Tin, and Iron rock clusters right around camp — we grouped 'em tight so honest miners can train without trekking half a mile.",
-				"Once your Mining skill climbs a bit, head right through that timbered tunnel mouth carved into the terracotta cliff behind the minecarts! Inside Sunstone Mine Cave you'll find rich Iron, Silver, and Gold veins — Old Torrik's down in the east drift chipping away right now.",
-				"Fair warning though: those crimson-cloaked Syndicate thugs hijacked the old Frontier Caravan Watchpost across the lower gorge bridge! That palisade was built decades ago to keep mountain boars off our ore wagons — now Commander Vex's scouts locked it down to stop anyone climbing the cliff stairs to the Ancient Sunstone Cairn!"
+				"Welcome to Sunstone Ridge, Warden! All the rich ore seams lie straight inside that timbered tunnel mouth carved into the terracotta cliff behind our minecarts.",
+				"Inside Sunstone Mine Cave you'll find clustered Copper, Tin, Iron, Silver, and Gold veins — Old Torrik's down in the east workings chipping away right now.",
+				"Fair warning though: those crimson-cloaked Syndicate thugs hijacked the old Frontier Caravan Watchpost across the lower rope bridge! That palisade was built decades ago to keep mountain boars off our ore wagons — now Commander Vex's scouts locked it down to stop anyone climbing the cliff stairs to the Ancient Sunstone Cairn!"
 			],
 		},
 	}
@@ -1824,7 +1938,11 @@ func _spawn_r5_autumn_groves_and_rocks() -> void:
 		["meadow_birch",  Vector2(-29.5, -15.5), 5.8, false],
 		# Scenic cliff-top trees on the sculpted terracotta ridge above the Mining Camp!
 		["meadow_birch",  Vector2(-19.5,   6.5), 5.8, true],
+		["highland_pine", Vector2(-24.8,   4.2), 6.8, false],
+		["meadow_birch",  Vector2(-14.2,   2.4), 5.9, false],
+		["golden_yew",    Vector2(-21.6,   0.8), 6.2, true],
 		["meadow_birch",  Vector2( -9.5,   8.2), 5.6, false],
+		["highland_pine", Vector2(-17.8,  -1.4), 6.4, true],
 		# Central Spine & North Cliff framing the Sunstone Cairn plateau
 		["highland_pine", Vector2( -5.0, -24.0), 7.2, false],
 		["meadow_birch",  Vector2(  4.5, -26.5), 6.4, true],
@@ -1835,9 +1953,14 @@ func _spawn_r5_autumn_groves_and_rocks() -> void:
 		["golden_yew",    Vector2( 34.2,  23.5), 6.6, true],
 		["meadow_birch",  Vector2( 26.5,  31.5), 6.2, false],
 		["meadow_birch",  Vector2( 33.8,  34.2), 6.4, true],
-		# South Mining Camp rim trees
-		["meadow_birch",  Vector2(  2.5,  33.5), 6.1, false],
-		["highland_pine", Vector2(-24.5,  33.2), 6.8, true],
+		# Lush South Meadow Grove framing the Mining Camp & Southern Rim (clear of cabin walkway & SE fishing rim!)
+		["meadow_birch",  Vector2(  1.8,  33.2), 6.0, false],
+		["highland_pine", Vector2(  5.2,  35.6), 6.6, true],
+		["golden_yew",    Vector2( -7.8,  36.8), 6.2, false],
+		["meadow_birch",  Vector2(-15.2,  36.8), 5.9, true],
+		["highland_pine", Vector2(-20.4,  35.6), 6.8, false],
+		["meadow_birch",  Vector2(-24.8,  33.2), 6.0, false],
+		["golden_yew",    Vector2(-29.2,  31.8), 6.4, true],
 	]
 	var ti := 0
 	for ts in tree_specs:
@@ -1876,37 +1999,8 @@ func _spawn_r5_autumn_groves_and_rocks() -> void:
 		_spawn_r5_prop(props_root, "R5CanyonRock_%02d" % ri, "res://assets/sprites/prop-boulder.png", rp[0], float(rp[1]), bool(rp[2]), 0.65, -0.08, Color(1.05, 0.84, 0.66, 1.0))
 
 func _spawn_r5_mining_clusters() -> void:
+	# All mineable ore veins on Sunstone Ridge now live exclusively inside Sunstone Mine Cave!
 	_mining_spots.clear()
-	var props_root := get_node_or_null("VillageProps")
-	if props_root == null:
-		return
-
-	# RUNESCAPE-STYLE DENSE ORE CLUSTERS RIGHT ALONG THE MINING CAMP CLIFF BASE & CAIRN PLATEAU!
-	var spots: Array[Dictionary] = [
-		# Copper & Tin 4-Rock Cluster (West of camp against the cliff wall!)
-		{"id": "r5_c1_copper_0", "pos_xz": Vector2(-19.6, 17.8), "ores": [{"species": "copper_vein", "weight": 85}, {"species": "tin_vein", "weight": 15}]},
-		{"id": "r5_c1_copper_1", "pos_xz": Vector2(-17.8, 19.2), "ores": [{"species": "copper_vein", "weight": 80}, {"species": "tin_vein", "weight": 20}]},
-		{"id": "r5_c1_tin_0",    "pos_xz": Vector2(-20.2, 20.4), "ores": [{"species": "tin_vein", "weight": 80}, {"species": "copper_vein", "weight": 20}]},
-		{"id": "r5_c1_tin_1",    "pos_xz": Vector2(-18.2, 21.6), "ores": [{"species": "tin_vein", "weight": 75}, {"species": "iron_vein", "weight": 25}]},
-
-		# Iron 4-Rock Cluster (Right beside the minecarts & smelting furnace!)
-		{"id": "r5_c2_iron_0",   "pos_xz": Vector2( -6.2, 16.8), "ores": [{"species": "iron_vein", "weight": 90}, {"species": "tin_vein", "weight": 10}]},
-		{"id": "r5_c2_iron_1",   "pos_xz": Vector2( -4.2, 17.8), "ores": [{"species": "iron_vein", "weight": 90}, {"species": "silver_vein", "weight": 10}]},
-		{"id": "r5_c2_iron_2",   "pos_xz": Vector2( -6.4, 19.4), "ores": [{"species": "iron_vein", "weight": 85}, {"species": "copper_vein", "weight": 15}]},
-		{"id": "r5_c2_iron_3",   "pos_xz": Vector2( -4.4, 19.8), "ores": [{"species": "iron_vein", "weight": 85}, {"species": "silver_vein", "weight": 15}]},
-
-		# Silver 3-Rock Cluster (Right against the cliff wall east of the Mine Tunnel!)
-		{"id": "r5_c3_silver_0", "pos_xz": Vector2(-11.4, 15.2), "ores": [{"species": "silver_vein", "weight": 80}, {"species": "iron_vein", "weight": 20}]},
-		{"id": "r5_c3_silver_1", "pos_xz": Vector2( -9.4, 15.4), "ores": [{"species": "silver_vein", "weight": 80}, {"species": "gold_vein", "weight": 20}]},
-		{"id": "r5_c3_silver_2", "pos_xz": Vector2( -7.8, 15.6), "ores": [{"species": "silver_vein", "weight": 75}, {"species": "iron_vein", "weight": 25}]},
-
-		# High Plateau Gold & Sunstone Veins (Up on the Sunstone Cairn mesa!)
-		{"id": "r5_c4_gold_0",   "pos_xz": Vector2( 16.5, -27.5), "ores": [{"species": "gold_vein", "weight": 75}, {"species": "silver_vein", "weight": 25}]},
-		{"id": "r5_c4_gold_1",   "pos_xz": Vector2( 28.8, -21.0), "ores": [{"species": "gold_vein", "weight": 70}, {"species": "sunstone_vein", "weight": 30}]},
-		{"id": "r5_c4_gold_2",   "pos_xz": Vector2( 28.6, -24.0), "ores": [{"species": "gold_vein", "weight": 75}, {"species": "silver_vein", "weight": 25}]},
-	]
-	for sp_cfg in spots:
-		_register_mining_spot(props_root, str(sp_cfg["id"]), sp_cfg["pos_xz"], sp_cfg["ores"])
 
 func _spawn_r5_harvest_and_fishing() -> void:
 	_harvest_nodes.clear()
@@ -1926,26 +2020,49 @@ func _spawn_r5_harvest_and_fishing() -> void:
 			if not spawned.is_empty():
 				_register_harvest_node("r5_harvest_%02d" % hi, spawned["holder"], spawned["sprite"], spawned["depleted"], str(ps[0]), spawned["glow"])
 
-	# Rim-Casting Canyon Gorge Fishing Spots (player casts from high scenic overlook spots down into the deep gorge pools!)
+	# Rim-Casting Canyon Gorge Fishing Spots (verified safe grassy cliff-rim stand spots on BOTH sides of the gorge,
+	# exact water_y = R5_WATER_Y so the yellow click ring, bobber & screen-space click test match 0.00px!)
 	_dynamic_fish_spots.clear()
 	var spots_root := Node3D.new()
 	spots_root.name = "DynamicFishingSpots"
 	add_child(spots_root)
 	var fspots := [
-		{"id": "r5_canyon_pool_nw",  "label": "Waterfall Plunge Pool (Upper)", "water_xz": Vector2(-21.2, -17.5), "bank_xz": Vector2(-26.2, -12.8)},
-		{"id": "r5_canyon_pool_mid", "label": "Sunstone Gorge Pool (Central)", "water_xz": Vector2( -1.5,   2.8), "bank_xz": Vector2(  1.2,  -5.5)},
-		{"id": "r5_canyon_pool_se",  "label": "Canyon Rapids Pool (Lower)",    "water_xz": Vector2( 14.5,  24.5), "bank_xz": Vector2( 22.8,  25.0)},
+		{
+			"id": "r5_canyon_pool_nw",  "label": "Waterfall Plunge Pool (Upper)",
+			"water_xz": Vector2(-21.2, -16.8),
+			"bank_west": Vector2(-27.2, -12.6),
+		},
+		{
+			"id": "r5_canyon_pool_mid", "label": "Sunstone Gorge Pool (Central)",
+			"water_xz": Vector2( -2.2,   2.2),
+			"bank_west": Vector2( -9.6,   4.6),
+			"bank_east": Vector2(  2.6,  -5.2),
+		},
+		{
+			"id": "r5_canyon_pool_se",  "label": "Canyon Rapids Pool (Lower)",
+			"water_xz": Vector2( 14.2,  25.2),
+			"bank_west": Vector2(  6.8,  27.2),
+			"bank_east": Vector2( 22.4,  24.8),
+		},
 	]
 	for i in range(fspots.size()):
 		var c: Dictionary = fspots[i]
 		var wxz: Vector2 = c["water_xz"]
+		var bw: Vector2 = c["bank_west"]
 		var sr := Node3D.new(); sr.name = str(c["id"]); sr.position = Vector3(wxz.x, R5_WATER_Y + 0.05, wxz.y)
 		spots_root.add_child(sr)
 		var vfx := _create_natural_fishing_spot_vfx(sr)
 		var inter := {
 			"kind": "fishing", "id": str(c["id"]), "label": str(c["label"]), "habitat": "river",
-			"pos_xz": wxz, "walk_xz": c["bank_xz"], "ring_xz": wxz, "click_radius": 2.65, "active": false,
+			"pos_xz": wxz, "walk_xz": bw, "ring_xz": wxz,
+			"water_y": R5_WATER_Y + 0.08,
+			"bank_y": _sample_ground_y(bw.x, bw.y),
+			"bank_west": bw,
+			"fixed_bank": true,
+			"click_radius": 3.2, "active": false,
 		}
+		if c.has("bank_east"):
+			inter["bank_east"] = c["bank_east"]
 		player.interactables.append(inter)
 		_dynamic_fish_spots.append({
 			"id": str(c["id"]), "root": sr, "ring1": vfx["ring1"], "ring2": vfx["ring2"], "splash": vfx["splash"],
@@ -1965,6 +2082,10 @@ func _spawn_r5_tall_grass_and_wildlife() -> void:
 	var glades := [
 		[-32.5,  24.0, 5.5, 5.0],
 		[-31.0,  -4.0, 5.5, 6.0],
+		[-18.5,   4.8, 7.0, 4.4], # Grassy overlook meadow above Sunstone Mine Cave!
+		[-20.5,  34.8, 6.8, 3.2], # Lush south-west tall grass meadow below the cabins!
+		[ -9.0,  34.4, 7.2, 3.0], # South-center tall grass meadow beside the grassy bench!
+		[  3.5,  33.0, 4.4, 3.2], # South-east rim tall grass glade!
 		[ -3.5, -18.5, 6.5, 5.5],
 		[ 30.0,  27.5, 6.0, 5.5],
 		[ 16.0, -29.0, 5.5, 4.0],
@@ -1973,10 +2094,19 @@ func _spawn_r5_tall_grass_and_wildlife() -> void:
 	for gl in glades:
 		var cx: float = float(gl[0]); var cz: float = float(gl[1])
 		var rx: float = float(gl[2]); var rz: float = float(gl[3])
-		for _k in range(28):
+		for _k in range(38):
 			var jx := cx + rng.randf_range(-rx, rx)
 			var jz := cz + rng.randf_range(-rz, rz)
-			if not _is_r5_clear_of_roads(jx, jz, 0.9):
+			if _r5_stream_dist_at(jx, jz) < 7.4 or _is_point_in_r5_bridge_deck(jx, jz, 2.0, 1.4):
+				continue
+			if _sample_ground_y(jx, jz) < 0.35 or _r5_slope_at(jx, jz) > 0.56:
+				continue
+			if _sample_r5_splat(jx, jz).g > 0.14 or _sample_r5_splat(jx, jz).r > 0.14:
+				continue
+			var jp := Vector2(jx, jz)
+			if jp.distance_to(R5_CAMP_CENTER) < 8.4 or jp.distance_to(R5_WATCHPOST_CENTER) < 9.2 or jp.distance_to(R5_CAIRN_CENTER) < 8.2:
+				continue
+			if jp.distance_to(Vector2(-5.2, 30.8)) < 2.2 or jp.distance_to(Vector2(-14.6, 29.0)) < 3.6:
 				continue
 			var gy := _sample_ground_y(jx, jz)
 			var sp := Sprite3D.new()

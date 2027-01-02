@@ -421,10 +421,9 @@ func _build_cave_entrance_tunnel_and_arches() -> void:
 	add_child(arch_root)
 	_cave_torch_lights.clear()
 
-	# ONLY frame the carved South Entrance Tunnel with heavy timber portal beams embedded directly into BOTH rock walls!
-	# (ZERO awkward freestanding timber arches sticking out in the middle of open chambers or tracks!)
-	_build_mine_timber_arch(arch_root, "EntranceArch_Inner", Vector2(0.0, 23.6), 0.0, 7.2, 3.85, true)
-	_build_mine_timber_arch(arch_root, "EntranceArch_Outer", Vector2(0.0, 28.0), 0.0, 7.2, 3.85, false)
+	# Frame the carved South Entrance Tunnel with ONE stout timber portal beam embedded directly into BOTH rock walls,
+	# carrying the swaying hand-painted brass miner's lantern!
+	_build_mine_timber_arch(arch_root, "EntranceArch_Outer", Vector2(0.0, 27.4), 0.0, 7.2, 3.85, true)
 
 	# Warm golden daylight spilling inward through the carved South Entrance Tunnel!
 	var sun_spill := OmniLight3D.new()
@@ -610,18 +609,19 @@ func _populate_zone_content() -> void:
 	if arch_root == null:
 		arch_root = props_root
 	var torch_pts := [
-		Vector2( -5.2,  16.6),
-		Vector2(  5.2,  16.6),
-		Vector2( -4.4,   7.4),
-		Vector2(  4.4,   7.4),
-		Vector2( -9.2,  -6.2),
-		Vector2(  9.2,  -6.2),
-		Vector2(-15.6,   7.6),
-		Vector2(-27.2,  -4.6),
-		Vector2(-18.2,  -4.6),
-		Vector2( 15.6,   7.6),
-		Vector2( 25.8,   1.6),
-		Vector2( 17.4,  -2.2),
+		Vector2( -8.4,  17.6), # South hub SW rock wall
+		Vector2(  8.4,  17.6), # South hub SE rock wall
+		Vector2( -3.2,   5.4), # Central rock pillar SW face (off tracks!)
+		Vector2(  3.2,   5.4), # Central rock pillar SE face (off tracks!)
+		Vector2(-11.8,  -6.2), # West north-tunnel outer wall (off road!)
+		Vector2( 11.8,  -6.2), # East north-tunnel outer wall (off road!)
+		Vector2(-14.8,   9.6), # West drift south rock wall
+		Vector2(-28.4,  -4.8), # West Iron Drift NW rock wall behind ore
+		Vector2(-18.8,  -6.8), # West Iron Drift north rock wall
+		Vector2( 14.8,   9.6), # East drift south rock wall
+		Vector2( 29.8,   1.6), # East Silver Workings far-east rock wall
+		Vector2( 18.8,  -7.8), # East Silver Workings north rock wall
+		# 3 Furthest-North Gold Vault torches (kept in their exact verified spots!)
 		Vector2(-10.8, -23.0),
 		Vector2( 10.8, -23.0),
 		Vector2(  0.0, -28.4),
