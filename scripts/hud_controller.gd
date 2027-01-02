@@ -396,20 +396,20 @@ func show_toast(msg: String) -> void:
 	_toast_label.text = msg
 	var any_right_dock := (_fish_active) or (_wc_panel != null and _wc_panel.visible) or (_harv_panel != null and _harv_panel.visible) or (_mine_panel != null and _mine_panel.visible)
 	if any_right_dock:
-		_toast_panel.offset_left = -360
-		_toast_panel.offset_right = 110
-		_toast_panel.pivot_offset = Vector2(235, 37)
+		_toast_panel.offset_left = -450
+		_toast_panel.offset_right = 210
+		_toast_panel.pivot_offset = Vector2(330, 53)
 	else:
-		_toast_panel.offset_left = -265
-		_toast_panel.offset_right = 265
-		_toast_panel.pivot_offset = Vector2(265, 37)
+		_toast_panel.offset_left = -360
+		_toast_panel.offset_right = 360
+		_toast_panel.pivot_offset = Vector2(360, 53)
 	_toast_panel.visible = true
 	_toast_panel.modulate.a = 0.0
-	_toast_panel.scale = Vector2(0.90, 0.96)
+	_toast_panel.scale = Vector2(0.92, 0.96)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_toast_panel, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_toast_panel, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_toast_timer = 4.2
+	_toast_timer = 5.2
 
 func _make_panel_style(bg: Color, border: Color, radius: int = 10, border_w: int = 2) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -1284,11 +1284,11 @@ func _build_prompt_and_toast() -> void:
 	_toast_panel = Control.new()
 	_toast_panel.name = "ParchmentScrollBanner"
 	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast_panel.offset_left = -265
-	_toast_panel.offset_right = 265
-	_toast_panel.offset_top = 98
-	_toast_panel.offset_bottom = 172
-	_toast_panel.pivot_offset = Vector2(265, 37)
+	_toast_panel.offset_left = -360
+	_toast_panel.offset_right = 360
+	_toast_panel.offset_top = 92
+	_toast_panel.offset_bottom = 198
+	_toast_panel.pivot_offset = Vector2(360, 53)
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.visible = false
 	add_child(_toast_panel)
@@ -1303,10 +1303,10 @@ func _build_prompt_and_toast() -> void:
 
 	var scroll_pad := MarginContainer.new()
 	scroll_pad.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scroll_pad.add_theme_constant_override("margin_left", 68)
-	scroll_pad.add_theme_constant_override("margin_right", 68)
-	scroll_pad.add_theme_constant_override("margin_top", 14)
-	scroll_pad.add_theme_constant_override("margin_bottom", 14)
+	scroll_pad.add_theme_constant_override("margin_left", 86)
+	scroll_pad.add_theme_constant_override("margin_right", 86)
+	scroll_pad.add_theme_constant_override("margin_top", 18)
+	scroll_pad.add_theme_constant_override("margin_bottom", 18)
 	scroll_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_child(scroll_pad)
 
@@ -1314,8 +1314,10 @@ func _build_prompt_and_toast() -> void:
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_toast_label.add_theme_font_size_override("font_size", 14)
-	_toast_label.add_theme_color_override("font_color", Color(0.24, 0.14, 0.06))
+	_toast_label.add_theme_font_size_override("font_size", 19)
+	_toast_label.add_theme_color_override("font_color", Color(0.22, 0.12, 0.04))
+	_toast_label.add_theme_color_override("font_outline_color", Color(0.98, 0.93, 0.80, 0.72))
+	_toast_label.add_theme_constant_override("outline_size", 2)
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll_pad.add_child(_toast_label)
 
@@ -1831,8 +1833,8 @@ func close_all_modals(keep_fishing: bool = true) -> void:
 		if _fish_catch_card != null:
 			_fish_catch_card.visible = false
 		if _toast_panel != null:
-			_toast_panel.offset_top = 98
-			_toast_panel.offset_bottom = 172
+			_toast_panel.offset_top = 92
+			_toast_panel.offset_bottom = 198
 	_battle_panel.visible = false
 	_battle_active = false
 	if _battle_vfx_overlay != null:

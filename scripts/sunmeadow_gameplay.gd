@@ -194,6 +194,8 @@ var _world_life_root: Node3D = null
 var _ambient_fireflies: Array[Dictionary] = []
 var _ambient_lamp_moths: Array[Dictionary] = []
 var _ambient_drifters: Array[Dictionary] = []
+var _world_interactable_sparkles: Array[Dictionary] = []
+var _world_sparkle_tex: ImageTexture = null
 var _storm_puddles: Array[Dictionary] = []
 var _mud_track_decals: Array[Dictionary] = []
 var _puddle_wetness: float = 0.0
@@ -1182,22 +1184,116 @@ func _spawn_woodland_shack(parent: Node3D, node_name: String, tex_path: String, 
 func _is_searchable_cart_id(inspect_id: String) -> bool:
 	return inspect_id.ends_with("_wagon") or inspect_id.ends_with("_cart")
 
-func _attach_searchable_glint(holder: Node3D, y_height: float) -> Node3D:
-	if holder == null:
+func _get_world_sparkle_tex() -> ImageTexture:
+	if _world_sparkle_tex != null:
+		return _world_sparkle_tex
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := float(sz) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var dx := (float(x) + 0.5 - half) / half
+			var dy := (float(y) + 0.5 - half) / half
+			var r := sqrt(dx * dx + dy * dy)
+			var halo := exp(-r * r * 7.2) * 0.38
+			var star_h := exp(-absf(dy) * 15.0) * exp(-absf(dx) * 2.8)
+			var star_v := exp(-absf(dx) * 15.0) * exp(-absf(dy) * 2.8)
+			var core := exp(-r * r * 36.0) * 0.95
+			var a := clampf(halo + (star_h + star_v) * 0.82 + core, 0.0, 1.0)
+			if r >= 0.98:
+				a = 0.0
+			var bright := clampf(core + (star_h + star_v) * 0.35, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, lerpf(0.88, 1.0, bright), lerpf(0.54, 0.95, bright), a))
+	_world_sparkle_tex = ImageTexture.create_from_image(img)
+	return _world_sparkle_tex
+
+func _add_world_interactable_sparkle(parent_node: Node3D, local_pos: Vector3, tint: Color = Color(1.0, 0.90, 0.56)) -> Node3D:
+	if parent_node == null:
 		return null
-	var g_sp := Sprite3D.new()
-	g_sp.name = "SearchGlint"
-	g_sp.texture = _get_firefly_glow_tex()
-	g_sp.centered = true
-	g_sp.pixel_size = 0.24 / 64.0
-	g_sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	g_sp.shaded = false
-	g_sp.no_depth_test = false
-	g_sp.modulate = Color(1.0, 0.90, 0.44, 0.82)
-	g_sp.position = Vector3(0.0, y_height, 0.16)
-	g_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(g_sp)
-	return g_sp
+	var stex := _get_world_sparkle_tex()
+	var holder := Node3D.new()
+	holder.name = "SubtleInteractableSparkle"
+	holder.position = local_pos
+	parent_node.add_child(holder)
+
+	var main_sp := Sprite3D.new()
+	main_sp.texture = stex
+	main_sp.centered = true
+	main_sp.pixel_size = 0.0114
+	main_sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	main_sp.shaded = false
+	main_sp.no_depth_test = false
+	main_sp.render_priority = 5
+	main_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	main_sp.position = Vector3(0.0, 0.0, 0.14)
+	main_sp.modulate = Color(tint.r, tint.g, tint.b, 0.55)
+	holder.add_child(main_sp)
+
+	var motes: Array = []
+	for _mi in range(2):
+		var m_sp := Sprite3D.new()
+		m_sp.texture = stex
+		m_sp.centered = true
+		m_sp.pixel_size = 0.0080
+		m_sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		m_sp.shaded = false
+		m_sp.no_depth_test = false
+		m_sp.render_priority = 5
+		m_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m_sp.position = Vector3(0.0, 0.0, 0.12)
+		m_sp.modulate = Color(tint.r, tint.g, tint.b, 0.34)
+		holder.add_child(m_sp)
+		motes.append(m_sp)
+
+	_world_interactable_sparkles.append({
+		"holder": holder,
+		"main": main_sp,
+		"motes": motes,
+		"phase": float(_world_interactable_sparkles.size()) * 1.85,
+		"tint": tint,
+	})
+	return holder
+
+func _attach_searchable_glint(holder: Node3D, y_height: float) -> Node3D:
+	return _add_world_interactable_sparkle(holder, Vector3(0.0, y_height, 0.16), Color(1.0, 0.90, 0.52))
+
+func _populate_world_interactable_sparkles() -> void:
+	# Adds the same subtle bedroom-chest twinkle over special outdoor interactable objects
+	# (Stone Wells, Notice Boards, Waystones, Windmill, Signs, Syndicate Ledger, Ancient Shrine, Unsearched Carts)
+	# while intentionally keeping trees, herbs, mushrooms, ores, fishing spots, NPCs, doors & benches uncluttered!
+	if _world_life_root == null or player == null:
+		return
+	var special_world_kinds := {
+		"waystone":           [2.35, Color(0.68, 0.94, 1.0)],
+		"notice_board":       [1.85, Color(1.0, 0.90, 0.56)],
+		"sunmeadow_windmill": [2.25, Color(1.0, 0.90, 0.58)],
+		"highland_ledger":    [1.35, Color(1.0, 0.90, 0.54)],
+		"highland_shrine":    [2.15, Color(0.64, 0.96, 1.0)],
+		"route_sign":         [1.45, Color(1.0, 0.90, 0.58)],
+	}
+	for it in player.interactables:
+		var k := str(it.get("kind", ""))
+		var iid := str(it.get("id", ""))
+		var is_gate_sign := (k == "zone_gate" and "sign" in iid)
+		if not special_world_kinds.has(k) and not is_gate_sign:
+			continue
+		if not bool(it.get("active", true)):
+			continue
+		# Carts & wagons already attach their removable sparkle at spawn; never re-add once searched!
+		if _is_searchable_cart_id(iid):
+			continue
+		if it.get("glint_node", null) != null and is_instance_valid(it.get("glint_node")):
+			continue
+		var pxz: Vector2 = it.get("pos_xz", Vector2.ZERO)
+		var spec: Array = special_world_kinds[k] if special_world_kinds.has(k) else [1.65, Color(1.0, 0.90, 0.58)]
+		var hy: float = float(spec[0])
+		var tint: Color = spec[1]
+		if iid.ends_with("_stone_well"):
+			hy = 1.48
+			tint = Color(0.68, 0.94, 1.0)
+		var gy := _sample_ground_y(pxz.x, pxz.y)
+		var gn := _add_world_interactable_sparkle(_world_life_root, Vector3(pxz.x, gy + hy, pxz.y + 0.14), tint)
+		it["glint_node"] = gn
 
 func _spawn_roadside_wagon(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float, flip_h: bool, inspect_id: String, inspect_title: String, inspect_lines: Array[String]) -> Node3D:
 	var tex := GameState.load_crisp_tex("res://assets/sprites/prop-roadside-wagon.png")
@@ -13577,6 +13673,14 @@ func _init_world_life_atmosphere() -> void:
 	_mud_track_decals.clear()
 	_ambient_dragonflies.clear()
 	_village_pets.clear()
+	# Keep any cart/wagon sparkles already attached to prop holders, prune stale ones
+	var kept_sp: Array[Dictionary] = []
+	for sp_e in _world_interactable_sparkles:
+		var h_sp: Node3D = sp_e.get("holder", null)
+		if h_sp != null and is_instance_valid(h_sp) and h_sp.get_parent() != _world_life_root:
+			kept_sp.append(sp_e)
+	_world_interactable_sparkles = kept_sp
+	call_deferred("_populate_world_interactable_sparkles")
 	var start_rain := (GameState.weather == "light_rain" or GameState.weather == "heavy_rain")
 	_puddle_wetness = maxf(GameState.world_ground_wetness, 0.85 if GameState.weather == "heavy_rain" else (0.58 if start_rain else 0.0))
 
@@ -14151,6 +14255,29 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 				pos = Vector3(nx, _sample_ground_y(nx, nz) + randf_range(3.2, 5.2), nz)
 		dr["pos"] = pos
 		dn.position = pos
+
+	# 3B. Subtle bedroom-chest-style animated twinkle over special outdoor interactable objects!
+	for sk_w in _world_interactable_sparkles:
+		var main_w: Sprite3D = sk_w.get("main", null)
+		var ph_w: float = float(sk_w.get("phase", 0.0))
+		var tint_w: Color = sk_w.get("tint", Color(1.0, 0.90, 0.56))
+		if main_w != null and is_instance_valid(main_w):
+			var pulse_w := sin(t * 2.3 + ph_w) * 0.5 + 0.5
+			var sc_w := 0.78 + pulse_w * 0.34
+			main_w.position.y = sin(t * 1.9 + ph_w) * 0.045
+			main_w.scale = Vector3(sc_w, sc_w, 1.0)
+			main_w.modulate = Color(tint_w.r, tint_w.g, tint_w.b, 0.26 + pulse_w * 0.44)
+		var motes_w: Array = sk_w.get("motes", [])
+		for mi_w in range(motes_w.size()):
+			var m_w: Sprite3D = motes_w[mi_w]
+			if m_w == null or not is_instance_valid(m_w):
+				continue
+			var u_w := fposmod(t * 0.42 + ph_w * 0.37 + float(mi_w) * 0.5, 1.0)
+			var a_w := sin(u_w * PI) * 0.44
+			var s_w := 0.34 + sin(u_w * PI) * 0.24
+			m_w.position = Vector3(sin(t * 1.4 + ph_w + float(mi_w) * 2.6) * 0.20, -0.06 + u_w * 0.42, 0.12 + cos(t * 1.2 + ph_w + float(mi_w) * 2.1) * 0.08)
+			m_w.scale = Vector3(s_w, s_w, 1.0)
+			m_w.modulate = Color(tint_w.r, tint_w.g, tint_w.b, a_w)
 
 	# 4. Organic Animated Storm Puddles & Post-Rain Damp Mud Tracks!
 	# Rain builds dampness smoothly over ~4.5s; after rain stops, puddles and damp hoofprints linger

@@ -306,6 +306,41 @@ func _add_subtle_interactable_sparkle(pos_xz: Vector2, height_y: float = 0.82, t
 		"tint": tint,
 	})
 
+func _populate_all_interior_interactable_sparkles() -> void:
+	# Add the same subtle warm twinkle over EVERY special clickable interior object (beds, desks, bookcases,
+	# stoves, gristmills, alchemy stations, chests) — skipping NPCs, doors, stairs, benches, and existing sparkles!
+	if player == null:
+		return
+	var special_kinds := {
+		"storage_chest":      [0.84, Color(1.0, 0.90, 0.56)],
+		"home_desk":          [1.12, Color(1.0, 0.92, 0.62)],
+		"kael_desk":          [1.06, Color(1.0, 0.92, 0.62)],
+		"home_bed":           [0.92, Color(0.96, 0.90, 0.72)],
+		"parents_bed":        [0.96, Color(0.96, 0.90, 0.72)],
+		"kael_bed":           [0.92, Color(0.96, 0.90, 0.72)],
+		"orin_bookcase":      [1.36, Color(0.98, 0.88, 0.54)],
+		"orin_library_shelf": [1.36, Color(0.98, 0.88, 0.54)],
+		"maren_stove":        [1.18, Color(1.0, 0.78, 0.42)],
+		"windmill_gristmill": [1.26, Color(1.0, 0.88, 0.52)],
+		"alembic_station":    [1.16, Color(0.68, 0.94, 1.0)],
+		"starter_pedestal":   [1.22, Color(0.76, 0.96, 1.0)],
+	}
+	for it in player.interactables:
+		var k := str(it.get("kind", ""))
+		if not special_kinds.has(k):
+			continue
+		var pxz: Vector2 = it.get("pos_xz", Vector2.ZERO)
+		var already := false
+		for ex in _interactable_sparkles:
+			var eh: Node3D = ex.get("holder", null)
+			if eh != null and is_instance_valid(eh) and Vector2(eh.position.x, eh.position.z).distance_to(pxz) < 0.75:
+				already = true
+				break
+		if already:
+			continue
+		var spec: Array = special_kinds[k]
+		_add_subtle_interactable_sparkle(pxz, float(spec[0]), spec[1])
+
 func _setup_lighting_and_camera() -> void:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
@@ -1035,6 +1070,7 @@ func _load_floor(floor_num: int, custom_spawn_uv: Vector2) -> void:
 		default_spawn_uv = _build_ground_floor_diorama(_int_id)
 	else:
 		default_spawn_uv = _build_second_floor_diorama(_int_id)
+	_populate_all_interior_interactable_sparkles()
 
 	# Build fast obstacle-aware 2D A* pathfinder for this floor so click-to-walk & click-to-talk
 	# glide smoothly around fountains, beds, tables, counters & interior partition walls!
