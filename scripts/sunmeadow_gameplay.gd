@@ -141,6 +141,7 @@ var _hunting_auto_draw_uid: String = ""
 var _hunting_loot_bags: Array[Dictionary] = [] # Clickable 3D leather loot pouches dropped on the ground!
 var _ground_book_nodes: Dictionary = {} # drop_id -> {"root": Node3D, "interactable": Dictionary}
 var _ground_book_prune_accum: float = 0.0
+var _book_aura_entries: Array[Dictionary] = [] # Soft radiating golden aura halos around ground lore books!
 var _hunting_loot_seq: int = 1
 var _loot_ring_tex: ImageTexture = null
 var _loot_beam_tex: ImageTexture = null
@@ -7266,6 +7267,7 @@ func _process(delta: float) -> void:
 	_update_hunter_vitality(delta)
 	_update_hunting_aim_watch(delta)
 	_update_hunting_loot_bags(delta, t)
+	_update_book_auras(t)
 	_ground_book_prune_accum += delta
 	if _ground_book_prune_accum >= 5.0:
 		_ground_book_prune_accum = 0.0
@@ -9592,7 +9594,7 @@ func _spawn_rare_world_book() -> void:
 	add_child(holder)
 
 	var ao := MeshInstance3D.new()
-	var aom := PlaneMesh.new(); aom.size = Vector2(0.70, 0.42)
+	var aom := PlaneMesh.new(); aom.size = Vector2(0.48, 0.30)
 	ao.mesh = aom
 	var aomat := StandardMaterial3D.new()
 	aomat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
@@ -9609,7 +9611,7 @@ func _spawn_rare_world_book() -> void:
 	var btex := GameState.get_item_icon(bid)
 	if btex != null:
 		sp.texture = btex
-		sp.pixel_size = 0.54 / maxf(1.0, float(btex.get_height()))
+		sp.pixel_size = 0.36 / maxf(1.0, float(btex.get_height()))
 		sp.offset = Vector2(-float(btex.get_width()) * 0.5, 0.0)
 	sp.centered = false
 	sp.rotation_degrees = Vector3(-24.0, 0.0, 0.0)
@@ -9621,28 +9623,8 @@ func _spawn_rare_world_book() -> void:
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	holder.add_child(sp)
 
-	var glint := CPUParticles3D.new()
-	glint.position = Vector3(0.0, 0.28, 0.04)
-	glint.amount = 3
-	glint.lifetime = 1.25
-	glint.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	glint.emission_sphere_radius = 0.22
-	glint.direction = Vector3(0.0, 1.0, 0.0)
-	glint.spread = 32.0
-	glint.initial_velocity_min = 0.14
-	glint.initial_velocity_max = 0.28
-	glint.gravity = Vector3.ZERO
-	var gm := SphereMesh.new(); gm.radius = 0.024; gm.height = 0.048
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(1.0, 0.94, 0.66, 0.90)
-	gmat.emission_enabled = true
-	gmat.emission = Color(1.0, 0.86, 0.40)
-	gmat.emission_energy_multiplier = 1.4
-	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.material = gmat
-	glint.mesh = gm
-	holder.add_child(glint)
+	# Soft radiating warm golden aura around the rare tome (NO weird floating sphere bubbles!)
+	_attach_radiating_book_aura(holder, 1.0)
 
 	player.interactables.append({
 		"kind": "rare_world_book",
@@ -9655,6 +9637,156 @@ func _spawn_rare_world_book() -> void:
 		"ring_xz": chosen,
 		"click_radius": 1.8,
 	})
+
+var _book_aura_tex_cache: ImageTexture = null
+var _book_wave_tex_cache: ImageTexture = null
+
+func _get_book_aura_tex() -> ImageTexture:
+	if _book_aura_tex_cache != null:
+		return _book_aura_tex_cache
+	const SZ := 128
+	var img := Image.create(SZ, SZ, false, Image.FORMAT_RGBA8)
+	var half := float(SZ) * 0.5
+	for y in range(SZ):
+		for x in range(SZ):
+			var dx := (float(x) + 0.5 - half) / half
+			var dy := (float(y) + 0.5 - half) / half
+			var r := sqrt(dx * dx + dy * dy)
+			var core := pow(clampf(1.0 - r, 0.0, 1.0), 2.1)
+			img.set_pixel(x, y, Color(1.0, 0.88, 0.44, core))
+	_book_aura_tex_cache = ImageTexture.create_from_image(img)
+	return _book_aura_tex_cache
+
+func _get_book_wave_tex() -> ImageTexture:
+	if _book_wave_tex_cache != null:
+		return _book_wave_tex_cache
+	const SZ := 128
+	var img := Image.create(SZ, SZ, false, Image.FORMAT_RGBA8)
+	var half := float(SZ) * 0.5
+	for y in range(SZ):
+		for x in range(SZ):
+			var dx := (float(x) + 0.5 - half) / half
+			var dy := (float(y) + 0.5 - half) / half
+			var r := sqrt(dx * dx + dy * dy)
+			# Soft diffused radiating ring glow (ZERO sharp edges or dots!)
+			var ring := exp(-pow((r - 0.62) / 0.16, 2.0)) * smoothstep(1.0, 0.82, r)
+			var fill := pow(clampf(1.0 - r, 0.0, 1.0), 3.0) * 0.35
+			img.set_pixel(x, y, Color(1.0, 0.86, 0.42, clampf(ring * 0.65 + fill, 0.0, 1.0)))
+	_book_wave_tex_cache = ImageTexture.create_from_image(img)
+	return _book_wave_tex_cache
+
+func _attach_radiating_book_aura(holder: Node3D, aura_scale: float = 1.0) -> void:
+	# 1. Soft warm golden radiating base glow lying gently on the ground beneath the book
+	var base_aura := MeshInstance3D.new()
+	base_aura.name = "BookGroundAura"
+	var bpm := PlaneMesh.new()
+	bpm.size = Vector2(1.05 * aura_scale, 1.05 * aura_scale)
+	base_aura.mesh = bpm
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_texture = _get_book_aura_tex()
+	bmat.albedo_color = Color(1.0, 0.86, 0.38, 0.52)
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	base_aura.material_override = bmat
+	base_aura.position = Vector3(0.0, 0.025, 0.0)
+	base_aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(base_aura)
+
+	# 2. Gentle expanding radiating golden shimmer wave pulsing smoothly outward from the tome
+	var wave := MeshInstance3D.new()
+	wave.name = "BookRadiateWave"
+	var wpm := PlaneMesh.new()
+	wpm.size = Vector2(1.18 * aura_scale, 1.18 * aura_scale)
+	wave.mesh = wpm
+	var wmat := StandardMaterial3D.new()
+	wmat.albedo_texture = _get_book_wave_tex()
+	wmat.albedo_color = Color(1.0, 0.88, 0.44, 0.42)
+	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	wmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wave.material_override = wmat
+	wave.position = Vector3(0.0, 0.032, 0.0)
+	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(wave)
+
+	# 3. Soft vertical warm aura halo enveloping the book silhouette
+	var halo := MeshInstance3D.new()
+	halo.name = "BookSoftHalo"
+	var hqm := QuadMesh.new()
+	hqm.size = Vector2(0.76 * aura_scale, 0.76 * aura_scale)
+	halo.mesh = hqm
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_texture = _get_book_aura_tex()
+	hmat.albedo_color = Color(1.0, 0.90, 0.48, 0.34)
+	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	hmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	halo.material_override = hmat
+	halo.position = Vector3(0.0, 0.22, -0.02)
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(halo)
+
+	# 4. Gentle warm local OmniLight so the book softly illuminates surrounding stone/grass
+	var blt := OmniLight3D.new()
+	blt.name = "BookGlowLight"
+	blt.light_color = Color(1.0, 0.86, 0.44)
+	blt.light_energy = 0.75
+	blt.omni_range = 2.6
+	blt.shadow_enabled = false
+	blt.position = Vector3(0.0, 0.35, 0.0)
+	holder.add_child(blt)
+
+	_book_aura_entries.append({
+		"holder": holder,
+		"base": base_aura, "bmat": bmat,
+		"wave": wave, "wmat": wmat,
+		"halo": halo, "hmat": hmat,
+		"light": blt,
+		"phase": randf_range(0.0, TAU),
+	})
+
+func _update_book_auras(t: float) -> void:
+	if _book_aura_entries.is_empty():
+		return
+	var keep: Array[Dictionary] = []
+	for e in _book_aura_entries:
+		var h: Node3D = e.get("holder", null)
+		if h == null or not is_instance_valid(h):
+			continue
+		keep.append(e)
+		var ph: float = float(e["phase"])
+		var breath := 0.5 + 0.5 * sin(t * 2.2 + ph)
+		var base_n: MeshInstance3D = e["base"]
+		var bmat: StandardMaterial3D = e["bmat"]
+		var bsc := 0.94 + breath * 0.14
+		base_n.scale = Vector3(bsc, 1.0, bsc)
+		bmat.albedo_color.a = 0.36 + breath * 0.22
+
+		# Continuous gentle radiating golden wave expanding outward and dissolving smoothly
+		var cycle := fposmod(t * 0.42 + ph * 0.15, 1.0)
+		var wsc := 0.55 + cycle * 0.95
+		var wave_n: MeshInstance3D = e["wave"]
+		var wmat: StandardMaterial3D = e["wmat"]
+		wave_n.scale = Vector3(wsc, 1.0, wsc)
+		wmat.albedo_color.a = sin(cycle * PI) * (1.0 - cycle * 0.55) * 0.46
+
+		var halo_n: MeshInstance3D = e["halo"]
+		var hmat: StandardMaterial3D = e["hmat"]
+		var hsc := 0.92 + breath * 0.16
+		halo_n.scale = Vector3(hsc, hsc, 1.0)
+		hmat.albedo_color.a = 0.24 + breath * 0.16
+
+		var blt: OmniLight3D = e["light"]
+		if blt != null and is_instance_valid(blt):
+			blt.light_energy = 0.55 + breath * 0.35
+	_book_aura_entries = keep
 
 func _register_existing_hollow_logs() -> void:
 	# Turns every walkable hand-placed Mossy Hollow Log (prop-wild-hollow-log.png) across Sunmeadow & Routes 1-3
@@ -16205,30 +16337,16 @@ func _sync_ground_book_drops() -> void:
 		var btex := GameState.get_item_icon(bid)
 		if btex != null:
 			sp.texture = btex
-			sp.pixel_size = 0.62 / maxf(1.0, float(btex.get_height()))
+			sp.pixel_size = 0.40 / maxf(1.0, float(btex.get_height()))
 		sp.centered = true
 		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		sp.shaded = false
-		sp.position = Vector3(0.0, 0.36, 0.0)
+		sp.position = Vector3(0.0, 0.26, 0.0)
 		sp.render_priority = 4
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root_n.add_child(sp)
 
-		var ring := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.34; tm.outer_radius = 0.44
-		ring.mesh = tm
-		var rmat := StandardMaterial3D.new()
-		rmat.albedo_color = Color(1.0, 0.86, 0.32, 0.82)
-		rmat.emission_enabled = true
-		rmat.emission = Color(1.0, 0.78, 0.20)
-		rmat.emission_energy_multiplier = 1.6
-		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		ring.material_override = rmat
-		ring.position = Vector3(0.0, 0.05, 0.0)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root_n.add_child(ring)
+		_attach_radiating_book_aura(root_n, 1.15)
 
 		var rem_m := maxi(1, int(ceil(float(int(gd.get("expires_at_unix", now_u)) - now_u) / 60.0)))
 		var lbl := Label3D.new()
@@ -16238,7 +16356,7 @@ func _sync_ground_book_drops() -> void:
 		lbl.pixel_size = 0.0055
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lbl.modulate = Color(1.0, 0.92, 0.48)
-		lbl.position = Vector3(0.0, 0.92, 0.0)
+		lbl.position = Vector3(0.0, 0.72, 0.0)
 		root_n.add_child(lbl)
 
 		var inter_b := {

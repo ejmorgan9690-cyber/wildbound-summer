@@ -23,6 +23,7 @@ var _torrik_sprite: Sprite3D = null
 var _torrik_mat: ShaderMaterial = null
 var _torrik_idle_tex: Texture2D = null
 var _torrik_mine_tex: Texture2D = null
+var _torrik_walk_tex: Texture2D = null
 var _torrik_anim_t: float = 0.0
 var _torrik_last_frame: int = -1
 var _torrik_talking: bool = false
@@ -342,20 +343,44 @@ func _build_cave_torch(parent: Node3D, torch_name: String, pos_xz: Vector2, phas
 		ao.material_override = smat; ao.position = Vector3(0.0, 0.025, 0.02)
 		holder.add_child(ao)
 
-	# Genuine multi-tongue dancing StorybookFire ("torch" preset) nested right inside the hand-painted iron fire basket!
+	# Genuine multi-tongue dancing StorybookFire ("torch" preset) nested cleanly INSIDE the wrought-iron fire basket!
+	# TorchStandSprite tilts -18° backward, so the glowing coal bed at 82% height sits at (0, 1.76, -0.59) in 3D space.
 	var play_cam: Camera3D = (player._camera if player != null else null) as Camera3D
 	if play_cam == null:
 		play_cam = get_node_or_null("GameplayCamera") as Camera3D
-	var fire_fx := StorybookFireScript.create("torch", 1.50, 0.0, play_cam)
+	var fire_fx := StorybookFireScript.create("torch", 1.12, 0.0, play_cam)
 	if fire_fx != null:
-		fire_fx.position = Vector3(0.0, 2.08, 0.14)
+		fire_fx.position = Vector3(0.0, 2.04, -0.64)
 		holder.add_child(fire_fx)
+
+	# Layer the hand-painted front wrought-iron cage rim cleanly IN FRONT of the fire base along the camera ray
+	# so the flames visually burn INSIDE the iron basket (never floating outside or below it)!
+	var front_bars_tex := GameState.load_crisp_tex("res://assets/sprites/prop-cave-torch-front-bars.png")
+	if front_bars_tex != null:
+		var fb := Sprite3D.new()
+		fb.name = "TorchFrontCageBars"
+		fb.texture = front_bars_tex
+		fb.centered = false
+		fb.pixel_size = 2.32 / maxf(1.0, float(front_bars_tex.get_height()))
+		fb.offset = Vector2(-float(front_bars_tex.get_width()) * 0.5, 0.0)
+		# Step slightly toward camera along the 37.7° view ray (0, +0.11, +0.14) so screen alignment stays 100% locked
+		# while depth-sorting cleanly IN FRONT of the flames inside the iron bowl!
+		fb.position = Vector3(0.0, -0.05 + 0.11, 0.14)
+		fb.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		fb.shaded = true
+		fb.double_sided = true
+		fb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		fb.alpha_scissor_threshold = 0.36
+		fb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		fb.modulate = Color(1.0, 0.94, 0.86, 1.0)
+		fb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(fb)
 
 	var lt := OmniLight3D.new()
 	lt.light_color = Color(1.0, 0.64, 0.24)
 	lt.light_energy = 2.75
 	lt.omni_range = 16.0
-	lt.position = Vector3(0.0, 2.28, 0.12)
+	lt.position = Vector3(0.0, 2.18, -0.45)
 	holder.add_child(lt)
 	_cave_torch_lights.append({"light": lt, "base": 2.75, "phase": phase})
 
@@ -591,9 +616,10 @@ func _populate_zone_content() -> void:
 		props_root.add_child(cl)
 		_cave_torch_lights.append({"light": cl, "base": 1.95, "phase": float(ci) * 1.7 + 0.5})
 
-	# 4. Old Grizzled Miner Torrik — Working deep in the East Silver Drift, actively swinging his pickaxe at an ore rock!
+	# 4. Old Grizzled Miner Torrik — Working deep in the East Silver Drift, actively mining, resting & walking with genuine 4-frame walk animation!
 	_torrik_idle_tex = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-grizzled-miner.png")
 	_torrik_mine_tex = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-grizzled-miner-mine-4f.png")
+	_torrik_walk_tex = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-grizzled-miner-walk-4f.png")
 	var th := Node3D.new()
 	th.name = "grizzled_miner_torrik"
 	th.position = Vector3(_torrik_xz.x, _sample_ground_y(_torrik_xz.x, _torrik_xz.y), _torrik_xz.y)
@@ -771,15 +797,21 @@ func _process(delta: float) -> void:
 	# Living 4-phase routine for Old Grizzled Miner Torrik: Mine -> Stand & Rest -> Stroll Around Chamber -> Return & Mine!
 	_update_torrik_living_routine(delta, t)
 
-func _set_torrik_sprite_mode(mining_mode: bool) -> void:
+func _set_torrik_sprite_mode(mode: String) -> void:
 	if _torrik_sprite == null or not is_instance_valid(_torrik_sprite):
 		return
-	if mining_mode and _torrik_mine_tex != null:
+	if mode == "mine" and _torrik_mine_tex != null:
 		if _torrik_sprite.texture != _torrik_mine_tex:
 			_torrik_sprite.texture = _torrik_mine_tex
 			_torrik_sprite.hframes = 4; _torrik_sprite.vframes = 1; _torrik_sprite.frame = 0
 			_torrik_sprite.pixel_size = 2.38 / maxf(1.0, float(_torrik_mine_tex.get_height()))
 			_torrik_sprite.offset = Vector2(-float(_torrik_mine_tex.get_width()) / 8.0, 0.0)
+	elif mode == "walk" and _torrik_walk_tex != null:
+		if _torrik_sprite.texture != _torrik_walk_tex:
+			_torrik_sprite.texture = _torrik_walk_tex
+			_torrik_sprite.hframes = 4; _torrik_sprite.vframes = 1; _torrik_sprite.frame = 0
+			_torrik_sprite.pixel_size = 2.34 / maxf(1.0, float(_torrik_walk_tex.get_height()))
+			_torrik_sprite.offset = Vector2(-float(_torrik_walk_tex.get_width()) / 8.0, 0.0)
 	elif _torrik_idle_tex != null:
 		if _torrik_sprite.texture != _torrik_idle_tex:
 			_torrik_sprite.texture = _torrik_idle_tex
@@ -801,7 +833,7 @@ func _update_torrik_living_routine(delta: float, t: float) -> void:
 		return
 	var is_chatting: bool = (hud != null and bool(hud._any_modal_open))
 	if is_chatting:
-		_set_torrik_sprite_mode(false)
+		_set_torrik_sprite_mode("idle")
 		_torrik_sprite.position.y = -0.05
 		_torrik_sprite.rotation_degrees.z = 0.0
 		if player != null and is_instance_valid(player):
@@ -812,7 +844,7 @@ func _update_torrik_living_routine(delta: float, t: float) -> void:
 
 	match _torrik_state:
 		"mining":
-			_set_torrik_sprite_mode(true)
+			_set_torrik_sprite_mode("mine")
 			_torrik_sprite.flip_h = false
 			_torrik_sprite.position.y = -0.05
 			_torrik_sprite.rotation_degrees.z = 0.0
@@ -839,8 +871,8 @@ func _update_torrik_living_routine(delta: float, t: float) -> void:
 
 		"rest":
 			# Take a breather resting his pickaxe on his shoulder & looking around!
-			_set_torrik_sprite_mode(false)
-			_torrik_sprite.position.y = -0.05 + sin(t * 2.1) * 0.014
+			_set_torrik_sprite_mode("idle")
+			_torrik_sprite.position.y = -0.05 + sin(t * 2.1) * 0.012
 			_torrik_sprite.rotation_degrees.z = 0.0
 			if _torrik_state_timer < 2.2:
 				_torrik_sprite.flip_h = true
@@ -857,10 +889,11 @@ func _update_torrik_living_routine(delta: float, t: float) -> void:
 				_torrik_state_timer = 10.0
 
 		"walk_out", "walk_back":
-			_set_torrik_sprite_mode(false)
+			# Genuine 4-frame hand-painted walking animation synced to distance covered (ZERO sliding!)
+			_set_torrik_sprite_mode("walk")
 			var diff := _torrik_walk_target - _torrik_xz
 			var dist := diff.length()
-			var spd := 1.75
+			var spd := 1.72
 			if dist <= spd * delta + 0.06 or _torrik_state_timer <= 0.0:
 				_torrik_xz = _torrik_walk_target
 				_torrik_node.position = Vector3(_torrik_xz.x, _sample_ground_y(_torrik_xz.x, _torrik_xz.y), _torrik_xz.y)
@@ -876,18 +909,22 @@ func _update_torrik_living_routine(delta: float, t: float) -> void:
 					_torrik_anim_t = 0.0
 			else:
 				var dir := diff / dist
-				_torrik_xz += dir * (spd * delta)
+				var step_m := spd * delta
+				_torrik_xz += dir * step_m
 				_torrik_node.position = Vector3(_torrik_xz.x, _sample_ground_y(_torrik_xz.x, _torrik_xz.y), _torrik_xz.y)
-				_torrik_sprite.flip_h = (dir.x < -0.08)
-				_torrik_stride_t += delta * 7.2
-				_torrik_sprite.position.y = -0.05 + absf(sin(_torrik_stride_t)) * 0.065
-				_torrik_sprite.rotation_degrees.z = sin(_torrik_stride_t) * 2.4
+				if absf(dir.x) > 0.06:
+					_torrik_sprite.flip_h = (dir.x < 0.0)
+				# Distance-driven 4-beat stride cycle (~1.85m full stride = 4 natural walk frames!)
+				_torrik_stride_t = fposmod(_torrik_stride_t + (step_m / 1.85) * 4.0, 4.0)
+				_torrik_sprite.frame = int(floor(_torrik_stride_t)) % 4
+				_torrik_sprite.position.y = -0.05
+				_torrik_sprite.rotation_degrees.z = 0.0
 				_sync_torrik_interactable()
 
 		"break_idle":
 			# Standing comfortably taking a break by the crates/minecart/seams before heading back to work!
-			_set_torrik_sprite_mode(false)
-			_torrik_sprite.position.y = -0.05 + sin(t * 2.0) * 0.014
+			_set_torrik_sprite_mode("idle")
+			_torrik_sprite.position.y = -0.05 + sin(t * 2.0) * 0.012
 			_torrik_sprite.rotation_degrees.z = 0.0
 			if _torrik_state_timer <= 0.0:
 				_torrik_walk_target = _torrik_home_xz
