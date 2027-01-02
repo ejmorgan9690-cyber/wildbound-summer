@@ -62,6 +62,8 @@ var _pip_marker_sprite: Sprite3D = null
 var _pip_marker_base_y: float = 0.0
 var _vespera_marker_sprite: Sprite3D = null
 var _vespera_marker_base_y: float = 0.0
+var _aldric_marker_sprite: Sprite3D = null
+var _aldric_marker_base_y: float = 0.0
 var _indoor_cook_active: bool = false
 # Sunmeadow Windmill Indoor Stone Gristmill Milling & Quest Repair Highlight!
 var _indoor_mill_active: bool = false
@@ -1110,6 +1112,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 			var aldric_uv := Vector2(0.38, 0.49)
 			var aldric_holder := _place_npc_uv("aldric", "res://assets/sprites/npc_hd2d/npc-guildmaster-aldric.png", aldric_uv.x, aldric_uv.y, 2.15)
 			_attach_interior_role_tag(aldric_holder, "Guildmaster Aldric", "Bond Crystals", 2.15 * _room_char_scale + 0.36)
+			_setup_aldric_head_marker(aldric_holder, 2.15 * _room_char_scale)
 			player.interactables.append({
 				"kind": "aldric", "is_npc": true, "npc_key": "aldric",
 				"label": "Speak with Guildmaster Aldric",
@@ -3032,6 +3035,49 @@ func _sync_vespera_head_marker() -> void:
 	_vespera_marker_sprite.texture = tex
 	_vespera_marker_sprite.visible = true
 
+func _setup_aldric_head_marker(holder: Node3D, npc_h: float) -> void:
+	if holder == null:
+		return
+	var sp := Sprite3D.new()
+	sp.name = "AldricHeadMarker"
+	sp.centered = true
+	sp.pixel_size = 0.0086
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = true
+	sp.render_priority = 12
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Sit cleanly between Aldric's nameplate and the top HUD bar with zero overlap!
+	_aldric_marker_base_y = npc_h + 1.54
+	sp.position = Vector3(0.0, _aldric_marker_base_y, -0.45)
+	holder.add_child(sp)
+	_aldric_marker_sprite = sp
+	_sync_aldric_head_marker()
+
+func _sync_aldric_head_marker() -> void:
+	if _aldric_marker_sprite == null or not is_instance_valid(_aldric_marker_sprite):
+		return
+	var mk := ""
+	if not GameState.starter_chosen:
+		mk = "gold_exclaim"
+	elif GameState.get_highland_shrine_stage() == 1:
+		mk = "gold_question"
+	else:
+		# Future-proof: if any active/tracked quest targets Guildmaster Aldric, always display a gold '?'!
+		var tq: Dictionary = GameState.get_tracked_quest() if GameState.has_method("get_tracked_quest") else {}
+		var tt: Dictionary = tq.get("track_target", {}) if tq is Dictionary else {}
+		if str(tt.get("interior", "")) == "wayfarer_lab" and str(tt.get("interact_kind", "")) == "aldric":
+			mk = "gold_question"
+	if mk.is_empty():
+		_aldric_marker_sprite.visible = false
+		return
+	var tex := GameState.get_quest_marker_texture(mk)
+	if tex == null:
+		_aldric_marker_sprite.visible = false
+		return
+	_aldric_marker_sprite.texture = tex
+	_aldric_marker_sprite.visible = true
+
 func _sync_all_interior_markers() -> void:
 	_sync_garrick_head_marker()
 	_sync_fern_head_marker()
@@ -3039,6 +3085,7 @@ func _sync_all_interior_markers() -> void:
 	_sync_orin_head_marker()
 	_sync_pip_head_marker()
 	_sync_vespera_head_marker()
+	_sync_aldric_head_marker()
 	_sync_indoor_alembic_quest_highlight()
 	_sync_indoor_maren_stove_quest_highlight()
 
@@ -4305,6 +4352,8 @@ func _process(delta: float) -> void:
 		_pip_marker_sprite.position.y = _pip_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _vespera_marker_sprite != null and is_instance_valid(_vespera_marker_sprite) and _vespera_marker_sprite.visible:
 		_vespera_marker_sprite.position.y = _vespera_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
+	if _aldric_marker_sprite != null and is_instance_valid(_aldric_marker_sprite) and _aldric_marker_sprite.visible:
+		_aldric_marker_sprite.position.y = _aldric_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.09
 	if _indoor_cook_active:
 		_update_indoor_cooking(delta)
 	if _heal_aura_active:
