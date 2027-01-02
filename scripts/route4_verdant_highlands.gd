@@ -1302,7 +1302,7 @@ func _sync_r4_story_state() -> void:
 			if player != null and not player.interactables.has(_r4_mina_agent["interactable"]):
 				player.interactables.append(_r4_mina_agent["interactable"])
 		else:
-			if str(_r4_mina_agent.get("routine", "")) != "scripted_walk":
+			if not _r4_ambush_running and str(_r4_mina_agent.get("routine", "")) != "scripted_walk":
 				_r4_mina_holder.visible = false
 			if player != null and player.interactables.has(_r4_mina_agent["interactable"]):
 				player.interactables.erase(_r4_mina_agent["interactable"])
@@ -1521,17 +1521,13 @@ func _trigger_mina_post_ambush_talk() -> void:
 	if _r4_mina_marker != null and is_instance_valid(_r4_mina_marker):
 		_r4_mina_marker.visible = false
 	if player != null and is_instance_valid(player):
+		player.reset_navigation()
 		player.input_locked = true
 	if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder) and player != null:
+		_r4_mina_holder.visible = true
+		_r4_mina_agent["lock_facing"] = true
 		_set_npc_idle_facing(_r4_mina_agent, player.global_position.x - _r4_mina_holder.position.x, player.global_position.z - _r4_mina_holder.position.z)
 		player.face_toward_xz(Vector2(_r4_mina_holder.position.x, _r4_mina_holder.position.z))
-	GameState.flags["mina_pass_stage"] = 3
-	GameState.flags["r4_scouts_fled"] = false
-	GameState.add_item("herb_tonic", 2)
-	GameState.add_item("aether_prism", 3)
-	GameState.save_game()
-	GameState.state_changed.emit()
-	_sync_r4_story_state()
 	hud.open_dialogue(
 		"Ranger Mina",
 		[
@@ -1542,12 +1538,10 @@ func _trigger_mina_post_ambush_talk() -> void:
 		"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
 		[],
 		func():
-			_r4_ambush_running = false
-			if player != null and is_instance_valid(player):
-				player.input_locked = false
-			hud.show_item_received("herb_tonic", 2, "Syndicate Camp Cleared! Received 2× Herb Tonic, 3× Bond Crystal & +180 Gold!")
-			# Ranger Mina walks smoothly back down the trail toward the South Archway Gate!
+			# Start Mina's visible walk back down the south trail BEFORE advancing stage to 3 so she stays visible the whole walk out!
 			if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+				_r4_mina_holder.visible = true
+				_r4_mina_agent["lock_facing"] = false
 				_r4_mina_agent["stationary"] = false
 				_r4_mina_agent["routine"] = "scripted_walk"
 				_r4_mina_agent["walk_phase"] = 0.0
@@ -1563,6 +1557,17 @@ func _trigger_mina_post_ambush_talk() -> void:
 				_r4_mina_agent["scripted_on_done"] = func():
 					if _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
 						_r4_mina_holder.visible = false
+			_r4_ambush_running = false
+			GameState.flags["mina_pass_stage"] = 3
+			GameState.flags["r4_scouts_fled"] = false
+			GameState.add_item("herb_tonic", 2)
+			GameState.add_item("aether_prism", 3)
+			GameState.save_game()
+			GameState.state_changed.emit()
+			_sync_r4_story_state()
+			if player != null and is_instance_valid(player):
+				player.input_locked = false
+			hud.show_item_received("herb_tonic", 2, "Syndicate Camp Cleared! Received 2× Herb Tonic, 3× Bond Crystal & +180 Gold!")
 	)
 
 func _on_interact_highland_ledger() -> void:
