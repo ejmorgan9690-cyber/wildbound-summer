@@ -60,6 +60,17 @@ func _get_bgm_zone_for_pos(_pos: Vector3) -> String:
 func _roll_wild_encounter_level() -> int:
 	return randi_range(6, 10)
 
+func _get_wild_encounter_table(_near_water: bool = false) -> Array[Dictionary]:
+	# Sunstone Mine Cave subterranean pool (Total weight = 100):
+	# Echowing (42%), Glimmole (34%), Sootpip (12%), Pebblite (7%), Rare Lumenmoth (5%)!
+	return [
+		{"id": "echowing",  "w": 42},
+		{"id": "glimmole",  "w": 34},
+		{"id": "sootpip",   "w": 12},
+		{"id": "pebblite",  "w": 7},
+		{"id": "lumenmoth", "w": 5},
+	]
+
 func _get_minimap_config() -> Dictionary:
 	return {
 		"world_min": CAVE_WORLD_MIN,

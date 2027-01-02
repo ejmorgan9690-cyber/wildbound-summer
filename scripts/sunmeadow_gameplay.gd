@@ -6764,18 +6764,24 @@ func _play_tree_shake_fx(tid: String, pos_xz: Vector2, leaf_col: Color) -> void:
 	_spawn_fluttering_leaves(pos_xz, leaf_col, 10, 3.6, 1.55)
 
 func _on_wild_grass_encounter() -> void:
+	var is_cave := _is_underground_zone()
 	if GameState.party.is_empty():
 		if _no_starter_grass_toast_cd <= 0.0:
 			_no_starter_grass_toast_cd = 6.0
-			hud.show_toast("Wild Wildkin rustle in the tall grass! Visit Guildmaster Aldric in the NW Guildhall to bond with your first Wildkin first.")
+			if is_cave:
+				hud.show_toast("Wild cavern Wildkin stir in the shadows! Visit Guildmaster Aldric in the NW Guildhall to bond with your first Wildkin first.")
+			else:
+				hud.show_toast("Wild Wildkin rustle in the tall grass! Visit Guildmaster Aldric in the NW Guildhall to bond with your first Wildkin first.")
 		return
-	var near_water := (player != null and _is_pos_near_water(player.global_position))
-	# Kindling Ward Smoke & Alchemy Warden's Ward Mist calm weak common encounters (~70% peaceful bypass!)
-	if (GameState.has_ward_smoke_active() or GameState.has_ward_mist_active()) and randf() < 0.70:
+	var near_water := (not is_cave and player != null and _is_pos_near_water(player.global_position))
+	# Outdoor Kindling Ward Smoke & Alchemy Warden's Ward Mist calm weak common encounters (~70% peaceful bypass!)
+	# (Underground caves already scale encounter frequency directly via GameState.get_cave_encounter_rate_mult()!)
+	if not is_cave and (GameState.has_ward_smoke_active() or GameState.has_ward_mist_active()) and randf() < 0.70:
 		return
 	var table: Array[Dictionary] = _get_wild_encounter_table(near_water)
 	var use_incense := GameState.has_ember_incense_active()
 	var use_lure := GameState.has_lure_elixir_active()
+	var use_cave_rare := (is_cave and GameState.has_cave_rare_lure_active())
 	var total_w := 0
 	for entry in table:
 		var ew := int(entry["w"])
@@ -6785,6 +6791,8 @@ func _on_wild_grass_encounter() -> void:
 			ew = int(round(float(ew) * 2.4))
 		if use_lure and str(sp_meta.get("rarity_tier", "")) in ["uncommon", "rare", "ultra_rare"]:
 			ew = int(round(float(ew) * 2.2))
+		if use_cave_rare and str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]:
+			ew = int(round(float(ew) * 2.4))
 		total_w += ew
 	var roll: int = randi() % maxi(1, total_w)
 	var chosen: Dictionary = table[0]
@@ -6797,12 +6805,14 @@ func _on_wild_grass_encounter() -> void:
 			ew = int(round(float(ew) * 2.4))
 		if use_lure and str(sp_meta.get("rarity_tier", "")) in ["uncommon", "rare", "ultra_rare"]:
 			ew = int(round(float(ew) * 2.2))
+		if use_cave_rare and str(sp_meta.get("rarity_tier", "")) in ["rare", "ultra_rare"]:
+			ew = int(round(float(ew) * 2.4))
 		acc += ew
 		if roll < acc:
 			chosen = entry
 			break
 	var lvl := _roll_wild_encounter_level()
-	hud.start_wild_battle(str(chosen["id"]), lvl)
+	hud.start_wild_battle(str(chosen["id"]), lvl, 0, "cave" if is_cave else "grass")
 
 # ==============================================================================
 # ZERO-LOAD INSTANT BUILDING ENTER / EXIT (KEEPS SUNMEADOW CACHED IN MEMORY!)

@@ -1356,6 +1356,76 @@ const MOVES_DB: Dictionary = {
 		"elite_signature": true, "vfx": "ember",
 		"desc": "ELITE Lv.50 EXCLUSIVE: Launches a barrage of glowing rose-gold ember quills that Scorch the target.",
 	},
+	# --- CAVERN WILDKIN MOVES (ECHOWING, GLIMMOLE, LUMENMOTH LINES) ---
+	"echo_screech": {
+		"id": "echo_screech", "name": "Echo Screech", "type": "Flying", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 24, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 1.0},
+		"stat_change2": {"target": "enemy", "stat": "spd", "stages": -1, "chance": 1.0},
+		"vfx": "gust", "desc": "Emits a piercing cavern echolocation pulse that lowers foe DEF & SPD.",
+	},
+	"cavern_dive": {
+		"id": "cavern_dive", "name": "Cavern Dive", "type": "Flying", "category": "Physical",
+		"power": 62, "accuracy": 98, "max_uses": 20, "priority": 0, "high_crit": true,
+		"vfx": "pounce", "desc": "Swoops down from dark cave rafters for a silent, high-crit wing strike.",
+	},
+	"nocturne_fang": {
+		"id": "nocturne_fang", "name": "Nocturne Fang", "type": "Flying", "category": "Physical",
+		"power": 92, "accuracy": 95, "max_uses": 14, "priority": 0, "high_crit": false,
+		"drain_pct": 0.25, "vfx": "bite",
+		"desc": "Strikes with shadowed dusk-wings and fangs, draining 25% of damage dealt as HP.",
+	},
+	"stone_horn_ram": {
+		"id": "stone_horn_ram", "name": "Stone Horn Ram", "type": "Earth", "category": "Physical",
+		"power": 56, "accuracy": 98, "max_uses": 22, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.20},
+		"vfx": "rock", "desc": "Charges horn-first with rugged cavern stone to crack enemy armor. May lower DEF.",
+	},
+	"drill_breach": {
+		"id": "drill_breach", "name": "Drill Breach", "type": "Earth", "category": "Physical",
+		"power": 96, "accuracy": 94, "max_uses": 12, "priority": 0, "high_crit": true,
+		"vfx": "burrow_ambush", "desc": "Spirals beneath the rock and erupts horn-first through bedrock. High crit rate.",
+	},
+	"lumen_powder": {
+		"id": "lumen_powder", "name": "Lumen Powder", "type": "Bug", "category": "Spirit",
+		"power": 52, "accuracy": 100, "max_uses": 24, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "res", "stages": -1, "chance": 0.30},
+		"vfx": "pollen_drift", "desc": "Scatters bioluminescent cave-moth scales that sting and may lower Spirit Resistance.",
+	},
+	"radiant_veil": {
+		"id": "radiant_veil", "name": "Radiant Veil", "type": "Aether", "category": "Support",
+		"power": 0, "accuracy": 100, "max_uses": 16, "priority": 0, "high_crit": false,
+		"heal_pct": 0.20,
+		"stat_change": {"target": "self", "stat": "spi", "stages": 1, "chance": 1.0},
+		"stat_change2": {"target": "self", "stat": "res", "stages": 1, "chance": 1.0},
+		"vfx": "prism_shroud", "desc": "Weaves glowing cavern wing-light to restore 20% HP and raise SPI & RES.",
+	},
+	"solara_wingflare": {
+		"id": "solara_wingflare", "name": "Solara Wingflare", "type": "Bug", "category": "Spirit",
+		"power": 118, "accuracy": 92, "max_uses": 6, "priority": 0, "high_crit": true,
+		"vfx": "aether_nova", "desc": "Unleashes a blinding aurora of golden cave-moth scales across the cavern. High crit.",
+	},
+	"gilded_echo_dive": {
+		"id": "gilded_echo_dive", "name": "Gilded Echo Dive", "type": "Flying", "category": "Physical",
+		"power": 108, "accuracy": 98, "max_uses": 6, "priority": 1, "high_crit": true,
+		"elite_signature": true, "vfx": "gust",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Plunges first in a supersonic silver-gold shadow dive with high critical odds.",
+	},
+	"gilded_drill_quake": {
+		"id": "gilded_drill_quake", "name": "Gilded Drill Quake", "type": "Earth", "category": "Physical",
+		"power": 112, "accuracy": 95, "max_uses": 6, "priority": 0, "high_crit": false,
+		"stat_change": {"target": "enemy", "stat": "def", "stages": -1, "chance": 0.50},
+		"elite_signature": true, "vfx": "rock",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Shatters the cavern floor with a gilded spiral horn quake that often breaks Defense.",
+	},
+	"gilded_lumen_aurora": {
+		"id": "gilded_lumen_aurora", "name": "Gilded Lumen Aurora", "type": "Bug", "category": "Spirit",
+		"power": 110, "accuracy": 98, "max_uses": 6, "priority": 0, "high_crit": true,
+		"drain_pct": 0.30,
+		"stat_change": {"target": "self", "stat": "spi", "stages": 1, "chance": 0.60},
+		"elite_signature": true, "vfx": "aether_nova",
+		"desc": "ELITE Lv.50 EXCLUSIVE: Bathes the arena in radiant cavern starlight, healing 30% of damage dealt & raising Spirit.",
+	},
 }
 
 # ==============================================================================
@@ -1436,6 +1506,9 @@ const ELITE_LV50_MOVES: Dictionary = {
 	"ringkit": "gilded_shadow_swipe", "rufftail": "gilded_shadow_swipe", "maskprowl": "gilded_shadow_swipe",
 	"buzznib": "gilded_gale_barrage", "cloverwing": "gilded_gale_barrage", "amberhorn": "gilded_gale_barrage",
 	"sootpip": "rosewood_cinder_volley", "emberback": "rosewood_cinder_volley", "cinderquill": "rosewood_cinder_volley",
+	"echowing": "gilded_echo_dive", "duskfang": "gilded_echo_dive", "nocturnyx": "gilded_echo_dive",
+	"glimmole": "gilded_drill_quake", "delvecrag": "gilded_drill_quake", "tunnellord": "gilded_drill_quake",
+	"lumenmoth": "gilded_lumen_aurora", "gleamveil": "gilded_lumen_aurora", "solarmoth": "gilded_lumen_aurora",
 }
 
 const SPECIES_DB: Dictionary = {
@@ -2507,6 +2580,171 @@ const SPECIES_DB: Dictionary = {
 		],
 	},
 	# ==========================================================================
+	# 18: ECHOWING -> DUSKFANG (Lv.18) -> NOCTURNYX (Lv.38) [CAVERN BAT LINE]
+	# ==========================================================================
+	"echowing": {
+		"name": "Echowing", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 220, "base_exp": 44,
+		"stage": 1, "evolves_to": "duskfang", "evolve_level": 18,
+		"hp": 42, "atk": 46, "def": 36, "spi": 40, "res": 38, "spd": 64,
+		"sprite": "res://assets/sprites/echowing.png",
+		"learnset": [
+			{"level": 1,  "move_id": "scratch"},
+			{"level": 1,  "move_id": "echo_screech"},
+			{"level": 4,  "move_id": "wing_gust"},
+			{"level": 8,  "move_id": "swift_step"},
+			{"level": 13, "move_id": "cavern_dive"},
+			{"level": 20, "move_id": "gale_cutter"},
+			{"level": 28, "move_id": "thermal_lift"},
+			{"level": 36, "move_id": "nocturne_fang"},
+			{"level": 46, "move_id": "hyper_fang"},
+			{"level": 58, "move_id": "sky_tempest"},
+			{"level": 74, "move_id": "hurricane_dive"},
+			{"level": 90, "move_id": "wild_charge"},
+		],
+	},
+	"duskfang": {
+		"name": "Duskfang", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 120, "base_exp": 118,
+		"stage": 2, "evolves_to": "nocturnyx", "evolve_level": 38,
+		"hp": 64, "atk": 72, "def": 54, "spi": 60, "res": 56, "spd": 90,
+		"sprite": "res://assets/sprites/duskfang.png",
+		"learnset": [
+			{"level": 1,  "move_id": "echo_screech"},
+			{"level": 1,  "move_id": "cavern_dive"},
+			{"level": 20, "move_id": "gale_cutter"},
+			{"level": 28, "move_id": "thermal_lift"},
+			{"level": 36, "move_id": "nocturne_fang"},
+			{"level": 46, "move_id": "hyper_fang"},
+			{"level": 58, "move_id": "sky_tempest"},
+			{"level": 74, "move_id": "hurricane_dive"},
+			{"level": 90, "move_id": "wild_charge"},
+		],
+	},
+	"nocturnyx": {
+		"name": "Nocturnyx", "type": "Flying", "trait": "Gale Stride", "instinct_id": "gale_stride", "rarity_tier": "common", "catch_rate": 55, "base_exp": 212,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 88, "atk": 98, "def": 72, "spi": 82, "res": 76, "spd": 114,
+		"sprite": "res://assets/sprites/nocturnyx.png",
+		"learnset": [
+			{"level": 1,  "move_id": "cavern_dive"},
+			{"level": 1,  "move_id": "gale_cutter"},
+			{"level": 36, "move_id": "nocturne_fang"},
+			{"level": 46, "move_id": "hyper_fang"},
+			{"level": 58, "move_id": "sky_tempest"},
+			{"level": 74, "move_id": "hurricane_dive"},
+			{"level": 90, "move_id": "wild_charge"},
+		],
+	},
+	# ==========================================================================
+	# 19: GLIMMOLE -> DELVECRAG (Lv.18) -> TUNNELLORD (Lv.38) [CAVERN MOLE LINE]
+	# ==========================================================================
+	"glimmole": {
+		"name": "Glimmole", "type": "Earth", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 215, "base_exp": 46,
+		"stage": 1, "evolves_to": "delvecrag", "evolve_level": 18,
+		"hp": 52, "atk": 54, "def": 52, "spi": 28, "res": 36, "spd": 40,
+		"sprite": "res://assets/sprites/glimmole.png",
+		"learnset": [
+			{"level": 1,  "move_id": "scratch"},
+			{"level": 1,  "move_id": "dust_kick"},
+			{"level": 4,  "move_id": "pebble_flick"},
+			{"level": 8,  "move_id": "cobble_curl"},
+			{"level": 13, "move_id": "stone_horn_ram"},
+			{"level": 20, "move_id": "quartz_toss"},
+			{"level": 28, "move_id": "burrow_ambush"},
+			{"level": 36, "move_id": "basalt_crash"},
+			{"level": 46, "move_id": "drill_breach"},
+			{"level": 58, "move_id": "shard_spikes"},
+			{"level": 72, "move_id": "tectonic_rift"},
+			{"level": 88, "move_id": "monolith_crush"},
+		],
+	},
+	"delvecrag": {
+		"name": "Delvecrag", "type": "Earth", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 115, "base_exp": 124,
+		"stage": 2, "evolves_to": "tunnellord", "evolve_level": 38,
+		"hp": 78, "atk": 82, "def": 78, "spi": 42, "res": 54, "spd": 56,
+		"sprite": "res://assets/sprites/delvecrag.png",
+		"learnset": [
+			{"level": 1,  "move_id": "pebble_flick"},
+			{"level": 1,  "move_id": "stone_horn_ram"},
+			{"level": 20, "move_id": "quartz_toss"},
+			{"level": 28, "move_id": "burrow_ambush"},
+			{"level": 36, "move_id": "basalt_crash"},
+			{"level": 46, "move_id": "drill_breach"},
+			{"level": 58, "move_id": "shard_spikes"},
+			{"level": 72, "move_id": "tectonic_rift"},
+			{"level": 88, "move_id": "monolith_crush"},
+		],
+	},
+	"tunnellord": {
+		"name": "Tunnellord", "type": "Earth", "trait": "Primal Grit", "instinct_id": "primal_grit", "rarity_tier": "common", "catch_rate": 55, "base_exp": 220,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 106, "atk": 112, "def": 104, "spi": 56, "res": 74, "spd": 70,
+		"sprite": "res://assets/sprites/tunnellord.png",
+		"learnset": [
+			{"level": 1,  "move_id": "stone_horn_ram"},
+			{"level": 1,  "move_id": "burrow_ambush"},
+			{"level": 36, "move_id": "basalt_crash"},
+			{"level": 46, "move_id": "drill_breach"},
+			{"level": 58, "move_id": "shard_spikes"},
+			{"level": 72, "move_id": "tectonic_rift"},
+			{"level": 88, "move_id": "monolith_crush"},
+		],
+	},
+	# ==========================================================================
+	# 20: LUMENMOTH -> GLEAMVEIL (Lv.18) -> SOLARMOTH (Lv.38) [RARE CAVERN MOTH!]
+	# ==========================================================================
+	"lumenmoth": {
+		"name": "Lumenmoth", "type": "Bug", "trait": "Prism Aegis", "instinct_id": "prism_aegis", "rarity_tier": "rare", "catch_rate": 120, "base_exp": 58,
+		"stage": 1, "evolves_to": "gleamveil", "evolve_level": 18,
+		"hp": 46, "atk": 32, "def": 40, "spi": 58, "res": 56, "spd": 52,
+		"sprite": "res://assets/sprites/lumenmoth.png",
+		"learnset": [
+			{"level": 1,  "move_id": "star_gleam"},
+			{"level": 1,  "move_id": "chitin_hum"},
+			{"level": 5,  "move_id": "lumen_powder"},
+			{"level": 10, "move_id": "buzz_dart"},
+			{"level": 15, "move_id": "prism_pulse"},
+			{"level": 22, "move_id": "pollen_burst"},
+			{"level": 30, "move_id": "radiant_veil"},
+			{"level": 38, "move_id": "aether_lance"},
+			{"level": 48, "move_id": "swarm_tempest"},
+			{"level": 60, "move_id": "astral_focus"},
+			{"level": 72, "move_id": "solara_wingflare"},
+			{"level": 86, "move_id": "starlight_nova"},
+		],
+	},
+	"gleamveil": {
+		"name": "Gleamveil", "type": "Bug", "trait": "Prism Aegis", "instinct_id": "prism_aegis", "rarity_tier": "rare", "catch_rate": 70, "base_exp": 142,
+		"stage": 2, "evolves_to": "solarmoth", "evolve_level": 38,
+		"hp": 70, "atk": 46, "def": 60, "spi": 86, "res": 84, "spd": 76,
+		"sprite": "res://assets/sprites/gleamveil.png",
+		"learnset": [
+			{"level": 1,  "move_id": "lumen_powder"},
+			{"level": 1,  "move_id": "prism_pulse"},
+			{"level": 22, "move_id": "pollen_burst"},
+			{"level": 30, "move_id": "radiant_veil"},
+			{"level": 38, "move_id": "aether_lance"},
+			{"level": 48, "move_id": "swarm_tempest"},
+			{"level": 60, "move_id": "astral_focus"},
+			{"level": 72, "move_id": "solara_wingflare"},
+			{"level": 86, "move_id": "starlight_nova"},
+		],
+	},
+	"solarmoth": {
+		"name": "Solarmoth", "type": "Bug", "trait": "Prism Aegis", "instinct_id": "prism_aegis", "rarity_tier": "rare", "catch_rate": 35, "base_exp": 236,
+		"stage": 3, "evolves_to": "", "evolve_level": 0,
+		"hp": 94, "atk": 62, "def": 80, "spi": 116, "res": 112, "spd": 98,
+		"sprite": "res://assets/sprites/solarmoth.png",
+		"learnset": [
+			{"level": 1,  "move_id": "pollen_burst"},
+			{"level": 1,  "move_id": "radiant_veil"},
+			{"level": 38, "move_id": "aether_lance"},
+			{"level": 48, "move_id": "swarm_tempest"},
+			{"level": 60, "move_id": "astral_focus"},
+			{"level": 72, "move_id": "solara_wingflare"},
+			{"level": 86, "move_id": "starlight_nova"},
+		],
+	},
+	# ==========================================================================
 	# ANCIENT SHRINE GUARDIAN: RUNESTAG [SOLARA WAYSTONE SENTINEL]
 	# ==========================================================================
 	"runestag": {
@@ -3043,17 +3281,23 @@ const FIRESTRIKER_DB: Dictionary = {
 # ==============================================================================
 const ALCHEMY_RECIPES: Array[Dictionary] = [
 	{"id": "alchemy_antidote_vial",   "name": "Antidote Vial",          "category": "remedy", "min_level": 1,  "xp": 32,  "ingredients": {"silvermint_leaf": 1, "water_bucket": 1}, "summary": "Status Remedy: Cures Poison / Toxic in or out of battle • 18 G"},
+	{"id": "alchemy_cave_hush_vial",  "name": "Cavern Hush Vial",       "category": "utility","min_level": 6,  "xp": 40,  "ingredients": {"silvermint_leaf": 1, "copper_ore": 1, "water_bucket": 1}, "summary": "Cave Potion (8m): Reduces cave Wildkin encounter rate by 40%! • 24 G"},
 	{"id": "alchemy_cooling_salve",   "name": "Cooling Ember Salve",    "category": "remedy", "min_level": 8,  "xp": 46,  "ingredients": {"sunberries": 1, "silvermint_leaf": 1, "water_bucket": 1}, "summary": "Status Remedy: Soothes Scorched / Burn + restores 15 HP • 26 G"},
+	{"id": "alchemy_echo_lure_vial",  "name": "Echo Lure Vial",         "category": "utility","min_level": 10, "xp": 52,  "ingredients": {"sunberries": 1, "tin_ore": 1, "water_bucket": 1}, "summary": "Cave Potion (8m): Increases cave Wildkin encounter rate by +50%! • 32 G"},
 	{"id": "alchemy_brawler_tonic",   "name": "Brawler's Tonic",        "category": "combat", "min_level": 12, "xp": 58,  "ingredients": {"crisp_sunapple": 1, "hearth_spices": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 ATK stage to your active Wildkin (non-stacking) • 34 G"},
 	{"id": "alchemy_focus_drops",     "name": "Clarity Focus Drops",    "category": "remedy", "min_level": 16, "xp": 66,  "ingredients": {"woodland_chanterelle": 1, "water_bucket": 1}, "summary": "Status Remedy: Clears Drowsy / Stunned / Confused immediately • 38 G"},
 	{"id": "alchemy_aegis_draught",   "name": "Ironbark Aegis Draught", "category": "combat", "min_level": 18, "xp": 74,  "ingredients": {"seasoned_charcoal": 1, "silvermint_leaf": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 DEF stage to your active Wildkin (non-stacking) • 44 G"},
 	{"id": "alchemy_calm_scent",      "name": "Calm Resonance Scent",   "category": "utility","min_level": 20, "xp": 82,  "ingredients": {"blossom_peach": 1, "silvermint_leaf": 1, "water_bucket": 1}, "summary": "Capture Utility: Boosts Bond Crystal resonance by +10% for this battle! • 52 G"},
+	{"id": "alchemy_deep_ward_tonic", "name": "Deep Ward Tonic",        "category": "utility","min_level": 22, "xp": 90,  "ingredients": {"silvermint_leaf": 2, "iron_ore": 1, "seasoned_charcoal": 1, "water_bucket": 1}, "summary": "Cave Potion (10m): Reduces cave Wildkin encounter rate by 70%! • 58 G"},
 	{"id": "alchemy_aether_focus",    "name": "Aether Focus Draught",   "category": "combat", "min_level": 24, "xp": 94,  "ingredients": {"woodland_chanterelle": 1, "wildflower_honey": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 SPI stage to your active Wildkin (non-stacking) • 58 G"},
+	{"id": "alchemy_cavern_call_brew","name": "Cavern Call Brew",       "category": "utility","min_level": 26, "xp": 102, "ingredients": {"wildflower_honey": 1, "iron_ore": 1, "woodland_chanterelle": 1, "water_bucket": 1}, "summary": "Cave Potion (10m): Increases cave Wildkin encounter rate by +100%! • 66 G"},
 	{"id": "alchemy_wayfarer_mist",   "name": "Warden's Ward Mist",   "category": "utility","min_level": 28, "xp": 108, "ingredients": {"silvermint_leaf": 2, "seasoned_charcoal": 1, "water_bucket": 1}, "summary": "Overworld Potion (6m): Calms weaker wild encounters while exploring! • 64 G"},
 	{"id": "alchemy_ward_vial",       "name": "Spirit Ward Vial",       "category": "combat", "min_level": 30, "xp": 116, "ingredients": {"golden_lavender": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 RES stage to your active Wildkin (non-stacking) • 68 G"},
 	{"id": "alchemy_fleetfoot_vial",  "name": "Fleetfoot Gale Vial",    "category": "combat", "min_level": 36, "xp": 134, "ingredients": {"golden_lavender": 1, "wildflower_honey": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 SPD stage to your active Wildkin (non-stacking) • 78 G"},
 	{"id": "alchemy_tracker_draught", "name": "Hunter's Tracker Brew",  "category": "utility","min_level": 38, "xp": 146, "ingredients": {"rabbit_pelt": 1, "golden_lavender": 1, "water_bucket": 1}, "summary": "Overworld Potion (10m): +10% Rare Wildlife & Trophy Drop Odds! • 92 G"},
+	{"id": "alchemy_silent_depths_elixir", "name": "Silent Depths Elixir", "category": "utility","min_level": 38, "xp": 152, "ingredients": {"golden_lavender": 1, "silver_ore": 1, "seasoned_charcoal": 1, "water_bucket": 1}, "summary": "Cave Potion (12m): -100% Cave Encounters — totally peaceful mining! • 104 G"},
 	{"id": "alchemy_panacea_draught", "name": "Solara Panacea Draught", "category": "remedy", "min_level": 42, "xp": 168, "ingredients": {"golden_lavender": 1, "blossom_peach": 1, "seasoned_charcoal": 1, "water_bucket": 1}, "summary": "Master Remedy: Cures ANY status ailment & restores +40 HP • 110 G"},
+	{"id": "alchemy_abyssal_beacon_elixir", "name": "Abyssal Beacon Elixir", "category": "utility","min_level": 44, "xp": 178, "ingredients": {"uncut_sunquartz": 1, "gold_ore": 1, "golden_lavender": 1, "water_bucket": 1}, "summary": "Cave Potion (12m): +175% Cave Encounters & boosts Rare Cave Wildkin odds! • 136 G"},
 	{"id": "alchemy_lure_elixir",     "name": "Aether Lure Elixir",     "category": "utility","min_level": 48, "xp": 195, "ingredients": {"uncut_sunquartz": 1, "golden_lavender": 1, "seasoned_charcoal": 1, "water_bucket": 1}, "summary": "Overworld Potion (8m): Draws rarer & higher-tier Wildkin encounters! • 145 G"},
 	{"id": "alchemy_titan_draught",   "name": "Titan's Guard Draught",  "category": "combat", "min_level": 54, "xp": 228, "ingredients": {"twilight_glowcap": 1, "stag_antlers": 1, "water_bucket": 1}, "summary": "Elite Battle Tonic: Grants +1 ATK & +1 DEF stage simultaneously! • 175 G"},
 	{"id": "alchemy_revival_draught", "name": "Solara Revival Draught", "category": "revive", "min_level": 60, "xp": 265, "ingredients": {"twilight_glowcap": 1, "pristine_wolf_fang": 1, "water_bucket": 1}, "summary": "Revival Potion: Revives a fainted Wildkin to 50% HP in or out of battle! • 220 G"},
@@ -3431,6 +3675,13 @@ const ITEMS_DB: Dictionary = {
 	"alchemy_revival_draught": {"name": "Solara Revival Draught",      "desc": "Revival Potion: Revives a fainted Wildkin to 50% HP in or out of battle!", "price": 440, "sell": 220, "kind": "potion", "alchemy_potion": true, "revive_pct": 0.50, "icon_override": "solara_elixir"},
 	"alchemy_arcane_elixir":   {"name": "Arcane Resonance Elixir",     "desc": "Elite Battle Potion: Grants +1 SPI & +1 RES stage simultaneously!", "price": 520, "sell": 260, "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"spi": 1, "res": 1}, "icon_override": "aether_ether"},
 	"alchemy_phoenix_elixir":  {"name": "Phoenix Solara Elixir",       "desc": "Apex Revival Potion: Revives a fainted Wildkin to 100% HP & clears all status!", "price": 960, "sell": 480, "kind": "potion", "alchemy_potion": true, "revive_pct": 1.00, "cure_all_status": true, "icon_override": "solara_elixir"},
+	# Tiered Subterranean Cave Encounter Alchemy Potions (3 Repel Tiers & 3 Lure Tiers!)
+	"alchemy_cave_hush_vial":        {"name": "Cavern Hush Vial",       "desc": "Cave Potion (8m): Reduces subterranean cave Wildkin encounter rate by 40%.", "price": 48,  "sell": 24,  "kind": "potion", "alchemy_potion": true, "alchemy_buff": "cave_repel",     "buff_val": 0.40, "buff_dur_s": 480.0, "buff_label": "-40% Cave Encounters", "icon_override": "herb_tonic"},
+	"alchemy_deep_ward_tonic":       {"name": "Deep Ward Tonic",        "desc": "Cave Potion (10m): Reduces subterranean cave Wildkin encounter rate by 70%.", "price": 116, "sell": 58,  "kind": "potion", "alchemy_potion": true, "alchemy_buff": "cave_repel",     "buff_val": 0.70, "buff_dur_s": 600.0, "buff_label": "-70% Cave Encounters", "icon_override": "super_tonic"},
+	"alchemy_silent_depths_elixir":  {"name": "Silent Depths Elixir",   "desc": "Cave Potion (12m): Silences 100% of wild cave encounters so you can mine in total peace!", "price": 208, "sell": 104, "kind": "potion", "alchemy_potion": true, "alchemy_buff": "cave_repel",     "buff_val": 1.00, "buff_dur_s": 720.0, "buff_label": "-100% Cave Encounters", "icon_override": "solara_elixir"},
+	"alchemy_echo_lure_vial":        {"name": "Echo Lure Vial",         "desc": "Cave Potion (8m): Resonates through cavern tunnels to increase cave Wildkin encounters by +50%.", "price": 64,  "sell": 32,  "kind": "potion", "alchemy_potion": true, "alchemy_buff": "cave_lure",      "buff_val": 0.50, "buff_dur_s": 480.0, "buff_label": "+50% Cave Encounters", "icon_override": "aether_ether"},
+	"alchemy_cavern_call_brew":      {"name": "Cavern Call Brew",       "desc": "Cave Potion (10m): Echoes across deep shafts to double cave Wildkin encounter rate (+100%).", "price": 132, "sell": 66,  "kind": "potion", "alchemy_potion": true, "alchemy_buff": "cave_lure",      "buff_val": 1.00, "buff_dur_s": 600.0, "buff_label": "+100% Cave Encounters", "icon_override": "aether_ether"},
+	"alchemy_abyssal_beacon_elixir": {"name": "Abyssal Beacon Elixir",  "desc": "Cave Potion (12m): +175% cave Wildkin encounter rate & strongly boosts Rare Cave Wildkin odds!", "price": 272, "sell": 136, "kind": "potion", "alchemy_potion": true, "alchemy_buff": "cave_lure_rare", "buff_val": 1.75, "buff_dur_s": 720.0, "buff_label": "+175% Cave & Rare Lure", "icon_override": "solara_elixir"},
 	"cooked_catfish_platter":  {"name": "Blackened Catfish Platter",   "desc": "Turn Meal: Cast-iron spiced river catfish restoring 195 HP to any chosen Wildkin.", "price": 192, "sell": 96, "kind": "food", "cooked_food": true, "heal": 195},
 	"cooked_starberry_tart":   {"name": "Starberry Blossom Tart",      "desc": "Turn Meal: Full Heal on any chosen Wildkin + Grants +12% Gathering XP across all skills (6m)!", "price": 380, "sell": 190, "kind": "food", "cooked_food": true, "heal": 999, "buff_type": "all_xp", "buff_val": 0.12, "buff_dur_s": 360.0, "buff_label": "+12% All Gathering XP"},
 	"cooked_cedar_salmon":     {"name": "Cedar-Planked Salmon",        "desc": "Turn Meal: Smoky cedar-roasted crimson salmon restoring 240 HP to any chosen Wildkin.", "price": 260, "sell": 130, "kind": "food", "cooked_food": true, "heal": 240},
@@ -7511,6 +7762,32 @@ func has_ward_mist_active() -> bool:
 func has_lure_elixir_active() -> bool:
 	return get_alchemy_buff_bonus("lure_rare") > 0.0
 
+func has_cave_rare_lure_active() -> bool:
+	return get_alchemy_buff_bonus("cave_lure_rare") > 0.0
+
+func has_cave_encounter_potion_active() -> bool:
+	if get_active_alchemy_buff_remaining_s() <= 0.0:
+		return false
+	return str(active_alchemy_buff.get("buff_type", "")) in ["cave_repel", "cave_lure", "cave_lure_rare"]
+
+func get_cave_encounter_rate_mult() -> float:
+	# Multiplies subterranean cave Wildkin encounter probability cleanly!
+	# Dedicated Cave Alchemy potions (Cavern Hush -40%, Deep Ward -70%, Silent Depths -100%,
+	# Echo Lure +50%, Cavern Call +100%, Abyssal Beacon +175%) take priority; outdoor Ward Mist / Smoke also calm caves.
+	var repel := get_alchemy_buff_bonus("cave_repel")
+	if repel > 0.0:
+		return clampf(1.0 - repel, 0.0, 1.0)
+	var lure := get_alchemy_buff_bonus("cave_lure")
+	if lure > 0.0:
+		return 1.0 + lure
+	var lure_rare := get_alchemy_buff_bonus("cave_lure_rare")
+	if lure_rare > 0.0:
+		return 1.0 + lure_rare
+	var mult := 1.0
+	if has_ward_smoke_active() or has_ward_mist_active():
+		mult *= 0.40
+	return mult
+
 func get_food_buff_bonus(buff_key: String) -> float:
 	var total := 0.0
 	if get_active_food_buff_remaining_s() > 0.0:
@@ -9088,6 +9365,7 @@ const RIGHT_FACING_BATTLE_SPRITES: Array[String] = [
 
 const TINY_BATTLE_SPECIES: Array[String] = [
 	"peepchick", "pipmouse", "dewsnail", "fluffseed", "puddletad", "twigsprout", "cottontuft", "pebblite",
+	"echowing", "glimmole", "lumenmoth",
 ]
 
 func should_flip_battle_sprite(species_id: String, want_right: bool) -> bool:

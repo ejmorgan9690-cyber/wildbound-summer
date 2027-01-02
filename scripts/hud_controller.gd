@@ -249,6 +249,7 @@ var _battle_e_hit: float = 0.0
 var _battle_shake_t: float = 0.0
 var _battle_shake_amp: float = 7.0
 var _battle_arena_stage: Control
+var _battle_arena_bg: TextureRect = null
 var _battle_vs_label: Label
 var _battle_player_portrait: TextureRect
 var _battle_player_name: Label
@@ -9660,12 +9661,12 @@ func _build_battle_overlay() -> void:
 	_battle_arena_stage.clip_contents = true
 	root_v.add_child(_battle_arena_stage)
 
-	var arena_bg := TextureRect.new()
-	arena_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	arena_bg.texture = GameState.load_tex("res://assets/sprites/battle-bg-meadow.jpg")
-	arena_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	arena_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_battle_arena_stage.add_child(arena_bg)
+	_battle_arena_bg = TextureRect.new()
+	_battle_arena_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_arena_bg.texture = GameState.load_tex("res://assets/sprites/battle-bg-meadow.jpg")
+	_battle_arena_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_arena_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_battle_arena_stage.add_child(_battle_arena_bg)
 
 	# Smooth top & bottom gradient scrims (seamless feathering matching BattleView.tsx!)
 	var top_grad := GradientTexture2D.new()
@@ -10744,6 +10745,10 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_reward_gold = reward_gold if is_trainer else 0
 	_battle_bonus_gold = 0 if is_trainer else maxi(0, reward_gold)
 	_battle_encounter_source = encounter_source
+	if _battle_arena_bg != null:
+		var is_cave_arena := (encounter_source == "cave" or GameState.current_zone_id == "sunstone_mine_cave")
+		var bg_path := "res://assets/sprites/battle-bg-cave.jpg" if is_cave_arena else "res://assets/sprites/battle-bg-meadow.jpg"
+		_battle_arena_bg.texture = GameState.load_tex(bg_path)
 	_battle_on_complete = on_complete
 	_battle_active_party_idx = first_alive
 	GameState.normalize_wildkin(GameState.party[_battle_active_party_idx])
@@ -10898,6 +10903,8 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 		_battle_log.text = "✦ AN ELITE WILD %s APPEARED! A rare radiant aura shimmers around it! ✦" % str(_battle_enemy["name"]).to_upper()
 	elif _battle_encounter_source == "water":
 		_battle_log.text = "A wild %s burst from the rippling river!" % _battle_enemy["name"]
+	elif _battle_encounter_source == "cave":
+		_battle_log.text = "A wild %s emerged from the cavern shadows!" % _battle_enemy["name"]
 	else:
 		_battle_log.text = "A wild %s sprang from the tall grass!" % _battle_enemy["name"]
 	_battle_status_tag.text = ""

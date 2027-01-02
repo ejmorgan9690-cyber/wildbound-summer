@@ -3104,71 +3104,59 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 					var fist_up_local := Vector3(-9.8 * arm_up_px_sz, 375.9 * arm_up_px_sz, 0.0)
 					var fist_up_local_l := Vector3(9.8 * arm_up_px_sz, 375.9 * arm_up_px_sz, 0.0)
 
-					if _is_mining and _swing_arm2_pivot != null and _swing_arm2_up_sprite != null:
-						# TRUE TWO-HANDED NORTH-FACING OVERHEAD PICKAXE SLAM!
-						# In Basis(UP, +76 deg), local +X points straight North (-Z into the ore boulder!), and +39.1 deg makes the shaft vertical (+90 deg):
-						#  - Wind-up: pick_swing_n = +28 deg -> shaft at 118 deg (cocked high overhead behind his head!)
-						#  - Downswing impact: pick_swing_n = -112 deg -> shaft at -22 deg (sharp front pick prong plunging STRAIGHT DOWN into the ore boulder!)
+					if _is_mining and _swing_arm_up_sprite != null:
+						# TRUE NORTH-FACING OVERHEAD PICKAXE SLAM (VERTICAL N-S CLEAVAGE PLANE)!
+						# Uses the thick back-view right arm (leaving the body sheet's natural left shoulder intact, zero double-arm!)
+						# Pickaxe stays strictly in the vertical North-South cleavage plane (+72 deg Y yaw) so the sharp front prong
+						# plunges EDGE-ON straight down into the ore boulder (NEVER slapping flat-sideways!).
+						if _swing_arm2_pivot != null:
+							_swing_arm2_pivot.visible = false
 						var pick_swing_n := 0.0
 						var pick_lift_y := 0.0
-						var pick_reach_z := -0.105
+						var pick_x_n := 22.0
+						var pick_reach_z := -0.115
 						if t < 0.42:
 							var u := ease(t / 0.42, -1.6)
-							pick_swing_n = lerpf(-96.0, +26.0, u)
-							pick_lift_y = lerpf(278.0, 396.0, u)
-							pick_reach_z = lerpf(-0.125, -0.092, u)
+							pick_swing_n = lerpf(-76.0, +28.0, u)
+							pick_lift_y = lerpf(324.0, 404.0, u)
+							pick_x_n = lerpf(16.0, 26.0, u)
+							pick_reach_z = lerpf(-0.125, -0.095, u)
 						elif t < 0.56:
-							# Explosive downward-forward slam: plunges sharp front pick prong straight down into the center of the ore rock!
 							var u := ease((t - 0.42) / 0.14, 0.34)
-							pick_swing_n = lerpf(+26.0, -108.0, u)
-							pick_lift_y = lerpf(396.0, 270.0, u)
-							pick_reach_z = lerpf(-0.092, -0.132, u)
+							pick_swing_n = lerpf(+28.0, -94.0, u)
+							pick_lift_y = lerpf(404.0, 314.0, u)
+							pick_x_n = lerpf(26.0, 12.0, u)
+							pick_reach_z = lerpf(-0.095, -0.148, u)
 						elif t < 0.74:
-							# Crisp rock impact bite
 							var u := ease((t - 0.56) / 0.18, 0.55)
-							pick_swing_n = lerpf(-108.0, -114.0, u)
-							pick_lift_y = lerpf(270.0, 264.0, u)
-							pick_reach_z = -0.135
+							pick_swing_n = lerpf(-94.0, -100.0, u)
+							pick_lift_y = lerpf(314.0, 310.0, u)
+							pick_x_n = 12.0
+							pick_reach_z = -0.152
 						else:
-							# Smooth lift back toward overhead wind-up
 							var u := ease((t - 0.74) / 0.26, -1.4)
-							pick_swing_n = lerpf(-114.0, -96.0, u)
-							pick_lift_y = lerpf(264.0, 278.0, u)
-							pick_reach_z = lerpf(-0.135, -0.125, u)
+							pick_swing_n = lerpf(-100.0, -76.0, u)
+							pick_lift_y = lerpf(310.0, 324.0, u)
+							pick_x_n = lerpf(12.0, 16.0, u)
+							pick_reach_z = lerpf(-0.152, -0.125, u)
 
 						if _rod_mat != null:
 							_rod_mat.set_shader_parameter("carry_reel_up", 0.0)
-						var north_plane_b := Basis(Vector3.UP, deg_to_rad(74.0))
+						var north_plane_b := Basis(Vector3.UP, deg_to_rad(72.0))
 						_tool_sprite.flip_h = false
 						_tool_sprite.offset = Vector2(-axe_grip_x, -axe_grip_y)
-						_tool_sprite.position = Vector3(0.0, pick_lift_y * px_m, 0.0) + cam_view_local * pick_reach_z
+						_tool_sprite.position = Vector3(pick_x_n * px_m, pick_lift_y * px_m, 0.0) + cam_view_local * pick_reach_z
 						_tool_sprite.basis = north_plane_b * Basis(Vector3.BACK, deg_to_rad(39.1 + pick_swing_n)) * Basis.from_scale(Vector3.ONE * (axe_scale * 1.04))
 
-						# Aim BOTH full-bodied back-view arms visibly from right (+34) and left (-34) shoulders up to the centered handle!
 						var lower_grip_pos: Vector3 = _tool_sprite.position
-						var u2_n_px := _get_exact_tool_grip_px(_tool_sprite.texture, 0.40, Vector2(215.0, 215.0))
-						var upper_grip_pos: Vector3 = _tool_sprite.transform * Vector3((u2_n_px.x + _tool_sprite.offset.x) * _tool_sprite.pixel_size, (u2_n_px.y + _tool_sprite.offset.y) * _tool_sprite.pixel_size, 0.0)
-
 						var arm_up_len := 375.9 * arm_up_px_sz
-						var sh_r_n := Vector3(34.0 * px_m, 274.0 * px_m, 0.0) + cam_view_local * (-0.044)
-						var vr_n := Vector2(lower_grip_pos.x - sh_r_n.x, lower_grip_pos.y - sh_r_n.y)
-						var len_r := clampf(vr_n.length() / arm_up_len, 0.44, 1.04)
-						var ang_r := atan2(vr_n.y, vr_n.x) - PI * 0.5
+						var sh_r_n := Vector3(30.0 * px_m, 274.0 * px_m, 0.0) + cam_view_local * (-0.048)
+						var vr_n := Vector2(lower_grip_pos.x - sh_r_n.x, maxf(0.12, lower_grip_pos.y - sh_r_n.y))
+						var len_r := clampf(vr_n.length() / arm_up_len, 0.44, 1.02)
+						var ang_r := clampf(atan2(vr_n.y, vr_n.x) - PI * 0.5, deg_to_rad(-32.0), deg_to_rad(28.0))
 						_swing_arm_pivot.position = sh_r_n
 						_swing_arm_pivot.basis = Basis(Vector3.BACK, ang_r) * Basis.from_scale(Vector3(1.0, len_r, 1.0))
 						_swing_arm_pivot.visible = true
-
-						_swing_arm2_sprite.visible = false
-						if _swing_arm2_fg_sprite != null:
-							_swing_arm2_fg_sprite.visible = false
-						_swing_arm2_up_sprite.visible = true
-						var sh_l_n := Vector3(-34.0 * px_m, 274.0 * px_m, 0.0) + cam_view_local * (-0.044)
-						var vl_n := Vector2(upper_grip_pos.x - sh_l_n.x, upper_grip_pos.y - sh_l_n.y)
-						var len_l := clampf(vl_n.length() / arm_up_len, 0.44, 1.06)
-						var ang_l := atan2(vl_n.y, vl_n.x) - PI * 0.5
-						_swing_arm2_pivot.position = sh_l_n
-						_swing_arm2_pivot.basis = Basis(Vector3.BACK, ang_l) * Basis.from_scale(Vector3(1.0, len_l, 1.0))
-						_swing_arm2_pivot.visible = true
 						return
 
 					var arm_tilt_z := 0.0
@@ -3471,54 +3459,54 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 						wrist_deg = lerpf(-14.0, -12.0, u)
 				elif sdir == "down":
 					# Facing SOUTH (front view): TRUE 3D forward-toward-target overhead chop / 2H pickaxe slam!
-					# For 2H Mining, gentle -28 deg yaw & clean +60 deg overhead peak keep BOTH arms naturally extended (zero collar pinch!)
-					sh_px = Vector2(-44.0 if _is_mining else -50.0, 290.0)
-					plane_yaw_deg = -28.0 if _is_mining else -58.0
+					# For 2H Mining, angled -34 deg right-side arc & +22 deg peak keep BOTH hands clear of his face & sleeves seated on shoulders!
+					sh_px = Vector2(-36.0 if _is_mining else -50.0, 288.0 if _is_mining else 290.0)
+					plane_yaw_deg = -34.0 if _is_mining else -58.0
 					pivot_scale_x = 1.0
 					arm_z = 0.036
 					tool_z_rel = 0.012
 					show_fg_fingers = true
 					axe_scale *= 0.96
 					var mine_drop_s := -12.0 if is_pick_mode else 0.0
-					var peak_s := 56.0 if _is_mining else 84.0
-					var peak_w_s := -24.0 if _is_mining else 8.0
+					var peak_s := 22.0 if _is_mining else 84.0
+					var peak_w_s := -12.0 if _is_mining else 8.0
 					if t < 0.42:
-						# Lift cleanly overhead where both hands naturally grip the pickaxe handle!
 						var u := ease(t / 0.42, -1.6)
 						arm_deg = lerpf(-50.0 + mine_drop_s, peak_s, u)
 						wrist_deg = lerpf(-14.0, peak_w_s, u)
 					elif t < 0.56:
-						# Explosive downward-forward slam straight into center-front target!
 						var u := ease((t - 0.42) / 0.14, 0.35)
 						arm_deg = lerpf(peak_s, -52.0 + mine_drop_s, u)
 						wrist_deg = lerpf(peak_w_s, -24.0 if is_pick_mode else -20.0, u)
 					elif t < 0.74:
-						# Crisp impact bite
 						var u := ease((t - 0.56) / 0.18, 0.55)
-						arm_deg = lerpf(-52.0 + mine_drop_s, -62.0 + mine_drop_s, u)
+						arm_deg = lerpf(-52.0 + mine_drop_s, -60.0 + mine_drop_s, u)
 						wrist_deg = lerpf(-24.0 if is_pick_mode else -20.0, -16.0, u)
 					else:
 						var u := ease((t - 0.74) / 0.26, -1.4)
-						arm_deg = lerpf(-62.0 + mine_drop_s, -50.0 + mine_drop_s, u)
+						arm_deg = lerpf(-60.0 + mine_drop_s, -50.0 + mine_drop_s, u)
 						wrist_deg = lerpf(-16.0, -14.0, u)
 				else:
 					# Facing EAST or WEST: crisp back-and-forth overhead chop / 2H pickaxe slam!
-					var sx_raw := (-42.0 if _is_mining else (-6.0 if f_idx == 2 else -42.0))
+					# For 2H Mining, cap peak at +42 deg & wrist at -18 deg so BOTH hands stay cleanly in front of his forehead (ZERO arm hiding/stump!)
+					var sx_raw := (-36.0 if _is_mining else (-6.0 if f_idx == 2 else -42.0))
 					sh_px = Vector2(-sx_raw if chop_left else sx_raw, 288.0)
 					var dir_sign := -1.0 if chop_left else 1.0
 					arm_z = 0.032
 					tool_z_rel = 0.012
 					show_fg_fingers = true
 					var mine_drop_e := -14.0 if is_pick_mode else 0.0
+					var peak_e := 34.0 if _is_mining else 80.0
+					var peak_w_e := -14.0 if _is_mining else 10.0
 					if t < 0.42:
 						var u := ease(t / 0.42, -1.6)
-						arm_deg = lerpf(-26.0 + mine_drop_e, +80.0, u)
-						wrist_deg = lerpf(-12.0, +10.0, u)
-						pivot_scale_x = dir_sign * (1.0 - 0.12 * sin(u * PI))
+						arm_deg = lerpf(-26.0 + mine_drop_e, peak_e, u)
+						wrist_deg = lerpf(-12.0, peak_w_e, u)
+						pivot_scale_x = dir_sign * (1.0 - (0.04 if _is_mining else 0.12) * sin(u * PI))
 					elif t < 0.56:
 						var u := ease((t - 0.42) / 0.14, 0.35)
-						arm_deg = lerpf(+80.0, -24.0 + mine_drop_e, u)
-						wrist_deg = lerpf(+10.0, -26.0 if is_pick_mode else -20.0, u)
+						arm_deg = lerpf(peak_e, -24.0 + mine_drop_e, u)
+						wrist_deg = lerpf(peak_w_e, -26.0 if is_pick_mode else -20.0, u)
 						pivot_scale_x = dir_sign
 					elif t < 0.74:
 						var u := ease((t - 0.56) / 0.18, 0.55)
@@ -3552,60 +3540,63 @@ func _update_held_tool_pose(sway_deg: float = 0.0) -> void:
 				_tool_sprite.basis = plane_basis * Basis(Vector3.BACK, deg_to_rad(total_tool_deg)) * Basis.from_scale(Vector3(axe_scale * 0.98 * tool_sign, axe_scale * 0.98, axe_scale * 0.98))
 
 				# TWO-HANDED PICKAXE LEAD ARM (East / West / South):
-				# Mathematically welds his left fist onto the UPPER pickaxe handle (42% up the shaft) with 0.000px drift
-				# throughout the entire overhead wind-up, explosive downswing, and rock impact!
+				# Exact 3D camera-aligned shoulder-to-handle lock onto the UPPER pickaxe handle (36% up the shaft)!
+				# Eliminates isometric depth-projection drift (0.000px fist error) & never crosses vertical flip singularity!
 				if _is_mining and _swing_arm2_pivot != null and _swing_arm2_sprite != null:
 					_swing_arm2_sprite.visible = true
 					if _swing_arm2_up_sprite != null:
 						_swing_arm2_up_sprite.visible = false
-					var u2_px := _get_exact_tool_grip_px(_tool_sprite.texture, 0.42, Vector2(215.0, 215.0))
+					var u2_px := _get_exact_tool_grip_px(_tool_sprite.texture, 0.36, Vector2(202.0, 202.0))
 					var u2_lx: float = ((512.0 - u2_px.x) if _tool_sprite.flip_h else u2_px.x) + _tool_sprite.offset.x
 					var u2_ly: float = u2_px.y + _tool_sprite.offset.y
 					var grip2_pos: Vector3 = _tool_sprite.transform * Vector3(u2_lx * _tool_sprite.pixel_size, u2_ly * _tool_sprite.pixel_size, 0.0)
 					var arm_len_base: float = 362.7 * arm_px_sz
 					var fist_y_off: float = ((256.0 - 103.6) - 133.3) * arm_px_sz
+					var cam_n := cam_view_local.normalized()
 
 					if sdir == "down":
-						# Facing South: left arm reaches smoothly INWARD-FORWARD from screen-right shoulder (+46, 290) to upper pickaxe grip!
-						var sh2_s := Vector3(46.0 * px_m, 290.0 * px_m, 0.0) + cam_view_local * 0.030
-						var v3 := grip2_pos - sh2_s
-						var dist3 := maxf(0.14, v3.length())
-						var reach_s := clampf(dist3 / arm_len_base, 0.52, 1.16)
-						var x_dir := v3 / dist3
-						# Mirror arm horizontally (-X along reach toward left) so thumb sits naturally on top!
-						var z_dir := Vector3(0.0, 0.0, 1.0)
-						var y_dir := z_dir.cross(-x_dir)
-						if y_dir.length_squared() < 0.001:
-							y_dir = Vector3.UP
-						else:
-							y_dir = y_dir.normalized()
-						z_dir = (-x_dir).cross(y_dir).normalized()
-						# Compensate subtle fist_y_off perpendicular to arm axis so fist centers dead-on grip2_pos
-						var corr_pos := sh2_s - y_dir * fist_y_off * 0.65
-						_swing_arm2_pivot.position = corr_pos
-						_swing_arm2_pivot.basis = Basis((-x_dir) * (-reach_s), y_dir, z_dir)
+						# Facing South: exact 3D mirrored left arm from screen-right shoulder (+38, 290) directly to 3D upper grip!
+						var sh2_s := Vector3(38.0 * px_m, 290.0 * px_m, 0.0) + cam_view_local * 0.022
+						var v3_raw := grip2_pos - sh2_s
+						var y_s := cam_n.cross(-v3_raw).normalized()
+						if y_s.y < 0.0:
+							y_s = -y_s
+						var sy_s := clampf(0.84 + 0.16 * clampf(v3_raw.length() / arm_len_base, 0.52, 1.10), 0.84, 1.0)
+						var v3_s := (grip2_pos - y_s * (fist_y_off * sy_s)) - sh2_s
+						var dist_s := maxf(0.14, v3_s.length())
+						var reach_s := clampf(dist_s / arm_len_base, 0.52, 1.12)
+						var x_dir_s := v3_s / dist_s
+						y_s = cam_n.cross(-x_dir_s).normalized()
+						var z_dir_s := (-x_dir_s).cross(y_s).normalized()
+						_swing_arm2_pivot.position = sh2_s
+						_swing_arm2_pivot.basis = Basis(x_dir_s * reach_s, y_s * sy_s, z_dir_s)
 						_swing_arm2_pivot.visible = true
 						if _swing_arm2_fg_sprite != null:
 							_swing_arm2_fg_sprite.visible = true
-							_swing_arm2_fg_sprite.position = Vector3(0.0, 0.0, 0.042)
+							_swing_arm2_fg_sprite.position = Vector3(0.0, 0.0, 0.022)
 					else:
-						# Facing East or West: far (left) arm emerges cleanly from far shoulder behind chest/vest (-0.024 Z)
-						# and grips the upper pickaxe handle with curled fingers wrapping right over the front of the shaft!
-						var sh2_x := -26.0 if chop_left else 26.0
-						var sh2_e := Vector3(sh2_x * px_m, 286.0 * px_m, 0.0) + cam_view_local * (-0.024)
-						var d2 := Vector2(grip2_pos.x - sh2_e.x, grip2_pos.y - sh2_e.y)
-						var dist2 := maxf(0.14, d2.length())
-						var reach2 := clampf(dist2 / arm_len_base, 0.56, 1.18)
-						var f_corr := atan2(fist_y_off, dist2)
-						var ang2: float = (atan2(d2.y, d2.x) - PI + f_corr) if chop_left else (atan2(d2.y, d2.x) - f_corr)
-						var sx2 := -reach2 if chop_left else reach2
+						# Facing East or West: far (left) arm emerges cleanly from far shoulder (-28 / +28px, behind torso & shaft)
+						# Exact 3D grip lock with zero vertical flip or chest-edge sleeve overlap!
+						var sh2_x := -28.0 if chop_left else 28.0
+						var sh2_e := Vector3(sh2_x * px_m, 286.0 * px_m, 0.0) + cam_view_local * (-0.042)
+						var v3_raw_e := grip2_pos - sh2_e
+						var ref_e := (-v3_raw_e) if chop_left else v3_raw_e
+						var y_e := cam_n.cross(ref_e).normalized()
+						if y_e.y < 0.0:
+							y_e = -y_e
+						var sy_e := clampf(0.86 + 0.14 * clampf(v3_raw_e.length() / arm_len_base, 0.54, 1.12), 0.86, 1.0)
+						var v3_e := (grip2_pos - y_e * (fist_y_off * sy_e)) - sh2_e
+						var dist_e := maxf(0.14, v3_e.length())
+						var reach_e := clampf(dist_e / arm_len_base, 0.54, 1.14)
+						var x_dir_e := v3_e / dist_e
+						var ref_e2 := (-x_dir_e) if chop_left else x_dir_e
+						y_e = cam_n.cross(ref_e2).normalized()
+						var z_dir_e := ref_e2.cross(y_e).normalized()
 						_swing_arm2_pivot.position = sh2_e
-						_swing_arm2_pivot.basis = Basis(Vector3.BACK, ang2) * Basis.from_scale(Vector3(sx2, 1.0, 1.0))
+						_swing_arm2_pivot.basis = Basis(x_dir_e * reach_e, y_e * sy_e, z_dir_e)
 						_swing_arm2_pivot.visible = true
 						if _swing_arm2_fg_sprite != null:
-							_swing_arm2_fg_sprite.visible = true
-							# Offset curled fingers strictly forward of _tool_sprite so they visibly wrap around the upper handle!
-							_swing_arm2_fg_sprite.position = Vector3(0.0, 0.0, 0.074)
+							_swing_arm2_fg_sprite.visible = false
 				return
 
 			axe_scale *= 0.98

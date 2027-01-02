@@ -62,6 +62,7 @@ var _walk_frame_idx: int = 0 # 0=idle/pass, 1=walk1/contact, 2=idle/pass, 3=walk
 var _is_walking: bool = false
 var _stuck_timer: float = 0.0
 var _grass_step_accum: float = 0.0
+var _cave_step_accum: float = 0.0
 var _encounter_grace_timer: float = 2.0
 
 var _path_waypoints: Array[Vector3] = []
@@ -2530,6 +2531,21 @@ func _physics_process(delta: float) -> void:
 				if randf() < 0.34:
 					_encounter_grace_timer = 3.2
 					wild_grass_step.emit()
+		# Pokémon-style Subterranean Cave Wildkin Encounter check (low exploration-friendly base rate,
+		# smoothly scaled by Cave Repel / Cave Lure Alchemy potions — 0% when Silent Depths Elixir is active!)
+		elif not is_interior_mode and not in_tall_grass and _encounter_grace_timer <= 0.0:
+			var par_cv := get_parent()
+			var is_ug_cv: bool = (par_cv != null and par_cv.has_method("_is_underground_zone") and bool(par_cv.call("_is_underground_zone")))
+			if is_ug_cv and global_position.z < 22.0:
+				var c_mult := GameState.get_cave_encounter_rate_mult()
+				if c_mult > 0.001:
+					_cave_step_accum += actual_moved
+					if _cave_step_accum >= 13.5:
+						_cave_step_accum = 0.0
+						var roll_p := clampf(0.24 * c_mult, 0.0, 0.88)
+						if randf() < roll_p:
+							_encounter_grace_timer = 6.0 if c_mult <= 1.0 else 3.8
+							wild_grass_step.emit()
 	elif not scripted_walk_active:
 		if _is_walking:
 			_is_walking = false
