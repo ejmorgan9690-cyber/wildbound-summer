@@ -637,6 +637,7 @@ func _build_zone_pathfinder() -> void:
 		"splat_path": R2_SPLAT_PATH,
 		"water_kind": "river",
 		"river_points": R2_RIVER_POINTS,
+		"river_bank_min_dist": 4.65,
 		"bridge_specs": [
 			{"c": R2_BRIDGE_CENTER, "a": deg_to_rad(R2_BRIDGE_ROT_DEG), "span": R2_BRIDGE_SPAN, "half_w": R2_BRIDGE_HALF_W},
 		],
@@ -1305,7 +1306,7 @@ func _spawn_r2_river_fishing_spots() -> void:
 		var rx := float(c["x"])
 		var rz := _r2_river_z_at(rx)
 		var wxz := Vector2(rx, rz)
-		var b_off := -4.3 if bool(c["north_bank"]) else 4.3
+		var b_off := -5.0 if bool(c["north_bank"]) else 5.0
 		var bxz := Vector2(rx, rz + b_off)
 
 		var spot_root := Node3D.new()

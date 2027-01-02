@@ -698,6 +698,7 @@ func _build_zone_pathfinder() -> void:
 		"splat_path": R4_SPLAT_PATH,
 		"water_kind": "river",
 		"river_points": R4_SPRING_POINTS,
+		"river_bank_min_dist": 4.65,
 		"bridge_specs": [
 			{"c": R4_BRIDGE_LOWER_C, "a": deg_to_rad(R4_BRIDGE_ROT_DEG), "span": R4_BRIDGE_SPAN, "half_w": R4_BRIDGE_HALF_W + 0.35},
 			{"c": R4_BRIDGE_UPPER_C, "a": deg_to_rad(R4_BRIDGE_ROT_DEG), "span": R4_BRIDGE_SPAN, "half_w": R4_BRIDGE_HALF_W + 0.35},

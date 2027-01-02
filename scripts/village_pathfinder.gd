@@ -22,6 +22,7 @@ var walk_max_z: float = 35.5
 # Water geometry mode: "river" (Sunmeadow River + stone bridges OR custom route river + wooden bridges) | "pond" (Woodland Pond + pier) | "none"
 var water_kind: String = "river"
 var river_points: Array[Vector2] = []
+var river_bank_min_dist: float = 3.45
 var bridge_specs: Array[Dictionary] = []
 var pond_center: Vector2 = Vector2(-18.5, 13.5)
 var pond_rx: float = 7.8
@@ -48,6 +49,7 @@ func build_from_scene(village_root: Node3D) -> void:
 	walk_max_z = 35.5
 	water_kind = "river"
 	river_points = []
+	river_bank_min_dist = 3.45
 	bridge_specs = []
 	pier_rect = Rect2()
 	pier_half_len = 0.0
@@ -142,6 +144,7 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 	for rp in cfg.get("river_points", []):
 		if rp is Vector2:
 			river_points.append(rp)
+	river_bank_min_dist = float(cfg.get("river_bank_min_dist", 3.45))
 	bridge_specs = []
 	for bs in cfg.get("bridge_specs", []):
 		if bs is Dictionary:
@@ -184,7 +187,7 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 			if water_kind == "pond" and pond_norm_dist(wx, wz) < 1.06 and not is_on_pier_xz(wx, wz):
 				_astar.set_point_solid(cell, true)
 				continue
-			elif water_kind == "river" and _river_dist_at(wx, wz) < 3.40:
+			elif water_kind == "river" and _river_dist_at(wx, wz) < maxf(3.40, river_bank_min_dist - 0.10):
 				_astar.set_point_solid(cell, true)
 				continue
 
@@ -627,10 +630,10 @@ func find_nearest_bank_point(from_pos: Vector3, water_pos: Vector3) -> Vector3:
 			return cell_to_world(_nearest_walkable_cell(c_water))
 		return best_pt
 
-	# Default Sunmeadow River bank search (preferring the player's current bank side!)
+	# Default River bank search (preferring the player's current bank side & strictly outside any solid RiverBankWall!)
 	var player_rz := _river_z_at(from_pos.x)
 	var player_north := from_pos.z < player_rz
-	for radius in range(2, 18):
+	for radius in range(2, 24):
 		for dy in range(-radius, radius + 1):
 			for dx in range(-radius, radius + 1):
 				if abs(dx) != radius and abs(dy) != radius:
@@ -642,7 +645,7 @@ func find_nearest_bank_point(from_pos: Vector3, water_pos: Vector3) -> Vector3:
 				if _is_on_bridge_xz(wp.x, wp.z):
 					continue
 				var rdist := _river_dist_at(wp.x, wp.z)
-				if rdist < 3.45:
+				if rdist < river_bank_min_dist:
 					continue
 				var cand_north := wp.z < _river_z_at(wp.x)
 				var side_pen := 0.0 if (cand_north == player_north) else 28.0
@@ -652,7 +655,7 @@ func find_nearest_bank_point(from_pos: Vector3, water_pos: Vector3) -> Vector3:
 				if score < best_score:
 					best_score = score
 					best_pt = wp
-		if best_score < 12.0:
+		if best_score < 16.0:
 			break
 	if best_score >= 1e8:
 		return cell_to_world(_nearest_walkable_cell(c_water))
