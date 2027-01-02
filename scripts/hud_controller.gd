@@ -321,15 +321,48 @@ var _battle_e2_target_tag: Label = null
 var _battle_e_style_normal: StyleBoxFlat = null
 var _battle_e_style_target: StyleBoxFlat = null
 var _battle_e_style_fainted: StyleBoxFlat = null
-var _battle_enemy_target_ring: Panel = null
+var _battle_enemy_target_ring: TextureRect = null
 var _battle_enemy_target_arrow: Label = null
 var _battle_enemy2_stage: Control = null
 var _battle_enemy2_sprite: TextureRect = null
 var _battle_enemy2_vfx: Label = null
-var _battle_enemy2_target_ring: Panel = null
+var _battle_enemy2_target_ring: TextureRect = null
 var _battle_enemy2_target_arrow: Label = null
 var _battle_double_badge: PanelContainer = null
 var _battle_double_badge_lbl: Label = null
+var _battle_p_slots: Array[int] = []
+var _battle_p_acting_slot: int = 0
+var _battle_p_queued_actions: Array[Dictionary] = []
+var _battle_p2_stages: Dictionary = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+var _battle_p2_status_turns: int = 0
+var _battle_p2_thorns_turns: int = 0
+var _battle_p2_lunge: float = 0.0
+var _battle_p2_charge_t: float = 0.0
+var _battle_p2_charge_dur: float = 0.72
+var _battle_p2_charge_style: String = "tackle"
+var _battle_p2_base_sc: float = 0.96
+var _battle_p2_cast_col: Color = Color(1.0, 1.0, 1.0)
+var _battle_p2_hit: float = 0.0
+var _battle_p_plate: PanelContainer = null
+var _battle_p_active_tag: Label = null
+var _battle_p2_crest_box: HBoxContainer = null
+var _battle_p2_plate: PanelContainer = null
+var _battle_p2_portrait: TextureRect = null
+var _battle_p2_name: Label = null
+var _battle_p2_lvl: Label = null
+var _battle_p2_elem: Label = null
+var _battle_p2_hp: ProgressBar = null
+var _battle_p2_hp_lbl: Label = null
+var _battle_p2_xp: ProgressBar = null
+var _battle_p2_active_tag: Label = null
+var _battle_p_style_normal: StyleBoxFlat = null
+var _battle_p_style_acting: StyleBoxFlat = null
+var _battle_p_style_fainted: StyleBoxFlat = null
+var _battle_player_active_ring: TextureRect = null
+var _battle_player2_stage: Control = null
+var _battle_player2_sprite: TextureRect = null
+var _battle_player2_vfx: Label = null
+var _battle_player2_active_ring: TextureRect = null
 
 # Mobile Touch Controls (OFF by default!)
 var _touch_root: Control
@@ -9516,6 +9549,42 @@ func _make_runic_circle_tex(is_enemy: bool) -> ImageTexture:
 			img.set_pixel(x, y, out_c)
 	return ImageTexture.create_from_image(img)
 
+func _make_target_ring_tex(main_col: Color, glow_col: Color) -> ImageTexture:
+	# Radiant glowing elliptical ground ring + 4 cardinal target ticks matching the runic circle!
+	var img := Image.create(304, 96, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var cx := 152.0
+	var cy := 48.0
+	for y in range(96):
+		for x in range(304):
+			var dx := (float(x) - cx) / 138.0
+			var dy := (float(y) - cy) / 36.0
+			var r := sqrt(dx * dx + dy * dy)
+			if r > 1.16:
+				continue
+			var out_c := Color(0, 0, 0, 0)
+			# Soft wide golden halo around the runic circle edge
+			var d_edge := absf(r - 0.94)
+			if d_edge < 0.22:
+				var h_a := pow(clampf(1.0 - d_edge / 0.22, 0.0, 1.0), 1.8) * 0.56
+				out_c = Color(glow_col.r, glow_col.g, glow_col.b, h_a)
+			# Bright glowing outer solid ring
+			if d_edge < 0.052:
+				var r_a := (1.0 - d_edge / 0.052) * 0.98
+				out_c = out_c.blend(Color(main_col.r, main_col.g, main_col.b, r_a))
+			# Inner luminous accent ring
+			var d_in := absf(r - 0.78)
+			if d_in < 0.028:
+				var in_a := (1.0 - d_in / 0.028) * 0.72
+				out_c = out_c.blend(Color(glow_col.r, glow_col.g, glow_col.b, in_a))
+			# 4 crisp compass target notches at N/S/E/W
+			if r >= 0.84 and r <= 1.10:
+				var on_axis := (absf(dx) < 0.045) or (absf(dy) < 0.095)
+				if on_axis:
+					out_c = out_c.blend(Color(1.0, 0.98, 0.82, 0.95))
+			img.set_pixel(x, y, out_c)
+	return ImageTexture.create_from_image(img)
+
 func _build_battle_overlay() -> void:
 	_battle_panel = Control.new()
 	_battle_panel.name = "BattleViewExact2D"
@@ -9590,20 +9659,33 @@ func _build_battle_overlay() -> void:
 	top_bar.add_theme_constant_override("separation", 14)
 	_battle_arena_stage.add_child(top_bar)
 
-	# Player Solara Crest Plate (Top-Left)
+	# Player Solara Crest Stack (Top-Left — 1 plate in 1v1/2v1, or 2 stacked plates in 2v2!)
+	var p_crest_stack := VBoxContainer.new()
+	p_crest_stack.custom_minimum_size = Vector2(360, 86)
+	p_crest_stack.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	p_crest_stack.add_theme_constant_override("separation", 6)
+	top_bar.add_child(p_crest_stack)
+
+	_battle_p_style_normal = _make_panel_style(Color(0.06, 0.11, 0.19, 0.94), Color(0.78, 0.64, 0.35, 0.85), 12, 2)
+	_battle_p_style_normal.content_margin_left = 12; _battle_p_style_normal.content_margin_right = 12; _battle_p_style_normal.content_margin_top = 6; _battle_p_style_normal.content_margin_bottom = 6
+	_battle_p_style_acting = _make_panel_style(Color(0.08, 0.18, 0.28, 0.97), Color(0.42, 0.92, 1.0, 1.0), 12, 3)
+	_battle_p_style_acting.content_margin_left = 12; _battle_p_style_acting.content_margin_right = 12; _battle_p_style_acting.content_margin_top = 6; _battle_p_style_acting.content_margin_bottom = 6
+	_battle_p_style_fainted = _make_panel_style(Color(0.06, 0.08, 0.11, 0.72), Color(0.38, 0.42, 0.46, 0.65), 12, 2)
+	_battle_p_style_fainted.content_margin_left = 12; _battle_p_style_fainted.content_margin_right = 12; _battle_p_style_fainted.content_margin_top = 6; _battle_p_style_fainted.content_margin_bottom = 6
+
 	var p_crest := HBoxContainer.new()
-	p_crest.custom_minimum_size = Vector2(355, 86)
+	p_crest.custom_minimum_size = Vector2(360, 82)
 	p_crest.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	p_crest.add_theme_constant_override("separation", 0)
-	top_bar.add_child(p_crest)
+	p_crest_stack.add_child(p_crest)
 
 	var p_med := PanelContainer.new()
-	p_med.custom_minimum_size = Vector2(72, 72)
+	p_med.custom_minimum_size = Vector2(68, 68)
 	p_med.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	p_med.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.12, 0.20, 0.98), Color(0.83, 0.69, 0.39), 36, 2))
+	p_med.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.12, 0.20, 0.98), Color(0.83, 0.69, 0.39), 34, 2))
 	p_crest.add_child(p_med)
 	_battle_player_portrait = TextureRect.new()
-	_battle_player_portrait.custom_minimum_size = Vector2(56, 56)
+	_battle_player_portrait.custom_minimum_size = Vector2(54, 54)
 	_battle_player_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_battle_player_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	p_med.add_child(_battle_player_portrait)
@@ -9611,10 +9693,9 @@ func _build_battle_overlay() -> void:
 	var p_plate := PanelContainer.new()
 	p_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p_plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var p_st := _make_panel_style(Color(0.06, 0.11, 0.19, 0.94), Color(0.78, 0.64, 0.35, 0.85), 12, 2)
-	p_st.content_margin_left = 12; p_st.content_margin_right = 12; p_st.content_margin_top = 6; p_st.content_margin_bottom = 6
-	p_plate.add_theme_stylebox_override("panel", p_st)
+	p_plate.add_theme_stylebox_override("panel", _battle_p_style_normal)
 	p_crest.add_child(p_plate)
+	_battle_p_plate = p_plate
 
 	var p_pv := VBoxContainer.new()
 	p_pv.add_theme_constant_override("separation", 4)
@@ -9623,6 +9704,12 @@ func _build_battle_overlay() -> void:
 	var p_hdr := HBoxContainer.new()
 	p_hdr.add_theme_constant_override("separation", 6)
 	p_pv.add_child(p_hdr)
+	_battle_p_active_tag = Label.new()
+	_battle_p_active_tag.text = "▶"
+	_battle_p_active_tag.add_theme_font_size_override("font_size", 12)
+	_battle_p_active_tag.add_theme_color_override("font_color", Color(0.45, 0.95, 1.0))
+	_battle_p_active_tag.visible = false
+	p_hdr.add_child(_battle_p_active_tag)
 	_battle_player_name = Label.new()
 	_battle_player_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_battle_player_name.add_theme_font_size_override("font_size", 14)
@@ -9664,6 +9751,81 @@ func _build_battle_overlay() -> void:
 	_battle_party_orbs = HBoxContainer.new()
 	_battle_party_orbs.add_theme_constant_override("separation", 5)
 	p_pv.add_child(_battle_party_orbs)
+
+	# Second Player Crest Plate (Top-Left, shown ONLY in 2-VS-2 Double Battles when player has 2+ alive Wildkin!)
+	_battle_p2_crest_box = HBoxContainer.new()
+	_battle_p2_crest_box.custom_minimum_size = Vector2(360, 76)
+	_battle_p2_crest_box.add_theme_constant_override("separation", 0)
+	_battle_p2_crest_box.visible = false
+	p_crest_stack.add_child(_battle_p2_crest_box)
+
+	var p2_med := PanelContainer.new()
+	p2_med.custom_minimum_size = Vector2(68, 68)
+	p2_med.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p2_med.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.12, 0.20, 0.98), Color(0.83, 0.69, 0.39), 34, 2))
+	_battle_p2_crest_box.add_child(p2_med)
+	_battle_p2_portrait = TextureRect.new()
+	_battle_p2_portrait.custom_minimum_size = Vector2(54, 54)
+	_battle_p2_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_p2_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p2_med.add_child(_battle_p2_portrait)
+
+	_battle_p2_plate = PanelContainer.new()
+	_battle_p2_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_p2_plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_battle_p2_plate.add_theme_stylebox_override("panel", _battle_p_style_normal)
+	_battle_p2_crest_box.add_child(_battle_p2_plate)
+
+	var p2_pv := VBoxContainer.new()
+	p2_pv.add_theme_constant_override("separation", 4)
+	_battle_p2_plate.add_child(p2_pv)
+
+	var p2_hdr := HBoxContainer.new()
+	p2_hdr.add_theme_constant_override("separation", 6)
+	p2_pv.add_child(p2_hdr)
+	_battle_p2_active_tag = Label.new()
+	_battle_p2_active_tag.text = "▶"
+	_battle_p2_active_tag.add_theme_font_size_override("font_size", 12)
+	_battle_p2_active_tag.add_theme_color_override("font_color", Color(0.45, 0.95, 1.0))
+	_battle_p2_active_tag.visible = false
+	p2_hdr.add_child(_battle_p2_active_tag)
+	_battle_p2_name = Label.new()
+	_battle_p2_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_p2_name.add_theme_font_size_override("font_size", 14)
+	_battle_p2_name.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88))
+	p2_hdr.add_child(_battle_p2_name)
+	_battle_p2_lvl = Label.new()
+	_battle_p2_lvl.add_theme_font_size_override("font_size", 12)
+	_battle_p2_lvl.add_theme_color_override("font_color", Color(0.95, 0.82, 0.52))
+	p2_hdr.add_child(_battle_p2_lvl)
+	_battle_p2_elem = Label.new()
+	_battle_p2_elem.add_theme_font_size_override("font_size", 10)
+	p2_hdr.add_child(_battle_p2_elem)
+
+	var p2_hp_wrap := Control.new()
+	p2_hp_wrap.custom_minimum_size = Vector2(0, 16)
+	p2_pv.add_child(p2_hp_wrap)
+	_battle_p2_hp = ProgressBar.new()
+	_battle_p2_hp.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_p2_hp.show_percentage = false
+	_style_bar(_battle_p2_hp, Color(0.20, 0.82, 0.48))
+	p2_hp_wrap.add_child(_battle_p2_hp)
+	_battle_p2_hp_lbl = Label.new()
+	_battle_p2_hp_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_p2_hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_battle_p2_hp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_battle_p2_hp_lbl.offset_right = -6
+	_battle_p2_hp_lbl.add_theme_font_size_override("font_size", 10)
+	_battle_p2_hp_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	_battle_p2_hp_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	_battle_p2_hp_lbl.add_theme_constant_override("outline_size", 3)
+	p2_hp_wrap.add_child(_battle_p2_hp_lbl)
+
+	_battle_p2_xp = ProgressBar.new()
+	_battle_p2_xp.custom_minimum_size = Vector2(0, 6)
+	_battle_p2_xp.show_percentage = false
+	_style_bar(_battle_p2_xp, Color(0.24, 0.74, 0.98))
+	p2_pv.add_child(_battle_p2_xp)
 
 	# Center Heraldic VS Ribbon Banner (+ optional 2-VS-1 Double Battle indicator!)
 	var vs_wrap := CenterContainer.new()
@@ -9878,8 +10040,63 @@ func _build_battle_overlay() -> void:
 	# SIDE-BY-SIDE JRPG DUEL STAGE (Runic Ground Circles + Wildkin Facing Each Other!)
 	var p_rune_tex := _make_runic_circle_tex(false)
 	var e_rune_tex := _make_runic_circle_tex(true)
+	var e_tgt_ring_tex := _make_target_ring_tex(Color(1.0, 0.88, 0.24), Color(1.0, 0.96, 0.62))
+	var p_act_ring_tex := _make_target_ring_tex(Color(0.36, 0.92, 1.0), Color(0.68, 0.98, 1.0))
 
-	# Player Wildkin (Left — ALWAYS faces RIGHT toward opponent!)
+	# Player Wildkin #2 (Back-Left — shown ONLY in 2-VS-2 Double Battles!)
+	_battle_player2_stage = Control.new()
+	_battle_player2_stage.anchor_left = 0.14
+	_battle_player2_stage.anchor_right = 0.14
+	_battle_player2_stage.anchor_top = 1.0
+	_battle_player2_stage.anchor_bottom = 1.0
+	_battle_player2_stage.offset_left = -115
+	_battle_player2_stage.offset_right = 115
+	_battle_player2_stage.offset_top = -336
+	_battle_player2_stage.offset_bottom = -96
+	_battle_player2_stage.visible = false
+	_battle_arena_stage.add_child(_battle_player2_stage)
+
+	var p2_rune := TextureRect.new()
+	p2_rune.texture = p_rune_tex
+	p2_rune.anchor_left = 0.5; p2_rune.anchor_right = 0.5; p2_rune.anchor_top = 1.0; p2_rune.anchor_bottom = 1.0
+	p2_rune.offset_left = -142; p2_rune.offset_right = 142; p2_rune.offset_top = -60; p2_rune.offset_bottom = 28
+	p2_rune.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p2_rune.stretch_mode = TextureRect.STRETCH_SCALE
+	p2_rune.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battle_player2_stage.add_child(p2_rune)
+
+	_battle_player2_active_ring = TextureRect.new()
+	_battle_player2_active_ring.texture = p_act_ring_tex
+	_battle_player2_active_ring.anchor_left = 0.5; _battle_player2_active_ring.anchor_right = 0.5
+	_battle_player2_active_ring.anchor_top = 1.0; _battle_player2_active_ring.anchor_bottom = 1.0
+	_battle_player2_active_ring.offset_left = -148; _battle_player2_active_ring.offset_right = 148
+	_battle_player2_active_ring.offset_top = -64; _battle_player2_active_ring.offset_bottom = 32
+	_battle_player2_active_ring.pivot_offset = Vector2(148, 48)
+	_battle_player2_active_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_player2_active_ring.stretch_mode = TextureRect.STRETCH_SCALE
+	_battle_player2_active_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battle_player2_active_ring.visible = false
+	_battle_player2_stage.add_child(_battle_player2_active_ring)
+
+	_battle_player2_sprite = TextureRect.new()
+	_battle_player2_sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_player2_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_player2_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_battle_player2_sprite.pivot_offset = Vector2(115, 214)
+	_battle_player2_sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battle_player2_stage.add_child(_battle_player2_sprite)
+
+	_battle_player2_vfx = Label.new()
+	_battle_player2_vfx.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_battle_player2_vfx.offset_left = -90; _battle_player2_vfx.offset_right = 90; _battle_player2_vfx.offset_top = -18; _battle_player2_vfx.offset_bottom = 20
+	_battle_player2_vfx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_battle_player2_vfx.add_theme_font_size_override("font_size", 18)
+	_battle_player2_vfx.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+	_battle_player2_vfx.add_theme_constant_override("outline_size", 5)
+	_battle_player2_vfx.visible = false
+	_battle_player2_stage.add_child(_battle_player2_vfx)
+
+	# Player Wildkin #1 (Left — ALWAYS faces RIGHT toward opponent!)
 	_battle_player_stage = Control.new()
 	_battle_player_stage.anchor_left = 0.20
 	_battle_player_stage.anchor_right = 0.20
@@ -9897,7 +10114,21 @@ func _build_battle_overlay() -> void:
 	p_rune.offset_left = -152; p_rune.offset_right = 152; p_rune.offset_top = -64; p_rune.offset_bottom = 32
 	p_rune.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	p_rune.stretch_mode = TextureRect.STRETCH_SCALE
+	p_rune.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_battle_player_stage.add_child(p_rune)
+
+	_battle_player_active_ring = TextureRect.new()
+	_battle_player_active_ring.texture = p_act_ring_tex
+	_battle_player_active_ring.anchor_left = 0.5; _battle_player_active_ring.anchor_right = 0.5
+	_battle_player_active_ring.anchor_top = 1.0; _battle_player_active_ring.anchor_bottom = 1.0
+	_battle_player_active_ring.offset_left = -158; _battle_player_active_ring.offset_right = 158
+	_battle_player_active_ring.offset_top = -68; _battle_player_active_ring.offset_bottom = 36
+	_battle_player_active_ring.pivot_offset = Vector2(158, 52)
+	_battle_player_active_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_player_active_ring.stretch_mode = TextureRect.STRETCH_SCALE
+	_battle_player_active_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battle_player_active_ring.visible = false
+	_battle_player_stage.add_child(_battle_player_active_ring)
 
 	_battle_player_sprite = TextureRect.new()
 	_battle_player_sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -9979,12 +10210,15 @@ func _build_battle_overlay() -> void:
 	e_rune.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_battle_enemy_stage.add_child(e_rune)
 
-	_battle_enemy_target_ring = Panel.new()
+	_battle_enemy_target_ring = TextureRect.new()
+	_battle_enemy_target_ring.texture = e_tgt_ring_tex
 	_battle_enemy_target_ring.anchor_left = 0.5; _battle_enemy_target_ring.anchor_right = 0.5
 	_battle_enemy_target_ring.anchor_top = 1.0; _battle_enemy_target_ring.anchor_bottom = 1.0
-	_battle_enemy_target_ring.offset_left = -114; _battle_enemy_target_ring.offset_right = 114
-	_battle_enemy_target_ring.offset_top = -46; _battle_enemy_target_ring.offset_bottom = 14
-	_battle_enemy_target_ring.add_theme_stylebox_override("panel", _make_panel_style(Color(1.0, 0.84, 0.24, 0.14), Color(1.0, 0.86, 0.28, 0.96), 44, 3))
+	_battle_enemy_target_ring.offset_left = -160; _battle_enemy_target_ring.offset_right = 160
+	_battle_enemy_target_ring.offset_top = -68; _battle_enemy_target_ring.offset_bottom = 36
+	_battle_enemy_target_ring.pivot_offset = Vector2(160, 52)
+	_battle_enemy_target_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_enemy_target_ring.stretch_mode = TextureRect.STRETCH_SCALE
 	_battle_enemy_target_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_battle_enemy_target_ring.visible = false
 	_battle_enemy_stage.add_child(_battle_enemy_target_ring)
@@ -10043,16 +10277,16 @@ func _build_battle_overlay() -> void:
 	_battle_enemy_vfx.visible = false
 	_battle_enemy_stage.add_child(_battle_enemy_vfx)
 
-	# Second Enemy Wildkin Stage (Staggered Front-Left on Right Side — shown ONLY in 2-VS-1 Double Battles!)
+	# Second Enemy Wildkin Stage (Back-Right in 2v2/2v1 Double Battles!)
 	_battle_enemy2_stage = Control.new()
-	_battle_enemy2_stage.anchor_left = 0.64
-	_battle_enemy2_stage.anchor_right = 0.64
+	_battle_enemy2_stage.anchor_left = 0.85
+	_battle_enemy2_stage.anchor_right = 0.85
 	_battle_enemy2_stage.anchor_top = 1.0
 	_battle_enemy2_stage.anchor_bottom = 1.0
 	_battle_enemy2_stage.offset_left = -115
 	_battle_enemy2_stage.offset_right = 115
-	_battle_enemy2_stage.offset_top = -282
-	_battle_enemy2_stage.offset_bottom = -48
+	_battle_enemy2_stage.offset_top = -336
+	_battle_enemy2_stage.offset_bottom = -96
 	_battle_enemy2_stage.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_battle_enemy2_stage.visible = false
 	_battle_enemy2_stage.gui_input.connect(func(ev: InputEvent):
@@ -10072,12 +10306,15 @@ func _build_battle_overlay() -> void:
 	e2_rune.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_battle_enemy2_stage.add_child(e2_rune)
 
-	_battle_enemy2_target_ring = Panel.new()
+	_battle_enemy2_target_ring = TextureRect.new()
+	_battle_enemy2_target_ring.texture = e_tgt_ring_tex
 	_battle_enemy2_target_ring.anchor_left = 0.5; _battle_enemy2_target_ring.anchor_right = 0.5
 	_battle_enemy2_target_ring.anchor_top = 1.0; _battle_enemy2_target_ring.anchor_bottom = 1.0
-	_battle_enemy2_target_ring.offset_left = -108; _battle_enemy2_target_ring.offset_right = 108
-	_battle_enemy2_target_ring.offset_top = -44; _battle_enemy2_target_ring.offset_bottom = 12
-	_battle_enemy2_target_ring.add_theme_stylebox_override("panel", _make_panel_style(Color(1.0, 0.84, 0.24, 0.14), Color(1.0, 0.86, 0.28, 0.96), 44, 3))
+	_battle_enemy2_target_ring.offset_left = -152; _battle_enemy2_target_ring.offset_right = 152
+	_battle_enemy2_target_ring.offset_top = -66; _battle_enemy2_target_ring.offset_bottom = 34
+	_battle_enemy2_target_ring.pivot_offset = Vector2(152, 50)
+	_battle_enemy2_target_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battle_enemy2_target_ring.stretch_mode = TextureRect.STRETCH_SCALE
 	_battle_enemy2_target_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_battle_enemy2_target_ring.visible = false
 	_battle_enemy2_stage.add_child(_battle_enemy2_target_ring)
@@ -10121,6 +10358,7 @@ func _build_battle_overlay() -> void:
 
 	# TRANSLUCENT BEVELED NARRATIVE STRIP (Docked right above Bottom Command Dock!)
 	var nar_panel := PanelContainer.new()
+	nar_panel.z_index = 6
 	nar_panel.anchor_left = 0.5; nar_panel.anchor_right = 0.5; nar_panel.anchor_top = 1.0; nar_panel.anchor_bottom = 1.0
 	nar_panel.offset_left = -420; nar_panel.offset_right = 420; nar_panel.offset_top = -48; nar_panel.offset_bottom = -10
 	var nar_st := _make_panel_style(Color(0.04, 0.075, 0.135, 0.92), Color(0.78, 0.64, 0.35, 0.78), 10, 2)
@@ -10458,6 +10696,19 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_on_complete = on_complete
 	_battle_active_party_idx = first_alive
 	GameState.normalize_wildkin(GameState.party[_battle_active_party_idx])
+	_battle_p_slots.clear()
+	_battle_p_slots.append(first_alive)
+	if _battle_is_double:
+		for pi in range(GameState.party.size()):
+			if pi != first_alive and int(GameState.party[pi]["hp"]) > 0:
+				GameState.normalize_wildkin(GameState.party[pi])
+				_battle_p_slots.append(pi)
+				break
+	_battle_p_acting_slot = 0
+	_battle_p_queued_actions.clear()
+	_battle_p2_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+	_battle_p2_status_turns = 0
+	_battle_p2_thorns_turns = 0
 	var wild_is_elite := (not is_trainer) and GameState.roll_is_elite(species_id)
 	if _battle_is_double and _battle_enemies.size() >= 2:
 		_battle_target_idx = 0
@@ -10485,35 +10736,64 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	_battle_busy = false
 	_battle_prism_state = "none"
 	_battle_p_lunge = 0.0
+	_battle_p2_lunge = 0.0
 	_battle_e_lunge = 0.0
 	_battle_e2_lunge = 0.0
 	_battle_p_charge_t = 0.0
+	_battle_p2_charge_t = 0.0
 	_battle_e_charge_t = 0.0
 	_battle_e2_charge_t = 0.0
 	_battle_p_hit = 0.0
+	_battle_p2_hit = 0.0
 	_battle_e_hit = 0.0
 	_battle_e2_hit = 0.0
+	var p_is_dbl := _battle_is_player_double()
 	if _battle_player_stage != null:
-		_battle_player_stage.z_index = 1
+		if p_is_dbl:
+			_battle_player_stage.anchor_left = 0.34
+			_battle_player_stage.anchor_right = 0.34
+			_battle_player_stage.offset_top = -304
+			_battle_player_stage.offset_bottom = -70
+			_battle_player_stage.z_index = 2
+		else:
+			_battle_player_stage.anchor_left = 0.20
+			_battle_player_stage.anchor_right = 0.20
+			_battle_player_stage.offset_top = -310
+			_battle_player_stage.offset_bottom = -70
+			_battle_player_stage.z_index = 1
+	if _battle_player2_stage != null:
+		_battle_player2_stage.visible = p_is_dbl
+		_battle_player2_stage.z_index = 1
+	if _battle_player2_sprite != null:
+		_battle_player2_sprite.position = Vector2.ZERO
+		_battle_player2_sprite.rotation_degrees = 0.0
+		_battle_player2_sprite.visible = p_is_dbl
+		_battle_player2_sprite.modulate = Color(1, 1, 1, 1)
+	if _battle_player2_vfx != null:
+		_battle_player2_vfx.visible = false
+	if _battle_p2_crest_box != null:
+		_battle_p2_crest_box.visible = p_is_dbl
 	if _battle_enemy_stage != null:
-		_battle_enemy_stage.z_index = 1
 		if _battle_is_double:
-			_battle_enemy_stage.anchor_left = 0.85
-			_battle_enemy_stage.anchor_right = 0.85
-			_battle_enemy_stage.offset_top = -336
-			_battle_enemy_stage.offset_bottom = -96
+			# Enemy 0 sits in FRONT (closer to player) and is automatically defaulted as the target!
+			_battle_enemy_stage.anchor_left = 0.64
+			_battle_enemy_stage.anchor_right = 0.64
+			_battle_enemy_stage.offset_top = -304
+			_battle_enemy_stage.offset_bottom = -70
+			_battle_enemy_stage.z_index = 2
 			_battle_enemy_stage.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		else:
 			_battle_enemy_stage.anchor_left = 0.80
 			_battle_enemy_stage.anchor_right = 0.80
 			_battle_enemy_stage.offset_top = -310
 			_battle_enemy_stage.offset_bottom = -70
+			_battle_enemy_stage.z_index = 1
 			_battle_enemy_stage.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	if _battle_e_crest_box != null:
 		_battle_e_crest_box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _battle_is_double else Control.CURSOR_ARROW
 	if _battle_enemy2_stage != null:
 		_battle_enemy2_stage.visible = _battle_is_double
-		_battle_enemy2_stage.z_index = 2
+		_battle_enemy2_stage.z_index = 1
 	if _battle_enemy2_sprite != null:
 		_battle_enemy2_sprite.position = Vector2.ZERO
 		_battle_enemy2_sprite.rotation_degrees = 0.0
@@ -10553,7 +10833,12 @@ func _start_battle_core(species_id: String, level: int, is_trainer: bool, traine
 	if _battle_is_double and _battle_enemies.size() >= 2:
 		var wk0: Dictionary = _battle_enemies[0]["wk"]
 		var wk1: Dictionary = _battle_enemies[1]["wk"]
-		_battle_log.text = "2-VS-1 DOUBLE AMBUSH! %s sent out %s (Lv.%d) & %s (Lv.%d) together — click either enemy to pick your target!" % [trainer_name, wk0["name"], int(wk0["level"]), wk1["name"], int(wk1["level"])]
+		if _battle_is_player_double():
+			var pw0: Dictionary = GameState.party[_battle_p_slots[0]]
+			var pw1: Dictionary = GameState.party[_battle_p_slots[1]]
+			_battle_log.text = "2-VS-2 DOUBLE BATTLE! Go, %s & %s! Pick a move for %s (1/2) — Targeting %s!" % [pw0["name"], pw1["name"], pw0["name"], _battle_enemy_display_name(0)]
+		else:
+			_battle_log.text = "2-VS-1 DOUBLE AMBUSH! %s sent out %s (Lv.%d) & %s (Lv.%d) together — click either enemy to pick your target!" % [trainer_name, wk0["name"], int(wk0["level"]), wk1["name"], int(wk1["level"])]
 	elif is_trainer:
 		_battle_log.text = "%s sent out %s! Show them your bond!" % [trainer_name, _battle_enemy["name"]]
 	elif bool(_battle_enemy.get("is_elite", false)):
@@ -10632,6 +10917,31 @@ func _battle_enemy_display_name(slot_idx: int = -1) -> String:
 		return "%s's %s" % [_battle_trainer_name, _battle_enemy["name"]]
 	return "Wild %s" % _battle_enemy["name"]
 
+func _battle_is_player_double() -> bool:
+	return _battle_is_double and _battle_p_slots.size() >= 2
+
+func _battle_alive_player_slots() -> Array[int]:
+	var out: Array[int] = []
+	if _battle_is_player_double():
+		for ps in range(_battle_p_slots.size()):
+			var pidx: int = _battle_p_slots[ps]
+			if pidx >= 0 and pidx < GameState.party.size() and int(GameState.party[pidx]["hp"]) > 0:
+				out.append(ps)
+	else:
+		if _battle_active_party_idx >= 0 and _battle_active_party_idx < GameState.party.size() and int(GameState.party[_battle_active_party_idx]["hp"]) > 0:
+			out.append(0)
+	return out
+
+func _battle_bind_player_slot(p_slot: int) -> void:
+	if not _battle_is_player_double() or p_slot < 0 or p_slot >= _battle_p_slots.size():
+		_battle_p_acting_slot = 0
+		return
+	_battle_p_acting_slot = p_slot
+	_battle_active_party_idx = _battle_p_slots[p_slot]
+
+func _battle_player_stages_for(p_slot: int) -> Dictionary:
+	return _battle_p2_stages if (_battle_is_player_double() and p_slot == 1) else _battle_p_stages
+
 func _battle_stage_center(is_enemy: bool) -> Vector2:
 	var st: Control = _battle_player_stage
 	if is_enemy:
@@ -10639,6 +10949,8 @@ func _battle_stage_center(is_enemy: bool) -> Vector2:
 			st = _battle_enemy2_stage
 		else:
 			st = _battle_enemy_stage
+	elif _battle_is_player_double() and _battle_p_acting_slot == 1 and _battle_player2_stage != null:
+		st = _battle_player2_stage
 	if st != null:
 		return st.position + st.size * Vector2(0.5, 0.44)
 	var sz := _battle_arena_stage.size if _battle_arena_stage != null else Vector2(1280, 580)
@@ -10647,31 +10959,43 @@ func _battle_stage_center(is_enemy: bool) -> Vector2:
 func _refresh_battle_ui() -> void:
 	if not _battle_active or GameState.party.is_empty():
 		return
-	_battle_active_party_idx = clampi(_battle_active_party_idx, 0, GameState.party.size() - 1)
+	var p_is_dbl := _battle_is_player_double()
+	if p_is_dbl and _battle_p_acting_slot < _battle_p_slots.size():
+		_battle_active_party_idx = clampi(_battle_p_slots[_battle_p_acting_slot], 0, GameState.party.size() - 1)
+	else:
+		_battle_active_party_idx = clampi(_battle_active_party_idx, 0, GameState.party.size() - 1)
+	var p0_idx := _battle_p_slots[0] if (p_is_dbl and _battle_p_slots.size() >= 1) else _battle_active_party_idx
+	p0_idx = clampi(p0_idx, 0, GameState.party.size() - 1)
+	var p0_wk: Dictionary = GameState.party[p0_idx]
 	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
-	var p_sp_id := str(pwk["species_id"])
-	var e_sp_id := str(_battle_enemy["species_id"])
-	var p_is_elite := bool(pwk.get("is_elite", false))
-	var e_is_elite := bool(_battle_enemy.get("is_elite", false))
-	var p_tex := GameState.load_crisp_tex(GameState.get_wildkin_battle_sprite_path(pwk))
-	var e_tex := GameState.load_crisp_tex(GameState.get_wildkin_battle_sprite_path(_battle_enemy))
+	var p0_sp_id := str(p0_wk["species_id"])
+	var p0_is_elite := bool(p0_wk.get("is_elite", false))
+	var p0_tex := GameState.load_crisp_tex(GameState.get_wildkin_battle_sprite_path(p0_wk))
+	var p0_alive := int(p0_wk["hp"]) > 0
+	var p0_acting := p_is_dbl and _battle_p_acting_slot == 0 and p0_alive and not _battle_busy
 
-	# Top-Left Player Crest Plate
-	_battle_player_portrait.texture = p_tex
-	_battle_player_portrait.flip_h = GameState.should_flip_battle_sprite(p_sp_id, true)
-	_battle_player_name.text = ("★ " + str(pwk["name"]).to_upper()) if p_is_elite else str(pwk["name"]).to_upper()
-	_battle_player_lvl.text = "Lv.%d" % int(pwk["level"])
-	var p_ec := _elem_colors(str(pwk["type"]))
-	var p_st_tag := _format_battle_badges(pwk, _battle_p_stages)
-	_battle_player_elem.text = " [%s]%s " % [str(pwk["type"]).to_upper(), p_st_tag]
+	# Top-Left Player Crest Plate #1 (Front Wildkin in 2v2, or sole active Wildkin in 1v1!)
+	_battle_player_portrait.texture = p0_tex
+	_battle_player_portrait.flip_h = GameState.should_flip_battle_sprite(p0_sp_id, true)
+	_battle_player_name.text = ("★ " + str(p0_wk["name"]).to_upper()) if p0_is_elite else str(p0_wk["name"]).to_upper()
+	_battle_player_lvl.text = "Lv.%d" % int(p0_wk["level"])
+	var p_ec := _elem_colors(str(p0_wk["type"]))
+	var p_st_tag := _format_battle_badges(p0_wk, _battle_p_stages)
+	_battle_player_elem.text = " [%s]%s " % [str(p0_wk["type"]).to_upper(), p_st_tag]
 	_battle_player_elem.add_theme_color_override("font_color", p_ec["border"])
-	var p_ratio := float(pwk["hp"]) / maxf(1.0, float(pwk["max_hp"]))
-	_battle_player_hp.max_value = float(pwk["max_hp"])
-	_battle_player_hp.value = float(pwk["hp"])
+	var p_ratio := float(p0_wk["hp"]) / maxf(1.0, float(p0_wk["max_hp"]))
+	_battle_player_hp.max_value = float(p0_wk["max_hp"])
+	_battle_player_hp.value = float(p0_wk["hp"])
 	_style_bar(_battle_player_hp, Color(0.20, 0.84, 0.50) if p_ratio > 0.5 else (Color(0.96, 0.72, 0.16) if p_ratio > 0.22 else Color(0.92, 0.26, 0.34)))
-	_battle_player_hp_lbl.text = "%d/%d HP" % [int(pwk["hp"]), int(pwk["max_hp"])]
-	_battle_player_xp.max_value = float(maxi(1, int(pwk.get("next_xp", 35))))
-	_battle_player_xp.value = float(int(pwk.get("xp", 0)))
+	_battle_player_hp_lbl.text = "KO" if not p0_alive else ("%d/%d HP" % [int(p0_wk["hp"]), int(p0_wk["max_hp"])])
+	_battle_player_xp.max_value = float(maxi(1, int(p0_wk.get("next_xp", 35))))
+	_battle_player_xp.value = float(int(p0_wk.get("xp", 0)))
+	if _battle_p_plate != null:
+		_battle_p_plate.add_theme_stylebox_override("panel", _battle_p_style_fainted if not p0_alive else (_battle_p_style_acting if p0_acting else _battle_p_style_normal))
+	if _battle_p_active_tag != null:
+		_battle_p_active_tag.visible = p0_acting
+	if _battle_player_active_ring != null:
+		_battle_player_active_ring.visible = p0_acting
 
 	for c in _battle_party_orbs.get_children():
 		c.queue_free()
@@ -10680,10 +11004,53 @@ func _refresh_battle_ui() -> void:
 		var orb := Panel.new()
 		orb.custom_minimum_size = Vector2(12, 12)
 		var alive := int(k["hp"]) > 0
-		var fill := Color(0.98, 0.80, 0.26) if (alive and idx == _battle_active_party_idx) else (Color(0.84, 0.62, 0.18) if alive else Color(0.28, 0.32, 0.38))
+		var is_on_field := (idx in _battle_p_slots) if p_is_dbl else (idx == _battle_active_party_idx)
+		var fill := Color(0.98, 0.80, 0.26) if (alive and is_on_field) else (Color(0.84, 0.62, 0.18) if alive else Color(0.28, 0.32, 0.38))
 		var bdr := Color(1, 1, 1) if (alive and idx == _battle_active_party_idx) else Color(0.92, 0.80, 0.48, 0.7)
 		orb.add_theme_stylebox_override("panel", _make_panel_style(fill, bdr, 6, 1))
 		_battle_party_orbs.add_child(orb)
+
+	# Top-Left Player Crest Plate #2 & Stage #2 (2-VS-2 Double Battles ONLY!)
+	if p_is_dbl and _battle_p2_crest_box != null:
+		_battle_p2_crest_box.visible = true
+		var p1_idx := clampi(_battle_p_slots[1], 0, GameState.party.size() - 1)
+		var p1_wk: Dictionary = GameState.party[p1_idx]
+		var p1_sp_id := str(p1_wk["species_id"])
+		var p1_is_elite := bool(p1_wk.get("is_elite", false))
+		var p1_tex := GameState.load_crisp_tex(GameState.get_wildkin_battle_sprite_path(p1_wk))
+		var p1_alive := int(p1_wk["hp"]) > 0
+		var p1_acting := (_battle_p_acting_slot == 1) and p1_alive and not _battle_busy
+		_battle_p2_portrait.texture = p1_tex
+		_battle_p2_portrait.flip_h = GameState.should_flip_battle_sprite(p1_sp_id, true)
+		_battle_p2_name.text = ("★ " + str(p1_wk["name"]).to_upper()) if p1_is_elite else str(p1_wk["name"]).to_upper()
+		_battle_p2_lvl.text = "Lv.%d" % int(p1_wk["level"])
+		var p1_ec := _elem_colors(str(p1_wk["type"]))
+		_battle_p2_elem.text = " [%s]%s " % [str(p1_wk["type"]).to_upper(), _format_battle_badges(p1_wk, _battle_p2_stages)]
+		_battle_p2_elem.add_theme_color_override("font_color", p1_ec["border"])
+		var p1_ratio := float(p1_wk["hp"]) / maxf(1.0, float(p1_wk["max_hp"]))
+		_battle_p2_hp.max_value = float(p1_wk["max_hp"])
+		_battle_p2_hp.value = float(p1_wk["hp"])
+		_style_bar(_battle_p2_hp, Color(0.20, 0.84, 0.50) if p1_ratio > 0.5 else (Color(0.96, 0.72, 0.16) if p1_ratio > 0.22 else Color(0.92, 0.26, 0.34)))
+		_battle_p2_hp_lbl.text = "KO" if not p1_alive else ("%d/%d HP" % [int(p1_wk["hp"]), int(p1_wk["max_hp"])])
+		_battle_p2_xp.max_value = float(maxi(1, int(p1_wk.get("next_xp", 35))))
+		_battle_p2_xp.value = float(int(p1_wk.get("xp", 0)))
+		_battle_p2_plate.add_theme_stylebox_override("panel", _battle_p_style_fainted if not p1_alive else (_battle_p_style_acting if p1_acting else _battle_p_style_normal))
+		_battle_p2_active_tag.visible = p1_acting
+		if _battle_player2_active_ring != null:
+			_battle_player2_active_ring.visible = p1_acting
+		if _battle_player2_sprite != null:
+			_battle_player2_sprite.texture = p1_tex
+			_battle_player2_sprite.flip_h = GameState.should_flip_battle_sprite(p1_sp_id, true)
+			_battle_p2_base_sc = 0.70 if (p1_sp_id in GameState.TINY_BATTLE_SPECIES) else 0.86
+			if p1_alive:
+				_battle_player2_sprite.scale = Vector2(_battle_p2_base_sc, _battle_p2_base_sc)
+				_battle_player2_sprite.modulate = Color(1, 1, 1, 1)
+	elif _battle_p2_crest_box != null:
+		_battle_p2_crest_box.visible = false
+		if _battle_player2_stage != null:
+			_battle_player2_stage.visible = false
+		if _battle_player_active_ring != null:
+			_battle_player_active_ring.visible = false
 
 	# Center VS Ribbon
 	if _battle_is_double:
@@ -10691,7 +11058,8 @@ func _refresh_battle_ui() -> void:
 		if _battle_double_badge != null:
 			_battle_double_badge.visible = true
 			var alive_n := _battle_alive_enemy_indices().size()
-			_battle_double_badge_lbl.text = "⚔ DOUBLE AMBUSH (2 VS 1) • CLICK AN ENEMY TO TARGET ⚔" if alive_n >= 2 else "⚔ DOUBLE AMBUSH — 1 ENEMY REMAINING! ⚔"
+			var vs_mode := "DOUBLE BATTLE (2 VS 2)" if p_is_dbl else "DOUBLE AMBUSH (2 VS 1)"
+			_battle_double_badge_lbl.text = ("⚔ %s • CLICK AN ENEMY TO TARGET ⚔" % vs_mode) if alive_n >= 2 else ("⚔ %s — 1 ENEMY REMAINING! ⚔" % vs_mode)
 	elif _battle_is_trainer:
 		_battle_vs_label.text = "%s   VS   %s" % [GameState.player_name.to_upper(), _battle_trainer_name.to_upper()]
 		if _battle_double_badge != null:
@@ -10738,10 +11106,11 @@ func _refresh_battle_ui() -> void:
 		_battle_enemy_target_arrow.visible = e0_is_tgt
 
 	# Duel Stage Wildkin Sprites (Facing each other + authentic tiny-species battle scale!)
-	_battle_player_sprite.texture = p_tex
-	_battle_player_sprite.flip_h = GameState.should_flip_battle_sprite(p_sp_id, true)
-	_battle_p_base_sc = 0.74 if (p_sp_id in GameState.TINY_BATTLE_SPECIES) else 0.96
-	_battle_player_sprite.scale = Vector2(_battle_p_base_sc, _battle_p_base_sc)
+	_battle_player_sprite.texture = p0_tex
+	_battle_player_sprite.flip_h = GameState.should_flip_battle_sprite(p0_sp_id, true)
+	_battle_p_base_sc = 0.70 if (p0_sp_id in GameState.TINY_BATTLE_SPECIES) else (0.88 if p_is_dbl else 0.96)
+	if p0_alive:
+		_battle_player_sprite.scale = Vector2(_battle_p_base_sc, _battle_p_base_sc)
 
 	_battle_enemy_sprite.texture = e0_tex
 	_battle_enemy_sprite.flip_h = GameState.should_flip_battle_sprite(e0_sp_id, false)
@@ -10987,13 +11356,17 @@ func _refresh_battle_ui() -> void:
 		back_b.pressed.connect(func(): _battle_menu_tab = "skills"; _refresh_battle_ui())
 		_battle_moves_box.add_child(back_b)
 	else: # "party"
+		var p_is_dbl_m := _battle_is_player_double()
 		for idx in range(GameState.party.size()):
 			var k: Dictionary = GameState.party[idx]
-			var is_cur := (idx == _battle_active_party_idx)
-			var b := _make_btn("%s\nLv.%d • %d/%d HP" % [k["name"], int(k["level"]), int(k["hp"]), int(k["max_hp"])], Color(0.12, 0.28, 0.42) if is_cur else Color(0.10, 0.16, 0.26))
+			var is_front := p_is_dbl_m and _battle_p_slots.size() >= 1 and idx == _battle_p_slots[0]
+			var is_back := p_is_dbl_m and _battle_p_slots.size() >= 2 and idx == _battle_p_slots[1]
+			var is_on_field := (is_front or is_back) if p_is_dbl_m else (idx == _battle_active_party_idx)
+			var role_tag := " [FRONT]" if is_front else (" [BACK]" if is_back else (" [OUT]" if is_on_field else ""))
+			var b := _make_btn("%s%s\nLv.%d • %d/%d HP" % [k["name"], role_tag, int(k["level"]), int(k["hp"]), int(k["max_hp"])], Color(0.12, 0.28, 0.42) if is_on_field else Color(0.10, 0.16, 0.26))
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			b.disabled = _battle_busy or is_cur or int(k["hp"]) <= 0
+			b.disabled = _battle_busy or is_on_field or int(k["hp"]) <= 0
 			var target_i := idx
 			b.pressed.connect(func(): _battle_switch_party(target_i))
 			_battle_moves_box.add_child(b)
@@ -11009,6 +11382,8 @@ func _battle_flash_vfx(is_enemy: bool, txt: String, col: Color) -> void:
 			lbl = _battle_enemy2_vfx
 		else:
 			lbl = _battle_enemy_vfx
+	elif _battle_is_player_double() and _battle_p_acting_slot == 1 and _battle_player2_vfx != null:
+		lbl = _battle_player2_vfx
 	lbl.text = txt
 	lbl.add_theme_color_override("font_color", col)
 	lbl.visible = true
@@ -11101,7 +11476,6 @@ func _battle_player_attack_slot(slot_idx: int) -> void:
 	var p_moves: Array = pwk.get("moves", [])
 	if slot_idx < 0 or slot_idx >= p_moves.size():
 		return
-	_battle_busy = true
 	var p_slot: Dictionary = p_moves[slot_idx]
 	var p_def := GameState.get_move_def(str(p_slot.get("move_id", "tackle")))
 
@@ -11109,75 +11483,39 @@ func _battle_player_attack_slot(slot_idx: int) -> void:
 		# Ensure target points to an alive enemy
 		var alive_ids := _battle_alive_enemy_indices()
 		if alive_ids.is_empty():
-			_battle_busy = false
 			return
 		if not (_battle_target_idx in alive_ids):
 			_battle_target_idx = alive_ids[0]
-		# Build priority + speed turn order for [Player + every surviving Enemy]!
-		var actors: Array[Dictionary] = []
-		actors.append({
-			"is_player": true,
-			"slot": -1,
-			"move_slot": p_slot,
-			"prio": int(p_def.get("priority", 0)),
-			"spd": _effective_battle_speed(pwk, _battle_p_stages) + 0.05,
-		})
-		for ei: int in alive_ids:
-			var e_entry: Dictionary = _battle_enemies[ei]
-			var e_wk: Dictionary = e_entry["wk"]
-			var e_st: Dictionary = e_entry["stages"]
-			var es: Dictionary = _battle_pick_enemy_move_slot_for(e_wk)
-			var ed := GameState.get_move_def(str(es.get("move_id", "tackle")))
-			actors.append({
-				"is_player": false,
-				"slot": ei,
-				"move_slot": es,
-				"prio": int(ed.get("priority", 0)),
-				"spd": _effective_battle_speed(e_wk, e_st) + randf() * 0.04,
+		# In 2-VS-2 (player has 2+ alive Wildkin on field), queue Slot 0's action first, then let player pick Slot 1's move & target!
+		if _battle_is_player_double():
+			var p_alive_slots := _battle_alive_player_slots()
+			_battle_p_queued_actions.append({
+				"kind": "move",
+				"p_slot": _battle_p_acting_slot,
+				"move_slot": p_slot,
+				"target_idx": _battle_target_idx,
 			})
-		actors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			if int(a["prio"]) != int(b["prio"]):
-				return int(a["prio"]) > int(b["prio"])
-			return float(a["spd"]) > float(b["spd"])
-		)
-		for act: Dictionary in actors:
-			if not _battle_active:
+			if _battle_p_acting_slot == 0 and (1 in p_alive_slots):
+				_battle_busy = false
+				_battle_bind_player_slot(1)
+				_battle_menu_tab = "skills"
+				AudioManager.blip()
+				var next_pwk: Dictionary = GameState.party[_battle_p_slots[1]]
+				_battle_log.text = "%s queued %s! Now pick a move for %s (2/2) — Targeting %s!" % [pwk["name"], str(p_def["name"]), next_pwk["name"], _battle_enemy_display_name(_battle_target_idx)]
+				_refresh_battle_ui()
 				return
-			var cur_p: Dictionary = GameState.party[_battle_active_party_idx]
-			if int(cur_p["hp"]) <= 0:
-				return
-			if bool(act["is_player"]):
-				var cur_alive := _battle_alive_enemy_indices()
-				if cur_alive.is_empty():
-					return
-				if not (_battle_target_idx in cur_alive):
-					_battle_target_idx = cur_alive[0]
-				_battle_bind_enemy_slot(_battle_target_idx)
-				var ended_p := await _battle_execute_single_move(true, act["move_slot"])
-				if ended_p or not _battle_active:
-					return
-			else:
-				var ei: int = int(act["slot"])
-				var e_ent: Dictionary = _battle_enemies[ei]
-				if bool(e_ent.get("fainted", false)) or int((e_ent["wk"] as Dictionary).get("hp", 0)) <= 0:
-					continue
-				_battle_bind_enemy_slot(ei)
-				var ended_e := await _battle_execute_single_move(false, act["move_slot"])
-				if ended_e or not _battle_active:
-					return
-		var status_ended_d := await _battle_end_of_round_status()
-		if status_ended_d or not _battle_active:
+			await _battle_resolve_double_round()
 			return
-		var next_tgt := _battle_first_alive_enemy_idx()
-		if next_tgt >= 0:
-			if not (_battle_target_idx in _battle_alive_enemy_indices()):
-				_battle_target_idx = next_tgt
-			_battle_bind_enemy_slot(_battle_target_idx)
-		_battle_busy = false
-		var cur_pwk_d: Dictionary = GameState.party[_battle_active_party_idx]
-		_battle_log.text = "What will %s do? (Targeting %s)" % [cur_pwk_d["name"], _battle_enemy_display_name(_battle_target_idx)]
-		_refresh_battle_ui()
+		# 2-VS-1 fallback (player only has 1 alive Wildkin)
+		_battle_p_queued_actions = [{
+			"kind": "move",
+			"p_slot": 0,
+			"move_slot": p_slot,
+			"target_idx": _battle_target_idx,
+		}]
+		await _battle_resolve_double_round()
 		return
+	_battle_busy = true
 
 	var e_slot: Dictionary = _battle_pick_enemy_move_slot()
 	var e_def := GameState.get_move_def(str(e_slot.get("move_id", "tackle")))
@@ -11215,18 +11553,148 @@ func _battle_player_attack_slot(slot_idx: int) -> void:
 	_battle_log.text = "What will %s do?" % cur_pwk["name"]
 	_refresh_battle_ui()
 
+func _battle_resolve_double_round() -> void:
+	_battle_busy = true
+	_battle_menu_tab = "skills"
+	var queued := _battle_p_queued_actions.duplicate(true)
+	_battle_p_queued_actions.clear()
+	_refresh_battle_ui()
+
+	# 1. Execute any queued Bond Team switches FIRST (just like Pokémon double battles!)
+	for qa: Dictionary in queued:
+		if not _battle_active:
+			return
+		if str(qa.get("kind", "")) == "switch":
+			var ps: int = int(qa.get("p_slot", 0))
+			var new_idx: int = int(qa.get("new_party_idx", 0))
+			if new_idx >= 0 and new_idx < GameState.party.size() and int(GameState.party[new_idx]["hp"]) > 0:
+				if _battle_is_player_double() and ps < _battle_p_slots.size():
+					_battle_p_slots[ps] = new_idx
+					if ps == 1:
+						_battle_p2_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+						if _battle_player2_sprite != null:
+							_battle_player2_sprite.modulate = Color(1, 1, 1, 1)
+					else:
+						_battle_p_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+						_battle_player_sprite.modulate = Color(1, 1, 1, 1)
+					_battle_bind_player_slot(ps)
+				else:
+					_battle_active_party_idx = new_idx
+					_battle_p_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+				GameState.normalize_wildkin(GameState.party[new_idx])
+				_battle_log.text = "Go, %s!" % GameState.party[new_idx]["name"]
+				_refresh_battle_ui()
+				await get_tree().create_timer(0.45).timeout
+				if not _battle_active:
+					return
+
+	# 2. Build priority + speed turn order for ALL queued Player moves + ALL alive Enemies!
+	var actors: Array[Dictionary] = []
+	for qa: Dictionary in queued:
+		if str(qa.get("kind", "")) != "move":
+			continue
+		var ps: int = int(qa.get("p_slot", 0))
+		var pidx: int = _battle_p_slots[ps] if (_battle_is_player_double() and ps < _battle_p_slots.size()) else _battle_active_party_idx
+		if pidx < 0 or pidx >= GameState.party.size() or int(GameState.party[pidx]["hp"]) <= 0:
+			continue
+		var p_wk: Dictionary = GameState.party[pidx]
+		var ms: Dictionary = qa["move_slot"]
+		var md := GameState.get_move_def(str(ms.get("move_id", "tackle")))
+		actors.append({
+			"is_player": true,
+			"p_slot": ps,
+			"target_idx": int(qa.get("target_idx", _battle_target_idx)),
+			"move_slot": ms,
+			"prio": int(md.get("priority", 0)),
+			"spd": _effective_battle_speed(p_wk, _battle_player_stages_for(ps)) + 0.05 - float(ps) * 0.01,
+		})
+	for ei: int in _battle_alive_enemy_indices():
+		var e_entry: Dictionary = _battle_enemies[ei]
+		var e_wk: Dictionary = e_entry["wk"]
+		var e_st: Dictionary = e_entry["stages"]
+		var es: Dictionary = _battle_pick_enemy_move_slot_for(e_wk)
+		var ed := GameState.get_move_def(str(es.get("move_id", "tackle")))
+		actors.append({
+			"is_player": false,
+			"e_slot": ei,
+			"move_slot": es,
+			"prio": int(ed.get("priority", 0)),
+			"spd": _effective_battle_speed(e_wk, e_st) + randf() * 0.04,
+		})
+	actors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["prio"]) != int(b["prio"]):
+			return int(a["prio"]) > int(b["prio"])
+		return float(a["spd"]) > float(b["spd"])
+	)
+
+	# 3. Execute every living combatant in order!
+	for act: Dictionary in actors:
+		if not _battle_active:
+			return
+		var alive_p := _battle_alive_player_slots()
+		var alive_e := _battle_alive_enemy_indices()
+		if alive_p.is_empty() or alive_e.is_empty():
+			return
+		if bool(act["is_player"]):
+			var ps: int = int(act["p_slot"])
+			if not (ps in alive_p):
+				continue
+			_battle_bind_player_slot(ps)
+			var tgt: int = int(act["target_idx"])
+			if not (tgt in alive_e):
+				tgt = alive_e[0]
+			_battle_target_idx = tgt
+			_battle_bind_enemy_slot(tgt)
+			var ended_p := await _battle_execute_single_move(true, act["move_slot"])
+			if ended_p or not _battle_active:
+				return
+		else:
+			var ei: int = int(act["e_slot"])
+			if not (ei in alive_e):
+				continue
+			var chosen_p: int = alive_p[randi() % alive_p.size()]
+			_battle_bind_player_slot(chosen_p)
+			_battle_bind_enemy_slot(ei)
+			var ended_e := await _battle_execute_single_move(false, act["move_slot"])
+			if ended_e or not _battle_active:
+				return
+
+	# 4. End-of-round status & hazard ticks across all living combatants
+	var status_ended_d := await _battle_end_of_round_status()
+	if status_ended_d or not _battle_active:
+		return
+
+	# 5. Prepare next turn cleanly (default to first alive player slot & living frontmost enemy!)
+	var next_e := _battle_first_alive_enemy_idx()
+	if next_e >= 0:
+		if not (_battle_target_idx in _battle_alive_enemy_indices()):
+			_battle_target_idx = next_e
+		_battle_bind_enemy_slot(_battle_target_idx)
+	var next_ps := _battle_alive_player_slots()
+	if not next_ps.is_empty():
+		_battle_bind_player_slot(next_ps[0])
+	_battle_busy = false
+	var cur_pwk_d: Dictionary = GameState.party[_battle_active_party_idx]
+	if _battle_is_player_double() and next_ps.size() >= 2:
+		_battle_log.text = "Pick a move for %s (1/2) — Targeting %s!" % [cur_pwk_d["name"], _battle_enemy_display_name(_battle_target_idx)]
+	else:
+		_battle_log.text = "What will %s do? (Targeting %s)" % [cur_pwk_d["name"], _battle_enemy_display_name(_battle_target_idx)]
+	_refresh_battle_ui()
+
 func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool:
 	if not _battle_active:
 		return true
 	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
+	var p_stages: Dictionary = _battle_player_stages_for(_battle_p_acting_slot)
 	var attacker: Dictionary = pwk if is_player else _battle_enemy
 	var defender: Dictionary = _battle_enemy if is_player else pwk
-	var atk_stages: Dictionary = _battle_p_stages if is_player else _battle_e_stages
-	var def_stages: Dictionary = _battle_e_stages if is_player else _battle_p_stages
+	var atk_stages: Dictionary = p_stages if is_player else _battle_e_stages
+	var def_stages: Dictionary = _battle_e_stages if is_player else p_stages
 	var enemy_title := _battle_enemy_display_name(_battle_active_e_slot)
 	var atk_name := str(pwk["name"]) if is_player else enemy_title
 	var def_name := enemy_title if is_player else str(pwk["name"])
 	var is_e2 := _battle_is_double and _battle_active_e_slot == 1
+	var is_p2 := _battle_is_player_double() and _battle_p_acting_slot == 1
 
 	# Drowsy check (35% wake up, 65% snooze!)
 	if str(attacker.get("status", "None")) == "Drowsy":
@@ -11263,7 +11731,10 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 			is_self_target = (str(m_dict["stat_change"].get("target", "target")) == "self")
 		var vfx_dest := from_pt if is_self_target else to_pt
 		if is_player:
-			_battle_p_lunge = 0.55 if not is_self_target else 0.0
+			if is_p2:
+				_battle_p2_lunge = 0.55 if not is_self_target else 0.0
+			else:
+				_battle_p_lunge = 0.55 if not is_self_target else 0.0
 		elif is_e2:
 			_battle_e2_lunge = 0.55 if not is_self_target else 0.0
 		else:
@@ -11369,27 +11840,34 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 	if is_contact_charge:
 		var c_dur := 0.68 if vfx_type in ["pounce", "ember_dash"] else 0.74
 		if is_player:
-			_battle_p_charge_dur = c_dur
-			_battle_p_charge_t = c_dur
-			_battle_p_charge_style = vfx_type
-			_battle_p_cast_col = cast_elem_col
-			if _battle_player_stage != null: _battle_player_stage.z_index = 4
-			if _battle_enemy_stage != null: _battle_enemy_stage.z_index = 1
-			if _battle_enemy2_stage != null: _battle_enemy2_stage.z_index = 2
+			if is_p2:
+				_battle_p2_charge_dur = c_dur
+				_battle_p2_charge_t = c_dur
+				_battle_p2_charge_style = vfx_type
+				_battle_p2_cast_col = cast_elem_col
+				if _battle_player2_stage != null: _battle_player2_stage.z_index = 4
+			else:
+				_battle_p_charge_dur = c_dur
+				_battle_p_charge_t = c_dur
+				_battle_p_charge_style = vfx_type
+				_battle_p_cast_col = cast_elem_col
+				if _battle_player_stage != null: _battle_player_stage.z_index = 4
+			if _battle_enemy_stage != null: _battle_enemy_stage.z_index = 2 if _battle_is_double else 1
+			if _battle_enemy2_stage != null: _battle_enemy2_stage.z_index = 1
 		elif is_e2:
 			_battle_e2_charge_dur = c_dur
 			_battle_e2_charge_t = c_dur
 			_battle_e2_charge_style = vfx_type
 			_battle_e2_cast_col = cast_elem_col
 			if _battle_enemy2_stage != null: _battle_enemy2_stage.z_index = 4
-			if _battle_player_stage != null: _battle_player_stage.z_index = 1
+			if _battle_player_stage != null: _battle_player_stage.z_index = 2 if _battle_is_player_double() else 1
 		else:
 			_battle_e_charge_dur = c_dur
 			_battle_e_charge_t = c_dur
 			_battle_e_charge_style = vfx_type
 			_battle_e_cast_col = cast_elem_col
 			if _battle_enemy_stage != null: _battle_enemy_stage.z_index = 4
-			if _battle_player_stage != null: _battle_player_stage.z_index = 1
+			if _battle_player_stage != null: _battle_player_stage.z_index = 2 if _battle_is_player_double() else 1
 		AudioManager.move_cast(vfx_type)
 		if _battle_vfx_overlay != null:
 			_battle_vfx_overlay.play_move(vfx_type, mv_type, from_pt, to_pt, false, c_dur)
@@ -11399,8 +11877,12 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 		if not _battle_active: return true
 	else:
 		if is_player:
-			_battle_p_lunge = 1.0
-			_battle_p_cast_col = cast_elem_col
+			if is_p2:
+				_battle_p2_lunge = 1.0
+				_battle_p2_cast_col = cast_elem_col
+			else:
+				_battle_p_lunge = 1.0
+				_battle_p_cast_col = cast_elem_col
 		elif is_e2:
 			_battle_e2_lunge = 1.0
 			_battle_e2_cast_col = cast_elem_col
@@ -11441,7 +11923,10 @@ func _battle_execute_single_move(is_player: bool, move_slot: Dictionary) -> bool
 		_battle_shake_t = 0.34 if (eff > 1.1 or is_crit) else 0.16
 		_battle_shake_amp = 13.0 if (eff > 1.1 or is_crit) else 6.0
 	else:
-		_battle_p_hit = 1.0
+		if is_p2:
+			_battle_p2_hit = 1.0
+		else:
+			_battle_p_hit = 1.0
 		_battle_shake_t = 0.30 if (eff > 1.1 or is_crit) else 0.14
 		_battle_shake_amp = 11.0 if (eff > 1.1 or is_crit) else 5.5
 
@@ -11672,6 +12157,49 @@ func _battle_end_of_round_status() -> bool:
 func _battle_handle_player_faint() -> bool:
 	var pwk: Dictionary = GameState.party[_battle_active_party_idx]
 	AudioManager.faint()
+	if _battle_is_player_double():
+		var f_slot := _battle_p_acting_slot
+		var f_sp: TextureRect = _battle_player2_sprite if f_slot == 1 else _battle_player_sprite
+		# Look for an alive bench Wildkin NOT already on the field!
+		var bench_idx := -1
+		for i in range(GameState.party.size()):
+			if int(GameState.party[i]["hp"]) > 0 and not (i in _battle_p_slots):
+				bench_idx = i
+				break
+		if bench_idx >= 0:
+			_battle_p_slots[f_slot] = bench_idx
+			GameState.normalize_wildkin(GameState.party[bench_idx])
+			if f_slot == 1:
+				_battle_p2_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+			else:
+				_battle_p_stages = {"atk": 0, "def": 0, "spi": 0, "res": 0, "spd": 0}
+			_battle_bind_player_slot(f_slot)
+			if f_sp != null:
+				f_sp.modulate = Color(1, 1, 1, 1)
+			_battle_log.text = "%s fainted! Go, %s!" % [pwk["name"], GameState.party[bench_idx]["name"]]
+			_refresh_battle_ui()
+			await get_tree().create_timer(0.55).timeout
+			return not _battle_active
+		# No bench left — fade out this fainted slot and check if partner is still standing!
+		if f_sp != null:
+			var ftw := create_tween().set_parallel(true)
+			ftw.tween_property(f_sp, "modulate", Color(0.45, 0.45, 0.50, 0.0), 0.42)
+		var rem_p := _battle_alive_player_slots()
+		if not rem_p.is_empty():
+			_battle_bind_player_slot(rem_p[0])
+			_battle_log.text = "%s fainted! %s holds the line!" % [pwk["name"], GameState.party[_battle_p_slots[rem_p[0]]]["name"]]
+			_refresh_battle_ui()
+			await get_tree().create_timer(0.55).timeout
+			return not _battle_active
+		GameState.heal_party_full()
+		var finish_cb_d := _battle_on_complete
+		_battle_on_complete = Callable()
+		close_all_modals()
+		if finish_cb_d.is_valid():
+			finish_cb_d.call(false)
+		else:
+			show_toast("Your Wildkin fainted! Returned safely to Sanctuary Lodge and restored to full health.")
+		return true
 	var next_alive := -1
 	for i in range(GameState.party.size()):
 		if int(GameState.party[i]["hp"]) > 0:
@@ -12500,7 +13028,28 @@ func _battle_use_heal_item(item_id: String, amt: int, target_idx: int = -1) -> v
 	await _battle_enemy_turn()
 
 func _battle_switch_party(new_idx: int) -> void:
-	if not _battle_active or _battle_busy or new_idx == _battle_active_party_idx:
+	if not _battle_active or _battle_busy:
+		return
+	if _battle_is_player_double():
+		if new_idx in _battle_p_slots or new_idx < 0 or new_idx >= GameState.party.size() or int(GameState.party[new_idx]["hp"]) <= 0:
+			return
+		var p_alive_s := _battle_alive_player_slots()
+		_battle_p_queued_actions.append({
+			"kind": "switch",
+			"p_slot": _battle_p_acting_slot,
+			"new_party_idx": new_idx,
+		})
+		_battle_menu_tab = "skills"
+		if _battle_p_acting_slot == 0 and (1 in p_alive_s):
+			_battle_bind_player_slot(1)
+			AudioManager.blip()
+			var next_pwk: Dictionary = GameState.party[_battle_p_slots[1]]
+			_battle_log.text = "Queued switch to %s! Now pick a move for %s (2/2) — Targeting %s!" % [GameState.party[new_idx]["name"], next_pwk["name"], _battle_enemy_display_name(_battle_target_idx)]
+			_refresh_battle_ui()
+			return
+		await _battle_resolve_double_round()
+		return
+	if new_idx == _battle_active_party_idx:
 		return
 	_battle_busy = true
 	_battle_menu_tab = "skills"
@@ -12631,10 +13180,13 @@ func _process(delta: float) -> void:
 	if _battle_active:
 		_battle_anim_t += delta
 		var bob_p := sin(_battle_anim_t * 3.1) * 5.0
+		var bob_p2 := sin(_battle_anim_t * 3.1 + 2.0) * 5.0
 		var bob_e := sin(_battle_anim_t * 3.1 + 1.4) * 5.0
 		var bob_e2 := sin(_battle_anim_t * 3.1 + 2.7) * 5.0
 		if _battle_p_lunge > 0.0:
 			_battle_p_lunge = maxf(0.0, _battle_p_lunge - delta * 3.4)
+		if _battle_p2_lunge > 0.0:
+			_battle_p2_lunge = maxf(0.0, _battle_p2_lunge - delta * 3.4)
 		if _battle_e_lunge > 0.0:
 			_battle_e_lunge = maxf(0.0, _battle_e_lunge - delta * 3.4)
 		if _battle_e2_lunge > 0.0:
@@ -12642,30 +13194,37 @@ func _process(delta: float) -> void:
 		if _battle_p_charge_t > 0.0:
 			_battle_p_charge_t = maxf(0.0, _battle_p_charge_t - delta)
 			if _battle_p_charge_t <= 0.0 and _battle_player_stage != null:
-				_battle_player_stage.z_index = 1
+				_battle_player_stage.z_index = 2 if _battle_is_player_double() else 1
+		if _battle_p2_charge_t > 0.0:
+			_battle_p2_charge_t = maxf(0.0, _battle_p2_charge_t - delta)
+			if _battle_p2_charge_t <= 0.0 and _battle_player2_stage != null:
+				_battle_player2_stage.z_index = 1
 		if _battle_e_charge_t > 0.0:
 			_battle_e_charge_t = maxf(0.0, _battle_e_charge_t - delta)
 			if _battle_e_charge_t <= 0.0 and _battle_enemy_stage != null:
-				_battle_enemy_stage.z_index = 1
+				_battle_enemy_stage.z_index = 2 if _battle_is_double else 1
 		if _battle_e2_charge_t > 0.0:
 			_battle_e2_charge_t = maxf(0.0, _battle_e2_charge_t - delta)
 			if _battle_e2_charge_t <= 0.0 and _battle_enemy2_stage != null:
-				_battle_enemy2_stage.z_index = 2
+				_battle_enemy2_stage.z_index = 1
 		if _battle_p_hit > 0.0:
 			_battle_p_hit = maxf(0.0, _battle_p_hit - delta * 3.0)
+		if _battle_p2_hit > 0.0:
+			_battle_p2_hit = maxf(0.0, _battle_p2_hit - delta * 3.0)
 		if _battle_e_hit > 0.0:
 			_battle_e_hit = maxf(0.0, _battle_e_hit - delta * 3.0)
 		if _battle_e2_hit > 0.0:
 			_battle_e2_hit = maxf(0.0, _battle_e2_hit - delta * 3.0)
 
 		# Live distance across the battle arena so full-body tackles collide accurately at any window size!
+		var active_p_st: Control = _battle_player2_stage if (_battle_is_player_double() and _battle_p_acting_slot == 1 and _battle_player2_stage != null) else _battle_player_stage
 		var active_e_st: Control = _battle_enemy2_stage if (_battle_is_double and _battle_active_e_slot == 1 and _battle_enemy2_stage != null) else _battle_enemy_stage
 		var arena_span := 660.0
-		if _battle_player_stage != null and active_e_st != null:
-			arena_span = maxf(240.0, absf(active_e_st.position.x - _battle_player_stage.position.x) - 108.0)
+		if active_p_st != null and active_e_st != null:
+			arena_span = maxf(200.0, absf(active_e_st.position.x - active_p_st.position.x) - 108.0)
 		var arena_span_e2 := 460.0
-		if _battle_player_stage != null and _battle_enemy2_stage != null:
-			arena_span_e2 = maxf(200.0, absf(_battle_enemy2_stage.position.x - _battle_player_stage.position.x) - 108.0)
+		if active_p_st != null and _battle_enemy2_stage != null:
+			arena_span_e2 = maxf(200.0, absf(_battle_enemy2_stage.position.x - active_p_st.position.x) - 108.0)
 
 		# Evaluate Player physical body motion (either full-arena melee charge OR ranged cast lunge)
 		var p_lunge_x := 0.0
@@ -12848,12 +13407,74 @@ func _process(delta: float) -> void:
 			elif e1_alive:
 				_battle_enemy2_sprite.modulate = Color(1, 1, 1, 1)
 			var arr_bob := sin(_battle_anim_t * 5.2) * 5.0
+			var ring_pulse := 0.72 + 0.28 * sin(_battle_anim_t * 5.4)
+			var ring_sc := 1.0 + 0.035 * sin(_battle_anim_t * 5.4)
 			if _battle_enemy_target_arrow != null and _battle_enemy_target_arrow.visible:
 				_battle_enemy_target_arrow.offset_top = -34.0 + arr_bob
 				_battle_enemy_target_arrow.offset_bottom = -4.0 + arr_bob
 			if _battle_enemy2_target_arrow != null and _battle_enemy2_target_arrow.visible:
 				_battle_enemy2_target_arrow.offset_top = -34.0 + arr_bob
 				_battle_enemy2_target_arrow.offset_bottom = -4.0 + arr_bob
+			if _battle_enemy_target_ring != null and _battle_enemy_target_ring.visible:
+				_battle_enemy_target_ring.modulate = Color(1.0, 1.0, 1.0, ring_pulse)
+				_battle_enemy_target_ring.scale = Vector2(ring_sc, ring_sc)
+			if _battle_enemy2_target_ring != null and _battle_enemy2_target_ring.visible:
+				_battle_enemy2_target_ring.modulate = Color(1.0, 1.0, 1.0, ring_pulse)
+				_battle_enemy2_target_ring.scale = Vector2(ring_sc, ring_sc)
+			if _battle_player_active_ring != null and _battle_player_active_ring.visible:
+				_battle_player_active_ring.modulate = Color(1.0, 1.0, 1.0, ring_pulse)
+				_battle_player_active_ring.scale = Vector2(ring_sc, ring_sc)
+			if _battle_player2_active_ring != null and _battle_player2_active_ring.visible:
+				_battle_player2_active_ring.modulate = Color(1.0, 1.0, 1.0, ring_pulse)
+				_battle_player2_active_ring.scale = Vector2(ring_sc, ring_sc)
+
+		# Animate Second Player Sprite in 2-VS-2 Double Battles!
+		if _battle_is_player_double() and _battle_player2_sprite != null and _battle_p_slots.size() >= 2:
+			var p2_wk_i: int = _battle_p_slots[1]
+			var p2_alive := p2_wk_i >= 0 and p2_wk_i < GameState.party.size() and int(GameState.party[p2_wk_i]["hp"]) > 0
+			var p2_lx := 0.0
+			var p2_ly := 0.0
+			var p2_rot := 0.0
+			var p2_sx := 1.0
+			var p2_sy := 1.0
+			if _battle_p2_charge_t > 0.0:
+				var cp2 := 1.0 - (_battle_p2_charge_t / maxf(0.1, _battle_p2_charge_dur))
+				var is_lp2 := _battle_p2_charge_style in ["pounce", "ember_dash"]
+				if cp2 < 0.22:
+					var wp2 := sin((cp2 / 0.22) * PI * 0.5)
+					p2_lx = -24.0 * wp2; p2_ly = 6.0 * wp2; p2_rot = -8.0 * wp2
+					p2_sx = lerpf(1.0, 1.12, wp2); p2_sy = lerpf(1.0, 0.86, wp2)
+				elif cp2 < 0.50:
+					var sp2 := (cp2 - 0.22) / 0.28
+					p2_lx = lerpf(-24.0, arena_span, pow(sp2, 1.55))
+					p2_ly = (-sin(sp2 * PI) * 52.0) if is_lp2 else (-absf(sin(sp2 * PI * 2.0)) * 12.0)
+					p2_rot = lerpf(-6.0, 16.0, sp2); p2_sx = 1.14; p2_sy = 0.90
+				elif cp2 < 0.60:
+					p2_lx = arena_span; p2_ly = 2.0; p2_rot = 14.0; p2_sx = 0.90; p2_sy = 1.10
+				else:
+					var rp2 := (cp2 - 0.60) / 0.40
+					p2_lx = lerpf(arena_span, 0.0, 1.0 - pow(1.0 - rp2, 2.2))
+					p2_ly = -sin(rp2 * PI) * 56.0; p2_rot = -sin(rp2 * PI) * 11.0
+			elif _battle_p2_lunge > 0.84:
+				p2_lx = -16.0 * ((_battle_p2_lunge - 0.84) / 0.16)
+			elif _battle_p2_lunge > 0.0:
+				var lup2 := _battle_p2_lunge / 0.84
+				p2_lx = sin(lup2 * PI) * 60.0; p2_ly = -sin(lup2 * PI) * 15.0; p2_rot = sin(_battle_p2_lunge * PI) * 6.5
+			var p2_hsq := sin(clampf(_battle_p2_hit, 0.0, 1.0) * PI)
+			var p2_dx := p2_lx - _battle_p2_hit * 44.0 + sin(_battle_p2_hit * PI * 6.0) * 8.0 * _battle_p2_hit
+			if p2_alive:
+				_battle_player2_sprite.position = Vector2(p2_dx, (0.0 if _battle_p2_charge_t > 0.0 else bob_p2) + p2_ly)
+				_battle_player2_sprite.rotation_degrees = p2_rot - _battle_p2_hit * 13.0
+				_battle_player2_sprite.scale = Vector2(_battle_p2_base_sc * p2_sx * (1.0 - p2_hsq * 0.14), _battle_p2_base_sc * p2_sy * (1.0 + p2_hsq * 0.14))
+			if _battle_p2_hit > 0.68:
+				_battle_player2_sprite.modulate = Color(2.6, 2.6, 2.8, 1.0)
+			elif _battle_p2_hit > 0.05:
+				_battle_player2_sprite.modulate = Color(1.0, 0.50, 0.48, 1.0)
+			elif _battle_p2_lunge > 0.35 and p2_alive:
+				var glp2 := sin(((_battle_p2_lunge - 0.35) / 0.65) * PI) * 0.55
+				_battle_player2_sprite.modulate = Color(1.0 + _battle_p2_cast_col.r * glp2, 1.0 + _battle_p2_cast_col.g * glp2, 1.0 + _battle_p2_cast_col.b * glp2, 1.0)
+			elif p2_alive:
+				_battle_player2_sprite.modulate = Color(1, 1, 1, 1)
 		if _battle_enemy_prism_box.visible:
 			if _battle_prism_state == "shaking":
 				_battle_enemy_prism_icon.rotation_degrees = sin(_battle_anim_t * 16.0) * 20.0

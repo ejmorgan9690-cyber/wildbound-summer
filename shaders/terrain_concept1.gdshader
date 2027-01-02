@@ -105,11 +105,24 @@ void fragment() {
 	col = mix(col, col * vec3(0.60, 0.58, 0.50), cobble_rim * 0.52);
 	col = mix(col, c_cobble, clamp(w_cobble, 0.0, 1.0));
 
+	// Natural damp earth & muddy riverbank shoreline transition EVERYWHERE terrain dips into rivers/ponds!
+	float bank_noise = sin(v_world_pos.x * 1.35 + cos(v_world_pos.z * 1.15) * 1.4) * 0.045
+		+ cos(v_world_pos.x * 2.9 - v_world_pos.z * 2.4) * 0.025;
+	float shore_y = v_world_pos.y + bank_noise;
+	// Upper damp earth/dirt edge transitioning naturally out of grass right before the bank slope
+	float damp_earth = smoothstep(0.08, -0.14, shore_y) * (1.0 - w_cobble * 0.85);
+	vec3 c_river_earth = c_dirt * vec3(0.84, 0.74, 0.58);
+	col = mix(col, c_river_earth, clamp(damp_earth * 0.88, 0.0, 0.92));
+	// Darker wet mud rim right along the water's edge
+	float wet_mud = smoothstep(-0.10, -0.44, shore_y) * (1.0 - w_cobble * 0.65);
+	vec3 c_river_mud = dirt_base * vec3(0.48, 0.39, 0.30);
+	col = mix(col, c_river_mud, clamp(wet_mud * 0.92, 0.0, 0.95));
+
 	// Darken submerged riverbed naturally under the water plane
-	float wet_dip = smoothstep(-0.30, -1.30, v_world_pos.y);
-	col = mix(col, col * vec3(0.28, 0.44, 0.48), wet_dip * 0.82);
+	float wet_dip = smoothstep(-0.42, -1.28, v_world_pos.y);
+	col = mix(col, col * vec3(0.32, 0.48, 0.52), wet_dip * 0.80);
 
 	ALBEDO = col;
-	ROUGHNESS = mix(0.92, 0.82, w_cobble);
-	SPECULAR = mix(0.08, 0.18, w_cobble);
+	ROUGHNESS = mix(mix(0.92, 0.54, wet_mud * 0.75), 0.82, w_cobble);
+	SPECULAR = mix(mix(0.08, 0.24, wet_mud * 0.70), 0.18, w_cobble);
 }

@@ -567,13 +567,13 @@ func _build_r2_river_and_bridge() -> void:
 					rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 					br_root.add_child(rail)
 
-	# Full-length solid Layer-2 Railing Colliders along BOTH sides of the bridge (extending past all 4 end lantern posts!)
+	# Full-length solid Railing Colliders along BOTH sides of the bridge (extending past all 4 end lantern posts!)
 	# Prevents walking through the bridge sides or off the middle into the river at ANY point along the span!
 	for side_idx: int in range(2):
 		var rz_wall: float = (-R2_BRIDGE_HALF_W - 0.04) if side_idx == 0 else (R2_BRIDGE_HALF_W + 0.04)
 		var rail_sb := StaticBody3D.new()
 		rail_sb.name = "BridgeRailWall_%s" % ("N" if side_idx == 0 else "S")
-		rail_sb.collision_layer = 2
+		rail_sb.collision_layer = 3
 		rail_sb.collision_mask = 0
 		var rail_cs := CollisionShape3D.new()
 		var rail_box := BoxShape3D.new()
@@ -582,6 +582,43 @@ func _build_r2_river_and_bridge() -> void:
 		rail_cs.position = Vector3(0.0, 1.10, rz_wall)
 		rail_sb.add_child(rail_cs)
 		br_root.add_child(rail_sb)
+
+	# Continuous Riverbank Water-Edge Colliders along both banks of Willowmist River (skipping ONLY the bridge corridor!)
+	var r2_wall := StaticBody3D.new()
+	r2_wall.name = "RiverBankWall"
+	r2_wall.collision_layer = 3
+	r2_wall.collision_mask = 0
+	add_child(r2_wall)
+	var b_rad := deg_to_rad(R2_BRIDGE_ROT_DEG)
+	var b_cos := cos(b_rad)
+	var b_sin := sin(b_rad)
+	var x_c := -44.0
+	while x_c <= 44.0:
+		var x_n := x_c + 2.2
+		var p0 := Vector2(x_c, _r2_river_z_at(x_c))
+		var p1 := Vector2(x_n, _r2_river_z_at(x_n))
+		var dv := p1 - p0
+		var dlen := dv.length()
+		if dlen > 0.05:
+			var tg := dv / dlen
+			var nm := Vector2(-tg.y, tg.x)
+			var yw := atan2(-tg.y, tg.x)
+			for sgn: float in [-1.0, 1.0]:
+				var mid := (p0 + p1) * 0.5 + nm * (sgn * 3.85)
+				var dx := mid.x - R2_BRIDGE_CENTER.x
+				var dz := mid.y - R2_BRIDGE_CENTER.y
+				var lx := dx * b_cos - dz * b_sin
+				var lz := dx * b_sin + dz * b_cos
+				if absf(lx) <= (R2_BRIDGE_SPAN * 0.5 + 0.65) and absf(lz) <= (R2_BRIDGE_HALF_W - 0.12):
+					continue
+				var wcs := CollisionShape3D.new()
+				var wbx := BoxShape3D.new()
+				wbx.size = Vector3(dlen + 0.35, 3.0, 0.55)
+				wcs.shape = wbx
+				wcs.position = Vector3(mid.x, 0.85, mid.y)
+				wcs.rotation.y = yw
+				r2_wall.add_child(wcs)
+		x_c = x_n
 
 # ==============================================================================
 # 2. PATHFINDER & ZONE CONTENT POPULATION

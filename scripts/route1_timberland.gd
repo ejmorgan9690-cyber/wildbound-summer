@@ -2387,7 +2387,7 @@ func _finish_northern_pass_victory() -> void:
 	hud.open_dialogue(
 		"Syndicate Scout Vane",
 		[
-			"Tch... this Sunmeadow kid's Wildkin hits way harder than Vex's briefing warned! Pull back through the Northern Pass — alert the Highlands watchpost that the Guild is already onto us!"
+			"Tch... a Meadowborn?! Their Wildkin hit way harder than Vex's briefing warned! Pull back through the Northern Pass — alert the Highlands watchpost that the Guild is already onto us!"
 		],
 		"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
 		[],

@@ -23,7 +23,8 @@ vec3 srgb2lin(vec3 c) {
 void fragment() {
 	vec2 uv = (carry_reel_up > 0.5) ? vec2(1.0 - UV.y, 1.0 - UV.x) : UV;
 	vec4 tex = texture(sprite_tex, uv, -0.70);
-	if (tex.a < 0.02) {
+	float min_a = (glow_strength > 0.01) ? 0.14 : 0.48;
+	if (tex.a < min_a) {
 		discard;
 	}
 
@@ -46,6 +47,16 @@ void fragment() {
 	float sat = (maxc > 0.001) ? ((maxc - minc) / maxc) : 0.0;
 	float luma = dot(srgb, vec3(0.299, 0.587, 0.114));
 
+	// Strip subtle white cutout halo on low-saturation semi-transparent silhouette edges of held/swinging tools!
+	float edge_fringe = (1.0 - smoothstep(0.55, 0.95, tex.a)) * (1.0 - interior);
+	float neutral_white = smoothstep(0.45, 0.85, luma) * (1.0 - smoothstep(0.10, 0.28, sat));
+	if (edge_fringe > 0.01 && neutral_white > 0.05) {
+		if (tex.a < 0.62) {
+			discard;
+		}
+		srgb = mix(srgb, srgb * 0.35, edge_fringe * neutral_white);
+	}
+
 	// Subtle traveling metallic glint strictly on bright metallic highlights (T7+)
 	if (metallic_sheen > 0.01) {
 		float sheen = pow(clamp(sin(rod_t * 10.0 - TIME * 1.45) * 0.5 + 0.5, 0.0, 1.0), 8.0);
@@ -58,8 +69,8 @@ void fragment() {
 	if (glow_strength > 0.01) {
 		// Detect bright painted energy highlights, saturated energy edges, and luminous crystal/spark pixels
 		float bright_energy = smoothstep(0.42, 0.80, maxc) * smoothstep(0.16, 0.48, sat) + smoothstep(0.74, 0.94, luma) * 0.90;
-		// Crisp glowing spark/lightning/wisp pixels around the shaft pulse visibly in and out!
-		float wisp_aura = (1.0 - smoothstep(0.48, 0.96, tex.a)) * smoothstep(0.05, 0.45, tex.a) * 1.35;
+		// Crisp colored energy wisps around prestige tools glow cleanly — never low-saturation white anti-alias fringes!
+		float wisp_aura = (1.0 - smoothstep(0.48, 0.96, tex.a)) * smoothstep(0.14, 0.45, tex.a) * smoothstep(0.18, 0.42, sat) * 1.25;
 		float energy_mask = clamp(bright_energy + wisp_aura, 0.0, 1.0);
 
 		// Living breathing in-and-out pulse + traveling energy surge along the rod shaft!

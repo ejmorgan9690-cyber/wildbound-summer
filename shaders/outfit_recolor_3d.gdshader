@@ -85,7 +85,7 @@ void fragment() {
 		uv.x = 1.0 - uv.x;
 	}
 	vec4 tex = texture(sprite_tex, uv, -0.80);
-	if (tex.a < 0.45) {
+	if (tex.a < 0.62) {
 		discard;
 	}
 
@@ -95,7 +95,7 @@ void fragment() {
 	vec4 s = texture(sprite_tex, uv + vec2(0.0,  off.y), -0.80);
 	vec4 e = texture(sprite_tex, uv + vec2( off.x, 0.0), -0.80);
 	vec4 w = texture(sprite_tex, uv + vec2(-off.x, 0.0), -0.80);
-	float interior = step(0.45, n.a) * step(0.45, s.a) * step(0.45, e.a) * step(0.45, w.a);
+	float interior = step(0.80, tex.a) * step(0.70, n.a) * step(0.70, s.a) * step(0.70, e.a) * step(0.70, w.a);
 	vec3 avg4 = (n.rgb + s.rgb + e.rgb + w.rgb) * 0.25;
 	vec3 mn = min(tex.rgb, min(min(n.rgb, s.rgb), min(e.rgb, w.rgb)));
 	vec3 mx = max(tex.rgb, max(max(n.rgb, s.rgb), max(e.rgb, w.rgb)));
@@ -105,6 +105,13 @@ void fragment() {
 	vec2 cell_uv = clamp((uv - uv_region.xy) / max(uv_region.zw, vec2(0.0001)), vec2(0.0), vec2(1.0));
 	// sprite_tex is lossless sRGB ImageTexture with generated mipmaps -> already exact sRGB for HSV matching!
 	vec3 srgb = mix(tex.rgb, sharp_srgb, interior);
+	// Eliminate subtle white cutout halo on semi-transparent bilinear silhouette edges!
+	float edge_fringe = (1.0 - smoothstep(0.62, 0.96, tex.a)) * (1.0 - interior);
+	if (edge_fringe > 0.01) {
+		float edge_luma = dot(srgb, vec3(0.299, 0.587, 0.114));
+		float white_bleed = smoothstep(0.42, 0.82, edge_luma);
+		srgb = mix(srgb, srgb * 0.34, edge_fringe * white_bleed);
+	}
 	vec3 hsv = rgb2hsv(srgb);
 	float top_mask = 0.0;
 
@@ -269,5 +276,5 @@ void fragment() {
 	ROUGHNESS = final_rough;
 	METALLIC = final_metal;
 	ALPHA = tex.a;
-	ALPHA_SCISSOR_THRESHOLD = 0.45;
+	ALPHA_SCISSOR_THRESHOLD = 0.62;
 }

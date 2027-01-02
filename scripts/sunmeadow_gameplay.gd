@@ -543,13 +543,14 @@ func _tighten_all_large_prop_colliders() -> void:
 				continue
 			var is_tent := ("tent" in cn or "tent" in tpath)
 			var is_wood := ("woodpile" in cn or "firewood" in cn or "woodpile" in tpath)
-			var target_w := world_w * (0.86 if is_tent else (0.84 if is_wood else 0.80))
-			var target_d := clampf(world_w * (0.54 if is_tent else 0.46), 1.05, 2.45 if is_tent else 1.85)
+			var is_shrine := ("shrine" in cn or "shrine" in tpath)
+			var target_w := world_w * (0.90 if is_shrine else (0.86 if is_tent else (0.84 if is_wood else 0.82)))
+			var target_d := clampf(world_w * (0.50 if is_shrine else (0.54 if is_tent else 0.48)), 1.05, 4.35 if is_shrine else (2.55 if is_tent else 2.85))
 			var h_pos := (child as Node3D).global_position
 			var x_min := -target_w * 0.5
 			var x_max := target_w * 0.5
-			var z_min := -target_d * 0.42
-			var z_max := target_d * 0.58 # Front edge sits cleanly ahead of sprite z=0 so legs never clip underneath!
+			var z_min := -target_d * (0.45 if is_shrine else 0.42)
+			var z_max := target_d * (0.55 if is_shrine else 0.58) # Front edge sits cleanly ahead of sprite z=0 so legs never clip underneath!
 			# Preserve clean talking clearance around nearby seated/standing NPCs (e.g., Torin beside his tent!)
 			for np in npc_spots:
 				var rel := Vector2(np.x - h_pos.x, np.y - h_pos.z)

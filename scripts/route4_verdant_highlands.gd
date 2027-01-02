@@ -57,6 +57,9 @@ var _r4_scouts: Array[Dictionary] = []
 var _r4_scout_retreat_active: bool = false
 var _r4_scout_retreat_on_done: Callable = Callable()
 var _r4_scout_retreat_dust_t: float = 0.0
+var _r4_hero_walk_active: bool = false
+var _r4_hero_walk_target: Vector2 = Vector2.ZERO
+var _r4_hero_walk_on_done: Callable = Callable()
 var _r4_ambush_running: bool = false
 var _r4_ambush_prox_cd: float = 0.0
 
@@ -132,29 +135,31 @@ func _is_pos_near_water(pos: Vector3) -> bool:
 
 func _get_wild_encounter_table(near_water: bool = false) -> Array[Dictionary]:
 	# Route 4: Verdant Highlands (Lv. 5–8) — Crystal Spring & Highland Terrace Wildkin!
+	# Total weight = 600. Keeps true rarities: Pebblite = 2/600 (1 in 300), Pyrofox = 4/600 (1 in 150), Morphkin = 3/600 (1 in 200)!
 	if near_water:
 		return [
-			{"id": "puddletad",  "w": 115},
-			{"id": "creeknewt",  "w": 70},
-			{"id": "dewsnail",   "w": 90},
-			{"id": "mosshell",   "w": 55},
+			{"id": "puddletad",  "w": 130},
+			{"id": "dewsnail",   "w": 100},
+			{"id": "creeknewt",  "w": 68},
+			{"id": "mosshell",   "w": 52},
 			{"id": "fluffseed",  "w": 75},
-			{"id": "ringkit",    "w": 70},
-			{"id": "buzznib",    "w": 65},
-			{"id": "pebblite",   "w": 45},
-			{"id": "morphkin",   "w": 15},
+			{"id": "ringkit",    "w": 80},
+			{"id": "buzznib",    "w": 70},
+			{"id": "twigsprout", "w": 20},
+			{"id": "pebblite",   "w": 2},
+			{"id": "morphkin",   "w": 3},
 		]
 	return [
-		{"id": "ringkit",    "w": 100},
-		{"id": "pebblite",   "w": 95},
-		{"id": "sootpip",    "w": 85},
-		{"id": "buzznib",    "w": 80},
-		{"id": "twigsprout", "w": 65},
-		{"id": "fluffseed",  "w": 65},
-		{"id": "cottontuft", "w": 55},
-		{"id": "peepchick",  "w": 30},
-		{"id": "pyrofox",    "w": 15},
-		{"id": "morphkin",   "w": 10},
+		{"id": "ringkit",    "w": 115},
+		{"id": "sootpip",    "w": 100},
+		{"id": "buzznib",    "w": 95},
+		{"id": "twigsprout", "w": 85},
+		{"id": "fluffseed",  "w": 80},
+		{"id": "cottontuft", "w": 70},
+		{"id": "peepchick",  "w": 46},
+		{"id": "pyrofox",    "w": 4},
+		{"id": "morphkin",   "w": 3},
+		{"id": "pebblite",   "w": 2},
 	]
 
 func _check_zone_gate_transitions() -> void:
@@ -281,12 +286,12 @@ func _sample_ground_y(x: float, z: float) -> float:
 		if bdist < 9.2:
 			h = lerpf(h, 0.05, smoothstep(9.2, 5.2, bdist))
 
-	# Carve the steaming Turquoise Crystal Springs riverbed down to y = -1.35!
+	# Carve the steaming Turquoise Crystal Springs riverbed smoothly with crisp non-jagged banks down to y = -1.35!
 	var rdist := _r4_spring_dist_at(x, z)
 	if rdist < 6.4:
-		h = lerpf(h, 0.05, smoothstep(6.4, 3.6, rdist))
-	if rdist < 3.60:
-		h = lerpf(h, -1.35, smoothstep(3.60, 2.05, rdist))
+		h = lerpf(h, 0.06, smoothstep(6.4, 4.15, rdist))
+	if rdist < 4.15:
+		h = lerpf(h, -1.38, smoothstep(4.15, 2.55, rdist))
 	return h
 
 func _sample_walkable_y(wx: float, wz: float) -> float:
@@ -322,7 +327,7 @@ func _build_zone_geometry() -> void:
 func _build_r4_terrain_mesh() -> void:
 	const MESH_MIN := -82.0
 	const MESH_SIZE := 164.0
-	const SUBDIV := 148
+	const SUBDIV := 240
 	var step_x := MESH_SIZE / float(SUBDIV)
 	var step_z := MESH_SIZE / float(SUBDIV)
 
@@ -471,6 +476,55 @@ func _build_r4_crystal_springs_and_bridges() -> void:
 	_build_r4_timber_bridge("HighlandLowerTimberBridge", R4_BRIDGE_LOWER_C, R4_BRIDGE_ROT_DEG, R4_BRIDGE_SPAN, R4_BRIDGE_HALF_W)
 	_build_r4_timber_bridge("HighlandUpperTimberBridge", R4_BRIDGE_UPPER_C, R4_BRIDGE_ROT_DEG, R4_BRIDGE_SPAN, R4_BRIDGE_HALF_W)
 
+	# 3. Continuous Invisible Layer-2 Riverbank Colliders along BOTH banks (skipping ONLY the 2 timber bridge spans!)
+	_build_r4_riverbank_colliders()
+
+func _is_point_in_r4_bridge_opening(wx: float, wz: float) -> bool:
+	var half_span := R4_BRIDGE_SPAN * 0.5 + 0.65
+	var rad := deg_to_rad(R4_BRIDGE_ROT_DEG)
+	var cos_a := cos(rad)
+	var sin_a := sin(rad)
+	for bc: Vector2 in [R4_BRIDGE_LOWER_C, R4_BRIDGE_UPPER_C]:
+		var dx := wx - bc.x
+		var dz := wz - bc.y
+		var lx := dx * cos_a - dz * sin_a
+		var lz := dx * sin_a + dz * cos_a
+		if absf(lx) <= half_span and absf(lz) <= R4_BRIDGE_HALF_W - 0.12:
+			return true
+	return false
+
+func _build_r4_riverbank_colliders() -> void:
+	var wall_root := StaticBody3D.new()
+	wall_root.name = "RiverBankWall"
+	wall_root.collision_layer = 3
+	wall_root.collision_mask = 0
+	add_child(wall_root)
+	var bank_off := 3.85
+	var x_cur := -44.0
+	var x_step := 2.2
+	while x_cur <= 44.0:
+		var x_next := x_cur + x_step
+		var c0 := Vector2(x_cur, _r4_spring_z_at(x_cur))
+		var c1 := Vector2(x_next, _r4_spring_z_at(x_next))
+		var seg := c1 - c0
+		var slen := seg.length()
+		if slen > 0.05:
+			var tang := seg / slen
+			var nrm := Vector2(-tang.y, tang.x)
+			var yaw := atan2(-tang.y, tang.x)
+			for side_sign: float in [-1.0, 1.0]:
+				var mid := (c0 + c1) * 0.5 + nrm * (side_sign * bank_off)
+				if _is_point_in_r4_bridge_opening(mid.x, mid.y):
+					continue
+				var cs := CollisionShape3D.new()
+				var bx := BoxShape3D.new()
+				bx.size = Vector3(slen + 0.35, 3.0, 0.55)
+				cs.shape = bx
+				cs.position = Vector3(mid.x, 0.85, mid.y)
+				cs.rotation.y = yaw
+				wall_root.add_child(cs)
+		x_cur = x_next
+
 func _build_r4_timber_bridge(bname: String, center_xz: Vector2, rot_deg: float, span: float, half_w: float) -> void:
 	var br_root := Node3D.new()
 	br_root.name = bname
@@ -608,6 +662,21 @@ func _build_r4_timber_bridge(bname: String, center_xz: Vector2, rot_deg: float, 
 					rail.rotation.z = seg_ang
 					rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 					br_root.add_child(rail)
+
+	# Full-length solid Bridge Side Guardrails (prevents stepping sideways over railings into the river!)
+	for side_idx: int in range(2):
+		var rz_wall: float = (-half_w - 0.04) if side_idx == 0 else (half_w + 0.04)
+		var rail_sb := StaticBody3D.new()
+		rail_sb.name = "BridgeRailWall_%s" % ("N" if side_idx == 0 else "S")
+		rail_sb.collision_layer = 3
+		rail_sb.collision_mask = 0
+		var rail_cs := CollisionShape3D.new()
+		var rail_box := BoxShape3D.new()
+		rail_box.size = Vector3(span + 1.20, 2.8, 0.44)
+		rail_cs.shape = rail_box
+		rail_cs.position = Vector3(0.0, 1.10, rz_wall)
+		rail_sb.add_child(rail_cs)
+		br_root.add_child(rail_sb)
 
 # ==============================================================================
 # 2. PATHFINDER & WORLD BOUNDS
@@ -1191,7 +1260,9 @@ func _sync_r4_story_state() -> void:
 		return
 	var mp := GameState.get_mina_pass_stage()
 	var hs := int(GameState.flags.get("highland_shrine_stage", 0))
+	var scouts_fled := bool(GameState.flags.get("r4_scouts_fled", false))
 	var ambush_active := (mp == 2)
+	var scouts_present := (mp == 2 and not scouts_fled)
 
 	# 1. Ranger Mina & Cloaked Syndicate Scouts visibility at the East Camp!
 	if _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
@@ -1230,7 +1301,7 @@ func _sync_r4_story_state() -> void:
 		var ssp: Sprite3D = sc["sprite"]
 		var sinter: Dictionary = sc["inter"]
 		if hn != null and is_instance_valid(hn):
-			if ambush_active and not _r4_scout_retreat_active:
+			if scouts_present and not _r4_scout_retreat_active:
 				var sxz: Vector2 = sc["xz"]
 				hn.position = Vector3(sxz.x, _sample_ground_y(sxz.x, sxz.y), sxz.y)
 				if ssp != null and is_instance_valid(ssp):
@@ -1245,12 +1316,12 @@ func _sync_r4_story_state() -> void:
 					ssp.flip_h = bool(sc.get("flip", false))
 					ssp.modulate = Color(1.0, 0.96, 0.89, 1.0)
 			if not _r4_scout_retreat_active:
-				hn.visible = ambush_active
+				hn.visible = scouts_present
 		if player != null:
 			var has_it: bool = player.interactables.has(sinter)
-			if ambush_active and not has_it:
+			if scouts_present and not has_it:
 				player.interactables.append(sinter)
-			elif not ambush_active and has_it:
+			elif not scouts_present and has_it:
 				player.interactables.erase(sinter)
 
 	# 2. Part 2 Objective 1: Syndicate Field Ledger glows & shows gold '!' right after defeating the scouts (mp >= 3, hs == 0)!
@@ -1276,10 +1347,13 @@ func _sync_r4_story_state() -> void:
 func _trigger_northern_pass_ambush() -> void:
 	if _r4_ambush_running or GameState.get_mina_pass_stage() != 2:
 		return
+	if bool(GameState.flags.get("r4_scouts_fled", false)):
+		_trigger_mina_post_ambush_talk()
+		return
 	_r4_ambush_running = true
 	if player != null and is_instance_valid(player):
 		player.input_locked = true
-		player.face_toward_xz(R4_SCOUT_A_XZ)
+		player.face_toward_xz(R4_MINA_AMBUSH_XZ)
 	if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder) and player != null:
 		_set_npc_idle_facing(_r4_mina_agent, player.global_position.x - _r4_mina_holder.position.x, player.global_position.z - _r4_mina_holder.position.z)
 
@@ -1292,35 +1366,50 @@ func _trigger_northern_pass_ambush() -> void:
 		"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
 		[],
 		func():
-			hud.open_dialogue(
-				"Syndicate Scout Vane",
-				[
-					"Heh — another Sunmeadow rookie chasing the ranger all the way into the Verdant Highlands? Commander Vex ordered this camp sealed until we finish charting that ancient shrine across the springs.",
-					"Nyx, flank 'em — both of us at once! Let's see how long your Wildkin lasts two-on-one!"
-				],
-				"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
-				[],
-				func():
-					if player != null and is_instance_valid(player):
-						player.input_locked = false
-					var scout_team := [
-						{"species_id": "bramblet", "level": 5, "owner_name": "Scout Vane"},
-						{"species_id": "finspark", "level": 6, "owner_name": "Scout Nyx"},
-					]
-					hud.start_double_trainer_battle("Scouts Vane & Nyx", scout_team, 180, func(won: bool):
-						if won:
-							_finish_r4_ambush_victory()
-						else:
-							_r4_ambush_running = false
-							_r4_ambush_prox_cd = 6.0
-							if not _r4_mina_agent.is_empty():
-								_r4_mina_agent["dir4"] = "up"
-								_r4_mina_agent["dir8"] = "up"
-								_set_npc_walk_frame(_r4_mina_agent, "up", 1)
-							hud.show_toast("Both Syndicate scouts held the East Camp! Train up or catch another Wildkin and try again when ready.")
-					)
+			# Walk hero automatically straight up in front of Scouts Vane & Nyx before confronting them!
+			_start_r4_hero_walk_to(Vector2(19.2, 5.2), func():
+				if player != null and is_instance_valid(player):
+					player.face_toward_xz((R4_SCOUT_A_XZ + R4_SCOUT_B_XZ) * 0.5)
+				if not _r4_mina_agent.is_empty():
+					_set_npc_walk_frame(_r4_mina_agent, "up", 1)
+				hud.open_dialogue(
+					"Syndicate Scout Vane",
+					[
+						"Heh — another Sunmeadow Wayfarer chasing the ranger all the way into the Verdant Highlands? Commander Vex ordered this camp sealed until we finish charting that ancient shrine across the springs.",
+						"Nyx, flank 'em — both of us at once! Let's see how long your Wildkin last in a double battle!"
+					],
+					"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
+					[],
+					func():
+						# Two distinct early-route non-starter Wildkin: Front = Ringkit Lv.5 (auto-targeted), Back = Sootpip Lv.6!
+						var scout_team := [
+							{"species_id": "ringkit", "level": 5, "owner_name": "Scout Vane"},
+							{"species_id": "sootpip", "level": 6, "owner_name": "Scout Nyx"},
+						]
+						hud.start_double_trainer_battle("Scouts Vane & Nyx", scout_team, 180, func(won: bool):
+							if won:
+								_finish_r4_ambush_victory()
+							else:
+								_r4_ambush_running = false
+								_r4_ambush_prox_cd = 6.0
+								if player != null and is_instance_valid(player):
+									player.input_locked = false
+								if not _r4_mina_agent.is_empty():
+									_r4_mina_agent["dir4"] = "up"
+									_r4_mina_agent["dir8"] = "up"
+									_set_npc_walk_frame(_r4_mina_agent, "up", 1)
+								hud.show_toast("Both Syndicate scouts held the East Camp! Train up or catch another Wildkin and try again when ready.")
+						)
+				)
 			)
 	)
+
+func _start_r4_hero_walk_to(target_xz: Vector2, on_done: Callable) -> void:
+	_r4_hero_walk_active = true
+	_r4_hero_walk_target = target_xz
+	_r4_hero_walk_on_done = on_done
+	if player != null and is_instance_valid(player):
+		player.input_locked = true
 
 func _start_r4_scouts_bridge_retreat(on_done: Callable) -> void:
 	_r4_scout_retreat_active = true
@@ -1365,61 +1454,78 @@ func _start_r4_scouts_bridge_retreat(on_done: Callable) -> void:
 		sc["retreat_done"] = false
 
 func _finish_r4_ambush_victory() -> void:
+	# Keep player standing right in front of Vane & Nyx with input locked until BOTH scouts run completely off-screen!
 	if player != null and is_instance_valid(player):
 		player.input_locked = true
-		player.face_toward_xz(R4_SCOUT_A_XZ)
+		player.face_toward_xz((R4_SCOUT_A_XZ + R4_SCOUT_B_XZ) * 0.5)
 	hud.open_dialogue(
 		"Syndicate Scout Vane",
 		[
-			"Tch... this Sunmeadow kid beat BOTH of our Wildkin! Grab the survey charts and pull back across the upper bridge — warn the Deep Highlands watchpost that the Guild found the shrine!"
+			"Tch... a Meadowborn?! Beat BOTH of our Wildkin?! Grab the survey charts and pull back across the upper bridge — warn the Deep Highlands watchpost that the Guild found the shrine!"
 		],
 		"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
 		[],
 		func():
-			# Turn both Syndicate Scouts around and run briskly over the Upper Timber Bridge and out the North Pass!
+			# Turn both Syndicate Scouts around and run briskly over the Upper Timber Bridge completely off-screen while hero stays locked!
 			_start_r4_scouts_bridge_retreat(func():
-				GameState.flags["mina_pass_stage"] = 3
-				GameState.add_item("herb_tonic", 2)
-				GameState.add_item("aether_prism", 3)
+				GameState.flags["r4_scouts_fled"] = true
 				GameState.save_game()
 				GameState.state_changed.emit()
+				_r4_ambush_running = false
 				_sync_r4_story_state()
-				if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder) and player != null:
-					_set_npc_idle_facing(_r4_mina_agent, player.global_position.x - _r4_mina_holder.position.x, player.global_position.z - _r4_mina_holder.position.z)
-					player.face_toward_xz(Vector2(_r4_mina_holder.position.x, _r4_mina_holder.position.z))
-				hud.open_dialogue(
-					"Ranger Mina",
-					[
-						"You took on both of them at once and sent them running clean across the upper bridge, %s! That was incredible — my Wildkin and I owe you big time!" % GameState.player_name,
-						"Take these 2 Herb Tonics and 3 Bond Crystals from my scout satchel. Look — in their hurry, they left an open Field Ledger right on their research table!",
-						"I'll head back south through the gate to patch up my team and brief Huntsman Dain. Check that Syndicate Field Ledger on the table whenever you're ready — Guildmaster Aldric is going to want every detail!"
-					],
-					"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
-					[],
-					func():
-						_r4_ambush_running = false
-						if player != null and is_instance_valid(player):
-							player.input_locked = false
-						hud.show_item_received("herb_tonic", 2, "Syndicate Camp Cleared! Received 2× Herb Tonic, 3× Bond Crystal & +180 Gold!")
-						# Ranger Mina walks smoothly back down the trail toward the South Archway Gate!
-						if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
-							_r4_mina_agent["stationary"] = false
-							_r4_mina_agent["routine"] = "scripted_walk"
-							_r4_mina_agent["walk_phase"] = 0.0
-							_r4_mina_agent["scripted_path"] = [
-								Vector2(14.0, 12.2),
-								Vector2(4.0, 18.5),
-								Vector2(0.0, 26.0),
-								Vector2(0.0, 41.0),
-							]
-							_r4_mina_agent["scripted_wp_idx"] = 0
-							_r4_mina_agent["scripted_speed"] = 2.25
-							_r4_mina_agent["scripted_restore_routine"] = ""
-							_r4_mina_agent["scripted_on_done"] = func():
-								if _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
-									_r4_mina_holder.visible = false
-				)
+				if player != null and is_instance_valid(player):
+					player.input_locked = false
+				hud.show_toast("Scouts Vane & Nyx fled across the upper bridge! Go talk to Ranger Mina.")
 			)
+	)
+
+func _trigger_mina_post_ambush_talk() -> void:
+	if _r4_ambush_running:
+		return
+	_r4_ambush_running = true
+	if player != null and is_instance_valid(player):
+		player.input_locked = true
+	if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder) and player != null:
+		_set_npc_idle_facing(_r4_mina_agent, player.global_position.x - _r4_mina_holder.position.x, player.global_position.z - _r4_mina_holder.position.z)
+		player.face_toward_xz(Vector2(_r4_mina_holder.position.x, _r4_mina_holder.position.z))
+	GameState.flags["mina_pass_stage"] = 3
+	GameState.flags["r4_scouts_fled"] = false
+	GameState.add_item("herb_tonic", 2)
+	GameState.add_item("aether_prism", 3)
+	GameState.save_game()
+	GameState.state_changed.emit()
+	_sync_r4_story_state()
+	hud.open_dialogue(
+		"Ranger Mina",
+		[
+			"You took on both of them at once and sent them running clean across the upper bridge, %s! That was incredible — my Wildkin and I owe you big time!" % GameState.player_name,
+			"Take these 2 Herb Tonics and 3 Bond Crystals from my scout satchel. Look — in their hurry, they left an open Field Ledger right on their research table!",
+			"I'll head back south through the gate to patch up my team and brief Huntsman Dain. Check that Syndicate Field Ledger on the table whenever you're ready — Guildmaster Aldric is going to want every detail!"
+		],
+		"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
+		[],
+		func():
+			_r4_ambush_running = false
+			if player != null and is_instance_valid(player):
+				player.input_locked = false
+			hud.show_item_received("herb_tonic", 2, "Syndicate Camp Cleared! Received 2× Herb Tonic, 3× Bond Crystal & +180 Gold!")
+			# Ranger Mina walks smoothly back down the trail toward the South Archway Gate!
+			if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+				_r4_mina_agent["stationary"] = false
+				_r4_mina_agent["routine"] = "scripted_walk"
+				_r4_mina_agent["walk_phase"] = 0.0
+				_r4_mina_agent["scripted_path"] = [
+					Vector2(14.0, 12.2),
+					Vector2(4.0, 18.5),
+					Vector2(0.0, 26.0),
+					Vector2(0.0, 41.0),
+				]
+				_r4_mina_agent["scripted_wp_idx"] = 0
+				_r4_mina_agent["scripted_speed"] = 2.25
+				_r4_mina_agent["scripted_restore_routine"] = ""
+				_r4_mina_agent["scripted_on_done"] = func():
+					if _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+						_r4_mina_holder.visible = false
 	)
 
 func _on_interact_highland_ledger() -> void:
@@ -1901,6 +2007,30 @@ func _process(delta: float) -> void:
 		var ps2 := 1.0 + sin(t * 3.6) * 0.08
 		_r4_shrine_ring.scale = Vector3(ps2, 0.16, ps2)
 
+	# Smooth scripted hero walk forward to confront Scouts Vane & Nyx right in front of them!
+	if _r4_hero_walk_active and player != null and is_instance_valid(player):
+		var cur_p := Vector2(player.global_position.x, player.global_position.z)
+		var d_p := _r4_hero_walk_target - cur_p
+		var dist_p := d_p.length()
+		var p_step := 3.6 * delta
+		if dist_p <= p_step:
+			player.global_position = Vector3(_r4_hero_walk_target.x, _sample_walkable_y(_r4_hero_walk_target.x, _r4_hero_walk_target.y), _r4_hero_walk_target.y)
+			player.velocity = Vector3.ZERO
+			if player.has_method("stop_scripted_walk"):
+				player.stop_scripted_walk()
+			_r4_hero_walk_active = false
+			var cb_hw := _r4_hero_walk_on_done
+			_r4_hero_walk_on_done = Callable()
+			if cb_hw.is_valid():
+				cb_hw.call()
+		else:
+			var dir_p := d_p / dist_p
+			var nxt_p := cur_p + dir_p * p_step
+			player.global_position = Vector3(nxt_p.x, _sample_walkable_y(nxt_p.x, nxt_p.y), nxt_p.y)
+			player.face_toward_xz(_r4_hero_walk_target)
+			if player.has_method("animate_scripted_walk"):
+				player.animate_scripted_walk(dir_p, delta, p_step)
+
 	# Brisk turn-around-and-run retreat for both Cloaked Syndicate Scouts across the Upper Timber Bridge!
 	if _r4_scout_retreat_active:
 		_r4_scout_retreat_dust_t -= delta
@@ -1963,7 +2093,7 @@ func _process(delta: float) -> void:
 	# Auto-trigger Part 1 Ambush cleanly as soon as the player walks up to Ranger Mina at the East Syndicate Camp!
 	if _r4_ambush_prox_cd > 0.0:
 		_r4_ambush_prox_cd = maxf(0.0, _r4_ambush_prox_cd - delta)
-	elif not _r4_ambush_running and GameState.get_mina_pass_stage() == 2 and player != null and is_instance_valid(player) and not player.input_locked and hud != null and not hud._any_modal_open and not hud._battle_active:
+	elif not _r4_ambush_running and GameState.get_mina_pass_stage() == 2 and not bool(GameState.flags.get("r4_scouts_fled", false)) and player != null and is_instance_valid(player) and not player.input_locked and hud != null and not hud._any_modal_open and not hud._battle_active:
 		var p_xz := Vector2(player.global_position.x, player.global_position.z)
 		if p_xz.distance_to(R4_MINA_AMBUSH_XZ) <= 4.2:
 			_trigger_northern_pass_ambush()

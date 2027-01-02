@@ -9158,8 +9158,8 @@ const BOOKS_DB: Dictionary = {
 		"cover_col": Color(0.46, 0.14, 0.12),
 		"pages": [
 			"Day 2 — East Highland Camp\n\nEstablished forward camp overlooking the steaming turquoise springs per Commander Vex's directive. The Sunmeadow Ranger nearly slipped past our perimeter before Nyx and I cornered her Wildkin near the ridge.\n\nEquipment note: Two siphon pylons calibrated. Still unable to pierce the outer ward of the ancient stone shrine across the upper timber bridge.",
-			"Day 4 — Verdant Highlands\n\nThe ancient shrine across the turquoise springs hums at the exact harmonic frequency recorded in Sunmeadow Guildhall. Without the missing Resonance Stone, our siphon arrays barely scratch its ward.\n\nMargin note (Vex's ember seal): 'Confirm if the Sunmeadow youth carries that heirloom crystal north.'",
-			"Standing Orders — Priority Urgent\n\nIf the village youth crosses the northern pass carrying that glowing crystal, intercept immediately, seal the upper bridge approach, and summon Lieutenant Cael from the Deep Highlands watchpost.\n\nDo not let the Guild awaken the Highland Shrine before Commander Vex arrives.\n\n— Stamped: Ember Seal of Commander Vex"
+			"Day 4 — Verdant Highlands\n\nThe ancient shrine across the turquoise springs hums at the same harmonic frequency recorded near Sunmeadow. Without the missing crystal, our siphon arrays barely scratch its ward.\n\nMargin note (Vex's ember seal): 'Readings place the crystal somewhere in or near Sunmeadow.'",
+			"Standing Orders — Priority Urgent\n\nIntercept anyone traveling north out of the Sunmeadow area and check them for the crystal. Seal the upper bridge approach and report at once to Lieutenant Cael at the Deep Highlands watchpost.\n\nDo not let the Guild reach the Highland Shrine before Commander Vex arrives.\n\n— Ember Seal of Commander Vex"
 		],
 	},
 	"book_ember_smith": {

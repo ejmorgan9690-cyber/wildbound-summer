@@ -884,6 +884,19 @@ func face_toward_xz(target_xz: Vector2) -> void:
 		_hero_model.set_facing_yaw(_facing_yaw, 0.0, true)
 		_hero_model.set_locomotion(0.0, false, false)
 
+func animate_scripted_walk(dir_xz: Vector2, delta: float, step_dist: float = 0.06) -> void:
+	if dir_xz.length_squared() > 0.0004:
+		_facing_yaw = atan2(dir_xz.x, dir_xz.y)
+		if _hero_model != null:
+			_hero_model.set_facing_yaw(_facing_yaw, delta, false)
+			_hero_model.set_locomotion(1.0, false, false)
+			if _hero_model.has_method("advance_stride"):
+				_hero_model.advance_stride(step_dist, dir_xz.x, delta)
+
+func stop_scripted_walk() -> void:
+	if _hero_model != null:
+		_hero_model.set_locomotion(0.0, false, false)
+
 func play_harvest_bounce() -> void:
 	if _hero_model == null:
 		return
