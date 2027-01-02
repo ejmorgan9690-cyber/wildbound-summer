@@ -1070,7 +1070,7 @@ func _spawn_r2_ranger_npc() -> void:
 		"highlight_timer": 0.0,
 	})
 
-	# Spawn wandering trail traveler Wayfarer Galen strolling cleanly back-and-forth along Route 2's straight East-West road
+	# Spawn wandering trail traveler Outfitter Galen strolling cleanly back-and-forth along Route 2's straight East-West road
 	# (stopping to look around naturally near the bridge and East approach — pure cardinal walking, zero diagonal sliding!)
 	var galen_r2_raw: Array[Vector2] = [
 		Vector2(32.5, 1.7),

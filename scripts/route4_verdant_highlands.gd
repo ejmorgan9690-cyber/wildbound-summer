@@ -136,6 +136,12 @@ func _get_minimap_config() -> Dictionary:
 				"world_min": Vector2(-48.0, -48.0), "world_size": Vector2(96.0, 96.0),
 				"offset": Vector2(0.0, 82.6), "is_forest": true,
 			},
+			{
+				"side": "east", "seam": 42.5,
+				"splat_path": "res://assets/textures/route5_sunstone_splat.png",
+				"world_min": Vector2(-48.0, -48.0), "world_size": Vector2(96.0, 96.0),
+				"offset": Vector2(84.5, 0.0), "is_forest": false,
+			},
 		],
 	}
 
@@ -181,6 +187,11 @@ func _check_zone_gate_transitions() -> void:
 		if not _check_zone_gate_by_target("route1_timberland", Vector3(player.global_position.x, player.global_position.y, 39.4)):
 			return
 		_transition_to_zone("route1_timberland", Vector3(0.0, 0.0, -37.2), "south")
+	# Walk East through the East Trailhead -> Enter Route 5: Sunstone Ridge!
+	elif player.global_position.x >= 41.2 and absf(player.global_position.z - 12.5) <= 4.2:
+		if not _check_zone_gate_by_target("route5_sunstone_ridge", Vector3(39.0, player.global_position.y, 12.5)):
+			return
+		_transition_to_zone("route5_sunstone_ridge", Vector3(-37.5, 0.0, 12.5), "east")
 
 # ==============================================================================
 # SPLAT & CRYSTAL SPRINGS GEOMETRY HELPERS
@@ -888,21 +899,19 @@ func _spawn_r4_gates_and_cairns() -> void:
 	_spawn_r4_prop_sprite(props_root, "R4EastTrailSignpost", "res://assets/sprites/prop-signpost.png", east_sign_xz, 2.05, false, 0.35)
 	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_East", east_lamp_xz, true)
 	player.interactables.append({
-		"kind": "route_sign",
+		"kind": "zone_gate",
 		"id": "r4_east_sunstone_trailhead",
-		"label": "East Trailhead -> Sunstone Ridge",
+		"label": "Travel East -> Route 5: Sunstone Ridge",
 		"pos_xz": east_sign_xz,
-		"walk_xz": Vector2(36.5, 11.4),
+		"walk_xz": Vector2(37.5, 11.8),
 		"ring_xz": east_sign_xz,
 		"click_radius": 2.4,
-		"sign_title": "East Trailhead — Sunstone Ridge",
-		"sign_lines": [
-			"EAST: Sunstone Ridge — Golden Highland Canyons, Prospectors' Outpost & the Sunstone Cairn (Next Route!).",
-			"Wheel ruts from Syndicate supply carts cut east along the red-earth ridge..."
-		],
+		"target_zone": "route5_sunstone_ridge",
+		"spawn_pos": Vector3(-37.5, 0.0, 12.5),
+		"facing": "east",
 	})
 
-	# 3. Concept C Iconic Mossy Highland Wayfarer Stone Cairns lining the trails, bridges & Shrine approach (100% on grass, NEVER on road!)
+	# 3. Concept C Iconic Mossy Highland Warden Stone Cairns lining the trails, bridges & Shrine approach (100% on grass, NEVER on road!)
 	var cairn_specs: Array = [
 		[Vector2(-3.8, 22.5),  1.42, false],
 		[Vector2(5.4,  22.8),  1.28, true],

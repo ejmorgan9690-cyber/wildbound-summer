@@ -1516,7 +1516,7 @@ func _build_ground_floor_diorama(int_id: String) -> Vector2:
 		"kael_home":
 			var img := _set_backdrop_image("res://assets/interiors/int-kael-home-1f.jpg")
 			_add_room_perimeter_uv(0.16, 0.485, 0.855, 0.705, 0.44, 0.56, 0.08)
-			_add_wall_uv(0.13, 0.42, 0.328, 0.575)  # Wayfarer gear rack, nightstand & indigo plaid bed
+			_add_wall_uv(0.13, 0.42, 0.328, 0.575)  # Warden gear rack, nightstand & indigo plaid bed
 			_add_wall_uv(0.13, 0.56, 0.23, 0.705)   # Lower gear rack & boots bench
 			_add_wall_uv(0.428, 0.42, 0.488, 0.515) # Fireside wooden armchair
 			_add_wall_uv(0.505, 0.42, 0.705, 0.495) # Kitchen counter & hearth cooking stove
@@ -2209,7 +2209,7 @@ func _on_interact(target: Dictionary) -> void:
 					{
 						"label": "Guild Bond Crystal Supply",
 						"color": Color(0.16, 0.38, 0.58),
-						"callback": func(): hud.open_shop_modal("Wayfarer Guild Bond Crystals", ["aether_prism", "fine_bond_crystal", "radiant_bond_crystal", "sovereign_bond_crystal"]),
+						"callback": func(): hud.open_shop_modal("Warden's Guild Bond Crystals", ["aether_prism", "fine_bond_crystal", "radiant_bond_crystal", "sovereign_bond_crystal"]),
 					},
 				]
 				hud.open_dialogue(
@@ -2238,7 +2238,7 @@ func _on_interact(target: Dictionary) -> void:
 				hud.open_dialogue(
 					"Healer Mira",
 					[
-						"Welcome to Sanctuary Lodge, %s! Did you hear that commotion over at the Wayfarer Guildhall?" % GameState.player_name,
+						"Welcome to Sanctuary Lodge, %s! Did you hear that commotion over at the Warden's Guildhall?" % GameState.player_name,
 						"You should check on Guildmaster Aldric across the square right away! Once you have a Wildkin Companion traveling with you, bring them back here anytime and I'll heal your party for free.",
 					],
 					"res://assets/sprites/npc_hd2d/npc-healer-mira.png"
@@ -2396,7 +2396,7 @@ func _on_interact(target: Dictionary) -> void:
 			else:
 				hud.open_dialogue(
 					"Your Bedroom Study Desk",
-					["Your travel map, inkwell, and Wayfarer sketches sit neatly arranged on your desk. Clara and Harlan are waiting downstairs to see you off for your Bonding Rite!"]
+					["Your travel map, inkwell, and Warden sketches sit neatly arranged on your desk. Clara and Harlan are waiting downstairs to see you off for your Bonding Rite!"]
 				)
 
 		"maren_stove":

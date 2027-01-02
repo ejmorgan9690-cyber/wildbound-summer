@@ -462,7 +462,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"speaker": "Narrator", "sub": "", "accent": Color(0.98, 0.68, 0.42),
 						"bg": "cg_pro_03_guildhall_smoke", "full_cg": true, "active": "center", "flash": true, "sfx": "guildhall_crash",
 						"kb_z0": 1.04, "kb_z1": 1.10, "kb_p0": Vector2(-0.012, -0.004), "kb_p1": Vector2(-0.028, -0.012),
-						"text": "Before you can even pull it out, a loud crash and shouting echo from up the northwest cobblestone path — and pale smoke curls out of the Wayfarer Guildhall!",
+						"text": "Before you can even pull it out, a loud crash and shouting echo from up the northwest cobblestone path — and pale smoke curls out of the Warden's Guildhall!",
 					},
 					{
 						"speaker": "Kael", "sub": "Childhood Friend", "accent": Color(0.56, 0.62, 1.0),
@@ -685,7 +685,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"speaker": "Huntsman Dain", "sub": "Timberland Master Tracker", "accent": Color(0.56, 0.86, 0.48),
 						"bg": "cg_hunt_01_dain_meet", "full_cg": true, "active": "left",
 						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.016, 0.006), "kb_p1": Vector2(-0.026, 0.010),
-						"text": "A proper Wayfarer never turns Wildkin flames or claws on wild game — that ruins the pelt and spooks the whole wood. Out here, quiet boots, steady breathing, and clean bowcraft do all the work.",
+						"text": "A proper Warden never turns Wildkin flames or claws on wild game — that ruins the pelt and spooks the whole wood. Out here, quiet boots, steady breathing, and clean bowcraft do all the work.",
 					},
 					{
 						"speaker": "Huntsman Dain", "sub": "Timberland Master Tracker", "accent": Color(0.56, 0.86, 0.48),
@@ -698,7 +698,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 		"dain_hunt_complete":
 			return {
 				"chapter": "HUNTING UNLOCKED",
-				"title": "THE WAYFARER'S BOW",
+				"title": "THE WARDEN'S BOW",
 				"default_bg": "cg_hunt_03_dain_inspect",
 				"beats": [
 					{
@@ -731,7 +731,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"speaker": "Herbalist Fern", "sub": "Sunmeadow Village Herbalist", "accent": Color(0.42, 0.88, 0.46),
 						"bg": "cg_harv_01_fern_meet", "full_cg": true, "active": "left",
 						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.016, 0.006), "kb_p1": Vector2(-0.026, 0.010),
-						"text": "Tugging wild berries bare-handed bruises the stems and ruins the next season's bloom. A true Wayfarer forager uses a sharp curved sickle and a gentle flick of the wrist.",
+						"text": "Tugging wild berries bare-handed bruises the stems and ruins the next season's bloom. A true Warden forager uses a sharp curved sickle and a gentle flick of the wrist.",
 					},
 					{
 						"speaker": "Herbalist Fern", "sub": "Sunmeadow Village Herbalist", "accent": Color(0.42, 0.88, 0.46),
@@ -771,7 +771,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"speaker": "Grandma Maren", "sub": "Sunmeadow Hearth Cook", "accent": Color(0.98, 0.72, 0.34),
 						"bg": "cg_cook_01_maren_meet", "full_cg": true, "active": "left", "music": "hearth_cabin",
 						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.018, 0.008),
-						"text": "Well come right in out of the breeze, %s! Pull up by the hearth — a young Wayfarer heading down Solara's trails can't live on cold trail rations forever." % pname,
+						"text": "Well come right in out of the breeze, %s! Pull up by the hearth — a young Warden heading down Solara's trails can't live on cold trail rations forever." % pname,
 					},
 					{
 						"speaker": "Grandma Maren", "sub": "Sunmeadow Hearth Cook", "accent": Color(0.98, 0.72, 0.34),
@@ -827,7 +827,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"bg": "cg_fish_01_barnaby_meet" if has_f1 else "sunmeadow_peaceful",
 						"full_cg": has_f1, "left": "barnaby", "right": "hero", "active": "left",
 						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.014, 0.006), "kb_p1": Vector2(-0.024, 0.010),
-						"text": "Every seasoned Wayfarer learns how to read the water. Catching fresh river fish keeps your Wildkin fed on long trails — and with the right bait, you can even haul in prized ★ Trophy lunkers or rare Water Wildkin!",
+						"text": "Every seasoned Warden learns how to read the water. Catching fresh river fish keeps your Wildkin fed on long trails — and with the right bait, you can even haul in prized ★ Trophy lunkers or rare Water Wildkin!",
 					},
 					{
 						"speaker": "Angler Barnaby", "sub": "Sunmeadow Master Angler", "accent": Color(0.38, 0.84, 0.98),
@@ -843,7 +843,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 			var has_f4 := FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/cutscenes/cg-fish-04-barnaby-mastery.jpg"))
 			return {
 				"chapter": "FISHING UNLOCKED",
-				"title": "THE RIVER WAYFARER",
+				"title": "THE RIVER WARDEN",
 				"default_bg": "cg_fish_03_barnaby_reel" if has_f3 else "sunmeadow_dawn",
 				"beats": [
 					{
@@ -878,7 +878,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"speaker": "Emberkeeper Torin", "sub": "Foothill Firekeeper", "accent": Color(1.0, 0.62, 0.24),
 						"bg": "cg_kind_01_torin_meet", "full_cg": true, "active": "left",
 						"kb_z0": 1.06, "kb_z1": 1.11, "kb_p0": Vector2(-0.014, 0.006), "kb_p1": Vector2(-0.024, 0.010),
-						"text": "A seasoned Wayfarer never relies on someone else's hearth. Out in the wilds, a good campfire cooks your rations, drives off damp chill, and wraps you and your Wildkin in Hearth Warmth.",
+						"text": "A seasoned Warden never relies on someone else's hearth. Out in the wilds, a good campfire cooks your rations, drives off damp chill, and wraps you and your Wildkin in Hearth Warmth.",
 					},
 					{
 						"speaker": "Emberkeeper Torin", "sub": "Foothill Firekeeper", "accent": Color(1.0, 0.62, 0.24),
@@ -918,7 +918,7 @@ func _get_cutscene_data(cs_id: String) -> Dictionary:
 						"speaker": "Apothecary Vespera", "sub": "Foothill Master Alchemist", "accent": Color(0.76, 0.56, 1.0),
 						"bg": "cg_alc_01_vespera_meet", "full_cg": true, "active": "left", "music": "hearth_cabin",
 						"kb_z0": 1.02, "kb_z1": 1.07, "kb_p0": Vector2(-0.008, 0.004), "kb_p1": Vector2(-0.018, 0.008),
-						"text": "Well now — a curious Wayfarer found my quiet foothill cabin! Welcome inside, %s. I'm Vespera." % pname,
+						"text": "Well now — a curious Warden found my quiet foothill cabin! Welcome inside, %s. I'm Vespera." % pname,
 					},
 					{
 						"speaker": "Apothecary Vespera", "sub": "Foothill Master Alchemist", "accent": Color(0.76, 0.56, 1.0),

@@ -100,7 +100,7 @@ var _pack_tool_subtab: String = "all_tools"
 var _expanded_fish_species: Dictionary = {}
 var _cutscene_overlay: CanvasLayer = null
 
-# Main-Screen Progressive Quick Tool Belt (Bottom-Right Corner — Unlocked via Wayfarer Galen: 2/3/4/5 slots!)
+# Main-Screen Progressive Quick Tool Belt (Bottom-Right Corner — Unlocked via Outfitter Galen: 2/3/4/5 slots!)
 var _tool_belt_panel: PanelContainer = null
 var _tool_belt_hint_lbl: Label = null
 var _tool_belt_slots: Array[Dictionary] = []
@@ -3933,7 +3933,7 @@ func open_party_modal() -> void:
 	_open_window("Wildkin Bond Team (%d / 6) — Click Card to Inspect • Drag to Reorder" % GameState.party.size(), "party")
 	if GameState.party.is_empty():
 		var l := Label.new()
-		l.text = "You have not bonded with a Wildkin yet! Visit Guildmaster Aldric inside the NW Wayfarer Guildhall."
+		l.text = "You have not bonded with a Wildkin yet! Visit Guildmaster Aldric inside the NW Warden's Guildhall."
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
 		l.add_theme_font_size_override("font_size", 16)
 		_window_body.add_child(l)
@@ -6525,7 +6525,7 @@ func open_quests_modal(tab_override: String = "", silent: bool = false) -> void:
 	var daily_arr: Array = qdata.get("dailies", [])
 	var done_arr: Array = qdata.get("completed", [])
 
-	_open_window("Wayfarer Quest Journal", "quests", false, silent)
+	_open_window("Warden Quest Journal", "quests", false, silent)
 
 	# 1. Clean 3-Tab Switcher: Active Quests | Dailies | Completed
 	var tab_row := HBoxContainer.new()
@@ -6870,7 +6870,7 @@ func _resolve_shop_keeper_meta(shop_title: String) -> Dictionary:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png", "sub": "Progressive Woodcutting Axes (Lv.1–95) & fair gold for cut Solara timber"}
 	if "galen" in low or "tool belt" in low or "bags" in low:
 		return {"portrait": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png", "sub": "Quick Tool Belts (2–5 slots) & Travel Packs (24–110 bag slots)"}
-	return {"portrait": "", "sub": "Quality goods & fair coin for every Wayfarer"}
+	return {"portrait": "", "sub": "Quality goods & fair coin for every Warden"}
 
 func _is_previewable_tool(item_id: String) -> bool:
 	return not _get_tool_preview_info(item_id).is_empty()
@@ -7167,7 +7167,7 @@ func open_tool_preview_modal(item_id: String, shop_title: String = "", stock_ids
 				return
 			if not GameState.can_add_item(item_id, 1):
 				AudioManager.blip()
-				show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+				show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Outfitter Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
 				return
 			GameState.gold -= price
 			GameState.add_item(item_id, 1)
@@ -7649,7 +7649,7 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 					return
 				if not GameState.can_add_item(id_c, 1):
 					AudioManager.blip()
-					show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+					show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Outfitter Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
 					return
 				GameState.gold -= price
 				GameState.add_item(id_c, 1)
@@ -8139,11 +8139,11 @@ func open_shop_modal(shop_title: String, stock_ids: Array, active_tab: String = 
 			_window_body.add_child(empty_card)
 			var none_l := Label.new()
 			if is_gear_shop:
-				none_l.text = "No spare tool belts or travel bags to sell right now — if you find or upgrade past an extra belt or pack, Wayfarer Galen buys them here!"
+				none_l.text = "No spare tool belts or travel bags to sell right now — if you find or upgrade past an extra belt or pack, Outfitter Galen buys them here!"
 			elif is_hunt_shop:
 				none_l.text = "No hunting pelts, game meat, bows, arrows, or traps to sell right now — Huntsman Dain pays extra for ★ Perfected Pelts!"
 			elif is_guild_shop:
-				none_l.text = "No spare Bond Crystals to sell back to the Wayfarer Guild right now."
+				none_l.text = "No spare Bond Crystals to sell back to the Warden's Guild right now."
 			elif is_dairy_shop:
 				none_l.text = "No spare milk, eggs, cream, butter, or cheese to sell to Barn Keeper Martha right now."
 			elif is_mill_shop:
@@ -10147,7 +10147,7 @@ func _build_battle_overlay() -> void:
 	_battle_player_vfx.visible = false
 	_battle_player_stage.add_child(_battle_player_vfx)
 
-	# Wayfarer Bonding Stage (Steps in on the left holding the luminous Bond Crystal when resonating!)
+	# Warden Bonding Stage (Steps in on the left holding the luminous Bond Crystal when resonating!)
 	_battle_wayfarer_box = Control.new()
 	_battle_wayfarer_box.name = "BattleWayfarerBondStage"
 	_battle_wayfarer_box.anchor_left = 0.08
@@ -12650,7 +12650,7 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 	if not _battle_active or _battle_busy:
 		return
 	if _battle_is_trainer:
-		_battle_log.text = "You can't attune another Wayfarer's bonded Wildkin!"
+		_battle_log.text = "You can't attune another Warden's bonded Wildkin!"
 		return
 	if GameState.party.size() >= 6:
 		_battle_log.text = "Your Bond Team is full (6/6)! Make room before bonding another Wildkin."
@@ -12663,7 +12663,7 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 			if GameState.get_item_qty(cid) > 0:
 				owned_tiers.append(cid)
 		if owned_tiers.is_empty():
-			_battle_log.text = "No Bond Crystals left! Buy more from Guildmaster Aldric inside the Wayfarer Guildhall."
+			_battle_log.text = "No Bond Crystals left! Buy more from Guildmaster Aldric inside the Warden's Guildhall."
 			return
 		if owned_tiers.size() > 1:
 			_battle_menu_tab = "bag"
@@ -12672,7 +12672,7 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 			return
 		crystal_id = owned_tiers[0]
 	if not GameState.consume_item(crystal_id, 1):
-		_battle_log.text = "No %s left! Visit Guildmaster Aldric inside the Wayfarer Guildhall for Bond Crystals." % str(GameState.ITEMS_DB.get(crystal_id, {}).get("name", "Bond Crystals"))
+		_battle_log.text = "No %s left! Visit Guildmaster Aldric inside the Warden's Guildhall for Bond Crystals." % str(GameState.ITEMS_DB.get(crystal_id, {}).get("name", "Bond Crystals"))
 		return
 	_battle_busy = true
 	_battle_menu_tab = "skills"
@@ -12687,7 +12687,7 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 	if hero_tex == null:
 		hero_tex = GameState.load_crisp_tex("res://assets/sprites/hero-male-1-right.png")
 
-	# 1. Wayfarer steps out beside your Wildkin holding the chosen Bond Crystal aloft!
+	# 1. Warden steps out beside your Wildkin holding the chosen Bond Crystal aloft!
 	var orig_p_anchor_l := _battle_player_stage.anchor_left
 	var orig_p_anchor_r := _battle_player_stage.anchor_right
 	var tier_halo_cols := [
@@ -12781,7 +12781,7 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 			AudioManager.confirm()
 		else:
 			AudioManager.pickup()
-		# Gentle pulsing glow + testing sway on the visible wild Wildkin & Wayfarer's crystal!
+		# Gentle pulsing glow + testing sway on the visible wild Wildkin & Warden's crystal!
 		if _battle_enemy_sprite != null:
 			var sway := 9.0 if seal_i % 2 == 1 else -9.0
 			var tw_r := create_tween()
@@ -12814,7 +12814,7 @@ func _battle_throw_prism(chosen_crystal_id: String = "") -> void:
 			elif seal_i == 3:
 				fail_msg = "So close!! Wild %s shattered the third seal right before the bond locked!" % _battle_enemy["name"]
 			_battle_log.text = fail_msg
-			# Slide Wayfarer smoothly back off-stage and restore your Wildkin's stance
+			# Slide Warden smoothly back off-stage and restore your Wildkin's stance
 			if _battle_wayfarer_box != null:
 				var tw_out := create_tween().set_parallel(true)
 				tw_out.tween_property(_battle_wayfarer_box, "modulate:a", 0.0, 0.24)
@@ -13066,7 +13066,7 @@ func _battle_retreat() -> void:
 	if not _battle_active or _battle_busy:
 		return
 	if _battle_is_trainer:
-		_battle_log.text = "No running from a Wayfarer duel!"
+		_battle_log.text = "No running from a Warden duel!"
 		return
 	_battle_busy = true
 	_battle_log.text = "Got away safely!"

@@ -217,7 +217,7 @@ func _sample_ground_y(x: float, z: float) -> float:
 	var roll := (0.28 * sin(x * 0.09 + 0.5) * cos(z * 0.08 - 0.3) + 0.22 * cos(x * 0.05 - z * 0.07))
 	var h := roll * 0.45 + (edge_x * 1.15 + edge_z * 0.95) * (0.72 + 0.28 * sin(x * 0.14 + z * 0.11)) + ridge_east * 1.10
 
-	# Flatten trails, clearing, NE Wayfarer Encampment shelf, and pond pier approach gently so paths & tents sit cleanly!
+	# Flatten trails, clearing, NE Warden Encampment shelf, and pond pier approach gently so paths & tents sit cleanly!
 	var sp := _sample_r1_splat(x, z)
 	var road_t := clampf((sp.g + sp.r) * 1.25, 0.0, 1.0)
 	h = lerpf(h, clampf(h * 0.42, 0.0, 0.65), road_t)
@@ -516,7 +516,7 @@ func _build_zone_pathfinder() -> void:
 			{"pos": Vector2(0.2, 41.2), "r": 2.4},    # South Trailhead Gate
 			{"pos": Vector2(0.0, -40.0), "r": 2.2},   # North Trailhead
 			{"pos": Vector2(6.8, -2.5), "r": 2.6},    # Traveler's Clearing
-			{"pos": R1_CAMP_CENTER, "r": 2.6},        # NE Wayfarer Encampment Firepad
+			{"pos": R1_CAMP_CENTER, "r": 2.6},        # NE Warden Encampment Firepad
 			{"pos": Vector2(-9.2, 15.5), "r": 1.8},   # Angled Pier SE Entrance
 		],
 	})
@@ -861,7 +861,7 @@ func _spawn_r1_ranger_npc() -> void:
 		silas_ag["rack_stand_xz"] = silas_rack_stand_xz
 
 func _spawn_r1_ne_encampment() -> void:
-	# Cozy Wayfarer Woodland Encampment nestled in Route 1's Northeast Clearing around (19.6, -13.6)!
+	# Cozy Warden Woodland Encampment nestled in Route 1's Northeast Clearing around (19.6, -13.6)!
 	# Features 3 hand-painted traveler tents, a 2nd cookable campfire & kettle, camp bench, firewood,
 	# trail lantern, and 3 animated 4-directional walking camp NPCs (Scout Kestrel, Prospector Dain & Mina)!
 	var props_root := get_node_or_null("VillageProps")
@@ -961,7 +961,7 @@ func _spawn_r1_ne_encampment() -> void:
 				Vector2(21.0, -11.4),
 			],
 			"lines": [
-				"Easy step, %s — welcome to our Wayfarer Camp! We pitched tents in this sunny clearing to watch the deer trails up toward the Northern Pass." % GameState.player_name,
+				"Easy step, %s — welcome to our Warden Camp! We pitched tents in this sunny clearing to watch the deer trails up toward the Northern Pass." % GameState.player_name,
 				"Try crouching with Ctrl or C when you spot a stag or woodland rabbit in the glades — they'll bolt in a heartbeat if you charge straight up!",
 				"Before long we'll be crafting recurve bows and baited woodland traps right out here. Grab a seat by the fire whenever you need a breather!",
 			],
@@ -1250,7 +1250,7 @@ func _spawn_r1_timber_forest() -> void:
 		var pxz: Vector2 = _ensure_r1_off_road(spec[1], 1.65)
 		if not _is_r1_clear_of_roads(pxz.x, pxz.y, 1.35):
 			continue
-		# Keep the scenic south front of the Wooden Fishing Pier & the NE Wayfarer Encampment 100% open!
+		# Keep the scenic south front of the Wooden Fishing Pier & the NE Warden Encampment 100% open!
 		if pxz.x > -20.5 and pxz.x < -8.0 and pxz.y > 12.0 and pxz.y < 25.5:
 			continue
 		if pxz.distance_to(R1_CAMP_CENTER) < R1_CAMP_CLEAR_R:
@@ -1463,7 +1463,7 @@ func _spawn_r1_mining_ridge() -> void:
 		return
 
 	# Rocky Quarry Outcrops & Ore Veins relocated cleanly to the Far East & Southeast Quarry Ridge
-	# (completely clear of the new NE Wayfarer Encampment & smooth curved roads!)
+	# (completely clear of the new NE Warden Encampment & smooth curved roads!)
 	var rock_specs: Array = [
 		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(22.5, 9.8),   3.2, false, 1.35],
 		["res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(33.4, 4.5),   3.8, true,  1.50],

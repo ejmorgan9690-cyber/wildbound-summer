@@ -8,10 +8,10 @@ const OutfitShader2D := preload("res://shaders/outfit_recolor_2d.gdshader")
 const HeroModelScript := preload("res://scripts/hero_hd2d.gd")
 
 const HERO_PRESETS: Array[Dictionary] = [
-	{"id": "hero-male-1", "label": "Wayfarer M1"},
+	{"id": "hero-male-1", "label": "Warden M1"},
 	{"id": "hero-male-2", "label": "Scout M2"},
 	{"id": "hero-male-3", "label": "Scholar M3"},
-	{"id": "hero-female-1", "label": "Wayfarer F1"},
+	{"id": "hero-female-1", "label": "Warden F1"},
 	{"id": "hero-female-2", "label": "Scout F2"},
 	{"id": "hero-female-3", "label": "Scholar F3"},
 ]
@@ -509,7 +509,7 @@ func _build_creator_stage() -> void:
 	np_pill.add_theme_stylebox_override("panel", np_st)
 	left.add_child(np_pill)
 	_nameplate_lbl = Label.new()
-	_nameplate_lbl.text = "EJ  •  Wayfarer"
+	_nameplate_lbl.text = "EJ  •  Warden"
 	_nameplate_lbl.add_theme_font_size_override("font_size", 15)
 	_nameplate_lbl.add_theme_color_override("font_color", Color(1.0, 0.93, 0.64))
 	np_pill.add_child(_nameplate_lbl)
@@ -697,7 +697,7 @@ func _build_creator_stage() -> void:
 	hdr_row.add_theme_constant_override("separation", 12)
 	right.add_child(hdr_row)
 	var sec1 := Label.new()
-	sec1.text = "FORGE YOUR WAYFARER"
+	sec1.text = "CREATE YOUR WARDEN"
 	sec1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sec1.add_theme_font_size_override("font_size", 20)
 	sec1.add_theme_color_override("font_color", Color(1.0, 0.91, 0.56))
@@ -800,8 +800,8 @@ func _update_nameplate() -> void:
 		return
 	var nm := _name_input.text.strip_edges() if _name_input != null else "EJ"
 	if nm.is_empty():
-		nm = "Wayfarer"
-	var role := "Wayfarer"
+		nm = "Warden"
+	var role := "Warden"
 	for pr in HERO_PRESETS:
 		if str(pr["id"]) == _selected_preset:
 			role = str(pr["label"])

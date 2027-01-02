@@ -43,6 +43,8 @@ const ZONE_SCENES: Dictionary = {
 	"route2_willowmist_riverway": "res://scenes/route2_willowmist_riverway.tscn",
 	"route3_amberleaf_foothills": "res://scenes/route3_amberleaf_foothills.tscn",
 	"route4_verdant_highlands": "res://scenes/route4_verdant_highlands.tscn",
+	"route5_sunstone_ridge": "res://scenes/route5_sunstone_ridge.tscn",
+	"sunstone_mine_cave": "res://scenes/sunstone_mine_cave.tscn",
 }
 
 const ZONE_LOADING_COPY: Dictionary = {
@@ -65,6 +67,14 @@ const ZONE_LOADING_COPY: Dictionary = {
 	"route4_verdant_highlands": {
 		"enter": "Entering Route 4: Verdant Highlands...",
 		"prep": "Preparing crystal springs, timber bridges & ancient highland shrine...",
+	},
+	"route5_sunstone_ridge": {
+		"enter": "Entering Route 5: Sunstone Ridge...",
+		"prep": "Preparing terracotta canyons, Prospectors' Mining Camp & Ancient Sunstone Cairn...",
+	},
+	"sunstone_mine_cave": {
+		"enter": "Descending into Sunstone Mine Cave...",
+		"prep": "Lighting cavern lanterns & rich underground ore galleries...",
 	},
 }
 
@@ -466,6 +476,7 @@ var flags: Dictionary = {
 	"highland_shrine_stage": 0,
 	"has_west_keystone": false,
 	"has_east_keystone": false,
+	"r5_watchpost_cleared": false,
 	"shrine_guardian_beaten": false,
 	"waystone_highlands_awakened": false,
 	"caught_first_fish": false,
@@ -3032,7 +3043,7 @@ const ALCHEMY_RECIPES: Array[Dictionary] = [
 	{"id": "alchemy_aegis_draught",   "name": "Ironbark Aegis Draught", "category": "combat", "min_level": 18, "xp": 74,  "ingredients": {"seasoned_charcoal": 1, "silvermint_leaf": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 DEF stage to your active Wildkin (non-stacking) • 44 G"},
 	{"id": "alchemy_calm_scent",      "name": "Calm Resonance Scent",   "category": "utility","min_level": 20, "xp": 82,  "ingredients": {"blossom_peach": 1, "silvermint_leaf": 1, "water_bucket": 1}, "summary": "Capture Utility: Boosts Bond Crystal resonance by +10% for this battle! • 52 G"},
 	{"id": "alchemy_aether_focus",    "name": "Aether Focus Draught",   "category": "combat", "min_level": 24, "xp": 94,  "ingredients": {"woodland_chanterelle": 1, "wildflower_honey": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 SPI stage to your active Wildkin (non-stacking) • 58 G"},
-	{"id": "alchemy_wayfarer_mist",   "name": "Wayfarer's Ward Mist",   "category": "utility","min_level": 28, "xp": 108, "ingredients": {"silvermint_leaf": 2, "seasoned_charcoal": 1, "water_bucket": 1}, "summary": "Overworld Potion (6m): Calms weaker wild encounters while exploring! • 64 G"},
+	{"id": "alchemy_wayfarer_mist",   "name": "Warden's Ward Mist",   "category": "utility","min_level": 28, "xp": 108, "ingredients": {"silvermint_leaf": 2, "seasoned_charcoal": 1, "water_bucket": 1}, "summary": "Overworld Potion (6m): Calms weaker wild encounters while exploring! • 64 G"},
 	{"id": "alchemy_ward_vial",       "name": "Spirit Ward Vial",       "category": "combat", "min_level": 30, "xp": 116, "ingredients": {"golden_lavender": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 RES stage to your active Wildkin (non-stacking) • 68 G"},
 	{"id": "alchemy_fleetfoot_vial",  "name": "Fleetfoot Gale Vial",    "category": "combat", "min_level": 36, "xp": 134, "ingredients": {"golden_lavender": 1, "wildflower_honey": 1, "water_bucket": 1}, "summary": "Battle Tonic: Grants +1 SPD stage to your active Wildkin (non-stacking) • 78 G"},
 	{"id": "alchemy_tracker_draught", "name": "Hunter's Tracker Brew",  "category": "utility","min_level": 38, "xp": 146, "ingredients": {"rabbit_pelt": 1, "golden_lavender": 1, "water_bucket": 1}, "summary": "Overworld Potion (10m): +10% Rare Wildlife & Trophy Drop Odds! • 92 G"},
@@ -3230,7 +3241,7 @@ const ITEMS_DB: Dictionary = {
 	"brass_reel": {"name": "Heirloom Brass Reel", "desc": "Angler Barnaby's lost brass fishing reel. Return it to him by the West Riverbank!", "price": 0, "sell": 0, "kind": "quest"},
 	"garrick_birch_bundle": {"name": "Seasoned Birch Bundle", "desc": "Dry, split birch firewood gathered from Old Garrick's woodshed. Bring it inside to stoke his hearth!", "price": 0, "sell": 0, "kind": "quest"},
 	"parents_letter": {"name": "Mom & Dad's Sealed Letter", "desc": "A folded handwritten wax-sealed letter your parents asked Clara and Harlan to keep safe until the day you earned your Bonding Rite. Click Read to open.", "price": 0, "sell": 0, "kind": "quest", "book_id": "parents_letter"},
-	"heirloom_bond_crystal": {"name": "Heirloom Wayfarer Crystal", "desc": "Your parents' luminous rite-of-passage Bond Crystal, entrusted to you for your Wayfarer Bonding Rite. Resonates with wild Wildkin to forge a bond!", "price": 0, "sell": 0, "kind": "quest"},
+	"heirloom_bond_crystal": {"name": "Heirloom Warden Crystal", "desc": "Your parents' luminous rite-of-passage Bond Crystal, entrusted to you for your Warden Bonding Rite. Resonates with wild Wildkin to forge a bond!", "price": 0, "sell": 0, "kind": "quest"},
 	"west_rune_keystone": {"name": "Mossveil Rune Keystone", "desc": "An ancient emerald-cyan hexagonal keystone recovered from Mossveil Hollow. Fits the left rune socket of the Highland Waystone Shrine.", "price": 0, "sell": 0, "kind": "quest"},
 	"east_rune_keystone": {"name": "Sunstone Rune Keystone", "desc": "An ancient amber-gold hexagonal keystone recovered from Sunstone Ridge. Fits the right rune socket of the Highland Waystone Shrine.", "price": 0, "sell": 0, "kind": "quest"},
 	"reed_rod": {"name": "Reed Fishing Rod", "desc": "Tier 1 Rod (Lv. 1) — Starter river rod. Unlocks fishing across Solara's waters.", "price": 0, "sell": 0, "kind": "tool", "min_fishing_level": 1, "unique_tool": true},
@@ -3404,7 +3415,7 @@ const ITEMS_DB: Dictionary = {
 	"alchemy_aegis_draught":   {"name": "Ironbark Aegis Draught",      "desc": "Battle Potion: Grants +1 DEF stage to your active Wildkin for this battle.", "price": 88,  "sell": 44,  "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"def": 1}, "icon_override": "super_tonic"},
 	"alchemy_calm_scent":      {"name": "Calm Resonance Scent",        "desc": "Battle Utility Potion: Adds +10% Bond Crystal resonance for this battle!", "price": 104, "sell": 52,  "kind": "potion", "alchemy_potion": true, "battle_bond_bonus": 0.10, "icon_override": "aether_ether"},
 	"alchemy_aether_focus":    {"name": "Aether Focus Draught",        "desc": "Battle Potion: Grants +1 SPI stage to your active Wildkin for this battle.", "price": 116, "sell": 58,  "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"spi": 1}, "icon_override": "aether_ether"},
-	"alchemy_wayfarer_mist":   {"name": "Wayfarer's Ward Mist",        "desc": "Overworld Potion (6m): Calms weaker wild encounters so you can explore peacefully.", "price": 128, "sell": 64,  "kind": "potion", "alchemy_potion": true, "alchemy_buff": "ward_mist", "buff_val": 0.70, "buff_dur_s": 360.0, "buff_label": "Ward Mist (Calm Wilds)", "icon_override": "super_tonic"},
+	"alchemy_wayfarer_mist":   {"name": "Warden's Ward Mist",        "desc": "Overworld Potion (6m): Calms weaker wild encounters so you can explore peacefully.", "price": 128, "sell": 64,  "kind": "potion", "alchemy_potion": true, "alchemy_buff": "ward_mist", "buff_val": 0.70, "buff_dur_s": 360.0, "buff_label": "Ward Mist (Calm Wilds)", "icon_override": "super_tonic"},
 	"alchemy_ward_vial":       {"name": "Spirit Ward Vial",            "desc": "Battle Potion: Grants +1 RES stage to your active Wildkin for this battle.", "price": 136, "sell": 68,  "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"res": 1}, "icon_override": "super_tonic"},
 	"alchemy_fleetfoot_vial":  {"name": "Fleetfoot Gale Vial",         "desc": "Battle Potion: Grants +1 SPD stage to your active Wildkin for this battle.", "price": 156, "sell": 78,  "kind": "potion", "alchemy_potion": true, "battle_stat_boost": {"spd": 1}, "icon_override": "herb_tonic"},
 	"alchemy_tracker_draught": {"name": "Hunter's Tracker Brew",       "desc": "Overworld Potion (10m): +10% Rare Wildlife & Trophy Drop Odds!", "price": 184, "sell": 92,  "kind": "potion", "alchemy_potion": true, "alchemy_buff": "tracker_odds", "buff_val": 0.10, "buff_dur_s": 600.0, "buff_label": "+10% Rare Wildlife & Trophies", "icon_override": "solara_elixir"},
@@ -3485,15 +3496,15 @@ const ITEMS_DB: Dictionary = {
 	"cooked_bear_steak":       {"name": "Hearty Bear Hearth Steak",    "desc": "Turn Meal: Restores 185 HP to any Wildkin + Grants +10% All Gathering XP (6m).", "price": 188, "sell": 94,  "kind": "food", "cooked_food": true, "heal": 185, "buff_type": "all_xp", "buff_val": 0.10, "buff_dur_s": 360.0, "buff_label": "+10% All Gathering XP"},
 	# Miller Pip's Windmill Quest Item
 	"oak_mill_pin": {"name": "Seasoned Oak Mill Pin", "desc": "A sturdy hand-carved oak gear pin shaped by Carpenter Rowan. Fit it into the Sunmeadow Windmill to unjam the millstones!", "price": 0, "sell": 0, "kind": "quest"},
-	# Wayfarer Galen's Tool Belt Upgrades (0 slots by default -> 2 / 3 / 4 / 5 quick-draw slots!)
+	# Outfitter Galen's Tool Belt Upgrades (0 slots by default -> 2 / 3 / 4 / 5 quick-draw slots!)
 	"tool_belt_2": {"name": "2-Slot Leather Tool Belt", "desc": "Unlocks a 2-slot Quick Tool Belt ([1–2] hotkeys & quick-switching). Tools on your belt don't use Bag slots!", "price": 2000, "sell": 800, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 2},
 	"tool_belt_3": {"name": "3-Slot Ranger Tool Belt",  "desc": "Upgrades your Quick Tool Belt to 3 slots ([1–3] hotkeys, drag-and-drop & quick-switching, frees 3 Bag slots!).", "price": 6000, "sell": 2400, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 3},
 	"tool_belt_4": {"name": "4-Slot Hunter Tool Belt",  "desc": "Upgrades your Quick Tool Belt to 4 slots ([1–4] hotkeys, drag-and-drop & quick-switching, frees 4 Bag slots!).", "price": 9000, "sell": 3600, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 4},
 	"tool_belt_5": {"name": "5-Slot Solara Master Belt","desc": "Masterwork 5-slot Quick Tool Belt — carry Rod, Axe, Sickle, Pickaxe & Bow on your belt at once!", "price": 20000, "sell": 8000, "kind": "gear_upgrade", "upgrade_kind": "tool_belt", "belt_slots": 5},
-	# Wayfarer Galen's Progressive Backpack Upgrades (16 default -> 24 / 36 / 52 / 75 / 110 slots!)
+	# Outfitter Galen's Progressive Backpack Upgrades (16 default -> 24 / 36 / 52 / 75 / 110 slots!)
 	"bag_satchel_24":    {"name": "Forager's Leather Satchel",   "desc": "Upgrades your Bag capacity to 24 unique item slots (up from 16). Stackables take 1 slot; Quest & belted tools are free!", "price": 1500,  "sell": 600, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 24},
 	"bag_rucksack_36":   {"name": "Ranger's Stitched Rucksack",  "desc": "Upgrades your Bag capacity to 36 unique item slots. Built for longer valley foraging, fishing & hunting trips.", "price": 4500,  "sell": 1800, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 36},
-	"bag_wayfarer_52":   {"name": "Reinforced Wayfarer's Pack",  "desc": "Upgrades your Bag capacity to 52 unique item slots — structured leather compartments for serious multi-skill runs.", "price": 10000, "sell": 4000, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 52},
+	"bag_wayfarer_52":   {"name": "Reinforced Warden's Pack",  "desc": "Upgrades your Bag capacity to 52 unique item slots — structured leather compartments for serious multi-skill runs.", "price": 10000, "sell": 4000, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 52},
 	"bag_expedition_75": {"name": "Expedition Master's Pack",    "desc": "Upgrades your Bag capacity to 75 unique item slots — grand adventurer's pack with twin pouches & bronze trim.", "price": 22000, "sell": 8800, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 75},
 	"bag_solara_110":    {"name": "Solara Aether-Weave Pack",    "desc": "Endgame luxury backpack expanding your Bag to 110 unique item slots with celestial Aether-woven capacity!", "price": 45000, "sell": 18000, "kind": "gear_upgrade", "upgrade_kind": "bag", "bag_slots": 110},
 }
@@ -3501,11 +3512,11 @@ const ITEMS_DB: Dictionary = {
 var active_bait_id: String = "none"
 var active_tool_id: String = "" # Currently held active tool in hand (rods, axes, sickles, pickaxes, hunting bows)
 const TOOL_BELT_SIZE: int = 5
-# Tool Belt & Bag Capacities (start with 0 Tool Belt slots & 16-slot Starter Travel Pack — upgrade at Wayfarer Galen!)
+# Tool Belt & Bag Capacities (start with 0 Tool Belt slots & 16-slot Starter Travel Pack — upgrade at Outfitter Galen!)
 var tool_belt_capacity: int = 0
 const MAX_BAG_STACK_SIZE: int = 60
 var bag_capacity: int = 16
-# Up to 5 Quick Tool Belt slots unlocked via Wayfarer Galen (2 -> 3 -> 4 -> 5 slots)
+# Up to 5 Quick Tool Belt slots unlocked via Outfitter Galen (2 -> 3 -> 4 -> 5 slots)
 var tool_belt: Array[String] = ["", "", "", "", ""]
 
 func reset_new_game(p_name: String, preset: String, top_name: String = "Classic", bottom_name: String = "Classic") -> void:
@@ -4009,7 +4020,7 @@ func choose_starter(species_id: String) -> void:
 	party.append(create_wildkin(species_id, 1))
 	save_game()
 	state_changed.emit()
-	toast_requested.emit("Bonded with %s! You are now an Initiate of the Wayfarers!" % SPECIES_DB[species_id]["name"])
+	toast_requested.emit("Bonded with %s! You are now an Initiate of the Wardens!" % SPECIES_DB[species_id]["name"])
 
 func heal_party_full() -> void:
 	for wk in party:
@@ -4041,7 +4052,7 @@ func get_bag_tier_name() -> String:
 	if bag_capacity >= 75:
 		return "Expedition Master's Pack"
 	if bag_capacity >= 52:
-		return "Reinforced Wayfarer's Pack"
+		return "Reinforced Warden's Pack"
 	if bag_capacity >= 36:
 		return "Ranger's Stitched Rucksack"
 	if bag_capacity >= 24:
@@ -4113,7 +4124,7 @@ func purchase_gear_upgrade(item_id: String) -> Dictionary:
 			return {"ok": false, "msg": "Need %d G (you have %d G)." % [price, gold]}
 		gold -= price
 		var prev_cap := tool_belt_capacity
-		# Return the player's previous outgrown Tool Belt into their Bag so they can sell it back to Wayfarer Galen!
+		# Return the player's previous outgrown Tool Belt into their Bag so they can sell it back to Outfitter Galen!
 		var old_belt_map := {2: "tool_belt_2", 3: "tool_belt_3", 4: "tool_belt_4"}
 		if old_belt_map.has(prev_cap):
 			inventory[str(old_belt_map[prev_cap])] = int(inventory.get(str(old_belt_map[prev_cap]), 0)) + 1
@@ -4133,7 +4144,7 @@ func purchase_gear_upgrade(item_id: String) -> Dictionary:
 			return {"ok": false, "msg": "Need %d G (you have %d G)." % [price, gold]}
 		gold -= price
 		var prev_bag := bag_capacity
-		# Return the player's previous outgrown Travel Bag into their Bag so they can sell it back to Wayfarer Galen!
+		# Return the player's previous outgrown Travel Bag into their Bag so they can sell it back to Outfitter Galen!
 		var old_bag_map := {24: "bag_satchel_24", 36: "bag_rucksack_36", 52: "bag_wayfarer_52", 75: "bag_expedition_75"}
 		if old_bag_map.has(prev_bag):
 			inventory[str(old_bag_map[prev_bag])] = int(inventory.get(str(old_bag_map[prev_bag]), 0)) + 1
@@ -4968,9 +4979,9 @@ func get_quest_journal_data() -> Dictionary:
 			"title": "The Ambush at Sunmeadow",
 			"region": "Sunmeadow Village",
 			"category": "Main Story",
-			"objective": "Reach out to Bramblet, Blazeling, or Finspark inside the Wayfarer Guildhall to form your bond." if bool(flags.get("seen_guildhall_cutscene", false)) else "Hurry inside the NW Wayfarer Guildhall to check on Guildmaster Aldric!",
+			"objective": "Reach out to Bramblet, Blazeling, or Finspark inside the Warden's Guildhall to form your bond." if bool(flags.get("seen_guildhall_cutscene", false)) else "Hurry inside the NW Warden's Guildhall to check on Guildmaster Aldric!",
 			"giver": "Guildmaster Aldric",
-			"track_target": {"zone": "sunmeadow_village", "interior": "wayfarer_lab", "interact_kind": "starter_pedestal", "interact_id": "", "hint": "Wayfarer Guildhall"},
+			"track_target": {"zone": "sunmeadow_village", "interior": "wayfarer_lab", "interact_kind": "starter_pedestal", "interact_id": "", "hint": "Warden's Guildhall"},
 		})
 	else:
 		completed_list.append({
@@ -5579,7 +5590,7 @@ var _item_icon_cache: Dictionary = {}
 
 # Shared doorway locations matching build_sunmeadow_scene.gd exact painted door centers & front-step walk thresholds!
 const BUILDING_DOORS: Array[Dictionary] = [
-	{"id": "wayfarer_lab", "name": "Wayfarer Guildhall", "door_xz": Vector2(-9.95, -14.2), "door_y": 1.85, "door_w": 1.55, "door_h": 2.45, "exit_xz": Vector2(-10.0, -12.2)},
+	{"id": "wayfarer_lab", "name": "Warden's Guildhall", "door_xz": Vector2(-9.95, -14.2), "door_y": 1.85, "door_w": 1.55, "door_h": 2.45, "exit_xz": Vector2(-10.0, -12.2)},
 	{"id": "sanctuary_lodge", "name": "Sanctuary Lodge", "door_xz": Vector2(10.10, -14.2), "door_y": 1.82, "door_w": 1.50, "door_h": 2.40, "exit_xz": Vector2(10.0, -12.2)},
 	{"id": "outfitter_shop", "name": "Hook & Line Tackle", "door_xz": Vector2(-14.72, -1.85), "door_y": 1.65, "door_w": 1.25, "door_h": 2.15, "exit_xz": Vector2(-14.9, 0.2)},
 	{"id": "talia_cottage", "name": "Baker Talia's Hearth Bakery", "door_xz": Vector2(16.0, -1.6), "door_y": 1.24, "door_w": 1.25, "door_h": 2.00, "exit_xz": Vector2(15.8, 0.3)},
@@ -6748,7 +6759,7 @@ func swap_tool_belt_slots(from_idx: int, to_idx: int) -> bool:
 
 func assign_tool_to_belt(item_id: String, explicit_slot: int = -1) -> int:
 	if tool_belt_capacity <= 0:
-		toast_requested.emit("You don't have a Tool Belt yet! Buy a 2-Slot Tool Belt from Wayfarer Galen in Market Square.")
+		toast_requested.emit("You don't have a Tool Belt yet! Buy a 2-Slot Tool Belt from Outfitter Galen in Market Square.")
 		return -1
 	var chk := can_use_tool(item_id)
 	if not bool(chk.get("ok", false)):
@@ -8091,7 +8102,7 @@ func take_hunting_loot_item(loot: Dictionary, item_idx: int) -> Dictionary:
 	var iid := str(entry.get("id", ""))
 	var qty := int(entry.get("qty", 1))
 	if not can_add_item(iid, qty):
-		return {"ok": false, "full": true, "msg": "Bag full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [get_bag_used_slots(), bag_capacity]}
+		return {"ok": false, "full": true, "msg": "Bag full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Outfitter Galen's stall." % [get_bag_used_slots(), bag_capacity]}
 	items.remove_at(item_idx)
 	loot["items"] = items
 	add_item(iid, qty)
@@ -8553,7 +8564,7 @@ func use_alchemy_potion_overworld(item_id: String, target_party_idx: int = 0) ->
 	var meta: Dictionary = ITEMS_DB.get(item_id, {})
 	if not bool(meta.get("alchemy_potion", false)):
 		return {"ok": false, "msg": "Not an Alchemy potion."}
-	# Overworld utility potions (Wayfarer Mist, Tracker Brew, Aether Lure Elixir)
+	# Overworld utility potions (Warden Mist, Tracker Brew, Aether Lure Elixir)
 	var abuff := str(meta.get("alchemy_buff", ""))
 	if not abuff.is_empty():
 		var dur_s := float(meta.get("buff_dur_s", 360.0)) * (1.20 if is_wearing_skill_cape("alchemy") else 1.0)
@@ -9035,7 +9046,7 @@ func get_active_quest_text() -> String:
 	if not starter_chosen:
 		if bool(flags.get("seen_guildhall_cutscene", false)):
 			return "Reach out to Bramblet, Blazeling, or Finspark inside the Guildhall — they're drawn to your glowing stone!"
-		return "A crash echoed from the NW Wayfarer Guildhall — hurry inside to check on Guildmaster Aldric!"
+		return "A crash echoed from the NW Warden's Guildhall — hurry inside to check on Guildmaster Aldric!"
 	if not bool(flags.get("warned_bram_r1", false)):
 		return "Train your Wildkin around Sunmeadow, then head north into Whispering Timberland to warn Trailwarden Bram about Vex's scouts!"
 	if not bool(flags.get("checked_hunters_camp_r1", false)):
@@ -9179,10 +9190,10 @@ const BOOKS_DB: Dictionary = {
 		"cover_col": Color(0.18, 0.28, 0.46),
 		"pages": [
 			"Chapter I — The Quiet Anchors\n\nLong before timber cottages lined the banks of Sunmeadow River, the ancient Waystones stood sentinel at the crossroads of Solara. Each monolith hums along hidden ley currents beneath the soil, calming storms and guiding travelers safely home.",
-			"For generations, villagers gathered beside the Sunmeadow Waystone whenever a youth turned eighteen — the traditional Rite of the Wayfarer. On that day, young Wayfarers receive their first Bond Crystal and step beyond the hedgerows to walk with Wildkin.",
+			"For generations, villagers gathered beside the Sunmeadow Waystone whenever a youth turned eighteen — the traditional Rite of the Warden. On that day, young Wardens receive their first Bond Crystal and step beyond the hedgerows to walk with Wildkin.",
 			"Chapter II — The Bond Crystal\n\nA Bond Crystal is neither trap nor cage. Carved from resonant Waystone quartz, it rings at the exact harmonic pitch of a Wildkin's spirit. Basic quartz shards suffice for gentle meadow kin, while stronger, higher-grade crystals are needed to attune older or elusive creatures.",
-			"Those who treat Wildkin with patience and courage find their bonds deepening with every mile traveled. Ancient chronicles whisper that certain Heirloom Crystals carry an echo of the Wayfarers who held them before.",
-			"Chapter III — The Sky Fracture\n\nOlder annals warn that whenever the Waystones hum unprompted beneath a calm sky, something sleeping beyond the northern frontiers has stirred. Wayfarers are urged to keep their wits sharp across every woodland trail and valley pass."
+			"Those who treat Wildkin with patience and courage find their bonds deepening with every mile traveled. Ancient chronicles whisper that certain Heirloom Crystals carry an echo of the Wardens who held them before.",
+			"Chapter III — The Sky Fracture\n\nOlder annals warn that whenever the Waystones hum unprompted beneath a calm sky, something sleeping beyond the northern frontiers has stirred. Wardens are urged to keep their wits sharp across every woodland trail and valley pass."
 		],
 	},
 	"wildkin_field_compendium": {
@@ -9197,7 +9208,7 @@ const BOOKS_DB: Dictionary = {
 			"Flying Wildkin strike swiftly from above against Grass and Bug foes, while Earth Wildkin endure heavy blows and shatter Fire attackers. Normal Wildkin rely on pure grit, speed, and versatile physical techniques.",
 			"Chapter II — Natural Leans & Instincts\n\nNo two Wildkin of the same species grow identically. Each creature carries a subtle Natural Lean — such as Fierce, Sturdy, Swift, or Spirited — shifting its strengths in battle, alongside an innate Bond Instinct that awakens as your bond deepens.",
 			"Chapter III — Rare & Elite Sightings\n\nWhile common woodland Wildkin roam freely across the starter meadows, sharp-eyed travelers occasionally spot elusive species like the solitary Pyrofox, the heavy-armored Pebblite, or the mysterious Morphkin — requiring Fine, Radiant, or Sovereign Bond Crystals to attune reliably.",
-			"Rarest of all are Elite Wildkin — sighted perhaps once in five thousand encounters. Marked by radiant forms, heightened vitality, and signature Level 50 arts, an Elite partner is the pride of any Wayfarer's lifelong journey."
+			"Rarest of all are Elite Wildkin — sighted perhaps once in five thousand encounters. Marked by radiant forms, heightened vitality, and signature Level 50 arts, an Elite partner is the pride of any Warden's lifelong journey."
 		],
 	},
 	"parents_letter": {
@@ -9208,7 +9219,7 @@ const BOOKS_DB: Dictionary = {
 		"cover_style": "letter",
 		"cover_col": Color(0.50, 0.30, 0.16),
 		"pages": [
-			"To our dearest child,\n\nIf Clara and Harlan have finally handed you this letter, then you've reached the day you're old enough to earn your Bonding Rite and set out into Solara on your own — just as we asked them to wait for — and we wish more than anything in Solara that we could be standing beside you today.\n\nWe asked them to keep a small pouch of 100 Gold and a few road supplies safe with this letter until the day you left home as a Wayfarer. Clara and Harlan promised to love and raise you alongside Kael like brothers, and we know you'll have grown up in the warmest home we could ever ask for.",
+			"To our dearest child,\n\nIf Clara and Harlan have finally handed you this letter, then you've reached the day you're old enough to earn your Bonding Rite and set out into Solara on your own — just as we asked them to wait for — and we wish more than anything in Solara that we could be standing beside you today.\n\nWe asked them to keep a small pouch of 100 Gold and a few road supplies safe with this letter until the day you left home as a Warden. Clara and Harlan promised to love and raise you alongside Kael like brothers, and we know you'll have grown up in the warmest home we could ever ask for.",
 			"The morning we left, we placed our family's strange glowing crystal into your keeping. If you still have it safe after all these years, then it is finally time you knew where it truly came from.\n\nLong before you were born, your mother's parents were relic archaeologists who traveled the farthest corners of Solara searching ancient ruins for rare crystals. Most scholars insisted a crystal like this one was only a myth — until your grandparents unearthed it deep beneath an overgrown sanctuary and passed it down through our family.",
 			"Your mother grew up enchanted by their stories and took up the very same calling her mother held before her — exploring ancient mysteries, forgotten ruins, and rare crystals across the realm. Your father fell in love with those expeditions almost from the day we met, and joined her down every trail.\n\nWhen we uncovered signs of an old disturbance stirring north of the Waystones, we knew we had to follow the trail before it could ever reach Sunmeadow. Leaving the crystal with you was the only way we knew to keep it out of the wrong hands — and keep you safe.",
 			"Keep that crystal close, trust your instincts, and grow strong in Sunmeadow first. Learn the ways of the woods, the rivers, and the hearth, and look out for Kael just as he'll look out for you.\n\nIf we haven't made it home by the time you read these words, know that we never stopped loving you — and that wherever our trail took us, we were always proud of the person you'd become.\n\nWith all our love,\nMom & Dad"
@@ -9269,7 +9280,7 @@ const BOOKS_DB: Dictionary = {
 		"pages": [
 			"Every valley map of Solara charts six great Waystones forming a tranquil ring around the central lowlands. Yet survey records from the Second Age repeatedly mention a seventh resonant pulse — heard only during eclipses and heavy summer storms.",
 			"When three Guild surveyors triangulated the faint harmonic chime from Amberleaf Peak and Whispering Ridge, their compasses pointed neither to a village nor a ruin, but directly beneath the deep northern pass.",
-			"I leave this treatise incomplete for whichever curious Wayfarer finds it next: listen closely whenever your Bond Crystal rings on its own. The Waystones do not merely mark roads — they remember who built them."
+			"I leave this treatise incomplete for whichever curious Warden finds it next: listen closely whenever your Bond Crystal rings on its own. The Waystones do not merely mark roads — they remember who built them."
 		],
 	},
 	"book_crimson_angler": {
@@ -9310,7 +9321,7 @@ const BOOKS_DB: Dictionary = {
 		"pages": [
 			"Once a proud crimson Pyrofox boasted to all the meadow that no creature could outrun her fiery paws. A small Bramblet, curled quietly beneath a sunberry bush, merely smiled and offered a race to the top of Whispering Hill.",
 			"The Pyrofox sprinted ahead in a blaze of sparks, pausing twice to chase butterflies and once to admire her reflection in a woodland pond. Meanwhile, the Bramblet crept steadily along the shaded root paths without wasting a single breath.",
-			"When the Pyrofox arrived panting at the summit, the Bramblet was already sharing wild sunberries with a flock of Peepchicks. From that day on, village elders tell young Wayfarers: speed wins a sprint, but steady roots win the valley."
+			"When the Pyrofox arrived panting at the summit, the Bramblet was already sharing wild sunberries with a flock of Peepchicks. From that day on, village elders tell young Wardens: speed wins a sprint, but steady roots win the valley."
 		],
 	},
 	"book_starlight_mariner": {
@@ -9336,7 +9347,7 @@ const BOOKS_DB: Dictionary = {
 		"pages": [
 			"Strike true, young axe, but spare the root,\nLeave sapling green beneath your boot;\nFor every Ironbark you fell,\nPlant two fresh acorns in the dell.",
 			"The birch stands silver, straight, and tall,\nThe willow weeps beside the fall,\nThe ancient yew remembers kings,\nAnd Aetherwood in moonlight sings.",
-			"So keep your edge both keen and clean,\nRespect the shadows of the green,\nAnd Solara's woods from hill to glen\nWill shelter Wayfarers again."
+			"So keep your edge both keen and clean,\nRespect the shadows of the green,\nAnd Solara's woods from hill to glen\nWill shelter Wardens again."
 		],
 	},
 	"book_hollow_crown": {
@@ -9460,7 +9471,7 @@ const BOOKS_DB: Dictionary = {
 		"orin_library_tome": true,
 		"pages": [
 			"Chapter I — Knowing Your Coals:\nRoaring yellow flames char the outside of a trout before the center warms. Cook over glowing orange coals or a steady cast-iron hearth stove to turn fresh ingredients into golden-brown dishes.",
-			"Chapter II — Food & Drink Together:\nA hearty roasted meal sharpens your gathering hands while a warm spiced cider or herbal tea restores energy and battle XP — experienced Wayfarers always pair both before a long trek.",
+			"Chapter II — Food & Drink Together:\nA hearty roasted meal sharpens your gathering hands while a warm spiced cider or herbal tea restores energy and battle XP — experienced Wardens always pair both before a long trek.",
 			"Chapter III — Mastering the Pantry:\nFreshly milled wheat flour from the Windmill, farmhouse eggs, butter, and wild honey unlock pies, custards, and trail rations that Baker Talia gladly buys right off the hearth."
 		],
 	},
@@ -9778,7 +9789,7 @@ func withdraw_from_chest(item_id: String, qty: int = 1) -> Dictionary:
 	var req_q := mini(have, qty)
 	var move_q := get_max_addable_qty(item_id, req_q)
 	if move_q <= 0:
-		return {"ok": false, "full": true, "msg": "Your bag is full (%d/%d slots, max %d/stack)! Free a slot or upgrade your pack at Wayfarer Galen's stall." % [get_bag_used_slots(), bag_capacity, MAX_BAG_STACK_SIZE]}
+		return {"ok": false, "full": true, "msg": "Your bag is full (%d/%d slots, max %d/stack)! Free a slot or upgrade your pack at Outfitter Galen's stall." % [get_bag_used_slots(), bag_capacity, MAX_BAG_STACK_SIZE]}
 	var rem := have - move_q
 	if rem <= 0:
 		storage_chest.erase(item_id)

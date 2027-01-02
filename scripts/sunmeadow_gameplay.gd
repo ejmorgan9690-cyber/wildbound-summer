@@ -1270,6 +1270,7 @@ func _populate_world_interactable_sparkles() -> void:
 		"sunmeadow_windmill": [2.25, Color(1.0, 0.90, 0.58)],
 		"highland_ledger":    [1.35, Color(1.0, 0.90, 0.54)],
 		"highland_shrine":    [2.15, Color(0.64, 0.96, 1.0)],
+		"sunstone_cairn":     [2.25, Color(1.0, 0.84, 0.34)],
 		"route_sign":         [1.45, Color(1.0, 0.90, 0.58)],
 	}
 	for it in player.interactables:
@@ -3411,7 +3412,7 @@ func _ready() -> void:
 			call_deferred("_trigger_opening_prologue")
 		elif not GameState.starter_chosen and not bool(GameState.flags.get("seen_welcome_toast", false)):
 			GameState.flags["seen_welcome_toast"] = true
-			hud.show_toast("A crash echoed from the NW Wayfarer Guildhall — hurry up the path to check on Guildmaster Aldric!")
+			hud.show_toast("A crash echoed from the NW Warden's Guildhall — hurry up the path to check on Guildmaster Aldric!")
 
 func _trigger_opening_prologue() -> void:
 	hud.play_cutscene("prologue_fracture", func():
@@ -3420,7 +3421,7 @@ func _trigger_opening_prologue() -> void:
 		AudioManager.set_overworld_music_memory("rift_omen")
 		AudioManager.play_music("rift_omen", 0.0)
 		GameState.save_game()
-		hud.show_toast("A crash echoed from the NW Wayfarer Guildhall! Hurry up the northwest path to check on Guildmaster Aldric.")
+		hud.show_toast("A crash echoed from the NW Warden's Guildhall! Hurry up the northwest path to check on Guildmaster Aldric.")
 	)
 
 func _upgrade_river_water_texture() -> void:
@@ -4292,14 +4293,14 @@ func _spawn_village_npcs() -> void:
 	npc_root.name = "VillageNPCs"
 	add_child(npc_root)
 
-	# Unified ~6.5-head Storybook HD-2D Village NPCs (exact proportions & art style matching Wayfarer M1!)
+	# Unified ~6.5-head Storybook HD-2D Village NPCs (exact proportions & art style matching Warden M1!)
 	var npc_defs: Array[Dictionary] = [
 		{
 			"id": "scout_lena", "name": "Scout Lena", "sprite": "res://assets/sprites/npc_hd2d/npc-scout-lena.png",
 			"pos_xz": Vector2(2.6, 5.8), "height": 2.16,
 			"lines": [
 				"Welcome to Sunmeadow Village, %s! The cobbled Market Square is the heart of our valley." % GameState.player_name,
-				"If you haven't bonded with your first Wildkin yet, head up the northwest cobblestone path to the Wayfarer Guildhall. Guildmaster Aldric is waiting inside!",
+				"If you haven't bonded with your first Wildkin yet, head up the northwest cobblestone path to the Warden's Guildhall. Guildmaster Aldric is waiting inside!",
 			],
 		},
 		{
@@ -4316,7 +4317,7 @@ func _spawn_village_npcs() -> void:
 			"shop_tag": "Grocer Claire\n[Produce & Buckets]",
 			"lines": [
 				"Fresh-picked Sunmeadow orchard produce, sweet berries, and sturdy Wooden Buckets for drawing fresh water at the village well!",
-				"Looking for Bond Crystals? Guildmaster Aldric stocks Basic through Sovereign Bond Crystals right inside the Wayfarer Guildhall!",
+				"Looking for Bond Crystals? Guildmaster Aldric stocks Basic through Sovereign Bond Crystals right inside the Warden's Guildhall!",
 			],
 		},
 		{
@@ -4353,11 +4354,11 @@ func _spawn_village_npcs() -> void:
 			],
 		},
 		{
-			"id": "wayfarer_galen", "name": "Wayfarer Galen", "sprite": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png",
+			"id": "wayfarer_galen", "name": "Outfitter Galen", "sprite": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png",
 			"pos_xz": Vector2(5.1, -0.5), "height": 2.20, "shop": "bags_belts",
-			"shop_tag": "Wayfarer Galen\n[Bags & Tool Belts]",
+			"shop_tag": "Outfitter Galen\n[Bags & Tool Belts]",
 			"lines": [
-				"Welcome to my Outfitter Stall, %s! Every serious Wayfarer outgrows their starter pack sooner or later." % GameState.player_name,
+				"Welcome to my Outfitter Stall, %s! Every serious Warden outgrows their starter pack sooner or later." % GameState.player_name,
 				"I stitch sturdy leather tool belts so you can keep your favorite tools right at your hip, along with reinforced travel packs roomy enough for the longest expeditions across Solara.",
 			],
 		},
@@ -5454,7 +5455,7 @@ func _on_player_interact(target: Dictionary) -> void:
 		"npc":
 			var nd: Dictionary = target["npc_data"]
 			_talking_npc_id = str(nd["id"])
-			# Mutual face-to-face greeting: NPC stops, switches to idle facing Wayfarer M1, and Wayfarer M1 faces NPC!
+			# Mutual face-to-face greeting: NPC stops, switches to idle facing Warden M1, and Warden M1 faces NPC!
 			for ag in _npc_agents:
 				if str(ag["id"]) == _talking_npc_id:
 					var n_node: Node3D = ag["node"]
@@ -5473,12 +5474,12 @@ func _on_player_interact(target: Dictionary) -> void:
 				if not GameState.starter_chosen:
 					lines_arr = [
 						"Welcome to Sunmeadow Village, %s! The cobbled Market Square is the heart of our valley." % GameState.player_name,
-						"If you haven't bonded with your first Wildkin yet, head up the northwest cobblestone path to the Wayfarer Guildhall. Guildmaster Aldric is waiting inside!",
+						"If you haven't bonded with your first Wildkin yet, head up the northwest cobblestone path to the Warden's Guildhall. Guildmaster Aldric is waiting inside!",
 					]
 				else:
 					var comp_name := str(GameState.SPECIES_DB.get(GameState.starter_species, {}).get("name", "Wildkin"))
 					lines_arr = [
-						"Look at your %s trotting right beside you, %s — you two already look like true Wayfarers!" % [comp_name, GameState.player_name],
+						"Look at your %s trotting right beside you, %s — you two already look like true Wardens!" % [comp_name, GameState.player_name],
 						"Before venturing past the valley, check in with Sunmeadow's craft mentors — Herbalist Fern (east cottage), Grandma Maren (west hearth kitchen), Angler Barnaby by the river, Old Garrick west in Willowmist, and Huntsman Dain north in Whispering Timberland!",
 					]
 			elif str(nd["id"]) == "forager_tobias":
@@ -5506,7 +5507,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				if not GameState.starter_chosen and not GameState.has_any_fishing_rod():
 					lines_arr = [
 						"Howdy, %s! Fine afternoon down by Sunmeadow River, isn't it?" % GameState.player_name,
-						"You'll need a proper Fishing Rod before casting out here. Head up to the Wayfarer Guildhall and bond with your first Wildkin Companion first — then swing back down and I'll set you on the path to earning your first Reed Fishing Rod!",
+						"You'll need a proper Fishing Rod before casting out here. Head up to the Warden's Guildhall and bond with your first Wildkin Companion first — then swing back down and I'll set you on the path to earning your first Reed Fishing Rod!",
 					]
 				elif not GameState.has_any_fishing_rod():
 					if bool(GameState.flags.get("found_brass_reel", false)):
@@ -5815,7 +5816,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				btns.append({
 					"label": "Browse Galen's Bags & Tool Belts",
 					"color": Color(0.20, 0.48, 0.26),
-					"callback": func(): hud.open_shop_modal("Wayfarer Galen's Bags & Tool Belts", [
+					"callback": func(): hud.open_shop_modal("Outfitter Galen's Bags & Tool Belts", [
 						"tool_belt_2", "tool_belt_3", "tool_belt_4", "tool_belt_5",
 						"bag_satchel_24", "bag_rucksack_36", "bag_wayfarer_52", "bag_expedition_75", "bag_solara_110",
 					]),
@@ -6002,6 +6003,10 @@ func _on_player_interact(target: Dictionary) -> void:
 			if has_method("_on_interact_highland_shrine"):
 				call("_on_interact_highland_shrine")
 
+		"sunstone_cairn":
+			if has_method("_on_interact_sunstone_cairn"):
+				call("_on_interact_sunstone_cairn")
+
 		"route_sign":
 			var sign_id := str(target.get("id", ""))
 			var title := str(target.get("sign_title", "Trailhead Signpost"))
@@ -6134,7 +6139,7 @@ func _on_player_interact(target: Dictionary) -> void:
 				return
 			if not GameState.is_fishing_rod_equipped():
 				if GameState.auto_equip_belt_tool_for_kind("fishing_rod").is_empty():
-					var belt_tip := " (or buy a Tool Belt from Wayfarer Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
+					var belt_tip := " (or buy a Tool Belt from Outfitter Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
 					hud.show_toast("Equip a Fishing Rod from Bag -> Tools first%s" % belt_tip)
 					return
 			if _mill_active:
@@ -6759,7 +6764,7 @@ func _on_wild_grass_encounter() -> void:
 			hud.show_toast("Wild Wildkin rustle in the tall grass! Visit Guildmaster Aldric in the NW Guildhall to bond with your first Wildkin first.")
 		return
 	var near_water := (player != null and _is_pos_near_water(player.global_position))
-	# Kindling Ward Smoke & Alchemy Wayfarer's Ward Mist calm weak common encounters (~70% peaceful bypass!)
+	# Kindling Ward Smoke & Alchemy Warden's Ward Mist calm weak common encounters (~70% peaceful bypass!)
 	if (GameState.has_ward_smoke_active() or GameState.has_ward_mist_active()) and randf() < 0.70:
 		return
 	var table: Array[Dictionary] = _get_wild_encounter_table(near_water)
@@ -6969,7 +6974,7 @@ func _prepend_rain_dialogue(npc_id: String, lines_arr: Array[String]) -> void:
 		lines_arr.insert(0, rain_line)
 
 func _spawn_route_traveler_galen(npc_root: Node3D, waypoints: Array[Vector2], zone_lines: Array[String]) -> void:
-	# Brand-new 4-directional wandering route traveler (Wayfarer Galen) with long ping-pong trail walks & natural look-around stops!
+	# Brand-new 4-directional wandering route traveler (Outfitter Galen) with long ping-pong trail walks & natural look-around stops!
 	if npc_root == null or waypoints.is_empty():
 		return
 	var start_xz: Vector2 = waypoints[0]
@@ -6977,7 +6982,7 @@ func _spawn_route_traveler_galen(npc_root: Node3D, waypoints: Array[Vector2], zo
 	var walk_tex := GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-wayfarer-galen.png")
 	var nd := {
 		"id": "wayfarer_galen",
-		"name": "Wayfarer Galen",
+		"name": "Outfitter Galen",
 		"sprite": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png",
 		"portrait": "res://assets/sprites/npc_hd2d/npc-wayfarer-galen.png",
 		"pos_xz": start_xz,
@@ -7029,7 +7034,7 @@ func _spawn_route_traveler_galen(npc_root: Node3D, waypoints: Array[Vector2], zo
 	var inter_entry := {
 		"kind": "npc",
 		"id": "wayfarer_galen",
-		"label": "Talk to Wayfarer Galen",
+		"label": "Talk to Outfitter Galen",
 		"pos_xz": start_xz,
 		"pos_y": holder.position.y,
 		"walk_xz": start_xz + Vector2(0.0, 1.55),
@@ -8936,7 +8941,7 @@ func _start_woodcutting_tree(tree_id: String) -> void:
 
 	if not GameState.is_woodcutting_axe_equipped():
 		if GameState.auto_equip_belt_tool_for_kind("woodcutting_axe").is_empty():
-			var belt_tip := " (or buy a Tool Belt from Wayfarer Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
+			var belt_tip := " (or buy a Tool Belt from Outfitter Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
 			hud.show_toast("Equip a Woodcutting Axe from Bag -> Tools first%s" % belt_tip)
 			return
 	if _mill_active:
@@ -9034,7 +9039,7 @@ func _process_woodcutting(delta: float) -> void:
 			var log_id: String = str(def["log_id"])
 			if not GameState.can_add_item(log_id, 1):
 				_stop_woodcutting()
-				hud.show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+				hud.show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Outfitter Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
 				return
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
@@ -9776,7 +9781,7 @@ func _start_harvesting_node(node_id: String) -> void:
 
 		if not GameState.is_harvesting_sickle_equipped():
 			if GameState.auto_equip_belt_tool_for_kind("harvesting_sickle").is_empty():
-				var belt_tip := " (or buy a Tool Belt from Wayfarer Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
+				var belt_tip := " (or buy a Tool Belt from Outfitter Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
 				hud.show_toast("Equip a Forager's Sickle from Bag -> Tools first%s" % belt_tip)
 				return
 	if _mill_active:
@@ -9875,7 +9880,7 @@ func _process_harvesting(delta: float) -> void:
 			var item_id: String = GameState.roll_hollow_log_bug_drop(h_lvl, sickle) if is_bug_log else str(def["item_id"])
 			if not GameState.can_add_item(item_id, 1):
 				_stop_harvesting()
-				hud.show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+				hud.show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Outfitter Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
 				return
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
@@ -10278,7 +10283,7 @@ func _start_mining_spot(spot_id: String) -> void:
 		return
 	if not GameState.is_mining_pickaxe_equipped():
 		if GameState.auto_equip_belt_tool_for_kind("mining_pickaxe").is_empty():
-			var belt_tip := " (or buy a Tool Belt from Wayfarer Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
+			var belt_tip := " (or buy a Tool Belt from Outfitter Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
 			hud.show_toast("Equip a Mining Pickaxe from Bag -> Tools first%s" % belt_tip)
 			return
 	if _mill_active:
@@ -10377,7 +10382,7 @@ func _process_mining(delta: float) -> void:
 			var item_id: String = str(def["item_id"])
 			if not GameState.can_add_item(item_id, 1):
 				_stop_mining()
-				hud.show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+				hud.show_toast("Your bag is full (%d/%d slots)! Stash items in your Bedroom Chest or upgrade your pack at Outfitter Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
 				return
 			var xp_gain: int = int(def["xp"])
 			var qty := 1
@@ -10664,7 +10669,7 @@ func _populate_town_yard_scenery() -> void:
 			"sign_title": "Sunmeadow East Crossroads",
 			"sign_lines": [
 				"↘ EAST BRIDGE — Southern Farmlands, the Sunmeadow Windmill & Carpenter Rowan's Timber Shed.\n→ EAST LANE — Baker Talia's Hearth Bakery, Herbalist Fern & Miller Pip's Mill & Pantry.",
-				"↑ NORTH — Wayfarer Guildhall, Sanctuary Lodge & Keeper Orin's Library, then the trail to Whispering Timberland.\n← WEST — Market Square, the Waystone & the West Bridge to Sunmeadow Red Barn.",
+				"↑ NORTH — Warden's Guildhall, Sanctuary Lodge & Keeper Orin's Library, then the trail to Whispering Timberland.\n← WEST — Market Square, the Waystone & the West Bridge to Sunmeadow Red Barn.",
 			],
 		})
 
@@ -14857,7 +14862,7 @@ func _try_hunt_woodland_fauna(fauna_id: String) -> void:
 		if GameState.get_best_hunting_bow().is_empty():
 			hud.show_toast("You need a Hunting Bow & Arrows to hunt %s! (Sneak with Ctrl/C to approach closely.)" % prey_nm)
 		else:
-			var belt_tip := " (or buy a Tool Belt from Wayfarer Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
+			var belt_tip := " (or buy a Tool Belt from Outfitter Galen for quick-switching!)" if GameState.tool_belt_capacity <= 0 else " or pin it to your Tool Belt!"
 			hud.show_toast("Equip your Hunting Bow from Bag -> Tools first%s" % belt_tip)
 		return
 	if _mill_active:
@@ -15924,7 +15929,7 @@ func _on_collect_hunting_loot_bag(bag_id: String) -> void:
 	var loot_txt_s := str(aw.get("loot_txt", ""))
 	if loot_txt_s.is_empty() and leftover_cnt > 0:
 		AudioManager.blip()
-		hud.show_toast("Your bag is full (%d/%d slots)! Free space or upgrade your pack at Wayfarer Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
+		hud.show_toast("Your bag is full (%d/%d slots)! Free space or upgrade your pack at Outfitter Galen's stall." % [GameState.get_bag_used_slots(), GameState.bag_capacity])
 		return
 	AudioManager.pickup()
 	if leftover_cnt <= 0:

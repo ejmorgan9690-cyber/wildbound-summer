@@ -881,7 +881,7 @@ func _spawn_r3_forester_npc() -> void:
 		"highlight_timer": 0.0,
 	})
 
-	# Spawn Wayfarer Galen strolling cleanly & naturally along the straight East-West southern meadow trail (zero diagonal curve twitching!)
+	# Spawn Outfitter Galen strolling cleanly & naturally along the straight East-West southern meadow trail (zero diagonal curve twitching!)
 	var galen_r3_raw: Array[Vector2] = [
 		Vector2(-9.5, 17.5),
 		Vector2(-2.0, 17.5),
