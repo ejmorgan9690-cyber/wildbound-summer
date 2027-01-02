@@ -5871,13 +5871,39 @@ func _on_player_interact(target: Dictionary) -> void:
 		"waystone":
 			AudioManager.heal()
 			GameState.return_world_pos = player.global_position
+			var awakened_ws := GameState.get_awakened_waystones()
 			if GameState.party.is_empty():
 				GameState.save_game()
 				hud.show_toast("The Sunmeadow Waystone hums softly — your journey has been saved!")
 			else:
 				GameState.heal_party_full()
 				GameState.save_game()
-				hud.show_toast("The Sunmeadow Waystone hums warmly — your Wildkin are fully restored and your adventure is saved!")
+				if awakened_ws.size() <= 1:
+					hud.show_toast("The Sunmeadow Waystone hums warmly — your Wildkin are fully restored and your adventure is saved!")
+				else:
+					var ws_btns: Array = []
+					for ws_d: Dictionary in awakened_ws:
+						if str(ws_d["zone_id"]) == _get_zone_id():
+							continue
+						var wid: String = str(ws_d["id"])
+						var wname: String = str(ws_d["name"])
+						var cb_warp_sm := func():
+							AudioManager.capture_success()
+							GameState.fast_travel_to_waystone(wid)
+						ws_btns.append({
+							"label": "Fast-Travel -> %s" % wname,
+							"color": Color(0.16, 0.50, 0.58),
+							"callback": cb_warp_sm,
+						})
+					hud.open_dialogue(
+						"Sunmeadow Solara Waystone",
+						[
+							"The Sunmeadow Waystone hums in warm harmonic resonance! Your Wildkin team is fully restored and your journey is saved.",
+							"Its ancient runes pulse in sync with the Solara Waystones you have awakened across the Highlands. Where would you like to travel?"
+						],
+						"",
+						ws_btns
+					)
 
 		"harvest_node":
 			_start_harvesting_node(str(target.get("id", "")))

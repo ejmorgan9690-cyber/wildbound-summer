@@ -2155,13 +2155,13 @@ func _on_interact(target: Dictionary) -> void:
 				var hs_a := GameState.get_highland_shrine_stage()
 				if hs_a >= 3:
 					aldric_post = [
-						"The Ancient Highland Ley-Shrine answered your Mystery Stone and locked its ward against the Syndicate?! That confirms everything the old Guild surveyors wrote about the harmonic chime beneath the northern pass, %s!" % GameState.player_name,
-						"If its awakened runes point north through the Deep Highlands Pass, then Commander Vex's real destination lies further up the mountain ridge. Keep growing stronger with %s — our next expedition north is going to take everything we've got!" % GameState.SPECIES_DB[GameState.starter_species]["name"],
+						"You passed the Ancient Shrine Guardian Runestag's trial and awakened the Verdant Highlands Solara Waystone?! That changes everything, %s!" % GameState.player_name,
+						"Now that the Waystone is linked back to Sunmeadow, you can heal your team and travel straight between awakened Solara Waystones anytime. Next we'll push West into Mossveil Hollow and East toward Sunstone Ridge before Commander Vex rallies at the Deep Highlands Pass!",
 					]
 				elif hs_a == 2:
 					aldric_post = [
-						"Head back north into the Verdant Highlands and cross the turquoise mineral springs to the Ancient Ley-Shrine on the western bluff, %s." % GameState.player_name,
-						"Hold your Mystery Stone to the shrine's pedestal and see what it reveals — before Commander Vex's lieutenant reaches it first!",
+						"Head back north into the Verdant Highlands and inspect the Ancient Solara Waystone Shrine on the western bluff, %s." % GameState.player_name,
+						"Two Rune Keystones originally locked its full power — one trail runs West into Mossveil Hollow, the other East toward Sunstone Ridge. Check the Waystone pedestal with your family's crystal and see how it responds!",
 					]
 				elif hs_a == 1:
 					hud.open_dialogue(
@@ -2169,8 +2169,8 @@ func _on_interact(target: Dictionary) -> void:
 						[
 							"Hold everything — you drove Vex's scouts out of their camp in the Verdant Highlands AND recovered their Field Ledger?! Let me see those notes, %s!" % GameState.player_name,
 							"By Solara... \"the ancient shrine across the steaming turquoise springs hums at the exact harmonic frequency recorded near Sunmeadow.\" That explains why Vex's scouts are combing the whole northern road looking for a crystal!",
-							"Old Guild surveyors once triangulated a faint harmonic chime coming from beneath the northern pass, but nobody ever found its source. If your stone is the matching Resonance Key, we can't let Lieutenant Cael and the Syndicate get to that shrine first!",
-							"Head back north through Whispering Timberland into the Verdant Highlands, cross the timber footbridge over the turquoise springs, and hold your Mystery Stone to the Ancient Shrine's pedestal on the western bluff!",
+							"That stone structure across the springs isn't just a ruin — it's an Ancient Solara Waystone Shrine! Generations ago, its two Rune Keystones were split up and hidden down the West and East trails branching off the Verdant Highlands so nobody could abuse its elemental power.",
+							"That's why Vex's siphon pylons bounced right off its ward — and why his scouts are fanning out West toward Mossveil Hollow and East toward Sunstone Ridge! Head back to the Verdant Highlands and inspect the Waystone Pedestal on that shrine table with your family's crystal before Vex beats us to it!"
 						],
 						"res://assets/sprites/portrait-aldric.png",
 						[],
@@ -2178,7 +2178,7 @@ func _on_interact(target: Dictionary) -> void:
 							GameState.flags["highland_shrine_stage"] = 2
 							GameState.save_game()
 							GameState.state_changed.emit()
-							hud.show_toast("New Quest: Secrets of the Highland Shrine! Cross the turquoise springs in the Verdant Highlands!")
+							hud.show_toast("New Quest: The Solara Waystone Shrine! Inspect the Waystone Pedestal in the Verdant Highlands!")
 					)
 					return
 				elif GameState.get_mina_pass_stage() >= 3:

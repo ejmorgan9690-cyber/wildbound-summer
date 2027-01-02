@@ -69,17 +69,27 @@ const ZONE_LOADING_COPY: Dictionary = {
 }
 
 const WAYSTONES_DB: Array[Dictionary] = [
-	{"id": "sunmeadow_waystone", "name": "Sunmeadow Village Waystone", "zone_id": "sunmeadow_village", "pos": Vector3(-2.4, 0.0, 7.6), "facing": "south"},
+	{"id": "sunmeadow_waystone", "name": "Sunmeadow Village Waystone", "zone_id": "sunmeadow_village", "pos": Vector3(-2.4, 0.0, 7.6), "facing": "south", "requires_flag": ""},
+	{"id": "verdant_highlands_waystone", "name": "Verdant Highlands Waystone", "zone_id": "route4_verdant_highlands", "pos": Vector3(-18.5, 0.48, -8.8), "facing": "south", "requires_flag": "waystone_highlands_awakened"},
 ]
 
+func get_awakened_waystones() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ws: Dictionary in WAYSTONES_DB:
+		var req := str(ws.get("requires_flag", ""))
+		if req.is_empty() or bool(flags.get(req, false)):
+			out.append(ws)
+	return out
+
 func get_nearest_waystone() -> Dictionary:
-	# Prioritize any Waystone in the player's current zone; otherwise pick the nearest regional Waystone!
+	# Prioritize any awakened Waystone in the player's current zone; otherwise pick the nearest awakened regional Waystone!
 	var cur_pos := Vector3.ZERO
 	if _active_player_node != null and is_instance_valid(_active_player_node):
 		cur_pos = _active_player_node.global_position
 	var best_same: Dictionary = {}
 	var best_same_d := 999999.0
-	for ws: Dictionary in WAYSTONES_DB:
+	var avail := get_awakened_waystones()
+	for ws: Dictionary in avail:
 		if str(ws["zone_id"]) == current_zone_id:
 			var d := cur_pos.distance_to(ws["pos"] as Vector3)
 			if d < best_same_d:
@@ -87,7 +97,38 @@ func get_nearest_waystone() -> Dictionary:
 				best_same = ws
 	if not best_same.is_empty():
 		return best_same
-	return WAYSTONES_DB[0]
+	return avail[0] if not avail.is_empty() else WAYSTONES_DB[0]
+
+func fast_travel_to_waystone(ws_id: String) -> Dictionary:
+	var target_ws: Dictionary = {}
+	for ws: Dictionary in get_awakened_waystones():
+		if str(ws["id"]) == ws_id:
+			target_ws = ws
+			break
+	if target_ws.is_empty():
+		return {"ok": false, "msg": "That Solara Waystone has not been awakened yet."}
+	var target_zone: String = str(target_ws["zone_id"])
+	var target_pos: Vector3 = target_ws["pos"]
+	var target_facing: String = str(target_ws.get("facing", "south"))
+	var ws_name: String = str(target_ws["name"])
+	if (not _active_player_is_interior) and current_zone_id == target_zone and _active_player_node != null and is_instance_valid(_active_player_node):
+		var p := _active_player_node
+		if p.has_method("reset_navigation"):
+			p.reset_navigation()
+		p.global_position = target_pos + Vector3(0.0, 0.14, 0.0)
+		p.velocity = Vector3.ZERO
+		if p.has_method("snap_follower_to_player"):
+			p.snap_follower_to_player()
+		return_world_pos = target_pos
+		has_saved_world_pos = true
+		save_game()
+		return {"ok": true, "same_zone": true, "waystone_name": ws_name}
+	current_interior_id = ""
+	has_saved_interior_pos = false
+	has_saved_world_pos = true
+	return_world_pos = target_pos
+	transition_to_zone_with_loading(target_zone, target_pos, target_facing)
+	return {"ok": true, "same_zone": false, "waystone_name": ws_name}
 
 func teleport_to_nearest_waystone() -> Dictionary:
 	var ws := get_nearest_waystone()
@@ -423,6 +464,10 @@ var flags: Dictionary = {
 	"mina_pass_stage": 0,
 	"mina_pass_reported_dain": false,
 	"highland_shrine_stage": 0,
+	"has_west_keystone": false,
+	"has_east_keystone": false,
+	"shrine_guardian_beaten": false,
+	"waystone_highlands_awakened": false,
 	"caught_first_fish": false,
 	"harvested_first_fruit": false,
 	"seen_prologue_cutscene": false,
@@ -2444,6 +2489,24 @@ const SPECIES_DB: Dictionary = {
 			{"level": 50, "move_id": "inferno_tempest"},
 		],
 	},
+	# ==========================================================================
+	# ANCIENT SHRINE GUARDIAN: RUNESTAG [SOLARA WAYSTONE SENTINEL]
+	# ==========================================================================
+	"runestag": {
+		"name": "Runestag", "type": "Aether", "trait": "Prism Aegis", "instinct_id": "prism_aegis", "rarity_tier": "ultra_rare", "catch_rate": 35, "base_exp": 165,
+		"stage": 1, "evolves_to": "", "evolve_level": 0,
+		"hp": 68, "atk": 56, "def": 62, "spi": 68, "res": 64, "spd": 60,
+		"sprite": "res://assets/sprites/runestag.png",
+		"learnset": [
+			{"level": 1,  "move_id": "prism_pulse"},
+			{"level": 1,  "move_id": "root_ward"},
+			{"level": 5,  "move_id": "quartz_toss"},
+			{"level": 8,  "move_id": "aether_lance"},
+			{"level": 12, "move_id": "vital_sap"},
+			{"level": 20, "move_id": "crystal_snap"},
+			{"level": 28, "move_id": "refract_ward"},
+		],
+	},
 }
 
 const FISHING_ROD_TIERS: Array[Dictionary] = [
@@ -3168,6 +3231,8 @@ const ITEMS_DB: Dictionary = {
 	"garrick_birch_bundle": {"name": "Seasoned Birch Bundle", "desc": "Dry, split birch firewood gathered from Old Garrick's woodshed. Bring it inside to stoke his hearth!", "price": 0, "sell": 0, "kind": "quest"},
 	"parents_letter": {"name": "Mom & Dad's Sealed Letter", "desc": "A folded handwritten wax-sealed letter your parents asked Clara and Harlan to keep safe until the day you earned your Bonding Rite. Click Read to open.", "price": 0, "sell": 0, "kind": "quest", "book_id": "parents_letter"},
 	"heirloom_bond_crystal": {"name": "Heirloom Wayfarer Crystal", "desc": "Your parents' luminous rite-of-passage Bond Crystal, entrusted to you for your Wayfarer Bonding Rite. Resonates with wild Wildkin to forge a bond!", "price": 0, "sell": 0, "kind": "quest"},
+	"west_rune_keystone": {"name": "Mossveil Rune Keystone", "desc": "An ancient emerald-cyan hexagonal keystone recovered from Mossveil Hollow. Fits the left rune socket of the Highland Waystone Shrine.", "price": 0, "sell": 0, "kind": "quest"},
+	"east_rune_keystone": {"name": "Sunstone Rune Keystone", "desc": "An ancient amber-gold hexagonal keystone recovered from Sunstone Ridge. Fits the right rune socket of the Highland Waystone Shrine.", "price": 0, "sell": 0, "kind": "quest"},
 	"reed_rod": {"name": "Reed Fishing Rod", "desc": "Tier 1 Rod (Lv. 1) — Starter river rod. Unlocks fishing across Solara's waters.", "price": 0, "sell": 0, "kind": "tool", "min_fishing_level": 1, "unique_tool": true},
 	"bamboo_rod": {"name": "Bamboo River Rod", "desc": "Tier 2 Rod (Lv. 5) — 1.05x cast pace, +22% higher-tier fish odds, +0.8% Trophy.", "price": 130, "sell": 58, "kind": "tool", "min_fishing_level": 5, "unique_tool": true},
 	"ashwood_rod": {"name": "Ashwood Creek Rod", "desc": "Tier 3 Rod (Lv. 10) — 1.10x cast pace, +45% higher-tier fish odds, +1.6% Trophy.", "price": 280, "sell": 126, "kind": "tool", "min_fishing_level": 10, "unique_tool": true},
@@ -5006,19 +5071,19 @@ func get_quest_journal_data() -> Dictionary:
 					elif hs_stg == 2:
 						active_list.append({
 							"id": "main_highland_shrine",
-							"title": "Secrets of the Highland Shrine",
+							"title": "The Solara Waystone Shrine",
 							"region": "Verdant Highlands (West Bluff)",
 							"category": "Main Story",
-							"objective": "Cross the turquoise mineral springs in the Verdant Highlands and hold your Mystery Stone to the Ancient Highland Ley-Shrine pedestal on the western bluff.",
+							"objective": "Return to the Ancient Solara Waystone Shrine on the western bluff of the Verdant Highlands, inspect its dormant Rune Sockets (linked to Mossveil Hollow West & Sunstone Ridge East), and test your family's crystal at the Waystone pedestal.",
 							"giver": "Guildmaster Aldric",
-							"track_target": {"zone": "route4_verdant_highlands", "interior": "", "interact_kind": "highland_shrine", "interact_id": "r4_ancient_shrine_pedestal", "hint": "Ancient Highland Ley-Shrine"},
+							"track_target": {"zone": "route4_verdant_highlands", "interior": "", "interact_kind": "highland_shrine", "interact_id": "r4_ancient_shrine_pedestal", "hint": "Ancient Solara Waystone Shrine"},
 						})
 					elif hs_stg >= 3:
 						completed_list.append({
-							"title": "Secrets of the Highland Shrine",
+							"title": "The Solara Waystone Shrine",
 							"region": "Verdant Highlands (West Bluff)",
 							"category": "Main Story",
-							"summary": "Resonated your Mystery Stone with the Ancient Highland Ley-Shrine, sealed its ward against Syndicate siphons, and uncovered a golden lead pointing north through the Deep Highlands Pass.",
+							"summary": "Passed the Ancient Shrine Guardian Runestag's trial, awakened the Verdant Highlands Solara Waystone into a permanent fast-travel & healing shrine, and uncovered Commander Vex's deeper trail through the Highlands.",
 						})
 
 	# 2. Skill Unlock Quest — Old Garrick's Hearth (Woodcutting, Willowmist Riverway)
@@ -8988,7 +9053,7 @@ func get_active_quest_text() -> String:
 	if hs_q == 1:
 		return "Report what you read in the Syndicate Field Ledger to Guildmaster Aldric inside Sunmeadow Guildhall!"
 	if hs_q == 2:
-		return "Cross the turquoise springs in the Verdant Highlands and test your Mystery Stone at the Ancient Highland Ley-Shrine!"
+		return "Inspect the Ancient Solara Waystone Shrine on the western bluff of the Verdant Highlands!"
 	if not has_any_fishing_rod():
 		if bool(flags.get("found_brass_reel", false)):
 			return "Return the Heirloom Brass Reel to Angler Barnaby at the West Riverbank!"

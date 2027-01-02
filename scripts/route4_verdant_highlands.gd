@@ -73,6 +73,10 @@ var _r4_shrine_marker: Sprite3D = null
 var _r4_shrine_ring: MeshInstance3D = null
 var _r4_shrine_inter: Dictionary = {}
 var _r4_shrine_light: OmniLight3D = null
+var _r4_waystone_sprite: Sprite3D = null
+var _r4_waystone_dormant_tex: Texture2D = null
+var _r4_waystone_awakened_tex: Texture2D = null
+var _r4_waystone_base_y: float = 2.70
 var _r4_steam_timer: float = 0.0
 
 func _is_sunmeadow_village() -> bool:
@@ -112,15 +116,17 @@ func _get_minimap_config() -> Dictionary:
 		"has_doors": false,
 		"is_forest": true,
 		"gate_markers": [
-			{"pos": Vector2(0.0, 42.2),  "label": "South: Whispering Timberland"},
-			{"pos": Vector2(0.0, -42.2), "label": "North: Deep Highlands Pass"},
+			{"pos": Vector2(0.0, 42.2),    "label": "South: Whispering Timberland"},
+			{"pos": Vector2(0.0, -42.2),   "label": "North: Deep Highlands Pass"},
+			{"pos": Vector2(-42.0, -11.5), "label": "West: Mossveil Hollow"},
+			{"pos": Vector2(42.0, 12.5),   "label": "East: Sunstone Ridge"},
 		],
 		"extra_buildings": [
 			{"pos": R4_SHRINE_CENTER, "half": Vector2(3.6, 2.8), "col": Color(0.36, 0.72, 0.72, 1.0)},
 			{"pos": R4_CAMP_CENTER,   "half": Vector2(4.2, 3.2), "col": Color(0.56, 0.22, 0.24, 1.0)},
 		],
 		"poi_icons": [
-			{"pos": R4_SHRINE_CENTER, "icon": "alchemy", "label": "Ancient Highland Ley-Shrine"},
+			{"pos": R4_SHRINE_CENTER, "icon": "alchemy", "label": "Ancient Solara Waystone Shrine"},
 			{"pos": R4_CAMP_CENTER,   "icon": "hunting", "label": "Syndicate Research Camp"},
 		],
 		"neighbors": [
@@ -857,6 +863,45 @@ func _spawn_r4_gates_and_cairns() -> void:
 		})
 	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_North", Vector2(-3.6, -35.8))
 
+	# 2b. West Trailhead (-> Mossveil Hollow) & East Trailhead (-> Sunstone Ridge) branching right off Verdant Highlands!
+	var west_sign_xz := _ensure_r4_off_road(Vector2(-38.6, -15.2), 1.15)
+	var west_lamp_xz := _ensure_r4_off_road(Vector2(-38.6, -7.8), 1.15)
+	_spawn_r4_prop_sprite(props_root, "R4WestTrailSignpost", "res://assets/sprites/prop-signpost.png", west_sign_xz, 2.05, true, 0.35)
+	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_West", west_lamp_xz, false)
+	player.interactables.append({
+		"kind": "route_sign",
+		"id": "r4_west_mossveil_trailhead",
+		"label": "West Trailhead -> Mossveil Hollow",
+		"pos_xz": west_sign_xz,
+		"walk_xz": Vector2(-36.5, -12.6),
+		"ring_xz": west_sign_xz,
+		"click_radius": 2.4,
+		"sign_title": "West Trailhead — Mossveil Hollow",
+		"sign_lines": [
+			"WEST: Mossveil Hollow — Misty Ancient Woodland, Sunken Ruins & the West Rune Keystone Sanctum (Next Route!).",
+			"Fresh Syndicate boot prints head west down the mossy cobblestones..."
+		],
+	})
+
+	var east_sign_xz := _ensure_r4_off_road(Vector2(38.6, 8.8), 1.15)
+	var east_lamp_xz := _ensure_r4_off_road(Vector2(38.6, 16.2), 1.15)
+	_spawn_r4_prop_sprite(props_root, "R4EastTrailSignpost", "res://assets/sprites/prop-signpost.png", east_sign_xz, 2.05, false, 0.35)
+	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_East", east_lamp_xz, true)
+	player.interactables.append({
+		"kind": "route_sign",
+		"id": "r4_east_sunstone_trailhead",
+		"label": "East Trailhead -> Sunstone Ridge",
+		"pos_xz": east_sign_xz,
+		"walk_xz": Vector2(36.5, 11.4),
+		"ring_xz": east_sign_xz,
+		"click_radius": 2.4,
+		"sign_title": "East Trailhead — Sunstone Ridge",
+		"sign_lines": [
+			"EAST: Sunstone Ridge — Golden Highland Canyons, Prospectors' Outpost & the Sunstone Cairn (Next Route!).",
+			"Wheel ruts from Syndicate supply carts cut east along the red-earth ridge..."
+		],
+	})
+
 	# 3. Concept C Iconic Mossy Highland Wayfarer Stone Cairns lining the trails, bridges & Shrine approach (100% on grass, NEVER on road!)
 	var cairn_specs: Array = [
 		[Vector2(-3.8, 22.5),  1.42, false],
@@ -1004,13 +1049,37 @@ func _spawn_r4_ancient_shrine_terrace() -> void:
 
 	var sh_holder := _spawn_r4_prop_sprite(props_root, "R4AncientHighlandShrine", "res://assets/sprites/prop-highland-shrine.png", R4_SHRINE_CENTER, 7.6, false, 2.65, -0.14)
 	if sh_holder != null:
-		# Softly pulsing cyan ley-crystal aura glowing from the shrine's steps & pedestal!
+		# Physical Carved Ancient Solara Waystone Relic Cradle resting directly atop the central stone altar table!
+		_r4_waystone_dormant_tex = GameState.load_crisp_tex("res://assets/sprites/prop-waystone-dormant.png")
+		_r4_waystone_awakened_tex = GameState.load_crisp_tex("res://assets/sprites/prop-waystone-awakened.png")
+		if _r4_waystone_dormant_tex != null:
+			_r4_waystone_sprite = Sprite3D.new()
+			_r4_waystone_sprite.name = "SolaraWaystonePedestal"
+			var is_awakened := bool(GameState.flags.get("waystone_highlands_awakened", false)) or GameState.get_highland_shrine_stage() >= 3
+			var init_wtex: Texture2D = _r4_waystone_awakened_tex if (is_awakened and _r4_waystone_awakened_tex != null) else _r4_waystone_dormant_tex
+			_r4_waystone_sprite.texture = init_wtex
+			_r4_waystone_sprite.centered = false
+			_r4_waystone_sprite.pixel_size = (1.42 if is_awakened else 1.22) / maxf(1.0, float(init_wtex.get_height()))
+			_r4_waystone_sprite.offset = Vector2(-float(init_wtex.get_width()) * 0.5, 0.0)
+			_r4_waystone_sprite.position = Vector3(0.0, _r4_waystone_base_y, -0.62)
+			_r4_waystone_sprite.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			_r4_waystone_sprite.shaded = false if is_awakened else true
+			_r4_waystone_sprite.double_sided = true
+			_r4_waystone_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			_r4_waystone_sprite.alpha_scissor_threshold = 0.28
+			_r4_waystone_sprite.render_priority = 2
+			_r4_waystone_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			_r4_waystone_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_r4_waystone_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sh_holder.add_child(_r4_waystone_sprite)
+
+		# Softly pulsing cyan ley-crystal aura glowing from the shrine's steps & Waystone pedestal!
 		_r4_shrine_light = OmniLight3D.new()
 		_r4_shrine_light.light_color = Color(0.32, 0.92, 0.96)
 		_r4_shrine_light.light_energy = 1.65
 		_r4_shrine_light.omni_range = 10.5
 		_r4_shrine_light.omni_attenuation = 1.45
-		_r4_shrine_light.position = Vector3(0.0, 2.1, 2.4)
+		_r4_shrine_light.position = Vector3(0.0, 3.1, 1.2)
 		sh_holder.add_child(_r4_shrine_light)
 
 		var ped_anchor := Node3D.new()
@@ -1034,11 +1103,11 @@ func _spawn_r4_ancient_shrine_terrace() -> void:
 	_r4_shrine_inter = {
 		"kind": "highland_shrine",
 		"id": "r4_ancient_shrine_pedestal",
-		"label": "Examine Ancient Highland Shrine",
+		"label": "Inspect Ancient Solara Waystone Shrine",
 		"pos_xz": R4_SHRINE_PEDESTAL_XZ,
 		"walk_xz": R4_SHRINE_PEDESTAL_XZ + Vector2(0.0, 1.45),
 		"ring_xz": R4_SHRINE_PEDESTAL_XZ,
-		"glint_pos": Vector3(R4_SHRINE_CENTER.x, _sample_ground_y(R4_SHRINE_CENTER.x, R4_SHRINE_CENTER.y) + 2.55, R4_SHRINE_CENTER.y + 0.85),
+		"glint_pos": Vector3(R4_SHRINE_CENTER.x, _sample_ground_y(R4_SHRINE_CENTER.x, R4_SHRINE_CENTER.y) + 3.55, R4_SHRINE_CENTER.y - 0.35),
 		"click_radius": 2.45,
 		"is_quest_objective": false,
 	}
@@ -1360,15 +1429,24 @@ func _sync_r4_story_state() -> void:
 			_r4_ledger_marker.texture = GameState.get_quest_marker_texture("gold_exclaim")
 		_r4_ledger_marker.visible = ledger_active
 
-	# 3. Part 2 Objective 2: Ancient Highland Shrine Pedestal glows & shows gold '!' once Aldric sends you back (hs == 2)!
+	# 3. Part 2 Objective 2: Ancient Solara Waystone Pedestal glows & shows gold '!' once Aldric sends you back (hs == 2)!
 	var shrine_active := (hs == 2)
+	var shrine_awakened := bool(GameState.flags.get("waystone_highlands_awakened", false)) or hs >= 3
 	_r4_shrine_inter["is_quest_objective"] = shrine_active
+	_r4_shrine_inter["label"] = "Commune at Solara Waystone Shrine (Heal & Fast-Travel)" if shrine_awakened else "Inspect Ancient Solara Waystone Shrine"
 	if _r4_shrine_ring != null and is_instance_valid(_r4_shrine_ring):
 		_r4_shrine_ring.visible = shrine_active
 	if _r4_shrine_marker != null and is_instance_valid(_r4_shrine_marker):
 		if shrine_active and _r4_shrine_marker.texture == null:
 			_r4_shrine_marker.texture = GameState.get_quest_marker_texture("gold_exclaim")
 		_r4_shrine_marker.visible = shrine_active
+	if _r4_waystone_sprite != null and is_instance_valid(_r4_waystone_sprite):
+		var target_wtex: Texture2D = _r4_waystone_awakened_tex if (shrine_awakened and _r4_waystone_awakened_tex != null) else _r4_waystone_dormant_tex
+		if target_wtex != null and _r4_waystone_sprite.texture != target_wtex:
+			_r4_waystone_sprite.texture = target_wtex
+			_r4_waystone_sprite.pixel_size = (1.42 if shrine_awakened else 1.22) / maxf(1.0, float(target_wtex.get_height()))
+			_r4_waystone_sprite.offset = Vector2(-float(target_wtex.get_width()) * 0.5, 0.0)
+			_r4_waystone_sprite.shaded = not shrine_awakened
 
 func _trigger_northern_pass_ambush() -> void:
 	if _r4_ambush_running or GameState.get_mina_pass_stage() != 2:
@@ -1661,26 +1739,43 @@ func _on_interact_highland_ledger() -> void:
 
 func _on_interact_highland_shrine() -> void:
 	var hs := int(GameState.flags.get("highland_shrine_stage", 0))
-	if hs < 2:
-		hud.open_dialogue("Ancient Highland Ley-Shrine", [
-			"An ancient moss-and-ivy-draped stone sanctuary overlooking the steaming turquoise mineral springs. Twin cyan crystals pulse softly beside its weathered steps.",
-			"A shallow circular socket rests atop the central stone pedestal — faint chimes hum beneath the stonework, as if waiting for a matching relic."
+	var awakened := bool(GameState.flags.get("waystone_highlands_awakened", false)) or hs >= 3
+	if hs < 2 and not awakened:
+		hud.open_dialogue("Ancient Solara Waystone Shrine", [
+			"An ancient moss-and-ivy-draped stone sanctuary overlooking the turquoise springs. Atop the central stone altar sits a carved limestone-and-bronze Waystone cradle holding a dormant milky crystal.",
+			"Two empty hexagonal Rune Sockets flank its left and right sides — faint harmonics hum beneath the stonework as you step close, as if waiting for a matching crystal."
 		])
 		return
-	if hs == 2:
-		# Dramatic Mystery Stone Resonance Beat!
+	if hs == 2 and not awakened:
+		var has_w := bool(GameState.flags.get("has_west_keystone", false))
+		var has_e := bool(GameState.flags.get("has_east_keystone", false))
+		var sock_line := "Both hexagonal Rune Sockets on the flanks are carved with directional star-glyphs: the left points West toward Mossveil Hollow (%s), and the right points East toward Sunstone Ridge (%s)." % [
+			"Keystone Ready" if has_w else "Empty Socket",
+			"Keystone Ready" if has_e else "Empty Socket",
+		]
+		var cb_clues := func():
+			hud.open_dialogue("Carved Solara Rune Sockets", [
+				"LEFT SOCKET (Emerald-Cyan Glyph): Points straight West down the mossy trailhead toward Mossveil Hollow and its sunken woodland ruins.",
+				"RIGHT SOCKET (Amber-Gold Glyph): Points straight East past the ridge camp toward Sunstone Ridge and its sunlit canyon monoliths."
+			])
 		hud.open_dialogue(
-			"Ancient Highland Ley-Shrine",
+			"Ancient Solara Waystone Shrine",
 			[
-				"As you step onto the mossy plaza, the Mystery Stone in your pack begins to hum in deep harmony with the twin cyan crystals flanking the steps!",
-				"Light arcs cleanly from the central pedestal as the carved highland runes wake in warm turquoise-gold — revealing an ancient star-map pointing straight north through the Deep Highlands Pass!"
+				"As you step onto the mossy plaza, the crystal your parents left behind hums in deep harmonic resonance with the dormant Waystone cradle atop the central altar!",
+				sock_line,
+				"Even with the ancient stone slumbering, a shimmering azure ward ripples across the columns — as though an ancient Shrine Guardian stands ready to test whoever dares awaken the Waystone."
 			],
 			"",
 			[
 				{
-					"label": "Hold the Mystery Stone to the Pedestal",
+					"label": "Hold Your Crystal to the Waystone (Begin Guardian Trial)",
 					"color": Color(0.16, 0.56, 0.62),
-					"callback": Callable(self, "_activate_highland_shrine_pedestal"),
+					"callback": Callable(self, "_begin_highland_guardian_trial"),
+				},
+				{
+					"label": "Inspect West & East Rune Clues",
+					"color": Color(0.36, 0.44, 0.30),
+					"callback": cb_clues,
 				},
 				{
 					"label": "Step Back for Now",
@@ -1689,39 +1784,115 @@ func _on_interact_highland_shrine() -> void:
 				},
 			]
 		)
-	else:
-		hud.open_dialogue("Ancient Highland Ley-Shrine", [
-			"The Ancient Highland Ley-Shrine hums peacefully with a steady azure glow, its ward sealed cleanly against Syndicate interference.",
-			"Its awakened runes point north beyond the Deep Highlands Pass — ready for the next leg of your journey."
-		])
+		return
 
-func _activate_highland_shrine_pedestal() -> void:
+	# Awakened Permanent Solara Waystone Shrine — Healing + Cross-Region Fast-Travel + Vision Replay!
+	var cb_heal := func():
+		AudioManager.heal()
+		GameState.heal_party_full()
+		GameState.return_world_pos = player.global_position
+		GameState.save_game()
+		hud.show_toast("The Verdant Highlands Waystone hums warmly — your Wildkin team is fully restored and saved!")
+	var ws_buttons: Array = [
+		{
+			"label": "Restore Wildkin Team (Waystone Blessing)",
+			"color": Color(0.20, 0.52, 0.34),
+			"callback": cb_heal,
+		},
+	]
+	for ws_d: Dictionary in GameState.get_awakened_waystones():
+		if str(ws_d["zone_id"]) == _get_zone_id():
+			continue
+		var wid: String = str(ws_d["id"])
+		var wname: String = str(ws_d["name"])
+		var cb_warp := func():
+			AudioManager.capture_success()
+			GameState.fast_travel_to_waystone(wid)
+		ws_buttons.append({
+			"label": "Fast-Travel -> %s" % wname,
+			"color": Color(0.16, 0.50, 0.58),
+			"callback": cb_warp,
+		})
+	ws_buttons.append({
+		"label": "Commune with the Waystone Vision",
+		"color": Color(0.46, 0.38, 0.22),
+		"callback": Callable(self, "_show_highland_waystone_vision"),
+	})
+	hud.open_dialogue(
+		"Verdant Highlands Solara Waystone",
+		[
+			"The awakened Solara Waystone levitates gently above the carved altar, bathing the mossy columns in steady turquoise-and-gold light.",
+			"Its harmonic link hums cleanly across Solara — ready to restore your Wildkin or carry you instantly between awakened Waystones."
+		],
+		"",
+		ws_buttons
+	)
+
+func _begin_highland_guardian_trial() -> void:
 	AudioManager.capture_success()
 	if _r4_shrine_light != null and is_instance_valid(_r4_shrine_light):
 		var tw := create_tween()
-		tw.tween_property(_r4_shrine_light, "light_energy", 5.8, 0.55)
-		tw.tween_property(_r4_shrine_light, "light_energy", 2.4, 1.10)
-	var ped_y := _sample_ground_y(R4_SHRINE_PEDESTAL_XZ.x, R4_SHRINE_PEDESTAL_XZ.y)
-	for _k in range(18):
-		_spawn_micro_particle(
-			Vector3(R4_SHRINE_PEDESTAL_XZ.x + randf_range(-1.6, 1.6), ped_y + randf_range(0.6, 2.4), R4_SHRINE_PEDESTAL_XZ.y + randf_range(-1.2, 1.2)),
-			Vector3(randf_range(-0.6, 0.6), randf_range(1.4, 2.8), randf_range(-0.6, 0.6)),
-			Color(0.38, 0.96, 1.0, 0.95), 0.22, 1.45, -0.35
-		)
-	GameState.flags["highland_shrine_stage"] = 3
-	GameState.add_item("fine_bond_crystal", 2)
-	GameState.save_game()
-	GameState.state_changed.emit()
+		tw.tween_property(_r4_shrine_light, "light_energy", 5.2, 0.45)
+		tw.tween_property(_r4_shrine_light, "light_energy", 2.4, 0.65)
 	hud.open_dialogue(
-		"Ancient Highland Ley-Shrine",
+		"Ancient Shrine Guardian — Runestag",
 		[
-			"A warm harmonic chime washes across the entire Crystal Springs valley! The pedestal's ancient glyphs settle into a steady azure glow, locking the shrine's ward against Syndicate siphons.",
-			"Two radiant Fine Bond Crystals materialize in the shrine's offering basin — and a faint golden compass beam flickers north toward the Deep Highlands Pass, pointing to where Commander Vex's deeper expedition is headed next!"
+			"A chime rings out across the entire crystal valley! Azure light pours from the dormant Waystone cradle, coalescing into an ancient moss-and-crystal-antlered guardian stag!",
+			"Runestag lowers its luminous antlers across the steps — testing whether you carry the crystal to protect Solara, or to exploit it like Commander Vex!"
 		],
-		"",
+		"res://assets/sprites/runestag.png",
 		[],
 		func():
-			hud.show_item_received("fine_bond_crystal", 2, "Highland Shrine Awakened! Received 2× Fine Bond Crystal!")
+			hud.start_trainer_battle("Highland Shrine Guardian", "runestag", 9, 250, func(won: bool):
+				if won:
+					_complete_highland_shrine_awakening()
+				else:
+					hud.show_toast("Runestag held the Waystone Shrine! Heal up and challenge the Shrine Guardian again when ready.")
+			)
+	)
+
+func _complete_highland_shrine_awakening() -> void:
+	AudioManager.capture_success()
+	if _r4_shrine_light != null and is_instance_valid(_r4_shrine_light):
+		var tw := create_tween()
+		tw.tween_property(_r4_shrine_light, "light_energy", 6.5, 0.55)
+		tw.tween_property(_r4_shrine_light, "light_energy", 2.8, 1.15)
+	var ped_y := _sample_ground_y(R4_SHRINE_CENTER.x, R4_SHRINE_CENTER.y)
+	for _k in range(24):
+		_spawn_micro_particle(
+			Vector3(R4_SHRINE_CENTER.x + randf_range(-1.6, 1.6), ped_y + randf_range(2.4, 4.2), R4_SHRINE_CENTER.y + randf_range(-1.0, 1.0)),
+			Vector3(randf_range(-0.7, 0.7), randf_range(1.4, 3.0), randf_range(-0.7, 0.7)),
+			Color(0.38, 0.96, 1.0, 0.95) if (_k % 2 == 0) else Color(1.0, 0.86, 0.42, 0.95),
+			0.24, 1.55, -0.30
+		)
+	GameState.flags["highland_shrine_stage"] = 3
+	GameState.flags["shrine_guardian_beaten"] = true
+	GameState.flags["waystone_highlands_awakened"] = true
+	GameState.add_item("fine_bond_crystal", 2)
+	GameState.heal_party_full()
+	GameState.save_game()
+	GameState.state_changed.emit()
+	_sync_r4_story_state()
+	hud.open_dialogue(
+		"Ancient Solara Waystone Awakened!",
+		[
+			"Runestag bows its glowing crystal antlers in solemn respect before dissolving back into warm turquoise-gold light! The Waystone crystal rises into the air above the carved cradle, locking the shrine's ward permanently against Syndicate siphons.",
+			"A fleeting vision echoes through your family's crystal: three ancient beams of light converging beneath the northern peaks — Commander Vex isn't just hunting crystals for raw power, he's trying to force Solara's dormant Waystone network open all at once.",
+			"For a heartbeat, the crystal in your hand pulses with a warm, familiar echo — as if someone close to your family once stood at a Waystone just like this one. Two radiant Fine Bond Crystals settle onto the altar steps, and the Verdant Highlands Waystone is now linked to Sunmeadow Village!"
+		],
+		"res://assets/sprites/runestag.png",
+		[],
+		func():
+			hud.show_item_received("fine_bond_crystal", 2, "Verdant Highlands Waystone Awakened! Fast-Travel & Healing Unlocked + 2× Fine Bond Crystal!")
+	)
+
+func _show_highland_waystone_vision() -> void:
+	hud.open_dialogue(
+		"Echo of the Solara Waystone",
+		[
+			"Three luminous threads arc across an ancient map of Solara — linking the mossy ruins West in Mossveil Hollow, the sunlit canyon monoliths East on Sunstone Ridge, and a deeper fortress beyond the North Deep Highlands Pass.",
+			"Whatever Commander Vex is assembling in the northern peaks, the ancient Waystones still remember the hands that once kept them safe..."
+		]
 	)
 
 # ==============================================================================
@@ -1833,18 +2004,21 @@ func _spawn_r4_highland_trees_and_cliffs() -> void:
 		var z_cur := -38.5
 		var si := 0
 		while z_cur <= 38.5:
-			for layer_i in range(2):
-				var sx := side_sign * (44.8 + float(layer_i) * 4.4 + side_rng.randf_range(-1.0, 1.1))
-				var sz := z_cur + side_rng.randf_range(-1.3, 1.3)
-				var t_path := side_tree_texs[(si + layer_i) % side_tree_texs.size()]
-				var t_h := side_rng.randf_range(6.6, 8.4) + float(layer_i) * 0.7
-				var tsp := _spawn_border_mirror_sprite(rim_root, "R4SideWood_%s_%02d_%d" % [sname, si, layer_i], t_path, Vector2(sx, sz), 0.0, t_h, side_rng.randf() < 0.5, Callable(self, "_sample_ground_y"), -0.14)
-				if tsp != null:
-					tsp.modulate = Color(0.84, 0.92, 0.86, 1.0) if layer_i == 0 else Color(0.68, 0.78, 0.74, 1.0)
-			if si % 2 == 0:
-				var bx := side_sign * (43.4 + side_rng.randf_range(-0.6, 0.8))
-				var bz := z_cur + side_rng.randf_range(-1.0, 1.0)
-				_spawn_border_mirror_sprite(rim_root, "R4SideRock_%s_%02d" % [sname, si], "res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(bx, bz), 0.0, side_rng.randf_range(1.8, 2.5), side_sign > 0.0, Callable(self, "_sample_ground_y"), -0.12)
+			# Leave clean open trailhead corridors for West Route (Mossveil Hollow, z ~ -11.5) & East Route (Sunstone Ridge, z ~ +12.5)!
+			var in_side_gate_gap := (side_sign < 0.0 and absf(z_cur - (-11.5)) < 4.8) or (side_sign > 0.0 and absf(z_cur - 12.5) < 4.8)
+			if not in_side_gate_gap:
+				for layer_i in range(2):
+					var sx := side_sign * (44.8 + float(layer_i) * 4.4 + side_rng.randf_range(-1.0, 1.1))
+					var sz := z_cur + side_rng.randf_range(-1.3, 1.3)
+					var t_path := side_tree_texs[(si + layer_i) % side_tree_texs.size()]
+					var t_h := side_rng.randf_range(6.6, 8.4) + float(layer_i) * 0.7
+					var tsp := _spawn_border_mirror_sprite(rim_root, "R4SideWood_%s_%02d_%d" % [sname, si, layer_i], t_path, Vector2(sx, sz), 0.0, t_h, side_rng.randf() < 0.5, Callable(self, "_sample_ground_y"), -0.14)
+					if tsp != null:
+						tsp.modulate = Color(0.84, 0.92, 0.86, 1.0) if layer_i == 0 else Color(0.68, 0.78, 0.74, 1.0)
+				if si % 2 == 0:
+					var bx := side_sign * (43.4 + side_rng.randf_range(-0.6, 0.8))
+					var bz := z_cur + side_rng.randf_range(-1.0, 1.0)
+					_spawn_border_mirror_sprite(rim_root, "R4SideRock_%s_%02d" % [sname, si], "res://assets/sprites/prop-wild-outcrop-25d.png", Vector2(bx, bz), 0.0, side_rng.randf_range(1.8, 2.5), side_sign > 0.0, Callable(self, "_sample_ground_y"), -0.12)
 			z_cur += 4.2
 			si += 1
 
@@ -2086,11 +2260,17 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	var t := Time.get_ticks_msec() * 0.001
 
-	# Gentle pulse on Ancient Highland Shrine's cyan aura & quest markers!
+	# Gentle pulse on Ancient Solara Waystone Shrine's cyan-gold aura & floating crystal pedestal!
 	if _r4_shrine_light != null and is_instance_valid(_r4_shrine_light):
 		var hs_cur := int(GameState.flags.get("highland_shrine_stage", 0))
-		var base_e := 2.25 if hs_cur >= 3 else 1.55
-		_r4_shrine_light.light_energy = base_e + sin(t * 2.1) * 0.32
+		var base_e := 2.65 if hs_cur >= 3 else 1.55
+		_r4_shrine_light.light_energy = base_e + sin(t * 2.1) * 0.35
+	if _r4_waystone_sprite != null and is_instance_valid(_r4_waystone_sprite):
+		var is_aw := bool(GameState.flags.get("waystone_highlands_awakened", false)) or int(GameState.flags.get("highland_shrine_stage", 0)) >= 3
+		if is_aw:
+			_r4_waystone_sprite.position.y = _r4_waystone_base_y + sin(t * 2.2) * 0.045
+		else:
+			_r4_waystone_sprite.position.y = _r4_waystone_base_y
 	if _r4_mina_marker != null and is_instance_valid(_r4_mina_marker) and _r4_mina_marker.visible:
 		_r4_mina_marker.position.y = _r4_mina_marker_base_y + (sin(t * 3.4) * 0.5 + 0.5) * 0.16
 	if _r4_ledger_marker != null and is_instance_valid(_r4_ledger_marker) and _r4_ledger_marker.visible:
