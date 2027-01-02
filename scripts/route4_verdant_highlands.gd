@@ -54,6 +54,9 @@ var _r4_mina_holder: Node3D = null
 var _r4_mina_marker: Sprite3D = null
 var _r4_mina_marker_base_y: float = 3.25
 var _r4_scouts: Array[Dictionary] = []
+var _r4_scout_retreat_active: bool = false
+var _r4_scout_retreat_on_done: Callable = Callable()
+var _r4_scout_retreat_dust_t: float = 0.0
 var _r4_ambush_running: bool = false
 var _r4_ambush_prox_cd: float = 0.0
 
@@ -285,6 +288,24 @@ func _sample_ground_y(x: float, z: float) -> float:
 	if rdist < 3.60:
 		h = lerpf(h, -1.35, smoothstep(3.60, 2.05, rdist))
 	return h
+
+func _sample_walkable_y(wx: float, wz: float) -> float:
+	var gy := _sample_ground_y(wx, wz)
+	var half_span := R4_BRIDGE_SPAN * 0.5 + 0.35
+	var rad := deg_to_rad(R4_BRIDGE_ROT_DEG)
+	var cos_a := cos(rad)
+	var sin_a := sin(rad)
+	for bc: Vector2 in [R4_BRIDGE_LOWER_C, R4_BRIDGE_UPPER_C]:
+		var dx := wx - bc.x
+		var dz := wz - bc.y
+		# Inverse Y rotation by R4_BRIDGE_ROT_DEG to get bridge-local (lx, lz)
+		var lx := dx * cos_a - dz * sin_a
+		var lz := dx * sin_a + dz * cos_a
+		if absf(lx) <= half_span and absf(lz) <= R4_BRIDGE_HALF_W + 0.45:
+			var t := clampf((lx + half_span) / (half_span * 2.0), 0.0, 1.0)
+			var deck_y := -0.05 + sin(t * PI) * 0.72
+			gy = maxf(gy, deck_y)
+	return gy
 
 # ==============================================================================
 # 1. PROCEDURAL 3D TERRAIN, TURQUOISE CRYSTAL SPRINGS & 2 ARCHED TIMBER BRIDGES
@@ -794,15 +815,19 @@ func _spawn_r4_syndicate_research_camp() -> void:
 	_spawn_campfire_instance("r4_syndicate_fire_a", Vector2(19.8, 4.4), "pine_logs", true)
 	_spawn_campfire_instance("r4_syndicate_fire_b", Vector2(24.6, 2.8), "pine_logs", true)
 
-	# 2. Three Dark Charcoal Syndicate Field Tents framing the upper ridge of the camp!
-	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_North", "res://assets/sprites/prop-syndicate-tent.png", Vector2(19.2, -0.2), 3.75, false, 1.55, -0.10)
-	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_East",  "res://assets/sprites/prop-syndicate-tent.png", Vector2(26.2,  1.2), 3.55, true,  1.50, -0.10)
-	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_South", "res://assets/sprites/prop-syndicate-tent.png", Vector2(25.4,  8.4), 3.35, true,  1.40, -0.10)
+	# 2. Three Dark Charcoal Syndicate Field Tents framing the camp — ALL openings facing inward toward the walked-on dirt circle!
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_North", "res://assets/sprites/prop-syndicate-tent.png", Vector2(18.6, -0.4), 3.75, true,  1.55, -0.10)
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_East",  "res://assets/sprites/prop-syndicate-tent.png", Vector2(26.2,  1.2), 3.55, false, 1.50, -0.10)
+	var south_tent := _spawn_r4_prop_sprite(props_root, "R4SyndicateTent_South", "res://assets/sprites/prop-syndicate-tent.png", Vector2(24.8,  7.6), 3.35, false, 1.40, -0.10)
+	if south_tent != null:
+		var st_sp := south_tent.get_node_or_null("Sprite") as Sprite3D
+		if st_sp != null:
+			st_sp.rotation_degrees = Vector3(-18.0, 20.0, 0.0)
 
-	# 3. Three Fluttering Crimson Syndicate Banners marking their encroachment!
-	_spawn_r4_prop_sprite(props_root, "R4SyndicateBanner_W", "res://assets/sprites/prop-syndicate-banner.png", Vector2(15.2, 1.2), 3.10, false, 0.35, -0.06)
-	_spawn_r4_prop_sprite(props_root, "R4SyndicateBanner_N", "res://assets/sprites/prop-syndicate-banner.png", Vector2(23.2, -0.8), 3.25, true,  0.35, -0.06)
-	_spawn_r4_prop_sprite(props_root, "R4SyndicateBanner_E", "res://assets/sprites/prop-syndicate-banner.png", Vector2(28.2, 5.4), 3.05, false, 0.35, -0.06)
+	# 3. Three Wind-Animated Crimson Syndicate Banners bearing Commander Vex's Sigil!
+	_spawn_r4_wind_banner(props_root, "R4SyndicateBanner_W", Vector2(15.2,  1.2), 3.10, false, 0.0)
+	_spawn_r4_wind_banner(props_root, "R4SyndicateBanner_N", Vector2(23.2, -0.8), 3.25, true,  2.1)
+	_spawn_r4_wind_banner(props_root, "R4SyndicateBanner_E", Vector2(28.2,  5.4), 3.05, false, 4.3)
 
 	# 4. Firewood stack beside camp
 	_spawn_r4_prop_sprite(props_root, "R4SyndicateWoodpile", "res://assets/sprites/prop-woodpile.png", Vector2(22.2, 9.2), 1.40, false, 0.68, -0.08)
@@ -834,6 +859,70 @@ func _spawn_r4_syndicate_research_camp() -> void:
 		"is_quest_objective": false,
 	}
 	player.interactables.append(_r4_ledger_inter)
+
+func _spawn_r4_wind_banner(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float, flip_h: bool, phase_off: float) -> Node3D:
+	var tex := GameState.load_crisp_tex("res://assets/sprites/prop-syndicate-banner.png")
+	if tex == null:
+		return null
+	var gy := _sample_ground_y(pos_xz.x, pos_xz.y)
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = Vector3(pos_xz.x, gy, pos_xz.y)
+	parent.add_child(holder)
+
+	var aspect := float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+	var world_w := world_h * aspect
+	var qm := QuadMesh.new()
+	qm.size = Vector2(world_w, world_h)
+	qm.subdivide_width = 16
+	qm.subdivide_depth = 20
+
+	var sh := load("res://shaders/banner_wind.gdshader") as Shader
+	var smat := ShaderMaterial.new()
+	smat.shader = sh
+	smat.set_shader_parameter("banner_tex", tex)
+	smat.set_shader_parameter("tint_color", Color(1.0, 0.97, 0.92, 1.0))
+	smat.set_shader_parameter("wind_speed", 3.1)
+	smat.set_shader_parameter("wind_strength", 0.16)
+	smat.set_shader_parameter("phase_offset", phase_off)
+	smat.set_shader_parameter("flip_x", 1.0 if flip_h else 0.0)
+
+	var mi := MeshInstance3D.new()
+	mi.name = "BannerCloth"
+	mi.mesh = qm
+	mi.material_override = smat
+	mi.position = Vector3(0.0, world_h * 0.5 - 0.06, 0.0)
+	mi.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(mi)
+
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if ao_tex != null:
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(0.95, 0.55)
+		ao.mesh = pm
+		var amat := StandardMaterial3D.new()
+		amat.albedo_texture = ao_tex
+		amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		amat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		amat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ao.material_override = amat
+		ao.position = Vector3(0.0, 0.025, 0.0)
+		ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(ao)
+
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.35
+	cyl.height = 2.6
+	cs.shape = cyl
+	cs.position = Vector3(0.0, 1.3, 0.0)
+	sb.add_child(cs)
+	holder.add_child(sb)
+	return holder
 
 func _spawn_r4_ancient_shrine_terrace() -> void:
 	# Concept C West Bluff Terrace — Ancient Ivy-Draped Highland Ley-Shrine!
@@ -1083,7 +1172,14 @@ func _spawn_r4_story_characters() -> void:
 				"node": sh,
 				"sprite": ssp,
 				"xz": sxz,
+				"flip": bool(sc["flip"]),
 				"inter": sinter,
+				"idle_tex": scout_tex,
+				"walk_up_6f": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-syndicate-scout-up-6f.png"),
+				"retreat_path": [],
+				"retreat_wp": 0,
+				"retreat_phase": 0.0,
+				"retreat_done": false,
 			})
 
 	_sync_r4_story_state()
@@ -1134,12 +1230,22 @@ func _sync_r4_story_state() -> void:
 		var ssp: Sprite3D = sc["sprite"]
 		var sinter: Dictionary = sc["inter"]
 		if hn != null and is_instance_valid(hn):
-			if ambush_active:
+			if ambush_active and not _r4_scout_retreat_active:
 				var sxz: Vector2 = sc["xz"]
 				hn.position = Vector3(sxz.x, _sample_ground_y(sxz.x, sxz.y), sxz.y)
 				if ssp != null and is_instance_valid(ssp):
+					var itex: Texture2D = sc.get("idle_tex", null)
+					if itex != null:
+						ssp.texture = itex
+						ssp.hframes = 1
+						ssp.vframes = 1
+						ssp.frame = 0
+						ssp.pixel_size = 2.28 / maxf(1.0, float(itex.get_height()))
+						ssp.offset = Vector2(-float(itex.get_width()) * 0.5, 0.0)
+					ssp.flip_h = bool(sc.get("flip", false))
 					ssp.modulate = Color(1.0, 0.96, 0.89, 1.0)
-			hn.visible = ambush_active
+			if not _r4_scout_retreat_active:
+				hn.visible = ambush_active
 		if player != null:
 			var has_it: bool = player.interactables.has(sinter)
 			if ambush_active and not has_it:
@@ -1190,7 +1296,7 @@ func _trigger_northern_pass_ambush() -> void:
 				"Syndicate Scout Vane",
 				[
 					"Heh — another Sunmeadow rookie chasing the ranger all the way into the Verdant Highlands? Commander Vex ordered this camp sealed until we finish charting that ancient shrine across the springs.",
-					"Your ranger friend's Wildkin couldn't touch us, and yours won't either. Send out your team — let's finish this!"
+					"Nyx, flank 'em — both of us at once! Let's see how long your Wildkin lasts two-on-one!"
 				],
 				"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
 				[],
@@ -1198,10 +1304,10 @@ func _trigger_northern_pass_ambush() -> void:
 					if player != null and is_instance_valid(player):
 						player.input_locked = false
 					var scout_team := [
-						{"species": "sootpip", "level": 4},
-						{"species": "ringkit", "level": 5},
+						{"species_id": "bramblet", "level": 5, "owner_name": "Scout Vane"},
+						{"species_id": "finspark", "level": 6, "owner_name": "Scout Nyx"},
 					]
-					hud.start_trainer_team_battle("Syndicate Scout Vane", scout_team, 150, func(won: bool):
+					hud.start_double_trainer_battle("Scouts Vane & Nyx", scout_team, 180, func(won: bool):
 						if won:
 							_finish_r4_ambush_victory()
 						else:
@@ -1211,10 +1317,52 @@ func _trigger_northern_pass_ambush() -> void:
 								_r4_mina_agent["dir4"] = "up"
 								_r4_mina_agent["dir8"] = "up"
 								_set_npc_walk_frame(_r4_mina_agent, "up", 1)
-							hud.show_toast("The Syndicate scouts held the East Camp! Heal up your team of Wildkin and head back when ready.")
+							hud.show_toast("Both Syndicate scouts held the East Camp! Train up or catch another Wildkin and try again when ready.")
 					)
 			)
 	)
+
+func _start_r4_scouts_bridge_retreat(on_done: Callable) -> void:
+	_r4_scout_retreat_active = true
+	_r4_scout_retreat_on_done = on_done
+	_r4_scout_retreat_dust_t = 0.0
+	var paths: Array = [
+		# Scout Vane: turns around & runs briskly NW straight across the arched Upper Timber Bridge and out of sight!
+		[
+			Vector2(15.6, -2.0),
+			Vector2(11.7, -5.8),
+			Vector2(8.0, -10.5),
+			Vector2(4.3, -15.2),
+			Vector2(0.8, -22.5),
+			Vector2(-0.2, -28.0),
+		],
+		# Scout Nyx: turns around right beside Vane & sprints across the Upper Timber Bridge right behind him!
+		[
+			Vector2(17.8, -1.6),
+			Vector2(12.4, -5.2),
+			Vector2(8.6, -10.0),
+			Vector2(4.9, -14.8),
+			Vector2(1.6, -22.0),
+			Vector2(0.8, -28.0),
+		],
+	]
+	for i in range(_r4_scouts.size()):
+		var sc: Dictionary = _r4_scouts[i]
+		var ssp: Sprite3D = sc["sprite"]
+		var wtex: Texture2D = sc.get("walk_up_6f", null)
+		if ssp != null and is_instance_valid(ssp) and wtex != null:
+			ssp.texture = wtex
+			ssp.hframes = 6
+			ssp.vframes = 1
+			ssp.frame = (i * 3) % 6
+			ssp.flip_h = false
+			ssp.pixel_size = 2.30 / maxf(1.0, float(wtex.get_height()))
+			ssp.offset = Vector2(-float(wtex.get_width()) / 12.0, 0.0)
+			ssp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+		sc["retreat_path"] = paths[mini(i, paths.size() - 1)]
+		sc["retreat_wp"] = 0
+		sc["retreat_phase"] = float(i) * 2.5
+		sc["retreat_done"] = false
 
 func _finish_r4_ambush_victory() -> void:
 	if player != null and is_instance_valid(player):
@@ -1223,22 +1371,13 @@ func _finish_r4_ambush_victory() -> void:
 	hud.open_dialogue(
 		"Syndicate Scout Vane",
 		[
-			"Tch... this Sunmeadow kid's Wildkin hits way harder than Vex's briefing warned! Grab what you can and pull back across the upper bridge — warn the Deep Highlands watchpost that the Guild found the shrine!"
+			"Tch... this Sunmeadow kid beat BOTH of our Wildkin! Grab the survey charts and pull back across the upper bridge — warn the Deep Highlands watchpost that the Guild found the shrine!"
 		],
 		"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
 		[],
 		func():
-			# Animate both Cloaked Syndicate Scouts sprinting NW toward the Upper Bridge & vanishing north!
-			var rtw := create_tween().set_parallel(true)
-			for sc in _r4_scouts:
-				var hn: Node3D = sc["node"]
-				var ssp: Sprite3D = sc["sprite"]
-				if hn != null and is_instance_valid(hn):
-					rtw.tween_property(hn, "position:x", 8.0, 1.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-					rtw.tween_property(hn, "position:z", -10.5, 1.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-				if ssp != null and is_instance_valid(ssp):
-					rtw.tween_property(ssp, "modulate:a", 0.0, 1.10).set_delay(0.45)
-			rtw.chain().tween_callback(func():
+			# Turn both Syndicate Scouts around and run briskly over the Upper Timber Bridge and out the North Pass!
+			_start_r4_scouts_bridge_retreat(func():
 				GameState.flags["mina_pass_stage"] = 3
 				GameState.add_item("herb_tonic", 2)
 				GameState.add_item("aether_prism", 3)
@@ -1251,7 +1390,7 @@ func _finish_r4_ambush_victory() -> void:
 				hud.open_dialogue(
 					"Ranger Mina",
 					[
-						"You sent both of them running clean across the upper bridge, %s! That was incredible — my Wildkin and I owe you big time!" % GameState.player_name,
+						"You took on both of them at once and sent them running clean across the upper bridge, %s! That was incredible — my Wildkin and I owe you big time!" % GameState.player_name,
 						"Take these 2 Herb Tonics and 3 Bond Crystals from my scout satchel. Look — in their hurry, they left an open Field Ledger right on their research table!",
 						"I'll head back south through the gate to patch up my team and brief Huntsman Dain. Check that Syndicate Field Ledger on the table whenever you're ready — Guildmaster Aldric is going to want every detail!"
 					],
@@ -1261,7 +1400,7 @@ func _finish_r4_ambush_victory() -> void:
 						_r4_ambush_running = false
 						if player != null and is_instance_valid(player):
 							player.input_locked = false
-						hud.show_item_received("herb_tonic", 2, "Syndicate Camp Cleared! Received 2× Herb Tonic, 3× Bond Crystal & +150 Gold!")
+						hud.show_item_received("herb_tonic", 2, "Syndicate Camp Cleared! Received 2× Herb Tonic, 3× Bond Crystal & +180 Gold!")
 						# Ranger Mina walks smoothly back down the trail toward the South Archway Gate!
 						if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
 							_r4_mina_agent["stationary"] = false
@@ -1291,34 +1430,16 @@ func _on_interact_highland_ledger() -> void:
 			"Cloaked Syndicate scouts are guarding this camp right now — better back up Ranger Mina first!"
 		])
 		return
+	var on_ledger_close := Callable()
 	if hs == 0:
-		hud.open_dialogue(
-			"Syndicate Field Ledger",
-			[
-				"An open leather-bound survey ledger lies beside cyan-tinted vials and a brass compass. The latest inked entry is stamped with Commander Vex's ember seal:",
-				"\"Day 4 — Verdant Highlands: The ancient shrine across the steaming turquoise springs is humming at the exact frequency recorded in Sunmeadow Guildhall. Without the missing Resonance Stone, our siphon arrays barely scratch its outer ward.\"",
-				"\"If the village kid still carries that stone north, seal the pass and summon Lieutenant Cael from the Deep Highlands watchpost.\"",
-				"Guildmaster Aldric needs to see these notes right away — head back to the Sunmeadow Guildhall and report what the Syndicate found at the Highland Shrine!"
-			],
-			"",
-			[],
-			func():
-				GameState.flags["highland_shrine_stage"] = 1
-				GameState.save_game()
-				GameState.state_changed.emit()
-				AudioManager.item_received()
-				hud.show_toast("Discovered Syndicate Field Ledger! Return to Guildmaster Aldric in Sunmeadow Guildhall!")
-		)
-	elif hs == 1:
-		hud.open_dialogue("Syndicate Field Ledger", [
-			"The ledger maps the Ancient Shrine across the turquoise springs and names your Mystery Stone as the matching Resonance Key.",
-			"Return to Guildmaster Aldric inside Sunmeadow Guildhall to report what the Syndicate was after!"
-		])
-	else:
-		hud.open_dialogue("Syndicate Field Ledger", [
-			"Vex's scouts fled north in such a hurry they abandoned their survey maps, vials, and field ledger behind.",
-			"Their notes point directly across the upper turquoise bridge toward the Ancient Highland Ley-Shrine."
-		])
+		on_ledger_close = func():
+			GameState.flags["highland_shrine_stage"] = 1
+			GameState.save_game()
+			GameState.state_changed.emit()
+			AudioManager.item_received()
+			hud.show_toast("Discovered Syndicate Field Ledger! Return to Guildmaster Aldric in Sunmeadow Guildhall!")
+	# Open the actual handwritten aged-parchment Field Ledger right in the center of the screen!
+	hud.open_book_reader("syndicate_field_ledger", 0, true, on_ledger_close)
 
 func _on_interact_highland_shrine() -> void:
 	var hs := int(GameState.flags.get("highland_shrine_stage", 0))
@@ -1779,6 +1900,65 @@ func _process(delta: float) -> void:
 	if _r4_shrine_ring != null and is_instance_valid(_r4_shrine_ring) and _r4_shrine_ring.visible:
 		var ps2 := 1.0 + sin(t * 3.6) * 0.08
 		_r4_shrine_ring.scale = Vector3(ps2, 0.16, ps2)
+
+	# Brisk turn-around-and-run retreat for both Cloaked Syndicate Scouts across the Upper Timber Bridge!
+	if _r4_scout_retreat_active:
+		_r4_scout_retreat_dust_t -= delta
+		var emit_dust := (_r4_scout_retreat_dust_t <= 0.0)
+		if emit_dust:
+			_r4_scout_retreat_dust_t = 0.14
+		var all_done := true
+		const RETREAT_SPEED := 6.45
+		for sc in _r4_scouts:
+			if bool(sc.get("retreat_done", false)):
+				continue
+			all_done = false
+			var hn: Node3D = sc["node"]
+			var ssp: Sprite3D = sc["sprite"]
+			var path: Array = sc.get("retreat_path", [])
+			var wp_idx: int = int(sc.get("retreat_wp", 0))
+			if hn == null or not is_instance_valid(hn) or wp_idx >= path.size():
+				sc["retreat_done"] = true
+				continue
+			var cur_xz := Vector2(hn.position.x, hn.position.z)
+			var tgt_xz: Vector2 = path[wp_idx]
+			var diff := tgt_xz - cur_xz
+			var dist := diff.length()
+			var step := RETREAT_SPEED * delta
+			if dist <= step:
+				cur_xz = tgt_xz
+				wp_idx += 1
+				sc["retreat_wp"] = wp_idx
+			else:
+				cur_xz += diff.normalized() * step
+			hn.position = Vector3(cur_xz.x, _sample_walkable_y(cur_xz.x, cur_xz.y), cur_xz.y)
+			var ph: float = float(sc.get("retreat_phase", 0.0)) + delta * 12.0
+			sc["retreat_phase"] = ph
+			if ssp != null and is_instance_valid(ssp):
+				if ssp.hframes == 6:
+					ssp.frame = int(floor(ph)) % 6
+				# Gentle fade ONLY once well across the upper bridge & disappearing up the North Pass!
+				if cur_xz.y < -21.5:
+					var fade_a := clampf(inverse_lerp(-27.8, -21.5, cur_xz.y), 0.0, 1.0)
+					ssp.modulate = Color(1.0, 0.96, 0.89, fade_a)
+			if emit_dust and cur_xz.y > -29.0:
+				_spawn_micro_particle(
+					Vector3(cur_xz.x + randf_range(-0.18, 0.18), hn.position.y + 0.08, cur_xz.y + randf_range(-0.18, 0.18)),
+					Vector3(randf_range(-0.25, 0.25), randf_range(0.35, 0.72), randf_range(-0.25, 0.25)),
+					Color(0.76, 0.68, 0.56, 0.48),
+					randf_range(0.16, 0.28),
+					0.48,
+					-0.15
+				)
+			if wp_idx >= path.size():
+				sc["retreat_done"] = true
+				hn.visible = false
+		if all_done:
+			_r4_scout_retreat_active = false
+			var cb_done := _r4_scout_retreat_on_done
+			_r4_scout_retreat_on_done = Callable()
+			if cb_done.is_valid():
+				cb_done.call()
 
 	# Auto-trigger Part 1 Ambush cleanly as soon as the player walks up to Ranger Mina at the East Syndicate Camp!
 	if _r4_ambush_prox_cd > 0.0:

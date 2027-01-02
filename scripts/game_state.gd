@@ -9149,6 +9149,19 @@ const BOOKS_DB: Dictionary = {
 			"Keep that crystal close, trust your instincts, and grow strong in Sunmeadow first. Learn the ways of the woods, the rivers, and the hearth, and look out for Kael just as he'll look out for you.\n\nIf we haven't made it home by the time you read these words, know that we never stopped loving you — and that wherever our trail took us, we were always proud of the person you'd become.\n\nWith all our love,\nMom & Dad"
 		],
 	},
+	"syndicate_field_ledger": {
+		"id": "syndicate_field_ledger",
+		"title": "Syndicate Field Ledger",
+		"author": "Scout Vane — Syndicate Survey Unit",
+		"category": "Field Journal",
+		"cover_style": "red",
+		"cover_col": Color(0.46, 0.14, 0.12),
+		"pages": [
+			"Day 2 — East Highland Camp\n\nEstablished forward camp overlooking the steaming turquoise springs per Commander Vex's directive. The Sunmeadow Ranger nearly slipped past our perimeter before Nyx and I cornered her Wildkin near the ridge.\n\nEquipment note: Two siphon pylons calibrated. Still unable to pierce the outer ward of the ancient stone shrine across the upper timber bridge.",
+			"Day 4 — Verdant Highlands\n\nThe ancient shrine across the turquoise springs hums at the exact harmonic frequency recorded in Sunmeadow Guildhall. Without the missing Resonance Stone, our siphon arrays barely scratch its ward.\n\nMargin note (Vex's ember seal): 'Confirm if the Sunmeadow youth carries that heirloom crystal north.'",
+			"Standing Orders — Priority Urgent\n\nIf the village youth crosses the northern pass carrying that glowing crystal, intercept immediately, seal the upper bridge approach, and summon Lieutenant Cael from the Deep Highlands watchpost.\n\nDo not let the Guild awaken the Highland Shrine before Commander Vex arrives.\n\n— Stamped: Ember Seal of Commander Vex"
+		],
+	},
 	"book_ember_smith": {
 		"id": "book_ember_smith",
 		"title": "The Ember-Smith of Cinderfall",
