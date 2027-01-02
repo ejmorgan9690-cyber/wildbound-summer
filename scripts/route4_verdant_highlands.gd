@@ -1606,7 +1606,7 @@ func _trigger_mina_post_ambush_talk() -> void:
 			hud.open_dialogue(
 				"Ranger Mina",
 				[
-					"Wait — look! In their hurry to bolt, they left their Field Ledger sitting open right here on the table! Give it a look before you head back — I'll head south and let Huntsman Dain know!"
+					"Wait — look! In their hurry to bolt, they left their Field Ledger sitting open right here on the table! Give it a look before you head back — if there's anything useful in there, Guildmaster Aldric in Sunmeadow is definitely going to want to see it. I'll head south and let Huntsman Dain know!"
 				],
 				"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
 				[],
@@ -1645,7 +1645,17 @@ func _on_interact_highland_ledger() -> void:
 			GameState.save_game()
 			GameState.state_changed.emit()
 			AudioManager.item_received()
-			hud.show_toast("Discovered Syndicate Field Ledger! Return to Guildmaster Aldric in Sunmeadow Guildhall!")
+			hud.open_dialogue(
+				GameState.player_name,
+				[
+					"Commander Vex's scouts were trying to break into that ancient stone shrine across the upper bridge — and they know a crystal matching its resonance is somewhere near Sunmeadow.",
+					"I have to show Guildmaster Aldric this right away. Better head back south to Sunmeadow Guildhall."
+				],
+				"",
+				[],
+				func():
+					hud.show_toast("Quest Updated: Return to Guildmaster Aldric in Sunmeadow Guildhall with the Field Ledger!")
+			)
 	# Open the actual handwritten aged-parchment Field Ledger right in the center of the screen!
 	hud.open_book_reader("syndicate_field_ledger", 0, true, on_ledger_close)
 

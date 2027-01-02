@@ -2168,7 +2168,7 @@ func _on_interact(target: Dictionary) -> void:
 						"Guildmaster Aldric",
 						[
 							"Hold everything — you drove Vex's scouts out of their camp in the Verdant Highlands AND recovered their Field Ledger?! Let me see those notes, %s!" % GameState.player_name,
-							"By Solara... \"the ancient shrine across the steaming turquoise springs is humming at the exact frequency recorded in Sunmeadow Guildhall.\" That explains why Vex tore open a rift right here looking for your Mystery Stone!",
+							"By Solara... \"the ancient shrine across the steaming turquoise springs hums at the exact harmonic frequency recorded near Sunmeadow.\" That explains why Vex's scouts are combing the whole northern road looking for a crystal!",
 							"Old Guild surveyors once triangulated a faint harmonic chime coming from beneath the northern pass, but nobody ever found its source. If your stone is the matching Resonance Key, we can't let Lieutenant Cael and the Syndicate get to that shrine first!",
 							"Head back north through Whispering Timberland into the Verdant Highlands, cross the timber footbridge over the turquoise springs, and hold your Mystery Stone to the Ancient Shrine's pedestal on the western bluff!",
 						],
