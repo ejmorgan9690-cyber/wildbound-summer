@@ -30,6 +30,7 @@ var _hovering_map: bool = false
 var _last_flag_xz: Vector2 = Vector2.ZERO
 var _has_flag: bool = false
 var _poi_icons: Array[Dictionary] = []
+static var _res_icon_cache: Dictionary = {} # res_path -> ImageTexture (48x48 crisp hand-drawn mini-sprite with dark rim)
 
 var _map_tex: ImageTexture = null
 var _map_rect: TextureRect = null
@@ -1105,208 +1106,107 @@ func _draw_poi_icon(c: Control, pos: Vector2, icon_kind: String) -> void:
 			])
 			c.draw_colored_polygon(dm_in, Color(0.88, 0.98, 1.0, 1.0))
 
-func _draw_minimap_tree_emblem(c: Control, pos: Vector2, species_id: String, is_felled: bool) -> void:
-	# Crisp miniature tree silhouette (evergreen conifer for Pines/Cedars, leafy crown for Birch/Oak/Willow/Yew, tiny stump if felled!)
-	var out_c := Color(0.07, 0.12, 0.06, 0.94)
-	if is_felled:
-		# Tiny dark-outlined felled tree stump with pale wood top ring
-		c.draw_rect(Rect2(pos + Vector2(-2.6, -1.0), Vector2(5.2, 3.6)), Color(0.20, 0.12, 0.06, 0.90))
-		c.draw_rect(Rect2(pos + Vector2(-1.9, -0.3), Vector2(3.8, 2.2)), Color(0.56, 0.38, 0.22, 0.92))
-		c.draw_rect(Rect2(pos + Vector2(-1.6, -0.8), Vector2(3.2, 1.2)), Color(0.86, 0.74, 0.52, 0.95))
-		return
-
-	var trunk_c := Color(0.48, 0.30, 0.16, 1.0)
-	var leaf_c := Color(0.22, 0.58, 0.22, 1.0)
-	var hi_c := Color(0.48, 0.84, 0.34, 1.0)
-	var is_conifer := false
-	match species_id:
-		"meadow_birch":
-			trunk_c = Color(0.90, 0.87, 0.80, 1.0)
-			leaf_c = Color(0.32, 0.68, 0.24, 1.0)
-			hi_c = Color(0.62, 0.90, 0.38, 1.0)
-		"sunmeadow_oak":
-			trunk_c = Color(0.46, 0.28, 0.15, 1.0)
-			leaf_c = Color(0.18, 0.52, 0.20, 1.0)
-			hi_c = Color(0.42, 0.76, 0.30, 1.0)
-		"highland_pine":
-			is_conifer = true
-			leaf_c = Color(0.12, 0.44, 0.24, 1.0)
-			hi_c = Color(0.28, 0.66, 0.38, 1.0)
-		"silver_willow":
-			trunk_c = Color(0.52, 0.48, 0.40, 1.0)
-			leaf_c = Color(0.40, 0.66, 0.44, 1.0)
-			hi_c = Color(0.68, 0.88, 0.68, 1.0)
-		"ironbark_cedar":
-			is_conifer = true
-			trunk_c = Color(0.48, 0.22, 0.14, 1.0)
-			leaf_c = Color(0.16, 0.46, 0.24, 1.0)
-			hi_c = Color(0.38, 0.68, 0.34, 1.0)
-		"golden_yew":
-			trunk_c = Color(0.52, 0.34, 0.16, 1.0)
-			leaf_c = Color(0.84, 0.66, 0.18, 1.0)
-			hi_c = Color(1.0, 0.88, 0.42, 1.0)
-		"ancient_aetherwood":
-			trunk_c = Color(0.36, 0.44, 0.52, 1.0)
-			leaf_c = Color(0.24, 0.76, 0.78, 1.0)
-			hi_c = Color(0.64, 0.98, 1.0, 1.0)
-
-	# Trunk with dark border
-	c.draw_rect(Rect2(pos + Vector2(-1.6, 0.6), Vector2(3.2, 4.2)), out_c)
-	c.draw_rect(Rect2(pos + Vector2(-0.9, 1.0), Vector2(1.8, 3.2)), trunk_c)
-
-	if is_conifer:
-		# Two-tiered evergreen pine silhouette
-		var bot_o := PackedVector2Array([pos + Vector2(0.0, -3.8), pos + Vector2(4.6, 2.2), pos + Vector2(-4.6, 2.2)])
-		var top_o := PackedVector2Array([pos + Vector2(0.0, -6.4), pos + Vector2(3.6, -1.2), pos + Vector2(-3.6, -1.2)])
-		c.draw_colored_polygon(bot_o, out_c)
-		c.draw_colored_polygon(top_o, out_c)
-		var bot_i := PackedVector2Array([pos + Vector2(0.0, -3.0), pos + Vector2(3.5, 1.4), pos + Vector2(-3.5, 1.4)])
-		var top_i := PackedVector2Array([pos + Vector2(0.0, -5.4), pos + Vector2(2.6, -1.8), pos + Vector2(-2.6, -1.8)])
-		c.draw_colored_polygon(bot_i, leaf_c)
-		c.draw_colored_polygon(top_i, hi_c)
+func _get_resource_minimap_icon(res_path: String) -> Texture2D:
+	if res_path.is_empty():
+		return null
+	if _res_icon_cache.has(res_path):
+		return _res_icon_cache[res_path]
+	var abs_p := ProjectSettings.globalize_path(res_path)
+	var src: Image = null
+	if FileAccess.file_exists(abs_p):
+		src = Image.load_from_file(abs_p)
 	else:
-		# Rounded 3-lobe broadleaf canopy
-		c.draw_circle(pos + Vector2(0.0, -2.5), 3.7, out_c)
-		c.draw_circle(pos + Vector2(-2.3, -0.6), 2.7, out_c)
-		c.draw_circle(pos + Vector2(2.3, -0.6), 2.7, out_c)
-		c.draw_circle(pos + Vector2(-2.1, -0.6), 1.9, leaf_c)
-		c.draw_circle(pos + Vector2(2.1, -0.6), 1.9, leaf_c)
-		c.draw_circle(pos + Vector2(0.0, -2.4), 2.8, leaf_c)
-		c.draw_circle(pos + Vector2(-0.7, -3.2), 1.5, hi_c)
+		var rtex := load(res_path) as Texture2D
+		if rtex != null:
+			src = rtex.get_image()
+	if src == null:
+		_res_icon_cache[res_path] = null
+		return null
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var sw := src.get_width()
+	var sh := src.get_height()
+	# Tight-crop transparent margins using fast stride-2 scan so every miniature fills the icon cleanly!
+	var min_x := sw; var max_x := 0; var min_y := sh; var max_y := 0
+	for y in range(0, sh, 2):
+		for x in range(0, sw, 2):
+			if src.get_pixel(x, y).a > 0.20:
+				if x < min_x: min_x = x
+				if x > max_x: max_x = x
+				if y < min_y: min_y = y
+				if y > max_y: max_y = y
+	if max_x <= min_x or max_y <= min_y:
+		_res_icon_cache[res_path] = null
+		return null
+	min_x = maxi(0, min_x - 2); min_y = maxi(0, min_y - 2)
+	max_x = mini(sw - 1, max_x + 2); max_y = mini(sh - 1, max_y + 2)
+	var crop := src.get_region(Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1))
+	var cw := crop.get_width()
+	var ch := crop.get_height()
+	var max_inner := 40.0
+	var sc := minf(max_inner / float(cw), max_inner / float(ch))
+	var tw := maxi(4, int(round(float(cw) * sc)))
+	var th := maxi(4, int(round(float(ch) * sc)))
+	crop.resize(tw, th, Image.INTERPOLATE_LANCZOS)
+
+	# Composite onto 48x48 with a delicate 1px dark storybook ink rim so every miniature pops cleanly without heavy borders!
+	var out := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	var ox := (48 - tw) / 2
+	var oy := 44 - th
+	for py in range(48):
+		for px in range(48):
+			var lx := px - ox
+			var ly := py - oy
+			var max_a := 0.0
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var sx := lx + dx
+					var sy := ly + dy
+					if sx >= 0 and sx < tw and sy >= 0 and sy < th:
+						var a := crop.get_pixel(sx, sy).a
+						if a > max_a:
+							max_a = a
+			if max_a > 0.25:
+				out.set_pixel(px, py, Color(0.05, 0.07, 0.04, clampf(max_a * 0.72, 0.0, 0.72)))
+	out.blend_rect(crop, Rect2i(0, 0, tw, th), Vector2i(ox, oy))
+	var tex := ImageTexture.create_from_image(out)
+	_res_icon_cache[res_path] = tex
+	return tex
+
+func _draw_minimap_tree_emblem(c: Control, pos: Vector2, species_id: String, is_felled: bool) -> void:
+	# Authentic hand-drawn miniature tree sprite directly from the species' painted 2.5D artwork!
+	if is_felled:
+		var stump_tex := _get_resource_minimap_icon("res://assets/sprites/prop-wild-stump.png")
+		if stump_tex != null:
+			var sz_s := 12.0
+			c.draw_texture_rect(stump_tex, Rect2(pos + Vector2(-sz_s * 0.5, -sz_s * 0.72), Vector2(sz_s, sz_s)), false, Color(1.0, 1.0, 1.0, 0.85))
+		return
+	var def: Dictionary = GameState.TIMBER_TREE_DB.get(species_id, {})
+	var sp_path := str(def.get("sprite", "res://assets/sprites/prop-tree-birch-25d.png"))
+	var tex := _get_resource_minimap_icon(sp_path)
+	if tex != null:
+		var sz := 22.0 if species_id in ["sunmeadow_oak", "highland_pine", "golden_yew", "ancient_aetherwood"] else 19.5
+		c.draw_texture_rect(tex, Rect2(pos + Vector2(-sz * 0.5, -sz * 0.78), Vector2(sz, sz)), false)
 
 func _draw_minimap_harvest_emblem(c: Control, pos: Vector2, species_id: String, is_depleted: bool) -> void:
-	# Species-matched crisp harvestable emblem (Fruit Tree, Mushroom, Berry Bush, Mint Herb, Lavender, Aetherbloom, Fallen Log!)
+	# Authentic hand-drawn miniature harvestable sprite (Fruit Trees, Mushrooms, Berry Bushes, Herbs, Hollow Logs!)
 	if is_depleted:
-		c.draw_circle(pos, 2.2, Color(0.14, 0.22, 0.12, 0.45))
-		c.draw_circle(pos, 1.3, Color(0.56, 0.62, 0.46, 0.50))
+		c.draw_circle(pos, 2.0, Color(0.14, 0.22, 0.12, 0.42))
 		return
-
-	var out_c := Color(0.08, 0.10, 0.06, 0.96)
-	match species_id:
-		"sunapple_tree", "blossom_peach_tree":
-			var is_peach := (species_id == "blossom_peach_tree")
-			var crown_c := Color(0.94, 0.56, 0.68, 1.0) if is_peach else Color(0.24, 0.62, 0.22, 1.0)
-			var fruit_c := Color(1.0, 0.78, 0.36, 1.0) if is_peach else Color(0.98, 0.20, 0.18, 1.0)
-			# Trunk + lush fruit-bearing canopy
-			c.draw_rect(Rect2(pos + Vector2(-1.7, 0.8), Vector2(3.4, 4.2)), out_c)
-			c.draw_rect(Rect2(pos + Vector2(-1.0, 1.2), Vector2(2.0, 3.2)), Color(0.52, 0.32, 0.16, 1.0))
-			c.draw_circle(pos + Vector2(0.0, -2.5), 4.1, out_c)
-			c.draw_circle(pos + Vector2(-2.4, -0.6), 2.9, out_c)
-			c.draw_circle(pos + Vector2(2.4, -0.6), 2.9, out_c)
-			c.draw_circle(pos + Vector2(-2.2, -0.6), 2.1, crown_c)
-			c.draw_circle(pos + Vector2(2.2, -0.6), 2.1, crown_c)
-			c.draw_circle(pos + Vector2(0.0, -2.4), 3.2, crown_c)
-			# 3 bright unmistakable fruit dots!
-			for f_off: Vector2 in [Vector2(-1.8, -1.6), Vector2(1.7, -1.1), Vector2(0.0, -3.5)]:
-				c.draw_circle(pos + f_off, 1.25, out_c)
-				c.draw_circle(pos + f_off, 0.90, fruit_c)
-		"meadow_mushroom", "glowcap_mushroom":
-			var is_glow := (species_id == "glowcap_mushroom")
-			var cap_c := Color(0.28, 0.82, 1.0, 1.0) if is_glow else Color(0.94, 0.32, 0.18, 1.0)
-			var spot_c := Color(0.86, 0.98, 1.0, 1.0) if is_glow else Color(1.0, 0.94, 0.72, 1.0)
-			# Pale mushroom stem
-			c.draw_rect(Rect2(pos + Vector2(-2.0, -0.2), Vector2(4.0, 4.4)), out_c)
-			c.draw_rect(Rect2(pos + Vector2(-1.2, 0.2), Vector2(2.4, 3.2)), Color(0.94, 0.88, 0.74, 1.0))
-			# Domed mushroom cap
-			var cap_o := PackedVector2Array([
-				pos + Vector2(-4.8, 0.8), pos + Vector2(-4.2, -2.4), pos + Vector2(-1.8, -4.4),
-				pos + Vector2(1.8, -4.4), pos + Vector2(4.2, -2.4), pos + Vector2(4.8, 0.8),
-			])
-			var cap_i := PackedVector2Array([
-				pos + Vector2(-3.8, 0.1), pos + Vector2(-3.3, -2.0), pos + Vector2(-1.4, -3.5),
-				pos + Vector2(1.4, -3.5), pos + Vector2(3.3, -2.0), pos + Vector2(3.8, 0.1),
-			])
-			c.draw_colored_polygon(cap_o, out_c)
-			c.draw_colored_polygon(cap_i, cap_c)
-			c.draw_circle(pos + Vector2(-1.4, -1.7), 0.85, spot_c)
-			c.draw_circle(pos + Vector2(1.5, -2.1), 0.75, spot_c)
-		"wild_berry_bush", "starberry_briar":
-			var is_star := (species_id == "starberry_briar")
-			var berry_c := Color(1.0, 0.88, 0.24, 1.0) if is_star else Color(0.96, 0.18, 0.26, 1.0)
-			# Compact leafy bush silhouette
-			c.draw_circle(pos + Vector2(-2.2, 0.6), 3.0, out_c)
-			c.draw_circle(pos + Vector2(2.2, 0.6), 3.0, out_c)
-			c.draw_circle(pos + Vector2(0.0, -1.4), 3.3, out_c)
-			c.draw_circle(pos + Vector2(-2.0, 0.6), 2.2, Color(0.18, 0.56, 0.22, 1.0))
-			c.draw_circle(pos + Vector2(2.0, 0.6), 2.2, Color(0.18, 0.56, 0.22, 1.0))
-			c.draw_circle(pos + Vector2(0.0, -1.3), 2.5, Color(0.28, 0.72, 0.28, 1.0))
-			# 3 bright cluster berries!
-			for b_off: Vector2 in [Vector2(-1.7, 0.2), Vector2(1.7, 0.3), Vector2(0.0, -1.8)]:
-				c.draw_circle(pos + b_off, 1.3, out_c)
-				c.draw_circle(pos + b_off, 0.95, berry_c)
-		"golden_lavender":
-			# Tall violet-lavender flower spike with tiny green leaf base
-			c.draw_line(pos + Vector2(0.0, 4.0), pos + Vector2(0.0, -4.4), out_c, 3.6, true)
-			c.draw_circle(pos + Vector2(-2.2, 2.2), 1.8, out_c)
-			c.draw_circle(pos + Vector2(2.2, 2.2), 1.8, out_c)
-			c.draw_circle(pos + Vector2(-2.0, 2.2), 1.1, Color(0.28, 0.70, 0.28, 1.0))
-			c.draw_circle(pos + Vector2(2.0, 2.2), 1.1, Color(0.28, 0.70, 0.28, 1.0))
-			for ly: float in [-3.4, -1.6, 0.2]:
-				c.draw_circle(pos + Vector2(0.0, ly), 2.0, out_c)
-				c.draw_circle(pos + Vector2(0.0, ly), 1.35, Color(0.72, 0.52, 1.0, 1.0))
-			c.draw_circle(pos + Vector2(0.0, -3.5), 0.7, Color(1.0, 0.90, 0.44, 1.0))
-		"ancient_aetherbloom":
-			# Glowing 4-petal turquoise star flower
-			for ang_i in range(4):
-				var a := float(ang_i) * (PI * 0.5)
-				var pv := Vector2(cos(a), sin(a)) * 2.6
-				c.draw_circle(pos + pv, 2.1, out_c)
-				c.draw_circle(pos + pv, 1.4, Color(0.36, 0.96, 1.0, 1.0))
-			c.draw_circle(pos, 1.5, Color(1.0, 0.90, 0.36, 1.0))
-		"fallen_hollow_log":
-			# Horizontal dark-outlined mossy wooden log with hollow end
-			c.draw_rect(Rect2(pos + Vector2(-4.8, -2.2), Vector2(9.6, 4.4)), out_c)
-			c.draw_rect(Rect2(pos + Vector2(-4.0, -1.4), Vector2(8.0, 2.8)), Color(0.56, 0.36, 0.20, 1.0))
-			c.draw_circle(pos + Vector2(3.6, 0.0), 1.8, Color(0.20, 0.12, 0.06, 1.0))
-			c.draw_circle(pos + Vector2(-1.4, -1.5), 1.3, Color(0.36, 0.74, 0.28, 1.0))
-		_:
-			# Silvermint & wild herbs: crisp twin mint-leaf sprig!
-			var l_out := PackedVector2Array([
-				pos + Vector2(0.0, 3.6), pos + Vector2(-4.8, -0.6), pos + Vector2(-3.4, -4.0), pos + Vector2(-0.2, -0.6),
-			])
-			var r_out := PackedVector2Array([
-				pos + Vector2(0.0, 3.6), pos + Vector2(0.2, -0.6), pos + Vector2(3.4, -4.0), pos + Vector2(4.8, -0.6),
-			])
-			c.draw_colored_polygon(l_out, out_c)
-			c.draw_colored_polygon(r_out, out_c)
-			var l_in := PackedVector2Array([
-				pos + Vector2(-0.4, 2.2), pos + Vector2(-3.7, -0.7), pos + Vector2(-2.7, -2.9), pos + Vector2(-0.5, -0.3),
-			])
-			var r_in := PackedVector2Array([
-				pos + Vector2(0.4, 2.2), pos + Vector2(0.5, -0.3), pos + Vector2(2.7, -2.9), pos + Vector2(3.7, -0.7),
-			])
-			c.draw_colored_polygon(l_in, Color(0.44, 0.92, 0.68, 1.0))
-			c.draw_colored_polygon(r_in, Color(0.58, 0.96, 0.78, 1.0))
+	var def: Dictionary = GameState.HARVEST_NODE_DB.get(species_id, {})
+	var sp_path := str(def.get("sprite", ""))
+	var tex := _get_resource_minimap_icon(sp_path)
+	if tex != null:
+		var is_t := bool(def.get("is_tree", false))
+		var sz := 22.0 if is_t else 16.0
+		c.draw_texture_rect(tex, Rect2(pos + Vector2(-sz * 0.5, -sz * (0.78 if is_t else 0.70)), Vector2(sz, sz)), false)
 
 func _draw_minimap_ore_emblem(c: Control, pos: Vector2, species_id: String) -> void:
-	# Crisp rocky ore boulder studded with species-colored metallic mineral veins!
-	var out_c := Color(0.10, 0.12, 0.16, 0.96)
-	var rock_c := Color(0.44, 0.48, 0.54, 1.0)
-	var ore_c := Color(0.90, 0.52, 0.24, 1.0)
-	if "tin" in species_id:
-		ore_c = Color(0.80, 0.86, 0.92, 1.0)
-	elif "iron" in species_id:
-		ore_c = Color(0.68, 0.54, 0.44, 1.0)
-	elif "silver" in species_id:
-		ore_c = Color(0.92, 0.96, 1.0, 1.0)
-	elif "gold" in species_id:
-		ore_c = Color(1.0, 0.84, 0.24, 1.0)
-	elif "mythril" in species_id or "aether" in species_id or "cobalt" in species_id:
-		ore_c = Color(0.36, 0.88, 1.0, 1.0)
-	elif "solara" in species_id or "sun" in species_id:
-		ore_c = Color(1.0, 0.68, 0.18, 1.0)
-
-	var rk_o := PackedVector2Array([
-		pos + Vector2(-4.8, 2.8), pos + Vector2(-4.0, -2.0), pos + Vector2(-0.6, -4.4),
-		pos + Vector2(3.6, -2.6), pos + Vector2(4.8, 2.8),
-	])
-	var rk_i := PackedVector2Array([
-		pos + Vector2(-3.7, 2.0), pos + Vector2(-3.0, -1.5), pos + Vector2(-0.4, -3.3),
-		pos + Vector2(2.7, -1.9), pos + Vector2(3.7, 2.0),
-	])
-	c.draw_colored_polygon(rk_o, out_c)
-	c.draw_colored_polygon(rk_i, rock_c)
-	# Bright mineral ore glints!
-	c.draw_circle(pos + Vector2(-1.3, -1.0), 1.35, ore_c)
-	c.draw_circle(pos + Vector2(1.7, 0.4), 1.25, ore_c)
-	c.draw_circle(pos + Vector2(0.4, -2.0), 0.9, ore_c.lightened(0.28))
+	# Authentic hand-drawn miniature ore boulder sprite directly from MINING_ORE_DB!
+	var def: Dictionary = GameState.MINING_ORE_DB.get(species_id, {})
+	var sp_path := str(def.get("sprite", "res://assets/sprites/prop-ore-copper_vein.png"))
+	var tex := _get_resource_minimap_icon(sp_path)
+	if tex != null:
+		var sz := 16.0
+		c.draw_texture_rect(tex, Rect2(pos + Vector2(-sz * 0.5, -sz * 0.68), Vector2(sz, sz)), false)
