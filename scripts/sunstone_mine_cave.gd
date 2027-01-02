@@ -18,6 +18,7 @@ const CAVE_SPLAT_PATH := "res://assets/textures/sunstone_mine_cave_splat.png"
 const CAVE_EXIT_XZ := Vector2(0.0, 27.6)
 
 var _cave_torch_lights: Array[Dictionary] = []
+var _cave_hanging_lanterns: Array[Dictionary] = []
 var _torrik_node: Node3D = null
 var _torrik_sprite: Sprite3D = null
 var _torrik_mat: ShaderMaterial = null
@@ -235,73 +236,92 @@ func _cave_grid_normal(heights: PackedFloat32Array, subdiv: int, ix: int, iz: in
 	return Vector3(-(hr - hl) / maxf(0.01, float(xp - xm) * s), 1.0, -(hu - hd) / maxf(0.01, float(zp - zm) * s)).normalized()
 
 func _build_mine_timber_arch(parent: Node3D, arch_name: String, center_xz: Vector2, rot_deg: float, width: float, height: float, with_lantern: bool = true) -> void:
-	# Authentic 3D Underground Mine Timber Shoring Arch (thick beams, diagonal knee-braces, hanging brass lantern!)
+	# Authentic Hand-Painted Storybook Mine Timber Shoring Arch + Swaying Hand-Painted Brass Hanging Miner's Lantern!
 	var arch := Node3D.new()
 	arch.name = arch_name
 	arch.position = Vector3(center_xz.x, 0.0, center_xz.y)
 	arch.rotation_degrees = Vector3(0.0, rot_deg, 0.0)
 	parent.add_child(arch)
 
-	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
-	wood_mat.albedo_color = Color(0.54, 0.38, 0.25)
-	wood_mat.roughness = 0.90
-	wood_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var arch_tex := GameState.load_crisp_tex("res://assets/sprites/prop-mine-timber-arch.png")
+	if arch_tex != null:
+		var asp := Sprite3D.new()
+		asp.name = "TimberArchSprite"
+		asp.texture = arch_tex
+		asp.centered = false
+		# Span full tunnel width cleanly so both iron-shod timber posts anchor squarely into the cavern rock walls!
+		var world_w := width + 1.15
+		asp.pixel_size = world_w / maxf(1.0, float(arch_tex.get_width()))
+		asp.offset = Vector2(-float(arch_tex.get_width()) * 0.5, 0.0)
+		asp.position = Vector3(0.0, -0.06, 0.0)
+		asp.rotation_degrees = Vector3(-16.0, 0.0, 0.0)
+		asp.shaded = true
+		asp.double_sided = true
+		asp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		asp.alpha_scissor_threshold = 0.36
+		asp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		asp.modulate = Color(1.0, 0.94, 0.86, 1.0)
+		asp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		arch.add_child(asp)
 
-	var half_w := width * 0.5
-	# Left & Right Heavy Vertical Mine Support Posts
-	for side_s: float in [-1.0, 1.0]:
-		var post := MeshInstance3D.new()
-		var pm := BoxMesh.new(); pm.size = Vector3(0.46, height + 0.4, 0.46)
-		post.mesh = pm; post.material_override = wood_mat
-		post.position = Vector3(side_s * half_w, height * 0.5, 0.0)
-		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		arch.add_child(post)
-
-		# Angled timber knee-brace supporting overhead cap beam
-		var brace := MeshInstance3D.new()
-		var bm := BoxMesh.new(); bm.size = Vector3(1.45, 0.28, 0.30)
-		brace.mesh = bm; brace.material_override = wood_mat
-		brace.position = Vector3(side_s * (half_w - 0.55), height - 0.58, 0.0)
-		brace.rotation.z = side_s * deg_to_rad(44.0)
-		brace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		arch.add_child(brace)
-
-	# Heavy Overhead Timber Cap Beam
-	var cap := MeshInstance3D.new()
-	var cm := BoxMesh.new(); cm.size = Vector3(width + 1.15, 0.46, 0.54)
-	cap.mesh = cm; cap.material_override = wood_mat
-	cap.position = Vector3(0.0, height, 0.0)
-	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	arch.add_child(cap)
-
-	# Optional Hanging Brass Miner's Lantern dangling from the overhead beam!
+	# Optional Hand-Painted Brass & Wrought-Iron Hanging Miner's Oil Lantern swaying softly from the overhead beam!
 	if with_lantern:
-		var chain := MeshInstance3D.new()
-		var chm := CylinderMesh.new(); chm.top_radius = 0.03; chm.bottom_radius = 0.03; chm.height = 0.55
-		chain.mesh = chm
-		var iron_mat := StandardMaterial3D.new(); iron_mat.albedo_color = Color(0.24, 0.22, 0.20); iron_mat.metallic = 0.6; iron_mat.roughness = 0.5
-		chain.material_override = iron_mat
-		chain.position = Vector3(0.0, height - 0.45, 0.0)
-		arch.add_child(chain)
+		var arch_h_eff := (width + 1.15) * (525.0 / 1024.0)
+		# Beam underside sits at ~82% of the arch sprite height along its -16 deg tilt
+		var beam_s := arch_h_eff * 0.82
+		var pivot_y := -0.06 + beam_s * cos(deg_to_rad(16.0))
+		var pivot_z := -beam_s * sin(deg_to_rad(16.0)) + 0.14
 
-		var glass := MeshInstance3D.new()
-		var gm := CylinderMesh.new(); gm.top_radius = 0.14; gm.bottom_radius = 0.16; gm.height = 0.34; gm.radial_segments = 8
-		glass.mesh = gm
-		var gmat := StandardMaterial3D.new()
-		gmat.albedo_color = Color(1.0, 0.84, 0.42)
-		gmat.emission_enabled = true; gmat.emission = Color(1.0, 0.72, 0.24); gmat.emission_energy_multiplier = 3.2
-		glass.material_override = gmat
-		glass.position = Vector3(0.0, height - 0.82, 0.0)
-		arch.add_child(glass)
+		var lan_pivot := Node3D.new()
+		lan_pivot.name = "HangingLanternPivot"
+		lan_pivot.position = Vector3(0.0, pivot_y, pivot_z)
+		arch.add_child(lan_pivot)
+
+		var ltex := GameState.load_crisp_tex("res://assets/sprites/prop-mine-hanging-lantern.png")
+		if ltex != null:
+			var lsp := Sprite3D.new()
+			lsp.name = "HangingLanternSprite"
+			lsp.texture = ltex
+			lsp.centered = false
+			var lan_h := 1.18
+			lsp.pixel_size = lan_h / maxf(1.0, float(ltex.get_height()))
+			# Anchor top ceiling hook directly at pivot (0, 0) so it swings naturally like a real pendulum!
+			lsp.offset = Vector2(-float(ltex.get_width()) * 0.5, -float(ltex.get_height()))
+			lsp.rotation_degrees = Vector3(-16.0, 0.0, 0.0)
+			lsp.shaded = false
+			lsp.double_sided = true
+			lsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			lsp.alpha_scissor_threshold = 0.34
+			lsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			lsp.modulate = Color(1.06, 1.00, 0.90, 1.0)
+			lsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			lan_pivot.add_child(lsp)
+
+		# Soft warm golden glass halo glowing gently around the brass lantern chamber
+		var halo := MeshInstance3D.new()
+		var hq := QuadMesh.new(); hq.size = Vector2(1.05, 1.05)
+		halo.mesh = hq
+		var hmat := StandardMaterial3D.new()
+		hmat.albedo_texture = StorybookFireScript._get_soft_glow_tex()
+		hmat.albedo_color = Color(1.0, 0.78, 0.30, 0.42)
+		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		hmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		halo.material_override = hmat
+		halo.position = Vector3(0.0, -0.82, 0.06)
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lan_pivot.add_child(halo)
 
 		var lt := OmniLight3D.new()
 		lt.light_color = Color(1.0, 0.74, 0.34)
-		lt.light_energy = 2.45
-		lt.omni_range = 14.5
-		lt.position = Vector3(0.0, height - 0.85, 0.0)
-		arch.add_child(lt)
-		_cave_torch_lights.append({"light": lt, "base": 2.45, "phase": center_xz.x * 0.3 + center_xz.y * 0.2})
+		lt.light_energy = 2.65
+		lt.omni_range = 15.0
+		lt.position = Vector3(0.0, -0.82, 0.16)
+		lan_pivot.add_child(lt)
+		_cave_torch_lights.append({"light": lt, "base": 2.65, "phase": center_xz.x * 0.3 + center_xz.y * 0.2})
+		_cave_hanging_lanterns.append({"pivot": lan_pivot, "halo": halo, "hmat": hmat, "phase": center_xz.y * 0.37})
 
 func _build_cave_torch(parent: Node3D, torch_name: String, pos_xz: Vector2, phase: float) -> void:
 	# Authentic Hand-Painted Storybook Wrought-Iron & Timber Brazier Torch Stand + Live StorybookFire "torch" Flames!
@@ -793,6 +813,16 @@ func _process(delta: float) -> void:
 			var ph: float = float(entry["phase"])
 			var base_e: float = float(entry["base"])
 			lt.light_energy = base_e + sin(t * 7.2 + ph) * 0.22 + cos(t * 13.4 + ph * 1.7) * 0.11
+
+	# Gentle natural draft sway on hanging brass mine lanterns
+	for le in _cave_hanging_lanterns:
+		var pv: Node3D = le.get("pivot", null)
+		if pv != null and is_instance_valid(pv):
+			var ph: float = float(le["phase"])
+			pv.rotation_degrees.z = sin(t * 1.65 + ph) * 2.2
+			var hmat: StandardMaterial3D = le.get("hmat", null)
+			if hmat != null:
+				hmat.albedo_color.a = 0.36 + 0.10 * sin(t * 6.5 + ph)
 
 	# Living 4-phase routine for Old Grizzled Miner Torrik: Mine -> Stand & Rest -> Stroll Around Chamber -> Return & Mine!
 	_update_torrik_living_routine(delta, t)

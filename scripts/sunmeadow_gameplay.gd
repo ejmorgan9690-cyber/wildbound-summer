@@ -9534,7 +9534,12 @@ func _spawn_rare_world_book() -> void:
 		Vector2(12.0, 23.0), Vector2(23.5, 22.0), Vector2(3.5, 27.5),
 		Vector2(-24.0, 3.0), Vector2(24.5, 1.5),
 	]
-	if GameState.current_zone_id != "sunmeadow":
+	if _is_underground_zone():
+		spots = [
+			Vector2(-4.5, 13.5), Vector2(4.5, 13.2), Vector2(-19.5, 1.5),
+			Vector2(19.5, 0.5), Vector2(-3.5, -21.5), Vector2(3.5, -21.5),
+		]
+	elif GameState.current_zone_id != "sunmeadow":
 		spots = [
 			Vector2(-24.0, -18.0), Vector2(26.0, 14.0), Vector2(-18.0, 22.0),
 			Vector2(18.0, -24.0), Vector2(-28.0, 4.0), Vector2(24.0, -4.0),
@@ -10342,6 +10347,21 @@ func _register_mining_spot(parent: Node, spot_id: String, pos_xz: Vector2, weigh
 	glow_l.shadow_enabled = false
 	glow_l.visible = false
 	holder.add_child(glow_l)
+
+	# Solid physical boulder collider on Layer 2 ONLY (blocks player walking through ore rocks just like trees,
+	# while NEVER hijacking Layer-1 ground clicks, and stays solid even when depleted since the stone rock stays put!)
+	var ore_sb := StaticBody3D.new()
+	ore_sb.name = "OreBoulderCollider"
+	ore_sb.collision_layer = 2
+	ore_sb.collision_mask = 0
+	var ore_cs := CollisionShape3D.new()
+	var ore_cyl := CylinderShape3D.new()
+	ore_cyl.radius = 0.56
+	ore_cyl.height = 1.65
+	ore_cs.shape = ore_cyl
+	ore_cs.position = Vector3(0.0, 0.82, 0.0)
+	ore_sb.add_child(ore_cs)
+	holder.add_child(ore_sb)
 
 	var inter_dict: Dictionary = {
 		"kind": "mining_vein",
