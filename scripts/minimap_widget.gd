@@ -203,6 +203,7 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 	var pier_half_len: float = float(map_cfg.get("pier_half_len", 0.0))
 	var pier_half_w: float = float(map_cfg.get("pier_half_w", 0.0))
 	var is_forest := bool(map_cfg.get("is_forest", false))
+	var is_cave := bool(map_cfg.get("is_cave", false))
 
 	var grass_zones: Array = []
 	if _player != null and _player.get("tall_grass_zones") != null:
@@ -256,6 +257,22 @@ func bake_world_map(village_root: Node3D, pathfinder: RefCounted, map_cfg: Dicti
 
 			# Active zone pixel (or frontier woodland beyond borders with no built neighbor yet)
 			var edge_d := maxf(absf(wx - center_x) / maxf(1.0, orig_half_w - 2.0), absf(wz - center_z) / maxf(1.0, orig_half_h - 2.0))
+			if is_cave:
+				# Underground Mine Cavern Cartography: dark slate cavern rock walls + warm lit mine chambers & rails!
+				col = Color(0.11 + grain * 0.4, 0.09 + grain * 0.35, 0.10 + grain * 0.4, 1.0)
+				if splat_img != null:
+					var csx := clampi(int((wx - orig_min.x) / orig_size.x * float(sw)), 0, sw - 1)
+					var csy := clampi(int((wz - orig_min.y) / orig_size.y * float(sh)), 0, sh - 1)
+					var cspx := splat_img.get_pixel(csx, csy)
+					# R = Cavern floor walkable chamber, G = Main mine rail shaft, B = Daylight entrance
+					if cspx.r > 0.06:
+						col = col.lerp(Color(0.36 + grain * 0.4, 0.29 + grain * 0.35, 0.24 + grain * 0.3, 1.0), clampf(cspx.r * 1.15, 0.0, 1.0))
+					if cspx.g > 0.08:
+						col = col.lerp(Color(0.54, 0.43, 0.32, 1.0), clampf(cspx.g * 1.1, 0.0, 1.0))
+					if cspx.b > 0.08:
+						col = col.lerp(Color(0.84, 0.72, 0.44, 1.0), clampf(cspx.b, 0.0, 1.0))
+				img.set_pixel(px, py, col)
+				continue
 			col = Color(0.32 + grain, 0.53 + grain * 1.1, 0.23 + grain * 0.5, 1.0) if is_forest else Color(0.36 + grain, 0.57 + grain * 1.2, 0.25 + grain * 0.5, 1.0)
 			if edge_d > 0.88:
 				var dark_t := clampf((edge_d - 0.88) / 0.35, 0.0, 1.0)

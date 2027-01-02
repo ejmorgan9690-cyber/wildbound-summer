@@ -1,22 +1,38 @@
 extends "res://scripts/sunmeadow_gameplay.gd"
 
-# Sunstone Mine Cave — Enterable Deep Subterranean Mining Cavern beneath Sunstone Ridge!
-# Extends sunmeadow_gameplay.gd so 100% of Mining pickaxe animations, tool belts, skill capes,
-# ore chips, gems, respawns & Wildkin follower work natively underground!
-# Progressive RuneScape-style underground ore galleries:
-#  - West Gallery (Lv. 22–35): 4× Iron Veins + 4× Silver Veins clustered tight
-#  - East Gallery (Lv. 35–48): 4× Silver Veins + 4× Gold Veins clustered tight
-#  - Deep North Crystal Chamber (Lv. 60–85): 4× Mythril + 3× Sunstone + 2× Ancient Aether Crystal Veins!
+# Sunstone Mine Cave — Multi-Sectioned 3D Sculpted Subterranean Mountain Mine!
+# Completely underground (ZERO rain, ZERO puddles, ZERO street lamps, ZERO flat cliff stickers!):
+#  - Real 3D carved subterranean rock cavern walls rising to a dark cutaway ceiling rim
+#  - Sunlit South Entrance Tunnel carved straight into the mountain rock wall with 3D timber shoring beams & unobstructed exit
+#  - Continuous 3D steel-and-timber minecart rail network running from the entrance hub into the West & East drifts
+#  - Burning wall torches (animated StorybookFire), timber mine support arches with hanging brass lanterns, and mine crate lanterns
+#  - Low-to-Medium Tier Ore Progression ONLY (Copper, Tin, Iron, Silver & Gold — saving high-tier Mythril/Sunstone for a later deep cavern!):
+#     * South Entry Alcoves (Lv. 1–10): 3× Copper + 3× Tin
+#     * West Iron Drift (Lv. 22): 6× Iron clustered tight
+#     * East Silver & Iron Workings (Lv. 22–35): 4× Iron + 5× Silver + Old Grizzled Miner Torrik actively swinging his pickaxe!
+#     * North Deep Gold Vault (Lv. 35–48): 4× Silver + 5× Gold past twin carved passages around a central rock pillar!
 
-const CAVE_WORLD_MIN := Vector2(-28.0, -28.0)
-const CAVE_WORLD_SIZE := Vector2(56.0, 56.0)
+const CAVE_WORLD_MIN := Vector2(-44.0, -44.0)
+const CAVE_WORLD_SIZE := Vector2(88.0, 88.0)
 const CAVE_SPLAT_PATH := "res://assets/textures/sunstone_mine_cave_splat.png"
-const CAVE_EXIT_XZ := Vector2(0.0, 20.5)
+const CAVE_EXIT_XZ := Vector2(0.0, 27.6)
 
-var _cave_crystal_lights: Array[OmniLight3D] = []
+var _cave_torch_lights: Array[Dictionary] = []
+var _torrik_node: Node3D = null
+var _torrik_sprite: Sprite3D = null
+var _torrik_mat: ShaderMaterial = null
+var _torrik_idle_tex: Texture2D = null
+var _torrik_mine_tex: Texture2D = null
+var _torrik_anim_t: float = 0.0
+var _torrik_last_frame: int = -1
+var _torrik_talking: bool = false
+var _torrik_xz := Vector2(21.4, -1.6)
 
 func _is_sunmeadow_village() -> bool:
 	return false
+
+func _is_underground_zone() -> bool:
+	return true
 
 func _get_zone_id() -> String:
 	return "sunstone_mine_cave"
@@ -28,13 +44,13 @@ func _get_zone_bgm() -> String:
 	return "route"
 
 func _get_default_spawn_pos() -> Vector3:
-	return Vector3(0.0, 0.0, 17.2)
+	return Vector3(0.0, 0.0, 22.5)
 
 func _get_bgm_zone_for_pos(_pos: Vector3) -> String:
 	return "route"
 
 func _roll_wild_encounter_level() -> int:
-	return randi_range(8, 12)
+	return randi_range(6, 10)
 
 func _get_minimap_config() -> Dictionary:
 	return {
@@ -46,14 +62,15 @@ func _get_minimap_config() -> Dictionary:
 		"has_fountain": false,
 		"has_doors": false,
 		"is_forest": false,
+		"is_cave": true,
 		"gate_markers": [
 			{"pos": CAVE_EXIT_XZ, "label": "Exit -> Sunstone Ridge"},
 		],
 		"extra_buildings": [],
 		"poi_icons": [
-			{"pos": Vector2(-12.5,  3.5), "icon": "mining", "label": "Iron & Silver Gallery"},
-			{"pos": Vector2( 12.5, -6.5), "icon": "mining", "label": "Silver & Gold Gallery"},
-			{"pos": Vector2(  0.0,-17.5), "icon": "mining", "label": "Deep Mythril & Sunstone Cavern"},
+			{"pos": Vector2(-21.5,   1.5), "icon": "mining", "label": "West Iron Drift (Lv. 22)"},
+			{"pos": Vector2( 21.5,   0.5), "icon": "mining", "label": "East Silver Workings (Lv. 22–35)"},
+			{"pos": Vector2(  0.0, -22.5), "icon": "mining", "label": "North Gold Vault (Lv. 35–48)"},
 		],
 		"neighbors": [],
 	}
@@ -63,57 +80,126 @@ func _check_zone_gate_transitions() -> void:
 		return
 	if hud != null and hud._battle_active:
 		return
-	if player.global_position.z >= 19.8 and absf(player.global_position.x) <= 3.4:
-		_transition_to_zone("route5_sunstone_ridge", Vector3(-15.5, 0.0, 16.5), "south")
+	# Clean, completely unobstructed South Entrance Tunnel exit back outside to Sunstone Ridge!
+	if player.global_position.z >= 26.2 and absf(player.global_position.x) <= 3.8:
+		_transition_to_zone("route5_sunstone_ridge", Vector3(-15.0, 0.55, 17.6), "south")
+
+# ==============================================================================
+# MULTI-CHAMBER 3D SCULPTED CAVERN SDF HEIGHTFIELD
+# ==============================================================================
+func _cave_seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(0.0001, ab.length_squared()), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+func _cave_ellipse_sdf(p: Vector2, center: Vector2, radii: Vector2) -> float:
+	var q := Vector2((p.x - center.x) / radii.x, (p.y - center.y) / radii.y)
+	return (q.length() - 1.0) * minf(radii.x, radii.y)
+
+func _cave_open_sdf(x: float, z: float) -> float:
+	# Negative = carved flat walkable cavern floor; Positive = solid 3D cavern rock walls!
+	var p := Vector2(x, z)
+	# 1. South Sunlit Entrance Tunnel (carved cleanly through the southern mountain rock!)
+	var d := _cave_seg_dist(p, Vector2(0.0, 35.0), Vector2(0.0, 14.0)) - 3.6
+	# 2. Central Rail Hub & Copper/Tin Entry Alcoves
+	d = minf(d, _cave_ellipse_sdf(p, Vector2(0.0, 13.0), Vector2(11.5, 6.8)))
+	# 3. West Iron Drift Passage & Chamber
+	d = minf(d, _cave_seg_dist(p, Vector2(-7.5, 9.0), Vector2(-18.5, 3.5)) - 3.4)
+	d = minf(d, _cave_ellipse_sdf(p, Vector2(-21.5, 1.5), Vector2(9.6, 9.2)))
+	# 4. East Silver & Iron Workings Passage & Chamber
+	d = minf(d, _cave_seg_dist(p, Vector2(7.5, 9.0), Vector2(18.5, 3.5)) - 3.4)
+	d = minf(d, _cave_ellipse_sdf(p, Vector2(21.5, 0.5), Vector2(9.8, 9.8)))
+	# 5. Twin North Tunnels curving around Central Sculpted Cavern Pillar (0, -7.5)
+	d = minf(d, _cave_seg_dist(p, Vector2(-6.5,  6.5), Vector2(-9.5, -6.5)) - 3.2)
+	d = minf(d, _cave_seg_dist(p, Vector2(-9.5, -6.5), Vector2(-5.5,-17.5)) - 3.2)
+	d = minf(d, _cave_seg_dist(p, Vector2( 6.5,  6.5), Vector2( 9.5, -6.5)) - 3.2)
+	d = minf(d, _cave_seg_dist(p, Vector2( 9.5, -6.5), Vector2( 5.5,-17.5)) - 3.2)
+	# 6. North Deep Gold Vault Chamber
+	d = minf(d, _cave_ellipse_sdf(p, Vector2(0.0, -22.5), Vector2(13.5, 8.2)))
+	# Organic chiseled rock wall wobble (never wobble inside the straight South Exit Tunnel!)
+	var exit_guard := smoothstep(21.0, 26.0, z) * (1.0 - smoothstep(3.5, 6.5, absf(x)))
+	var wob := (sin(x * 0.42 + cos(z * 0.37) * 1.4) * 0.55 + cos(x * 0.85 - z * 0.78) * 0.24) * (1.0 - exit_guard * 0.85)
+	return d + wob
 
 func _sample_ground_y(x: float, z: float) -> float:
-	var roll := 0.06 * sin(x * 0.25) * cos(z * 0.25)
-	var edge := smoothstep(18.5, 25.0, maxf(absf(x), absf(z))) * 0.55
-	return maxf(0.0, roll + edge)
+	var sdf := _cave_open_sdf(x, z)
+	# Subtle natural rocky floor undulation inside chambers; steep 5.4m cavern walls outside!
+	var floor_undul := (sin(x * 0.24) * cos(z * 0.22) * 0.045)
+	if sdf <= -0.35:
+		return maxf(0.0, floor_undul)
+	var wall_t := smoothstep(-0.35, 2.35, sdf)
+	var crag := sin(x * 0.55 + z * 0.48) * 0.18
+	return maxf(0.0, floor_undul + wall_t * (5.45 + crag * wall_t))
 
+func _sample_walkable_y(wx: float, wz: float) -> float:
+	return _sample_ground_y(wx, wz)
+
+# ==============================================================================
+# 1. HIGH-RES 3D SCULPTED CAVERN TERRAIN, TIMBER ARCHES, RAILS & TORCHES
+# ==============================================================================
 func _build_zone_geometry() -> void:
 	if get_node_or_null("VillageProps") == null:
 		var vp := Node3D.new()
 		vp.name = "VillageProps"
 		add_child(vp)
+	_build_cave_terrain_mesh()
+	_build_cave_entrance_tunnel_and_arches()
+	_build_cave_continuous_minecart_rails()
+	_build_cave_wall_safety_colliders()
 
-	# Subterranean rocky cavern floor mesh!
-	const SUBDIV := 72
-	var step := CAVE_WORLD_SIZE.x / float(SUBDIV)
+func _build_cave_terrain_mesh() -> void:
+	const MESH_MIN := -56.0
+	const MESH_SIZE := 112.0
+	const SUBDIV := 224 # 0.5m crisp vertex resolution so every carved chamber wall & rock pillar looks sharp!
+	var step := MESH_SIZE / float(SUBDIV)
+
+	var heights := PackedFloat32Array()
+	heights.resize((SUBDIV + 1) * (SUBDIV + 1))
+	for iz in range(SUBDIV + 1):
+		var wz := MESH_MIN + float(iz) * step
+		for ix in range(SUBDIV + 1):
+			var wx := MESH_MIN + float(ix) * step
+			heights[iz * (SUBDIV + 1) + ix] = _sample_ground_y(wx, wz)
+
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for iz in range(SUBDIV):
 		for ix in range(SUBDIV):
-			var x0 := CAVE_WORLD_MIN.x + float(ix) * step
-			var z0 := CAVE_WORLD_MIN.y + float(iz) * step
-			var x1 := x0 + step
-			var z1 := z0 + step
-			var p00 := Vector3(x0, _sample_ground_y(x0, z0), z0)
-			var p10 := Vector3(x1, _sample_ground_y(x1, z0), z0)
-			var p01 := Vector3(x0, _sample_ground_y(x0, z1), z1)
-			var p11 := Vector3(x1, _sample_ground_y(x1, z1), z1)
-			var u00 := Vector2(float(ix) / float(SUBDIV), float(iz) / float(SUBDIV))
-			var u10 := Vector2(float(ix + 1) / float(SUBDIV), float(iz) / float(SUBDIV))
-			var u01 := Vector2(float(ix) / float(SUBDIV), float(iz + 1) / float(SUBDIV))
-			var u11 := Vector2(float(ix + 1) / float(SUBDIV), float(iz + 1) / float(SUBDIV))
-			st.set_normal(Vector3.UP); st.set_uv(u00); st.add_vertex(p00)
-			st.set_normal(Vector3.UP); st.set_uv(u10); st.add_vertex(p10)
-			st.set_normal(Vector3.UP); st.set_uv(u11); st.add_vertex(p11)
-			st.set_normal(Vector3.UP); st.set_uv(u00); st.add_vertex(p00)
-			st.set_normal(Vector3.UP); st.set_uv(u11); st.add_vertex(p11)
-			st.set_normal(Vector3.UP); st.set_uv(u01); st.add_vertex(p01)
+			var p00 := Vector3(MESH_MIN + float(ix) * step, heights[iz * (SUBDIV + 1) + ix], MESH_MIN + float(iz) * step)
+			var p10 := Vector3(MESH_MIN + float(ix + 1) * step, heights[iz * (SUBDIV + 1) + (ix + 1)], MESH_MIN + float(iz) * step)
+			var p01 := Vector3(MESH_MIN + float(ix) * step, heights[(iz + 1) * (SUBDIV + 1) + ix], MESH_MIN + float(iz + 1) * step)
+			var p11 := Vector3(MESH_MIN + float(ix + 1) * step, heights[(iz + 1) * (SUBDIV + 1) + (ix + 1)], MESH_MIN + float(iz + 1) * step)
+			var n00 := _cave_grid_normal(heights, SUBDIV, ix, iz, step)
+			var n10 := _cave_grid_normal(heights, SUBDIV, ix + 1, iz, step)
+			var n01 := _cave_grid_normal(heights, SUBDIV, ix, iz + 1, step)
+			var n11 := _cave_grid_normal(heights, SUBDIV, ix + 1, iz + 1, step)
+			var uv00 := Vector2(float(ix) / float(SUBDIV), float(iz) / float(SUBDIV))
+			var uv10 := Vector2(float(ix + 1) / float(SUBDIV), float(iz) / float(SUBDIV))
+			var uv01 := Vector2(float(ix) / float(SUBDIV), float(iz + 1) / float(SUBDIV))
+			var uv11 := Vector2(float(ix + 1) / float(SUBDIV), float(iz + 1) / float(SUBDIV))
+			st.set_normal(n00); st.set_uv(uv00); st.add_vertex(p00)
+			st.set_normal(n10); st.set_uv(uv10); st.add_vertex(p10)
+			st.set_normal(n11); st.set_uv(uv11); st.add_vertex(p11)
+			st.set_normal(n00); st.set_uv(uv00); st.add_vertex(p00)
+			st.set_normal(n11); st.set_uv(uv11); st.add_vertex(p11)
+			st.set_normal(n01); st.set_uv(uv01); st.add_vertex(p01)
 
 	var mesh := st.commit()
 	var floor_mi := MeshInstance3D.new()
-	floor_mi.name = "CaveFloor"
+	floor_mi.name = "CaveTerrain"
 	floor_mi.mesh = mesh
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-trodden-earth.jpg")
-	fmat.albedo_color = Color(0.46, 0.40, 0.36, 1.0)
-	fmat.uv1_scale = Vector3(10.0, 10.0, 10.0)
-	fmat.roughness = 0.94
-	floor_mi.material_override = fmat
-	floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var sh := load("res://shaders/terrain_mine_cave.gdshader") as Shader
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("splat_map", GameState.load_tex(CAVE_SPLAT_PATH))
+	mat.set_shader_parameter("tex_floor", GameState.load_tex("res://assets/textures/tex-mine-cave-floor.jpg"))
+	mat.set_shader_parameter("tex_wall", GameState.load_tex("res://assets/textures/tex-mine-cave-rock.jpg"))
+	mat.set_shader_parameter("tex_trail", GameState.load_tex("res://assets/textures/tex-red-earth-trail.jpg"))
+	mat.set_shader_parameter("world_min", CAVE_WORLD_MIN)
+	mat.set_shader_parameter("world_size", CAVE_WORLD_SIZE)
+	floor_mi.material_override = mat
+	floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(floor_mi)
 
 	var sb := StaticBody3D.new()
@@ -125,26 +211,318 @@ func _build_zone_geometry() -> void:
 	sb.add_child(cs)
 	floor_mi.add_child(sb)
 
+func _cave_grid_normal(heights: PackedFloat32Array, subdiv: int, ix: int, iz: int, s: float) -> Vector3:
+	var xm := maxi(0, ix - 1); var xp := mini(subdiv, ix + 1)
+	var zm := maxi(0, iz - 1); var zp := mini(subdiv, iz + 1)
+	var hl := heights[iz * (subdiv + 1) + xm]; var hr := heights[iz * (subdiv + 1) + xp]
+	var hd := heights[zm * (subdiv + 1) + ix]; var hu := heights[zp * (subdiv + 1) + ix]
+	return Vector3(-(hr - hl) / maxf(0.01, float(xp - xm) * s), 1.0, -(hu - hd) / maxf(0.01, float(zp - zm) * s)).normalized()
+
+func _build_mine_timber_arch(parent: Node3D, arch_name: String, center_xz: Vector2, rot_deg: float, width: float, height: float, with_lantern: bool = true) -> void:
+	# Authentic 3D Underground Mine Timber Shoring Arch (thick beams, diagonal knee-braces, hanging brass lantern!)
+	var arch := Node3D.new()
+	arch.name = arch_name
+	arch.position = Vector3(center_xz.x, 0.0, center_xz.y)
+	arch.rotation_degrees = Vector3(0.0, rot_deg, 0.0)
+	parent.add_child(arch)
+
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
+	wood_mat.albedo_color = Color(0.54, 0.38, 0.25)
+	wood_mat.roughness = 0.90
+	wood_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+	var half_w := width * 0.5
+	# Left & Right Heavy Vertical Mine Support Posts
+	for side_s: float in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		var pm := BoxMesh.new(); pm.size = Vector3(0.46, height + 0.4, 0.46)
+		post.mesh = pm; post.material_override = wood_mat
+		post.position = Vector3(side_s * half_w, height * 0.5, 0.0)
+		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		arch.add_child(post)
+
+		# Angled timber knee-brace supporting overhead cap beam
+		var brace := MeshInstance3D.new()
+		var bm := BoxMesh.new(); bm.size = Vector3(1.45, 0.28, 0.30)
+		brace.mesh = bm; brace.material_override = wood_mat
+		brace.position = Vector3(side_s * (half_w - 0.55), height - 0.58, 0.0)
+		brace.rotation.z = side_s * deg_to_rad(44.0)
+		brace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		arch.add_child(brace)
+
+	# Heavy Overhead Timber Cap Beam
+	var cap := MeshInstance3D.new()
+	var cm := BoxMesh.new(); cm.size = Vector3(width + 1.15, 0.46, 0.54)
+	cap.mesh = cm; cap.material_override = wood_mat
+	cap.position = Vector3(0.0, height, 0.0)
+	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	arch.add_child(cap)
+
+	# Optional Hanging Brass Miner's Lantern dangling from the overhead beam!
+	if with_lantern:
+		var chain := MeshInstance3D.new()
+		var chm := CylinderMesh.new(); chm.top_radius = 0.03; chm.bottom_radius = 0.03; chm.height = 0.55
+		chain.mesh = chm
+		var iron_mat := StandardMaterial3D.new(); iron_mat.albedo_color = Color(0.24, 0.22, 0.20); iron_mat.metallic = 0.6; iron_mat.roughness = 0.5
+		chain.material_override = iron_mat
+		chain.position = Vector3(0.0, height - 0.45, 0.0)
+		arch.add_child(chain)
+
+		var glass := MeshInstance3D.new()
+		var gm := CylinderMesh.new(); gm.top_radius = 0.14; gm.bottom_radius = 0.16; gm.height = 0.34; gm.radial_segments = 8
+		glass.mesh = gm
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(1.0, 0.84, 0.42)
+		gmat.emission_enabled = true; gmat.emission = Color(1.0, 0.72, 0.24); gmat.emission_energy_multiplier = 3.2
+		glass.material_override = gmat
+		glass.position = Vector3(0.0, height - 0.82, 0.0)
+		arch.add_child(glass)
+
+		var lt := OmniLight3D.new()
+		lt.light_color = Color(1.0, 0.74, 0.34)
+		lt.light_energy = 2.45
+		lt.omni_range = 14.5
+		lt.position = Vector3(0.0, height - 0.85, 0.0)
+		arch.add_child(lt)
+		_cave_torch_lights.append({"light": lt, "base": 2.45, "phase": center_xz.x * 0.3 + center_xz.y * 0.2})
+
+func _build_cave_torch(parent: Node3D, torch_name: String, pos_xz: Vector2, phase: float) -> void:
+	# Authentic 3D Burning Underground Mine Torch (iron-collared timber post + live animated StorybookFire flame!)
+	var holder := Node3D.new()
+	holder.name = torch_name
+	holder.position = Vector3(pos_xz.x, _sample_ground_y(pos_xz.x, pos_xz.y), pos_xz.y)
+	parent.add_child(holder)
+
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
+	wood_mat.albedo_color = Color(0.42, 0.28, 0.18)
+	wood_mat.roughness = 0.92
+
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color(0.24, 0.22, 0.22); iron_mat.metallic = 0.55; iron_mat.roughness = 0.48
+
+	var post := MeshInstance3D.new()
+	var pm := CylinderMesh.new(); pm.top_radius = 0.09; pm.bottom_radius = 0.12; pm.height = 1.95; pm.radial_segments = 8
+	post.mesh = pm; post.material_override = wood_mat
+	post.position = Vector3(0.0, 0.95, 0.0)
+	post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	holder.add_child(post)
+
+	var cup := MeshInstance3D.new()
+	var cm := CylinderMesh.new(); cm.top_radius = 0.18; cm.bottom_radius = 0.11; cm.height = 0.24; cm.radial_segments = 8
+	cup.mesh = cm; cup.material_override = iron_mat
+	cup.position = Vector3(0.0, 1.94, 0.0)
+	holder.add_child(cup)
+
+	# Glowing flame core + lively dancing StorybookFire atop every mine torch!
+	var flame_core := MeshInstance3D.new()
+	var fm := SphereMesh.new(); fm.radius = 0.14; fm.height = 0.34
+	flame_core.mesh = fm
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(1.0, 0.82, 0.30)
+	fmat.emission_enabled = true; fmat.emission = Color(1.0, 0.62, 0.14); fmat.emission_energy_multiplier = 3.6
+	flame_core.material_override = fmat
+	flame_core.position = Vector3(0.0, 2.12, 0.0)
+	holder.add_child(flame_core)
+
+	var play_cam := get_node_or_null("GameplayCamera") as Camera3D
+	var fire_fx := StorybookFireScript.create("fireplace", 0.56, 0.0, play_cam)
+	if fire_fx != null:
+		fire_fx.position = Vector3(0.0, 2.02, 0.0)
+		holder.add_child(fire_fx)
+
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(1.0, 0.62, 0.22)
+	lt.light_energy = 2.65
+	lt.omni_range = 15.5
+	lt.position = Vector3(0.0, 2.25, 0.0)
+	holder.add_child(lt)
+	_cave_torch_lights.append({"light": lt, "base": 2.65, "phase": phase})
+
+func _build_cave_entrance_tunnel_and_arches() -> void:
+	var arch_root := Node3D.new()
+	arch_root.name = "MineTimberStructures"
+	add_child(arch_root)
+	_cave_torch_lights.clear()
+
+	# 1. South Sunlit Cave Entrance Tunnel — 3 heavy timber shoring frames stepping out into warm mountain daylight!
+	_build_mine_timber_arch(arch_root, "EntranceArch_Inner", Vector2(0.0, 21.8), 0.0, 6.2, 3.8, true)
+	_build_mine_timber_arch(arch_root, "EntranceArch_Mid",   Vector2(0.0, 25.4), 0.0, 6.2, 3.8, false)
+	_build_mine_timber_arch(arch_root, "EntranceArch_Outer", Vector2(0.0, 29.0), 0.0, 6.4, 3.9, false)
+
+	# Warm golden daylight spilling inward through the carved South Entrance Tunnel!
+	var sun_spill := OmniLight3D.new()
+	sun_spill.light_color = Color(1.0, 0.90, 0.64)
+	sun_spill.light_energy = 4.2
+	sun_spill.omni_range = 19.0
+	sun_spill.position = Vector3(0.0, 3.2, 28.5)
+	arch_root.add_child(sun_spill)
+
+	var sun_spill_inner := OmniLight3D.new()
+	sun_spill_inner.light_color = Color(1.0, 0.86, 0.56)
+	sun_spill_inner.light_energy = 2.4
+	sun_spill_inner.omni_range = 14.0
+	sun_spill_inner.position = Vector3(0.0, 2.4, 24.0)
+	arch_root.add_child(sun_spill_inner)
+
+	# Soft warm golden ground glow pad right at the sunlit tunnel mouth so exit is unmistakable!
+	var exit_glow := MeshInstance3D.new()
+	var pm := PlaneMesh.new(); pm.size = Vector2(6.2, 5.4)
+	exit_glow.mesh = pm
+	var emat := StandardMaterial3D.new()
+	var soft_t := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if soft_t != null:
+		emat.albedo_texture = soft_t
+	emat.albedo_color = Color(1.0, 0.88, 0.56, 0.34)
+	emat.emission_enabled = true; emat.emission = Color(1.0, 0.84, 0.44); emat.emission_energy_multiplier = 0.85
+	emat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	emat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	emat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	exit_glow.material_override = emat
+	exit_glow.position = Vector3(0.0, 0.08, 27.6)
+	exit_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arch_root.add_child(exit_glow)
+
+	# 2. Chamber Passage Timber Support Arches (framing West Drift, East Silver Workings & Twin North Gold Tunnels!)
+	_build_mine_timber_arch(arch_root, "Arch_WestDrift",  Vector2(-11.8,  6.8), -26.0, 5.4, 3.6, true)
+	_build_mine_timber_arch(arch_root, "Arch_EastDrift",  Vector2( 11.8,  6.8),  26.0, 5.4, 3.6, true)
+	_build_mine_timber_arch(arch_root, "Arch_NorthWest",  Vector2( -8.8, -5.8),  78.0, 5.0, 3.5, true)
+	_build_mine_timber_arch(arch_root, "Arch_NorthEast",  Vector2(  8.8, -5.8), -78.0, 5.0, 3.5, true)
+	_build_mine_timber_arch(arch_root, "Arch_GoldVaultW", Vector2( -5.8,-16.8),  22.0, 5.2, 3.6, true)
+	_build_mine_timber_arch(arch_root, "Arch_GoldVaultE", Vector2(  5.8,-16.8), -22.0, 5.2, 3.6, true)
+
+	# 3. Burning Cave Wall/Post Torches (strictly clear of rails, arch posts & ore veins — ZERO outdoor street lamps!)
+	var torch_pts := [
+		Vector2( -5.8,  16.8),
+		Vector2(  5.8,  16.8),
+		Vector2( -4.4,   7.4),
+		Vector2(  4.4,   7.4),
+		Vector2(-17.8,   7.6),
+		Vector2(-25.8,   2.2),
+		Vector2(-18.2,  -4.6),
+		Vector2( 17.8,   7.6),
+		Vector2( 25.8,   1.8),
+		Vector2( 17.4,  -2.2),
+		Vector2(-11.2, -23.4),
+		Vector2( 11.2, -23.4),
+		Vector2(  0.0, -28.6),
+	]
+	for ti in range(torch_pts.size()):
+		_build_cave_torch(arch_root, "CaveTorch_%02d" % ti, torch_pts[ti], float(ti) * 1.15)
+
+func _build_rail_segment(parent: Node3D, a: Vector2, b: Vector2) -> void:
+	var tie_mat := StandardMaterial3D.new()
+	tie_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
+	tie_mat.albedo_color = Color(0.46, 0.32, 0.20)
+	tie_mat.roughness = 0.92
+
+	var steel_mat := StandardMaterial3D.new()
+	steel_mat.albedo_color = Color(0.50, 0.52, 0.56)
+	steel_mat.metallic = 0.58; steel_mat.roughness = 0.40
+
+	var seg := b - a
+	var slen := seg.length()
+	if slen < 0.2:
+		return
+	var dir := seg / slen
+	var nrm := Vector2(-dir.y, dir.x)
+	var yaw := atan2(-dir.y, dir.x)
+	var n_ties := maxi(3, int(round(slen / 0.62)))
+	for i in range(n_ties + 1):
+		var tp := a.lerp(b, float(i) / float(n_ties))
+		var gy := _sample_ground_y(tp.x, tp.y)
+		var tie := MeshInstance3D.new()
+		var tm := BoxMesh.new(); tm.size = Vector3(0.22, 0.08, 1.24)
+		tie.mesh = tm; tie.material_override = tie_mat
+		tie.position = Vector3(tp.x, gy + 0.03, tp.y)
+		tie.rotation.y = yaw
+		parent.add_child(tie)
+
+	var mid := (a + b) * 0.5
+	var gy_mid := (_sample_ground_y(a.x, a.y) + _sample_ground_y(b.x, b.y)) * 0.5
+	for side_s: float in [-0.40, 0.40]:
+		var rp := mid + nrm * side_s
+		var rail := MeshInstance3D.new()
+		var rm := BoxMesh.new(); rm.size = Vector3(slen + 0.16, 0.09, 0.08)
+		rail.mesh = rm; rail.material_override = steel_mat
+		rail.position = Vector3(rp.x, gy_mid + 0.08, rp.y)
+		rail.rotation.y = yaw
+		parent.add_child(rail)
+
+func _build_cave_continuous_minecart_rails() -> void:
+	# Continuous 3D iron minecart rails from the South Entrance Tunnel straight through the Central Hub into the West & East drifts!
+	# (ZERO isolated cutout rail stubs!)
+	var rails_root := Node3D.new()
+	rails_root.name = "MinecartRails3D"
+	add_child(rails_root)
+
+	# Main Spine from South Entrance Tunnel straight to Central Switch Hub (0, 10.2)
+	_build_rail_segment(rails_root, Vector2(0.0, 31.0), Vector2(0.0, 10.2))
+	# West Iron Drift Spur
+	_build_rail_segment(rails_root, Vector2(0.0, 10.2), Vector2(-10.5, 7.2))
+	_build_rail_segment(rails_root, Vector2(-10.5, 7.2), Vector2(-18.5, 3.2))
+	# East Silver Workings Spur
+	_build_rail_segment(rails_root, Vector2(0.0, 10.2), Vector2( 10.5, 7.2))
+	_build_rail_segment(rails_root, Vector2( 10.5, 7.2), Vector2( 18.2, 3.0))
+
+func _build_cave_wall_safety_colliders() -> void:
+	# Solid colliders right along the carved cavern rock walls (leaving the South Entrance Tunnel 100% open!)
+	var wall_sb := StaticBody3D.new()
+	wall_sb.name = "CaveRockWallCollider"
+	wall_sb.collision_layer = 3
+	wall_sb.collision_mask = 0
+	add_child(wall_sb)
+	const STEP := 1.4
+	var x := -38.0
+	while x <= 38.0:
+		var z := -38.0
+		while z <= 34.0:
+			var sdf := _cave_open_sdf(x, z)
+			if sdf > 0.45 and sdf < 2.4:
+				var cs := CollisionShape3D.new()
+				var bx := BoxShape3D.new(); bx.size = Vector3(STEP + 0.2, 6.0, STEP + 0.2)
+				cs.shape = bx
+				cs.position = Vector3(x, 2.5, z)
+				wall_sb.add_child(cs)
+			z += STEP
+		x += STEP
+
+# ==============================================================================
+# 2. SLOPE-AWARE CAVERN PATHFINDER & WORLD BOUNDS
+# ==============================================================================
 func _build_zone_pathfinder() -> void:
 	_tighten_all_large_prop_colliders()
 	if player != null:
-		player.world_bounds_min = Vector2(-21.5, -22.0)
-		player.world_bounds_max = Vector2(21.5, 21.0)
+		player.world_bounds_min = Vector2(-36.0, -34.0)
+		player.world_bounds_max = Vector2(36.0, 31.5)
 	pathfinder.build_from_route_config(self, {
 		"world_min": CAVE_WORLD_MIN,
 		"world_size": CAVE_WORLD_SIZE,
-		"walk_min": Vector2(-21.5, -22.0),
-		"walk_max": Vector2(21.5, 21.0),
+		"walk_min": Vector2(-35.5, -33.5),
+		"walk_max": Vector2(35.5, 30.5),
 		"splat_path": CAVE_SPLAT_PATH,
 		"water_kind": "none",
-		"obstacle_groups": ["VillageProps"],
+		"cliff_slope_check": true,
+		"min_walk_y": -0.5,
+		"max_walk_slope": 0.65,
+		"obstacle_groups": ["VillageProps", "CaveRockWallCollider"],
 		"clear_circles": [
-			{"pos": Vector2(0.0, 17.5), "r": 3.0},
-			{"pos": Vector2(0.0, 0.0),  "r": 2.8},
-			{"pos": Vector2(0.0, -16.5), "r": 3.0},
+			{"pos": Vector2(0.0, 29.0), "r": 2.8},
+			{"pos": Vector2(0.0, 26.5), "r": 2.8},
+			{"pos": Vector2(0.0, 23.0), "r": 2.8},
+			{"pos": Vector2(0.0, 18.0), "r": 2.8},
+			{"pos": Vector2(0.0, 12.0), "r": 2.8},
+			{"pos": Vector2(-20.0, 1.5), "r": 2.6},
+			{"pos": Vector2( 20.0, 0.5), "r": 2.6},
+			{"pos": Vector2(  0.0,-22.5), "r": 3.0},
 		],
 	})
 
+# ==============================================================================
+# 3. POPULATE CAVE PROPS, ANIMATED GRIZZLED MINER & LOW-TO-MID ORE GALLERIES
+# ==============================================================================
 func _populate_zone_content() -> void:
 	var props_root := get_node_or_null("VillageProps")
 	var npc_root := get_node_or_null("VillageNPCs")
@@ -153,132 +531,153 @@ func _populate_zone_content() -> void:
 	if props_root == null:
 		return
 
-	# 1. Perimeter Cavern Cliff Walls enclosing the subterranean chamber!
-	for x_i in range(-22, 24, 9):
-		_spawn_cave_prop(props_root, "CaveWall_N_%d" % (x_i + 30), "res://assets/sprites/prop-terracotta-cliff.png", Vector2(float(x_i), -24.2), 5.6, (x_i % 2 == 0), 0.0, Color(0.54, 0.44, 0.38, 1.0))
-		if absf(float(x_i)) > 4.5:
-			_spawn_cave_prop(props_root, "CaveWall_S_%d" % (x_i + 30), "res://assets/sprites/prop-terracotta-cliff.png", Vector2(float(x_i), 22.8), 5.4, (x_i % 2 != 0), 0.0, Color(0.50, 0.42, 0.36, 1.0))
-	for z_i in range(-20, 22, 9):
-		_spawn_cave_prop(props_root, "CaveWall_W_%d" % (z_i + 30), "res://assets/sprites/prop-terracotta-cliff.png", Vector2(-23.5, float(z_i)), 5.4, false, 0.0, Color(0.52, 0.43, 0.37, 1.0))
-		_spawn_cave_prop(props_root, "CaveWall_E_%d" % (z_i + 30), "res://assets/sprites/prop-terracotta-cliff.png", Vector2( 23.5, float(z_i)), 5.4, true,  0.0, Color(0.52, 0.43, 0.37, 1.0))
-
-	# 2. Exit Tunnel Archway -> Back outside to Sunstone Ridge!
-	_spawn_cave_prop(props_root, "CaveExitArch", "res://assets/sprites/prop-mine-tunnel.png", CAVE_EXIT_XZ + Vector2(0.0, 1.4), 4.6, false, 0.0, Color(1.0, 0.92, 0.76, 1.0))
-	var exit_lt := OmniLight3D.new()
-	exit_lt.light_color = Color(1.0, 0.88, 0.62); exit_lt.light_energy = 2.6; exit_lt.omni_range = 13.0
-	exit_lt.position = Vector3(0.0, 2.5, 19.2)
-	props_root.add_child(exit_lt)
+	# 1. Clickable + Walkable Sunlit South Cave Exit Trigger (100% unobstructed!)
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "sunstone_cave_exit",
-		"label": "Exit Cave -> Sunstone Ridge",
+		"label": "Exit Sunstone Mine Cave -> Sunstone Ridge",
 		"pos_xz": CAVE_EXIT_XZ,
-		"walk_xz": Vector2(0.0, 18.8),
+		"walk_xz": Vector2(0.0, 26.6),
 		"ring_xz": CAVE_EXIT_XZ,
-		"click_radius": 2.9,
+		"glint_pos": Vector3(0.0, 1.5, 27.6),
+		"click_radius": 3.4,
 		"target_zone": "route5_sunstone_ridge",
-		"spawn_pos": Vector3(-15.5, 0.0, 16.5),
+		"spawn_pos": Vector3(-15.0, 0.55, 17.6),
 		"facing": "south",
 	})
 
-	# 3. Underground Mining Props (Minecarts & Warm Cave Lanterns!)
-	_spawn_cave_prop(props_root, "CaveMinecart_1", "res://assets/sprites/prop-minecart-ore.png", Vector2(3.6, 12.2), 1.70, false, 0.75)
-	_spawn_cave_prop(props_root, "CaveMinecart_2", "res://assets/sprites/prop-minecart-ore.png", Vector2(-3.8, -4.5), 1.70, true, 0.75)
-	for lpos: Vector2 in [
-		Vector2(-5.8, 14.5), Vector2(3.6, 6.0), Vector2(-11.0, 4.5),
-		Vector2(11.0, -5.5), Vector2(-5.5, -15.5), Vector2(5.5, -15.5),
-	]:
-		_spawn_hd_trail_lantern(props_root, "CaveLantern_%d_%d" % [int(lpos.x + 30), int(lpos.y + 30)], lpos, lpos.x > 0.0)
+	# 2. Clean Trackless Loaded Ore Minecarts seated squarely ON the continuous 3D rails!
+	_spawn_cave_prop(props_root, "CaveMinecart_Hub",  "res://assets/sprites/prop-minecart-ore.png", Vector2(-5.4, 8.7), 1.68, false, 0.72)
+	_spawn_cave_prop(props_root, "CaveMinecart_West", "res://assets/sprites/prop-minecart-ore.png", Vector2(-16.2, 4.3), 1.65, true,  0.72)
+	_spawn_cave_prop(props_root, "CaveMinecart_East", "res://assets/sprites/prop-minecart-ore.png", Vector2( 15.8, 4.2), 1.65, false, 0.72)
+
+	# 3. Cozy Underground Mine Supply Crates & Glowing Brass Lantern Clusters (authentic cave lighting!)
+	var crate_spots := [
+		[Vector2( -3.6,  18.5), false],
+		[Vector2(  4.2,  14.2), true],
+		[Vector2(-15.2,  -1.8), false],
+		[Vector2( 16.5,  -4.2), true],
+		[Vector2( -5.2, -25.2), false],
+		[Vector2(  5.6, -25.0), true],
+	]
+	for ci in range(crate_spots.size()):
+		var cp: Vector2 = crate_spots[ci][0]
+		_spawn_cave_prop(props_root, "CaveCratesLantern_%02d" % ci, "res://assets/sprites/prop-cave-crates-lantern.png", cp, 2.05, bool(crate_spots[ci][1]), 0.82, Color(1.0, 0.94, 0.84, 1.0))
 		var cl := OmniLight3D.new()
-		cl.light_color = Color(1.0, 0.74, 0.36); cl.light_energy = 1.95; cl.omni_range = 11.5
-		cl.position = Vector3(lpos.x, 2.2, lpos.y)
+		cl.light_color = Color(1.0, 0.78, 0.36); cl.light_energy = 1.95; cl.omni_range = 10.5
+		cl.position = Vector3(cp.x, 1.65, cp.y)
 		props_root.add_child(cl)
+		_cave_torch_lights.append({"light": cl, "base": 1.95, "phase": float(ci) * 1.7 + 0.5})
 
-	# Glowing Cyan & Sunstone-Gold Crystal Aura Lights in the Deep North Chamber!
-	_cave_crystal_lights.clear()
-	for cspec in [
-		{"pos": Vector3(-5.0, 2.2, -18.5), "col": Color(0.38, 0.92, 1.0)},
-		{"pos": Vector3( 5.0, 2.2, -18.5), "col": Color(1.0, 0.72, 0.24)},
-		{"pos": Vector3( 0.0, 2.4, -20.5), "col": Color(0.42, 0.96, 0.98)},
-	]:
-		var crl := OmniLight3D.new()
-		crl.light_color = cspec["col"]; crl.light_energy = 2.4; crl.omni_range = 12.5
-		crl.position = cspec["pos"]
-		props_root.add_child(crl)
-		_cave_crystal_lights.append(crl)
-
-	# 4. Master Delver Torrik (Friendly Veteran Miner NPC inside the cave!)
-	var txz := Vector2(-3.4, 13.5)
-	var ttex := GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-old-garrick.png")
-	var th := Node3D.new(); th.name = "master_delver_torrik"
-	th.position = Vector3(txz.x, _sample_ground_y(txz.x, txz.y), txz.y)
+	# 4. Old Grizzled Miner Torrik — Working deep in the East Silver Drift, actively swinging his pickaxe at an ore rock!
+	_torrik_idle_tex = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-grizzled-miner.png")
+	_torrik_mine_tex = GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-grizzled-miner-mine-4f.png")
+	var th := Node3D.new()
+	th.name = "grizzled_miner_torrik"
+	th.position = Vector3(_torrik_xz.x, _sample_ground_y(_torrik_xz.x, _torrik_xz.y), _torrik_xz.y)
 	npc_root.add_child(th)
+	_torrik_node = th
+
 	var tsp := Sprite3D.new()
-	if ttex != null:
-		tsp.texture = ttex; tsp.pixel_size = 2.15 / maxf(1.0, float(ttex.get_height()))
-		tsp.centered = false; tsp.offset = Vector2(-float(ttex.get_width()) * 0.5, 0.0)
-	tsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0); tsp.position = Vector3(0.0, -0.04, 0.0)
-	tsp.shaded = true; tsp.double_sided = true; tsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	var tcmat := ShaderMaterial.new(); tcmat.shader = CrispCharShader
-	tcmat.set_shader_parameter("sprite_tex", ttex); tcmat.set_shader_parameter("sprite_tint", Color(1.0, 0.94, 0.84))
-	tsp.material_override = tcmat
+	tsp.name = "Sprite"
+	if _torrik_mine_tex != null:
+		tsp.texture = _torrik_mine_tex
+		tsp.hframes = 4; tsp.vframes = 1; tsp.frame = 0
+		tsp.pixel_size = 2.38 / maxf(1.0, float(_torrik_mine_tex.get_height()))
+		tsp.centered = false
+		tsp.offset = Vector2(-float(_torrik_mine_tex.get_width()) / 8.0, 0.0)
+	elif _torrik_idle_tex != null:
+		tsp.texture = _torrik_idle_tex
+		tsp.pixel_size = 2.18 / maxf(1.0, float(_torrik_idle_tex.get_height()))
+		tsp.centered = false
+		tsp.offset = Vector2(-float(_torrik_idle_tex.get_width()) * 0.5, 0.0)
+	tsp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	tsp.position = Vector3(0.0, -0.05, 0.0)
+	tsp.shaded = true; tsp.double_sided = true
+	tsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD; tsp.alpha_scissor_threshold = 0.42
+	tsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	tsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	tsp.modulate = Color(1.0, 0.94, 0.84, 1.0)
 	th.add_child(tsp)
+	_torrik_sprite = tsp
+
+	# Contact AO shadow beneath Old Miner Torrik
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if ao_tex != null:
+		var ao := MeshInstance3D.new()
+		var apm := PlaneMesh.new(); apm.size = Vector2(1.35, 0.72)
+		ao.mesh = apm
+		var amat := StandardMaterial3D.new()
+		amat.albedo_texture = ao_tex; amat.albedo_color = Color(0.06, 0.04, 0.03, 0.72)
+		amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		amat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		ao.material_override = amat; ao.position = Vector3(0.0, 0.03, 0.02)
+		th.add_child(ao)
+
 	var torrik_inter := {
-		"kind": "npc", "id": "master_delver_torrik", "label": "Talk to Master Delver Torrik",
-		"pos_xz": txz, "pos_y": th.position.y, "walk_xz": txz + Vector2(1.4, 0.5), "ring_xz": txz,
-		"click_radius": 1.85, "has_4dir": false, "is_npc": true,
+		"kind": "npc", "id": "grizzled_miner_torrik", "label": "Talk to Old Miner Torrik",
+		"pos_xz": _torrik_xz, "pos_y": th.position.y, "walk_xz": _torrik_xz + Vector2(-1.75, 0.85),
+		"ring_xz": _torrik_xz, "click_radius": 1.95, "has_4dir": false, "is_npc": true,
 		"npc_data": {
-			"id": "master_delver_torrik", "name": "Master Delver Torrik",
-			"portrait": "res://assets/sprites/npc_hd2d/npc-old-garrick.png",
+			"id": "grizzled_miner_torrik", "name": "Old Miner Torrik",
+			"portrait": "res://assets/sprites/npc_hd2d/npc-grizzled-miner.png",
 			"lines": [
-				"Mind your lantern down here, Warden! You're standing inside the richest mine in the eastern Highlands.",
-				"West gallery holds tight Iron and Silver clusters (Lv. 22–35). East gallery is stacked with Silver and Gold (Lv. 35–48). And all the way north in the crystal chamber lie rare Mythril, glowing Sunstone, and Ancient Aether Crystal veins (Lv. 60–85)!"
+				"Hah! Easy there, Warden — almost caught a splinter from this stubborn silver seam! Nothing wakes up old bones like swingin' iron in the cool dark.",
+				"This mine's the finest training ground in the eastern Highlands: you've got Copper and Tin right off the south entrance shaft, a whole drift of rich Iron to the west, Iron and Silver right here in my east gallery, and gleaming Gold veins back in the north vault past the central pillar.",
+				"Lookin' for Mythril, Sunstone, or the truly rare stuff? Heh — you won't strike veins that deep in a frontier hillside mine like this! Rumor says those only run beneath the high volcanic peaks far north of the Highlands Pass."
 			],
 		},
 	}
 	player.interactables.append(torrik_inter)
 	_npc_agents.append({
-		"id": "master_delver_torrik", "node": th, "sprite": tsp, "mat": tcmat,
-		"home": txz, "height": 2.15, "base_height": 2.15, "base_tint": Color(1.0, 0.94, 0.84, 1.0),
+		"id": "grizzled_miner_torrik", "node": th, "sprite": tsp, "mat": null,
+		"home": _torrik_xz, "height": 2.38, "base_height": 2.38, "base_tint": Color(1.0, 0.94, 0.84, 1.0),
 		"stationary": true, "routine": "", "waypoints": [], "wp_idx": 0, "wait_timer": 0.0, "move_speed": 1.8,
-		"has_4dir": false, "walk_tex": null, "walk_diag_tex": null, "idle_tex": ttex,
-		"interactable": torrik_inter, "state": "idle", "timer": 0.0, "target": txz,
-		"walk_phase": 0.0, "dir4": "down", "dir8": "down", "phase": 0.8, "highlight_timer": 0.0,
+		"has_4dir": false, "walk_tex": null, "walk_diag_tex": null, "idle_tex": _torrik_idle_tex,
+		"interactable": torrik_inter, "state": "idle", "timer": 0.0, "target": _torrik_xz,
+		"walk_phase": 0.0, "dir4": "right", "dir8": "right", "phase": 0.8, "highlight_timer": 0.0,
 	})
 
-	# 5. RUNESCAPE-STYLE UNDERGROUND ORE GALLERIES (3 Progressive Tiers — Dense 3–4 Vein Clusters!)
+	# 5. RUNESCAPE-STYLE LOW-TO-MEDIUM ORE GALLERIES (Strictly Copper, Tin, Iron, Silver & Gold — ZERO high-tier endgame ore!)
 	_mining_spots.clear()
 	var cave_ores: Array[Dictionary] = [
-		# WEST GALLERY: 4× Iron + 4× Silver clustered side-by-side!
-		{"id": "cave_w_iron_0",   "pos_xz": Vector2(-11.5,  7.2), "ores": [{"species": "iron_vein",   "weight": 100}]},
-		{"id": "cave_w_iron_1",   "pos_xz": Vector2(-13.8,  6.4), "ores": [{"species": "iron_vein",   "weight": 100}]},
-		{"id": "cave_w_iron_2",   "pos_xz": Vector2(-15.5,  4.5), "ores": [{"species": "iron_vein",   "weight": 100}]},
-		{"id": "cave_w_iron_3",   "pos_xz": Vector2(-11.8,  4.2), "ores": [{"species": "iron_vein",   "weight": 100}]},
-		{"id": "cave_w_silver_0", "pos_xz": Vector2(-14.5,  0.5), "ores": [{"species": "silver_vein", "weight": 100}]},
-		{"id": "cave_w_silver_1", "pos_xz": Vector2(-16.8, -0.4), "ores": [{"species": "silver_vein", "weight": 100}]},
-		{"id": "cave_w_silver_2", "pos_xz": Vector2(-15.2, -2.6), "ores": [{"species": "silver_vein", "weight": 100}]},
-		{"id": "cave_w_silver_3", "pos_xz": Vector2(-12.8, -2.2), "ores": [{"species": "silver_vein", "weight": 100}]},
+		# SECTION 1 — SOUTH ENTRY ALCOVES (Lv. 1–10: Copper & Tin)
+		{"id": "cave_s_copper_0", "pos_xz": Vector2( -8.4, 15.2), "ores": [{"species": "copper_vein", "weight": 100}]},
+		{"id": "cave_s_copper_1", "pos_xz": Vector2( -9.6, 13.0), "ores": [{"species": "copper_vein", "weight": 85}, {"species": "tin_vein", "weight": 15}]},
+		{"id": "cave_s_copper_2", "pos_xz": Vector2( -7.4, 12.2), "ores": [{"species": "copper_vein", "weight": 100}]},
+		{"id": "cave_s_tin_0",    "pos_xz": Vector2(  8.4, 15.0), "ores": [{"species": "tin_vein",    "weight": 100}]},
+		{"id": "cave_s_tin_1",    "pos_xz": Vector2(  9.8, 12.8), "ores": [{"species": "tin_vein",    "weight": 85}, {"species": "copper_vein", "weight": 15}]},
+		{"id": "cave_s_tin_2",    "pos_xz": Vector2(  7.6, 11.8), "ores": [{"species": "tin_vein",    "weight": 100}]},
 
-		# EAST GALLERY: 4× Silver + 4× Gold clustered side-by-side!
-		{"id": "cave_e_silver_0", "pos_xz": Vector2( 10.8,  1.8), "ores": [{"species": "silver_vein", "weight": 100}]},
-		{"id": "cave_e_silver_1", "pos_xz": Vector2( 13.2,  1.0), "ores": [{"species": "silver_vein", "weight": 100}]},
-		{"id": "cave_e_silver_2", "pos_xz": Vector2( 15.2, -0.8), "ores": [{"species": "silver_vein", "weight": 100}]},
-		{"id": "cave_e_silver_3", "pos_xz": Vector2( 12.2, -1.6), "ores": [{"species": "silver_vein", "weight": 100}]},
-		{"id": "cave_e_gold_0",   "pos_xz": Vector2( 13.5, -6.2), "ores": [{"species": "gold_vein",   "weight": 100}]},
-		{"id": "cave_e_gold_1",   "pos_xz": Vector2( 16.0, -7.2), "ores": [{"species": "gold_vein",   "weight": 100}]},
-		{"id": "cave_e_gold_2",   "pos_xz": Vector2( 15.0, -9.8), "ores": [{"species": "gold_vein",   "weight": 100}]},
-		{"id": "cave_e_gold_3",   "pos_xz": Vector2( 12.4, -9.2), "ores": [{"species": "gold_vein",   "weight": 100}]},
+		# SECTION 2 — WEST IRON DRIFT (Lv. 22: 6× Dense Iron Veins for power-leveling!)
+		{"id": "cave_w_iron_0",   "pos_xz": Vector2(-24.8,  5.8), "ores": [{"species": "iron_vein",   "weight": 100}]},
+		{"id": "cave_w_iron_1",   "pos_xz": Vector2(-27.2,  3.6), "ores": [{"species": "iron_vein",   "weight": 100}]},
+		{"id": "cave_w_iron_2",   "pos_xz": Vector2(-26.8,  0.6), "ores": [{"species": "iron_vein",   "weight": 100}]},
+		{"id": "cave_w_iron_3",   "pos_xz": Vector2(-24.4, -2.0), "ores": [{"species": "iron_vein",   "weight": 100}]},
+		{"id": "cave_w_iron_4",   "pos_xz": Vector2(-21.2, -3.6), "ores": [{"species": "iron_vein",   "weight": 100}]},
+		{"id": "cave_w_iron_5",   "pos_xz": Vector2(-19.2,  6.2), "ores": [{"species": "iron_vein",   "weight": 100}]},
 
-		# DEEP NORTH CRYSTAL CHAMBER: Higher-Tier Rare Veins (Mythril, Sunstone & Ancient Aether Crystal!)
-		{"id": "cave_n_mythril_0",  "pos_xz": Vector2(-8.2, -15.5), "ores": [{"species": "mythril_vein",        "weight": 100}]},
-		{"id": "cave_n_mythril_1",  "pos_xz": Vector2(-6.2, -17.5), "ores": [{"species": "mythril_vein",        "weight": 100}]},
-		{"id": "cave_n_mythril_2",  "pos_xz": Vector2(-8.8, -18.6), "ores": [{"species": "mythril_vein",        "weight": 100}]},
-		{"id": "cave_n_mythril_3",  "pos_xz": Vector2(-4.4, -19.2), "ores": [{"species": "mythril_vein",        "weight": 100}]},
-		{"id": "cave_n_sunstone_0", "pos_xz": Vector2( 5.4, -15.8), "ores": [{"species": "sunstone_vein",       "weight": 100}]},
-		{"id": "cave_n_sunstone_1", "pos_xz": Vector2( 7.8, -17.2), "ores": [{"species": "sunstone_vein",       "weight": 100}]},
-		{"id": "cave_n_sunstone_2", "pos_xz": Vector2( 6.2, -19.4), "ores": [{"species": "sunstone_vein",       "weight": 100}]},
-		{"id": "cave_n_aether_0",   "pos_xz": Vector2(-1.4, -20.2), "ores": [{"species": "aether_crystal_vein", "weight": 100}]},
-		{"id": "cave_n_aether_1",   "pos_xz": Vector2( 1.6, -20.2), "ores": [{"species": "aether_crystal_vein", "weight": 100}]},
+		# SECTION 3 — EAST IRON & SILVER WORKINGS (Lv. 22–35, right where Old Miner Torrik works!)
+		{"id": "cave_e_iron_0",   "pos_xz": Vector2( 22.8,  6.4), "ores": [{"species": "iron_vein",   "weight": 100}]},
+		{"id": "cave_e_iron_1",   "pos_xz": Vector2( 25.8,  4.8), "ores": [{"species": "iron_vein",   "weight": 100}]},
+		{"id": "cave_e_iron_2",   "pos_xz": Vector2( 27.6,  2.2), "ores": [{"species": "iron_vein",   "weight": 100}]},
+		{"id": "cave_e_silver_0", "pos_xz": Vector2( 23.2, -1.6), "ores": [{"species": "silver_vein", "weight": 100}]}, # Right beside Torrik's pickaxe!
+		{"id": "cave_e_silver_1", "pos_xz": Vector2( 26.8, -2.4), "ores": [{"species": "silver_vein", "weight": 100}]},
+		{"id": "cave_e_silver_2", "pos_xz": Vector2( 25.4, -5.4), "ores": [{"species": "silver_vein", "weight": 100}]},
+		{"id": "cave_e_silver_3", "pos_xz": Vector2( 22.2, -6.2), "ores": [{"species": "silver_vein", "weight": 100}]},
+		{"id": "cave_e_silver_4", "pos_xz": Vector2( 19.2, -5.6), "ores": [{"species": "silver_vein", "weight": 100}]},
+
+		# SECTION 4 — NORTH DEEP GOLD VAULT (Lv. 35–48: Silver & Gold mid-tier pinnacle!)
+		{"id": "cave_n_silver_0", "pos_xz": Vector2( -9.8, -21.2), "ores": [{"species": "silver_vein", "weight": 100}]},
+		{"id": "cave_n_silver_1", "pos_xz": Vector2( -8.4, -24.2), "ores": [{"species": "silver_vein", "weight": 100}]},
+		{"id": "cave_n_silver_2", "pos_xz": Vector2(  9.8, -21.2), "ores": [{"species": "silver_vein", "weight": 100}]},
+		{"id": "cave_n_silver_3", "pos_xz": Vector2(  8.4, -24.2), "ores": [{"species": "silver_vein", "weight": 100}]},
+		{"id": "cave_n_gold_0",   "pos_xz": Vector2( -4.2, -26.8), "ores": [{"species": "gold_vein",   "weight": 100}]},
+		{"id": "cave_n_gold_1",   "pos_xz": Vector2( -1.6, -27.6), "ores": [{"species": "gold_vein",   "weight": 100}]},
+		{"id": "cave_n_gold_2",   "pos_xz": Vector2(  1.6, -27.6), "ores": [{"species": "gold_vein",   "weight": 100}]},
+		{"id": "cave_n_gold_3",   "pos_xz": Vector2(  4.2, -26.8), "ores": [{"species": "gold_vein",   "weight": 100}]},
+		{"id": "cave_n_gold_4",   "pos_xz": Vector2(  0.0, -25.2), "ores": [{"species": "gold_vein",   "weight": 100}]},
 	]
 	for sp_cfg in cave_ores:
 		_register_mining_spot(props_root, str(sp_cfg["id"]), sp_cfg["pos_xz"], sp_cfg["ores"])
@@ -287,7 +686,7 @@ func _populate_zone_content() -> void:
 	_cache_occluders_and_lamps()
 	_build_zone_pathfinder()
 
-func _spawn_cave_prop(parent: Node3D, node_name: String, tex_path: String, pos_xz: Vector2, world_h: float, flip_h: bool = false, add_col_r: float = 0.0, tint: Color = Color(0.88, 0.82, 0.76, 1.0)) -> Node3D:
+func _spawn_cave_prop(parent: Node3D, node_name: String, tex_path: String, pos_xz: Vector2, world_h: float, flip_h: bool = false, add_col_r: float = 0.0, tint: Color = Color(0.92, 0.86, 0.78, 1.0)) -> Node3D:
 	var tex := GameState.load_crisp_tex(tex_path)
 	if tex == null:
 		return null
@@ -303,13 +702,30 @@ func _spawn_cave_prop(parent: Node3D, node_name: String, tex_path: String, pos_x
 	sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
 	sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 	sp.flip_h = flip_h
-	sp.position = Vector3(0.0, -0.08, 0.0)
+	sp.position = Vector3(0.0, -0.06, 0.0)
 	sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 	sp.shaded = true; sp.double_sided = true
 	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD; sp.alpha_scissor_threshold = 0.36
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	sp.modulate = tint
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	holder.add_child(sp)
+
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if ao_tex != null:
+		var aspect := float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+		var ww := world_h * aspect
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new(); pm.size = Vector2(clampf(ww * 0.85, 0.9, 3.6), clampf(ww * 0.44, 0.55, 2.2))
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = ao_tex; smat.albedo_color = Color(0.06, 0.04, 0.03, 0.72)
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		ao.material_override = smat; ao.position = Vector3(0.0, 0.025, 0.02)
+		holder.add_child(ao)
+
 	if add_col_r > 0.05:
 		var sb := StaticBody3D.new(); sb.collision_layer = 2; sb.collision_mask = 0
 		var cs := CollisionShape3D.new(); var cyl := CylinderShape3D.new()
@@ -320,7 +736,52 @@ func _spawn_cave_prop(parent: Node3D, node_name: String, tex_path: String, pos_x
 func _process(delta: float) -> void:
 	super._process(delta)
 	var t := Time.get_ticks_msec() * 0.001
-	for i in range(_cave_crystal_lights.size()):
-		var cl := _cave_crystal_lights[i]
-		if cl != null and is_instance_valid(cl):
-			cl.light_energy = 2.25 + sin(t * 2.2 + float(i) * 1.4) * 0.42
+
+	# Cozy organic torchlight & brass lantern flicker throughout all 4 cavern chambers!
+	for entry in _cave_torch_lights:
+		var lt: OmniLight3D = entry["light"]
+		if lt != null and is_instance_valid(lt):
+			var ph: float = float(entry["phase"])
+			var base_e: float = float(entry["base"])
+			lt.light_energy = base_e + sin(t * 7.2 + ph) * 0.22 + cos(t * 13.4 + ph * 1.7) * 0.11
+
+	# Living 4-frame pickaxe-swinging animation for Old Grizzled Miner Torrik!
+	if _torrik_sprite != null and is_instance_valid(_torrik_sprite) and _torrik_mine_tex != null:
+		var is_chatting: bool = (hud != null and bool(hud._any_modal_open))
+		if is_chatting:
+			if not _torrik_talking:
+				_torrik_talking = true
+				if _torrik_idle_tex != null:
+					_torrik_sprite.texture = _torrik_idle_tex
+					_torrik_sprite.hframes = 1; _torrik_sprite.vframes = 1; _torrik_sprite.frame = 0
+					_torrik_sprite.pixel_size = 2.18 / maxf(1.0, float(_torrik_idle_tex.get_height()))
+					_torrik_sprite.offset = Vector2(-float(_torrik_idle_tex.get_width()) * 0.5, 0.0)
+		else:
+			if _torrik_talking:
+				_torrik_talking = false
+				_torrik_sprite.texture = _torrik_mine_tex
+				_torrik_sprite.hframes = 4; _torrik_sprite.vframes = 1
+				_torrik_sprite.pixel_size = 2.38 / maxf(1.0, float(_torrik_mine_tex.get_height()))
+				_torrik_sprite.offset = Vector2(-float(_torrik_mine_tex.get_width()) / 8.0, 0.0)
+			# Natural heavy mining cadence: brief ready -> slow wind-up -> crisp downswing -> impact hold with sparks!
+			_torrik_anim_t = fposmod(_torrik_anim_t + delta, 1.55)
+			var f_idx := 0
+			if _torrik_anim_t < 0.38:
+				f_idx = 0
+			elif _torrik_anim_t < 0.86:
+				f_idx = 1
+			elif _torrik_anim_t < 1.06:
+				f_idx = 2
+			else:
+				f_idx = 3
+			_torrik_sprite.frame = f_idx
+			if f_idx == 3 and _torrik_last_frame != 3:
+				# Emit tiny golden iron-on-stone spark puffs right where Torrik's pickaxe strikes the silver vein!
+				var gy := _sample_ground_y(_torrik_xz.x + 1.15, _torrik_xz.y)
+				for _s in range(5):
+					_spawn_micro_particle(
+						Vector3(_torrik_xz.x + 1.15 + randf_range(-0.18, 0.18), gy + randf_range(0.75, 1.15), _torrik_xz.y + randf_range(-0.15, 0.15)),
+						Vector3(randf_range(-1.1, 0.4), randf_range(1.1, 2.2), randf_range(-0.6, 0.6)),
+						Color(1.0, 0.82, 0.36, 0.95), randf_range(0.08, 0.14), 0.38, -4.8
+					)
+			_torrik_last_frame = f_idx

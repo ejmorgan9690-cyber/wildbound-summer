@@ -1400,14 +1400,14 @@ func _spawn_r5_prospectors_mining_camp() -> void:
 	player.interactables.append({
 		"kind": "zone_gate",
 		"id": "sunstone_mine_cave_entrance",
-		"label": "Enter Sunstone Mine Cave (Silver, Gold, Mythril & Sunstone Veins)",
+		"label": "Enter Sunstone Mine Cave (Copper, Tin, Iron, Silver & Gold Veins)",
 		"pos_xz": R5_MINE_DOOR_XZ + Vector2(0.0, 1.8),
 		"walk_xz": R5_MINE_DOOR_XZ + Vector2(0.0, 2.9),
 		"ring_xz": R5_MINE_DOOR_XZ + Vector2(0.0, 1.8),
 		"glint_pos": Vector3(R5_MINE_DOOR_XZ.x, _sample_ground_y(R5_MINE_DOOR_XZ.x, R5_MINE_DOOR_XZ.y) + 2.45, R5_MINE_DOOR_XZ.y + 1.1),
 		"click_radius": 2.95,
 		"target_zone": "sunstone_mine_cave",
-		"spawn_pos": Vector3(0.0, 0.0, 17.5),
+		"spawn_pos": Vector3(0.0, 0.0, 22.5),
 		"facing": "north",
 	})
 
@@ -1485,7 +1485,7 @@ func _spawn_r5_prospectors_mining_camp() -> void:
 			"portrait": "res://assets/sprites/npc_hd2d/npc-carpenter-rowan.png",
 			"lines": [
 				"Welcome to Sunstone Ridge, Warden! Feel free to swing your pickaxe at our outdoor Copper, Tin, and Iron rock clusters right around camp — we grouped 'em tight so honest miners can train without trekking half a mile.",
-				"Once your Mining skill climbs higher, head right through that timbered tunnel mouth carved into the terracotta cliff behind the minecarts! Silver, Gold, Mythril, and rare glowing Sunstone veins run deep inside Sunstone Mine Cave.",
+				"Once your Mining skill climbs a bit, head right through that timbered tunnel mouth carved into the terracotta cliff behind the minecarts! Inside Sunstone Mine Cave you'll find rich Iron, Silver, and Gold veins — Old Torrik's down in the east drift chipping away right now.",
 				"Fair warning though: those crimson-cloaked Syndicate thugs hijacked the old Frontier Caravan Watchpost across the lower gorge bridge! That palisade was built decades ago to keep mountain boars off our ore wagons — now Commander Vex's scouts locked it down to stop anyone climbing the cliff stairs to the Ancient Sunstone Cairn!"
 			],
 		},

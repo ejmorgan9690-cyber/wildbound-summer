@@ -6909,7 +6909,19 @@ func _init_weather_fx() -> void:
 
 	_apply_weather_fx()
 
+func _is_underground_zone() -> bool:
+	return false
+
 func _apply_weather_fx() -> void:
+	if _is_underground_zone():
+		_rain_intensity_tgt = 0.0
+		_rain_intensity_cur = 0.0
+		if _rain_overlay_rect != null and is_instance_valid(_rain_overlay_rect):
+			_rain_overlay_rect.visible = false
+		AudioManager.set_weather_audio("clear", true)
+		if hud != null:
+			hud._refresh_top_bar()
+		return
 	var w := GameState.weather
 	_rain_intensity_tgt = 1.0 if w == "heavy_rain" else (0.48 if w == "light_rain" else 0.0)
 	if _rain_overlay_rect != null and is_instance_valid(_rain_overlay_rect):
@@ -6922,6 +6934,10 @@ func _apply_weather_fx() -> void:
 		hud._refresh_top_bar()
 
 func _update_weather_fx(delta: float) -> void:
+	if _is_underground_zone():
+		if _rain_overlay_rect != null and is_instance_valid(_rain_overlay_rect):
+			_rain_overlay_rect.visible = false
+		return
 	_rain_intensity_cur = move_toward(_rain_intensity_cur, _rain_intensity_tgt, delta * 1.4)
 	if _rain_overlay_rect != null and is_instance_valid(_rain_overlay_rect):
 		_rain_overlay_rect.visible = (_rain_intensity_cur > 0.005)
@@ -6944,7 +6960,7 @@ func _update_weather_fx(delta: float) -> void:
 			we.environment.tonemap_exposure = _base_tonemap_exposure + _lightning_flash * 0.42
 
 func _prepend_rain_dialogue(npc_id: String, lines_arr: Array[String]) -> void:
-	if GameState.weather == "clear":
+	if _is_underground_zone() or GameState.weather == "clear":
 		return
 	var heavy := (GameState.weather == "heavy_rain")
 	var rain_line := ""
@@ -7097,6 +7113,8 @@ func _cycle_time_of_day() -> void:
 	hud.show_toast("Time of Day: %s" % GameState.time_of_day.capitalize())
 
 func _apply_time_of_day() -> void:
+	if _is_underground_zone():
+		return
 	var sun := get_node_or_null("SunLight") as DirectionalLight3D
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if sun == null or we == null or we.environment == null:
@@ -13735,6 +13753,9 @@ func _init_world_life_atmosphere() -> void:
 			kept_sp.append(sp_e)
 	_world_interactable_sparkles = kept_sp
 	call_deferred("_populate_world_interactable_sparkles")
+	if _is_underground_zone():
+		_puddle_wetness = 0.0
+		return
 	var start_rain := (GameState.weather == "light_rain" or GameState.weather == "heavy_rain")
 	_puddle_wetness = maxf(GameState.world_ground_wetness, 0.85 if GameState.weather == "heavy_rain" else (0.58 if start_rain else 0.0))
 
@@ -14230,6 +14251,8 @@ func _on_player_footstep_planted(world_pos: Vector3) -> void:
 		AudioManager.footstep(surf, is_sprinting)
 
 func _update_world_life_atmosphere(delta: float, t: float) -> void:
+	if _is_underground_zone():
+		return
 	var is_dusk_or_night := (GameState.time_of_day == "dusk" or GameState.time_of_day == "night")
 	var is_raining := (GameState.weather == "light_rain" or GameState.weather == "heavy_rain")
 	var is_clear_day := (GameState.time_of_day == "day" and not is_raining)
