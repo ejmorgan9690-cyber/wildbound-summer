@@ -1,0 +1,42 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/route6_mossveil_hollow.gd" id="1"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_r6"]
+sky_top_color = Color(0.20, 0.44, 0.52, 1)
+sky_horizon_color = Color(0.62, 0.80, 0.78, 1)
+ground_bottom_color = Color(0.14, 0.26, 0.22, 1)
+ground_horizon_color = Color(0.36, 0.54, 0.48, 1)
+
+[sub_resource type="Sky" id="Sky_r6"]
+sky_material = SubResource("ProceduralSkyMaterial_r6")
+
+[sub_resource type="Environment" id="Environment_r6"]
+background_mode = 2
+sky = SubResource("Sky_r6")
+ambient_light_source = 2
+ambient_light_color = Color(0.68, 0.84, 0.80, 1)
+ambient_light_energy = 0.46
+fog_enabled = true
+fog_light_color = Color(0.64, 0.82, 0.80, 1)
+fog_density = 0.0022
+tonemap_mode = 2
+tonemap_exposure = 0.92
+
+[node name="Route6MossveilHollow" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_r6")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.80, 0.38, -0.44, 0, 0.76, 0.65, 0.58, -0.52, 0.62, 0, 22, 0)
+light_color = Color(0.92, 0.98, 0.92, 1)
+light_energy = 0.90
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+directional_shadow_mode = 2
+directional_shadow_max_distance = 110.0
+
+[node name="VillageProps" type="Node3D" parent="."]

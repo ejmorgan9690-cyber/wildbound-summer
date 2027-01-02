@@ -142,6 +142,12 @@ func _get_minimap_config() -> Dictionary:
 				"world_min": Vector2(-48.0, -48.0), "world_size": Vector2(96.0, 96.0),
 				"offset": Vector2(84.5, 0.0), "is_forest": false,
 			},
+			{
+				"side": "west", "seam": -42.5,
+				"splat_path": "res://assets/textures/route6_mossveil_splat.png",
+				"world_min": Vector2(-48.0, -48.0), "world_size": Vector2(96.0, 96.0),
+				"offset": Vector2(-84.5, 0.0), "is_forest": true,
+			},
 		],
 	}
 
@@ -192,6 +198,11 @@ func _check_zone_gate_transitions() -> void:
 		if not _check_zone_gate_by_target("route5_sunstone_ridge", Vector3(39.0, player.global_position.y, 12.5)):
 			return
 		_transition_to_zone("route5_sunstone_ridge", Vector3(-37.5, 0.0, 12.5), "east")
+	# Walk West through the West Trailhead -> Enter Route 6: Mossveil Hollow!
+	elif player.global_position.x <= -41.2 and absf(player.global_position.z - (-11.5)) <= 4.2:
+		if not _check_zone_gate_by_target("route6_mossveil_hollow", Vector3(-39.0, player.global_position.y, -11.5)):
+			return
+		_transition_to_zone("route6_mossveil_hollow", Vector3(37.5, 0.0, -11.5), "west")
 
 # ==============================================================================
 # SPLAT & CRYSTAL SPRINGS GEOMETRY HELPERS
@@ -880,18 +891,16 @@ func _spawn_r4_gates_and_cairns() -> void:
 	_spawn_r4_prop_sprite(props_root, "R4WestTrailSignpost", "res://assets/sprites/prop-signpost.png", west_sign_xz, 2.05, true, 0.35)
 	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_West", west_lamp_xz, false)
 	player.interactables.append({
-		"kind": "route_sign",
+		"kind": "zone_gate",
 		"id": "r4_west_mossveil_trailhead",
-		"label": "West Trailhead -> Mossveil Hollow",
+		"label": "Travel West -> Route 6: Mossveil Hollow",
 		"pos_xz": west_sign_xz,
-		"walk_xz": Vector2(-36.5, -12.6),
+		"walk_xz": Vector2(-37.5, -11.8),
 		"ring_xz": west_sign_xz,
 		"click_radius": 2.4,
-		"sign_title": "West Trailhead — Mossveil Hollow",
-		"sign_lines": [
-			"WEST: Mossveil Hollow — Misty Ancient Woodland, Sunken Ruins & the West Rune Keystone Sanctum (Next Route!).",
-			"Fresh Syndicate boot prints head west down the mossy cobblestones..."
-		],
+		"target_zone": "route6_mossveil_hollow",
+		"spawn_pos": Vector3(37.5, 0.0, -11.5),
+		"facing": "west",
 	})
 
 	var east_sign_xz := _ensure_r4_off_road(Vector2(38.6, 8.8), 1.15)

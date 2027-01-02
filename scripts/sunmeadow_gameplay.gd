@@ -1271,6 +1271,7 @@ func _populate_world_interactable_sparkles() -> void:
 		"highland_ledger":    [1.35, Color(1.0, 0.90, 0.54)],
 		"highland_shrine":    [2.15, Color(0.64, 0.96, 1.0)],
 		"sunstone_cairn":     [2.25, Color(1.0, 0.84, 0.34)],
+		"mossveil_sanctum":   [2.25, Color(0.28, 0.96, 0.88)],
 		"route_sign":         [1.45, Color(1.0, 0.90, 0.58)],
 	}
 	for it in player.interactables:
@@ -6006,6 +6007,10 @@ func _on_player_interact(target: Dictionary) -> void:
 		"sunstone_cairn":
 			if has_method("_on_interact_sunstone_cairn"):
 				call("_on_interact_sunstone_cairn")
+
+		"mossveil_sanctum":
+			if has_method("_on_interact_mossveil_sanctum"):
+				call("_on_interact_mossveil_sanctum")
 
 		"route_sign":
 			var sign_id := str(target.get("id", ""))

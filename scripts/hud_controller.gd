@@ -370,6 +370,16 @@ var _touch_vec: Vector2 = Vector2.ZERO
 
 var _any_modal_open: bool = false
 
+# Interactive Solara Parchment World Map Overlay ([M] or Top Bar "Map")
+var _world_map_overlay: Control = null
+var _world_map_stage: Control = null
+var _world_map_info_title: Label = null
+var _world_map_info_meta: Label = null
+var _world_map_info_desc: Label = null
+var _world_map_warp_btn: Button = null
+var _world_map_selected_id: String = "sunmeadow_village"
+var _world_map_pin_btns: Dictionary = {}
+
 func _ready() -> void:
 	layer = 10
 	_xp_float_layer = Control.new()
@@ -393,6 +403,7 @@ func _ready() -> void:
 	_build_cooking_overlay()
 	_build_modal_backdrop()
 	_build_dialogue_box()
+	_build_world_map_overlay()
 	_build_generic_window()
 	_build_book_reader_overlay()
 	_build_levelup_banner()
@@ -583,6 +594,23 @@ func _get_hud_icon(icon_id: String) -> ImageTexture:
 				img.set_pixel(12, y, Color(0.86, 0.24, 0.14))
 			img.set_pixel(11, 15, Color(0.86, 0.24, 0.14))
 			img.set_pixel(12, 15, Color(0.86, 0.24, 0.14))
+		"world_map":
+			# Classic folded antique parchment world map with emerald land, sapphire river & red pin!
+			for y in range(5, 19):
+				for x in range(3, 21):
+					var fold_off := 1 if (x >= 9 and x <= 14) else 0
+					var py := clampi(y + fold_off, 4, 20)
+					var is_b := (x == 3 or x == 20 or y == 5 or y == 18 or x == 9 or x == 15)
+					var c := Color(0.56, 0.38, 0.18) if is_b else Color(0.94, 0.86, 0.66)
+					if not is_b:
+						if x >= 10 and x <= 14 and y >= 7 and y <= 16:
+							c = Color(0.32, 0.62, 0.34)
+						if y == 12 or (y == 13 and x >= 6 and x <= 17):
+							c = Color(0.28, 0.68, 0.88)
+					img.set_pixel(x, py, c)
+			for dy in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					img.set_pixel(12 + dx, 10 + dy, Color(0.94, 0.26, 0.20))
 		"day":
 			# Radiant golden sun
 			for y in range(6, 18):
@@ -761,6 +789,14 @@ func _build_top_bar() -> void:
 		else:
 			open_quests_modal()
 	)["btn"])
+	var map_t := _make_icon_tab("Map", "world_map", Color(0.18, 0.28, 0.22), Color(0.78, 0.92, 0.62), func():
+		if _world_map_overlay != null and _world_map_overlay.visible:
+			close_all_modals(true)
+		else:
+			open_world_map()
+	)
+	(map_t["btn"] as Button).tooltip_text = "Solara World Map [M]"
+	tab_row.add_child(map_t["btn"])
 
 	var sky_t := _make_icon_tab("Day", "day", Color(0.24, 0.20, 0.34), Color(0.76, 0.72, 0.94), func(): time_cycle_requested.emit())
 	_top_sky_btn = sky_t["btn"]
@@ -1889,6 +1925,8 @@ func close_all_modals(keep_fishing: bool = true) -> void:
 		_hunt_loot_panel.visible = false
 	if _book_overlay != null:
 		_book_overlay.visible = false
+	if _world_map_overlay != null:
+		_world_map_overlay.visible = false
 	_book_flipping = false
 	close_tool_preview_modal()
 	if _battle_wayfarer_box != null:
@@ -13581,6 +13619,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_fullscreen_mode()
 			get_viewport().set_input_as_handled()
 			return
+		if ke.pressed and not ke.echo and ke.keycode == KEY_M and not _battle_active and (_dialogue_box == null or not _dialogue_box.visible):
+			if _world_map_overlay != null and _world_map_overlay.visible:
+				AudioManager.blip()
+				close_all_modals(true)
+			elif not _any_modal_open:
+				open_world_map()
+			get_viewport().set_input_as_handled()
+			return
+		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE and _world_map_overlay != null and _world_map_overlay.visible:
+			AudioManager.blip()
+			close_all_modals(true)
+			get_viewport().set_input_as_handled()
+			return
 		if ke.pressed and not ke.echo and not _any_modal_open and not _battle_active and (_dialogue_box == null or not _dialogue_box.visible) and GameState.tool_belt_capacity > 0:
 			match ke.keycode:
 				KEY_1:
@@ -13766,6 +13817,8 @@ func close_hunting_loot_modal() -> void:
 		_hunt_loot_panel.visible = false
 	if _book_overlay != null:
 		_book_overlay.visible = false
+	if _world_map_overlay != null:
+		_world_map_overlay.visible = false
 	_book_flipping = false
 	close_tool_preview_modal()
 	if _battle_wayfarer_box != null:
@@ -14222,3 +14275,330 @@ func play_hunter_knockout_fade(predator_name: String, on_recover: Callable) -> v
 		if is_instance_valid(_hunter_ko_overlay):
 			_hunter_ko_overlay.visible = false
 	)
+
+# ==============================================================================
+# INTERACTIVE SOLARA WORLD MAP OVERLAY ([M] OR TOP BAR "MAP")
+# ==============================================================================
+func _get_world_map_regions() -> Array[Dictionary]:
+	return [
+		{
+			"id": "sunmeadow_village",
+			"name": "Sunmeadow Village",
+			"short": "Sunmeadow",
+			"nx": 0.51, "ny": 0.77,
+			"levels": "Safe Town • Starter Meadows (Lv. 1–3)",
+			"waystone_id": "sunmeadow_waystone",
+			"desc": "Your pastoral riverside home beneath Highcrest's quiet southern border. Home to Warden's Guildhall (Guildmaster Aldric), Market Square shops, Keeper Orin's Library, and the Sunmeadow Solara Waystone.",
+		},
+		{
+			"id": "route2_willowmist_riverway",
+			"name": "Willowmist Riverway",
+			"short": "Willowmist",
+			"nx": 0.17, "ny": 0.74,
+			"levels": "West Route • Wildkin Lv. 2–4",
+			"waystone_id": "",
+			"desc": "Misty willow-lined riverbanks west of Sunmeadow. Home to Old Garrick's Woodshed (Woodcutting), scenic river fishing bends, and tranquil woodland trails.",
+		},
+		{
+			"id": "route3_amberleaf_foothills",
+			"name": "Amberleaf Foothills",
+			"short": "Amberleaf",
+			"nx": 0.77, "ny": 0.68,
+			"levels": "East Route • Wildkin Lv. 3–6",
+			"waystone_id": "",
+			"desc": "Sunlit golden birch hills east of Sunmeadow featuring copper & iron quarry outcrops, Emberkeeper Torin's Kindling camp, and Alchemist Vespera's foothill cabin.",
+		},
+		{
+			"id": "route1_timberland",
+			"name": "Whispering Timberland",
+			"short": "Timberland",
+			"nx": 0.45, "ny": 0.52,
+			"levels": "North Route • Wildkin Lv. 3–5",
+			"waystone_id": "",
+			"desc": "Dense emerald pine woods north of Sunmeadow housing Whispering Pond & pier, Huntsman Dain's Hunters' Camp, and the carved-rock Northern Pass Archway.",
+		},
+		{
+			"id": "route4_verdant_highlands",
+			"name": "Verdant Highlands",
+			"short": "Verdant Highlands",
+			"nx": 0.46, "ny": 0.28,
+			"levels": "Highland Hub • Wildkin Lv. 5–8",
+			"waystone_id": "verdant_highlands_waystone",
+			"desc": "High emerald valley crossed by turquoise mineral springs and twin arched timber bridges. Houses the Ancient Solara Waystone Shrine (West Bluff) and branches West to Mossveil Hollow & East to Sunstone Ridge.",
+		},
+		{
+			"id": "route6_mossveil_hollow",
+			"name": "Mossveil Hollow",
+			"short": "Mossveil Hollow",
+			"nx": 0.18, "ny": 0.34,
+			"levels": "NW Route • Wildkin Lv. 6–10",
+			"waystone_id": "",
+			"desc": "Misty ancient emerald woodland west of Verdant Highlands. Home to Herbalist Sylvi's Waystation, glowing Twilight Glowcap groves, a Syndicate Excavation Camp, and the Sunken Mossveil Ruins (West Rune Keystone).",
+		},
+		{
+			"id": "route5_sunstone_ridge",
+			"name": "Sunstone Ridge",
+			"short": "Sunstone Ridge",
+			"nx": 0.81, "ny": 0.33,
+			"levels": "NE Route • Wildkin Lv. 6–10",
+			"waystone_id": "",
+			"desc": "Sun-drenched terracotta highland canyons east of Verdant Highlands. Features the Prospectors' Mining Camp (dense Copper/Tin/Iron clusters), hijacked Frontier Caravan Watchpost, and the Ancient Sunstone Cairn (East Rune Keystone).",
+		},
+		{
+			"id": "sunstone_mine_cave",
+			"name": "Sunstone Mine Cave",
+			"short": "Mine Cave",
+			"nx": 0.69, "ny": 0.40,
+			"levels": "Underground Galleries • Mining Lv. 22–85",
+			"waystone_id": "",
+			"desc": "Lantern-lit subterranean mine tunnel beneath Sunstone Ridge overseen by Master Delver Torrik. Packed with clustered Iron, Silver, Gold, Mythril, Sunstone, and rare Ancient Aether Crystal veins.",
+		},
+		{
+			"id": "deep_highlands_pass",
+			"name": "Deep Highlands Pass",
+			"short": "Deep Highlands",
+			"nx": 0.48, "ny": 0.12,
+			"levels": "Uncharted Northern Frontier (Next Chapter)",
+			"waystone_id": "",
+			"desc": "Towering mist-shrouded mountain passes north of the Verdant Highlands where Lieutenant Cael and Commander Vex's Ember Syndicate are gathering.",
+		},
+	]
+
+func _build_world_map_overlay() -> void:
+	_world_map_overlay = Control.new()
+	_world_map_overlay.name = "SolaraWorldMapOverlay"
+	_world_map_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_world_map_overlay.visible = false
+	_world_map_overlay.z_index = 46
+	add_child(_world_map_overlay)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.04, 0.03, 0.02, 0.78)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_world_map_overlay.add_child(dim)
+
+	var frame := PanelContainer.new()
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.offset_left = 44
+	frame.offset_right = -44
+	frame.offset_top = 28
+	frame.offset_bottom = -28
+	var fstyle := StyleBoxFlat.new()
+	fstyle.bg_color = Color(0.14, 0.10, 0.07, 0.98)
+	fstyle.border_color = Color(0.84, 0.68, 0.34, 0.95)
+	fstyle.set_border_width_all(3)
+	fstyle.set_corner_radius_all(12)
+	fstyle.content_margin_left = 14
+	fstyle.content_margin_right = 14
+	fstyle.content_margin_top = 10
+	fstyle.content_margin_bottom = 12
+	frame.add_theme_stylebox_override("panel", fstyle)
+	_world_map_overlay.add_child(frame)
+
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 8)
+	frame.add_child(root_v)
+
+	# Header bar
+	var hdr := HBoxContainer.new()
+	root_v.add_child(hdr)
+	var title := Label.new()
+	title.text = "ATLAS OF SOLARA — WORLD MAP"
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(title)
+	var hint_l := Label.new()
+	hint_l.text = "Click any region pin for details & Waystone Fast-Travel  •  [M] / [Esc] Close"
+	hint_l.add_theme_font_size_override("font_size", 13)
+	hint_l.add_theme_color_override("font_color", Color(0.82, 0.76, 0.62))
+	hdr.add_child(hint_l)
+	var close_btn := _make_btn("Close [M]", Color(0.42, 0.18, 0.14))
+	close_btn.pressed.connect(func():
+		AudioManager.blip()
+		close_all_modals(true)
+	)
+	hdr.add_child(close_btn)
+
+	# 16:9 Aspect-Locked Parchment Map Canvas (ensures pins sit pixel-perfectly on every landmark at any resolution!)
+	var arc := AspectRatioContainer.new()
+	arc.ratio = 16.0 / 9.0
+	arc.stretch_mode = AspectRatioContainer.STRETCH_FIT
+	arc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_v.add_child(arc)
+
+	_world_map_stage = Control.new()
+	_world_map_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_world_map_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	arc.add_child(_world_map_stage)
+
+	var map_tr := TextureRect.new()
+	map_tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	map_tr.texture = GameState.load_crisp_tex("res://assets/textures/solara_world_map.jpg")
+	map_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	map_tr.stretch_mode = TextureRect.STRETCH_SCALE
+	_world_map_stage.add_child(map_tr)
+
+	_world_map_pin_btns.clear()
+	for reg: Dictionary in _get_world_map_regions():
+		var rid: String = str(reg["id"])
+		var nx: float = float(reg["nx"])
+		var ny: float = float(reg["ny"])
+		var pbtn := Button.new()
+		pbtn.anchor_left = nx
+		pbtn.anchor_right = nx
+		pbtn.anchor_top = ny
+		pbtn.anchor_bottom = ny
+		pbtn.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		pbtn.grow_vertical = Control.GROW_DIRECTION_BOTH
+		pbtn.offset_left = -74
+		pbtn.offset_right = 74
+		pbtn.offset_top = -16
+		pbtn.offset_bottom = 16
+		pbtn.text = str(reg["short"])
+		pbtn.add_theme_font_size_override("font_size", 13)
+		pbtn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var cb_sel := func():
+			AudioManager.blip()
+			_select_world_map_region(rid)
+		pbtn.pressed.connect(cb_sel)
+		_world_map_stage.add_child(pbtn)
+		_world_map_pin_btns[rid] = pbtn
+
+	# Bottom Region Dossier & Waystone Fast-Travel Bar
+	var info_panel := PanelContainer.new()
+	var istyle := StyleBoxFlat.new()
+	istyle.bg_color = Color(0.95, 0.90, 0.76, 0.98)
+	istyle.border_color = Color(0.62, 0.46, 0.24, 0.95)
+	istyle.set_border_width_all(2)
+	istyle.set_corner_radius_all(8)
+	istyle.content_margin_left = 14
+	istyle.content_margin_right = 14
+	istyle.content_margin_top = 8
+	istyle.content_margin_bottom = 8
+	info_panel.add_theme_stylebox_override("panel", istyle)
+	root_v.add_child(info_panel)
+
+	var ih := HBoxContainer.new()
+	ih.add_theme_constant_override("separation", 14)
+	info_panel.add_child(ih)
+
+	var iv := VBoxContainer.new()
+	iv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	iv.add_theme_constant_override("separation", 2)
+	ih.add_child(iv)
+
+	var top_r := HBoxContainer.new()
+	top_r.add_theme_constant_override("separation", 12)
+	iv.add_child(top_r)
+
+	_world_map_info_title = Label.new()
+	_world_map_info_title.add_theme_font_size_override("font_size", 18)
+	_world_map_info_title.add_theme_color_override("font_color", Color(0.20, 0.12, 0.06))
+	top_r.add_child(_world_map_info_title)
+
+	_world_map_info_meta = Label.new()
+	_world_map_info_meta.add_theme_font_size_override("font_size", 13)
+	_world_map_info_meta.add_theme_color_override("font_color", Color(0.36, 0.26, 0.14))
+	_world_map_info_meta.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	top_r.add_child(_world_map_info_meta)
+
+	_world_map_info_desc = Label.new()
+	_world_map_info_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_world_map_info_desc.add_theme_font_size_override("font_size", 13)
+	_world_map_info_desc.add_theme_color_override("font_color", Color(0.24, 0.18, 0.12))
+	iv.add_child(_world_map_info_desc)
+
+	_world_map_warp_btn = _make_btn("Fast-Travel via Waystone", Color(0.14, 0.46, 0.56))
+	_world_map_warp_btn.custom_minimum_size = Vector2(220, 44)
+	_world_map_warp_btn.visible = false
+	_world_map_warp_btn.pressed.connect(func():
+		for reg: Dictionary in _get_world_map_regions():
+			if str(reg["id"]) == _world_map_selected_id:
+				var wsid: String = str(reg.get("waystone_id", ""))
+				if not wsid.is_empty():
+					close_all_modals(true)
+					AudioManager.capture_success()
+					GameState.fast_travel_to_waystone(wsid)
+				break
+	)
+	ih.add_child(_world_map_warp_btn)
+
+func open_world_map() -> void:
+	if _world_map_overlay == null:
+		return
+	close_all_modals(true)
+	AudioManager.blip()
+	_world_map_overlay.visible = true
+	_set_modal_open(true)
+	var cur_z := GameState.current_zone_id
+	_select_world_map_region(cur_z if _world_map_pin_btns.has(cur_z) else "sunmeadow_village")
+
+func _select_world_map_region(reg_id: String) -> void:
+	_world_map_selected_id = reg_id
+	var cur_z := GameState.current_zone_id
+	var awakened := GameState.get_awakened_waystones()
+	var awakened_ids: Array[String] = []
+	for ws: Dictionary in awakened:
+		awakened_ids.append(str(ws["id"]))
+
+	var sel_reg: Dictionary = {}
+	for reg: Dictionary in _get_world_map_regions():
+		var rid: String = str(reg["id"])
+		if rid == reg_id:
+			sel_reg = reg
+		var btn: Button = _world_map_pin_btns.get(rid, null)
+		if btn == null:
+			continue
+		var is_here := (rid == cur_z)
+		var is_sel := (rid == reg_id)
+		var is_uncharted := (rid == "deep_highlands_pass")
+		var wsid: String = str(reg.get("waystone_id", ""))
+		var has_ws := (not wsid.is_empty() and awakened_ids.has(wsid))
+		var prefix := "★ " if is_here else ("◆ " if has_ws else ("? " if is_uncharted else "• "))
+		btn.text = prefix + str(reg["short"])
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(8)
+		sb.set_border_width_all(3 if (is_sel or is_here) else 2)
+		if is_here:
+			sb.bg_color = Color(0.92, 0.72, 0.16, 0.96)
+			sb.border_color = Color(1.0, 0.96, 0.72, 1.0)
+			btn.add_theme_color_override("font_color", Color(0.14, 0.08, 0.02))
+		elif is_sel:
+			sb.bg_color = Color(0.18, 0.44, 0.52, 0.96)
+			sb.border_color = Color(0.74, 0.96, 1.0, 1.0)
+			btn.add_theme_color_override("font_color", Color(0.98, 0.98, 0.94))
+		elif is_uncharted:
+			sb.bg_color = Color(0.24, 0.22, 0.24, 0.84)
+			sb.border_color = Color(0.62, 0.58, 0.54, 0.85)
+			btn.add_theme_color_override("font_color", Color(0.84, 0.80, 0.76))
+		else:
+			sb.bg_color = Color(0.16, 0.12, 0.08, 0.88)
+			sb.border_color = Color(0.86, 0.70, 0.36, 0.92) if not has_ws else Color(0.36, 0.92, 0.96, 0.96)
+			btn.add_theme_color_override("font_color", Color(0.98, 0.92, 0.76))
+		btn.add_theme_stylebox_override("normal", sb)
+		btn.add_theme_stylebox_override("hover", sb)
+		btn.add_theme_stylebox_override("pressed", sb)
+
+	if sel_reg.is_empty():
+		return
+	var here_tag := "  [YOU ARE HERE]" if str(sel_reg["id"]) == cur_z else ""
+	_world_map_info_title.text = str(sel_reg["name"]) + here_tag
+	var status_extra := ""
+	if str(sel_reg["id"]) == "route5_sunstone_ridge":
+		status_extra = "  •  East Keystone: %s" % ("Claimed" if bool(GameState.flags.get("has_east_keystone", false)) else "At NE Cairn")
+	elif str(sel_reg["id"]) == "route6_mossveil_hollow":
+		status_extra = "  •  West Keystone: %s" % ("Claimed" if bool(GameState.flags.get("has_west_keystone", false)) else "At NW Sunken Ruins")
+	elif str(sel_reg["id"]) == "route4_verdant_highlands":
+		status_extra = "  •  Waystone: %s" % ("Awakened" if bool(GameState.flags.get("waystone_highlands_awakened", false)) else "Dormant")
+	_world_map_info_meta.text = str(sel_reg["levels"]) + status_extra
+	_world_map_info_desc.text = str(sel_reg["desc"])
+
+	var sel_ws := str(sel_reg.get("waystone_id", ""))
+	var can_warp := (not sel_ws.is_empty() and awakened_ids.has(sel_ws) and str(sel_reg["id"]) != cur_z)
+	_world_map_warp_btn.visible = can_warp
+	if can_warp:
+		_world_map_warp_btn.text = "Fast-Travel -> %s" % str(sel_reg["short"])
+

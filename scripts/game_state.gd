@@ -45,6 +45,7 @@ const ZONE_SCENES: Dictionary = {
 	"route4_verdant_highlands": "res://scenes/route4_verdant_highlands.tscn",
 	"route5_sunstone_ridge": "res://scenes/route5_sunstone_ridge.tscn",
 	"sunstone_mine_cave": "res://scenes/sunstone_mine_cave.tscn",
+	"route6_mossveil_hollow": "res://scenes/route6_mossveil_hollow.tscn",
 }
 
 const ZONE_LOADING_COPY: Dictionary = {
@@ -75,6 +76,10 @@ const ZONE_LOADING_COPY: Dictionary = {
 	"sunstone_mine_cave": {
 		"enter": "Descending into Sunstone Mine Cave...",
 		"prep": "Lighting cavern lanterns & rich underground ore galleries...",
+	},
+	"route6_mossveil_hollow": {
+		"enter": "Entering Route 6: Mossveil Hollow...",
+		"prep": "Preparing misty ancient woods, glowing mushrooms & Sunken Mossveil Ruins...",
 	},
 }
 
@@ -477,6 +482,7 @@ var flags: Dictionary = {
 	"has_west_keystone": false,
 	"has_east_keystone": false,
 	"r5_watchpost_cleared": false,
+	"r6_excavation_cleared": false,
 	"shrine_guardian_beaten": false,
 	"waystone_highlands_awakened": false,
 	"caught_first_fish": false,
