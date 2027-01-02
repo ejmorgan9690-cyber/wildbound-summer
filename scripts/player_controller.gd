@@ -33,6 +33,7 @@ const STRIDE_DIST := 0.56 # Distance-driven footstep dust cadence (zero ice skat
 
 var is_interior_mode: bool = false
 var input_locked: bool = false
+var scripted_walk_active: bool = false
 var mobile_move_vec: Vector2 = Vector2.ZERO
 var interactables: Array[Dictionary] = []
 var tall_grass_zones: Array[Rect2] = []
@@ -885,8 +886,13 @@ func face_toward_xz(target_xz: Vector2) -> void:
 		_hero_model.set_locomotion(0.0, false, false)
 
 func animate_scripted_walk(dir_xz: Vector2, delta: float, step_dist: float = 0.06) -> void:
+	scripted_walk_active = true
 	if dir_xz.length_squared() > 0.0004:
 		_facing_yaw = atan2(dir_xz.x, dir_xz.y)
+		if absf(dir_xz.x) > absf(dir_xz.y):
+			facing_dir = "right" if dir_xz.x > 0.0 else "left"
+		else:
+			facing_dir = "down" if dir_xz.y > 0.0 else "up"
 		if _hero_model != null:
 			_hero_model.set_facing_yaw(_facing_yaw, delta, false)
 			_hero_model.set_locomotion(1.0, false, false)
@@ -894,6 +900,7 @@ func animate_scripted_walk(dir_xz: Vector2, delta: float, step_dist: float = 0.0
 				_hero_model.advance_stride(step_dist, dir_xz.x, delta)
 
 func stop_scripted_walk() -> void:
+	scripted_walk_active = false
 	if _hero_model != null:
 		_hero_model.set_locomotion(0.0, false, false)
 
@@ -2496,7 +2503,7 @@ func _physics_process(delta: float) -> void:
 				if randf() < 0.34:
 					_encounter_grace_timer = 3.2
 					wild_grass_step.emit()
-	else:
+	elif not scripted_walk_active:
 		if _is_walking:
 			_is_walking = false
 			_walk_frame_idx = 0

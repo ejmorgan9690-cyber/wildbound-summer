@@ -39,10 +39,10 @@ const R4_SPRING_POINTS: Array[Vector2] = [
 	Vector2( 52.0, -26.0),
 ]
 
-const R4_MINA_AMBUSH_XZ := Vector2(17.6, 6.8)
-const R4_SCOUT_A_XZ := Vector2(17.4, 2.5)
-const R4_SCOUT_B_XZ := Vector2(21.4, 2.6)
-const R4_LEDGER_TABLE_XZ := Vector2(22.4, 5.2)
+const R4_MINA_AMBUSH_XZ := Vector2(17.4, 6.8)
+const R4_SCOUT_A_XZ := Vector2(19.6, 1.4)
+const R4_SCOUT_B_XZ := Vector2(21.4, 1.6)
+const R4_LEDGER_TABLE_XZ := Vector2(22.4, 6.2)
 const R4_SHRINE_PEDESTAL_XZ := Vector2(-18.5, -10.4)
 
 var _r4_splat_img: Image = null
@@ -880,8 +880,8 @@ func _spawn_r4_syndicate_research_camp() -> void:
 	if props_root == null:
 		return
 
-	# 1. One central Campfire warming the Syndicate Research Camp clearing (basic birch flame — light your own fire for higher Kindling bonuses!)
-	_spawn_campfire_instance("r4_syndicate_fire_a", Vector2(19.6, 4.6), "birch_logs", true)
+	# 1. One central Campfire tucked neatly on the east camp clearing (clear of the direct walk-up path to Scouts Vane & Nyx!)
+	_spawn_campfire_instance("r4_syndicate_fire_a", Vector2(22.8, 3.8), "birch_logs", true)
 
 	# 2. Three Dark Charcoal Syndicate Field Tents framing the camp — ALL completely OFF the Upper Bridge road, with trodden dirt paths leading right into every cargo opening!
 	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_North", "res://assets/sprites/prop-syndicate-tent.png", Vector2(21.6, -1.2), 3.70, false, 1.55, -0.10)
@@ -1171,14 +1171,18 @@ func _spawn_r4_story_characters() -> void:
 	}
 	_npc_agents.append(_r4_mina_agent)
 
-	# 2. Cloaked Syndicate Scouts Vane & Nyx (East Cliff Research Camp!)
+	# 2. Cloaked Syndicate Scouts Vane & Nyx (proportionate human scale + living breathing & cloak-wind idle shader!)
 	_r4_scouts.clear()
 	var scout_tex := GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/npc-syndicate-scout.png")
+	var scout_idle_sh := load("res://shaders/scout_idle_wind.gdshader") as Shader
 	if scout_tex != null:
 		var specs := [
-			{"id": "syndicate_scout_vane", "name": "Syndicate Scout Vane", "xz": R4_SCOUT_A_XZ, "flip": false},
-			{"id": "syndicate_scout_nyx",  "name": "Syndicate Scout Nyx",  "xz": R4_SCOUT_B_XZ, "flip": true},
+			{"id": "syndicate_scout_vane", "name": "Syndicate Scout Vane", "xz": R4_SCOUT_A_XZ, "flip": false, "phase": 0.0},
+			{"id": "syndicate_scout_nyx",  "name": "Syndicate Scout Nyx",  "xz": R4_SCOUT_B_XZ, "flip": true,  "phase": 2.35},
 		]
+		var s_aspect := float(scout_tex.get_width()) / maxf(1.0, float(scout_tex.get_height()))
+		var s_world_h := 1.90 # Proportionate to Hero & Ranger Mina (~1.88m visual height!)
+		var s_world_w := s_world_h * s_aspect
 		for sc in specs:
 			var sxz: Vector2 = sc["xz"]
 			var sh := Node3D.new()
@@ -1186,9 +1190,30 @@ func _spawn_r4_story_characters() -> void:
 			sh.position = Vector3(sxz.x, _sample_ground_y(sxz.x, sxz.y), sxz.y)
 			npc_root.add_child(sh)
 
+			# Living idle mesh with subtle breathing + dark cloak blowing gently in the Highland wind!
+			var idle_qm := QuadMesh.new()
+			idle_qm.size = Vector2(s_world_w, s_world_h)
+			idle_qm.subdivide_width = 16
+			idle_qm.subdivide_depth = 20
+			var idle_mat := ShaderMaterial.new()
+			idle_mat.shader = scout_idle_sh
+			idle_mat.set_shader_parameter("sprite_tex", scout_tex)
+			idle_mat.set_shader_parameter("sprite_tint", Color(1.0, 0.96, 0.89))
+			idle_mat.set_shader_parameter("phase_offset", float(sc["phase"]))
+			idle_mat.set_shader_parameter("flip_x", 1.0 if bool(sc["flip"]) else 0.0)
+			var idle_mi := MeshInstance3D.new()
+			idle_mi.name = "ScoutIdleCloth"
+			idle_mi.mesh = idle_qm
+			idle_mi.material_override = idle_mat
+			idle_mi.position = Vector3(0.0, s_world_h * 0.5 - 0.04, 0.0)
+			idle_mi.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+			idle_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			sh.add_child(idle_mi)
+
+			# 6-frame back-view running Sprite3D (hidden while idle; shown when turning around & sprinting across the bridge!)
 			var ssp := Sprite3D.new()
 			ssp.texture = scout_tex
-			ssp.pixel_size = 2.28 / maxf(1.0, float(scout_tex.get_height()))
+			ssp.pixel_size = s_world_h / maxf(1.0, float(scout_tex.get_height()))
 			ssp.centered = false
 			ssp.offset = Vector2(-float(scout_tex.get_width()) * 0.5, 0.0)
 			ssp.flip_h = bool(sc["flip"])
@@ -1197,15 +1222,16 @@ func _spawn_r4_story_characters() -> void:
 			ssp.shaded = true
 			ssp.double_sided = true
 			ssp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-			ssp.alpha_scissor_threshold = 0.42
+			ssp.alpha_scissor_threshold = 0.52
 			ssp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			ssp.modulate = Color(1.0, 0.96, 0.89, 1.0)
 			ssp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			ssp.visible = false
 			sh.add_child(ssp)
 
 			var sao := MeshInstance3D.new()
 			var spm := PlaneMesh.new()
-			spm.size = Vector2(0.95, 0.56)
+			spm.size = Vector2(0.86, 0.50)
 			sao.mesh = spm
 			var ssmat := StandardMaterial3D.new()
 			ssmat.albedo_texture = GameState.load_tex("res://assets/textures/contact_ao_soft.png")
@@ -1239,6 +1265,7 @@ func _spawn_r4_story_characters() -> void:
 			_r4_scouts.append({
 				"id": str(sc["id"]),
 				"node": sh,
+				"idle_mesh": idle_mi,
 				"sprite": ssp,
 				"xz": sxz,
 				"flip": bool(sc["flip"]),
@@ -1298,23 +1325,17 @@ func _sync_r4_story_state() -> void:
 
 	for sc in _r4_scouts:
 		var hn: Node3D = sc["node"]
+		var im: MeshInstance3D = sc.get("idle_mesh", null)
 		var ssp: Sprite3D = sc["sprite"]
 		var sinter: Dictionary = sc["inter"]
 		if hn != null and is_instance_valid(hn):
 			if scouts_present and not _r4_scout_retreat_active:
 				var sxz: Vector2 = sc["xz"]
 				hn.position = Vector3(sxz.x, _sample_ground_y(sxz.x, sxz.y), sxz.y)
+				if im != null and is_instance_valid(im):
+					im.visible = true
 				if ssp != null and is_instance_valid(ssp):
-					var itex: Texture2D = sc.get("idle_tex", null)
-					if itex != null:
-						ssp.texture = itex
-						ssp.hframes = 1
-						ssp.vframes = 1
-						ssp.frame = 0
-						ssp.pixel_size = 2.28 / maxf(1.0, float(itex.get_height()))
-						ssp.offset = Vector2(-float(itex.get_width()) * 0.5, 0.0)
-					ssp.flip_h = bool(sc.get("flip", false))
-					ssp.modulate = Color(1.0, 0.96, 0.89, 1.0)
+					ssp.visible = false
 			if not _r4_scout_retreat_active:
 				hn.visible = scouts_present
 		if player != null:
@@ -1366,8 +1387,8 @@ func _trigger_northern_pass_ambush() -> void:
 		"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
 		[],
 		func():
-			# Walk hero automatically straight up in front of Scouts Vane & Nyx before confronting them!
-			_start_r4_hero_walk_to(Vector2(19.2, 5.2), func():
+			# Walk hero naturally across the open camp dirt straight up in front of Scouts Vane & Nyx (100% clear of campfire!)
+			_start_r4_hero_walk_to(Vector2(20.4, 3.7), func():
 				if player != null and is_instance_valid(player):
 					player.face_toward_xz((R4_SCOUT_A_XZ + R4_SCOUT_B_XZ) * 0.5)
 				if not _r4_mina_agent.is_empty():
@@ -1437,15 +1458,19 @@ func _start_r4_scouts_bridge_retreat(on_done: Callable) -> void:
 	]
 	for i in range(_r4_scouts.size()):
 		var sc: Dictionary = _r4_scouts[i]
+		var im: MeshInstance3D = sc.get("idle_mesh", null)
+		if im != null and is_instance_valid(im):
+			im.visible = false
 		var ssp: Sprite3D = sc["sprite"]
 		var wtex: Texture2D = sc.get("walk_up_6f", null)
 		if ssp != null and is_instance_valid(ssp) and wtex != null:
+			ssp.visible = true
 			ssp.texture = wtex
 			ssp.hframes = 6
 			ssp.vframes = 1
 			ssp.frame = (i * 3) % 6
 			ssp.flip_h = false
-			ssp.pixel_size = 2.30 / maxf(1.0, float(wtex.get_height()))
+			ssp.pixel_size = 2.04 / maxf(1.0, float(wtex.get_height()))
 			ssp.offset = Vector2(-float(wtex.get_width()) / 12.0, 0.0)
 			ssp.modulate = Color(1.0, 0.96, 0.89, 1.0)
 		sc["retreat_path"] = paths[mini(i, paths.size() - 1)]
@@ -2012,7 +2037,6 @@ func _process(delta: float) -> void:
 			var dir_p := d_p / dist_p
 			var nxt_p := cur_p + dir_p * p_step
 			player.global_position = Vector3(nxt_p.x, _sample_walkable_y(nxt_p.x, nxt_p.y), nxt_p.y)
-			player.face_toward_xz(_r4_hero_walk_target)
 			if player.has_method("animate_scripted_walk"):
 				player.animate_scripted_walk(dir_p, delta, p_step)
 
