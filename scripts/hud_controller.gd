@@ -4246,8 +4246,11 @@ func _collect_sorted_pack_entries(sort_by_recent: bool) -> Dictionary:
 			"order": int(_pack_category_meta(cat)["order"]),
 			"recent": int(GameState.item_recent_seq.get(str(item_id), 0)),
 		})
-		cat_counts["all"] = int(cat_counts["all"]) + 1
-		cat_counts[cat] = int(cat_counts.get(cat, 0)) + 1
+		var slots_for_cat := maxi(1, int(ceil(float(qty) / float(GameState.MAX_BAG_STACK_SIZE))))
+		if str(meta.get("kind", "")) == "quest":
+			slots_for_cat = 1
+		cat_counts["all"] = int(cat_counts["all"]) + slots_for_cat
+		cat_counts[cat] = int(cat_counts.get(cat, 0)) + slots_for_cat
 
 	all_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if sort_by_recent:
@@ -4761,16 +4764,18 @@ func _populate_pack_inspector(slot: Dictionary) -> void:
 
 	var meta_lbl := Label.new()
 	var sell_v := int(slot.get("trophy_gold", int(meta.get("sell", 0))))
+	var total_pack_qty: int = int(slot.get("total_qty", qty))
+	var stack_suffix := (" (%d total)" % total_pack_qty) if total_pack_qty > qty else ""
 	if is_trophy:
 		meta_lbl.text = "Value: %d G" % sell_v
 	elif kind == "fish":
-		meta_lbl.text = "×%d • Total: %d G" % [qty, int(slot.get("fish_total_gold", sell_v * qty))]
+		meta_lbl.text = "×%d%s • Total: %d G" % [qty, stack_suffix, int(slot.get("fish_total_gold", sell_v * qty))]
 	elif bool(meta.get("unique_tool", false)):
 		meta_lbl.text = "Unique Tool"
 	elif sell_v > 0:
-		meta_lbl.text = "×%d • %d G ea" % [qty, sell_v]
+		meta_lbl.text = "×%d%s • %d G ea" % [qty, stack_suffix, sell_v]
 	else:
-		meta_lbl.text = "×%d" % qty
+		meta_lbl.text = "×%d%s" % [qty, stack_suffix]
 	meta_lbl.add_theme_font_size_override("font_size", 11)
 	meta_lbl.add_theme_color_override("font_color", Color(0.92, 0.86, 0.68))
 	tag_row.add_child(meta_lbl)
@@ -4894,7 +4899,7 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 	cap_panel.add_child(cap_h)
 
 	var cap_l := Label.new()
-	cap_l.text = ("%s: %d / %d Slots  •  Belt: %d" % [GameState.get_bag_tier_name(), bag_used, bag_max, GameState.tool_belt_capacity]) if GameState.tool_belt_capacity > 0 else ("%s: %d / %d Slots" % [GameState.get_bag_tier_name(), bag_used, bag_max])
+	cap_l.text = ("%s: %d / %d Slots (Max %d/stack)  •  Belt: %d" % [GameState.get_bag_tier_name(), bag_used, bag_max, GameState.MAX_BAG_STACK_SIZE, GameState.tool_belt_capacity]) if GameState.tool_belt_capacity > 0 else ("%s: %d / %d Slots (Max %d/stack)" % [GameState.get_bag_tier_name(), bag_used, bag_max, GameState.MAX_BAG_STACK_SIZE])
 	cap_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cap_l.add_theme_font_size_override("font_size", 12)
 	cap_l.add_theme_color_override("font_color", Color(1.0, 0.62, 0.56) if bag_used >= bag_max else (Color(1.0, 0.88, 0.44) if bag_ratio >= 0.82 else Color(0.94, 0.88, 0.74)))
@@ -5146,15 +5151,30 @@ func open_pack_modal(tab_override: String = "", silent: bool = false, tool_subta
 					var tot_g := 0
 					for rf in regs:
 						tot_g += int(rf["sell_gold"])
-					slots.append({
-						"key": "fish_" + item_id,
-						"id": item_id, "qty": regs.size(), "meta": meta, "cat": cat,
-						"is_trophy": false, "fish_regs": regs, "fish_total_gold": tot_g,
-					})
+					var rem_f: int = regs.size()
+					var f_si := 0
+					while rem_f > 0:
+						var chunk_f := mini(rem_f, GameState.MAX_BAG_STACK_SIZE)
+						slots.append({
+							"key": "fish_%s__s%d" % [item_id, f_si],
+							"id": item_id, "qty": chunk_f, "total_qty": regs.size(), "meta": meta, "cat": cat,
+							"is_trophy": false, "fish_regs": regs, "fish_total_gold": tot_g,
+						})
+						rem_f -= chunk_f
+						f_si += 1
 			else:
-				slots.append({
-					"key": item_id, "id": item_id, "qty": int(e["qty"]), "meta": meta, "cat": cat, "is_trophy": false,
-				})
+				var tot_q: int = int(e["qty"])
+				var max_st := GameState.MAX_BAG_STACK_SIZE if str(meta.get("kind", "")) != "quest" else 999999
+				var rem_q := tot_q
+				var s_idx := 0
+				while rem_q > 0:
+					var chunk := mini(rem_q, max_st)
+					slots.append({
+						"key": item_id if s_idx == 0 else ("%s__s%d" % [item_id, s_idx]),
+						"id": item_id, "qty": chunk, "total_qty": tot_q, "meta": meta, "cat": cat, "is_trophy": false,
+					})
+					rem_q -= chunk
+					s_idx += 1
 		if slots.is_empty():
 			_populate_pack_inspector({})
 			var nl := Label.new()
@@ -5528,7 +5548,18 @@ func _refresh_backpack_dock_grid_only() -> void:
 			continue
 		if not q_f.is_empty() and not (q_f in str(meta["name"]).to_lower()):
 			continue
-		shown.append({"key": str(e["id"]), "id": str(e["id"]), "qty": int(e["qty"]), "meta": meta, "cat": cat, "is_trophy": false})
+		var tot_dq: int = int(e["qty"])
+		var max_dst := GameState.MAX_BAG_STACK_SIZE if str(meta.get("kind", "")) != "quest" else 999999
+		var rem_dq := tot_dq
+		var d_si := 0
+		while rem_dq > 0:
+			var chunk_d := mini(rem_dq, max_dst)
+			shown.append({
+				"key": str(e["id"]) if d_si == 0 else ("%s__s%d" % [str(e["id"]), d_si]),
+				"id": str(e["id"]), "qty": chunk_d, "total_qty": tot_dq, "meta": meta, "cat": cat, "is_trophy": false,
+			})
+			rem_dq -= chunk_d
+			d_si += 1
 
 	var sel_found: Dictionary = {}
 	for s in shown:

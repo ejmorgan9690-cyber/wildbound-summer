@@ -8852,6 +8852,8 @@ func _process_woodcutting(delta: float) -> void:
 			var wc_dbl_cap := lerpf(0.12, 0.05, clampf(float(maxi(1, wc_req_l) - 1) / 75.0, 0.0, 1.0))
 			if randf() < clampf(GameState.get_woodcutting_double_chance(wc_lvl, axe, wc_req_l) + wc_food_b * 0.15, 0.0, wc_dbl_cap):
 				qty = 2
+			if qty > 1 and not GameState.can_add_item(log_id, qty):
+				qty = 1
 			GameState.add_item(log_id, qty)
 			GameState.add_skill_xp("woodcutting", xp_gain * qty, log_id, qty)
 			_chop_session_logs += qty
@@ -9691,6 +9693,8 @@ func _process_harvesting(delta: float) -> void:
 			var harv_dbl_cap := lerpf(0.12, 0.05, clampf(float(maxi(1, harv_req_l) - 1) / 75.0, 0.0, 1.0))
 			if randf() < clampf(GameState.get_harvesting_double_chance(h_lvl, sickle, harv_req_l) + harv_food_b * 0.15, 0.0, harv_dbl_cap):
 				qty = 2
+			if qty > 1 and not GameState.can_add_item(item_id, qty):
+				qty = 1
 			GameState.add_item(item_id, qty)
 			GameState.flags["harvested_first_fruit"] = true
 			if item_id == "sunberries" and int(GameState.flags.get("fern_harv_stage", 0)) == 1 and GameState.get_item_qty("sunberries") >= 3:
@@ -10191,6 +10195,8 @@ func _process_mining(delta: float) -> void:
 			var mine_dbl_cap := lerpf(0.12, 0.05, clampf(float(maxi(1, mine_req_l) - 1) / 75.0, 0.0, 1.0))
 			if randf() < clampf(GameState.get_mining_double_chance(m_lvl, pick, mine_req_l) + mine_food_b * 0.15, 0.0, mine_dbl_cap):
 				qty = 2
+			if qty > 1 and not GameState.can_add_item(item_id, qty):
+				qty = 1
 			GameState.add_item(item_id, qty)
 			GameState.add_skill_xp("mining", xp_gain * qty, item_id, qty)
 			_mine_session_ores += qty

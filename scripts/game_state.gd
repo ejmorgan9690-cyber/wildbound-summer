@@ -3438,6 +3438,7 @@ var active_tool_id: String = "" # Currently held active tool in hand (rods, axes
 const TOOL_BELT_SIZE: int = 5
 # Tool Belt & Bag Capacities (start with 0 Tool Belt slots & 16-slot Starter Travel Pack — upgrade at Wayfarer Galen!)
 var tool_belt_capacity: int = 0
+const MAX_BAG_STACK_SIZE: int = 60
 var bag_capacity: int = 16
 # Up to 5 Quick Tool Belt slots unlocked via Wayfarer Galen (2 -> 3 -> 4 -> 5 slots)
 var tool_belt: Array[String] = ["", "", "", "", ""]
@@ -3981,19 +3982,25 @@ func get_bag_tier_name() -> String:
 		return "Forager's Leather Satchel"
 	return "Starter Travel Pack"
 
+func get_slots_for_item_qty(item_id: String, qty: int) -> int:
+	if qty <= 0 or not ITEMS_DB.has(item_id):
+		return 0
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	var k := str(meta.get("kind", ""))
+	if k == "quest" or k == "gear_upgrade":
+		return 0
+	# Tools carried on your purchased Quick Tool Belt don't consume Bag slots!
+	if is_tool_on_belt(item_id):
+		return 0
+	return maxi(1, int(ceil(float(qty) / float(MAX_BAG_STACK_SIZE))))
+
 func get_bag_used_slots() -> int:
 	var used := 0
 	for iid in inventory.keys():
-		if int(inventory[iid]) <= 0 or not ITEMS_DB.has(iid):
+		var cnt := int(inventory[iid])
+		if cnt <= 0:
 			continue
-		var meta: Dictionary = ITEMS_DB.get(iid, {})
-		var k := str(meta.get("kind", ""))
-		if k == "quest" or k == "gear_upgrade":
-			continue
-		# Tools carried on your purchased Quick Tool Belt don't consume Bag slots!
-		if is_tool_on_belt(str(iid)):
-			continue
-		used += 1
+		used += get_slots_for_item_qty(str(iid), cnt)
 	return used
 
 func can_add_item(item_id: String, qty: int = 1) -> bool:
@@ -4001,12 +4008,30 @@ func can_add_item(item_id: String, qty: int = 1) -> bool:
 		return true
 	var meta: Dictionary = ITEMS_DB.get(item_id, {})
 	var k := str(meta.get("kind", ""))
-	if k == "quest" or k == "gear_upgrade":
+	if k == "quest" or k == "gear_upgrade" or is_tool_on_belt(item_id):
 		return true
-	# Already holding at least 1 of this stackable item (or slotted on Tool Belt) -> always fits!
-	if int(inventory.get(item_id, 0)) > 0 or is_tool_on_belt(item_id):
+	var cur_q := int(inventory.get(item_id, 0))
+	var cur_slots := get_slots_for_item_qty(item_id, cur_q)
+	var new_slots := get_slots_for_item_qty(item_id, cur_q + qty)
+	var extra_slots := maxi(0, new_slots - cur_slots)
+	if extra_slots <= 0:
 		return true
-	return get_bag_used_slots() < bag_capacity
+	return (get_bag_used_slots() + extra_slots) <= bag_capacity
+
+func get_max_addable_qty(item_id: String, desired_qty: int) -> int:
+	if desired_qty <= 0:
+		return 0
+	if can_add_item(item_id, desired_qty):
+		return desired_qty
+	var meta: Dictionary = ITEMS_DB.get(item_id, {})
+	var k := str(meta.get("kind", ""))
+	if k == "quest" or k == "gear_upgrade" or is_tool_on_belt(item_id):
+		return desired_qty
+	var cur_q := int(inventory.get(item_id, 0))
+	var cur_slots := get_slots_for_item_qty(item_id, cur_q)
+	var free_slots := maxi(0, bag_capacity - get_bag_used_slots())
+	var max_total_for_item := (cur_slots + free_slots) * MAX_BAG_STACK_SIZE
+	return clampi(max_total_for_item - cur_q, 0, desired_qty)
 
 func purchase_gear_upgrade(item_id: String) -> Dictionary:
 	var meta: Dictionary = ITEMS_DB.get(item_id, {})
@@ -4049,7 +4074,7 @@ func purchase_gear_upgrade(item_id: String) -> Dictionary:
 		bag_capacity = target_bag
 		save_game()
 		state_changed.emit()
-		return {"ok": true, "msg": "Upgraded to %s — Bag now holds %d unique slots!" % [str(meta["name"]), bag_capacity]}
+		return {"ok": true, "msg": "Upgraded to %s — Bag now holds %d slots (up to %d per stack)!" % [str(meta["name"]), bag_capacity, MAX_BAG_STACK_SIZE]}
 	return {"ok": false, "msg": "Unknown upgrade."}
 
 func add_item(item_id: String, qty: int = 1) -> void:
@@ -9653,9 +9678,10 @@ func withdraw_from_chest(item_id: String, qty: int = 1) -> Dictionary:
 	var have := int(storage_chest.get(item_id, 0))
 	if have <= 0 or qty <= 0:
 		return {"ok": false, "msg": "None in your chest."}
-	var move_q := mini(have, qty)
-	if not can_add_item(item_id, move_q):
-		return {"ok": false, "full": true, "msg": "Your bag is full (%d/%d slots)! Free a slot or upgrade your pack at Wayfarer Galen's stall." % [get_bag_used_slots(), bag_capacity]}
+	var req_q := mini(have, qty)
+	var move_q := get_max_addable_qty(item_id, req_q)
+	if move_q <= 0:
+		return {"ok": false, "full": true, "msg": "Your bag is full (%d/%d slots, max %d/stack)! Free a slot or upgrade your pack at Wayfarer Galen's stall." % [get_bag_used_slots(), bag_capacity, MAX_BAG_STACK_SIZE]}
 	var rem := have - move_q
 	if rem <= 0:
 		storage_chest.erase(item_id)
