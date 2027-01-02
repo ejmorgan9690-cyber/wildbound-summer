@@ -62,6 +62,9 @@ var _r4_hero_walk_target: Vector2 = Vector2.ZERO
 var _r4_hero_walk_on_done: Callable = Callable()
 var _r4_ambush_running: bool = false
 var _r4_ambush_prox_cd: float = 0.0
+var _r4_mina_desk_beat_active: bool = false
+var _r4_mina_at_desk: bool = false
+var _r4_mina_depart_after_desk: bool = false
 
 var _r4_ledger_marker: Sprite3D = null
 var _r4_ledger_ring: MeshInstance3D = null
@@ -1302,7 +1305,7 @@ func _sync_r4_story_state() -> void:
 			if player != null and not player.interactables.has(_r4_mina_agent["interactable"]):
 				player.interactables.append(_r4_mina_agent["interactable"])
 		else:
-			if not _r4_ambush_running and str(_r4_mina_agent.get("routine", "")) != "scripted_walk":
+			if not _r4_ambush_running and not _r4_mina_desk_beat_active and str(_r4_mina_agent.get("routine", "")) != "scripted_walk":
 				_r4_mina_holder.visible = false
 			if player != null and player.interactables.has(_r4_mina_agent["interactable"]):
 				player.interactables.erase(_r4_mina_agent["interactable"])
@@ -1514,10 +1517,44 @@ func _finish_r4_ambush_victory() -> void:
 			)
 	)
 
+func _start_r4_mina_south_departure() -> void:
+	if not is_inside_tree() or _r4_mina_agent.is_empty() or _r4_mina_holder == null or not is_instance_valid(_r4_mina_holder):
+		_r4_mina_desk_beat_active = false
+		return
+	_r4_mina_holder.visible = true
+	_r4_mina_agent["lock_facing"] = false
+	_r4_mina_agent["stationary"] = false
+	_r4_mina_agent["routine"] = "scripted_walk"
+	_r4_mina_agent["walk_phase"] = 0.0
+	_r4_mina_agent["scripted_path"] = [
+		Vector2(18.6, 9.6),
+		Vector2(14.0, 12.2),
+		Vector2(4.0, 18.5),
+		Vector2(0.0, 26.0),
+		Vector2(0.0, 41.0),
+	]
+	_r4_mina_agent["scripted_wp_idx"] = 0
+	_r4_mina_agent["scripted_speed"] = 2.25
+	_r4_mina_agent["scripted_restore_routine"] = ""
+	_r4_mina_agent["scripted_on_done"] = func():
+		_r4_mina_desk_beat_active = false
+		if _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+			_r4_mina_holder.visible = false
+
+func _schedule_r4_mina_desk_pause_then_leave() -> void:
+	var tw := get_tree().create_timer(1.05)
+	tw.timeout.connect(func():
+		if is_inside_tree():
+			_start_r4_mina_south_departure()
+	)
+
 func _trigger_mina_post_ambush_talk() -> void:
 	if _r4_ambush_running:
 		return
 	_r4_ambush_running = true
+	_r4_mina_desk_beat_active = true
+	_r4_mina_at_desk = false
+	_r4_mina_depart_after_desk = false
 	if _r4_mina_marker != null and is_instance_valid(_r4_mina_marker):
 		_r4_mina_marker.visible = false
 	if player != null and is_instance_valid(player):
@@ -1532,42 +1569,64 @@ func _trigger_mina_post_ambush_talk() -> void:
 		"Ranger Mina",
 		[
 			"Whoa — %s, that was unreal!! Everybody back in town always talks like Meadowborn ain't built for getting their hands dirty, and you just beat BOTH of those Syndicate scouts clean and sent 'em running across the upper bridge!" % GameState.player_name,
-			"Seriously, huge props — I can't believe how smoothly you handled them after they wiped my whole squad. Take these 2 Herb Tonics and 3 Bond Crystals from my satchel, you earned every bit of 'em!",
-			"I'm heading back south right now to patch up my Wildkin and tell Huntsman Dain everything I just saw. Look — in their hurry to bolt, they left their Field Ledger sitting open on the table. Give it a look before you head back!"
+			"Seriously, huge props — I can't believe how smoothly you handled them after they wiped my whole squad. Take these 2 Herb Tonics and 3 Bond Crystals from my satchel, you earned every bit of 'em! I'm heading back south to patch up my Wildkin and tell Huntsman Dain everything I just saw."
 		],
 		"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
 		[],
 		func():
-			# Start Mina's visible walk back down the south trail BEFORE advancing stage to 3 so she stays visible the whole walk out!
+			# As Mina spots the Field Ledger, she walks right over to the Syndicate desk while pointing it out!
 			if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
 				_r4_mina_holder.visible = true
-				_r4_mina_agent["lock_facing"] = false
 				_r4_mina_agent["stationary"] = false
 				_r4_mina_agent["routine"] = "scripted_walk"
 				_r4_mina_agent["walk_phase"] = 0.0
 				_r4_mina_agent["scripted_path"] = [
-					Vector2(14.0, 12.2),
-					Vector2(4.0, 18.5),
-					Vector2(0.0, 26.0),
-					Vector2(0.0, 41.0),
+					Vector2(19.4, 7.6),
+					Vector2(21.0, 7.2),
 				]
 				_r4_mina_agent["scripted_wp_idx"] = 0
-				_r4_mina_agent["scripted_speed"] = 2.25
+				_r4_mina_agent["scripted_speed"] = 2.45
 				_r4_mina_agent["scripted_restore_routine"] = ""
 				_r4_mina_agent["scripted_on_done"] = func():
-					if _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
-						_r4_mina_holder.visible = false
-			_r4_ambush_running = false
-			GameState.flags["mina_pass_stage"] = 3
-			GameState.flags["r4_scouts_fled"] = false
-			GameState.add_item("herb_tonic", 2)
-			GameState.add_item("aether_prism", 3)
-			GameState.save_game()
-			GameState.state_changed.emit()
-			_sync_r4_story_state()
-			if player != null and is_instance_valid(player):
-				player.input_locked = false
-			hud.show_item_received("herb_tonic", 2, "Syndicate Camp Cleared! Received 2× Herb Tonic, 3× Bond Crystal & +180 Gold!")
+					_r4_mina_at_desk = true
+					if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+						_r4_mina_agent["stationary"] = true
+						_r4_mina_agent["lock_facing"] = true
+						_set_npc_idle_facing(_r4_mina_agent, R4_LEDGER_TABLE_XZ.x - _r4_mina_holder.position.x, R4_LEDGER_TABLE_XZ.y - _r4_mina_holder.position.z)
+					if _r4_ledger_ring != null and is_instance_valid(_r4_ledger_ring):
+						_r4_ledger_ring.visible = true
+					if _r4_ledger_marker != null and is_instance_valid(_r4_ledger_marker):
+						if _r4_ledger_marker.texture == null:
+							_r4_ledger_marker.texture = GameState.get_quest_marker_texture("gold_exclaim")
+						_r4_ledger_marker.visible = true
+					if _r4_mina_depart_after_desk:
+						_r4_mina_depart_after_desk = false
+						_schedule_r4_mina_desk_pause_then_leave()
+			hud.open_dialogue(
+				"Ranger Mina",
+				[
+					"Wait — look! In their hurry to bolt, they left their Field Ledger sitting open right here on the table! Give it a look before you head back — I'll head south and let Huntsman Dain know!"
+				],
+				"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
+				[],
+				func():
+					_r4_ambush_running = false
+					GameState.flags["mina_pass_stage"] = 3
+					GameState.flags["r4_scouts_fled"] = false
+					GameState.add_item("herb_tonic", 2)
+					GameState.add_item("aether_prism", 3)
+					GameState.save_game()
+					GameState.state_changed.emit()
+					_sync_r4_story_state()
+					if player != null and is_instance_valid(player):
+						player.input_locked = false
+					hud.show_item_received("herb_tonic", 2, "Syndicate Camp Cleared! Received 2× Herb Tonic, 3× Bond Crystal & +180 Gold!")
+					# Pause ~1 second standing at the desk looking at the ledger, then walk smoothly down the south trail toward Huntsman Dain!
+					if _r4_mina_at_desk:
+						_schedule_r4_mina_desk_pause_then_leave()
+					else:
+						_r4_mina_depart_after_desk = true
+			)
 	)
 
 func _on_interact_highland_ledger() -> void:
@@ -2123,6 +2182,10 @@ func _process(delta: float) -> void:
 			_r4_scout_retreat_on_done = Callable()
 			if cb_done.is_valid():
 				cb_done.call()
+
+	# Have the hero naturally watch Ranger Mina walk over to inspect the Syndicate Field Ledger desk!
+	if _r4_ambush_running and _r4_mina_desk_beat_active and str(_r4_mina_agent.get("routine", "")) == "scripted_walk" and player != null and is_instance_valid(player) and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+		player.face_toward_xz(Vector2(_r4_mina_holder.position.x, _r4_mina_holder.position.z))
 
 	# Auto-trigger Part 1 Ambush cleanly as soon as the player walks up to Ranger Mina at the East Syndicate Camp!
 	if _r4_ambush_prox_cd > 0.0:
