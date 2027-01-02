@@ -2013,7 +2013,7 @@ func _build_dialogue_box() -> void:
 	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_dlg_text.custom_minimum_size = Vector2(220.0, 44.0)
 	_dlg_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_dlg_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_dlg_text.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_dlg_text.add_theme_font_size_override("font_size", 16)
 	_dlg_text.add_theme_color_override("font_color", Color(0.18, 0.13, 0.08))
 	v.add_child(_dlg_text)
@@ -2093,6 +2093,7 @@ func _render_dialogue_page() -> void:
 	var dlg_w := clampf(vp_w - 48.0, 320.0, 860.0)
 	var avail_btn_w := dlg_w - (142.0 if _dlg_portrait.visible else 40.0)
 	_dlg_text.custom_minimum_size = Vector2(avail_btn_w, 44.0)
+	_dlg_text.size.x = avail_btn_w
 
 	var all_btns: Array[Button] = []
 	if _dlg_page_idx < _dlg_pages.size() - 1:
@@ -4219,18 +4220,30 @@ func _fit_hud_to_viewport() -> void:
 		_window_panel.offset_bottom = win_h * 0.5 + 16.0
 	if _dialogue_box != null and is_instance_valid(_dialogue_box):
 		var dlg_w := clampf(vp_sz.x - 48.0, 320.0, 860.0)
+		var avail_w := dlg_w - (142.0 if (_dlg_portrait != null and _dlg_portrait.visible) else 40.0)
 		var row_cnt := maxi(1, _dlg_actions.get_child_count()) if _dlg_actions != null else 1
-		var dlg_h := 162.0 + float(row_cnt - 1) * 40.0
+		# Compute exact compact wrapped text height directly so Page 1 NEVER opens oversized before Godot finishes layout!
+		var chars_per_line := maxf(28.0, floor(avail_w / 8.8))
+		var txt_s := _dlg_text.text if _dlg_text != null else ""
+		var est_lines := 0
+		for para in txt_s.split("\n"):
+			est_lines += maxi(1, int(ceil(float(para.length()) / chars_per_line)))
+		est_lines = maxi(2, est_lines)
+		var text_h := float(est_lines) * 23.0 + 6.0
+		var content_h := 28.0 + text_h + 22.0 + float(row_cnt) * 38.0 + 38.0
+		var dlg_h := maxf(162.0, content_h)
+		if _dlg_text != null:
+			_dlg_text.custom_minimum_size = Vector2(avail_w, minf(text_h, 160.0))
+			_dlg_text.size.x = avail_w
 		_dialogue_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 		_dialogue_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		_dialogue_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		_dialogue_box.custom_minimum_size = Vector2(dlg_w, dlg_h)
-		_dialogue_box.reset_size()
-		var real_h := maxf(dlg_h, _dialogue_box.get_combined_minimum_size().y)
+		_dialogue_box.size = Vector2(dlg_w, dlg_h)
 		_dialogue_box.offset_left = -dlg_w * 0.5
 		_dialogue_box.offset_right = dlg_w * 0.5
 		_dialogue_box.offset_bottom = -36.0
-		_dialogue_box.offset_top = -36.0 - real_h
+		_dialogue_box.offset_top = -36.0 - dlg_h
 	_reposition_floating_docks()
 
 func _reposition_floating_docks() -> void:

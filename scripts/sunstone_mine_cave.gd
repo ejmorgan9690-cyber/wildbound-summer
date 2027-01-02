@@ -606,7 +606,7 @@ func _populate_zone_content() -> void:
 		Vector2( -9.2,  -6.2),
 		Vector2(  9.2,  -6.2),
 		Vector2(-15.6,   7.6),
-		Vector2(-25.8,   1.8),
+		Vector2(-27.2,  -4.6),
 		Vector2(-18.2,  -4.6),
 		Vector2( 15.6,   7.6),
 		Vector2( 25.8,   1.6),
@@ -701,7 +701,7 @@ func _populate_zone_content() -> void:
 	player.interactables.append(torrik_inter)
 	_npc_agents.append({
 		"id": "grizzled_miner_torrik", "node": th, "sprite": tsp, "mat": null,
-		"home": _torrik_xz, "height": 2.38, "base_height": 2.38, "base_tint": Color(1.0, 0.94, 0.84, 1.0),
+		"home": _torrik_xz, "height": 2.18, "base_height": 2.18, "base_tint": Color(1.0, 0.94, 0.84, 1.0),
 		"stationary": true, "routine": "", "waypoints": [], "wp_idx": 0, "wait_timer": 0.0, "move_speed": 1.8,
 		"has_4dir": false, "walk_tex": null, "walk_diag_tex": null, "idle_tex": _torrik_idle_tex,
 		"interactable": torrik_inter, "state": "idle", "timer": 0.0, "target": _torrik_xz,

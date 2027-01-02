@@ -8151,6 +8151,9 @@ func _set_npc_idle_facing(ag: Dictionary, dx: float, dz: float) -> void:
 			use_yaw = false
 		if chosen_tex != null:
 			sp.region_enabled = false
+			sp.hframes = 1
+			sp.vframes = 1
+			sp.frame = 0
 			sp.texture = chosen_tex
 			sp.pixel_size = float(ag["height"]) / maxf(1.0, float(chosen_tex.get_height()))
 			sp.offset = Vector2(-float(chosen_tex.get_width()) * 0.5, 0.0)
