@@ -3502,6 +3502,7 @@ func reset_new_game(p_name: String, preset: String, top_name: String = "Classic"
 	active_traps.clear()
 	hunting_records.clear()
 	_trap_uid_seq = 1
+	searched_containers.clear()
 	flags = {
 		"met_aldric": false,
 		"bonded_starter": false,
@@ -9101,6 +9102,7 @@ func sync_live_player_transform() -> void:
 const STORAGE_CHEST_MAX_SLOTS: int = 50
 var storage_chest: Dictionary = {} # item_id -> qty (max 50 unique stackable slots!)
 var obtained_books: Array[String] = [] # Collected & read Solara lore books & letters
+var searched_containers: Dictionary = {} # container_id -> true (strict one-time world loot guard!)
 
 const BOOKS_DB: Dictionary = {
 	"chronicles_of_solara": {
@@ -9644,6 +9646,23 @@ func unlock_book(book_id: String) -> bool:
 		return true
 	return false
 
+func has_searched_container(container_id: String) -> bool:
+	if container_id.is_empty():
+		return false
+	return bool(searched_containers.get(container_id, false))
+
+func search_world_container_once(container_id: String, min_gold: int = 7, max_gold: int = 12) -> Dictionary:
+	# Strict atomic one-time guard: records searched_containers[container_id] = true BEFORE granting gold & saving
+	# so double-clicks, reloads, or re-entering a zone can NEVER award duplicate gold!
+	if container_id.is_empty() or bool(searched_containers.get(container_id, false)):
+		return {"ok": false, "already_searched": true, "gold": 0}
+	searched_containers[container_id] = true
+	var g_found := randi_range(mini(min_gold, max_gold), maxi(min_gold, max_gold))
+	gold += g_found
+	save_game()
+	state_changed.emit()
+	return {"ok": true, "already_searched": false, "gold": g_found}
+
 func get_chest_slot_count() -> int:
 	var n := 0
 	for k in storage_chest.keys():
@@ -9744,6 +9763,7 @@ func save_game() -> void:
 		"trap_uid_seq": _trap_uid_seq,
 		"storage_chest": storage_chest,
 		"obtained_books": obtained_books,
+		"searched_containers": searched_containers,
 		"ground_book_drops": ground_book_drops,
 		"skills_dock_visible": skills_dock_visible,
 		"backpack_dock_visible": backpack_dock_visible,
@@ -9886,6 +9906,7 @@ func load_game() -> bool:
 	hunting_records = d["hunting_records"] if typeof(d.get("hunting_records", null)) == TYPE_DICTIONARY else {}
 	_trap_uid_seq = maxi(1, int(d.get("trap_uid_seq", 1)))
 	storage_chest = d["storage_chest"] if typeof(d.get("storage_chest", null)) == TYPE_DICTIONARY else {}
+	searched_containers = d["searched_containers"] if typeof(d.get("searched_containers", null)) == TYPE_DICTIONARY else {}
 	obtained_books.clear()
 	if typeof(d.get("obtained_books", null)) == TYPE_ARRAY:
 		for bk in d["obtained_books"]:

@@ -1179,6 +1179,26 @@ func _spawn_woodland_shack(parent: Node3D, node_name: String, tex_path: String, 
 		})
 	return holder
 
+func _is_searchable_cart_id(inspect_id: String) -> bool:
+	return inspect_id.ends_with("_wagon") or inspect_id.ends_with("_cart")
+
+func _attach_searchable_glint(holder: Node3D, y_height: float) -> Node3D:
+	if holder == null:
+		return null
+	var g_sp := Sprite3D.new()
+	g_sp.name = "SearchGlint"
+	g_sp.texture = _get_firefly_glow_tex()
+	g_sp.centered = true
+	g_sp.pixel_size = 0.24 / 64.0
+	g_sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	g_sp.shaded = false
+	g_sp.no_depth_test = false
+	g_sp.modulate = Color(1.0, 0.90, 0.44, 0.82)
+	g_sp.position = Vector3(0.0, y_height, 0.16)
+	g_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(g_sp)
+	return g_sp
+
 func _spawn_roadside_wagon(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float, flip_h: bool, inspect_id: String, inspect_title: String, inspect_lines: Array[String]) -> Node3D:
 	var tex := GameState.load_crisp_tex("res://assets/sprites/prop-roadside-wagon.png")
 	if tex == null or parent == null:
@@ -1238,16 +1258,19 @@ func _spawn_roadside_wagon(parent: Node3D, node_name: String, pos_xz: Vector2, w
 		pathfinder.add_circle_obstacle(pos_xz.x, pos_xz.y + 0.08, world_h * 0.56)
 
 	if not inspect_id.is_empty():
+		var can_search := _is_searchable_cart_id(inspect_id) and not GameState.has_searched_container(inspect_id)
+		var glint_n: Node3D = _attach_searchable_glint(holder, world_h * 0.56) if can_search else null
 		player.interactables.append({
 			"kind": "route_sign",
 			"id": inspect_id,
-			"label": "Inspect %s" % inspect_title,
+			"label": ("Search %s" % inspect_title) if can_search else ("Inspect %s" % inspect_title),
 			"pos_xz": pos_xz,
 			"walk_xz": pos_xz + Vector2(0.0, 1.65),
 			"ring_xz": pos_xz,
 			"click_radius": 2.0,
 			"sign_title": inspect_title,
 			"sign_lines": inspect_lines,
+			"glint_node": glint_n,
 		})
 	return holder
 
@@ -1313,7 +1336,9 @@ func _spawn_scenery_landmark(parent: Node3D, node_name: String, tex_path: String
 		holder.add_child(sb)
 
 	if not inspect_id.is_empty() and player != null:
-		var prompt_lbl := ("Draw Water at %s" % inspect_title) if inspect_id.ends_with("_stone_well") else ("Inspect %s" % inspect_title)
+		var can_search_l := _is_searchable_cart_id(inspect_id) and not GameState.has_searched_container(inspect_id)
+		var glint_l: Node3D = _attach_searchable_glint(holder, world_h * 0.58) if can_search_l else null
+		var prompt_lbl := ("Draw Water at %s" % inspect_title) if inspect_id.ends_with("_stone_well") else (("Search %s" % inspect_title) if can_search_l else ("Inspect %s" % inspect_title))
 		player.interactables.append({
 			"kind": "route_sign",
 			"id": inspect_id,
@@ -1324,6 +1349,7 @@ func _spawn_scenery_landmark(parent: Node3D, node_name: String, tex_path: String
 			"click_radius": maxf(1.65, world_w * 0.45),
 			"sign_title": inspect_title,
 			"sign_lines": inspect_lines,
+			"glint_node": glint_l,
 		})
 	return holder
 
@@ -5873,6 +5899,30 @@ func _on_player_interact(target: Dictionary) -> void:
 					GameState.state_changed.emit()
 					var s_plural := "s" if empty_cnt != 1 else ""
 					hud.show_toast("Drew %d Bucket%s of Fresh Water from the %s!" % [empty_cnt, s_plural, title])
+				return
+			if _is_searchable_cart_id(sign_id):
+				var sres := GameState.search_world_container_once(sign_id, 7, 12)
+				var gn: Node3D = target.get("glint_node", null)
+				if gn != null and is_instance_valid(gn):
+					gn.queue_free()
+					target["glint_node"] = null
+				target["label"] = "Inspect %s" % title
+				if bool(sres.get("ok", false)):
+					var found_g := int(sres.get("gold", 0))
+					AudioManager.item_received()
+					if hud != null and hud.has_method("show_overhead_note"):
+						hud.show_overhead_note("+%d Gold!" % found_g, Color(1.0, 0.88, 0.34))
+					hud.show_toast("Searched %s and found %d Gold!" % [title, found_g])
+					var search_lines: Array[String] = [
+						"You search through the weathered crates and folded tarp in the %s and discover %d Gold tucked into a loose coin pouch!" % [title, found_g],
+					]
+					hud.open_dialogue(title, search_lines)
+				else:
+					var empty_lines: Array[String] = []
+					for ln in target.get("sign_lines", []):
+						empty_lines.append(str(ln))
+					empty_lines.append("You've already searched this cart — nothing else of value remains inside.")
+					hud.open_dialogue(title, empty_lines)
 				return
 			var lines_raw: Array = target.get("sign_lines", ["Follow the winding forest road."])
 			var lines_typed: Array[String] = []
@@ -13641,9 +13691,9 @@ func _init_world_life_atmosphere() -> void:
 		for pi in range(10):
 			_add_drifter(drift_qm, "petal", Vector2(-20.4, -12.6), 4.6, Color(1.0, 0.78, 0.88, 0.86), rng.randf_range(0.085, 0.125), rng)
 	if zid.begins_with("route3"):
-		for li in range(16):
-			var leaf_col := Color(0.96, 0.64, 0.18, 0.88) if (li % 3 != 0) else Color(0.88, 0.42, 0.16, 0.86)
-			_add_drifter(drift_qm, "leaf", Vector2(0.0, 0.0), 16.0, leaf_col, rng.randf_range(0.11, 0.16), rng)
+		for li in range(14):
+			var leaf_col := Color(0.92, 0.62, 0.24, 1.0) if (li % 3 != 0) else Color(0.84, 0.44, 0.20, 1.0)
+			_add_drifter(drift_qm, "leaf", Vector2(0.0, 0.0), 16.0, leaf_col, rng.randf_range(0.22, 0.30), rng)
 	for di in range(10):
 		_add_drifter(drift_qm, "pollen", Vector2(0.0, 0.0), 13.5, Color(1.0, 0.96, 0.76, 0.52), rng.randf_range(0.055, 0.082), rng)
 
@@ -13944,14 +13994,23 @@ func _add_drifter(qm: QuadMesh, kind: String, home: Vector2, spread: float, col:
 	var mi := MeshInstance3D.new()
 	mi.mesh = qm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _get_soft_dot_tex()
-	mat.albedo_color = col
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if kind == "pollen":
+	if kind == "leaf" or kind == "petal":
+		# Use REAL hand-painted leaf sprites with proper 3D day/night lighting (NEVER glowing unshaded circles at night!)
+		var ltexs := _get_leaf_vfx_textures()
+		mat.albedo_texture = ltexs[rng.randi() % ltexs.size()] if not ltexs.is_empty() else _get_soft_dot_tex()
+		mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0).lerp(col, 0.65)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.35
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		mat.roughness = 0.85
+	else:
+		mat.albedo_texture = _get_soft_dot_tex()
+		mat.albedo_color = col
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		mat.billboard_keep_scale = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.scale = Vector3(sz, sz, sz)
@@ -14062,7 +14121,8 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 		if dn == null or not is_instance_valid(dn):
 			continue
 		var kind := str(dr["kind"])
-		var show_d := is_clear_day if kind == "pollen" else (not is_raining or kind == "leaf")
+		# Drifting pollen, blossom petals, and autumn leaves only appear in daytime breeze — NEVER glowing/floating in dark night rain!
+		var show_d := is_clear_day
 		dn.visible = show_d
 		if not show_d:
 			continue
@@ -14077,10 +14137,11 @@ func _update_world_life_atmosphere(delta: float, t: float) -> void:
 				var rr := randf_range(3.0, float(dr["spread"]))
 				pos = Vector3(p_xz.x + cos(ang) * rr, _sample_ground_y(p_xz.x, p_xz.y) + randf_range(0.7, 2.8), p_xz.y + sin(ang) * rr)
 		else:
-			pos.x += (float(dr["drift_x"]) + sin(t * 1.9 + ph) * 0.38) * delta
+			pos.x += (float(dr["drift_x"]) + sin(t * 1.8 + ph) * 0.36) * delta
 			pos.y -= float(dr["fall_spd"]) * delta
-			pos.z += cos(t * 1.5 + ph * 1.3) * 0.24 * delta
-			dn.rotation_degrees = Vector3(sin(t * 3.1 + ph) * 45.0, t * 52.0 + ph * 30.0, cos(t * 2.6 + ph) * 55.0)
+			pos.z += cos(t * 1.4 + ph * 1.3) * 0.22 * delta
+			# Gentle organic leaf flutter sway (no erratic coin-tumble spin!)
+			dn.rotation_degrees = Vector3(-18.0 + sin(t * 2.2 + ph) * 24.0, sin(t * 1.3 + ph) * 32.0, cos(t * 1.9 + ph) * 28.0)
 			var gy := _sample_ground_y(pos.x, pos.z)
 			if pos.y <= gy + 0.08:
 				var hm: Vector2 = dr["home"] if kind == "petal" else p_xz
