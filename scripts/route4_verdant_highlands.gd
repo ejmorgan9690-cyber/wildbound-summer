@@ -880,22 +880,21 @@ func _spawn_r4_syndicate_research_camp() -> void:
 	if props_root == null:
 		return
 
-	# 1. Two Cookable Campfires warming the Syndicate Research Camp clearing!
-	_spawn_campfire_instance("r4_syndicate_fire_a", Vector2(19.8, 4.4), "pine_logs", true)
-	_spawn_campfire_instance("r4_syndicate_fire_b", Vector2(24.6, 2.8), "pine_logs", true)
+	# 1. One central Campfire warming the Syndicate Research Camp clearing (basic birch flame — light your own fire for higher Kindling bonuses!)
+	_spawn_campfire_instance("r4_syndicate_fire_a", Vector2(19.6, 4.6), "birch_logs", true)
 
-	# 2. Three Dark Charcoal Syndicate Field Tents framing the camp — ALL openings facing inward toward the walked-on dirt circle!
-	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_North", "res://assets/sprites/prop-syndicate-tent.png", Vector2(18.6, -0.4), 3.75, true,  1.55, -0.10)
-	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_East",  "res://assets/sprites/prop-syndicate-tent.png", Vector2(26.2,  1.2), 3.55, false, 1.50, -0.10)
+	# 2. Three Dark Charcoal Syndicate Field Tents framing the camp — ALL completely OFF the Upper Bridge road, with trodden dirt paths leading right into every cargo opening!
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_North", "res://assets/sprites/prop-syndicate-tent.png", Vector2(21.6, -1.2), 3.70, false, 1.55, -0.10)
+	_spawn_r4_prop_sprite(props_root, "R4SyndicateTent_East",  "res://assets/sprites/prop-syndicate-tent.png", Vector2(26.2,  1.6), 3.55, false, 1.50, -0.10)
 	var south_tent := _spawn_r4_prop_sprite(props_root, "R4SyndicateTent_South", "res://assets/sprites/prop-syndicate-tent.png", Vector2(24.8,  7.6), 3.35, false, 1.40, -0.10)
 	if south_tent != null:
 		var st_sp := south_tent.get_node_or_null("Sprite") as Sprite3D
 		if st_sp != null:
 			st_sp.rotation_degrees = Vector3(-18.0, 20.0, 0.0)
 
-	# 3. Three Wind-Animated Crimson Syndicate Banners bearing Commander Vex's Sigil!
-	_spawn_r4_wind_banner(props_root, "R4SyndicateBanner_W", Vector2(15.2,  1.2), 3.10, false, 0.0)
-	_spawn_r4_wind_banner(props_root, "R4SyndicateBanner_N", Vector2(23.2, -0.8), 3.25, true,  2.1)
+	# 3. Three Wind-Animated Crimson Syndicate Banners bearing Commander Vex's Sigil (clear of NW Upper Bridge road!)
+	_spawn_r4_wind_banner(props_root, "R4SyndicateBanner_W", Vector2(14.8,  2.6), 3.10, false, 0.0)
+	_spawn_r4_wind_banner(props_root, "R4SyndicateBanner_N", Vector2(24.2, -1.0), 3.25, true,  2.1)
 	_spawn_r4_wind_banner(props_root, "R4SyndicateBanner_E", Vector2(28.2,  5.4), 3.05, false, 4.3)
 
 	# 4. Firewood stack beside camp
@@ -1035,6 +1034,7 @@ func _spawn_r4_ancient_shrine_terrace() -> void:
 		"pos_xz": R4_SHRINE_PEDESTAL_XZ,
 		"walk_xz": R4_SHRINE_PEDESTAL_XZ + Vector2(0.0, 1.45),
 		"ring_xz": R4_SHRINE_PEDESTAL_XZ,
+		"glint_pos": Vector3(R4_SHRINE_CENTER.x, _sample_ground_y(R4_SHRINE_CENTER.x, R4_SHRINE_CENTER.y) + 2.55, R4_SHRINE_CENTER.y + 0.85),
 		"click_radius": 2.45,
 		"is_quest_objective": false,
 	}
@@ -1498,9 +1498,9 @@ func _trigger_mina_post_ambush_talk() -> void:
 	hud.open_dialogue(
 		"Ranger Mina",
 		[
-			"You took on both of them at once and sent them running clean across the upper bridge, %s! That was incredible — my Wildkin and I owe you big time!" % GameState.player_name,
-			"Take these 2 Herb Tonics and 3 Bond Crystals from my scout satchel. Look — in their hurry, they left an open Field Ledger right on their research table!",
-			"I'll head back south through the gate to patch up my team and brief Huntsman Dain. Check that Syndicate Field Ledger on the table whenever you're ready — Guildmaster Aldric is going to want every detail!"
+			"Whoa — %s, that was unreal!! Everybody back in town always talks like Meadowborn ain't built for getting their hands dirty, and you just beat BOTH of those Syndicate scouts clean and sent 'em running across the upper bridge!" % GameState.player_name,
+			"Seriously, huge props — I can't believe how smoothly you handled them after they wiped my whole squad. Take these 2 Herb Tonics and 3 Bond Crystals from my satchel, you earned every bit of 'em!",
+			"I'm heading back south right now to patch up my Wildkin and tell Huntsman Dain everything I just saw. Look — in their hurry to bolt, they left their Field Ledger sitting open on the table. Give it a look before you head back!"
 		],
 		"res://assets/sprites/npc_hd2d/npc-camp-mina.png",
 		[],
@@ -1973,21 +1973,6 @@ func _spawn_r4_wildlife() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	var t := Time.get_ticks_msec() * 0.001
-
-	# Soft rising geothermal steam wisps drifting over the turquoise crystal springs!
-	_r4_steam_timer -= delta
-	if _r4_steam_timer <= 0.0:
-		_r4_steam_timer = 0.24
-		var sx := randf_range(-28.0, 28.0)
-		var sz := _r4_spring_z_at(sx) + randf_range(-2.2, 2.2)
-		_spawn_micro_particle(
-			Vector3(sx, -0.35, sz),
-			Vector3(randf_range(-0.18, 0.22), randf_range(0.55, 1.05), randf_range(-0.14, 0.14)),
-			Color(0.84, 0.98, 0.98, 0.34),
-			randf_range(0.45, 0.85),
-			randf_range(1.6, 2.6),
-			-0.08
-		)
 
 	# Gentle pulse on Ancient Highland Shrine's cyan aura & quest markers!
 	if _r4_shrine_light != null and is_instance_valid(_r4_shrine_light):

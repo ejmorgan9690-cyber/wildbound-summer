@@ -1292,8 +1292,8 @@ func _populate_world_interactable_sparkles() -> void:
 		if iid.ends_with("_stone_well"):
 			hy = 1.48
 			tint = Color(0.68, 0.94, 1.0)
-		var gy := _sample_ground_y(pxz.x, pxz.y)
-		var gn := _add_world_interactable_sparkle(_world_life_root, Vector3(pxz.x, gy + hy, pxz.y + 0.14), tint)
+		var sparkle_world: Vector3 = it["glint_pos"] if it.has("glint_pos") else Vector3(pxz.x, _sample_ground_y(pxz.x, pxz.y) + hy, pxz.y + 0.14)
+		var gn := _add_world_interactable_sparkle(_world_life_root, sparkle_world, tint)
 		it["glint_node"] = gn
 
 func _spawn_roadside_wagon(parent: Node3D, node_name: String, pos_xz: Vector2, world_h: float, flip_h: bool, inspect_id: String, inspect_title: String, inspect_lines: Array[String]) -> Node3D:
