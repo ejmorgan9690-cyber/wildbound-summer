@@ -1396,7 +1396,7 @@ func _trigger_northern_pass_ambush() -> void:
 				hud.open_dialogue(
 					"Syndicate Scout Vane",
 					[
-						"Heh — another Sunmeadow Wayfarer chasing the ranger all the way into the Verdant Highlands? Commander Vex ordered this camp sealed until we finish charting that ancient shrine across the springs.",
+						"Heh — another Meadowborn coming to try and run us off? Your ranger friend here already found out how that ends. Commander Vex ordered this camp sealed until we finish charting that ancient shrine across the springs.",
 						"Nyx, flank 'em — both of us at once! Let's see how long your Wildkin last in a double battle!"
 					],
 					"res://assets/sprites/npc_hd2d/npc-syndicate-scout.png",
