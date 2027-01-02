@@ -10266,14 +10266,24 @@ func _apply_ore_vein_visual(ms: Dictionary, species_id: String, animate_pop: boo
 			sp.pixel_size = world_h / maxf(1.0, float(tex.get_height()))
 			sp.offset = Vector2(-float(tex.get_width()) * 0.5, 0.0)
 		sp.visible = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		sp.modulate = Color(1.0, 0.96, 0.89, 1.0)
 		sp.rotation_degrees = ms["base_rot"]
 		sp.scale = Vector3.ONE
 		if animate_pop:
-			sp.scale = Vector3(0.28, 0.20, 1.0)
+			# Subtle glint pulse as gleaming ore veins reform right inside the persistent boulder!
+			sp.scale = Vector3(1.05, 1.06, 1.0)
 			var tw := create_tween()
-			tw.tween_property(sp, "scale", Vector3(1.10, 1.12, 1.0), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tw.tween_property(sp, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(sp, "scale", Vector3.ONE, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			var pxz: Vector2 = ms["pos_xz"]
+			var py := _sample_ground_y(pxz.x, pxz.y)
+			var gcol: Color = def.get("spark_col", Color(1.0, 0.88, 0.42))
+			for _k in range(7):
+				_spawn_micro_particle(
+					Vector3(pxz.x + randf_range(-0.45, 0.45), py + randf_range(0.35, 1.05), pxz.y + randf_range(-0.35, 0.35)),
+					Vector3(randf_range(-0.4, 0.4), randf_range(0.7, 1.5), randf_range(-0.4, 0.4)),
+					gcol, randf_range(0.09, 0.16), 0.55, -0.4
+				)
 	if ao != null and is_instance_valid(ao):
 		ao.visible = true
 	if glow_l != null and is_instance_valid(glow_l):
@@ -10511,21 +10521,24 @@ func _deplete_mining_spot(ms: Dictionary, gem_name: String = "") -> void:
 
 	if glow_l != null and is_instance_valid(glow_l):
 		glow_l.visible = false
+	# RuneScape-style persistent rock: the stone boulder STAYS in place — ONLY the metallic/crystal ore disappears until respawn!
 	if ao != null and is_instance_valid(ao):
-		ao.visible = false
+		ao.visible = true
 	if sp != null and is_instance_valid(sp):
-		# Shatter & disappear cleanly until respawn!
-		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-		var tw := create_tween().set_parallel(true)
-		tw.tween_property(sp, "scale", Vector3(1.16, 0.22, 1.0), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(sp, "modulate:a", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.chain().tween_callback(func():
-			if is_instance_valid(sp):
-				sp.visible = false
-				sp.scale = Vector3.ONE
-				sp.modulate.a = 1.0
-				sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		)
+		var sp_id := str(ms.get("species_id", "copper_vein"))
+		var dep_path := "res://assets/sprites/prop-ore-depleted-%s.png" % sp_id
+		var dtex := GameState.load_crisp_tex(dep_path)
+		var world_h: float = float(def.get("world_h", 1.38))
+		if dtex != null:
+			sp.texture = dtex
+			sp.pixel_size = world_h / maxf(1.0, float(dtex.get_height()))
+			sp.offset = Vector2(-float(dtex.get_width()) * 0.5, 0.0)
+		sp.visible = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.modulate = Color(0.92, 0.89, 0.85, 1.0)
+		sp.scale = Vector3(1.06, 0.93, 1.0)
+		var tw := create_tween()
+		tw.tween_property(sp, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # ==============================================================================
 # VILLAGE YARD SCENERY (HAND-PAINTED FLOWERS & MOSSY IN-TOWN ROCKS)

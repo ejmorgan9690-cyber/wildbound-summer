@@ -926,7 +926,7 @@ func _build_r5_canyon_rim_safety_colliders() -> void:
 	# Invisible Cliff-Rim & Gorge-Edge Safety Barriers so WASD can NEVER fall off a sheer cliff into the canyon!
 	var rim_sb := StaticBody3D.new()
 	rim_sb.name = "CanyonRimWall"
-	rim_sb.collision_layer = 3
+	rim_sb.collision_layer = 2 # Obstacle layer ONLY — never hijack Layer-1 mouse ground raycasts!
 	rim_sb.collision_mask = 0
 	add_child(rim_sb)
 	const STEP := 1.4

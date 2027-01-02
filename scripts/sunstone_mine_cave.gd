@@ -27,6 +27,12 @@ var _torrik_anim_t: float = 0.0
 var _torrik_last_frame: int = -1
 var _torrik_talking: bool = false
 var _torrik_xz := Vector2(22.05, -1.55)
+var _torrik_home_xz := Vector2(22.05, -1.55)
+var _torrik_state: String = "mining" # "mining" | "rest" | "walk_out" | "break_idle" | "walk_back"
+var _torrik_state_timer: float = 11.5
+var _torrik_walk_target: Vector2 = Vector2(22.05, -1.55)
+var _torrik_stride_t: float = 0.0
+var _torrik_inter: Dictionary = {}
 
 func _is_sunmeadow_village() -> bool:
 	return false
@@ -297,47 +303,59 @@ func _build_mine_timber_arch(parent: Node3D, arch_name: String, center_xz: Vecto
 		_cave_torch_lights.append({"light": lt, "base": 2.45, "phase": center_xz.x * 0.3 + center_xz.y * 0.2})
 
 func _build_cave_torch(parent: Node3D, torch_name: String, pos_xz: Vector2, phase: float) -> void:
-	# Authentic 3D Burning Underground Mine Torch (rough-hewn wood post + iron brazier + REAL StorybookFire "torch" flames!)
+	# Authentic Hand-Painted Storybook Wrought-Iron & Timber Brazier Torch Stand + Live StorybookFire "torch" Flames!
 	var holder := Node3D.new()
 	holder.name = torch_name
 	holder.position = Vector3(pos_xz.x, _sample_ground_y(pos_xz.x, pos_xz.y), pos_xz.y)
 	parent.add_child(holder)
 
-	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_texture = GameState.load_crisp_tex("res://assets/textures/tex-wood-timber.jpg")
-	wood_mat.albedo_color = Color(0.42, 0.28, 0.18)
-	wood_mat.roughness = 0.92
+	var stand_tex := GameState.load_crisp_tex("res://assets/sprites/prop-cave-torch-stand.png")
+	if stand_tex != null:
+		var sp := Sprite3D.new()
+		sp.name = "TorchStandSprite"
+		sp.texture = stand_tex
+		sp.centered = false
+		var world_h := 2.32
+		sp.pixel_size = world_h / maxf(1.0, float(stand_tex.get_height()))
+		sp.offset = Vector2(-float(stand_tex.get_width()) * 0.5, 0.0)
+		sp.position = Vector3(0.0, -0.05, 0.0)
+		sp.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		sp.shaded = true
+		sp.double_sided = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.alpha_scissor_threshold = 0.36
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		sp.modulate = Color(1.0, 0.94, 0.86, 1.0)
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(sp)
 
-	var iron_mat := StandardMaterial3D.new()
-	iron_mat.albedo_color = Color(0.22, 0.20, 0.20); iron_mat.metallic = 0.58; iron_mat.roughness = 0.46
+	var ao_tex := GameState.load_tex("res://assets/textures/contact_ao_soft.png")
+	if ao_tex != null:
+		var ao := MeshInstance3D.new()
+		var pm := PlaneMesh.new(); pm.size = Vector2(1.05, 0.65)
+		ao.mesh = pm
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = ao_tex; smat.albedo_color = Color(0.05, 0.03, 0.02, 0.72)
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		ao.material_override = smat; ao.position = Vector3(0.0, 0.025, 0.02)
+		holder.add_child(ao)
 
-	var post := MeshInstance3D.new()
-	var pm := CylinderMesh.new(); pm.top_radius = 0.085; pm.bottom_radius = 0.115; pm.height = 1.92; pm.radial_segments = 8
-	post.mesh = pm; post.material_override = wood_mat
-	post.position = Vector3(0.0, 0.94, 0.0)
-	post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	holder.add_child(post)
-
-	var cup := MeshInstance3D.new()
-	var cm := CylinderMesh.new(); cm.top_radius = 0.20; cm.bottom_radius = 0.11; cm.height = 0.26; cm.radial_segments = 8
-	cup.mesh = cm; cup.material_override = iron_mat
-	cup.position = Vector3(0.0, 1.92, 0.0)
-	holder.add_child(cup)
-
-	# Genuine multi-tongue dancing StorybookFire ("torch" preset — NO yellow spheres!)
+	# Genuine multi-tongue dancing StorybookFire ("torch" preset) nested right inside the hand-painted iron fire basket!
 	var play_cam: Camera3D = (player._camera if player != null else null) as Camera3D
 	if play_cam == null:
 		play_cam = get_node_or_null("GameplayCamera") as Camera3D
-	var fire_fx := StorybookFireScript.create("torch", 1.55, 0.0, play_cam)
+	var fire_fx := StorybookFireScript.create("torch", 1.50, 0.0, play_cam)
 	if fire_fx != null:
-		fire_fx.position = Vector3(0.0, 2.24, 0.0)
+		fire_fx.position = Vector3(0.0, 2.08, 0.14)
 		holder.add_child(fire_fx)
 
 	var lt := OmniLight3D.new()
 	lt.light_color = Color(1.0, 0.64, 0.24)
 	lt.light_energy = 2.75
 	lt.omni_range = 16.0
-	lt.position = Vector3(0.0, 2.30, 0.0)
+	lt.position = Vector3(0.0, 2.28, 0.12)
 	holder.add_child(lt)
 	_cave_torch_lights.append({"light": lt, "base": 2.75, "phase": phase})
 
@@ -442,27 +460,29 @@ func _build_cave_continuous_minecart_rails() -> void:
 	_build_rail_segment(rails_root, Vector2( 10.5, 7.2), Vector2( 18.2, 3.0))
 
 func _build_cave_wall_safety_colliders() -> void:
-	# Solid colliders hugging the inner wall margin (sdf > -0.65) so the player NEVER walks onto or behind dark cutaway edges!
+	# Smooth rounded Cylinder colliders tucked cleanly at the real rock base (sdf > 0.35) on Layer 2 ONLY:
+	# - NEVER hijacks Layer-1 mouse ground clicks!
+	# - NEVER creates a 1.5m invisible dead-zone or jagged square corners that snag click-to-move / hold-to-walk!
 	var wall_sb := StaticBody3D.new()
 	wall_sb.name = "CaveRockWallCollider"
-	wall_sb.collision_layer = 3
+	wall_sb.collision_layer = 2
 	wall_sb.collision_mask = 0
 	add_child(wall_sb)
-	const STEP := 1.2
+	const STEP := 0.90
 	var x := -38.0
 	while x <= 38.0:
 		var z := -38.0
 		while z <= 34.0:
-			# Keep South Exit Tunnel center (abs(x) < 2.8, z > 18) wide open for walking straight out!
-			if z >= 18.0 and absf(x) < 2.8:
+			# Keep South Exit Tunnel center (abs(x) < 3.0, z > 18) wide open for walking straight out!
+			if z >= 18.0 and absf(x) < 3.0:
 				z += STEP
 				continue
 			var sdf := _cave_open_sdf(x, z)
-			if sdf > -0.55 and sdf < 2.4:
+			if sdf > 0.35 and sdf < 2.35:
 				var cs := CollisionShape3D.new()
-				var bx := BoxShape3D.new(); bx.size = Vector3(STEP + 0.2, 6.0, STEP + 0.2)
-				cs.shape = bx
-				cs.position = Vector3(x, 2.5, z)
+				var cyl := CylinderShape3D.new(); cyl.radius = 0.56; cyl.height = 5.6
+				cs.shape = cyl
+				cs.position = Vector3(x, 2.6, z)
 				wall_sb.add_child(cs)
 			z += STEP
 		x += STEP
@@ -484,7 +504,7 @@ func _build_zone_pathfinder() -> void:
 		"water_kind": "none",
 		"cliff_slope_check": true,
 		"min_walk_y": -0.5,
-		"max_walk_slope": 0.65,
+		"max_walk_slope": 0.78,
 		"obstacle_groups": ["VillageProps", "CaveRockWallCollider"],
 		"clear_circles": [
 			{"pos": Vector2(0.0, 29.0), "r": 2.8},
@@ -631,6 +651,7 @@ func _populate_zone_content() -> void:
 			],
 		},
 	}
+	_torrik_inter = torrik_inter
 	player.interactables.append(torrik_inter)
 	_npc_agents.append({
 		"id": "grizzled_miner_torrik", "node": th, "sprite": tsp, "mat": null,
@@ -747,38 +768,62 @@ func _process(delta: float) -> void:
 			var base_e: float = float(entry["base"])
 			lt.light_energy = base_e + sin(t * 7.2 + ph) * 0.22 + cos(t * 13.4 + ph * 1.7) * 0.11
 
-	# Living 4-frame pickaxe-swinging animation for Old Grizzled Miner Torrik!
-	if _torrik_sprite != null and is_instance_valid(_torrik_sprite) and _torrik_mine_tex != null:
-		var is_chatting: bool = (hud != null and bool(hud._any_modal_open))
-		if is_chatting:
-			if not _torrik_talking:
-				_torrik_talking = true
-				if _torrik_idle_tex != null:
-					_torrik_sprite.texture = _torrik_idle_tex
-					_torrik_sprite.hframes = 1; _torrik_sprite.vframes = 1; _torrik_sprite.frame = 0
-					_torrik_sprite.pixel_size = 2.18 / maxf(1.0, float(_torrik_idle_tex.get_height()))
-					_torrik_sprite.offset = Vector2(-float(_torrik_idle_tex.get_width()) * 0.5, 0.0)
-		else:
-			if _torrik_talking:
-				_torrik_talking = false
-				_torrik_sprite.texture = _torrik_mine_tex
-				_torrik_sprite.hframes = 4; _torrik_sprite.vframes = 1
-				_torrik_sprite.pixel_size = 2.38 / maxf(1.0, float(_torrik_mine_tex.get_height()))
-				_torrik_sprite.offset = Vector2(-float(_torrik_mine_tex.get_width()) / 8.0, 0.0)
-			# Natural heavy mining cadence: brief ready -> slow wind-up -> crisp downswing -> impact hold with sparks!
+	# Living 4-phase routine for Old Grizzled Miner Torrik: Mine -> Stand & Rest -> Stroll Around Chamber -> Return & Mine!
+	_update_torrik_living_routine(delta, t)
+
+func _set_torrik_sprite_mode(mining_mode: bool) -> void:
+	if _torrik_sprite == null or not is_instance_valid(_torrik_sprite):
+		return
+	if mining_mode and _torrik_mine_tex != null:
+		if _torrik_sprite.texture != _torrik_mine_tex:
+			_torrik_sprite.texture = _torrik_mine_tex
+			_torrik_sprite.hframes = 4; _torrik_sprite.vframes = 1; _torrik_sprite.frame = 0
+			_torrik_sprite.pixel_size = 2.38 / maxf(1.0, float(_torrik_mine_tex.get_height()))
+			_torrik_sprite.offset = Vector2(-float(_torrik_mine_tex.get_width()) / 8.0, 0.0)
+	elif _torrik_idle_tex != null:
+		if _torrik_sprite.texture != _torrik_idle_tex:
+			_torrik_sprite.texture = _torrik_idle_tex
+			_torrik_sprite.hframes = 1; _torrik_sprite.vframes = 1; _torrik_sprite.frame = 0
+			_torrik_sprite.pixel_size = 2.18 / maxf(1.0, float(_torrik_idle_tex.get_height()))
+			_torrik_sprite.offset = Vector2(-float(_torrik_idle_tex.get_width()) * 0.5, 0.0)
+
+func _sync_torrik_interactable() -> void:
+	if _torrik_inter.is_empty():
+		return
+	var gy := _sample_ground_y(_torrik_xz.x, _torrik_xz.y)
+	_torrik_inter["pos_xz"] = _torrik_xz
+	_torrik_inter["pos_y"] = gy
+	_torrik_inter["ring_xz"] = _torrik_xz
+	_torrik_inter["walk_xz"] = _torrik_xz + Vector2(-1.65, 0.75)
+
+func _update_torrik_living_routine(delta: float, t: float) -> void:
+	if _torrik_sprite == null or not is_instance_valid(_torrik_sprite) or _torrik_node == null or not is_instance_valid(_torrik_node):
+		return
+	var is_chatting: bool = (hud != null and bool(hud._any_modal_open))
+	if is_chatting:
+		_set_torrik_sprite_mode(false)
+		_torrik_sprite.position.y = -0.05
+		_torrik_sprite.rotation_degrees.z = 0.0
+		if player != null and is_instance_valid(player):
+			_torrik_sprite.flip_h = (player.global_position.x < _torrik_xz.x)
+		return
+
+	_torrik_state_timer -= delta
+
+	match _torrik_state:
+		"mining":
+			_set_torrik_sprite_mode(true)
+			_torrik_sprite.flip_h = false
+			_torrik_sprite.position.y = -0.05
+			_torrik_sprite.rotation_degrees.z = 0.0
 			_torrik_anim_t = fposmod(_torrik_anim_t + delta, 1.55)
 			var f_idx := 0
-			if _torrik_anim_t < 0.38:
-				f_idx = 0
-			elif _torrik_anim_t < 0.86:
-				f_idx = 1
-			elif _torrik_anim_t < 1.06:
-				f_idx = 2
-			else:
-				f_idx = 3
+			if _torrik_anim_t < 0.38: f_idx = 0
+			elif _torrik_anim_t < 0.86: f_idx = 1
+			elif _torrik_anim_t < 1.06: f_idx = 2
+			else: f_idx = 3
 			_torrik_sprite.frame = f_idx
 			if f_idx == 3 and _torrik_last_frame != 3:
-				# Emit tiny golden iron-on-stone spark puffs right where Torrik's pickaxe strikes the silver vein!
 				var gy := _sample_ground_y(_torrik_xz.x + 0.95, _torrik_xz.y)
 				for _s in range(5):
 					_spawn_micro_particle(
@@ -787,3 +832,64 @@ func _process(delta: float) -> void:
 						Color(1.0, 0.82, 0.36, 0.95), randf_range(0.08, 0.14), 0.38, -4.8
 					)
 			_torrik_last_frame = f_idx
+			if _torrik_state_timer <= 0.0:
+				_torrik_state = "rest"
+				_torrik_state_timer = randf_range(4.0, 6.2)
+				_torrik_last_frame = -1
+
+		"rest":
+			# Take a breather resting his pickaxe on his shoulder & looking around!
+			_set_torrik_sprite_mode(false)
+			_torrik_sprite.position.y = -0.05 + sin(t * 2.1) * 0.014
+			_torrik_sprite.rotation_degrees.z = 0.0
+			if _torrik_state_timer < 2.2:
+				_torrik_sprite.flip_h = true
+			if _torrik_state_timer <= 0.0:
+				# Pick a cozy break spot in the East chamber to stroll over to!
+				var break_spots := [
+					Vector2(18.0, -2.8), # Supply crates & warm brass lantern
+					Vector2(18.8,  2.4), # East minecart & iron seam
+					Vector2(24.0, -3.6), # Upper silver veins
+					Vector2(20.2,  1.2), # Open cavern stretch
+				]
+				_torrik_walk_target = break_spots[randi() % break_spots.size()]
+				_torrik_state = "walk_out"
+				_torrik_state_timer = 10.0
+
+		"walk_out", "walk_back":
+			_set_torrik_sprite_mode(false)
+			var diff := _torrik_walk_target - _torrik_xz
+			var dist := diff.length()
+			var spd := 1.75
+			if dist <= spd * delta + 0.06 or _torrik_state_timer <= 0.0:
+				_torrik_xz = _torrik_walk_target
+				_torrik_node.position = Vector3(_torrik_xz.x, _sample_ground_y(_torrik_xz.x, _torrik_xz.y), _torrik_xz.y)
+				_torrik_sprite.position.y = -0.05
+				_torrik_sprite.rotation_degrees.z = 0.0
+				_sync_torrik_interactable()
+				if _torrik_state == "walk_out":
+					_torrik_state = "break_idle"
+					_torrik_state_timer = randf_range(4.2, 6.8)
+				else:
+					_torrik_state = "mining"
+					_torrik_state_timer = randf_range(11.0, 16.0)
+					_torrik_anim_t = 0.0
+			else:
+				var dir := diff / dist
+				_torrik_xz += dir * (spd * delta)
+				_torrik_node.position = Vector3(_torrik_xz.x, _sample_ground_y(_torrik_xz.x, _torrik_xz.y), _torrik_xz.y)
+				_torrik_sprite.flip_h = (dir.x < -0.08)
+				_torrik_stride_t += delta * 7.2
+				_torrik_sprite.position.y = -0.05 + absf(sin(_torrik_stride_t)) * 0.065
+				_torrik_sprite.rotation_degrees.z = sin(_torrik_stride_t) * 2.4
+				_sync_torrik_interactable()
+
+		"break_idle":
+			# Standing comfortably taking a break by the crates/minecart/seams before heading back to work!
+			_set_torrik_sprite_mode(false)
+			_torrik_sprite.position.y = -0.05 + sin(t * 2.0) * 0.014
+			_torrik_sprite.rotation_degrees.z = 0.0
+			if _torrik_state_timer <= 0.0:
+				_torrik_walk_target = _torrik_home_xz
+				_torrik_state = "walk_back"
+				_torrik_state_timer = 10.0

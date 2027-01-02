@@ -1417,8 +1417,14 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 	if _door_ring != null:
 		_door_ring.visible = false
 	_set_click_destination(hit_pos)
+	var par_ug := get_parent()
+	var is_ug: bool = (not is_interior_mode and par_ug != null and par_ug.has_method("_is_underground_zone") and bool(par_ug.call("_is_underground_zone")))
 	var ring_pos := hit_pos
-	if not is_interior_mode and raw_click_pos.distance_to(hit_pos) > 0.15:
+	if is_ug and not _path_waypoints.is_empty():
+		var fwp: Vector3 = _path_waypoints[_path_waypoints.size() - 1]
+		ring_pos = Vector3(fwp.x, global_position.y, fwp.z)
+		_has_visual_click_xz = false
+	elif not is_interior_mode and raw_click_pos.distance_to(hit_pos) > 0.15:
 		ring_pos = Vector3(
 			clampf(raw_click_pos.x, world_bounds_min.x - 42.0, world_bounds_max.x + 42.0),
 			maxf(raw_click_pos.y, 0.0),
@@ -1437,6 +1443,13 @@ func _place_target_ring(xz: Vector2, fallback_y: float, lift: float = 0.10) -> v
 	var surf_n := Vector3.UP
 	if not is_interior_mode:
 		var par := get_parent()
+		var is_ug_ring: bool = (par != null and par.has_method("_is_underground_zone") and bool(par.call("_is_underground_zone")))
+		if is_ug_ring:
+			# Underground caves have a flat floor surrounded by steep 5m walls — keep the ring flush on the floor (NEVER climbing walls!)
+			_target_ring.global_position = Vector3(xz.x, maxf(global_position.y, 0.0) + 0.08, xz.y)
+			_target_ring.basis = Basis.IDENTITY
+			_target_ring.visible = true
+			return
 		if par != null and (par.has_method("_sample_walkable_y") or par.has_method("_sample_ground_y")):
 			var fn := "_sample_walkable_y" if par.has_method("_sample_walkable_y") else "_sample_ground_y"
 			var d := 0.48
@@ -1864,6 +1877,15 @@ func _raycast_ground_at_screen(screen_pos: Vector2) -> Dictionary:
 		return {"ok": false, "pos": Vector3.ZERO}
 	var ray_from := _camera.project_ray_origin(screen_pos)
 	var ray_dir := _camera.project_ray_normal(screen_pos)
+	# Inside underground caves (flat floor surrounded by tall 5.3m cutaway rock walls),
+	# project mouse clicks & hold-to-walk drags directly onto the exact cave floor plane y=0!
+	# Prevents tall cavern rock walls from hijacking clicks and offsetting walk paths by 6-7m!
+	var par := get_parent()
+	if not is_interior_mode and par != null and par.has_method("_is_underground_zone") and bool(par.call("_is_underground_zone")):
+		if absf(ray_dir.y) > 0.001:
+			var pt := (global_position.y - ray_from.y) / ray_dir.y
+			if pt > 0.0 and pt < 260.0:
+				return {"ok": true, "pos": ray_from + ray_dir * pt}
 	var ray_to := ray_from + ray_dir * 160.0
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(ray_from, ray_to)
@@ -2226,6 +2248,10 @@ func _physics_process(delta: float) -> void:
 						_lmb_sprint_drag = false
 					if _target_ring != null:
 						var ring_y := (gp.y + 0.06) if is_interior_mode else (maxf(gp.y, 0.0) + 0.08)
+						var par_dr := get_parent()
+						if not is_interior_mode and par_dr != null and par_dr.has_method("_is_underground_zone") and bool(par_dr.call("_is_underground_zone")):
+							ring_y = maxf(global_position.y, 0.0) + 0.08
+							_target_ring.basis = Basis.IDENTITY
 						_target_ring.global_position = Vector3(gp.x, ring_y, gp.z)
 						_target_ring.visible = true
 			elif _has_click_target and not is_sitting:
