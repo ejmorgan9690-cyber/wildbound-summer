@@ -17,6 +17,7 @@
   - **Coastal / Port Regions → *Tideborn***
   - **Deep Cavern / Forge Towns → *Stoneborn***
 - **Story Resonance:** Your parents (whose Sealed Letter & Heirloom Wayfarer Crystal kick off your journey) were among the rare Meadowborn who ventured beyond the valley — and the rising threat in the main story reaches Sunmeadow precisely because of what makes Sunmeadow's Waystone and its bond with Wildkin unique.
+- **Main Plot Pillar (Commander Vex & the Ancient Crystals):** Commander Vex and his Syndicate are hunting down **Ancient Crystals** hidden at old shrines and ruins across Solara so Vex can claim immense elemental power for himself (with deeper motives still unrevealed early on). Your parents' rare heirloom crystal is directly connected to those ancient sites, so keep early-game story beats focused clearly on Vex's hunt for Ancient Crystals rather than overly complicated tech jargon.
 
 ## Milestone 1 — Sunmeadow Village (Concept 1: Riverbend Storybook Village)
 - **Visual Blueprint:** `res://docs/concepts/concept-1-riverbend-storybook-village.jpg`
