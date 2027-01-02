@@ -7637,6 +7637,23 @@ func _set_npc_walk_frame(ag: Dictionary, dir8: String, frame_idx: int, is_moving
 	var wtex: Texture2D = ag.get("walk_tex", null)
 	if wtex == null:
 		return
+	# When standing still / turning to look (not mid-stride), use 4x2 diagonal sheet if available for true 8-way facing!
+	var dtex: Texture2D = ag.get("walk_diag_tex", null)
+	if not is_moving and dtex != null and dir8 in ["down_right", "down_left", "up_right", "up_left"]:
+		var dcw := float(dtex.get_width()) / 4.0
+		var dch := float(dtex.get_height()) / 2.0
+		var drow := 1 if dir8 in ["up_right", "up_left"] else 0
+		var dflip := dir8 in ["down_left", "up_left"]
+		sp.texture = dtex
+		sp.region_enabled = true
+		sp.region_rect = Rect2(float(posmod(frame_idx, 4)) * dcw, float(drow) * dch, dcw, dch)
+		sp.pixel_size = float(ag["height"]) / maxf(1.0, dch)
+		sp.offset = Vector2(-dcw * 0.5, 0.0)
+		sp.flip_h = dflip
+		var dcmat := sp.material_override as ShaderMaterial
+		if dcmat != null:
+			dcmat.set_shader_parameter("sprite_tex", dtex)
+		return
 	# Use consistent 4-directional cardinal sheets across all 4 frames so NPCs NEVER head-snap SE->S->SE->S mid-stride!
 	var tex_use: Texture2D = wtex
 	var cw := float(tex_use.get_width()) / 4.0
@@ -8301,7 +8318,7 @@ func _update_living_npcs(delta: float, t: float) -> void:
 				sp.position.y = lerpf(sp.position.y, -0.04, clampf(delta * 10.0, 0.0, 1.0))
 				sp.rotation_degrees.z = 0.0
 				# Gently face forward again once the player walks away from a stationary shopkeeper!
-				if bool(ag["stationary"]) and ag.get("walk_tex", null) != null and str(ag.get("dir4", "down")) != "down" and player != null:
+				if bool(ag["stationary"]) and not player.input_locked and not bool(ag.get("lock_facing", false)) and ag.get("walk_tex", null) != null and str(ag.get("dir4", "down")) != "down" and player != null:
 					var dist_away := Vector2(player.global_position.x - node.position.x, player.global_position.z - node.position.z).length()
 					if dist_away > 4.5:
 						ag["dir4"] = "down"

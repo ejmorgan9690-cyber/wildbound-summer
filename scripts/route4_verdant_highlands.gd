@@ -1157,7 +1157,7 @@ func _spawn_r4_story_characters() -> void:
 		"walk_tex": mina_walk,
 		"walk_side_6f": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-camp-mina-side-6f.png"),
 		"walk_up_6f": GameState.load_crisp_tex("res://assets/sprites/npc_hd2d/walk-camp-mina-up-6f.png"),
-		"walk_diag_tex": null,
+		"walk_diag_tex": _load_npc_diag_walk_tex("res://assets/sprites/npc_hd2d/walk-camp-mina.png"),
 		"idle_tex": mina_tex,
 		"interactable": mina_inter,
 		"state": "idle",
@@ -1297,7 +1297,8 @@ func _sync_r4_story_state() -> void:
 			_r4_mina_holder.visible = true
 			if str(_r4_mina_agent.get("routine", "")) != "scripted_walk":
 				_r4_mina_holder.position = Vector3(R4_MINA_AMBUSH_XZ.x, _sample_ground_y(R4_MINA_AMBUSH_XZ.x, R4_MINA_AMBUSH_XZ.y), R4_MINA_AMBUSH_XZ.y)
-				_set_npc_walk_frame(_r4_mina_agent, "up", 1)
+				if not _r4_ambush_running and not scouts_fled:
+					_set_npc_walk_frame(_r4_mina_agent, "up_right", 1)
 			if player != null and not player.interactables.has(_r4_mina_agent["interactable"]):
 				player.interactables.append(_r4_mina_agent["interactable"])
 		else:
@@ -1372,10 +1373,14 @@ func _trigger_northern_pass_ambush() -> void:
 		_trigger_mina_post_ambush_talk()
 		return
 	_r4_ambush_running = true
+	if _r4_mina_marker != null and is_instance_valid(_r4_mina_marker):
+		_r4_mina_marker.visible = false
 	if player != null and is_instance_valid(player):
+		player.reset_navigation()
 		player.input_locked = true
 		player.face_toward_xz(R4_MINA_AMBUSH_XZ)
 	if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder) and player != null:
+		_r4_mina_agent["lock_facing"] = true
 		_set_npc_idle_facing(_r4_mina_agent, player.global_position.x - _r4_mina_holder.position.x, player.global_position.z - _r4_mina_holder.position.z)
 
 	hud.open_dialogue(
@@ -1391,8 +1396,10 @@ func _trigger_northern_pass_ambush() -> void:
 			_start_r4_hero_walk_to(Vector2(20.4, 3.7), func():
 				if player != null and is_instance_valid(player):
 					player.face_toward_xz((R4_SCOUT_A_XZ + R4_SCOUT_B_XZ) * 0.5)
-				if not _r4_mina_agent.is_empty():
-					_set_npc_walk_frame(_r4_mina_agent, "up", 1)
+				# Turn Ranger Mina all the way NE (3/4 back-right) toward you & the Syndicate scouts so she watches the battle unfold!
+				if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+					var action_xz := (R4_SCOUT_A_XZ + R4_SCOUT_B_XZ + Vector2(20.4, 3.7)) / 3.0
+					_set_npc_idle_facing(_r4_mina_agent, action_xz.x - _r4_mina_holder.position.x, action_xz.y - _r4_mina_holder.position.z)
 				hud.open_dialogue(
 					"Syndicate Scout Vane",
 					[
@@ -1416,9 +1423,10 @@ func _trigger_northern_pass_ambush() -> void:
 								if player != null and is_instance_valid(player):
 									player.input_locked = false
 								if not _r4_mina_agent.is_empty():
-									_r4_mina_agent["dir4"] = "up"
-									_r4_mina_agent["dir8"] = "up"
-									_set_npc_walk_frame(_r4_mina_agent, "up", 1)
+									_r4_mina_agent["lock_facing"] = false
+									_r4_mina_agent["dir4"] = "up_right"
+									_r4_mina_agent["dir8"] = "up_right"
+									_set_npc_walk_frame(_r4_mina_agent, "up_right", 1)
 								hud.show_toast("Both Syndicate scouts held the East Camp! Train up or catch another Wildkin and try again when ready.")
 						)
 				)
@@ -1497,6 +1505,8 @@ func _finish_r4_ambush_victory() -> void:
 				GameState.save_game()
 				GameState.state_changed.emit()
 				_r4_ambush_running = false
+				if not _r4_mina_agent.is_empty():
+					_r4_mina_agent["lock_facing"] = false
 				_sync_r4_story_state()
 				if player != null and is_instance_valid(player):
 					player.input_locked = false
@@ -1508,6 +1518,8 @@ func _trigger_mina_post_ambush_talk() -> void:
 	if _r4_ambush_running:
 		return
 	_r4_ambush_running = true
+	if _r4_mina_marker != null and is_instance_valid(_r4_mina_marker):
+		_r4_mina_marker.visible = false
 	if player != null and is_instance_valid(player):
 		player.input_locked = true
 	if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder) and player != null:
@@ -2039,6 +2051,9 @@ func _process(delta: float) -> void:
 			player.global_position = Vector3(nxt_p.x, _sample_walkable_y(nxt_p.x, nxt_p.y), nxt_p.y)
 			if player.has_method("animate_scripted_walk"):
 				player.animate_scripted_walk(dir_p, delta, p_step)
+			# Smoothly turn Ranger Mina to watch the hero walk past her toward the Syndicate scouts!
+			if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder):
+				_set_npc_idle_facing(_r4_mina_agent, nxt_p.x - _r4_mina_holder.position.x, nxt_p.y - _r4_mina_holder.position.z)
 
 	# Brisk turn-around-and-run retreat for both Cloaked Syndicate Scouts across the Upper Timber Bridge!
 	if _r4_scout_retreat_active:
@@ -2092,6 +2107,11 @@ func _process(delta: float) -> void:
 			if wp_idx >= path.size():
 				sc["retreat_done"] = true
 				hn.visible = false
+		# Have Ranger Mina smoothly turn & watch the defeated scouts sprint across the Upper Timber Bridge!
+		if not _r4_mina_agent.is_empty() and _r4_mina_holder != null and is_instance_valid(_r4_mina_holder) and _r4_scouts.size() > 0:
+			var lead_hn: Node3D = _r4_scouts[0]["node"]
+			if lead_hn != null and is_instance_valid(lead_hn) and lead_hn.visible:
+				_set_npc_idle_facing(_r4_mina_agent, lead_hn.position.x - _r4_mina_holder.position.x, lead_hn.position.z - _r4_mina_holder.position.z)
 		if all_done:
 			_r4_scout_retreat_active = false
 			var cb_done := _r4_scout_retreat_on_done
