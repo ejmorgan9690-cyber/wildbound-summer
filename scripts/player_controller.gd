@@ -1437,13 +1437,14 @@ func _place_target_ring(xz: Vector2, fallback_y: float, lift: float = 0.10) -> v
 	var surf_n := Vector3.UP
 	if not is_interior_mode:
 		var par := get_parent()
-		if par != null and par.has_method("_sample_ground_y"):
+		if par != null and (par.has_method("_sample_walkable_y") or par.has_method("_sample_ground_y")):
+			var fn := "_sample_walkable_y" if par.has_method("_sample_walkable_y") else "_sample_ground_y"
 			var d := 0.48
-			var hc := float(par.call("_sample_ground_y", xz.x, xz.y))
-			var h_l := float(par.call("_sample_ground_y", xz.x - d, xz.y))
-			var h_r := float(par.call("_sample_ground_y", xz.x + d, xz.y))
-			var h_b := float(par.call("_sample_ground_y", xz.x, xz.y - d))
-			var h_f := float(par.call("_sample_ground_y", xz.x, xz.y + d))
+			var hc := float(par.call(fn, xz.x, xz.y))
+			var h_l := float(par.call(fn, xz.x - d, xz.y))
+			var h_r := float(par.call(fn, xz.x + d, xz.y))
+			var h_b := float(par.call(fn, xz.x, xz.y - d))
+			var h_f := float(par.call(fn, xz.x, xz.y + d))
 			var max_p := maxf(maxf(h_l, h_r), maxf(h_b, h_f))
 			# Sit cleanly above the highest edge of any hillside slope so the gold circle NEVER clips underground!
 			y_use = maxf(hc, max_p - 0.02)
@@ -2782,7 +2783,9 @@ func _update_follower_standing_idle(delta: float) -> void:
 			_follower_root.global_position.z = cand_z
 			var target_y := global_position.y
 			var par := get_parent()
-			if par != null and par.has_method("_sample_ground_y"):
+			if par != null and par.has_method("_sample_walkable_y"):
+				target_y = float(par.call("_sample_walkable_y", _follower_root.global_position.x, _follower_root.global_position.z))
+			elif par != null and par.has_method("_sample_ground_y"):
 				target_y = float(par.call("_sample_ground_y", _follower_root.global_position.x, _follower_root.global_position.z))
 			_follower_root.global_position.y = lerpf(_follower_root.global_position.y, target_y, clampf(delta * 10.0, 0.0, 1.0))
 			var fdir := "down"

@@ -3,10 +3,10 @@
 [ext_resource type="Script" path="res://scripts/route5_sunstone_ridge.gd" id="1"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_r5"]
-sky_top_color = Color(0.32, 0.54, 0.78, 1)
-sky_horizon_color = Color(0.92, 0.78, 0.58, 1)
-ground_bottom_color = Color(0.34, 0.24, 0.16, 1)
-ground_horizon_color = Color(0.68, 0.52, 0.36, 1)
+sky_top_color = Color(0.30, 0.56, 0.82, 1)
+sky_horizon_color = Color(0.96, 0.80, 0.56, 1)
+ground_bottom_color = Color(0.38, 0.24, 0.14, 1)
+ground_horizon_color = Color(0.76, 0.54, 0.34, 1)
 
 [sub_resource type="Sky" id="Sky_r5"]
 sky_material = SubResource("ProceduralSkyMaterial_r5")
@@ -15,10 +15,10 @@ sky_material = SubResource("ProceduralSkyMaterial_r5")
 background_mode = 2
 sky = SubResource("Sky_r5")
 ambient_light_source = 2
-ambient_light_color = Color(0.90, 0.80, 0.66, 1)
-ambient_light_energy = 0.48
+ambient_light_color = Color(0.92, 0.78, 0.62, 1)
+ambient_light_energy = 0.44
 tonemap_mode = 2
-tonemap_exposure = 0.94
+tonemap_exposure = 0.96
 
 [node name="Route5SunstoneRidge" type="Node3D"]
 script = ExtResource("1")
@@ -27,13 +27,13 @@ script = ExtResource("1")
 environment = SubResource("Environment_r5")
 
 [node name="SunLight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.84, 0.36, -0.40, 0, 0.74, 0.67, 0.54, -0.56, 0.62, 0, 24, 0)
-light_color = Color(1.0, 0.92, 0.76, 1)
-light_energy = 1.04
+transform = Transform3D(0.78, 0.44, -0.44, 0, 0.71, 0.71, 0.62, -0.55, 0.55, 0, 32, 0)
+light_color = Color(1.0, 0.90, 0.72, 1)
+light_energy = 1.15
 shadow_enabled = true
 shadow_bias = 0.04
 shadow_normal_bias = 1.2
 directional_shadow_mode = 2
-directional_shadow_max_distance = 110.0
+directional_shadow_max_distance = 135.0
 
 [node name="VillageProps" type="Node3D" parent="."]

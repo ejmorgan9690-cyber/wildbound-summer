@@ -174,6 +174,11 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 	var sw := splat_img.get_width() if splat_img != null else 1
 	var sh := splat_img.get_height() if splat_img != null else 1
 
+	var cliff_slope_check := bool(cfg.get("cliff_slope_check", false))
+	var min_walk_y := float(cfg.get("min_walk_y", -0.30))
+	var max_walk_slope := float(cfg.get("max_walk_slope", 0.74))
+	var has_ground_fn := cliff_slope_check and zone_root != null and zone_root.has_method("_sample_ground_y")
+
 	for gy in range(grid_h):
 		var wz := world_min_z + (float(gy) + 0.5) * CELL_SIZE
 		for gx in range(grid_w):
@@ -190,6 +195,21 @@ func build_from_route_config(zone_root: Node3D, cfg: Dictionary) -> void:
 			elif water_kind == "river" and _river_dist_at(wx, wz) < maxf(3.40, river_bank_min_dist - 0.10):
 				_astar.set_point_solid(cell, true)
 				continue
+
+			if has_ground_fn:
+				var hc := float(zone_root.call("_sample_ground_y", wx, wz))
+				if hc < min_walk_y:
+					_astar.set_point_solid(cell, true)
+					continue
+				var hl := float(zone_root.call("_sample_ground_y", wx - 0.55, wz))
+				var hr := float(zone_root.call("_sample_ground_y", wx + 0.55, wz))
+				var hb := float(zone_root.call("_sample_ground_y", wx, wz - 0.55))
+				var hf := float(zone_root.call("_sample_ground_y", wx, wz + 0.55))
+				var grad := Vector2((hr - hl) / 1.10, (hf - hb) / 1.10).length()
+				var step_drop := maxf(maxf(absf(hc - hl), absf(hc - hr)), maxf(absf(hc - hb), absf(hc - hf)))
+				if grad > max_walk_slope or step_drop > max_walk_slope * 0.65:
+					_astar.set_point_solid(cell, true)
+					continue
 
 			# Prefer winding dirt forest trails & clearing stones naturally!
 			var w := 2.4
