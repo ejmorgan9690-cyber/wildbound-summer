@@ -763,23 +763,26 @@ func _spawn_r4_gates_and_cairns() -> void:
 		})
 	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_North", Vector2(-3.6, -35.8))
 
-	# 3. Concept C Iconic Mossy Highland Wayfarer Stone Cairns lining the trails, bridges & Shrine approach!
+	# 3. Concept C Iconic Mossy Highland Wayfarer Stone Cairns lining the trails, bridges & Shrine approach (100% on grass, NEVER on road!)
 	var cairn_specs: Array = [
 		[Vector2(-3.8, 22.5),  1.42, false],
-		[Vector2(4.2,  19.2),  1.28, true],
+		[Vector2(5.4,  22.8),  1.28, true],
 		[Vector2(-12.2, 2.8),  1.48, false],
-		[Vector2(-14.6, -8.2), 1.56, true],
-		[Vector2(-23.2, -9.8), 1.44, false],
-		[Vector2(4.0,  -15.8), 1.38, true],
+		[Vector2(-10.8, -8.8), 1.56, true],
+		[Vector2(-25.2, -8.4), 1.44, false],
+		[Vector2(7.2,  -16.8), 1.38, true],
 		[Vector2(13.8,  10.2), 1.32, false],
 	]
 	for ci in range(cairn_specs.size()):
 		var cs: Array = cairn_specs[ci]
-		_spawn_r4_prop_sprite(props_root, "R4WayfarerCairn_%02d" % ci, "res://assets/sprites/prop-stone-cairn.png", cs[0], float(cs[1]), bool(cs[2]), 0.45, -0.06)
+		var safe_cairn := _ensure_r4_off_road(cs[0], 1.15)
+		_spawn_r4_prop_sprite(props_root, "R4WayfarerCairn_%02d" % ci, "res://assets/sprites/prop-stone-cairn.png", safe_cairn, float(cs[1]), bool(cs[2]), 0.45, -0.06)
 
-	# Trail lanterns framing the Lower Bridge & Upper Bridge plazas
-	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_Fork", Vector2(3.6, 17.5), true)
-	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_Shrine", Vector2(-13.2, -12.6), false)
+	# Trail lanterns framing the fork corner & Shrine plaza (tucked cleanly into grassy corners shining onto the roads!)
+	var fork_lamp_xz := _ensure_r4_off_road(Vector2(2.2, 14.2), 1.15)
+	var shrine_lamp_xz := _ensure_r4_off_road(Vector2(-13.2, -12.6), 1.10)
+	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_Fork", fork_lamp_xz, true)
+	_spawn_hd_trail_lantern(props_root, "R4TrailLamp_Shrine", shrine_lamp_xz, false)
 
 func _spawn_r4_syndicate_research_camp() -> void:
 	# Concept C East Cliff Terrace — Dark Charcoal Syndicate Research Camp!
